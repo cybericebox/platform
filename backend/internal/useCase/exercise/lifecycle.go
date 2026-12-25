@@ -2,6 +2,7 @@ package exercise
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"time"
@@ -18,6 +19,9 @@ import (
 type SaveDraftInput struct {
 	AdminNote string
 	Variants  []exerciseModel.Variant
+	// Narrative is the cover and the story of the version; nil keeps what the working copy (or, without
+	// one, the published version) has, so a client that does not know them never erases them.
+	Narrative *exerciseModel.Narrative
 	// CopyOf[i] (aligned with Variants by index, request only, never stored): the variant that Variants[i]
 	// was copied from, so a secret kept blank in the copy takes that variant's value.
 	CopyOf  []uuid.NullUUID
@@ -56,7 +60,18 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = version.SyncLinkedVariants(); err != nil {
 		return VersionView{}, err
 	}
+	// The working copy may be incomplete, but a text that no page can show is refused at once.
+	for i, variant := range version.Variants {
+		if err = variant.ValidateRichText(); err != nil {
+			return VersionView{}, exerciseModel.InVariant(err, i+1)
+		}
+	}
 	if err = exerciseModel.ValidateDeviceNames(version.Variants); err != nil {
+		return VersionView{}, err
+	}
+	// The working copy skips the business validation, but never stores a console cable as a network connection or a
+	// connection kind it does not know.
+	if err = exerciseModel.ValidateConsoleLines(version.Variants); err != nil {
 		return VersionView{}, err
 	}
 	if err = u.requireInfrastructureAllowed(ctx, e, version.Variants); err != nil {
@@ -67,16 +82,23 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	}
 	// The client names the attached files by id: it may attach only what it uploaded or what the exercise
 	// already holds, never another user's file (the table of files is shared by every event).
-	if err = u.requireFilesClaimable(ctx, exerciseID, in.SavedBy, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+	if err = u.requireFilesClaimable(ctx, exerciseID, in.SavedBy, version.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	if err = u.requireBootstrapSizes(ctx, version.Variants); err != nil {
+		return VersionView{}, err
+	}
+	if err = u.requireContentMedia(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
 	// Snapshot which secret fields the caller actually submitted BEFORE the
 	// merge fills blanks from the stored draft — merged values are ciphertext
 	// and must never be re-encrypted.
 	submitted := submittedSecretKeys(version.Variants)
+	// The secret credentials of the defender blocks share the map (their keys have a prefix of their own).
+	for key := range submittedDefenderSecrets(version.Variants) {
+		submitted[key] = true
+	}
 	originTypedSecrets(version.Variants, submitted)
 	mergeSource, err := u.secretMergeSource(ctx, e)
 	if err != nil {
@@ -90,9 +112,29 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	}
 	// A draft save never fails because of a registry: what cannot be resolved stays as typed, and publishing refuses it.
 	u.pinDraftImages(ctx, exerciseID, version.Variants, storedVariants)
+	switch {
+	case in.Narrative != nil:
+		version.Narrative = in.Narrative.Normalize()
+	case mergeSource != nil:
+		version.Narrative = mergeSource.Narrative
+	}
+	if err = u.requireNarrative(ctx, exerciseID, in.SavedBy, version.Narrative); err != nil {
+		return VersionView{}, err
+	}
+	// Only a story the client sends is checked: a stored one is kept as it is.
+	if in.Narrative != nil {
+		if err = version.Narrative.ValidateRichText(); err != nil {
+			return VersionView{}, err
+		}
+	}
+	// The editor never sends the sources: a save keeps them.
+	if mergeSource != nil {
+		version.Sources = mergeSource.Sources
+	}
 	copyOf := in.CopyOf
 	if mergeSource != nil {
 		mergeKeptSecrets(version.Variants, mergeSource.Variants)
+		mergeKeptDefenderSecrets(version.Variants, mergeSource.Variants)
 		copyOf = newCopiesOnly(version.Variants, mergeSource.Variants, copyOf)
 	}
 	// A linked variant or a copy gets its source's secret under its own id (a ciphertext opens only there).
@@ -100,6 +142,9 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 		return VersionView{}, err
 	}
 	if err := u.encryptSecrets(version.Variants, submitted); err != nil {
+		return VersionView{}, err
+	}
+	if err := u.encryptDefenderSecrets(version.Variants, submitted); err != nil {
 		return VersionView{}, err
 	}
 	// Slow content/secret preparation is outside the transaction. Lock first,
@@ -129,13 +174,10 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = session.requireInfrastructureAllowed(ctx, latest, version.Variants); err != nil {
 		return VersionView{}, err
 	}
-	if err = session.requireFilesClaimable(ctx, exerciseID, in.SavedBy, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+	if err = session.requireFilesClaimable(ctx, exerciseID, in.SavedBy, version.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
-	if err = session.requireBootstrapSizes(ctx, version.Variants); err != nil {
-		return VersionView{}, err
-	}
-	if err = session.adoptFiles(ctx, exerciseID, version.Variants); err != nil {
+	if err = session.adoptFiles(ctx, exerciseID, exerciseModel.WithNarrativeFiles(version.Variants, version.Narrative)); err != nil {
 		return VersionView{}, err
 	}
 
@@ -148,7 +190,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 		}
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save draft").Err()
 	}
-	if err = session.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, exerciseModel.CollectFileIDs(saved.Variants)); err != nil {
+	if err = session.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, saved.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	view := session.versionView(ctx, saved)
@@ -156,6 +198,12 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save draft transaction").Err()
 	}
 	return view, nil
+}
+
+// StaleDraftError is the 409 for an edit that started from a working copy that has moved on since (see draftModified): the
+// public context names the current revision and who saved it when.
+func (u *ExerciseUseCase) StaleDraftError(ctx context.Context, exerciseID uuid.UUID) error {
+	return u.draftModified(ctx, exerciseID)
 }
 
 // draftModified is the one 409 of the working copy's optimistic check: the writer did not start from the current
@@ -278,10 +326,17 @@ func (u *ExerciseUseCase) requirePublishable(ctx context.Context, e exerciseMode
 	if err := version.ValidateForPublish(); err != nil {
 		return err
 	}
+	// The type of a theory picture or film is read from its content again: an author does not learn it from a broken page.
+	if err := u.requireContentMedia(ctx, version.Variants); err != nil {
+		return err
+	}
 	if err := u.requireProfilesSupported(ctx, version.Variants); err != nil {
 		return err
 	}
 	if err := u.requireServiceUsersKnown(ctx, e.ID, version.Variants); err != nil {
+		return err
+	}
+	if err := u.requireDiskImages(ctx, e.ID, version.Variants); err != nil {
 		return err
 	}
 	if err := u.requireInfrastructureAllowed(ctx, e, version.Variants); err != nil {
@@ -301,8 +356,15 @@ func (u *ExerciseUseCase) DiscardDraft(ctx context.Context, exerciseID uuid.UUID
 	if err != nil {
 		return err
 	}
-	draftID, err := u.exercises.Discard(ctx, exerciseID, expected)
+	draftID, err := u.discardDraftRows(ctx, exerciseID, expected)
 	if err != nil {
+		// The only reference that can block the removal: a test run started meanwhile.
+		if repositoryTools.IsForeignKeyViolation(err) {
+			return exerciseModel.ErrExerciseTestLabRunning.Err()
+		}
+		if errors.Is(err, exerciseModel.ErrExerciseTestLabRunning.Err()) {
+			return err
+		}
 		if repositoryTools.IsObjectNotFoundError(err) {
 			if _, readErr := u.exercises.GetDraftRevision(ctx, exerciseID); readErr == nil {
 				return u.draftModified(ctx, exerciseID)
@@ -313,6 +375,27 @@ func (u *ExerciseUseCase) DiscardDraft(ctx context.Context, exerciseID uuid.UUID
 	}
 	u.withdrawMootAfterDiscard(ctx, e)
 	return u.media.RemoveReferences(ctx, mediaModel.RefTypeExerciseVersion, draftID)
+}
+
+// discardDraftRows drops the labless test runs of the draft and the draft in one transaction.
+// Foreign key and no-rows errors are returned as the repository gave them.
+func (u *ExerciseUseCase) discardDraftRows(ctx context.Context, exerciseID uuid.UUID, expected time.Time) (uuid.UUID, error) {
+	txCtx, local, _, unit, err := u.beginCatalog(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer func() { _ = unit.Restore() }()
+	if err = local.dropLablessTestRuns(txCtx, exerciseID, true); err != nil {
+		return uuid.Nil, err
+	}
+	draftID, err := local.exercises.Discard(txCtx, exerciseID, expected)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err = unit.Save(); err != nil {
+		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to discard draft").Err()
+	}
+	return draftID, nil
 }
 
 // withdrawMootAfterDiscard withdraws a pending elevation the published version (the working copy again) does not
@@ -358,7 +441,7 @@ func (u *ExerciseUseCase) rollbackToVersion(ctx context.Context, exerciseID, ver
 		}
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to rollback to version").Err()
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, draft.ID, exerciseModel.CollectFileIDs(draft.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, draft.ID, draft.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	return u.versionView(ctx, draft), nil
@@ -381,7 +464,7 @@ func (u *ExerciseUseCase) CreateCheckpoint(ctx context.Context, exerciseID, by u
 		}
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create exercise checkpoint").Err()
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpoint.ID, exerciseModel.CollectFileIDs(checkpoint.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpoint.ID, checkpoint.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	return u.versionView(ctx, checkpoint), nil
@@ -446,7 +529,7 @@ func (u *ExerciseUseCase) restoreToVersion(ctx context.Context, exerciseID, vers
 		if createErr != nil {
 			return VersionView{}, model.ErrPlatform.WithError(createErr).WithMessage("Failed to restore exercise version").Err()
 		}
-		if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, exerciseModel.CollectFileIDs(restored.Variants)); err != nil {
+		if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, restored.FileIDs()); err != nil {
 			return VersionView{}, err
 		}
 		return u.versionView(ctx, restored), nil
@@ -462,10 +545,10 @@ func (u *ExerciseUseCase) restoreToVersion(ctx context.Context, exerciseID, vers
 	if err != nil {
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load preserved checkpoint").Err()
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpointID, exerciseModel.CollectFileIDs(checkpoint.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpointID, checkpoint.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, exerciseModel.CollectFileIDs(restored.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, restored.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	return u.versionView(ctx, restored), nil
@@ -523,7 +606,7 @@ func (u *ExerciseUseCase) GetWorkingCopy(ctx context.Context, exerciseID uuid.UU
 		Variants:    []exerciseModel.Variant{},
 		CreatedAt:   e.CreatedAt,
 		CreatedBy:   uuidPtr(e.CreatedBy),
-		AuthorName:  u.authorNames(ctx, e.CreatedBy)[e.CreatedBy.UUID],
+		AuthorName:  u.moduleAuthorName(ctx, e),
 	}, nil
 }
 
@@ -555,55 +638,4 @@ func (u *ExerciseUseCase) ListVersions(ctx context.Context, exerciseID uuid.UUID
 // devices by id, and the secret merge/encrypt passes key by variant id, so
 // every id must exist before either runs — this MUST run before
 // submittedSecretKeys/mergeKeptSecrets/encryptSecrets in SaveDraft.
-// inheritTaskKeys gives a task without a key the key of the first variant's task at the same position.
-func inheritTaskKeys(tasks, first []exerciseModel.Task) {
-	for ti := range min(len(tasks), len(first)) {
-		if tasks[ti].Key == "" {
-			tasks[ti].Key = first[ti].Key
-		}
-	}
-}
-
-func normalizeContentIDs(variants []exerciseModel.Variant) {
-	for vi := range variants {
-		if variants[vi].ID == uuid.Nil {
-			variants[vi].ID = uuid.Must(uuid.NewV7())
-		}
-		for ti := range variants[vi].Tasks {
-			if vi == 0 && variants[vi].Tasks[ti].ID == uuid.Nil {
-				variants[vi].Tasks[ti].ID = uuid.Must(uuid.NewV7())
-			}
-			if vi > 0 && variants[vi].Tasks[ti].ID == uuid.Nil && ti < len(variants[0].Tasks) {
-				variants[vi].Tasks[ti].ID = variants[0].Tasks[ti].ID
-			}
-			for hi := range variants[vi].Tasks[ti].Hints {
-				hint := &variants[vi].Tasks[ti].Hints[hi]
-				if hint.ID != uuid.Nil {
-					continue
-				}
-				if vi > 0 && ti < len(variants[0].Tasks) && hi < len(variants[0].Tasks[ti].Hints) {
-					hint.ID = variants[0].Tasks[ti].Hints[hi].ID
-				} else {
-					hint.ID = uuid.Must(uuid.NewV7())
-				}
-			}
-			for pi := range variants[vi].Tasks[ti].Placeholders {
-				placeholder := &variants[vi].Tasks[ti].Placeholders[pi]
-				if placeholder.Key == "" {
-					placeholder.Key = "ph_" + strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "")
-				}
-			}
-		}
-		for di := range variants[vi].Topology.Devices {
-			if variants[vi].Topology.Devices[di].ID == uuid.Nil {
-				variants[vi].Topology.Devices[di].ID = uuid.Must(uuid.NewV7())
-			}
-		}
-		// Task keys: a task without one takes the key of the task at its position in the first variant, else a
-		// stable generated one, so {{task.<key>}} and requires mean the same task in every variant.
-		if vi > 0 {
-			inheritTaskKeys(variants[vi].Tasks, variants[0].Tasks)
-		}
-		variants[vi].NormalizeTaskKeys()
-	}
-}
+var normalizeContentIDs = exerciseModel.NormalizeContentIDs

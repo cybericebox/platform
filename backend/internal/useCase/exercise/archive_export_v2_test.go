@@ -203,12 +203,12 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 			Connections: []exerciseModel.Connection{{Endpoints: []exerciseModel.Endpoint{
 				{Kind: exerciseModel.EndpointDevice, DeviceID: exportID(base + 90), Interface: "eth0"}, {Kind: exerciseModel.EndpointDevice, DeviceID: exportID(base)},
 			}}},
-			VisualRender: json.RawMessage(`{"nodes":[]}`),
+			VisualRender: json.RawMessage(`{"version":1,"positions":{"` + exportID(base).String() + `":{"x":0.25,"y":0.5}}}`),
 		}
 	}
 	task := func(id int, name string, attachments ...exerciseModel.AttachmentRef) exerciseModel.Task {
 		return exerciseModel.Task{
-			ID: exportID(id), Name: name, Description: json.RawMessage(`{"root":{"type":"text","text":"Description"}}`),
+			ID: exportID(id), Name: name, Description: json.RawMessage(`{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Description"}]}]}}`),
 			Difficulty: exerciseModel.DifficultyMedium, Check: exerciseModel.FlagCheck("ICE{" + name + "}"),
 			Key:         name,
 			Attachments: attachments,
@@ -228,7 +228,7 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 			}},
 		}},
 		{ID: exportID(901), ExerciseID: exportExerciseID, Status: exerciseModel.VersionStatusCheckpoint, Label: "Snapshot", Variants: []exerciseModel.Variant{
-			{ID: exportID(3), Topology: topology(200), Tasks: []exerciseModel.Task{
+			{ID: exportID(3), Index: 1, Topology: topology(200), Tasks: []exerciseModel.Task{
 				func() exerciseModel.Task {
 					t := task(12, "three", exerciseModel.AttachmentRef{FileID: fileUnicode, Name: norm.NFD.String("Йод.txt")})
 					return t
@@ -241,7 +241,7 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 // expectExport mocks the two reads an export does.
 func expectExport(t *testing.T, q *postgresMocks.MockQuerier, id uuid.UUID, name string, versions []exerciseModel.ExerciseVersion) {
 	t.Helper()
-	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: name, Description: "description", Tags: []string{"web"}}, nil)
+	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: name, Description: "description", Tags: []string{"web"}}, nil).AnyTimes()
 	rows := make([]postgres.ExerciseVersion, 0, len(versions))
 	for _, version := range versions {
 		rows = append(rows, postgres.ExerciseVersion{
@@ -256,8 +256,9 @@ func exportFixture(t *testing.T) []byte {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Export", exportFixtureVersions())
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	return data
@@ -464,8 +465,9 @@ func TestExportExerciseArchive_ProtectedV2(t *testing.T) {
 
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Export", versions)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{IncludeSecrets: true, Password: "strong password"}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	require.NotContains(t, string(data), "plain-secret-value")
@@ -485,9 +487,10 @@ func TestExportSeveralTasks_FoldersInOneZip(t *testing.T) {
 	second := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-00000000e002")
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Web", exportFixtureVersions())
 	expectExport(t, q, second, "Web", []exerciseModel.ExerciseVersion{{ID: exportID(902), Status: exerciseModel.VersionStatusDraft}})
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	var items []exercise.NamedArchive
 	for _, id := range []uuid.UUID{exportExerciseID, second} {
 		data, err := uc.ExportExerciseArchive(context.Background(), id, exercise.ExportOptions{}, exercise.DefaultLimits())
@@ -526,8 +529,9 @@ func TestExportSeveralTasks_ProtectedBundle(t *testing.T) {
 	variant.Topology.Devices[0].Bootstrap.Env = append(variant.Topology.Devices[0].Bootstrap.Env, exerciseModel.EnvVar{Name: "DB_PASS", Value: sealed, Secret: true})
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Web", versions)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{IncludeSecrets: true, Password: "pw"}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	bundle, err := exercise.BundleExerciseArchives([]exercise.NamedArchive{{Name: "Web", Archive: data}, {Name: "manifest.json", Archive: data}}, "pw", exercise.DefaultLimits())
@@ -619,9 +623,10 @@ func richMedia() *exportMedia {
 func TestExportThenImport_RoundTripRich(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Full", richVersions())
 	media := richMedia()
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 
@@ -652,8 +657,9 @@ func exportVersions(t *testing.T, versions []exerciseModel.ExerciseVersion, medi
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Full", versions)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	return data

@@ -19,6 +19,7 @@ import (
 // A task that waits for others answers with the names of what it waits for and nothing else of it.
 func TestLockedTaskError_NamesOnlyTheUnsolvedPrerequisites(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	challenge, theory, practice, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).

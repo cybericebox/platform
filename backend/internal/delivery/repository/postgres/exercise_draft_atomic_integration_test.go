@@ -78,7 +78,7 @@ func TestPublishCannotPromoteContentReplacedAfterValidation(t *testing.T) {
 	_, err := repo.ForceUpsertDraft(ctx, entity.ID, uuid.Must(uuid.NewV7()), valid, itNow, uuid.NullUUID{})
 	require.NoError(t, err)
 	paused := &pausedPublishQueries{Queries: db.Queries, entered: make(chan struct{}), release: make(chan struct{})}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: paused})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: paused})
 	result := make(chan error, 1)
 	go func() { _, err := uc.PublishDraft(ctx, entity.ID); result <- err }()
 	select {
@@ -104,7 +104,7 @@ func TestMissingCatalogTransactionWiringNeverFallsBackToAutocommit(t *testing.T)
 	ctx := context.Background()
 	repo := exerciseRepo.New(db.Queries)
 	e := mustCreateExercise(t, repo, "Required transaction wiring")
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries})
 	_, err := uc.SaveDraft(ctx, e.ID, exercise.SaveDraftInput{AdminNote: "must not persist"})
 	require.Error(t, err)
 	_, err = repo.GetDraft(ctx, e.ID)
@@ -129,7 +129,7 @@ func TestSaveDraftAndReplacementSerializeContentWithReferences(t *testing.T) {
 	file, err := db.Queries.CreateFile(ctx, postgres.CreateFileParams{ID: uuid.Must(uuid.NewV7()), Name: "imported.txt", ContentType: "text/plain", SizeBytes: 1, ContentHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", CreatedAt: itNow})
 	require.NoError(t, err)
 	paused := &pausedDraftReferences{entered: make(chan struct{}), release: make(chan struct{})}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, CatalogUoW: pausedCatalogWorker{postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)), paused}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, CatalogUoW: pausedCatalogWorker{postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)), paused}})
 	saved := make(chan error, 1)
 	ordinary := itMetadataVariants()
 	ordinary.Variants[0].Tasks[0].Attachments = []exerciseModel.AttachmentRef{{FileID: ordinaryFile.ID, Name: ordinaryFile.Name}}

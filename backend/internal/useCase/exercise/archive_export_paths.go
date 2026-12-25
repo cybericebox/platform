@@ -97,6 +97,9 @@ func exportFolder(root string, uses []fileUse) string {
 		}
 	}
 	switch {
+	case first.Variant == 0 && sameVariant:
+		// The cover of a version lies with the version.
+		return fmt.Sprintf("%s/v%d/cover", root, first.Version)
 	case sameDevice && first.Task == 0:
 		// A device image used by one device lies with its variant.
 		return fmt.Sprintf("%s/v%d/variant-%d", root, first.Version, first.Variant)

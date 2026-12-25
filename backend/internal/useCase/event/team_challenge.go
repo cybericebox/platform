@@ -11,21 +11,19 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/backend/internal/model/clientip"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
@@ -38,7 +36,6 @@ type storedChallengeSubmissionResult struct {
 	Lab        *ParticipantLabView `json:"lab"`
 	Correct    bool                `json:"correct"`
 	FirstSolve bool                `json:"firstSolve"`
-	Practice   bool                `json:"practice,omitempty"`
 }
 
 // SubmitChallenge checks an answer; a refused submission (rate limit,
@@ -78,22 +75,6 @@ func (u *EventUseCase) moderatorsSubmitTeam(ctx context.Context, txRepo IReposit
 	return u.resolveModeratorsTeamInTransaction(ctx, txRepo, event)
 }
 
-// requirePrerequisitesSolved is the board's lock: a challenge opens for a team
-// only once the team solved every prerequisite of it.
-func requirePrerequisitesSolved(ctx context.Context, challenges *eventChallengeRepo.Repository, teamChallenges *teamChallengeRepo.Repository, teamID, eventChallengeID uuid.UUID) error {
-	prerequisites, err := challenges.Prerequisites(ctx, eventChallengeID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get challenge prerequisites").Err()
-	}
-	for _, prerequisiteID := range prerequisites {
-		prerequisite, prerequisiteErr := teamChallenges.Get(ctx, teamID, prerequisiteID)
-		if prerequisiteErr != nil || prerequisite.SolvedAt == nil {
-			return teamChallengeModel.ErrTeamChallengePrerequisites.Err()
-		}
-	}
-	return nil
-}
-
 func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in SubmitChallengeInput, moderators bool) (SubmitChallengeResult, error) {
 	if u.uow == nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
@@ -102,16 +83,27 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, challengeAttempt.ErrIdempotencyKeyRequired.Err()
 	}
 	canonicalAnswer := strings.TrimSpace(in.Answer)
-	if err := challengeAttempt.CheckAnswerLength(canonicalAnswer); err != nil {
+	// A refusal before anything is read: nothing longer than the longest answer is looked at. The limit of the kind of the
+	// question (a flag is short, a text is longer) is held below, where the question is known.
+	if err := challengeAttempt.CheckAnswerLength(canonicalAnswer, true); err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	requestHash := sha256.Sum256([]byte(eventID.String() + "\x00" + challengeID.String() + "\x00" + canonicalAnswer))
+	if in.Choice.TooLong() {
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	}
+	requestHash := sha256.Sum256([]byte(eventID.String() + "\x00" + challengeID.String() + "\x00" + canonicalAnswer + in.Choice.Identity()))
 	now := time.Now()
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	// A finish by hand that is being made is waited for, and this answer is judged against it.
+	txCtx, txRepo, unit, err := u.answerUnit(ctx, eventID)
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
 	defer unit.Restore()
+	// The question first, shared with the other answers: a withdrawal or an accepted answer that is being made is waited for,
+	// and the lab and team rows below are taken after it, in the order a correction takes them.
+	if err = eventCorrectionRepo.New(txRepo).LockShared(txCtx, challengeID); err != nil {
+		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the question").Err()
+	}
 	idempotency := requestIdempotencyRepo.New(txRepo)
 	record, created, err := idempotency.Reserve(txCtx, requestIdempotencyRepo.Key{OwnerID: userID, Scope: challengeSubmissionIdempotencyScope, IdempotencyKey: in.IdempotencyKey}, requestHash[:], now, now.Add(24*time.Hour))
 	if err != nil {
@@ -136,39 +128,52 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			view := participantLabView(lab)
 			stored.Lab = &view
 		}
-		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Practice: stored.Practice, Lab: stored.Lab}, nil
+		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Lab: stored.Lab}, nil
 	}
 	var teamID uuid.UUID
-	// practice: the stage closed but is returnable, so the answer is verified and shown, never rated.
-	practice := false
+	var submitAccess teamAccess
 	if moderators {
 		if teamID, err = u.moderatorsSubmitTeam(txCtx, txRepo, eventID, in.ReceivedAt); err != nil {
 			return SubmitChallengeResult{}, err
 		}
 	} else {
-		p, getErr := participantRepo.New(txRepo).Get(txCtx, eventID, userID)
-		if getErr != nil {
-			return SubmitChallengeResult{}, model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event participant").Err()
+		var accessErr error
+		if submitAccess, accessErr = u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, in.ReceivedAt, participantModel.ErrParticipantAccessForbidden.Err()); accessErr != nil {
+			return SubmitChallengeResult{}, accessErr
 		}
-		if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-			return SubmitChallengeResult{}, participantModel.ErrParticipantNotApproved.Err()
+		teamID = submitAccess.TeamID
+		// One rule for every path, judged at the request time: a submission received before a part closes is rated
+		// even when it is processed after, and one received after the event finished is refused before any lock.
+		// ReceivedAt is stamped when the request arrived on this process while the board shows the part by the clock of the
+		// database: the two hosts keep time by NTP, so a part opens for the answer and for the display within a second of
+		// each other (not enforced here).
+		decision, _, decideErr := submitAccess.task(txCtx, challengeID)
+		if decideErr != nil {
+			return SubmitChallengeResult{}, decideErr
 		}
-		teamID = *p.TeamID
-		if err = requireTeamAdmitted(txCtx, eventTeamRepo.New(txRepo), eventID, teamID); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-		if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, userID, eventFormModel.CapabilityChallengeSubmit); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-		if err = requireFieldsFilled(txCtx, eventFormRepo.New(txRepo), eventTeamRepo.New(txRepo), eventID, userID, teamID); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-		if err = requireRuntimeOpenAt(txCtx, eventRepo.New(txRepo), eventID, in.ReceivedAt); err != nil {
-			return SubmitChallengeResult{}, err
+		if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
+			return SubmitChallengeResult{}, refuseErr
 		}
 	}
 	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
 		return SubmitChallengeResult{}, err
+	}
+	// The row of the team is locked now, so a decision of the jury is either committed (and read here) or waits for this answer:
+	// the answer and the decision happen one after the other, and an answer taken after a decision does not count.
+	if !moderators {
+		before := submitAccess.Standing
+		if standingErr := submitAccess.refreshStanding(txCtx); standingErr != nil {
+			return SubmitChallengeResult{}, standingErr
+		}
+		if submitAccess.Standing != before {
+			decision, _, decideErr := submitAccess.task(txCtx, challengeID)
+			if decideErr != nil {
+				return SubmitChallengeResult{}, decideErr
+			}
+			if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
+				return SubmitChallengeResult{}, refuseErr
+			}
+		}
 	}
 	tc, err := teamChallengeRepo.New(txRepo).Get(txCtx, teamID, challengeID)
 	if err != nil {
@@ -181,35 +186,62 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		if tc.EventID != eventID || !onModeratorsBoard(tc.Readiness) {
 			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
 		}
-	} else {
-		if tc.EventID != eventID || tc.Readiness != teamChallengeModel.ReadinessPublished {
-			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
+	}
+	answerKind := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot)
+	// A theory task is only read.
+	if eventChallengeModel.IsTheorySnapshot(tc.Snapshot) {
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	}
+	choosing := eventChallengeModel.IsChoice(answerKind.Type)
+	switch {
+	case choosing:
+		if canonicalAnswer != "" {
+			return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
 		}
-		// The stage gate is judged at the request time, so a submission received before closes_at is rated
-		// even when it is processed after.
-		access, pubErr := eventChallengeRepo.New(txRepo).Access(txCtx, tc.EventChallengeID, in.ReceivedAt)
-		if pubErr != nil {
-			return SubmitChallengeResult{}, model.ErrPlatform.WithError(pubErr).WithMessage("Failed to get event challenge publication").Err()
-		}
-		if !access.Published {
-			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-		}
-		if practice, err = stageSubmitGate(access.Phase); err != nil {
+		if canonicalAnswer, err = answerKind.CanonicalChoice(in.Choice); err != nil {
 			return SubmitChallengeResult{}, err
 		}
-		if err = requirePrerequisitesSolved(txCtx, eventChallengeRepo.New(txRepo), teamChallengeRepo.New(txRepo), teamID, tc.EventChallengeID); err != nil {
+		in.Answer = canonicalAnswer
+	case !in.Choice.Empty():
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	default:
+		if err = challengeAttempt.CheckAnswerLength(canonicalAnswer, answerKind.Type == exerciseModel.AnswerTypeText); err != nil {
 			return SubmitChallengeResult{}, err
 		}
 	}
 	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators); err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	correct := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot).
-		Matches(tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	correct, err := answerKind.Judge(tc.AnswerKey, tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	if err != nil {
+		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
+	}
+	// An answer the organizers accepted afterwards counts like the expected one: it is stored as sent and a verdict that
+	// points at the correction accepts it, so undoing the correction takes it back.
+	var acceptedBy *eventCorrectionRepo.StandingAnswer
+	if !correct {
+		accepted, acceptedErr := eventCorrectionRepo.New(txRepo).StandingAnswers(txCtx, tc.EventChallengeID)
+		if acceptedErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(acceptedErr).WithMessage("Failed to read the accepted answers").Err()
+		}
+		for i := range accepted {
+			matches := false
+			if choosing {
+				set, ok := eventChallengeModel.ParseAcceptedChoice(accepted[i].Value)
+				matches = ok && set.Accepts(tc.VariantIndex, canonicalAnswer)
+			} else {
+				matches = answerKind.Matches(accepted[i].Value, canonicalAnswer, in.Answer)
+			}
+			if matches {
+				acceptedBy, correct = &accepted[i], true
+				break
+			}
+		}
+	}
 	var before *time.Time
 	wasSolved := false
-	if correct && !practice {
-		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID, nil)
+	if correct {
+		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID)
 		if refreshErr != nil {
 			err = refreshErr
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to refresh challenge result").Err()
@@ -219,36 +251,35 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			before = &beforeAt
 		}
 	}
-	a, err := challengeAttempt.New(eventID, teamID, tc.ID, userID, in.Answer, correct, in.ReceivedAt)
+	a, err := challengeAttempt.New(eventID, teamID, tc.ID, userID, in.Answer, correct && acceptedBy == nil, in.ReceivedAt)
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	a.Practice = practice
+	a.IP = clientip.Public(in.ClientIP)
 	if _, err = challengeAttemptRepo.New(txRepo).Create(txCtx, a); err != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create challenge attempt").Err()
 	}
-	first := false
-	if correct && practice {
-		// Practice solve: never a solve of the rating (no award, first blood, result change or unlocked prerequisite).
-		if tc.SolvedAt == nil {
-			if err = challengeAttemptRepo.New(txRepo).RecordPracticeSolve(txCtx, tc.ID, in.ReceivedAt); err != nil {
-				return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record practice solve").Err()
-			}
+	if acceptedBy != nil {
+		verdict, verdictErr := challengeAttempt.NewManualDecision(a.ID, challengeAttempt.DecisionAccepted, "Accepted by a correction of the task", acceptedBy.By, in.ReceivedAt)
+		if verdictErr != nil {
+			return SubmitChallengeResult{}, verdictErr
 		}
-	} else if correct {
+		if err = challengeAttemptRepo.New(txRepo).RecordCorrectionDecision(txCtx, verdict, acceptedBy.CorrectionID); err != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record challenge attempt decision").Err()
+		}
+	}
+	first := false
+	if correct {
 		attempts := challengeAttemptRepo.New(txRepo)
 		effective, refreshErr := attempts.EffectiveSolvedAt(txCtx, tc.ID)
 		if refreshErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to calculate challenge result").Err()
 		}
-		var award *int32
-		if effective.Solved && !wasSolved {
-			award, refreshErr = fixedAward(txCtx, attempts, tc.ID, effective.SolvedAt)
-			if refreshErr != nil {
-				return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to calculate challenge award").Err()
-			}
+		movesOthers, refreshErr := solveMovesOthers(txCtx, attempts, tc.ID)
+		if refreshErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to read the scoring of the challenge").Err()
 		}
-		afterAt, afterSolved, refreshErr := attempts.RefreshSolvedProjectionValue(txCtx, tc.ID, effective, award)
+		afterAt, afterSolved, refreshErr := attempts.RefreshSolvedProjectionValue(txCtx, tc.ID, effective)
 		if refreshErr != nil {
 			err = refreshErr
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to refresh challenge result").Err()
@@ -265,7 +296,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		}
 		switch {
 		case !visible:
-		case award == nil && afterSolved && !wasSolved:
+		case movesOthers && afterSolved && !wasSolved:
 			err = recordScoreboardRecalculation(txCtx, txRepo, eventID)
 		default:
 			err = recordResultChange(txCtx, txRepo, eventID, teamID, tc.EventChallengeID, before, after)
@@ -285,7 +316,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Practice: practice, Lab: labView})
+	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Lab: labView})
 	if marshalErr != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(marshalErr).WithMessage("Failed to encode idempotent response").Err()
 	}
@@ -300,7 +331,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to submit challenge").Err()
 	}
 	u.wakeLabLifecycle(ctx)
-	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Practice: practice, Lab: labView}, nil
+	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Lab: labView}, nil
 }
 
 // throttleSubmission enforces the flag rate limits on the attempts already
@@ -365,23 +396,6 @@ func requireTeamFormed(ctx context.Context, teams *eventTeamRepo.Repository, eve
 	return nil
 }
 
-// The board remains readable after the competition ends so participants can
-// review tasks and solutions. Mutations still require an open runtime.
-func (u *EventUseCase) requireChallengeBoardVisible(ctx context.Context, eventID uuid.UUID) error {
-	event, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventModel.ErrEventNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
-	}
-	status := event.Lifecycle.Status(time.Now())
-	if status != eventModel.LifecycleStarted && status != eventModel.LifecycleFinished {
-		return eventModel.ErrEventRuntimeNotOpen.Err()
-	}
-	return nil
-}
-
 // pickTeamVariant chooses a team's variant of an event exercise. Fixed mode
 // gives every team the pinned variant. Per team, a team keeps the variant it
 // already has (a challenge added later joins the same variant); a new team
@@ -440,19 +454,4 @@ func variantBalance(ctx context.Context, teamChallenges *teamChallengeRepo.Repos
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to count the variant use").Err()
 	}
 	return teamChallengeModel.NewVariantBalance(variantCount, used, weights...)
-}
-
-// stageSubmitGate is the stage rule of a participant submission: a task of an upcoming stage is hidden (not found),
-// one of a closed stage is refused for good, and one of a returnable stage that has ended is verified as practice.
-func stageSubmitGate(phase eventModel.StagePhase) (practice bool, err error) {
-	switch phase {
-	case eventModel.StagePhaseUpcoming:
-		return false, eventChallengeModel.ErrEventChallengeNotFound.Err()
-	case eventModel.StagePhaseClosed:
-		return false, eventChallengeModel.ErrEventChallengeStageClosed.Err()
-	case eventModel.StagePhaseEndedReturnable:
-		return true, nil
-	default:
-		return false, nil
-	}
 }

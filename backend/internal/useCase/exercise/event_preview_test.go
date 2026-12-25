@@ -58,6 +58,7 @@ func (g *eventPreviewGate) ExtendEventTestLab(context.Context, uuid.UUID, uuid.U
 // A preview lab started before previews ran on the author's lease keeps its event path until it ends.
 func TestLegacyEventPreviewCleanupNeverTouchesAuthorsOtherGroup(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	preview := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), LabName: "preview", ExpiresAt: time.Now().Add(time.Hour)}
 	author := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), CreatedBy: owner, GroupName: "tu-author", LabName: "author", ExpiresAt: time.Now().Add(time.Hour)}
@@ -70,7 +71,7 @@ func TestLegacyEventPreviewCleanupNeverTouchesAuthorsOtherGroup(t *testing.T) {
 	infra := &eventPreviewInfra{}
 	store := &fakeVPNStore{}
 	gate := &eventPreviewGate{}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: store})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: store})
 	u.SetTestLabGate(gate)
 	require.NoError(t, u.DestroyDeployTest(context.Background(), owner, id))
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(ended, nil)
@@ -82,11 +83,12 @@ func TestLegacyEventPreviewCleanupNeverTouchesAuthorsOtherGroup(t *testing.T) {
 }
 func TestLegacyEventPreviewRenewFailsClosedWithoutEventAllocation(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), ExpiresAt: time.Now().Add(time.Hour)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).Times(2)
 	gate := &eventPreviewGate{fakeGate: fakeGate{err: calModel.ErrNotEnoughReserved.Err()}}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	u.SetTestLabGate(gate)
 	_, err := u.ExtendTestDeploy(context.Background(), owner, id)
 	require.Error(t, err)
@@ -117,10 +119,12 @@ func (i *eventPreviewPresenceInfra) LabGroupExists(context.Context, string) (boo
 
 func TestStaticEventPreviewEligibilityNeedsNoInfrastructureOrCalendar(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	eventID, version, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	encoded, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, Variants: encoded}, nil)
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 	allowed, err := u.CanStartEventPreview(context.Background(), eventID, version, variant)
 	require.NoError(t, err)
 	require.True(t, allowed)
@@ -131,13 +135,14 @@ func (g *eventPreviewGate) EventPreviewCleanupCandidates(context.Context) ([]cal
 }
 func TestLegacyEventPreviewReleaseFailureRetainsDeploymentForRetry(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), ExpiresAt: time.Now().Add(-time.Hour)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).Times(2)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{row}, nil).Times(2)
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	gate := &eventPreviewGate{releaseErr: errors.New("calendar unavailable")}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &eventPreviewInfra{}})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &eventPreviewInfra{}})
 	u.SetTestLabGate(gate)
 	require.Error(t, u.EndExpiredTestDeploy(context.Background(), owner, id))
 	gate.releaseErr = nil
@@ -180,13 +185,14 @@ func TestEventPreviewOrphanHoldCleanupProtectsLiveSiblingAndRetries(t *testing.T
 	for _, sibling := range []bool{false, true} {
 		t.Run(fmt.Sprint(sibling), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			eventID, owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			groupHash := sha256.Sum256(append(eventID.Bytes(), owner.Bytes()...))
 			group := fmt.Sprintf("tp-%x", groupHash[:16])
 			hold := calModel.TestLabHold{ID: id, OwnerID: owner, EventID: &eventID, GroupName: group, Via: calModel.ViaEventPreview, ExpiresAt: time.Now().Add(time.Hour)}
 			gate := &eventPreviewGate{candidates: []calModel.TestLabHold{hold}}
 			infra := &previewRecoveryInfra{groupExists: true, labExists: true, nativeErr: errors.New("temporary native failure")}
-			u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+			u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 			u.SetTestLabGate(gate)
 			q.EXPECT().ListExpiredExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).Times(3)
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{}, pgx.ErrNoRows).Times(3)
@@ -244,12 +250,13 @@ func (w previewCommitFailureWorker) UnitOfWork(ctx context.Context) (context.Con
 }
 func TestEventPreviewOrphanSweepLeavesCommittedDeploymentAlone(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	eventID, owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	hash := sha256.Sum256(append(eventID.Bytes(), owner.Bytes()...))
 	group := fmt.Sprintf("tp-%x", hash[:16])
 	gate := &eventPreviewGate{candidates: []calModel.TestLabHold{{ID: id, OwnerID: owner, EventID: &eventID, GroupName: group, Via: calModel.ViaEventPreview, ExpiresAt: time.Now().Add(time.Hour)}}}
 	infra := &previewRecoveryInfra{groupExists: true, labExists: true}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	u.SetTestLabGate(gate)
 	q.EXPECT().ListExpiredExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: group, ExpiresAt: time.Now().Add(time.Hour)}, nil)
@@ -272,7 +279,7 @@ func TestEventPreviewDeployTakesTheStartersTestLease(t *testing.T) {
 	gate := &eventPreviewGate{}
 	infra := &eventPreviewInfra{fakeInfra: fakeInfra{status: exerciseModel.LabDeployStatus{VPNConfig: "author-config"}}}
 	vpn := &fakeVPNStore{}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: vpn})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: vpn})
 	u.SetTestLabGate(gate)
 	var written postgres.CreateExerciseTestDeployParams
 	q.EXPECT().CreateExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error) {
@@ -301,7 +308,7 @@ func TestEventPreviewDeployWithoutRoomSaysNoFreeResources(t *testing.T) {
 	noRoom := calModel.ErrNoTestLabRoom.Err()
 	gate := &eventPreviewGate{fakeGate: fakeGate{err: noRoom}}
 	infra := &fakeInfra{}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	u.SetTestLabGate(gate)
 	_, err := u.DeployEventPreviewVariantTest(context.Background(), uuid.Must(uuid.NewV7()), owner, versionID, variantID, 0)
 	require.ErrorIs(t, err, noRoom)
@@ -311,6 +318,7 @@ func TestEventPreviewDeployWithoutRoomSaysNoFreeResources(t *testing.T) {
 // The preview lease ends like a studio test run: the lab is removed and the run's room is released.
 func TestEventPreviewLeaseEndRemovesTheLabAndReleasesTheRun(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: "tu-" + owner.String(), LabName: "preview", ExpiresAt: time.Now().Add(-time.Minute)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
@@ -318,7 +326,7 @@ func TestEventPreviewLeaseEndRemovesTheLabAndReleasesTheRun(t *testing.T) {
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	gate := &eventPreviewGate{}
 	infra := &eventPreviewInfra{}
-	u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
+	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
 	u.SetTestLabGate(gate)
 	require.NoError(t, u.EndExpiredTestDeploy(context.Background(), owner, id))
 	require.Equal(t, []uuid.UUID{id}, gate.released)
@@ -331,11 +339,13 @@ func TestTestLabCapNamesTheRunningLabAndRemovesNothing(t *testing.T) {
 	for _, previewRunning := range []bool{false, true} {
 		t.Run(fmt.Sprintf("preview running %v", previewRunning), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			owner, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			variantID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			device := exerciseModel.Device{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}
 			variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{device}}}})
 			q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil).AnyTimes()
+			q.EXPECT().GetExerciseByID(gomock.Any(), uuid.Nil).Return(postgres.Exercise{}, nil).AnyTimes() // the module under test is not archived
 			runningVersion, runningExercise := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetExerciseVersionByID(gomock.Any(), runningVersion).Return(postgres.ExerciseVersion{ID: runningVersion, ExerciseID: runningExercise}, nil).AnyTimes()
 			q.EXPECT().GetExerciseByID(gomock.Any(), runningExercise).Return(postgres.Exercise{ID: runningExercise, Name: "Running lab"}, nil).AnyTimes()
@@ -346,7 +356,7 @@ func TestTestLabCapNamesTheRunningLabAndRemovesNothing(t *testing.T) {
 			q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{running}, nil).AnyTimes()
 			infra := &eventPreviewInfra{}
 			gate := &eventPreviewGate{}
-			u := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+			u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 			u.SetTestLabGate(gate)
 			var err error
 			if previewRunning {

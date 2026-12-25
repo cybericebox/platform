@@ -30,6 +30,20 @@ const (
 	// rollups (VPN sessions, lab usage) have consumed it. Fixed, not policy:
 	// the rollups keep what the analytics needs.
 	RolledUpLabTelemetry = day
+	// ClientAddresses is how long a client address is kept on a sign-in attempt, a flag attempt and an admin audit
+	// entry; then the address is erased (the sign-in attempt row goes). Fixed, not policy.
+	ClientAddresses = 90 * day
+	// StaffLetterAttempts is how long the address of a letter of a staff invitation is kept for the limits of the letters (they need a day).
+	// Fixed, not policy.
+	StaffLetterAttempts = 2 * day
+	// StaffInvitationAfterEnd is how long a staff invitation that is closed or ran out unclaimed keeps its address. Fixed, not policy.
+	StaffInvitationAfterEnd = 30 * day
+	// SensitiveAfterEventEnd is how long after the end of the event (or after the rejection of an application) the answers
+	// to sensitive questions and the files uploaded to them are kept. Fixed, not policy: the form promises this number.
+	SensitiveAfterEventEnd = 30 * day
+	// FairPlayReadAfterDecision: the texts of fair play go after SensitiveAfterEventEnd too; a decision or an answer given
+	// later than that stays this long, so the team can read it. Fixed, not policy.
+	FairPlayReadAfterDecision = 7 * day
 )
 
 type (
@@ -103,6 +117,16 @@ type (
 		// AnalyticsEventsEndedBefore: analytics logs of events that ended
 		// before it are removed.
 		AnalyticsEventsEndedBefore time.Time
+		// ClientAddressesBefore: client addresses recorded before it are erased.
+		ClientAddressesBefore time.Time
+		// SensitiveBefore: answers to sensitive questions of events that ended, and of applications rejected, before it go.
+		SensitiveBefore time.Time
+		// FairPlayDecidedBefore: a fair play decision or answer given after its texts were due keeps them until it is older.
+		FairPlayDecidedBefore time.Time
+		// StaffLetterAttemptsBefore: the attempts to write to an address before it go.
+		StaffLetterAttemptsBefore time.Time
+		// StaffInvitationsEndedBefore: the staff invitations closed, or run out unclaimed, before it go.
+		StaffInvitationsEndedBefore time.Time
 	}
 )
 
@@ -162,6 +186,11 @@ func (p Policy) Cutoffs(now time.Time) Cutoffs {
 		UnusedAnswerFilesCreatedBefore: now.Add(-p.UnusedAnswerFile),
 		SignalsCreatedBefore:           now.Add(-p.SignalHistory),
 		AnalyticsEventsEndedBefore:     now.Add(-p.EventAnalyticsAfterEnd),
+		ClientAddressesBefore:          now.Add(-ClientAddresses),
+		SensitiveBefore:                now.Add(-SensitiveAfterEventEnd),
+		FairPlayDecidedBefore:          now.Add(-FairPlayReadAfterDecision),
+		StaffLetterAttemptsBefore:      now.Add(-StaffLetterAttempts),
+		StaffInvitationsEndedBefore:    now.Add(-StaffInvitationAfterEnd),
 	}
 }
 

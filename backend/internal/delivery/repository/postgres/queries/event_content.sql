@@ -104,7 +104,10 @@ SELECT md5(jsonb_build_array(
                  )), ''))::text AS revision,
     coalesce(p.slug, '')::text AS slug,
     CASE WHEN sqlc.arg(page_slug)::text = '' THEN e.name ELSE coalesce(p.title, '') END::text AS title,
-    (sqlc.arg(page_slug)::text = '' OR (p.published_at IS NOT NULL AND p.visibility = 0))::boolean AS allowed
+    (sqlc.arg(page_slug)::text = '' OR (p.published_at IS NOT NULL AND p.visibility = 0))::boolean AS allowed,
+    -- The moments blocks of the document are set to appear at: each one passed is another content.
+    jsonb_path_query_array(coalesce(CASE WHEN sqlc.arg(page_slug)::text = '' THEN e.landing_document ELSE p.document END, 'null'::jsonb),
+                           '$.blocks[*].showFromDate')::jsonb AS show_dates
 FROM events e
 LEFT JOIN event_configs c ON c.event_id = e.id
 LEFT JOIN event_pages p ON p.event_id = e.id AND p.slug = sqlc.arg(page_slug)

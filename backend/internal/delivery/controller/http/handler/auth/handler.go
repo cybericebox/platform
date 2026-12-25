@@ -3,17 +3,20 @@ package auth
 import (
 	"context"
 	"io"
-
-	"github.com/cybericebox/backend/internal/config"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/limits"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
 	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	tablePrefsModel "github.com/cybericebox/backend/internal/model/tablePrefs"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
@@ -91,7 +94,11 @@ type (
 		GetTablePrefs(ctx context.Context, userID uuid.UUID, key string) (*tablePrefsModel.Prefs, error)
 		SaveTablePrefs(ctx context.Context, userID uuid.UUID, key string, prefs tablePrefsModel.Prefs) (tablePrefsModel.Prefs, error)
 		ResetTablePrefs(ctx context.Context, userID uuid.UUID, key string) error
+		DraftKey(ctx context.Context, userID uuid.UUID, cookieID string) (draftKeyModel.Key, error)
+		ForgetDraftKey(ctx context.Context, userID uuid.UUID, cookieID string) error
+		ForgetOtherDraftKeys(ctx context.Context, userID uuid.UUID, cookieID string) error
 		ExportMyData(ctx context.Context, userID uuid.UUID) (*userModel.DataExport, error)
+		RequireConfirmation(ctx context.Context, userID uuid.UUID) error
 		UpdateAccountProfile(
 			ctx context.Context,
 			userID uuid.UUID,
@@ -128,9 +135,25 @@ type (
 			userID uuid.UUID,
 			ceremonyID, name string,
 			credential []byte,
-		) (passkeyModel.Passkey, error)
+		) (passkeyModel.Passkey, []string, *secondFactorModel.Pending, error)
 		ListPasskeys(ctx context.Context, userID uuid.UUID) ([]passkeyModel.Passkey, error)
 		RemovePasskey(ctx context.Context, userID, passkeyID uuid.UUID, currentPassword string) error
+
+		// second factor and step-up (access-control design §6.6)
+		SecondFactorStatus(ctx context.Context, userID uuid.UUID) (secondFactorModel.Status, error)
+		BeginTOTPEnrolment(ctx context.Context, userID uuid.UUID, currentPassword string) (authUseCase.TOTPEnrolment, error)
+		FinishTOTPEnrolment(ctx context.Context, userID uuid.UUID, code string) ([]string, *secondFactorModel.Pending, error)
+		ConfirmSecondFactor(ctx context.Context, userID uuid.UUID, token string) (authUseCase.ConfirmedFactor, error)
+		ResendSecondFactorConfirmation(ctx context.Context, userID uuid.UUID) (*secondFactorModel.Pending, error)
+		RemoveTOTP(ctx context.Context, userID uuid.UUID) error
+		RegenerateRecoveryCodes(ctx context.Context, userID uuid.UUID) ([]string, error)
+		BeginPasskeyStepUp(ctx context.Context, userID uuid.UUID) (authUseCase.PasskeyCeremony, error)
+		StepUp(ctx context.Context, userID uuid.UUID, req authUseCase.StepUpRequest) (secondFactorModel.StepUp, error)
+		SecondStepState(ctx context.Context, mark string) (authUseCase.SecondStepMethods, error)
+		SecondStepTOTP(ctx context.Context, mark, code string, meta authModel.SessionMetadata) (string, string, error)
+		BeginSecondStepPasskey(ctx context.Context, mark string) (authUseCase.PasskeyCeremony, error)
+		SecondStepPasskey(ctx context.Context, mark, ceremonyID string, credential []byte, meta authModel.SessionMetadata) (string, string, error)
+		SecondStepRecovery(ctx context.Context, mark, code string, meta authModel.SessionMetadata) (string, string, error)
 
 		// avatars (S3-backed)
 		UploadAvatar(
@@ -150,6 +173,7 @@ type (
 		DeAuthenticate(ctx *gin.Context)
 		RequireCaptcha(action string) gin.HandlerFunc
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 )
 
@@ -170,71 +194,106 @@ func (h *Handler) Init(public, secured *gin.RouterGroup) {
 	lim := limits.Get()
 	selfCheck := middleware.RateLimitPerUser(lim.AccountActions, lim.AccountActionsWindow)
 
+	// Access declarations (Appendix A.3.2 of the access spec): the public flows read no visibility setting, the
+	// signed-in routes act on the caller's own account only.
+	open := h.prot.Route(authz.PublicRoute(""), nil)
+
 	pub := public.Group("auth")
-	pub.POST("sign-in", h.prot.RequireCaptcha("signIn"), h.signIn)
-	pub.POST("sign-up", h.prot.RequireCaptcha("signUp"), h.signUp)
-	pub.GET("last-email", h.getLastEmail)
-	pub.DELETE("last-email", h.forgetLastEmail)
-	pub.GET("setup", h.getSetup)
-	pub.POST("setup", h.completeSetup)
+	pub.POST("sign-in", open, h.prot.RequireCaptcha("signIn"), h.signIn)
+	// The second step of a sign-in: the credential is the mark the first step left in the browser; its answers are
+	// counted on the mark and against the per-account sign-in lockout.
+	secondStep := pub.Group("sign-in/second-step", noStore)
+	secondStep.GET("", open, h.secondStepState)
+	secondStep.POST("totp", open, h.secondStepTOTP)
+	secondStep.POST("passkey/begin", open, h.secondStepPasskeyBegin)
+	secondStep.POST("passkey", open, h.secondStepPasskey)
+	secondStep.POST("recovery", open, h.secondStepRecovery)
+	pub.POST("sign-up", open, h.prot.RequireCaptcha("signUp"), h.signUp)
+	pub.GET("last-email", open, h.getLastEmail)
+	pub.DELETE("last-email", open, h.forgetLastEmail)
+	pub.GET("setup", open, h.getSetup)
+	pub.POST("setup", open, h.completeSetup)
 
 	// Passkey sign-in: the ceremony start is behind the captcha like the other sign-in forms; the finish is
 	// bound to a one-time server challenge and verified by signature.
 	passkeys := pub.Group("passkeys/sign-in")
-	passkeys.POST("begin", h.prot.RequireCaptcha("passkeySignIn"), h.passkeySignInBegin)
-	passkeys.POST("finish", h.passkeySignInFinish)
+	passkeys.POST("begin", open, h.prot.RequireCaptcha("passkeySignIn"), h.passkeySignInBegin)
+	passkeys.POST("finish", open, h.passkeySignInFinish)
 
 	password := pub.Group("password")
-	password.GET("policy", h.passwordPolicy)
-	password.POST("reset-request", h.prot.RequireCaptcha("forgotPassword"), h.requestPasswordReset)
-	password.POST("reset", h.resetPassword)
-	password.POST("change", h.prot.RequirePermission(rbac.PermSelf), selfCheck, h.changePassword)
+	password.GET("policy", open, h.passwordPolicy)
+	password.POST("reset-request", open, h.prot.RequireCaptcha("forgotPassword"), h.requestPasswordReset)
+	password.POST("reset", open, h.resetPassword)
+	password.POST("change", h.prot.Route(authz.OwnData(), h.prot.RequirePermission(rbac.PermSelf)), selfCheck, h.changePassword)
 
 	google := pub.Group("google")
-	google.GET("", h.googleRedirect)
-	google.GET("register", h.googleRegisterRedirect)
-	google.GET("setup", h.googleSetupRedirect)
-	google.GET("callback", h.googleCallback)
+	google.GET("", open, h.googleRedirect)
+	google.GET("register", open, h.googleRegisterRedirect)
+	google.GET("setup", open, h.googleSetupRedirect)
+	google.GET("callback", open, h.googleCallback)
 	// The pending link of a Google sign-in whose owner is not confirmed yet (the ticket is in a cookie).
 	pending := google.Group("pending")
-	pending.GET("", h.googleLinkPending)
-	pending.POST("code", h.prot.RequireCaptcha("googleLinkCode"), h.googleLinkSendCode)
-	pending.POST("confirm", h.googleLinkConfirm)
-	pending.DELETE("", h.googleLinkCancel)
+	pending.GET("", open, h.googleLinkPending)
+	pending.POST("code", open, h.prot.RequireCaptcha("googleLinkCode"), h.googleLinkSendCode)
+	pending.POST("confirm", open, h.googleLinkConfirm)
+	pending.DELETE("", open, h.googleLinkCancel)
 
 	sec := secured.Group("auth")
 	self := h.prot.RequirePermission(rbac.PermSelf)
-	sec.POST("sign-out", self, h.prot.DeAuthenticate)
-	sec.GET("sessions", self, h.listSessions)
-	sec.DELETE("sessions/:id", self, h.revokeSession)
-	sec.DELETE("sessions", self, h.revokeOtherSessions)
+	own := h.prot.Route(authz.OwnData(), self)
+	sec.POST("sign-out", own, h.forgetDraftKey, h.prot.DeAuthenticate)
+	sec.GET("sessions", own, h.listSessions)
+	sec.DELETE("sessions/:id", own, h.revokeSession)
+	sec.DELETE("sessions", own, h.revokeOtherSessions)
 
 	// slice 4a — account self-management
-	sec.GET("account", self, h.getAccount)
-	sec.GET("me", self, h.getSelfProfile)
-	sec.GET("account/export", self, h.exportMyData)
-	sec.GET("account/table-prefs/:tableKey", self, h.getTablePrefs)
-	sec.PUT("account/table-prefs/:tableKey", self, h.saveTablePrefs)
-	sec.DELETE("account/table-prefs/:tableKey", self, h.resetTablePrefs)
-	sec.PATCH("account/profile", self, h.updateProfile)
+	sec.GET("account", own, h.getAccount)
+	sec.GET("me", own, h.getSelfProfile)
+	sec.GET("account/export", own, h.exportMyData)
+	sec.GET("account/table-prefs/:tableKey", own, h.getTablePrefs)
+	sec.PUT("account/table-prefs/:tableKey", own, h.saveTablePrefs)
+	sec.DELETE("account/table-prefs/:tableKey", own, h.resetTablePrefs)
+	sec.PATCH("account/profile", own, h.updateProfile)
 	sec.POST(
 		"account/email",
-		self,
+		own,
 		selfCheck,
+		h.confirmedBeforeCaptcha,
 		h.prot.RequireCaptcha("emailChange"),
 		h.requestEmailChange,
 	)
-	sec.DELETE("account", self, h.deleteAccount)
-	sec.POST("account/avatar", self, h.uploadAvatar)
-	sec.DELETE("account/avatar", self, h.removeAvatar)
-	sec.GET("passkeys", self, h.listPasskeys)
-	sec.POST("passkeys/registration/begin", self, selfCheck, h.passkeyRegistrationBegin)
-	sec.POST("passkeys/registration/finish", self, h.passkeyRegistrationFinish)
-	sec.DELETE("passkeys/:id", self, h.removePasskey)
-	sec.POST("google/link", self, h.googleLink)
-	sec.DELETE("google/link", self, h.unlinkGoogle)
+	sec.DELETE("account", own, h.deleteAccount)
+	sec.POST("account/avatar", own, h.uploadAvatar)
+	sec.DELETE("account/avatar", own, h.removeAvatar)
+	sec.GET("passkeys", own, h.listPasskeys)
+	sec.POST("passkeys/registration/begin", own, selfCheck, h.passkeyRegistrationBegin)
+	sec.POST("passkeys/registration/finish", own, h.passkeyRegistrationFinish)
+	sec.DELETE("passkeys/:id", own, h.removePasskey)
+	// The second factor and the step-up (access-control design §6.6, N25-N29).
+	sec.GET("second-factor", own, h.secondFactorStatus)
+	sec.POST("totp/begin", own, selfCheck, h.totpBegin)
+	sec.POST("totp/finish", own, selfCheck, h.totpFinish)
+	sec.POST("second-factor/confirm", own, selfCheck, h.secondFactorConfirm)
+	sec.POST("second-factor/resend", own, selfCheck, h.secondFactorResend)
+	sec.DELETE("totp", own, h.removeTOTP)
+	sec.POST("recovery-codes", own, selfCheck, h.regenerateRecoveryCodes)
+	sec.POST("step-up/passkey/begin", own, selfCheck, h.stepUpPasskeyBegin)
+	sec.POST("step-up", own, selfCheck, h.stepUp)
+	sec.POST("google/link", own, h.googleLink)
+	sec.DELETE("google/link", own, h.unlinkGoogle)
 
-	pub.POST("account/email/confirm", h.confirmEmailChange)
+	// The key the catalog editor seals its local drafts with: one per person and browser (at most
+	// draftKeyModel.MaxPerUser keys per person, the least recently used go first). Own data (owner decision
+	// 2026-11-23, A.3 #47); the editor-origin check stays a layer, and the requests of one person are limited.
+	secured.Group("me").POST(
+		"draft-key",
+		own,
+		h.requireEditorOrigin,
+		middleware.RateLimitPerUser(draftKeyRequestsPerMinute, time.Minute),
+		h.draftKey,
+	)
+
+	pub.POST("account/email/confirm", open, h.confirmEmailChange)
 	// Public avatar proxy: streams the stored image so the bucket stays private.
-	pub.GET("avatar/:id", middleware.PublicMedia, h.getAvatar)
+	pub.GET("avatar/:id", open, middleware.PublicMedia, h.getAvatar)
 }

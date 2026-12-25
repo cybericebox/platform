@@ -1,4 +1,10 @@
 -- name: CreateNotificationBroadcast :one
+-- The broadcast owns references to the uploaded images of its email body (file_ids): the copy opened from the journal
+-- keeps them after the templates it was made from are gone.
+WITH referenced AS (
+    INSERT INTO file_references (ref_type, ref_id, file_id)
+        SELECT sqlc.arg(ref_type)::text, sqlc.arg(id)::uuid, unnest(sqlc.arg(file_ids)::uuid[])
+        ON CONFLICT DO NOTHING)
 INSERT INTO notification_broadcasts (id, scope_event_id, created_by, channels, subject, preheader, email_body, email_styling,
                                      inapp_title, inapp_body, inapp_link, audience, recipient_count, status)
 VALUES (sqlc.arg(id), sqlc.narg(scope_event_id), sqlc.narg(created_by), sqlc.arg(channels)::text[], sqlc.arg(subject),
@@ -17,7 +23,16 @@ SELECT b.*,
         WHERE d.broadcast_id = b.id
           AND d.status = 'done'
           AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                          WHERE t.dispatch_id = d.id AND t.status = 'error'))::bigint AS sent_count
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> '')))::bigint AS sent_count,
+       (SELECT count(*) FROM notification_dispatches d
+        WHERE d.broadcast_id = b.id
+          AND d.status = 'done'
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                      WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> '')))::bigint AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -30,7 +45,8 @@ SELECT b.*,
        COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email, '')::text AS created_by_name,
        COALESCE(e.name, '')::text                                                          AS event_name,
        c.failed::bigint                                                                    AS failed_count,
-       c.sent::bigint                                                                      AS sent_count
+       c.sent::bigint                                                                      AS sent_count,
+       c.skipped::bigint                                                                   AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -39,7 +55,15 @@ LEFT JOIN LATERAL (
                                           WHERE t.dispatch_id = d.id AND t.status = 'error'))      AS failed,
            count(*) FILTER (WHERE d.status = 'done'
                               AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                                              WHERE t.dispatch_id = d.id AND t.status = 'error')) AS sent
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> ''))) AS sent,
+           -- A skipped target was deliberately not sent; rows stored before that status are done with a text.
+           count(*) FILTER (WHERE d.status = 'done'
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                          WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> ''))) AS skipped
     FROM notification_dispatches d
     WHERE d.broadcast_id = b.id) c ON true
 WHERE (sqlc.arg(scope_filter)::text = ''
@@ -52,7 +76,7 @@ WHERE (sqlc.arg(scope_filter)::text = ''
     OR strpos(lower(b.subject), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(b.inapp_title), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower(sqlc.arg(search)::text)) > 0)
-  AND (sqlc.arg(status_filter)::text = '' OR b.status = sqlc.arg(status_filter)::text)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR b.status = ANY (sqlc.arg(status_filters)::text[]))
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'subject' AND sqlc.arg(sort_dir)::text = 'asc' THEN lower(b.subject) END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'subject' AND sqlc.arg(sort_dir)::text = 'desc' THEN lower(b.subject) END DESC,
@@ -85,7 +109,7 @@ WHERE (sqlc.arg(scope_filter)::text = ''
     OR strpos(lower(b.subject), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(b.inapp_title), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower(sqlc.arg(search)::text)) > 0)
-  AND (sqlc.arg(status_filter)::text = '' OR b.status = sqlc.arg(status_filter)::text);
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR b.status = ANY (sqlc.arg(status_filters)::text[]));
 
 -- name: FinishNotificationBroadcast :exec
 UPDATE notification_broadcasts
@@ -123,8 +147,8 @@ FROM notification_dispatches d
 LEFT JOIN users u ON u.id = d.recipient_user_id
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = sqlc.arg(broadcast_id)
-  AND (sqlc.arg(status_filter)::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = sqlc.arg(status_filter)::text)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY (sqlc.arg(status_filters)::text[]))
 ORDER BY (t.status = 'error') DESC NULLS LAST, d.created_at, d.id, t.channel
 LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 
@@ -133,20 +157,59 @@ SELECT count(*)
 FROM notification_dispatches d
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = sqlc.arg(broadcast_id)
-  AND (sqlc.arg(status_filter)::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = sqlc.arg(status_filter)::text);
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY (sqlc.arg(status_filters)::text[]));
 
 -- name: ListPlatformBroadcastAudience :many
--- kind: all | roles | users. Only active, non-deleted accounts with an email.
+-- kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+-- that is set; the values of one field are alternatives.
 SELECT id, email, first_name, last_name
 FROM users
 WHERE status = 'active'
   AND deleted_at IS NULL
   AND email <> ''
   AND (sqlc.arg(kind)::text = 'all'
-    OR (sqlc.arg(kind)::text = 'roles' AND role = ANY(sqlc.arg(roles)::text[]))
-    OR (sqlc.arg(kind)::text = 'users' AND id = ANY(sqlc.arg(user_ids)::uuid[])))
+    -- A role is one given on everything; "user" is an account with none.
+    OR (sqlc.arg(kind)::text = 'roles' AND (
+        EXISTS (SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY(sqlc.arg(roles)::text[]))
+        OR ('user' = ANY(sqlc.arg(roles)::text[])
+            AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL))))
+    OR (sqlc.arg(kind)::text = 'users' AND id = ANY(sqlc.arg(user_ids)::uuid[]))
+    OR (sqlc.arg(kind)::text = 'filter'
+        AND (cardinality(sqlc.arg(event_ids)::uuid[]) = 0
+            OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+                SELECT 1 FROM event_participants p
+                WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+            OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+                SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+        AND (cardinality(sqlc.arg(roles)::text[]) = 0
+            OR EXISTS (SELECT 1 FROM access_holdings h
+                       WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY(sqlc.arg(roles)::text[]))
+            OR ('user' = ANY(sqlc.arg(roles)::text[])
+                AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL)))
+        AND (cardinality(sqlc.arg(group_ids)::uuid[]) = 0
+            OR EXISTS (SELECT 1 FROM access_group_members m
+                                JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                       WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+        AND (sqlc.arg(active_days)::int = 0
+            OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))))
 ORDER BY id;
+
+-- name: ListBroadcastAudienceNames :many
+-- The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+SELECT 'event'::text AS kind, e.id::text AS key, e.name::text AS name, true AS live
+FROM events e
+WHERE e.id = ANY(sqlc.arg(event_ids)::uuid[])
+UNION ALL
+SELECT 'group', g.id::text, g.name::text, g.archived_at IS NULL
+FROM access_groups g
+WHERE g.id = ANY(sqlc.arg(group_ids)::uuid[])
+UNION ALL
+SELECT 'role', r.key, r.name::text, true
+FROM access_roles r
+WHERE r.event_id IS NULL AND r.key = ANY(sqlc.arg(roles)::text[]);
 
 -- name: ListEventBroadcastAudience :many
 -- kind: all_participants (approved and pending) | approved | pending |
@@ -158,7 +221,7 @@ WHERE u.status = 'active'
   AND u.email <> ''
   AND (
     (sqlc.arg(kind)::text = 'staff'
-        AND EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = sqlc.arg(event_id) AND m.user_id = u.id))
+        AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = sqlc.arg(event_id)::uuid AND h.user_id = u.id))
     OR (sqlc.arg(kind)::text <> 'staff' AND EXISTS (
         SELECT 1 FROM event_participants p
         WHERE p.event_id = sqlc.arg(event_id)

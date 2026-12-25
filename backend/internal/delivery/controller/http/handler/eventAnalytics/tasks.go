@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -23,24 +24,26 @@ import (
 type TasksUseCase interface {
 	GetEventAnalyticsTasks(ctx context.Context, eventID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.TasksView, error)
 	GetEventAnalyticsTaskDetail(ctx context.Context, eventID, challengeID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.TaskDetailView, error)
+	GetEventAnalyticsTaskChoices(ctx context.Context, eventID, challengeID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.TaskChoicesView, error)
 	GetEventAnalyticsTaskWrongAnswers(ctx context.Context, eventID, challengeID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.WrongAnswersView, error)
 }
 
 // initTasks registers the Tasks routes on the analytics group. The wrong
-// answer texts are behind requireSensitive; nothing else is.
+// answer texts and the choices (they mark what is right) are behind requireSensitive; nothing else is.
 func (h *Handler) initTasks(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
-	analytics.GET("tasks", h.requireSections, h.tasks)
-	analytics.GET("tasks/export.csv", h.requireExport, h.exportTasks)
-	analytics.GET("tasks/:challengeID", h.requireSections, h.taskDetail)
-	analytics.GET("tasks/:challengeID/wrong-answers", h.requireSensitive, h.taskWrongAnswers)
+	analytics.GET("tasks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.tasks)
+	analytics.GET("tasks/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportTasks)
+	analytics.GET("tasks/:challengeID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.taskDetail)
+	analytics.GET("tasks/:challengeID/wrong-answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.taskWrongAnswers)
+	analytics.GET("tasks/:challengeID/choices", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.taskChoices)
 }
 
 type (
 	tasksResponse struct {
-		Tasks  []taskRowResponse  `json:"Tasks"`
-		Groups []groupRowResponse `json:"Groups"`
-		Period periodResponse     `json:"Period"`
+		Tasks   []taskRowResponse   `json:"Tasks"`
+		Modules []moduleRowResponse `json:"Modules"`
+		Period  periodResponse      `json:"Period"`
 	}
 
 	// taskRowResponse: the durations are seconds, null while nobody solved
@@ -50,8 +53,8 @@ type (
 		Name             string              `json:"Name"`
 		Difficulty       string              `json:"Difficulty"`
 		Points           int32               `json:"Points"`
-		GroupID          uuid.UUID           `json:"GroupID"`
-		GroupName        string              `json:"GroupName"`
+		ModuleID         uuid.UUID           `json:"ModuleID"`
+		ModuleName       string              `json:"ModuleName"`
 		Attempts         int64               `json:"Attempts"`
 		Correct          int64               `json:"Correct"`
 		TeamsTried       int64               `json:"TeamsTried"`
@@ -75,9 +78,9 @@ type (
 		ExpectedMax float64 `json:"ExpectedMax"`
 	}
 
-	groupRowResponse struct {
-		GroupID    uuid.UUID `json:"GroupID"`
-		GroupName  string    `json:"GroupName"`
+	moduleRowResponse struct {
+		ModuleID   uuid.UUID `json:"ModuleID"`
+		ModuleName string    `json:"ModuleName"`
 		Tasks      int64     `json:"Tasks"`
 		Attempts   int64     `json:"Attempts"`
 		TeamsTried int64     `json:"TeamsTried"`
@@ -118,6 +121,36 @@ type (
 		MedianSeconds *int64  `json:"MedianSeconds"`
 	}
 
+	taskChoicesResponse struct {
+		// Type is empty (and Variants empty) for a question answered by typing.
+		Type     string                  `json:"Type" enums:"one,many,match"`
+		Variants []choiceVariantResponse `json:"Variants"`
+		Period   periodResponse          `json:"Period"`
+	}
+
+	choiceVariantResponse struct {
+		VariantIndex int32                  `json:"VariantIndex"`
+		Teams        int64                  `json:"Teams"`
+		Options      []choiceOptionResponse `json:"Options"`
+		Pairs        []choicePairResponse   `json:"Pairs"`
+	}
+
+	choiceOptionResponse struct {
+		ID      uuid.UUID `json:"ID"`
+		Text    string    `json:"Text"`
+		Teams   int64     `json:"Teams"`
+		Correct bool      `json:"Correct"`
+	}
+
+	choicePairResponse struct {
+		LeftID    uuid.UUID `json:"LeftID"`
+		RightID   uuid.UUID `json:"RightID"`
+		LeftText  string    `json:"LeftText"`
+		RightText string    `json:"RightText"`
+		Teams     int64     `json:"Teams"`
+		Correct   bool      `json:"Correct"`
+	}
+
 	wrongAnswersResponse struct {
 		Answers []wrongAnswerResponse `json:"Answers"`
 		Period  periodResponse        `json:"Period"`
@@ -132,7 +165,7 @@ type (
 )
 
 // tasks godoc
-// @Summary Per-task analytics with the difficulty calibration and group summary
+// @Summary Per-task analytics with the difficulty calibration and module summary
 // @Description §6.3 Tasks. Attempts, solves, solve rate (solvers ÷ teams that tried), median time to solve from the start and from the first open, first blood, hints and points spent, over the period (default: the event's window).
 // @Tags event-analytics
 // @Produce json
@@ -182,10 +215,10 @@ func (h *Handler) exportTasks(ctx *gin.Context) {
 		return
 	}
 	w := startAnalyticsCSV(ctx, "tasks")
-	_ = w.Write([]string{usertext.ColTask, usertext.ColGroup, usertext.ColDifficulty, usertext.ColPoints, usertext.ColAttempts, usertext.ColCorrectAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpened, usertext.ColSolveCount,
+	_ = w.Write([]string{usertext.ColTask, usertext.ColModule, usertext.ColDifficulty, usertext.ColPoints, usertext.ColAttempts, usertext.ColCorrectAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpened, usertext.ColSolveCount,
 		usertext.ColSolveShare, usertext.ColMedianFromStartSeconds, usertext.ColMedianFromOpenSeconds, usertext.ColFirstBlood, usertext.ColFirstBloodTimeUTC, usertext.ColHints, usertext.ColPointsSpent, usertext.ColCalibration})
 	for _, t := range v.Tasks {
-		_ = w.Write([]string{csvCellText(t.Name), csvCellText(t.GroupName), t.Difficulty, strconv.Itoa(int(t.Points)),
+		_ = w.Write([]string{csvCellText(t.Name), csvCellText(t.ModuleName), t.Difficulty, strconv.Itoa(int(t.Points)),
 			strconv.FormatInt(t.Attempts, 10), strconv.FormatInt(t.Correct, 10), strconv.FormatInt(t.TeamsTried, 10), strconv.FormatInt(t.TeamsOpened, 10),
 			strconv.FormatInt(t.Solves, 10), csvRate(t.SolveRate), csvSeconds(t.MedianSinceStart), csvSeconds(t.MedianSinceOpen),
 			csvCellText(t.FirstBloodTeam), csvTimePtr(t.FirstBloodAt), strconv.FormatInt(t.HintsOpened, 10), strconv.FormatInt(t.HintPoints, 10),
@@ -228,6 +261,42 @@ func (h *Handler) taskDetail(ctx *gin.Context) {
 		HintEffect: hintEffectResponse{With: toHintGroupResponse(v.HintEffect.With), Without: toHintGroupResponse(v.HintEffect.Without)},
 		Period:     periodResponse{From: v.Period.From, To: v.Period.To}, RefreshedAt: v.RefreshedAt, Final: v.Final,
 	})
+}
+
+// taskChoices godoc
+// @Summary How many teams chose each option or pair of a choice or a matching question (restricted)
+// @Description Over all attempts of the period, a team once per option or pair, per variant; right is what the key or an accepted correction holds. It marks what is right, so it has the access of the wrong answer texts.
+// @Tags event-analytics
+// @Produce json
+// @Param id path string true "event ID"
+// @Param challengeID path string true "event challenge ID"
+// @Param from query string false "period start (RFC 3339)"
+// @Param to query string false "period end, exclusive (RFC 3339)"
+// @Success 200 {object} response.Response{data=taskChoicesResponse}
+// @Router /events/{id}/manage/analytics/tasks/{challengeID}/choices [get]
+func (h *Handler) taskChoices(ctx *gin.Context) {
+	eventID, challengeID, from, to, ok := parseTaskRequest(ctx)
+	if !ok {
+		return
+	}
+	v, err := h.useCase.GetEventAnalyticsTaskChoices(ctx, eventID, challengeID, from, to)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out := taskChoicesResponse{Type: string(v.Type), Variants: make([]choiceVariantResponse, 0, len(v.Variants)), Period: periodResponse{From: v.Period.From, To: v.Period.To}}
+	for _, variant := range v.Variants {
+		item := choiceVariantResponse{VariantIndex: variant.Variant, Teams: variant.Teams,
+			Options: make([]choiceOptionResponse, 0, len(variant.Options)), Pairs: make([]choicePairResponse, 0, len(variant.Pairs))}
+		for _, o := range variant.Options {
+			item.Options = append(item.Options, choiceOptionResponse{ID: o.ID, Text: o.Text, Teams: o.Teams, Correct: o.Correct})
+		}
+		for _, p := range variant.Pairs {
+			item.Pairs = append(item.Pairs, choicePairResponse{LeftID: p.LeftID, RightID: p.RightID, LeftText: p.LeftText, RightText: p.RightText, Teams: p.Teams, Correct: p.Correct})
+		}
+		out.Variants = append(out.Variants, item)
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // taskWrongAnswers godoc
@@ -276,16 +345,16 @@ func toTasksResponse(v eventAnalyticsUseCase.TasksView) tasksResponse {
 	for _, t := range v.Tasks {
 		tasks = append(tasks, toTaskRowResponse(t))
 	}
-	groups := make([]groupRowResponse, 0, len(v.Groups))
-	for _, g := range v.Groups {
-		groups = append(groups, groupRowResponse{GroupID: g.GroupID, GroupName: g.GroupName, Tasks: g.Tasks, Attempts: g.Attempts, TeamsTried: g.TeamsTried, Solves: g.Solves, SolveRate: g.SolveRate})
+	modules := make([]moduleRowResponse, 0, len(v.Modules))
+	for _, g := range v.Modules {
+		modules = append(modules, moduleRowResponse{ModuleID: g.ModuleID, ModuleName: g.ModuleName, Tasks: g.Tasks, Attempts: g.Attempts, TeamsTried: g.TeamsTried, Solves: g.Solves, SolveRate: g.SolveRate})
 	}
-	return tasksResponse{Tasks: tasks, Groups: groups, Period: periodResponse{From: v.Period.From, To: v.Period.To}}
+	return tasksResponse{Tasks: tasks, Modules: modules, Period: periodResponse{From: v.Period.From, To: v.Period.To}}
 }
 
 func toTaskRowResponse(t eventAnalyticsUseCase.TaskRowView) taskRowResponse {
 	return taskRowResponse{
-		ChallengeID: t.ChallengeID, Name: t.Name, Difficulty: t.Difficulty, Points: t.Points, GroupID: t.GroupID, GroupName: t.GroupName,
+		ChallengeID: t.ChallengeID, Name: t.Name, Difficulty: t.Difficulty, Points: t.Points, ModuleID: t.ModuleID, ModuleName: t.ModuleName,
 		Attempts: t.Attempts, Correct: t.Correct, TeamsTried: t.TeamsTried, TeamsOpened: t.TeamsOpened, Solves: t.Solves, SolveRate: t.SolveRate,
 		MedianSinceStart: t.MedianSinceStart, MedianSinceOpen: t.MedianSinceOpen,
 		FirstBloodTeam: t.FirstBloodTeam, FirstBloodAt: t.FirstBloodAt, HintsOpened: t.HintsOpened, HintPoints: t.HintPoints,

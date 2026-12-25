@@ -44,6 +44,23 @@ type eventManagerSignalPayload struct {
 	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
 }
 
+// eventHeadSignalPayload is the variable contract of the two notices about the head of an event (platform templates only).
+type eventHeadSignalPayload struct {
+	Type          NotificationType
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"The person the notice is about" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event public name" default:"Cyber ICE Box CTF"`
+	EventURL      string `var:"event_url" desc:"Event site link, ends with a slash" default:"https://ctf-2026.example.org/"`
+	Note          string `var:"note" desc:"How the change happened, one sentence"`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"participant@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
 // eventLabFailedSignalPayload is the variable contract of the moderator-facing
 // laboratory failure signal "Laboratory failed" (platform templates only).
 type eventLabFailedSignalPayload struct {
@@ -60,6 +77,59 @@ type eventLabFailedSignalPayload struct {
 	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
 	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
 	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+// eventModulesUnscheduledSignalPayload is the variable contract of the warning about modules without a show time.
+type eventModulesUnscheduledSignalPayload struct {
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the tasks" default:"https://ctf-2026.example.org/manage/exercises"`
+	Count         string `var:"count" desc:"Number of tasks without a show time" default:"3"`
+	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+// eventModulesNoneVisibleSignalPayload is the variable contract of the alarm of a started event without a module.
+type eventModulesNoneVisibleSignalPayload struct {
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the tasks" default:"https://ctf-2026.example.org/manage/exercises"`
+	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+func (eventModulesUnscheduledSignalPayload) NotificationType() NotificationType {
+	return NotificationType(signalModel.TypeEventModulesUnscheduled)
+}
+func (eventModulesUnscheduledSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventModulesUnscheduledSignalPayload) Marshal() (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
+}
+
+func (eventModulesNoneVisibleSignalPayload) NotificationType() NotificationType {
+	return NotificationType(signalModel.TypeEventModulesNoneVisible)
+}
+func (eventModulesNoneVisibleSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventModulesNoneVisibleSignalPayload) Marshal() (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
 }
 
 func (eventLabFailedSignalPayload) NotificationType() NotificationType {
@@ -82,6 +152,12 @@ func (eventManagerSignalPayload) Marshal() (json.RawMessage, error) {
 	return json.RawMessage(`{}`), nil
 }
 
+func (p eventHeadSignalPayload) NotificationType() NotificationType { return p.Type }
+func (eventHeadSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventHeadSignalPayload) Marshal() (json.RawMessage, error) { return json.RawMessage(`{}`), nil }
+
 func (p eventSignalPayload) NotificationType() NotificationType { return p.Type }
 func (eventSignalPayload) NotificationChannels() []NotificationChannel {
 	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
@@ -93,6 +169,12 @@ func init() {
 	// The role label placeholder is Ukrainian text: it comes from the text module, not from a struct tag.
 	setDescriptorDefault(NotificationType(signalModel.TypeEventManagerAssigned), "role_name", usertext.RoleModerator)
 	Register(eventLabFailedSignalPayload{})
+	for _, typ := range []signalModel.Type{signalModel.TypeEventHeadAssigned, signalModel.TypeEventHeadRemoved} {
+		Register(eventHeadSignalPayload{Type: NotificationType(typ)})
+		setDescriptorDefault(NotificationType(typ), "note", usertext.HeadAssignedNote)
+	}
+	Register(eventModulesUnscheduledSignalPayload{})
+	Register(eventModulesNoneVisibleSignalPayload{})
 	for _, typ := range eventScopedSignals {
 		Register(eventSignalPayload{Type: NotificationType(typ)})
 	}
@@ -117,6 +199,24 @@ func init() {
 	descriptorsByType[finishedType] = append(descriptorsByType[finishedType], VariableDescriptor{
 		Name: "finish_at", Description: "Event finish (Kyiv time)", Default: "01.10.2026 18:00",
 	})
+	// A message of fair play carries its own neutral text.
+	for _, typ := range []signalModel.Type{signalModel.TypeParticipantFairPlayDecision, signalModel.TypeParticipantFairPlayAnswer} {
+		noticeType := NotificationType(typ)
+		descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+			VariableDescriptor{Name: "message", Description: "The text of the message to the team", Default: "The jury has looked at the course of the event."},
+		)
+	}
+	// A reminder of a requirement names the form and, when there is one, its deadline.
+	for _, typ := range []signalModel.Type{signalModel.TypeParticipantRequirementReminder, signalModel.TypeParticipantRequirementDeadlineNear, signalModel.TypeParticipantRequirementOverdue} {
+		noticeType := NotificationType(typ)
+		descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+			VariableDescriptor{Name: "form_title", Description: "The title of the form", Default: "Participant agreement"},
+		)
+		if typ != signalModel.TypeParticipantRequirementReminder {
+			descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+				VariableDescriptor{Name: "deadline_at", Description: "The deadline (Kyiv time)", Default: "01.10.2026 10:00"})
+		}
+	}
 	teamInvitationType := NotificationType(signalModel.TypeParticipantTeamInvitationSent)
 	descriptorsByType[teamInvitationType] = append(descriptorsByType[teamInvitationType],
 		VariableDescriptor{Name: "invite_url", Description: "Team invitation acceptance link", Default: "https://example.org/join"},

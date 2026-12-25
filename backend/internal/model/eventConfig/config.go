@@ -81,10 +81,12 @@ type EventConfig struct {
 	MinTeamSize            *int32
 	MaxTeams               *int32
 	AllowPseudonyms        bool
-	// ShowDifficulty is a participant presentation toggle. HintsDisabled hides
-	// hints of every task (it can only hide them; each task decides otherwise).
+	// ShowDifficulty is a participant presentation toggle.
 	ShowDifficulty bool
-	HintsDisabled  bool
+	// BoardView is read with the row; it is written by its own query, not by Update.
+	BoardView BoardView
+	// ShowPartNamesBeforeOpen names the parts that have not opened to participants, guests and hall screens.
+	ShowPartNamesBeforeOpen bool
 	// HintChargeMode: how unlocked hint costs are charged (W4).
 	HintChargeMode HintChargeMode
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can
@@ -137,7 +139,6 @@ type ConfigInput struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
-	HintsDisabled          bool
 	HintChargeMode         HintChargeMode
 	MaxFlagAttempts        *int32
 	Countdown              CountdownSettings
@@ -155,6 +156,36 @@ const (
 )
 
 func (m HintChargeMode) Valid() bool { return m == HintChargeReward || m == HintChargeBalance }
+
+// BoardView is how the participant board of the event is drawn: a list of big tasks, or tiles. A setting of the event; it
+// changes nothing about what a team may do.
+type BoardView int16
+
+const (
+	BoardViewList BoardView = iota
+	BoardViewTiles
+)
+
+func (v BoardView) Valid() bool { return v == BoardViewList || v == BoardViewTiles }
+
+// String is the name the API uses.
+func (v BoardView) String() string {
+	if v == BoardViewTiles {
+		return "tiles"
+	}
+	return "list"
+}
+
+// ParseBoardView reads the name the API uses.
+func ParseBoardView(name string) (BoardView, bool) {
+	switch name {
+	case "list":
+		return BoardViewList, true
+	case "tiles":
+		return BoardViewTiles, true
+	}
+	return BoardViewList, false
+}
 
 // NewEventConfig builds the 1:1 config row created alongside a new Event, with
 // safe closed/hidden defaults and Participation unset.
@@ -241,7 +272,6 @@ func (c *EventConfig) Update(in ConfigInput, now time.Time, by uuid.UUID) error 
 	c.MaxTeams = cloneLimit(in.MaxTeams)
 	c.AllowPseudonyms = in.AllowPseudonyms
 	c.ShowDifficulty = in.ShowDifficulty
-	c.HintsDisabled = in.HintsDisabled
 	if !in.HintChargeMode.Valid() {
 		return ErrHintChargeModeInvalid.Err()
 	}
@@ -301,6 +331,9 @@ func (c *EventConfig) SetResultsSettings(visibility Visibility, in ResultsSettin
 	in.FreezeEndMode = in.FreezeEndMode.OrDefault()
 	in.FreezeBannerText = strings.TrimSpace(in.FreezeBannerText)
 	in.FreezeBannerLevel = FreezeBannerLevelOrDefault(in.FreezeBannerLevel)
+	in.SolvesVisibility = in.SolvesVisibility.OrDefault()
+	in.ResultsDetail = in.ResultsDetail.OrDefault()
+	in.TeamDetail = in.TeamDetail.OrDefault()
 	c.ScoreboardVisibility = visibility
 	c.Results = in
 	c.touch(now, by)

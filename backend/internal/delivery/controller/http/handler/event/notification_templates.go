@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
@@ -59,38 +60,44 @@ type eventEmailTemplateResponse struct {
 }
 
 type eventInAppTemplateRequest struct {
-	NotificationType string          `json:"NotificationType"`
-	Title            string          `json:"Title"`
-	Body             string          `json:"Body"`
-	Link             string          `json:"Link"`
-	Icon             string          `json:"Icon"`
-	Tone             string          `json:"Tone"`
-	AccentColor      string          `json:"AccentColor"`
-	Surface          string          `json:"Surface"`
-	AutoDismissMs    *int32          `json:"AutoDismissMs"`
-	Actions          json.RawMessage `json:"Actions" swaggertype:"object"`
-	Dismissible      bool            `json:"Dismissible"`
+	NotificationType string `json:"NotificationType"`
+	Title            string `json:"Title"`
+	Body             string `json:"Body"`
+	// TitleEn and BodyEn are the optional English copy; empty means there is none.
+	TitleEn       string          `json:"TitleEn"`
+	BodyEn        string          `json:"BodyEn"`
+	Link          string          `json:"Link"`
+	Icon          string          `json:"Icon"`
+	Tone          string          `json:"Tone"`
+	AccentColor   string          `json:"AccentColor"`
+	Surface       string          `json:"Surface"`
+	AutoDismissMs *int32          `json:"AutoDismissMs"`
+	Actions       json.RawMessage `json:"Actions" swaggertype:"object"`
+	Dismissible   bool            `json:"Dismissible"`
 }
 
 type eventInAppTemplateResponse struct {
-	ID               uuid.UUID       `json:"ID"`
-	ScopeEventID     *uuid.UUID      `json:"ScopeEventID"`
-	NotificationType string          `json:"NotificationType"`
-	Status           string          `json:"Status"`
-	Title            string          `json:"Title"`
-	Body             string          `json:"Body"`
-	Link             string          `json:"Link"`
-	Icon             string          `json:"Icon"`
-	Tone             string          `json:"Tone"`
-	AccentColor      string          `json:"AccentColor"`
-	Surface          string          `json:"Surface"`
-	AutoDismissMs    *int32          `json:"AutoDismissMs"`
-	Actions          json.RawMessage `json:"Actions" swaggertype:"object"`
-	Dismissible      bool            `json:"Dismissible"`
-	PublishedAt      *time.Time      `json:"PublishedAt"`
-	UpdatedByUserID  *uuid.UUID      `json:"UpdatedByUserID"`
-	CreatedAt        time.Time       `json:"CreatedAt"`
-	UpdatedAt        time.Time       `json:"UpdatedAt"`
+	ID               uuid.UUID  `json:"ID"`
+	ScopeEventID     *uuid.UUID `json:"ScopeEventID"`
+	NotificationType string     `json:"NotificationType"`
+	Status           string     `json:"Status"`
+	Title            string     `json:"Title"`
+	Body             string     `json:"Body"`
+	// TitleEn and BodyEn are the optional English copy; empty means there is none.
+	TitleEn         string          `json:"TitleEn"`
+	BodyEn          string          `json:"BodyEn"`
+	Link            string          `json:"Link"`
+	Icon            string          `json:"Icon"`
+	Tone            string          `json:"Tone"`
+	AccentColor     string          `json:"AccentColor"`
+	Surface         string          `json:"Surface"`
+	AutoDismissMs   *int32          `json:"AutoDismissMs"`
+	Actions         json.RawMessage `json:"Actions" swaggertype:"object"`
+	Dismissible     bool            `json:"Dismissible"`
+	PublishedAt     *time.Time      `json:"PublishedAt"`
+	UpdatedByUserID *uuid.UUID      `json:"UpdatedByUserID"`
+	CreatedAt       time.Time       `json:"CreatedAt"`
+	UpdatedAt       time.Time       `json:"UpdatedAt"`
 	// Source is "platform" for an inherited platform version (read-only) and
 	// "event" for a row owned by this Event.
 	Source string `json:"Source" enums:"platform,event"`
@@ -107,7 +114,7 @@ func ownedEventEmailTemplateResponse(t emailModel.EmailTemplate) eventEmailTempl
 }
 
 func eventInAppTemplateToResponse(t inAppModel.InAppTemplate, source string) eventInAppTemplateResponse {
-	return eventInAppTemplateResponse{ID: t.ID, ScopeEventID: t.ScopeEventID, NotificationType: t.NotificationType, Status: string(t.Status), Title: t.Title, Body: t.Body, Link: t.Link, Icon: t.Icon, Tone: t.Tone, AccentColor: t.AccentColor, Surface: t.Surface, AutoDismissMs: t.AutoDismissMs, Actions: t.Actions, Dismissible: t.Dismissible, PublishedAt: t.PublishedAt, UpdatedByUserID: t.UpdatedByUserID, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Source: source}
+	return eventInAppTemplateResponse{ID: t.ID, ScopeEventID: t.ScopeEventID, NotificationType: t.NotificationType, Status: string(t.Status), Title: t.Title, Body: t.Body, TitleEn: t.TitleEn, BodyEn: t.BodyEn, Link: t.Link, Icon: t.Icon, Tone: t.Tone, AccentColor: t.AccentColor, Surface: t.Surface, AutoDismissMs: t.AutoDismissMs, Actions: t.Actions, Dismissible: t.Dismissible, PublishedAt: t.PublishedAt, UpdatedByUserID: t.UpdatedByUserID, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Source: source}
 }
 
 // ownedEventInAppTemplateResponse renders a row returned by a mutation, which
@@ -188,6 +195,7 @@ func (h *Handler) createEventEmailTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "email-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventEmailTemplateResponse(t))
 }
 
@@ -348,6 +356,7 @@ func (h *Handler) customizeEventEmailTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "email-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventEmailTemplateResponse(t))
 }
 
@@ -424,11 +433,12 @@ func (h *Handler) createEventInAppTemplate(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	t, err := h.useCase.CreateEventInAppTemplate(ctx, eventID, inAppModel.CreateTemplateInput{NotificationType: req.NotificationType, Title: req.Title, Body: req.Body, Link: req.Link, Icon: req.Icon, Tone: req.Tone, AccentColor: req.AccentColor, Surface: req.Surface, AutoDismissMs: req.AutoDismissMs, Actions: req.Actions, Dismissible: req.Dismissible, UpdatedBy: actor})
+	t, err := h.useCase.CreateEventInAppTemplate(ctx, eventID, inAppModel.CreateTemplateInput{NotificationType: req.NotificationType, Title: req.Title, Body: req.Body, TitleEn: req.TitleEn, BodyEn: req.BodyEn, Link: req.Link, Icon: req.Icon, Tone: req.Tone, AccentColor: req.AccentColor, Surface: req.Surface, AutoDismissMs: req.AutoDismissMs, Actions: req.Actions, Dismissible: req.Dismissible, UpdatedBy: actor})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "inapp-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventInAppTemplateResponse(t))
 }
 
@@ -473,7 +483,7 @@ func (h *Handler) updateEventInAppTemplate(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	t, err := h.useCase.UpdateEventInAppTemplate(ctx, eventID, inAppModel.UpdateTemplateInput{ID: templateID, Title: req.Title, Body: req.Body, Link: req.Link, Icon: req.Icon, Tone: req.Tone, AccentColor: req.AccentColor, Surface: req.Surface, AutoDismissMs: req.AutoDismissMs, Actions: req.Actions, Dismissible: req.Dismissible, UpdatedBy: actor})
+	t, err := h.useCase.UpdateEventInAppTemplate(ctx, eventID, inAppModel.UpdateTemplateInput{ID: templateID, Title: req.Title, Body: req.Body, TitleEn: req.TitleEn, BodyEn: req.BodyEn, Link: req.Link, Icon: req.Icon, Tone: req.Tone, AccentColor: req.AccentColor, Surface: req.Surface, AutoDismissMs: req.AutoDismissMs, Actions: req.Actions, Dismissible: req.Dismissible, UpdatedBy: actor})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -589,6 +599,7 @@ func (h *Handler) customizeEventInAppTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "inapp-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventInAppTemplateResponse(t))
 }
 

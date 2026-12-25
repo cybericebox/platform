@@ -202,16 +202,16 @@ const listExerciseResourceElevations = `-- name: ListExerciseResourceElevations 
 SELECT elevation.id, elevation.exercise_id, elevation.version_id, elevation.status, elevation.reason, elevation.requested, elevation.approved, elevation.decision_note, elevation.requested_by, elevation.requested_at, elevation.decided_by, elevation.decided_at, exercise.name AS exercise_name
 FROM exercise_resource_elevations elevation
          JOIN exercises exercise ON exercise.id = elevation.exercise_id
-WHERE ($1::smallint IS NULL OR elevation.status = $1::smallint)
+WHERE (coalesce(cardinality($1::smallint[]), 0) = 0 OR elevation.status = ANY ($1::smallint[]))
   AND ($2::uuid IS NULL OR elevation.exercise_id = $2::uuid)
-  AND ($3::uuid IS NULL OR elevation.requested_by = $3::uuid)
+  AND (coalesce(cardinality($3::uuid[]), 0) = 0 OR elevation.requested_by = ANY ($3::uuid[]))
 ORDER BY elevation.requested_at DESC, elevation.id DESC
 `
 
 type ListExerciseResourceElevationsParams struct {
-	Status      pgtype.Int2   `json:"status"`
-	ExerciseID  uuid.NullUUID `json:"exercise_id"`
-	RequestedBy uuid.NullUUID `json:"requested_by"`
+	Statuses     []int16       `json:"statuses"`
+	ExerciseID   uuid.NullUUID `json:"exercise_id"`
+	RequestedBys []uuid.UUID   `json:"requested_bys"`
 }
 
 type ListExerciseResourceElevationsRow struct {
@@ -232,7 +232,7 @@ type ListExerciseResourceElevationsRow struct {
 
 // Newest first; status, exercise and author narrow the list (a null argument does not filter).
 func (q *Queries) ListExerciseResourceElevations(ctx context.Context, arg ListExerciseResourceElevationsParams) ([]ListExerciseResourceElevationsRow, error) {
-	rows, err := q.db.Query(ctx, listExerciseResourceElevations, arg.Status, arg.ExerciseID, arg.RequestedBy)
+	rows, err := q.db.Query(ctx, listExerciseResourceElevations, arg.Statuses, arg.ExerciseID, arg.RequestedBys)
 	if err != nil {
 		return nil, err
 	}

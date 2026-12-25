@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -139,6 +140,7 @@ func (h *Handler) createTemplate(scope scopeFn) gin.HandlerFunc {
 			response.AbortWithError(ctx, err)
 			return
 		}
+		audit.AddCreated(ctx, "saved-template", t.ID.String())
 		response.AbortWithData(ctx, toTemplateResponse(t))
 	}
 }

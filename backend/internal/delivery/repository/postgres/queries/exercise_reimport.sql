@@ -8,10 +8,8 @@ FROM exercises e
 LEFT JOIN exercise_versions v ON v.id = COALESCE(e.draft_version_id, e.published_version_id)
 LEFT JOIN events ev ON ev.id = e.owner_event_id
 WHERE e.archived_at IS NULL
-  AND (sqlc.arg(writer_all)::boolean OR (e.scope = 1 AND EXISTS (
-      SELECT 1 FROM event_managers member
-      WHERE member.event_id = e.owner_event_id AND member.user_id = sqlc.arg(viewer_id)
-        AND member.role IN (0, 1))))
+  AND (sqlc.arg(writer_all)::boolean OR (e.scope = 1 AND e.owner_event_id = ANY (sqlc.arg(event_ids)::uuid[]))
+       OR e.id = ANY (sqlc.arg(module_ids)::uuid[]))
   AND (sqlc.arg(search)::text = '' OR COALESCE(v.name, e.name) ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR e.id < sqlc.narg(cursor_id)::uuid)
 ORDER BY e.id DESC
@@ -21,10 +19,8 @@ LIMIT sqlc.arg(limit_val);
 SELECT count(*) FROM exercises e
 LEFT JOIN exercise_versions v ON v.id = COALESCE(e.draft_version_id, e.published_version_id)
 WHERE e.archived_at IS NULL
-  AND (sqlc.arg(writer_all)::boolean OR (e.scope = 1 AND EXISTS (
-      SELECT 1 FROM event_managers member
-      WHERE member.event_id = e.owner_event_id AND member.user_id = sqlc.arg(viewer_id)
-        AND member.role IN (0, 1))))
+  AND (sqlc.arg(writer_all)::boolean OR (e.scope = 1 AND e.owner_event_id = ANY (sqlc.arg(event_ids)::uuid[]))
+       OR e.id = ANY (sqlc.arg(module_ids)::uuid[]))
   AND (sqlc.arg(search)::text = '' OR COALESCE(v.name, e.name) ILIKE '%' || sqlc.arg(search)::text || '%');
 
 -- name: GetImportTargetContext :one
@@ -54,11 +50,11 @@ ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ee.id;
 
 -- name: ListExerciseChallengeAnswerCounts :many
 -- Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
--- solved it (a correct attempt that is not practice).
+-- solved it (a correct attempt).
 SELECT ch.event_exercise_id,
        ch.task_id,
        count(a.id)::int AS attempts,
-       count(DISTINCT tc.id) FILTER (WHERE a.correct AND NOT a.practice)::int AS solves
+       count(DISTINCT tc.id) FILTER (WHERE a.correct)::int AS solves
 FROM event_challenges ch
 JOIN event_exercises ee ON ee.id = ch.event_exercise_id
 LEFT JOIN team_challenges tc ON tc.event_challenge_id = ch.id

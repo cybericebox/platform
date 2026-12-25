@@ -41,9 +41,11 @@ func TestDeployVariantTest_SchedulesTheEndAtTheLeaseExpiry(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := fixedID(1), fixedID(2), fixedID(3)
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: fixedID(4), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil)
 	var created uuid.UUID
 	q.EXPECT().CreateExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error) {
@@ -51,7 +53,7 @@ func TestDeployVariantTest_SchedulesTheEndAtTheLeaseExpiry(t *testing.T) {
 		return postgres.ExerciseTestDeployment{ID: p.ID, GroupName: p.GroupName, CreatedBy: p.CreatedBy, ExpiresAt: p.ExpiresAt}, nil
 	})
 	expiry := &fakeExpiry{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestDeployExpiry(expiry)
 
@@ -67,14 +69,16 @@ func TestDeployVariantTest_SchedulesTheEndAtTheLeaseExpiry(t *testing.T) {
 func TestDeployVariantTest_ASchedulingFailureDoesNotFailTheDeploy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID := fixedID(1), fixedID(2)
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: fixedID(4), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil)
 	q.EXPECT().CreateExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error) {
 		return postgres.ExerciseTestDeployment{ID: p.ID, GroupName: p.GroupName, CreatedBy: p.CreatedBy}, nil
 	})
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestDeployExpiry(&fakeExpiry{err: errors.New("river is down")})
 	if _, err := uc.DeployVariantTest(context.Background(), fixedID(3), versionID, variantID, 0); err != nil {
 		t.Fatalf("the periodic sweep covers a missed job: %v", err)
@@ -85,6 +89,7 @@ func TestExtendTestDeploy_SchedulesTheEndAtTheNewExpiry(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, deployID := fixedID(3), fixedID(5)
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
 		ID: deployID, CreatedBy: owner, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Minute),
@@ -94,7 +99,7 @@ func TestExtendTestDeploy_SchedulesTheEndAtTheNewExpiry(t *testing.T) {
 			return postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: owner, ExpiresAt: arg.ExpiresAt}, nil
 		})
 	expiry := &fakeExpiry{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestDeployExpiry(expiry)
 
@@ -111,13 +116,14 @@ func TestEndExpiredTestDeploy_RemovesTheExpiredLab(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{row}, nil)
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	infra := &fakeInfra{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetClock(func() time.Time { return now })
 
 	if err := uc.EndExpiredTestDeploy(context.Background(), owner, id); err != nil {
@@ -132,13 +138,14 @@ func TestEndExpiredTestDeploy_AnExtendedLabIsLeftAlone(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	// The earlier job fires at now, but the lease was extended past it: nothing may be listed, deleted or destroyed.
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
 		ID: id, CreatedBy: owner, ExpiresAt: now.Add(2 * time.Hour),
 	}, nil)
 	infra := &fakeInfra{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetClock(func() time.Time { return now })
 
 	if err := uc.EndExpiredTestDeploy(context.Background(), owner, id); err != nil {
@@ -152,8 +159,9 @@ func TestEndExpiredTestDeploy_AnExtendedLabIsLeftAlone(t *testing.T) {
 func TestEndExpiredTestDeploy_AnAlreadyEndedLabIsFine(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{}, pgx.ErrNoRows)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	if err := uc.EndExpiredTestDeploy(context.Background(), fixedID(3), fixedID(5)); err != nil {
 		t.Fatalf("a lab its author already ended is not an error: %v", err)
 	}
@@ -163,13 +171,14 @@ func TestEndExpiredTestDeploy_AFailedAgentDeletionKeepsTheRowAndRetries(t *testi
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{row}, nil)
 	// No DeleteOwnedExerciseTestDeploy expectation: the row must stay.
 	infra := &fakeInfra{destroyErr: errors.New("agent unreachable")}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetClock(func() time.Time { return now })
 
 	if err := uc.EndExpiredTestDeploy(context.Background(), owner, id); err == nil {
@@ -181,13 +190,14 @@ func TestDestroyDeployTest_EndsAnExpiredLabItsAuthorStillSees(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(-17 * time.Minute)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{row}, nil)
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	infra := &fakeInfra{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetClock(func() time.Time { return now })
 
 	if err := uc.DestroyDeployTest(context.Background(), owner, id); err != nil {
@@ -202,11 +212,13 @@ func TestDeployVariantTest_AnExpiredLabDoesNotCountAgainstTheLimit(t *testing.T)
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := fixedID(3)
 	dead := postgres.ExerciseTestDeployment{ID: fixedID(5), ExpiresAt: now.Add(-time.Minute)}
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{dead}, nil).AnyTimes()
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), gomock.Any()).Return(postgres.ExerciseVersion{}, errors.New("gone")).AnyTimes()
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetClock(func() time.Time { return now })
 
 	_, err := uc.DeployVariantTest(context.Background(), owner, fixedID(2), fixedID(1), 0)
@@ -219,12 +231,13 @@ func TestDeployTestStatus_AnExpiredLabIsAnsweredWithoutAccess(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	lease := now.Add(-17 * time.Minute)
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", CreatedBy: owner, ExpiresAt: lease}, nil)
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready", Ready: true}}
 	store := &fakeVPNStore{userID: owner, scope: vpnModel.ScopeTest, ref: uuid.NullUUID{}, plaintext: "wg-author-config"}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: store})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: store})
 	uc.SetClock(func() time.Time { return now })
 
 	st, err := uc.DeployTestStatus(context.Background(), owner, id)

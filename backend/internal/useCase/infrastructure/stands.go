@@ -22,12 +22,12 @@ import (
 var ErrUnknownFacetField = errors.New("unknown facet field")
 
 type (
-	// StandsFilter narrows the platform stand table. Statuses empty = all.
+	// StandsFilter narrows the platform stand table: any of the values of a filter; empty = all.
 	StandsFilter struct {
-		EventID  uuid.NullUUID
+		EventIDs []uuid.UUID
 		Statuses []eventStandModel.Status
-		// Kind is "" for every stand, "event" for event teams or "moderators" for the moderators team.
-		Kind   string
+		// Kinds are "event" for event teams or "moderators" for the moderators team.
+		Kinds  []string
 		Search string
 		// SortBy is event, team, status, updatedAt, statusChangedAt or generation; SortDir asc or desc.
 		SortBy, SortDir string
@@ -105,7 +105,7 @@ const maxStandsSortedByResources = 100000
 func (u *InfrastructureUseCase) ListStands(ctx context.Context, filter StandsFilter) (StandsPage, error) {
 	byResources := filter.SortBy == StandSortCPU || filter.SortBy == StandSortMemory
 	repoFilter := platformStandRepo.Filter{
-		EventID: filter.EventID, Statuses: filter.Statuses, Kind: filter.Kind, Search: filter.Search,
+		EventIDs: filter.EventIDs, Statuses: filter.Statuses, Kinds: filter.Kinds, Search: filter.Search,
 		SortBy: filter.SortBy, SortDir: filter.SortDir,
 		Limit: int32(filter.PageSize), Offset: int32((filter.Page - 1) * filter.PageSize),
 	}
@@ -293,7 +293,7 @@ func (u *InfrastructureUseCase) StandFacets(ctx context.Context, field string, f
 		return nil, ErrUnknownFacetField
 	}
 	counts, err := u.stands.StandFacet(ctx, field, platformStandRepo.Filter{
-		EventID: filter.EventID, Statuses: filter.Statuses, Kind: filter.Kind, Search: filter.Search,
+		EventIDs: filter.EventIDs, Statuses: filter.Statuses, Kinds: filter.Kinds, Search: filter.Search,
 	})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to count the stands").Err()

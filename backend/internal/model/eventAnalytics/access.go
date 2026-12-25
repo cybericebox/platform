@@ -4,11 +4,6 @@
 // final (§5).
 package eventAnalyticsModel
 
-import (
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
-)
-
 // Access is what one viewer may see in the analytics of one event.
 type Access struct {
 	// Sections: every analytics section and the event report on the screen.
@@ -23,26 +18,7 @@ type Access struct {
 	// People: per-person rows (names, last visits, VPN sessions) of
 	// "Usage". A read-only moderator gets the aggregates only.
 	People bool
-}
-
-// ResolveAccess applies §7. The event owner and write moderators see and
-// export everything; read-only moderators see the sections only and export
-// nothing. Platform staff
-// follow their platform role: events.write (admins) like a write moderator,
-// events.read (admin viewers) like a read-only moderator. membership is nil
-// when the viewer has no role in the event.
-func ResolveAccess(membership *eventManagerModel.EventManager, role rbac.Role) Access {
-	var access Access
-	if membership != nil {
-		access.Sections = membership.CanRead()
-		access.Sensitive = membership.CanManage()
-		access.Export = membership.CanManage()
-		access.People = membership.CanManage()
-	}
-	if role.HasPermission(rbac.PermEventsWrite) {
-		access.Sections, access.Sensitive, access.Export, access.People = true, true, true, true
-	} else if role.HasPermission(rbac.PermEventsRead) {
-		access.Sections, access.People = true, true
-	}
-	return access
+	// Traffic: byte and proxy request figures (usage, stands, lab telemetry). Platform staff who read the
+	// statistics, never the event's own staff; for everyone else the fields are absent from the answers.
+	Traffic bool
 }

@@ -45,7 +45,7 @@ ORDER BY created_at DESC, id DESC;
 -- name: ListVisibleSiteBanners :many
 -- Banners a viewer sees: active, inside the window, platform ones plus those
 -- of event_filter ('' = no Event site). user_id is NULL for an anonymous
--- viewer; a participant is an approved participant or a manager of the Event.
+-- viewer; a participant is an approved participant or holds a role at the Event.
 SELECT b.*
 FROM site_banners b
 WHERE b.is_active
@@ -63,8 +63,8 @@ WHERE b.is_active
     OR (b.audience = 'participants' AND sqlc.narg(user_id)::uuid IS NOT NULL AND (
         EXISTS (SELECT 1 FROM event_participants p
                 WHERE p.event_id = b.scope_event_id AND p.user_id = sqlc.narg(user_id)::uuid AND p.status = 2)
-        OR EXISTS (SELECT 1 FROM event_managers m
-                   WHERE m.event_id = b.scope_event_id AND m.user_id = sqlc.narg(user_id)::uuid))))
+        OR EXISTS (SELECT 1 FROM access_holdings h
+                   WHERE h.event_id = b.scope_event_id AND h.user_id = sqlc.narg(user_id)::uuid))))
 ORDER BY (b.level = 'critical') DESC, (b.level = 'warning') DESC, (b.scope_event_id IS NULL) DESC, b.created_at DESC, b.id DESC;
 
 -- name: ListActiveSiteBanners :many

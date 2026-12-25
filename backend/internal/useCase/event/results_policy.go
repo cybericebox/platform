@@ -6,12 +6,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // resultsPolicy is everything one reader's results view depends on: the
@@ -34,11 +34,11 @@ func (u *EventUseCase) loadResultsViewer(ctx context.Context, eventID uuid.UUID,
 		// The link was checked for this event by the screen routes.
 		return resultsViewer{manager: true}
 	}
-	viewer := resultsViewer{manager: access.Role.HasPermission(rbac.PermEventsRead)}
-	if !viewer.manager && access.UserID != nil {
-		if _, managerErr := u.managers.Get(ctx, eventID, *access.UserID); managerErr == nil {
-			viewer.manager = true
-		}
+	var viewer resultsViewer
+	if access.UserID != nil {
+		// Who may view the results sees them as staff: hidden results and names.
+		staff, err := rights.Can(ctx, *access.UserID, rights.EventResultsView, rights.Event(eventID))
+		viewer.manager = err == nil && staff
 	}
 	if !viewer.manager && access.UserID != nil {
 		// A missing participant is simply a guest with a session.
@@ -165,16 +165,6 @@ func (v ResultsFreezeView) freezeKey() string {
 		return at.UTC().Format(time.RFC3339Nano)
 	}
 	return ""
-}
-
-// ownResultsCutoff is the freeze applied to a participant's own results: the
-// visibility setting does not matter there, the freeze does.
-func (u *EventUseCase) ownResultsCutoff(ctx context.Context, eventID, userID uuid.UUID) (*time.Time, error) {
-	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
-	if err != nil {
-		return nil, err
-	}
-	return policy.freeze(time.Now(), false).cutoff(), nil
 }
 
 // boardResultsCutoff decides what the challenge board may reveal about other

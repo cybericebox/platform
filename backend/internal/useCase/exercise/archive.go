@@ -21,6 +21,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/backend/internal/exercisedoc"
 	"github.com/cybericebox/backend/internal/model"
 	appErr "github.com/cybericebox/backend/pkg/err"
 	yzip "github.com/yeka/zip"
@@ -31,18 +33,26 @@ type archiveManifest struct {
 	Version   int               `json:"version"`
 	Checksums map[string]string `json:"checksums"`
 }
+
 type ExportOptions struct {
 	IncludeSecrets bool
+	// IncludeSources writes the sources of the working copy into sources/. They are secret-level: whoever asks needs
+	// what secret values need, and the archive is protected the same way.
+	IncludeSources bool
 	Password       string
 	// IncludeImages writes the platform images of the devices into the archive ("with images"). Up to 10 GiB, so only
 	// the background export (StartArchiveExport) takes it; ExportExerciseArchive refuses it.
 	IncludeImages bool
+	// edit is the base recorded in an export made for editing (ExportTaskVersionForEdit).
+	edit *archiveEditV2
 }
-type exportedFile struct {
-	Name        string `json:"name"`
-	ContentType string `json:"content_type"`
-}
+
+// protected tells whether the archive must be encrypted with the password.
+func (o ExportOptions) protected() bool { return o.IncludeSecrets || o.IncludeSources }
+
 type ParsedExerciseArchive struct {
+	// EditBase is what the document says its edit started from (zero for a document that is not an edit export).
+	EditBase EditBase
 	// SourceExerciseID is only a re-import suggestion. New imports still allocate
 	// their own identity; legacy archives may omit it or use an unrelated id format.
 	SourceExerciseID uuid.UUID
@@ -51,7 +61,9 @@ type ParsedExerciseArchive struct {
 	Exercise exerciseModel.Exercise
 	Versions []exerciseModel.ExerciseVersion
 	// Files are the task folder's entries, paths relative to it.
-	Files    map[string][]byte
+	Files map[string][]byte
+	// Sources are the entries of sources/, paths relative to it.
+	Sources  map[string][]byte
 	FileMeta map[uuid.UUID]exportedFile
 	// FilePaths maps each imported file id to the first folder path linking those bytes.
 	FilePaths map[uuid.UUID]string
@@ -135,27 +147,29 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
-	return doc.toParsedWithImages(files, images)
+	parsed, err := toParsedWithImages(doc, files, images)
+	if err != nil {
+		return ParsedExerciseArchive{}, err
+	}
+	parsed.Sources = takeSources(files)
+	for _, version := range parsed.Versions {
+		if err = contentMedia(version.Variants, archiveFiles{&parsed}); err != nil {
+			return ParsedExerciseArchive{}, err
+		}
+	}
+	return parsed, nil
 }
 
 // decodeDocument reads exercise.yaml or exercise.json (by base name) into the document.
 func decodeDocument(name string, body []byte) (archiveDocV2, error) {
-	var err error
-	switch {
-	case path.Base(name) == "exercise.yaml":
-		body, err = yamlToJSON(body)
-	case len(body) > maxExerciseDocBytes: // the same cap as YAML, before any work on the bytes
-		err = archiveInvalid("the document is too large")
-	default:
-		body, err = stripJSONComments(body)
+	if path.Base(name) != "exercise.yaml" {
+		return exercisedoc.DecodeJSON(body)
 	}
+	body, err := yamlToJSON(body)
 	if err != nil {
 		return archiveDocV2{}, err
 	}
-	if err = probeArchiveSchema(body); err != nil {
-		return archiveDocV2{}, err
-	}
-	return decodeArchiveV2(body)
+	return exercisedoc.Decode(body)
 }
 
 // ExpandExerciseArchiveBundle splits an archive into one single-task archive per task folder (any depth,
@@ -232,51 +246,29 @@ func (u *ExerciseUseCase) validateImportContent(
 	parsed *ParsedExerciseArchive,
 	protected bool,
 ) error {
-	// A linked variant holds only its own parts in the archive: the base fills in the rest before validation.
-	if err := syncImportedLinks(parsed.Versions); err != nil {
-		return err
-	}
-	if err := validateImportedVersions(parsed.Versions); err != nil {
-		return err
-	}
-	for i := range parsed.Versions {
-		if err := exerciseModel.ValidateDeviceNames(parsed.Versions[i].Variants); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
-		}
-	}
-	// Every version, drafts and history included, may carry only the profiles the platform supports.
-	for i := range parsed.Versions {
-		if err := u.requireProfilesSupported(ctx, parsed.Versions[i].Variants); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
-		}
-	}
-	// Every authored snapshot is validated, including history that an update
-	// would not select. Never create a first task before discovering invalid
-	// metadata in a later snapshot or archive item.
-	for i := range parsed.Versions {
-		v := &parsed.Versions[i]
-		metadata := exerciseModel.Exercise{}
-		if err := metadata.UpdateIdentity(v.Name, v.Description, v.Tags, uuid.Nil, time.Time{}); err != nil {
-			return withImportedPath(err, i, v.Variants)
-		}
-		v.Name, v.Description, v.Tags = metadata.Name, metadata.Description, metadata.Tags
-	}
-	// Only an archive that really was protected may carry secret values: a typed password proves nothing.
-	if secretPath := firstSecretValue(parsed.Versions); !protected && secretPath != "" {
-		return archiveInvalid(secretPath + ": a secret value needs a password-protected archive")
-	}
-	if firstSecretValue(parsed.Versions) != "" && u.cipher == nil {
-		return exerciseModel.ErrSecretsNotConfigured.Err()
-	}
-	// A secret is bound to its variant id: the ids are final before anything is sealed.
-	for i := range parsed.Versions {
-		normalizeContentIDs(parsed.Versions[i].Variants)
-	}
-	// The ids the base just got (tasks, hints, devices, placeholder keys) flow into its linked variants.
-	if err := syncImportedLinks(parsed.Versions); err != nil {
-		return err
-	}
-	return nil
+	return exercisedoc.PrepareVersions(parsed.Versions, exercisedoc.Preparation{
+		Fail: func(i int, failure error) error {
+			return withImportedPath(failure, i, parsed.Versions[i].Variants)
+		},
+		// Every version, drafts and history included, may carry only the profiles the platform supports.
+		Platform: func(i int) error {
+			if err := u.requireProfilesSupported(ctx, parsed.Versions[i].Variants); err != nil {
+				return withImportedPath(err, i, parsed.Versions[i].Variants)
+			}
+			return nil
+		},
+		// Only an archive that really was protected may carry secret values: a typed password proves nothing.
+		Secrets: func() error {
+			secretPath := firstSecretValue(parsed.Versions)
+			if !protected && secretPath != "" {
+				return archiveInvalid(secretPath + ": a secret value needs a password-protected archive")
+			}
+			if secretPath != "" && u.cipher == nil {
+				return exerciseModel.ErrSecretsNotConfigured.Err()
+			}
+			return nil
+		},
+	})
 }
 
 // storeImport uploads the attachments of a prepared task and creates it.
@@ -304,17 +296,7 @@ func (u *ExerciseUseCase) storeImport(ctx context.Context, parsed *ParsedExercis
 // version, linked variants included: their attachments are their own.
 func (u *ExerciseUseCase) adoptImportedFiles(ctx context.Context, exerciseID uuid.UUID, versions []exerciseModel.ExerciseVersion) error {
 	for i := range versions {
-		if err := u.adoptFiles(ctx, exerciseID, versions[i].Variants); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// syncImportedLinks rebuilds the linked variants of every version from their bases.
-func syncImportedLinks(versions []exerciseModel.ExerciseVersion) error {
-	for i := range versions {
-		if err := versions[i].SyncLinkedVariants(); err != nil {
+		if err := u.adoptFiles(ctx, exerciseID, exerciseModel.WithNarrativeFiles(versions[i].Variants, versions[i].Narrative)); err != nil {
 			return err
 		}
 	}
@@ -338,19 +320,16 @@ func firstSecretValue(versions []exerciseModel.ExerciseVersion) string {
 					}
 				}
 			}
+			if variant.Defender != nil {
+				for ci, c := range variant.Defender.Credentials {
+					if c.Secret && c.Value != "" {
+						return fmt.Sprintf("versions[%d].variants[%d].defender.credentials[%d]", vi+1, xi+1, ci+1)
+					}
+				}
+			}
 		}
 	}
 	return ""
-}
-
-// validateImportedVersions checks that the archive brought a version. The parser already reduced the versions to the
-// one that is imported (as a draft), so statuses decide nothing here; a draft may be incomplete and is checked when
-// it is published, not on import.
-func validateImportedVersions(versions []exerciseModel.ExerciseVersion) error {
-	if len(versions) == 0 {
-		return archiveInvalid("versions: at least one version is required")
-	}
-	return nil
 }
 
 // withImportedPath adds the archive path to a publish-gate error as its public "field": the version, and the
@@ -389,9 +368,19 @@ func variantPath(variants []exerciseModel.Variant, number int, device any) strin
 }
 
 func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *ParsedExerciseArchive, createdBy uuid.UUID) error {
+	packed, err := u.storeSources(ctx, parsed.Sources)
+	if err != nil {
+		return err
+	}
+	// Without sources in the archive a version keeps what the caller put on it (an edit that was given none).
+	for i := range parsed.Versions {
+		if packed != nil {
+			parsed.Versions[i].Sources = packed
+		}
+	}
 	needed := map[uuid.UUID]bool{}
 	for _, version := range parsed.Versions {
-		for _, id := range exerciseModel.CollectFileIDs(version.Variants) {
+		for _, id := range version.FileIDs() {
 			needed[id] = true
 		}
 	}
@@ -437,6 +426,14 @@ func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *P
 		uploadedByHash[hash] = file.ID
 	}
 	for versionIndex := range parsed.Versions {
+		if cover := parsed.Versions[versionIndex].Narrative.CoverFileID; cover != nil {
+			target := mapped[*cover]
+			parsed.Versions[versionIndex].Narrative.CoverFileID = &target
+		}
+		files := parsed.Versions[versionIndex].Narrative.Files
+		for i := range files {
+			files[i].FileID = mapped[files[i].FileID]
+		}
 		for variantIndex := range parsed.Versions[versionIndex].Variants {
 			parsed.Versions[versionIndex].Variants[variantIndex].EachFileRef(
 				func(ref *exerciseModel.AttachmentRef) {
@@ -506,7 +503,7 @@ func (u *ExerciseUseCase) persistImportedVersions(ctx context.Context, exerciseI
 		if _, err := u.exercises.InsertImportedVersion(ctx, version); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to import exercise version").Err()
 		}
-		if err := u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+		if err := u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, version.FileIDs()); err != nil {
 			return err
 		}
 	}
@@ -520,7 +517,7 @@ type mediaArchiveReader interface {
 	StreamFile(context.Context, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 }
 
-// ExportExerciseArchive writes one task as an archive: exercise.json (schema cib-exercise/1.0), every attachment
+// ExportExerciseArchive writes one task as an archive (with opts.IncludeSources also sources/): exercise.json (schema cib-exercise/1.0), every attachment
 // once per content (SHA-256) at the path assignExportPaths gives it under files/, and manifest.json. With
 // secrets the archive is AES-protected and secret values are written in plain text only inside it. lim are the
 // archive limits of the whole export (several tasks of one request share one set).
@@ -536,7 +533,7 @@ func (u *ExerciseUseCase) ExportExerciseArchive(ctx context.Context, id uuid.UUI
 		return nil, err
 	}
 	var archive []byte
-	if opts.IncludeSecrets {
+	if opts.protected() {
 		archive, err = BuildProtectedArchiveV1(plan.Contents, opts.Password)
 	} else {
 		archive, err = BuildArchiveV1(plan.Contents)
@@ -544,7 +541,61 @@ func (u *ExerciseUseCase) ExportExerciseArchive(ctx context.Context, id uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	return archive, checkArchiveSize(int64(len(archive)), lim.ArchiveBytes)
+	return archive, CheckArchiveSize(int64(len(archive)), lim.ArchiveBytes)
+}
+
+// ExportTaskVersionForEdit gives the import archive of one version of a task to a user who may edit it (the Teacher's edit flow:
+// the brain asks for the source of an existing task). It is the admin export's format and content for that one version, without
+// secret values: every secret variable is delivered by name with an empty value, which an import of the edited task
+// (RestoreKeptSecrets) turns back into the stored value, by variant, device and variable name. ErrExerciseNotFound for a task that does not
+// exist, ErrExerciseArchived for an archived one, ErrExerciseVersionNotFound for a version that is not of that task, ErrExerciseForbidden when the user may not edit it
+// (rights as for saving a change of the task: exercises.write, or owner or manager of the event whose task it is). A task that has
+// a working copy is exported as that working copy whichever version is asked for (it must still be a version of the task).
+func (u *ExerciseUseCase) ExportTaskVersionForEdit(ctx context.Context, actor Actor, id, versionID uuid.UUID) ([]byte, error) {
+	access, err := u.AuthorizeExercise(ctx, actor, id, ActionWrite)
+	if err != nil {
+		return nil, err
+	}
+	if !access.Full || !access.Flags {
+		return nil, exerciseModel.ErrExerciseForbidden.Err()
+	}
+	lim := exerciseModel.DefaultArchiveLimits()
+	// What the edit starts from. A task with a working copy is always exported as that working copy (what its author sees and
+	// edits), with its revision; a task without one is exported as the version asked for, with no revision. The save of the edit
+	// refuses a working copy that has moved on, appeared or gone since, so no edit can silently replace work it did not contain.
+	var base archiveEditV2
+	switch draft, draftErr := u.exercises.GetDraftRevision(ctx, id); {
+	case draftErr == nil:
+		if versionID != draft.ID {
+			requested, versionErr := u.exercises.GetVersion(ctx, versionID)
+			if versionErr != nil && !repositoryTools.IsObjectNotFoundError(versionErr) {
+				return nil, model.ErrPlatform.WithError(versionErr).WithMessage("Failed to read the version").Err()
+			}
+			if versionErr != nil || requested.ExerciseID != id {
+				return nil, exerciseModel.ErrExerciseVersionNotFound.Err()
+			}
+		}
+		versionID = draft.ID
+		base.DraftRevision = exerciseModel.FormatRevision(draft.UpdatedAt)
+	case !repositoryTools.IsObjectNotFoundError(draftErr):
+		return nil, model.ErrPlatform.WithError(draftErr).WithMessage("Failed to read the working copy revision").Err()
+	}
+	base.Version = versionID.String()
+	plan, err := u.planExportVersions(ctx, id, versionID, ExportOptions{edit: &base}, lim)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return nil, exerciseModel.ErrExerciseNotFound.Err()
+		}
+		return nil, err
+	}
+	if err = checkExportEntries(plan.Contents, lim); err != nil {
+		return nil, err
+	}
+	archive, err := BuildArchiveV1(plan.Contents)
+	if err != nil {
+		return nil, err
+	}
+	return archive, CheckArchiveSize(int64(len(archive)), lim.ArchiveBytes)
 }
 
 // exportPlan is one task laid out for its archive: the small files (exercise.json and the attachments, by path in
@@ -558,13 +609,33 @@ type exportPlan struct {
 // planExport reads a task and lays it out: the document, the attachments once per content and, with
 // opts.IncludeImages, its platform images. Without secrets their values are masked; with them they are decrypted.
 func (u *ExerciseUseCase) planExport(ctx context.Context, id uuid.UUID, opts ExportOptions, lim exerciseModel.ArchiveLimits) (exportPlan, error) {
+	return u.planExportVersions(ctx, id, uuid.Nil, opts, lim)
+}
+
+// planExportVersions is planExport for one version of the task (only is its id) or, with uuid.Nil, for all of them.
+func (u *ExerciseUseCase) planExportVersions(ctx context.Context, id, only uuid.UUID, opts ExportOptions, lim exerciseModel.ArchiveLimits) (exportPlan, error) {
 	e, err := u.exercises.GetByID(ctx, id)
 	if err != nil {
 		return exportPlan{}, err
 	}
+	if opts.edit != nil {
+		// An archived task is frozen: it is not given out for editing.
+		if err = e.EnsureNotArchived(); err != nil {
+			return exportPlan{}, err
+		}
+		if e.PublishedVersionID.Valid {
+			opts.edit.PublishedVersion = e.PublishedVersionID.UUID.String()
+		}
+	}
 	versions, err := u.exercises.ListVersions(ctx, id)
 	if err != nil {
 		return exportPlan{}, err
+	}
+	if only != uuid.Nil {
+		versions = slices.DeleteFunc(versions, func(v exerciseModel.ExerciseVersion) bool { return v.ID != only })
+		if len(versions) == 0 {
+			return exportPlan{}, exerciseModel.ErrExerciseVersionNotFound.Err()
+		}
 	}
 	if !opts.IncludeSecrets {
 		for i := range versions {
@@ -586,11 +657,23 @@ func (u *ExerciseUseCase) planExport(ctx context.Context, id uuid.UUID, opts Exp
 			return exportPlan{}, err
 		}
 	}
-	document, err := buildV2DocumentWithImages(e, versions, filePaths, imagePaths)
+	document, err := buildV2DocumentWithEdit(e, versions, filePaths, imagePaths, opts.edit)
 	if err != nil {
 		return exportPlan{}, err
 	}
 	contents["exercise.json"] = document
+	if opts.IncludeSources {
+		// The sources of the version an import of this archive would bring.
+		if index := workingImportVersion(versions); index >= 0 && versions[index].Sources != nil {
+			sources, readErr := u.readSources(ctx, *versions[index].Sources, lim)
+			if readErr != nil {
+				return exportPlan{}, readErr
+			}
+			for name, body := range sources {
+				contents[sourcesPrefix+name] = body
+			}
+		}
+	}
 	return exportPlan{Name: e.Name, Contents: contents, Images: images}, nil
 }
 
@@ -606,9 +689,48 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 	// Stops at the first file past the archive limits, before the rest is read into memory.
 	budget := newArchiveBudget(lim)
 	for vi := range versions {
+		// The cover of the version lies with the version (Variant 0).
+		if cover := versions[vi].Narrative.CoverFileID; cover != nil {
+			if _, done := hashOf[*cover]; !done {
+				hash, body, name, err := u.streamExportedFile(ctx, *cover)
+				if err != nil {
+					return nil, nil, err
+				}
+				hashOf[*cover], mediaNames[*cover] = hash, name
+				if _, seen := bodies[hash]; !seen {
+					if err = budget.add(len(body)); err != nil {
+						return nil, nil, err
+					}
+				}
+				bodies[hash] = body
+			}
+			uses = append(uses, fileUse{Hash: hashOf[*cover], Name: mediaNames[*cover], Version: vi + 1})
+		}
+		// The files of the whole module lie with the version too.
+		for i := range versions[vi].Narrative.Files {
+			ref := &versions[vi].Narrative.Files[i]
+			if _, done := hashOf[ref.FileID]; !done {
+				hash, body, name, err := u.streamExportedFile(ctx, ref.FileID)
+				if err != nil {
+					return nil, nil, err
+				}
+				hashOf[ref.FileID], mediaNames[ref.FileID] = hash, name
+				if _, seen := bodies[hash]; !seen {
+					if err = budget.add(len(body)); err != nil {
+						return nil, nil, err
+					}
+				}
+				bodies[hash] = body
+			}
+			if ref.Name == "" {
+				ref.Name = mediaNames[ref.FileID]
+			}
+			uses = append(uses, fileUse{Hash: hashOf[ref.FileID], Name: ref.Name, Version: vi + 1})
+		}
 		for xi := range versions[vi].Variants {
 			for ti := range versions[vi].Variants[xi].Tasks {
-				attachments := versions[vi].Variants[xi].Tasks[ti].Attachments
+				// The files of theory content travel like attachments.
+				attachments := versions[vi].Variants[xi].Tasks[ti].FileRefs()
 				for ai := range attachments {
 					ref := &attachments[ai]
 					if _, done := hashOf[ref.FileID]; !done {
@@ -628,6 +750,10 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 					// shows the same and not the name the file got in the archive.
 					if ref.Name == "" {
 						ref.Name = mediaNames[ref.FileID]
+						// The copy above is what the loop names: the task's own attachment gets the name too.
+						if ai < len(versions[vi].Variants[xi].Tasks[ti].Attachments) {
+							versions[vi].Variants[xi].Tasks[ti].Attachments[ai].Name = ref.Name
+						}
 					}
 					uses = append(uses, fileUse{Hash: hashOf[ref.FileID], Name: ref.Name, Version: vi + 1, Variant: xi + 1, Task: ti + 1, Attachment: ai + 1})
 				}
@@ -767,7 +893,7 @@ func BundleExerciseArchives(items []NamedArchive, password string, lim exerciseM
 	if err != nil {
 		return nil, err
 	}
-	return archive, checkArchiveSize(int64(len(archive)), lim.ArchiveBytes)
+	return archive, CheckArchiveSize(int64(len(archive)), lim.ArchiveBytes)
 }
 
 // BuildArchiveV1 creates the portable, checksummed ZIP envelope. Callers own
@@ -919,7 +1045,7 @@ func ReadProtectedArchiveV1(data []byte, password string, lim exerciseModel.Arch
 	if password == "" {
 		return nil, errPasswordRequired
 	}
-	if err := checkArchiveSize(int64(len(data)), lim.ArchiveBytes); err != nil {
+	if err := CheckArchiveSize(int64(len(data)), lim.ArchiveBytes); err != nil {
 		return nil, err
 	}
 	zr, err := yzip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -968,15 +1094,6 @@ func archiveFilesWithManifest(files map[string][]byte) map[string][]byte {
 	return withManifest
 }
 
-func sortedArchiveNames(files map[string][]byte) []string {
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
 // validateArchiveManifest verifies every manifest.json in the archive and removes it from the result. No
 // manifest means nothing to verify. A manifest at the root covers every entry by its full path; one inside a
 // task folder (older bundles) covers that folder, its paths relative to it. A manifest.json elsewhere, or in a
@@ -991,8 +1108,9 @@ func validateArchiveManifest(files map[string][]byte) (map[string][]byte, error)
 // image file is not hashed here, its checksum is kept on it for the import, which hashes it while reading it.
 func validateArchiveManifestWith(files map[string][]byte, images map[string]*archiveImageFile) (map[string][]byte, error) {
 	var manifests []string
+	isSource := sourceEntries(sortedArchiveNames(files))
 	for name := range files {
-		if isArchiveManifest(name, files) {
+		if isArchiveManifest(name, files) && !isSource(name) {
 			manifests = append(manifests, name)
 		}
 	}
@@ -1048,12 +1166,4 @@ func archiveChecksumMismatch(file string) error {
 	return exerciseModel.ErrArchiveChecksumMismatch.WithPublicContext("file", file).Err()
 }
 
-func safeArchivePath(n string) bool {
-	return n != "" && n != "." && n != ".." && n == path.Clean(n) && !strings.HasPrefix(n, "/") && !strings.HasPrefix(n, "../") && !strings.Contains(n, "\\") && !hasDriveLetter(n) && n != "manifest.json"
-}
-
-// hasDriveLetter tells a Windows drive path ("C:/x"): it is absolute there, so an archive may not carry it.
-func hasDriveLetter(n string) bool {
-	return len(n) >= 2 && n[1] == ':' && (n[0] >= 'a' && n[0] <= 'z' || n[0] >= 'A' && n[0] <= 'Z')
-}
 func hashBytes(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }

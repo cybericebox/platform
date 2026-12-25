@@ -15,7 +15,6 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -31,9 +30,9 @@ func TestReimportKeepsIdentityReportsUsageAndDryRunWritesNothing(t *testing.T) {
 		"identity-import@test.test",
 		importJobT0,
 	)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	entity, err := exerciseModel.NewExercise("Identity target", "", nil, user.ID, importJobT0)
 	require.NoError(t, err)
@@ -108,7 +107,7 @@ func TestReimportKeepsIdentityReportsUsageAndDryRunWritesNothing(t *testing.T) {
 	sources := newPostgresSources(t, db)
 	sources.stage(archiveUpID, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := exercise.NewExerciseUseCase(
-		exercise.Dependencies{
+		exercise.Dependencies{Rights: everyRight(),
 			Repo:  db.Queries,
 			Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
 			CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](
@@ -117,7 +116,7 @@ func TestReimportKeepsIdentityReportsUsageAndDryRunWritesNothing(t *testing.T) {
 		},
 	)
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: user.ID}
 	in := exercise.PreviewArchiveInput{
 		UploadID: archiveUpID,
 		Targets:  []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: entity.ID}},
@@ -261,9 +260,9 @@ func TestReimportDocumentWithoutExerciseIDIsNewWithWarning(t *testing.T) {
 		"noid-import@test.test",
 		importJobT0,
 	)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	entity, err := exerciseModel.NewExercise(
 		"Same name as the document",
@@ -287,7 +286,7 @@ func TestReimportDocumentWithoutExerciseIDIsNewWithWarning(t *testing.T) {
 	sources := newPostgresSources(t, db)
 	sources.stage(archiveUpID, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := exercise.NewExerciseUseCase(
-		exercise.Dependencies{
+		exercise.Dependencies{Rights: everyRight(),
 			Repo:  db.Queries,
 			Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
 			CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](
@@ -296,7 +295,7 @@ func TestReimportDocumentWithoutExerciseIDIsNewWithWarning(t *testing.T) {
 		},
 	)
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: user.ID}
 	in := exercise.PreviewArchiveInput{UploadID: archiveUpID}
 
 	preview, err := uc.PreviewArchiveImport(ctx, actor, in)
@@ -323,6 +322,49 @@ func TestReimportDocumentWithoutExerciseIDIsNewWithWarning(t *testing.T) {
 		exerciseModel.ImportWarnNoExerciseID,
 	)
 	require.NotEqual(t, entity.ID, result.Results[0].ExerciseID)
+}
+
+// Independent variants whose same subtask has files in some variants and none in others are a warning (never an
+// issue): the preview and the apply both report it with the subtask and the variant numbers on each side.
+func TestImportWarnsAboutFilesInSomeIndependentVariants(t *testing.T) {
+	db := testhelpers.SetupTestDB(t)
+	ctx := context.Background()
+	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "files-warning-import@test.test", importJobT0)
+	_, err := userRepo.New(db.Queries).Create(ctx, user)
+	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
+	archive, err := exercise.BuildArchiveV1(map[string][]byte{
+		"exercise.json": []byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"Files in one variant"},"versions":[{"status":"draft","variants":[` +
+			`{"tasks":[{"name":"Read the file","key":"file","attachments":[{"file":"files/a.txt"}]}]},` +
+			`{"tasks":[{"name":"Read the file","key":"file"}]}]}]}`),
+		"files/a.txt": []byte("only the first variant has it"),
+	})
+	require.NoError(t, err)
+	sources := newPostgresSources(t, db)
+	archiveUpID := uuid.Must(uuid.NewV7())
+	sources.stage(archiveUpID, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(),
+		Repo:       db.Queries,
+		Media:      postgresArchiveMedia{newFakeMedia(), db.Queries},
+		CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)),
+	})
+	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
+	actor := exercise.Actor{UserID: user.ID}
+	in := exercise.PreviewArchiveInput{UploadID: archiveUpID}
+	want := exerciseModel.ImportWarning{
+		Code: exerciseModel.WarnAttachmentsInSomeVariants, Task: "file", WithFiles: []int{1}, WithoutFiles: []int{2},
+	}
+
+	preview, err := uc.PreviewArchiveImport(ctx, actor, in)
+	require.NoError(t, err)
+	require.Contains(t, preview.Items[0].Report.Warnings, want)
+	for _, issue := range preview.Items[0].Report.Issues {
+		require.NotEqual(t, exerciseModel.WarnAttachmentsInSomeVariants, issue.Message, "a warning is never an issue")
+	}
+
+	result, err := uc.CommitArchiveImport(ctx, actor, exercise.CommitArchiveInput{PreviewArchiveInput: in})
+	require.NoError(t, err)
+	require.Contains(t, result.Results[0].Report.Warnings, want)
 }
 
 func warningCodes(warnings []exerciseModel.ImportWarning) []string {

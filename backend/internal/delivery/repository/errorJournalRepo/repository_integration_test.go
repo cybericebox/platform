@@ -22,6 +22,7 @@ var t0 = time.Date(2026, 10, 2, 12, 0, 0, 0, time.UTC)
 func newRepo(t *testing.T) (*errorJournalRepo.Repository, *testhelpers.TestDB) {
 	t.Helper()
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	return errorJournalRepo.New(db.Queries, db.Pool), db
 }
 
@@ -126,7 +127,8 @@ func TestListGroupsFilters(t *testing.T) {
 	}
 	assert.Equal(t, []string{"b", "a"}, list(errorJournalUseCase.GroupFilter{}), "newest first")
 	assert.Equal(t, []string{"b"}, list(errorJournalUseCase.GroupFilter{Kinds: []errorJournal.Kind{errorJournal.KindPanic}}))
-	assert.Equal(t, []string{"a"}, list(errorJournalUseCase.GroupFilter{Status: errorJournal.StatusResolved}))
+	assert.Equal(t, []string{"a"}, list(errorJournalUseCase.GroupFilter{Statuses: []errorJournal.Status{errorJournal.StatusResolved}}))
+	assert.Equal(t, []string{"b", "a"}, list(errorJournalUseCase.GroupFilter{Statuses: []errorJournal.Status{errorJournal.StatusOpen, errorJournal.StatusResolved}}), "two statuses give their union")
 	from := t0.Add(12 * time.Hour)
 	assert.Equal(t, []string{"b"}, list(errorJournalUseCase.GroupFilter{From: &from}))
 	to := t0.Add(12 * time.Hour)
@@ -222,7 +224,7 @@ func TestSettingsAndChatsKeepTheFailingMark(t *testing.T) {
 	assert.Nil(t, s.TelegramChats[0].FailingSince)
 }
 
-func TestSuperAdminEmailsListsOnlyActiveSuperAdmins(t *testing.T) {
+func TestErrorManagerEmailsListsOnlyActiveHolders(t *testing.T) {
 	r, db := newRepo(t)
 	ctx := context.Background()
 	for _, u := range []struct{ email, role, status string }{
@@ -234,7 +236,7 @@ func TestSuperAdminEmailsListsOnlyActiveSuperAdmins(t *testing.T) {
 			uuid.Must(uuid.NewV7()), u.email, u.role, u.status)
 		require.NoError(t, err)
 	}
-	emails, err := r.SuperAdminEmails(ctx)
+	emails, err := r.ErrorManagerEmails(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"root@example.org"}, emails)
 }
@@ -338,4 +340,39 @@ func TestListGroupsNewSinceCountsGroupsFirstSeenLater(t *testing.T) {
 	_, total, err = r.ListGroups(ctx, errorJournalUseCase.GroupFilter{NewSince: &late, Limit: 10})
 	require.NoError(t, err)
 	assert.Zero(t, total)
+}
+
+// A refusal is kept and is not one of the errors: the list and the dashboard leave it out until it is asked for.
+func TestRefusalsAreNotCountedAsErrors(t *testing.T) {
+	r, db := newRepo(t)
+	ctx := context.Background()
+	record(t, r, "broken", t0, 3)
+	status := 403
+	_, err := r.Record(ctx, errorJournalUseCase.RecordInput{
+		Fingerprint: "refused", Kind: errorJournal.KindHTTP403, Source: "/api/x", Title: "forbidden", At: t0, Keep: 3,
+		Sample: errorJournal.Sample{ID: uuid.Must(uuid.NewV7()), OccurredAt: t0, Message: "forbidden", RequestID: "abcdef0123456789", HTTPStatus: &status},
+	})
+	require.NoError(t, err)
+
+	for name, c := range map[string]struct {
+		filter errorJournalUseCase.GroupFilter
+		want   []string
+	}{
+		"the errors":          {errorJournalUseCase.GroupFilter{Limit: 10}, []string{"broken"}},
+		"refusals asked for":  {errorJournalUseCase.GroupFilter{Limit: 10, Kinds: errorJournal.Refusals}, []string{"refused"}},
+		"a request looked up": {errorJournalUseCase.GroupFilter{Limit: 10, Request: "abcdef01"}, []string{"refused"}},
+	} {
+		groups, total, err := r.ListGroups(ctx, c.filter)
+		require.NoError(t, err)
+		require.EqualValues(t, len(c.want), total, name)
+		got := []string{}
+		for _, g := range groups {
+			got = append(got, g.Fingerprint)
+		}
+		require.Equal(t, c.want, got, name)
+	}
+	open, err := db.Queries.DashboardOpenErrors(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, open, 1)
+	require.EqualValues(t, 1, open[0].TotalGroups)
 }

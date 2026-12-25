@@ -212,6 +212,7 @@ func TestAcceptTeamInvitationMakesNamedCaptainCaptain(t *testing.T) {
 func TestRevokePendingCaptainHandsCaptaincyToMember(t *testing.T) {
 	// A bare mock: the shared stubs would answer the roster reads first.
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	unit := &testUoW{}
 	publisher := &recordingSignalPublisher{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, SignalPublishers: func(event.IRepository) event.SignalPublisher { return publisher }})

@@ -20,6 +20,7 @@ import (
 func TestIdentityPatchSavesWorkingMetadataWithoutUpdatingPublishedIdentity(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetDraftRevision(gomock.Any(), gomock.Any()).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 	exID, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	before := time.Now().Add(-time.Hour)
@@ -42,6 +43,7 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 		t.Run(string(role), func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetDraftRevision(gomock.Any(), gomock.Any()).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 			exID, draftID, publishedID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			entry := postgres.Exercise{ID: exID, Name: "Published", Tags: []string{"web"}, DraftVersionID: uuid.NullUUID{UUID: draftID, Valid: true}, PublishedVersionID: uuid.NullUUID{UUID: publishedID, Valid: true}}
@@ -49,14 +51,19 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 			q.EXPECT().ExerciseDraftDiffersFromPublished(gomock.Any(), exID).Return(true, nil)
 			q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
 			q.EXPECT().ListExercisesEventAccess(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+			q.EXPECT().IsModuleAuthor(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 			q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().ListApprovedExerciseResourceElevations(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			// Every reader's event roles are read (an admin who manages the owner event may propose).
-			q.EXPECT().ListUserEventMemberships(gomock.Any(), gomock.Any()).Return(nil, nil)
 			if role == rbac.RoleSuperAdmin {
 				q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{ID: draftID, ExerciseID: exID, Status: "draft", Name: "Working", Tags: []string{"crypto"}, Variants: []byte(`[]`)}, nil)
 			}
-			view, err := newUC(q, newFakeMedia()).GetExerciseFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7()), Role: role}, exID)
+			checker := everyRight()
+			if role != rbac.RoleSuperAdmin {
+				checker = noRights()
+			}
+			uc := newTestExerciseUseCase(exercise.Dependencies{Rights: checker, Repo: q, Media: newFakeMedia()})
+			view, err := uc.GetExerciseFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, exID)
 			require.NoError(t, err)
 			if role == rbac.RoleSuperAdmin {
 				require.Equal(t, "Working", view.Name)
@@ -72,6 +79,7 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 func TestArchiveRejectsInvalidMetadataOfTheImportedVersionBeforeAnyTaskWrite(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := mustExerciseArchive(t, `{"name":"Valid root identity"}`, `[{"status":"draft","exercise":{"name":"ab","description":"invalid snapshot name"},"variants":[]},{"status":"checkpoint","variants":[]}]`)
 	_, err := newUC(q, newFakeMedia()).ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseNameInvalid.Err())
@@ -87,6 +95,7 @@ func TestArchiveIgnoresMetadataOfVersionsTheImportLeavesOut(t *testing.T) {
 
 func TestPublishMetadataNameCollisionStaysWithTheNameField(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	id := uuid.Must(uuid.NewV7())
 	variants := []exerciseModel.Variant{{ID: uuid.Must(uuid.NewV7()), Tasks: []exerciseModel.Task{
 		{
@@ -96,7 +105,7 @@ func TestPublishMetadataNameCollisionStaysWithTheNameField(t *testing.T) {
 			Name:       "Valid static task",
 			Difficulty: exerciseModel.DifficultyEasy,
 			Description: json.RawMessage(
-				`{"root":{"type":"text","text":"Solve this task"}}`,
+				`{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Solve this task"}]}]}}`,
 			),
 			Check: exerciseModel.FlagCheck("ICE{x}"),
 		},

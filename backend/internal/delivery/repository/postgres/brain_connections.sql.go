@@ -11,15 +11,16 @@ import (
 )
 
 const createBrainConnection = `-- name: CreateBrainConnection :execrows
-INSERT INTO brain_connections (endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after,
+INSERT INTO brain_connections (endpoint, grpc_endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after,
                                created_at, updated_at)
-VALUES ($1, $2, $3, $4,
-        $5, $6, $7, $8)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9)
 ON CONFLICT (endpoint) DO NOTHING
 `
 
 type CreateBrainConnectionParams struct {
 	Endpoint            string    `json:"endpoint"`
+	GrpcEndpoint        string    `json:"grpc_endpoint"`
 	Tenant              string    `json:"tenant"`
 	ClientCertPem       string    `json:"client_cert_pem"`
 	ClientKeyCiphertext string    `json:"client_key_ciphertext"`
@@ -29,10 +30,11 @@ type CreateBrainConnectionParams struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-// A freshly enrolled connection. Two replicas enrolling at once: the first row stays (0 rows for the second).
+// A connection enrolled at start-up. Two replicas enrolling at once: the first row stays (0 rows for the second).
 func (q *Queries) CreateBrainConnection(ctx context.Context, arg CreateBrainConnectionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createBrainConnection,
 		arg.Endpoint,
+		arg.GrpcEndpoint,
 		arg.Tenant,
 		arg.ClientCertPem,
 		arg.ClientKeyCiphertext,
@@ -48,14 +50,15 @@ func (q *Queries) CreateBrainConnection(ctx context.Context, arg CreateBrainConn
 }
 
 const getBrainConnection = `-- name: GetBrainConnection :one
-SELECT endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after, created_at, updated_at, outbox_seq
+SELECT endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after, created_at, updated_at, outbox_seq, grpc_endpoint
 FROM brain_connections
-WHERE endpoint = $1
+ORDER BY created_at DESC, endpoint
+LIMIT 1
 `
 
-// The stored connection to one brain endpoint.
-func (q *Queries) GetBrainConnection(ctx context.Context, endpoint string) (BrainConnection, error) {
-	row := q.db.QueryRow(ctx, getBrainConnection, endpoint)
+// The stored connection: the newest row. A row with an empty endpoint says the connection was removed in the platform.
+func (q *Queries) GetBrainConnection(ctx context.Context) (BrainConnection, error) {
+	row := q.db.QueryRow(ctx, getBrainConnection)
 	var i BrainConnection
 	err := row.Scan(
 		&i.Endpoint,
@@ -67,22 +70,53 @@ func (q *Queries) GetBrainConnection(ctx context.Context, endpoint string) (Brai
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.OutboxSeq,
+		&i.GrpcEndpoint,
 	)
 	return i, err
 }
 
-const getBrainOutboxSeq = `-- name: GetBrainOutboxSeq :one
-SELECT outbox_seq
-FROM brain_connections
-WHERE endpoint = $1
+const replaceBrainConnection = `-- name: ReplaceBrainConnection :exec
+WITH gone AS (DELETE FROM brain_connections WHERE brain_connections.endpoint <> $1)
+INSERT INTO brain_connections (endpoint, grpc_endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after,
+                               created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9)
+ON CONFLICT (endpoint) DO UPDATE SET grpc_endpoint         = excluded.grpc_endpoint,
+                                     tenant                = excluded.tenant,
+                                     client_cert_pem       = excluded.client_cert_pem,
+                                     client_key_ciphertext = excluded.client_key_ciphertext,
+                                     ca_pem                = excluded.ca_pem,
+                                     cert_not_after        = excluded.cert_not_after,
+                                     created_at            = excluded.created_at,
+                                     updated_at            = excluded.updated_at
 `
 
-// The last outbox request that was answered.
-func (q *Queries) GetBrainOutboxSeq(ctx context.Context, endpoint string) (int64, error) {
-	row := q.db.QueryRow(ctx, getBrainOutboxSeq, endpoint)
-	var outbox_seq int64
-	err := row.Scan(&outbox_seq)
-	return outbox_seq, err
+type ReplaceBrainConnectionParams struct {
+	Endpoint            string    `json:"endpoint"`
+	GrpcEndpoint        string    `json:"grpc_endpoint"`
+	Tenant              string    `json:"tenant"`
+	ClientCertPem       string    `json:"client_cert_pem"`
+	ClientKeyCiphertext string    `json:"client_key_ciphertext"`
+	CaPem               string    `json:"ca_pem"`
+	CertNotAfter        time.Time `json:"cert_not_after"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+// The one connection from now on: every other row goes, with its key and certificate.
+func (q *Queries) ReplaceBrainConnection(ctx context.Context, arg ReplaceBrainConnectionParams) error {
+	_, err := q.db.Exec(ctx, replaceBrainConnection,
+		arg.Endpoint,
+		arg.GrpcEndpoint,
+		arg.Tenant,
+		arg.ClientCertPem,
+		arg.ClientKeyCiphertext,
+		arg.CaPem,
+		arg.CertNotAfter,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
 }
 
 const setBrainConnectionCertificate = `-- name: SetBrainConnectionCertificate :execrows
@@ -94,6 +128,7 @@ SET client_cert_pem       = $1,
     updated_at            = $5
 WHERE endpoint = $6
   AND tenant = $7
+  AND created_at = $8
 `
 
 type SetBrainConnectionCertificateParams struct {
@@ -104,9 +139,11 @@ type SetBrainConnectionCertificateParams struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 	Endpoint            string    `json:"endpoint"`
 	Tenant              string    `json:"tenant"`
+	CreatedAt           time.Time `json:"created_at"`
 }
 
-// A renewed client certificate with its new key (the tenant is the certificate CN and stays).
+// A renewed client certificate with its new key (the tenant is the certificate CN and stays). created_at names the
+// enrollment that was renewed: a connection replaced meanwhile is left alone.
 func (q *Queries) SetBrainConnectionCertificate(ctx context.Context, arg SetBrainConnectionCertificateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setBrainConnectionCertificate,
 		arg.ClientCertPem,
@@ -116,28 +153,8 @@ func (q *Queries) SetBrainConnectionCertificate(ctx context.Context, arg SetBrai
 		arg.UpdatedAt,
 		arg.Endpoint,
 		arg.Tenant,
+		arg.CreatedAt,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const setBrainOutboxSeq = `-- name: SetBrainOutboxSeq :execrows
-UPDATE brain_connections
-SET outbox_seq = $1
-WHERE endpoint = $2
-  AND outbox_seq < $1
-`
-
-type SetBrainOutboxSeqParams struct {
-	OutboxSeq int64  `json:"outbox_seq"`
-	Endpoint  string `json:"endpoint"`
-}
-
-// Moves the outbox cursor forward; it never goes back.
-func (q *Queries) SetBrainOutboxSeq(ctx context.Context, arg SetBrainOutboxSeqParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setBrainOutboxSeq, arg.OutboxSeq, arg.Endpoint)
 	if err != nil {
 		return 0, err
 	}

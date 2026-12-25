@@ -6,12 +6,13 @@ package messaging
 import (
 	"context"
 	"fmt"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -29,12 +30,10 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
-
 		CountBroadcastAudience(
 			ctx context.Context,
 			scopeEventID *uuid.UUID,
@@ -60,13 +59,13 @@ type (
 		ListBroadcastDeliveries(
 			ctx context.Context,
 			id uuid.UUID,
-			status string,
+			statuses []string,
 			limit, offset int32,
 		) ([]broadcastModel.Delivery, int64, error)
 		ExportBroadcastDeliveries(
 			ctx context.Context,
 			id uuid.UUID,
-			status string,
+			statuses []string,
 			emit func(broadcastModel.Delivery) error,
 		) error
 		CancelBroadcast(
@@ -96,6 +95,16 @@ type (
 		Roles   []string    `json:"Roles"`
 		UserIDs []uuid.UUID `json:"UserIDs"`
 		TeamIDs []uuid.UUID `json:"TeamIDs"`
+		// The fields of Kind "filter": they narrow together, the values of one are alternatives, an empty one does nothing.
+		EventIDs []uuid.UUID `json:"EventIDs"`
+		// EventPart is required with EventIDs.
+		EventPart  string      `json:"EventPart" enums:"participants,staff,everyone"`
+		GroupIDs   []uuid.UUID `json:"GroupIDs"`
+		ActiveDays int         `json:"ActiveDays"`
+		// The names of EventIDs, GroupIDs and Roles, each in the order of its list; only in answers.
+		EventNames []string `json:"EventNames,omitempty"`
+		GroupNames []string `json:"GroupNames,omitempty"`
+		RoleNames  []string `json:"RoleNames,omitempty"`
 	}
 
 	// contentDTO is the authored message of a broadcast. EmailBody is the block
@@ -142,9 +151,11 @@ type (
 		RecipientCount int32       `json:"RecipientCount"`
 		SentCount      int64       `json:"SentCount"`
 		FailedCount    int64       `json:"FailedCount"`
-		Status         string      `json:"Status"`
-		CreatedAt      time.Time   `json:"CreatedAt"`
-		FinishedAt     *time.Time  `json:"FinishedAt"`
+		// SkippedCount: recipients whose message was deliberately not sent (a reserved domain); not in SentCount.
+		SkippedCount int64      `json:"SkippedCount"`
+		Status       string     `json:"Status"`
+		CreatedAt    time.Time  `json:"CreatedAt"`
+		FinishedAt   *time.Time `json:"FinishedAt"`
 	}
 
 	deliveryResponse struct {
@@ -203,51 +214,51 @@ func (h *Handler) Init(api *gin.RouterGroup) {
 	platform := func(ctx *gin.Context) (*uuid.UUID, bool) { return nil, true }
 
 	bc := api.Group("notifications/broadcasts", h.prot.RequirePermission(rbac.PermNotificationsBroadcast))
-	bc.POST("audience-count", h.countAudience(platform))
-	bc.POST("", h.send(platform))
-	bc.GET("", h.listBroadcasts(platform))
-	bc.GET(":broadcastID", h.getBroadcast(platform))
-	bc.GET(":broadcastID/deliveries", h.listDeliveries(platform))
-	bc.GET(":broadcastID/deliveries/export", h.exportDeliveries(platform))
-	bc.POST(":broadcastID/cancel", h.cancelBroadcast(platform))
+	bc.POST("audience-count", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.countAudience(platform))
+	bc.POST("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.send(platform))
+	bc.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.listBroadcasts(platform))
+	bc.GET(":broadcastID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.getBroadcast(platform))
+	bc.GET(":broadcastID/deliveries", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.listDeliveries(platform))
+	bc.GET(":broadcastID/deliveries/export", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.exportDeliveries(platform))
+	bc.POST(":broadcastID/cancel", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.cancelBroadcast(platform))
 
 	// Custom templates (saved broadcast messages, not bound to any platform action) sit beside the triggered
 	// templates under notifications/templates; whoever may send platform broadcasts manages them.
 	bt := api.Group("notifications/templates/custom", h.prot.RequirePermission(rbac.PermNotificationsBroadcast))
-	bt.GET("", h.listTemplates(platform))
-	bt.POST("", h.createTemplate(platform))
-	bt.GET(":templateID", h.getTemplate(platform))
-	bt.PUT(":templateID", h.updateTemplate(platform))
-	bt.DELETE(":templateID", h.deleteTemplate(platform))
+	bt.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.listTemplates(platform))
+	bt.POST("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.createTemplate(platform))
+	bt.GET(":templateID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.getTemplate(platform))
+	bt.PUT(":templateID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), nil), h.updateTemplate(platform))
+	bt.DELETE(":templateID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcastDelete), nil), h.deleteTemplate(platform))
 
 	bn := api.Group("notifications/site-banners")
-	bn.GET("", h.prot.RequirePermission(rbac.PermNotificationsBannersRead), h.listBanners(platform))
-	bn.POST("", h.prot.RequirePermission(rbac.PermNotificationsBannersWrite), h.createBanner(platform))
-	bn.PUT(":bannerID", h.prot.RequirePermission(rbac.PermNotificationsBannersWrite), h.updateBanner(platform))
-	bn.DELETE(":bannerID", h.prot.RequirePermission(rbac.PermNotificationsBannersWrite), h.deleteBanner(platform))
+	bn.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBannersRead), h.prot.RequirePermission(rbac.PermNotificationsBannersRead)), h.listBanners(platform))
+	bn.POST("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBannersUpdate), h.prot.RequirePermission(rbac.PermNotificationsBannersWrite)), h.createBanner(platform))
+	bn.PUT(":bannerID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBannersUpdate), h.prot.RequirePermission(rbac.PermNotificationsBannersWrite)), h.updateBanner(platform))
+	bn.DELETE(":bannerID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBannersDelete), h.prot.RequirePermission(rbac.PermNotificationsBannersWrite)), h.deleteBanner(platform))
 
 	// Event scope: owners and write moderators send and edit; viewers read.
 	manage := api.Group("events/:id/manage", h.prot.RequirePermission(rbac.PermSelf))
-	manage.POST("broadcasts/audience-count", h.requireManage, h.countAudience(eventScope))
-	manage.POST("broadcasts", h.requireManage, h.send(eventScope))
-	manage.GET("broadcasts", h.requireRead, h.listBroadcasts(eventScope))
-	manage.GET("broadcasts/:broadcastID", h.requireRead, h.getBroadcast(eventScope))
-	manage.GET("broadcasts/:broadcastID/deliveries", h.requireRead, h.listDeliveries(eventScope))
+	manage.POST("broadcasts/audience-count", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.countAudience(eventScope))
+	manage.POST("broadcasts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.send(eventScope))
+	manage.GET("broadcasts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listBroadcasts(eventScope))
+	manage.GET("broadcasts/:broadcastID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.getBroadcast(eventScope))
+	manage.GET("broadcasts/:broadcastID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.listDeliveries(eventScope))
 	manage.GET(
 		"broadcasts/:broadcastID/deliveries/export",
-		h.requireRead,
+		h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventCommsRead, authz.EventExport).WithData(authz.EventPersonalDataRead), nil),
 		h.exportDeliveries(eventScope),
 	)
-	manage.POST("broadcasts/:broadcastID/cancel", h.requireManage, h.cancelBroadcast(eventScope))
-	manage.GET("notification-templates/custom", h.requireRead, h.listTemplates(eventScope))
-	manage.GET("notification-templates/custom/:templateID", h.requireRead, h.getTemplate(eventScope))
-	manage.POST("notification-templates/custom", h.requireManage, h.createTemplate(eventScope))
-	manage.PUT("notification-templates/custom/:templateID", h.requireManage, h.updateTemplate(eventScope))
-	manage.DELETE("notification-templates/custom/:templateID", h.requireManage, h.deleteTemplate(eventScope))
-	manage.GET("banners", h.requireRead, h.listBanners(eventScope))
-	manage.POST("banners", h.requireManage, h.createBanner(eventScope))
-	manage.PUT("banners/:bannerID", h.requireManage, h.updateBanner(eventScope))
-	manage.DELETE("banners/:bannerID", h.requireManage, h.deleteBanner(eventScope))
+	manage.POST("broadcasts/:broadcastID/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.cancelBroadcast(eventScope))
+	manage.GET("notification-templates/custom", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listTemplates(eventScope))
+	manage.GET("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.getTemplate(eventScope))
+	manage.POST("notification-templates/custom", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.createTemplate(eventScope))
+	manage.PUT("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateTemplate(eventScope))
+	manage.DELETE("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsDelete), nil), h.writable, h.deleteTemplate(eventScope))
+	manage.GET("banners", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listBanners(eventScope))
+	manage.POST("banners", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.createBanner(eventScope))
+	manage.PUT("banners/:bannerID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateBanner(eventScope))
+	manage.DELETE("banners/:bannerID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsDelete), nil), h.writable, h.deleteBanner(eventScope))
 }
 
 func eventScope(ctx *gin.Context) (*uuid.UUID, bool) {
@@ -259,39 +270,29 @@ func eventScope(ctx *gin.Context) (*uuid.UUID, bool) {
 	return &id, true
 }
 
-func (h *Handler) requireManage(ctx *gin.Context) { h.requireEvent(ctx, true) }
-func (h *Handler) requireRead(ctx *gin.Context)   { h.requireEvent(ctx, false) }
-
-func (h *Handler) requireEvent(ctx *gin.Context, manage bool) {
+// writable refuses a change of the messages of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	id, ok := eventScope(ctx)
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	var err error
-	if manage {
-		err = h.useCase.RequireManageEvent(ctx, *id, claims.UserID)
-		if err == nil {
-			err = middleware.CheckEventWritable(ctx, h.useCase, *id)
-		}
-	} else {
-		err = h.useCase.RequireReadEvent(ctx, *id, claims.UserID)
-	}
-	if err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, *id)
 }
 
 func (a audienceDTO) toModel() broadcastModel.Audience {
-	return broadcastModel.Audience{Kind: broadcastModel.AudienceKind(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs}
+	return broadcastModel.Audience{Kind: broadcastModel.AudienceKind(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs,
+		EventIDs: a.EventIDs, EventPart: broadcastModel.EventPart(a.EventPart), GroupIDs: a.GroupIDs, ActiveDays: a.ActiveDays}
 }
 
 func audienceToDTO(a broadcastModel.Audience) audienceDTO {
-	out := audienceDTO{Kind: string(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs}
+	out := audienceDTO{Kind: string(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs,
+		EventIDs: a.EventIDs, EventPart: string(a.EventPart), GroupIDs: a.GroupIDs, ActiveDays: a.ActiveDays}
+	if out.EventIDs == nil {
+		out.EventIDs = []uuid.UUID{}
+	}
+	if out.GroupIDs == nil {
+		out.GroupIDs = []uuid.UUID{}
+	}
 	if out.Roles == nil {
 		out.Roles = []string{}
 	}
@@ -328,14 +329,16 @@ func toBroadcastResponse(b broadcastModel.Broadcast) broadcastResponse {
 	for _, ch := range b.Content.Channels {
 		channels = append(channels, string(ch))
 	}
-	return broadcastResponse{
+	out := broadcastResponse{
 		ID: b.ID, ScopeEventID: b.ScopeEventID, EventName: b.EventName, CreatedBy: b.CreatedBy, CreatedByName: b.CreatedByName,
 		Channels: channels, Subject: b.Content.Subject, Preheader: b.Content.Preheader,
 		EmailBody: rawOrNil(b.Content.EmailBody), EmailStyling: rawOrNil(b.Content.EmailStyling),
 		InAppTitle: b.Content.InAppTitle, InAppBody: b.Content.InAppBody, InAppLink: b.Content.InAppLink,
-		Audience: audienceToDTO(b.Audience), RecipientCount: b.RecipientCount, SentCount: b.SentCount, FailedCount: b.FailedCount,
+		Audience: audienceToDTO(b.Audience), RecipientCount: b.RecipientCount, SentCount: b.SentCount, FailedCount: b.FailedCount, SkippedCount: b.SkippedCount,
 		Status: string(b.Status), CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
 	}
+	out.Audience.EventNames, out.Audience.GroupNames, out.Audience.RoleNames = b.AudienceNames.Events, b.AudienceNames.Groups, b.AudienceNames.Roles
+	return out
 }
 
 func toBannerResponse(b siteBannerModel.Banner) bannerResponse {

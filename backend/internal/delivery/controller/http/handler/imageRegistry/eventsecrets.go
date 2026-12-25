@@ -1,12 +1,12 @@
 package imageRegistry
 
 import (
-	"context"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -43,11 +43,11 @@ func (r eventSecretRequest) input() imageRegistryUseCase.EventSecretInput {
 
 func (h *Handler) initEventSecrets(router *gin.RouterGroup) {
 	manage := router.Group("events/:id/manage/registry-secrets", h.prot.RequirePermission(rbac.PermSelf))
-	manage.GET("", h.requireManageAccess, h.listEventSecrets)
-	manage.POST("", h.requireManage, h.createEventSecret)
-	manage.PUT(":secretId", h.requireManage, h.updateEventSecret)
-	manage.DELETE(":secretId", h.requireManage, h.deleteEventSecret)
-	manage.POST(":secretId/check", h.requireManage, h.checkEventSecret)
+	manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryRead), nil), h.listEventSecrets)
+	manage.POST("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryUpdate), nil), h.writable, h.createEventSecret)
+	manage.PUT(":secretId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryUpdate), nil), h.writable, h.updateEventSecret)
+	manage.DELETE(":secretId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryDelete), nil), h.writable, h.deleteEventSecret)
+	manage.POST(":secretId/check", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryUpdate), nil), h.writable, h.checkEventSecret)
 }
 
 // listEventSecrets godoc
@@ -189,38 +189,13 @@ func (h *Handler) deleteEventSecret(ctx *gin.Context) {
 	response.AbortWithData(ctx, gin.H{})
 }
 
-func (h *Handler) requireManage(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		if err := h.useCase.RequireManageEvent(c, eventID, userID); err != nil {
-			return err
-		}
-		return middleware.CheckEventWritable(ctx, h.useCase, eventID)
-	})
-}
-
-// requireManageAccess lets an event manager in without the writable check, so an archived
-// event's secrets stay listable. A reader (not a manager) learns nothing about them.
-func (h *Handler) requireManageAccess(ctx *gin.Context) {
-	h.requireEvent(ctx, h.useCase.RequireManageEvent)
-}
-
-func (h *Handler) requireRead(ctx *gin.Context) {
-	h.requireEvent(ctx, h.useCase.RequireReadEvent)
-}
-
-func (h *Handler) requireEvent(ctx *gin.Context, check func(context.Context, uuid.UUID, uuid.UUID) error) {
+// writable refuses a change of the registry secrets of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	eventID, ok := parseUUID(ctx, "id")
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	if err := check(ctx.Request.Context(), eventID, claims.UserID); err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, eventID)
 }
 
 func parseUUID(ctx *gin.Context, param string) (uuid.UUID, bool) {

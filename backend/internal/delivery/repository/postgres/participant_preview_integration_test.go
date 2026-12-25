@@ -32,13 +32,12 @@ func TestParticipantPreviewPersistenceScopeAndNullableOverride(t *testing.T) {
 	if err != nil || items == nil || len(items) != 0 {
 		t.Fatalf("explicit empty %+v %v", items, err)
 	}
-	name := "Named preview"
-	if err = r.SaveConfiguration(ctx, event.ID, nil, true, &name, time.Now()); err != nil {
+	if err = r.SaveConfiguration(ctx, event.ID, nil, true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	config, err := r.Configuration(ctx, event.ID)
-	if err != nil || !config.Inherit || config.GroupName == nil || *config.GroupName != name {
-		t.Fatalf("name-only inheritance %+v %v", config, err)
+	if err != nil || !config.Inherit {
+		t.Fatalf("saved inheritance %+v %v", config, err)
 	}
 	if err = r.Inherit(ctx, event.ID); err != nil {
 		t.Fatal(err)

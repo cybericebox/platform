@@ -157,8 +157,8 @@ WHERE id IN (SELECT s.id
 -- finish (the earlier of the scheduled and the manual finish); an event that
 -- has not ended keeps its answers.
 DELETE FROM event_form_answers
-WHERE (form_version_id, user_id) IN (
-    SELECT a.form_version_id, a.user_id
+WHERE (form_version_id, user_id, team_id) IN (
+    SELECT a.form_version_id, a.user_id, a.team_id
     FROM event_form_answers a
     JOIN events e ON e.id = a.event_id
     WHERE e.lifecycle_configured
@@ -167,24 +167,28 @@ WHERE (form_version_id, user_id) IN (
     FOR UPDATE OF a SKIP LOCKED);
 
 -- name: PurgeEventActivity :execrows
--- The event activity log of events that ended before the cutoff (the same
+-- The event activity log of events that ended before the cutoff, only once the
+-- statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from (the same
 -- effective finish as PurgeEventFormAnswers).
 DELETE FROM event_activity
 WHERE id IN (SELECT a.id
              FROM event_activity a
              JOIN events e ON e.id = a.event_id
              WHERE e.lifecycle_configured
+               AND EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
                AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
              LIMIT sqlc.arg(batch_size)
              FOR UPDATE OF a SKIP LOCKED);
 
 -- name: PurgeEventStandTransitions :execrows
--- Stand and laboratory transitions of events that ended before the cutoff.
+-- Stand and laboratory transitions of events that ended before the cutoff, only once the
+-- statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from.
 DELETE FROM event_stand_transitions
 WHERE id IN (SELECT t.id
              FROM event_stand_transitions t
              JOIN events e ON e.id = t.event_id
              WHERE e.lifecycle_configured
+               AND EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
                AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
              LIMIT sqlc.arg(batch_size)
              FOR UPDATE OF t SKIP LOCKED);
@@ -243,6 +247,7 @@ WITH batch AS (
     -- PurgeEventAnswerFiles run releases the references.
     DELETE FROM event_answer_files
     WHERE (scope = 'participant' AND owner_id IN (SELECT id FROM batch))
+       OR (scope = 'form' AND uploaded_by IN (SELECT id FROM batch))
        OR (attached_at IS NULL AND uploaded_by IN (SELECT id FROM batch))
 ), form_deliveries AS (
     DELETE FROM event_form_deliveries WHERE user_id IN (SELECT id FROM batch)
@@ -256,6 +261,10 @@ WITH batch AS (
     DELETE FROM notification_dispatches WHERE recipient_user_id IN (SELECT id FROM batch)
 ), idempotency AS (
     DELETE FROM request_idempotency WHERE owner_id IN (SELECT id FROM batch)
+), event_grants AS (
+    DELETE FROM event_access_grants WHERE subject_type = 'user' AND subject_id IN (SELECT id FROM batch)
+), platform_grants AS (
+    DELETE FROM access_grants WHERE subject_type = 'user' AND subject_id IN (SELECT id FROM batch)
 ), managers AS (
     DELETE FROM event_managers WHERE user_id IN (SELECT id FROM batch)
 ), user_sessions AS (
@@ -317,6 +326,34 @@ WITH batch AS (
     DELETE FROM temporal_codes WHERE data ->> 'UserID' IN (SELECT id::text FROM batch)
 ), presence AS (
     DELETE FROM event_participant_presence WHERE user_id IN (SELECT id FROM batch)
+), sign_in_attempts_gone AS (
+    -- The client addresses of the person: the sign-in log goes, the attempts and journal entries keep their rows.
+    DELETE FROM sign_in_attempts WHERE user_id IN (SELECT id FROM batch)
+), attempt_addresses AS (
+    UPDATE challenge_attempts SET ip = NULL WHERE user_id IN (SELECT id FROM batch) AND ip IS NOT NULL
+), audit_addresses AS (
+    UPDATE admin_audit_log SET ip = NULL WHERE actor_id IN (SELECT id FROM batch) AND ip IS NOT NULL
+), lab_addresses AS (
+    DELETE FROM lab_client_addresses WHERE user_id IN (SELECT id FROM batch)
+), fairplay_evidence AS (
+    -- The fair play address evidence and footprints of the person go; the staff part of a finding keeps its teams and
+    -- counts and loses the person link.
+    DELETE FROM fairplay_address_evidence WHERE user_id IN (SELECT id FROM batch)
+), fairplay_footprints AS (
+    DELETE FROM fairplay_address_footprints WHERE user_id IN (SELECT id FROM batch)
+), theory_reads AS (
+    DELETE FROM event_theory_reads WHERE user_id IN (SELECT id FROM batch)
+), entry_codes AS (
+    DELETE FROM event_sign_in_codes WHERE user_id IN (SELECT id FROM batch)
+), fairplay_findings AS (
+    UPDATE fairplay_address_findings f
+    -- The subject key of a finding can hold the person's id: it becomes a finding-local pseudonym.
+    SET user_ids    = ARRAY(SELECT x FROM unnest(f.user_ids) x WHERE x NOT IN (SELECT id FROM batch)),
+        subject_key = CASE
+                          WHEN EXISTS (SELECT 1 FROM batch b WHERE f.subject_key LIKE '%' || b.id::text || '%')
+                              THEN 'deleted-' || gen_random_uuid()::text
+                          ELSE f.subject_key END
+    WHERE f.user_ids && ARRAY(SELECT id FROM batch)
 )
 UPDATE users
 SET personal_data_purged_at = sqlc.arg(purged_at)::timestamptz,
@@ -349,7 +386,12 @@ FROM users u
 WHERE u.deleted_at IS NULL
   AND u.inactivity_warned_at IS NULL
   AND u.last_seen < sqlc.arg(inactive_since)
-  AND u.role <> 'super_admin'
+  -- Nobody who holds a role on everything, or at an event that is not archived, is removed for inactivity.
+  AND NOT EXISTS (SELECT 1
+                  FROM access_granted h
+                           LEFT JOIN events held ON held.id = h.event_id
+                  WHERE h.user_id = u.id
+                    AND (h.event_id IS NULL OR held.archive_at IS NULL OR held.archive_at > now()))
 ORDER BY u.last_seen, u.id
 LIMIT sqlc.arg(batch_size);
 
@@ -367,7 +409,19 @@ FROM users u
 WHERE u.deleted_at IS NULL
   AND u.inactivity_warned_at < sqlc.arg(warned_before)::timestamptz
   AND u.last_seen <= u.inactivity_warned_at
-  AND u.role <> 'super_admin'
+  -- Nobody who holds a role on everything, or at an event that is not archived, is removed for inactivity.
+  AND NOT EXISTS (SELECT 1
+                  FROM access_granted h
+                           LEFT JOIN events held ON held.id = h.event_id
+                  WHERE h.user_id = u.id
+                    AND (h.event_id IS NULL OR held.archive_at IS NULL OR held.archive_at > now()))
+  -- The head of an event that is not archived is kept until the role is passed on.
+  AND NOT EXISTS (SELECT 1
+                  FROM event_access_grants g
+                           JOIN events e ON e.id = g.event_id
+                  WHERE g.subject_id = u.id
+                    AND g.role_key = 'event_owner'
+                    AND (e.archive_at IS NULL OR e.archive_at > now()))
 ORDER BY u.inactivity_warned_at, u.id
 LIMIT sqlc.arg(batch_size);
 
@@ -595,3 +649,173 @@ SELECT count(*) FROM event_lab_observations WHERE observed_at < sqlc.arg(observe
 -- Drops an archive chunk that cannot be read (its rows go with it from event_lab_archived_rows, so the raw rows it held
 -- count as unarchived again).
 DELETE FROM event_lab_observation_archives WHERE id = sqlc.arg(id);
+
+-- name: PurgeSecondFactorPending :execrows
+-- A first factor that waits for the mailbox confirmation is useless once its link expired (kept a grace period for the
+-- resend limit of the person), or when the session it was started on is gone: nobody can confirm it any more. The
+-- sealed secret or passkey it holds goes with it.
+DELETE FROM second_factor_pending doomed
+WHERE doomed.user_id IN (SELECT pending.user_id
+                         FROM second_factor_pending pending
+                         WHERE pending.expires_at < sqlc.arg(expired_before)
+                            OR NOT EXISTS (SELECT 1 FROM sessions sess WHERE sess.id = pending.session_id)
+                         ORDER BY pending.user_id
+                         LIMIT sqlc.arg(batch_size));
+
+-- name: PurgeSecondFactorStarts :execrows
+-- The counts of enrolment starts of a window that ended (the window is an hour long) hold nothing worth keeping.
+DELETE FROM second_factor_starts doomed
+WHERE doomed.user_id IN (SELECT counted.user_id
+                         FROM second_factor_starts counted
+                         WHERE counted.window_start < sqlc.arg(window_before)
+                         ORDER BY counted.user_id
+                         LIMIT sqlc.arg(batch_size));
+
+-- name: PurgeSensitiveFormAnswers :execrows
+-- The answers to sensitive questions (a field block with "sensitive": true) of events that ended before the cutoff, and of
+-- applications rejected before it: the keys go from the answers, the rest of the answer stays. The end is the effective
+-- finish, as in PurgeEventFormAnswers. A row without a sensitive key left matches no more.
+WITH doomed AS (
+    SELECT a.form_version_id, a.user_id, a.team_id, event_form_sensitive_keys(v.form_id) AS keys
+    FROM event_form_answers a
+    JOIN event_form_versions v ON v.id = a.form_version_id
+    JOIN events e ON e.id = a.event_id
+    LEFT JOIN event_participants p ON p.event_id = a.event_id AND p.user_id = a.user_id
+    WHERE a.answers ?| event_form_sensitive_keys(v.form_id)
+      AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(before)::timestamptz)
+        OR (p.status = 3 AND p.decided_at < sqlc.arg(before)::timestamptz)
+        -- A permanent event: from the acceptance, or from the answer when it came later; a waiting application is kept.
+        OR (e.lifecycle_configured AND e.finish_at IS NULL AND e.planned_finish_at IS NULL
+            AND (p.user_id IS NULL OR p.status = 2)
+            AND GREATEST(COALESCE(p.decided_at, p.created_at), a.submitted_at, a.sensitive_changed_at) < sqlc.arg(before)::timestamptz))
+    LIMIT sqlc.arg(batch_size)
+    FOR UPDATE OF a SKIP LOCKED)
+UPDATE event_form_answers a
+SET answers     = a.answers - doomed.keys,
+    erased_keys = ARRAY(SELECT DISTINCT k
+                        FROM unnest(a.erased_keys || doomed.keys) AS k
+                        WHERE k = ANY (a.erased_keys)
+                           OR (a.answers ? k AND a.answers -> k NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))
+FROM doomed
+WHERE a.form_version_id = doomed.form_version_id
+  AND a.user_id = doomed.user_id
+  AND a.team_id = doomed.team_id;
+
+-- name: PurgeSensitiveTeamFields :execrows
+-- The same for the answers of the team fields.
+WITH doomed AS (
+    SELECT t.id, event_sensitive_keys(c.document) AS keys
+    FROM event_teams t
+    JOIN event_team_field_configs c ON c.event_id = t.event_id
+    JOIN events e ON e.id = t.event_id
+    WHERE t.extra_fields ?| event_sensitive_keys(c.document)
+      AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(before)::timestamptz)
+        OR (e.lifecycle_configured AND e.finish_at IS NULL AND e.planned_finish_at IS NULL
+            AND t.admitted_at IS NOT NULL
+            AND GREATEST(t.admitted_at, t.sensitive_changed_at) < sqlc.arg(before)::timestamptz))
+    LIMIT sqlc.arg(batch_size)
+    FOR UPDATE OF t SKIP LOCKED)
+UPDATE event_teams t
+SET extra_fields = t.extra_fields - doomed.keys,
+    erased_keys  = ARRAY(SELECT DISTINCT k
+                        FROM unnest(t.erased_keys || doomed.keys) AS k
+                        WHERE k = ANY (t.erased_keys)
+                           OR (t.extra_fields ? k AND t.extra_fields -> k NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))
+FROM doomed
+WHERE t.id = doomed.id;
+
+-- name: PurgeSensitiveAnswerFiles :execrows
+-- The files uploaded to sensitive questions, on the same terms: the references go and media GC reclaims the blobs.
+WITH doomed AS (
+    DELETE FROM event_answer_files f
+    WHERE f.file_id IN (
+        SELECT af.file_id
+        FROM event_answer_files af
+        JOIN events e ON e.id = af.event_id
+        WHERE ((af.scope = 'participant' AND af.field_key IN (SELECT unnest(event_sensitive_keys(v.document))
+                                                                FROM event_form_versions v
+                                                                JOIN event_forms form ON form.id = v.form_id
+                                                                WHERE v.event_id = af.event_id AND form.purpose = 'registration'))
+            OR (af.scope = 'team' AND af.field_key IN (SELECT unnest(event_sensitive_keys(c.document))
+                                                         FROM event_team_field_configs c
+                                                         WHERE c.event_id = af.event_id))
+            OR (af.scope = 'form' AND af.field_key IN (SELECT unnest(event_sensitive_keys(v.document))
+                                                         FROM event_form_versions v
+                                                         WHERE v.form_id = af.form_id)))
+          AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(before)::timestamptz)
+            OR (af.scope IN ('participant', 'form') AND EXISTS (SELECT 1
+                                                      FROM event_participants p
+                                                      WHERE p.event_id = af.event_id
+                                                        AND p.user_id = CASE WHEN af.scope = 'form' THEN af.uploaded_by ELSE af.owner_id END
+                                                        AND p.status = 3
+                                                        AND p.decided_at < sqlc.arg(before)::timestamptz))
+            -- A permanent event: from the acceptance of the person or the team, or from the upload when it came later.
+            OR (e.lifecycle_configured AND e.finish_at IS NULL AND e.planned_finish_at IS NULL
+                AND ((af.scope IN ('participant', 'form') AND EXISTS (SELECT 1
+                        FROM event_participants p
+                        WHERE p.event_id = af.event_id
+                          AND p.user_id = CASE WHEN af.scope = 'form' THEN af.uploaded_by ELSE af.owner_id END
+                          AND p.status = 2
+                          AND GREATEST(COALESCE(p.decided_at, p.created_at), af.attached_at, af.created_at) < sqlc.arg(before)::timestamptz))
+                    OR (af.scope = 'team' AND EXISTS (SELECT 1
+                        FROM event_teams t
+                        WHERE t.id = af.owner_id
+                          AND t.admitted_at IS NOT NULL
+                          AND GREATEST(t.admitted_at, af.attached_at, af.created_at) < sqlc.arg(before)::timestamptz)))))
+        LIMIT sqlc.arg(batch_size)
+        FOR UPDATE OF af SKIP LOCKED)
+    RETURNING f.file_id)
+DELETE FROM file_references r
+WHERE r.ref_type = 'event_answer_file'
+  AND r.ref_id IN (SELECT file_id FROM doomed);
+
+-- name: PurgeStaffLetterAttempts :execrows
+-- The addresses a staff invitation wrote to. The limits of the letters need one day of them, so two days are kept.
+DELETE FROM event_staff_letter_attempts
+WHERE id IN (SELECT a.id
+             FROM event_staff_letter_attempts a
+             WHERE a.attempted_at < sqlc.arg(attempted_before)
+             LIMIT sqlc.arg(batch_size)
+             FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeStaffInvitations :execrows
+-- The invitations that are closed (claimed, withdrawn, refused) or ran out unclaimed, a retention period after they did: the address of a
+-- person who never signed up is personal data.
+DELETE FROM event_staff_invitations
+WHERE id IN (SELECT i.id
+             FROM event_staff_invitations i
+             WHERE COALESCE(i.closed_at, i.valid_until) < sqlc.arg(ended_before)::timestamptz
+             LIMIT sqlc.arg(batch_size)
+             FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeExpiredEventSignInCodes :execrows
+-- A code that nobody used is dead after its validity: its hash goes with the next run.
+DELETE FROM event_sign_in_codes
+WHERE ctid IN (SELECT c.ctid
+               FROM event_sign_in_codes c
+               WHERE c.expires_at <= sqlc.arg(expired_before)
+               LIMIT sqlc.arg(batch_size)
+               FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeEventSignInFailures :execrows
+-- Wrong tries older than the window they are counted over hold nothing the limits need. A try of the event deletes them
+-- too; this covers an event where nobody tries again.
+DELETE FROM event_sign_in_failures
+WHERE ctid IN (SELECT f.ctid
+               FROM event_sign_in_failures f
+               WHERE f.created_at <= sqlc.arg(created_before)
+               LIMIT sqlc.arg(batch_size)
+               FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeFairplayScanState :execrows
+-- The scan state of an event that finished so long ago that the addresses it was read from are gone (the attempts have lost
+-- theirs, the footprints are deleted): even an event opened again could count nothing twice.
+DELETE FROM fairplay_scan_state
+WHERE event_id IN (SELECT s.event_id
+                   FROM fairplay_scan_state s
+                            JOIN events e ON e.id = s.event_id
+                   WHERE e.lifecycle_configured
+                     AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(finished_before)::timestamptz
+                     AND s.scanned_at < sqlc.arg(finished_before)::timestamptz
+                   LIMIT sqlc.arg(batch_size)
+                   FOR UPDATE OF s SKIP LOCKED);

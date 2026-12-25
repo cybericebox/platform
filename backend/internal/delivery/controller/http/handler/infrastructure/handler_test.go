@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/agentfleet"
@@ -356,7 +358,7 @@ func TestStandsFiltersAndPaging(t *testing.T) {
 		t.Fatalf("status %d: %s", recorder.Code, recorder.Body)
 	}
 	f := uc.standsFilter
-	if f.EventID.UUID != eventID || !f.EventID.Valid || f.Search != "red" || f.Page != 2 || f.PageSize != 25 ||
+	if !slices.Equal(f.EventIDs, []uuid.UUID{eventID}) || f.Search != "red" || f.Page != 2 || f.PageSize != 25 ||
 		len(f.Statuses) != 2 || f.Statuses[0] != eventStandModel.StatusCreating || f.Statuses[1] != eventStandModel.StatusReady {
 		t.Fatalf("filter = %+v", f)
 	}
@@ -372,8 +374,8 @@ func TestStandsFiltersAndPaging(t *testing.T) {
 		t.Fatalf("defaults = %+v", uc.standsFilter)
 	}
 	do(router, http.MethodGet, "/api/infrastructure/stands?kind=moderators")
-	if uc.standsFilter.Kind != "moderators" {
-		t.Fatalf("kind = %q, want moderators", uc.standsFilter.Kind)
+	if !slices.Equal(uc.standsFilter.Kinds, []string{"moderators"}) {
+		t.Fatalf("kinds = %q, want moderators", uc.standsFilter.Kinds)
 	}
 	for _, bad := range []string{"kind=other", "status=broken", "eventId=nope", "page=-1", "pageSize=100000"} {
 		if code := do(router, http.MethodGet, "/api/infrastructure/stands?"+bad).Code; code != http.StatusBadRequest {
@@ -714,5 +716,14 @@ func TestAgentCapacityArchiveAndDeleteFlow(t *testing.T) {
 	}
 	if prot.gates["POST /api/infrastructure/agents/:agentID/reconnect"] != rbac.PermInfrastructureWrite || prot.gates["GET /api/infrastructure/agents/:agentID/delete-preview"] != rbac.PermInfrastructureRead {
 		t.Fatalf("gates = %v", prot.gates)
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (p *recordingProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
 	}
 }

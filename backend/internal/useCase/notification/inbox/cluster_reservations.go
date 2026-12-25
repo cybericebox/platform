@@ -7,6 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
+
 	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 )
 
@@ -40,11 +42,11 @@ func reservationVars(n ReservationNotice) map[string]any {
 // ReservationEnding tells the super admins and the event's organizers that its reservation ends while the event
 // still runs.
 func (r *RequestRouter) ReservationEnding(ctx context.Context, n ReservationNotice) error {
-	admins, err := r.queries.ListSuperAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.InfraOperate)
 	if err != nil {
-		return fmt.Errorf("inbox: list super admins: %w", err)
+		return fmt.Errorf("inbox: list infrastructure operators: %w", err)
 	}
-	organizers, err := r.queries.ListEventWriteManagerUserIDs(ctx, n.EventID)
+	organizers, err := r.eventHolders(ctx, n.EventID, inboxModel.EventStaffRight(inboxModel.TypeReservationEnding))
 	if err != nil {
 		return fmt.Errorf("inbox: list event organizers: %w", err)
 	}
@@ -54,9 +56,9 @@ func (r *RequestRouter) ReservationEnding(ctx context.Context, n ReservationNoti
 
 // ReservationReduced tells the super admins that a reservation was made smaller than what runs in it.
 func (r *RequestRouter) ReservationReduced(ctx context.Context, n ReservationNotice) error {
-	admins, err := r.queries.ListSuperAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.InfraOperate)
 	if err != nil {
-		return fmt.Errorf("inbox: list super admins: %w", err)
+		return fmt.Errorf("inbox: list infrastructure operators: %w", err)
 	}
 	meta := inboxModel.NewMeta(inboxModel.TypeReservationReduced, inboxModel.RoleSubject, "")
 	return r.fanOut(ctx, admins, inboxModel.TypeReservationReduced, reservationVars(n), meta)

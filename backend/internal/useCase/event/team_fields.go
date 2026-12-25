@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -11,7 +12,9 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 )
 
@@ -29,8 +32,12 @@ func (u *EventUseCase) GetTeamFields(ctx context.Context, eventID uuid.UUID) (Pa
 	if err != nil {
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count teams").Err()
 	}
-	return ParticipantFormView{Version: form.Version, Enabled: form.Enabled, Required: form.Required, Document: form.Document,
-		RequireExisting: form.RequireExisting, BlockSubmissions: form.BlockSubmissions, Answered: answered}, nil
+	at, err := u.teams.FieldConfigUpdatedAt(ctx, eventID)
+	if err != nil {
+		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
+	}
+	return ParticipantFormView{UpdatedAt: at, Version: form.Version, Enabled: form.Enabled, Required: form.Required, Document: form.Document,
+		RequireExisting: form.RequireExisting, BlockSubmissions: form.BlockSubmissions, Answered: answered, SensitiveRetentionDays: sensitiveDays(form.Document)}, nil
 }
 
 // validateTeamFieldAnswers checks team answers against the team fields and
@@ -72,6 +79,15 @@ func validateTeamFieldAnswersKeeping(ctx context.Context, repo IRepository, even
 		// Captains and members never write staff-only fields.
 		answers = form.WithoutStaffAnswers(answers)
 	}
+	// Answers erased after their retention period count as given: the team is not asked for them again.
+	var erased []string
+	if owner != uuid.Nil {
+		byTeam, erasedErr := eventTeamRepo.New(repo).ErasedFields(ctx, eventID)
+		if erasedErr != nil {
+			return boundAnswers{}, model.ErrPlatform.WithError(erasedErr).WithMessage("Failed to get team fields").Err()
+		}
+		erased = byTeam[owner]
+	}
 	allowed := make(map[string]struct{})
 	for _, block := range form.Document.Blocks {
 		if block.Type == "field" {
@@ -87,21 +103,21 @@ func validateTeamFieldAnswersKeeping(ctx context.Context, repo IRepository, even
 		if err := form.ValidatePartialAnswers(answers); err != nil {
 			return boundAnswers{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
 		}
-		unchanged.missing = int32(len(missingRequired(form, answers)))
+		unchanged.missing = int32(len(withoutErased(missingRequired(form, answers), erased)))
 		return unchanged, nil
 	}
 	bound, err := bindAnswerFiles(ctx, eventAnswerFileRepo.New(repo), eventID, eventFormModel.AnswerScopeTeam, actor, owner, form, answers)
 	if err != nil {
 		return boundAnswers{}, err
 	}
-	validate := form.ValidateAnswers
+	validate := func(values map[string]any) error { return form.ValidateAnswersAllowingGaps(values, erased) }
 	if stored != nil && !form.RequireExisting {
 		validate = func(values map[string]any) error { return form.ValidateAnswersKeepingGaps(values, stored) }
 	}
 	if err := validate(bound.values); err != nil {
 		return boundAnswers{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
 	}
-	bound.missing = int32(len(missingRequired(form, bound.values)))
+	bound.missing = int32(len(withoutErased(missingRequired(form, bound.values), erased)))
 	return bound, nil
 }
 
@@ -113,21 +129,58 @@ func (u *EventUseCase) ConfigureTeamFields(ctx context.Context, eventID uuid.UUI
 	var previous eventFormModel.Form
 	if current, err := u.teams.GetFieldConfig(ctx, eventID); err == nil {
 		previous = current
+		if _, expected := eventModel.ExpectedVersion(ctx); expected {
+			if at, atErr := u.teams.FieldConfigUpdatedAt(ctx, eventID); atErr == nil {
+				if err = eventModel.CheckExpectedVersion(ctx, at); err != nil {
+					return ParticipantFormView{}, err
+				}
+			}
+		}
 	} else if !repositoryTools.IsObjectNotFoundError(err) && err != pgx.ErrNoRows {
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
 	}
 	form.RequireExisting, form.BlockSubmissions = inheritPolicy(previous, in.RequireExisting, in.BlockSubmissions)
-	created, err := u.teams.PutFieldConfig(ctx, eventID, form, time.Now().UTC())
-	if err != nil {
-		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save team fields").Err()
+	// The team fields are one document that is overwritten: the mark of a sensitive question is only added while teams have
+	// answered it, and the answers of a removed question go with it (with their files), never to stay as plain data.
+	unmarked, removed := eventFormModel.SensitiveChange(previous.Document.SensitiveKeys(), form.Document)
+	if len(unmarked) > 0 {
+		answered, countErr := u.teams.AnsweredAny(ctx, eventID, unmarked)
+		if countErr != nil {
+			return ParticipantFormView{}, model.ErrPlatform.WithError(countErr).WithMessage("Failed to count the answers of the team fields").Err()
+		}
+		if answered > 0 {
+			return ParticipantFormView{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage("the sensitive mark of a question that teams have answered cannot be removed: " + strings.Join(unmarked, ", ")).Err()
+		}
 	}
-	if err = recountTeamFields(ctx, u.teams, eventID, created); err != nil {
-		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to recount team fields").Err()
+	var created eventFormModel.Form
+	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if len(removed) > 0 {
+			if removeErr := tx.teams.RemoveAnswers(txCtx, eventID, removed); removeErr != nil {
+				return model.ErrPlatform.WithError(removeErr).WithMessage("Failed to remove the answers of a removed sensitive question").Err()
+			}
+		}
+		var putErr error
+		if created, putErr = tx.teams.PutFieldConfig(txCtx, eventID, form, time.Now().UTC()); putErr != nil {
+			return model.ErrPlatform.WithError(putErr).WithMessage("Failed to save team fields").Err()
+		}
+		if recountErr := recountTeamFields(txCtx, tx.teams, eventID, created); recountErr != nil {
+			return model.ErrPlatform.WithError(recountErr).WithMessage("Failed to recount team fields").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormUpdated,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: eventID, ObjectLabel: "team fields",
+			Before: eventJournalModel.Facts{"enabled": previous.Enabled, "required": previous.Required, "version": int(previous.Version)},
+			After:  eventJournalModel.Facts{"enabled": created.Enabled, "required": created.Required, "version": int(created.Version)}})
+	}); err != nil {
+		return ParticipantFormView{}, err
+	}
+	at, err := u.teams.FieldConfigUpdatedAt(ctx, eventID)
+	if err != nil {
+		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
 	}
 	answered, err := u.teams.Count(ctx, eventID)
 	if err != nil {
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count teams").Err()
 	}
-	return ParticipantFormView{Version: created.Version, Enabled: created.Enabled, Required: created.Required, Document: created.Document,
-		RequireExisting: created.RequireExisting, BlockSubmissions: created.BlockSubmissions, Answered: answered}, nil
+	return ParticipantFormView{UpdatedAt: at, Version: created.Version, Enabled: created.Enabled, Required: created.Required, Document: created.Document,
+		RequireExisting: created.RequireExisting, BlockSubmissions: created.BlockSubmissions, Answered: answered, SensitiveRetentionDays: sensitiveDays(created.Document)}, nil
 }

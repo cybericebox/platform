@@ -71,24 +71,59 @@ func (q *Queries) ClearEventParticipantTeam(ctx context.Context, arg ClearEventP
 }
 
 const countEventParticipantKinds = `-- name: CountEventParticipantKinds :one
-SELECT count(*) FILTER (WHERE status = 2)                  AS participants,
-       count(*) FILTER (WHERE NOT invited AND status = 1) AS applications,
-       count(*) FILTER (WHERE invited AND status = 1)     AS invitations
-FROM event_participants
-WHERE event_id = $1::uuid
+SELECT count(*) FILTER (WHERE participant.status = 2)                                              AS participants,
+       count(*) FILTER (WHERE NOT participant.invited AND participant.status = 1)                  AS applications,
+       count(*) FILTER (WHERE participant.invited AND participant.status = 1)                      AS invitations,
+       count(*) FILTER (WHERE participant.invited AND participant.status = 1 AND person.status = 'incomplete') AS not_registered,
+       count(*) FILTER (WHERE mail.state = 'failed')                                               AS mail_failed
+FROM event_participants participant
+         JOIN users person ON person.id = participant.user_id
+         -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
+         -- this person in this event and the state of its email target. accepted = our mail server took it
+         -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
+                                        WHEN t.status = 'done' THEN 'accepted'
+                                        WHEN t.status = 'error' THEN 'failed'
+                                        WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
+                                        ELSE 'waiting' END AS state
+                            FROM (SELECT 1) one
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
+                                                        FROM notification_dispatches nd
+                                                        WHERE nd.scope_event_id = participant.event_id
+                                                          AND nd.recipient_user_id = participant.user_id
+                                                          AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                        ORDER BY nd.created_at DESC
+                                                        LIMIT 1) d ON true
+                                     LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
+                   ON participant.invited AND participant.status = 1
+WHERE participant.event_id = $1::uuid
 `
 
 type CountEventParticipantKindsRow struct {
-	Participants int64 `json:"participants"`
-	Applications int64 `json:"applications"`
-	Invitations  int64 `json:"invitations"`
+	Participants  int64 `json:"participants"`
+	Applications  int64 `json:"applications"`
+	Invitations   int64 `json:"invitations"`
+	NotRegistered int64 `json:"not_registered"`
+	MailFailed    int64 `json:"mail_failed"`
 }
 
 // Tab counters: applications count only undecided requests.
+// not_registered: pending invitations whose account was never set up; mail_failed: pending invitations whose mail failed
+// (the same state the list shows as InvitationMail).
 func (q *Queries) CountEventParticipantKinds(ctx context.Context, eventID uuid.UUID) (CountEventParticipantKindsRow, error) {
 	row := q.db.QueryRow(ctx, countEventParticipantKinds, eventID)
 	var i CountEventParticipantKindsRow
-	err := row.Scan(&i.Participants, &i.Applications, &i.Invitations)
+	err := row.Scan(
+		&i.Participants,
+		&i.Applications,
+		&i.Invitations,
+		&i.NotRegistered,
+		&i.MailFailed,
+	)
 	return i, err
 }
 
@@ -111,35 +146,38 @@ SELECT count(*)
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
 WHERE participant.event_id = $1::uuid
-  AND ($2::int < 0 OR participant.status = $2::int)
+  AND (coalesce(cardinality($2::int[]), 0) = 0 OR participant.status = ANY ($2::int[]))
   AND ($3::text = ''
     OR ($3::text = 'participants' AND participant.status = 2)
     OR ($3::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
     OR ($3::text = 'invitations' AND participant.invited AND participant.status = 1))
   AND ($4::text = ''
-    OR person.email ILIKE '%' || $4::text || '%'
+    -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
+    OR (NOT $5::boolean AND person.email ILIKE '%' || $4::text || '%')
     OR (NOT (participant.invited AND participant.status = 1)
         AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $4::text || '%')
     OR COALESCE(participant.pseudonym, '') ILIKE '%' || $4::text || '%')
-  AND (jsonb_array_length($5::jsonb) = 0
-    OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), $5::jsonb))
+  AND (jsonb_array_length($6::jsonb) = 0
+    OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), $6::jsonb))
 `
 
 type CountEventParticipantsParams struct {
-	EventID      uuid.UUID `json:"event_id"`
-	StatusFilter int32     `json:"status_filter"`
-	Kind         string    `json:"kind"`
-	Search       string    `json:"search"`
-	FieldFilters []byte    `json:"field_filters"`
+	EventID       uuid.UUID `json:"event_id"`
+	StatusFilters []int32   `json:"status_filters"`
+	Kind          string    `json:"kind"`
+	Search        string    `json:"search"`
+	HideEmails    bool      `json:"hide_emails"`
+	FieldFilters  []byte    `json:"field_filters"`
 }
 
 // Mirrors ListEventParticipantsDetailed's status, kind, search and field filters.
 func (q *Queries) CountEventParticipants(ctx context.Context, arg CountEventParticipantsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countEventParticipants,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
+		arg.HideEmails,
 		arg.FieldFilters,
 	)
 	var count int64
@@ -155,18 +193,24 @@ FROM event_participants participant
          LEFT JOIN event_teams invited_team ON invited_team.id = participant.invited_team_id
          LEFT JOIN event_participant_presence presence ON presence.event_id = participant.event_id AND presence.user_id = participant.user_id
          CROSS JOIN LATERAL (SELECT event_user_last_lab_at(participant.event_id, participant.user_id) AS at) lab
+         -- The address as the caller sees it: masked like dispatch.MaskEmail for an observer (hide_emails), so the
+         -- columns that hold it filter and sort by what the screen shows.
          CROSS JOIN LATERAL (SELECT CASE
                                         WHEN $1::boolean
+                                            THEN event_mask_email(person.email)
+                                        ELSE person.email END AS value) listed_email
+         CROSS JOIN LATERAL (SELECT CASE
+                                        WHEN $2::boolean
                                             THEN COALESCE(event_registration_answers(participant.event_id, participant.user_id), '{}'::jsonb)
                                         ELSE '{}'::jsonb END
                                     || jsonb_build_object(
                                         -- A pending invitation is known by the address the organizer typed only:
                                         -- the profile name of an invited account is not theirs to search or sort by.
-                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN person.email
+                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN listed_email.value
                                                       ELSE COALESCE(NULLIF(btrim(person.first_name || ' ' || person.last_name), ''),
                                                                     NULLIF(event_participant_public_name(participant.event_id, participant.user_id), ''),
-                                                                    person.email) END,
-                                        '@email', person.email,
+                                                                    listed_email.value) END,
+                                        '@email', listed_email.value,
                                         '@pseudonym', participant.pseudonym,
                                         '@status', participant.status::text,
                                         '@invitation', CASE WHEN participant.invitation_sent_at IS NULL THEN 'notSent' ELSE 'sent' END,
@@ -176,40 +220,43 @@ FROM event_participants participant
                                                      ELSE COALESCE(participant.team_id::text, 'none') END,
                                         '@teamName', CASE
                                                          WHEN participant.invited AND participant.status = 1 THEN invited_team.name
-                                                         ELSE team.name END,
+                                                         ELSE event_team_public_name(team.individual, team.event_id, team.captain_id, team.name) END,
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
                                         '@lastLab', lab.at) AS doc) listed
-WHERE participant.event_id = $2::uuid
-  AND ($3::int < 0 OR participant.status = $3::int)
-  AND ($4::text = ''
-    OR ($4::text = 'participants' AND participant.status = 2)
-    OR ($4::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR ($4::text = 'invitations' AND participant.invited AND participant.status = 1))
+WHERE participant.event_id = $3::uuid
+  AND (coalesce(cardinality($4::int[]), 0) = 0 OR participant.status = ANY ($4::int[]))
   AND ($5::text = ''
-    OR person.email ILIKE '%' || $5::text || '%'
+    OR ($5::text = 'participants' AND participant.status = 2)
+    OR ($5::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
+    OR ($5::text = 'invitations' AND participant.invited AND participant.status = 1))
+  AND ($6::text = ''
+    -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
+    OR (NOT $1::boolean AND person.email ILIKE '%' || $6::text || '%')
     OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $5::text || '%')
-    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $5::text || '%')
-  AND event_answers_match_all(listed.doc, $6::jsonb)
+        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $6::text || '%')
+    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $6::text || '%')
+  AND event_answers_match_all(listed.doc, $7::jsonb)
 `
 
 type CountEventParticipantsTableParams struct {
-	WithAnswers  bool      `json:"with_answers"`
-	EventID      uuid.UUID `json:"event_id"`
-	StatusFilter int32     `json:"status_filter"`
-	Kind         string    `json:"kind"`
-	Search       string    `json:"search"`
-	Filters      []byte    `json:"filters"`
+	HideEmails    bool      `json:"hide_emails"`
+	WithAnswers   bool      `json:"with_answers"`
+	EventID       uuid.UUID `json:"event_id"`
+	StatusFilters []int32   `json:"status_filters"`
+	Kind          string    `json:"kind"`
+	Search        string    `json:"search"`
+	Filters       []byte    `json:"filters"`
 }
 
 // Mirrors ListEventParticipantsTable's filters.
 func (q *Queries) CountEventParticipantsTable(ctx context.Context, arg CountEventParticipantsTableParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countEventParticipantsTable,
+		arg.HideEmails,
 		arg.WithAnswers,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
 		arg.Filters,
@@ -390,37 +437,62 @@ SELECT participant.event_id, participant.user_id, participant.status, participan
        COALESCE(event_team_public_name(team.individual, team.event_id, team.captain_id, team.name), '')::text AS team_name,
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
-       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at
+       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
          LEFT JOIN event_teams invited_team ON invited_team.id = participant.invited_team_id
          LEFT JOIN event_participant_presence presence ON presence.event_id = participant.event_id AND presence.user_id = participant.user_id
          CROSS JOIN LATERAL (SELECT event_user_last_lab_at(participant.event_id, participant.user_id) AS at) lab
+         -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
+         -- this person in this event and the state of its email target. accepted = our mail server took it
+         -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
+                                        WHEN t.status = 'done' THEN 'accepted'
+                                        WHEN t.status = 'error' THEN 'failed'
+                                        WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
+                                        ELSE 'waiting' END AS state
+                            FROM (SELECT 1) one
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
+                                                        FROM notification_dispatches nd
+                                                        WHERE nd.scope_event_id = participant.event_id
+                                                          AND nd.recipient_user_id = participant.user_id
+                                                          AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                        ORDER BY nd.created_at DESC
+                                                        LIMIT 1) d ON true
+                                     LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
+                   ON participant.invited AND participant.status = 1
 WHERE participant.event_id = $1::uuid
-  AND ($2::int < 0 OR participant.status = $2::int)
+  AND (coalesce(cardinality($2::int[]), 0) = 0 OR participant.status = ANY ($2::int[]))
   AND ($3::text = ''
     OR ($3::text = 'participants' AND participant.status = 2)
     OR ($3::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
     OR ($3::text = 'invitations' AND participant.invited AND participant.status = 1))
   AND ($4::text = ''
-    OR person.email ILIKE '%' || $4::text || '%'
+    -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
+    OR (NOT $5::boolean AND person.email ILIKE '%' || $4::text || '%')
     OR (NOT (participant.invited AND participant.status = 1)
         AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $4::text || '%')
     OR COALESCE(participant.pseudonym, '') ILIKE '%' || $4::text || '%')
-  AND (jsonb_array_length($5::jsonb) = 0
-    OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), $5::jsonb))
+  AND (jsonb_array_length($6::jsonb) = 0
+    OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), $6::jsonb))
   AND (participant.created_at, participant.user_id) <
-      ($6::timestamptz, $7::uuid)
+      ($7::timestamptz, $8::uuid)
 ORDER BY participant.created_at DESC, participant.user_id DESC
-LIMIT $8
+LIMIT $9
 `
 
 type ListEventParticipantsDetailedParams struct {
 	EventID         uuid.UUID `json:"event_id"`
-	StatusFilter    int32     `json:"status_filter"`
+	StatusFilters   []int32   `json:"status_filters"`
 	Kind            string    `json:"kind"`
 	Search          string    `json:"search"`
+	HideEmails      bool      `json:"hide_emails"`
 	FieldFilters    []byte    `json:"field_filters"`
 	CursorCreatedAt time.Time `json:"cursor_created_at"`
 	CursorID        uuid.UUID `json:"cursor_id"`
@@ -453,6 +525,7 @@ type ListEventParticipantsDetailedRow struct {
 	InvitedTeamName             string             `json:"invited_team_name"`
 	LastSeenAt                  pgtype.Timestamptz `json:"last_seen_at"`
 	LastLabAt                   time.Time          `json:"last_lab_at"`
+	InvitationMail              string             `json:"invitation_mail"`
 }
 
 // Moderation list: one query for the page including profile, pseudonym and
@@ -463,9 +536,10 @@ type ListEventParticipantsDetailedRow struct {
 func (q *Queries) ListEventParticipantsDetailed(ctx context.Context, arg ListEventParticipantsDetailedParams) ([]ListEventParticipantsDetailedRow, error) {
 	rows, err := q.db.Query(ctx, listEventParticipantsDetailed,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
+		arg.HideEmails,
 		arg.FieldFilters,
 		arg.CursorCreatedAt,
 		arg.CursorID,
@@ -504,6 +578,7 @@ func (q *Queries) ListEventParticipantsDetailed(ctx context.Context, arg ListEve
 			&i.InvitedTeamName,
 			&i.LastSeenAt,
 			&i.LastLabAt,
+			&i.InvitationMail,
 		); err != nil {
 			return nil, err
 		}
@@ -525,25 +600,54 @@ SELECT participant.event_id, participant.user_id, participant.status, participan
        COALESCE(event_team_public_name(team.individual, team.event_id, team.captain_id, team.name), '')::text AS team_name,
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
-       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at
+       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
          LEFT JOIN event_teams invited_team ON invited_team.id = participant.invited_team_id
          LEFT JOIN event_participant_presence presence ON presence.event_id = participant.event_id AND presence.user_id = participant.user_id
          CROSS JOIN LATERAL (SELECT event_user_last_lab_at(participant.event_id, participant.user_id) AS at) lab
+         -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
+         -- this person in this event and the state of its email target. accepted = our mail server took it
+         -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
+                                        WHEN t.status = 'done' THEN 'accepted'
+                                        WHEN t.status = 'error' THEN 'failed'
+                                        WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
+                                        ELSE 'waiting' END AS state
+                            FROM (SELECT 1) one
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
+                                                        FROM notification_dispatches nd
+                                                        WHERE nd.scope_event_id = participant.event_id
+                                                          AND nd.recipient_user_id = participant.user_id
+                                                          AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                        ORDER BY nd.created_at DESC
+                                                        LIMIT 1) d ON true
+                                     LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
+                   ON participant.invited AND participant.status = 1
+         -- The address as the caller sees it: masked like dispatch.MaskEmail for an observer (hide_emails), so the
+         -- columns that hold it filter and sort by what the screen shows.
          CROSS JOIN LATERAL (SELECT CASE
                                         WHEN $1::boolean
+                                            THEN event_mask_email(person.email)
+                                        ELSE person.email END AS value) listed_email
+         CROSS JOIN LATERAL (SELECT CASE
+                                        WHEN $2::boolean
                                             THEN COALESCE(event_registration_answers(participant.event_id, participant.user_id), '{}'::jsonb)
                                         ELSE '{}'::jsonb END
                                     || jsonb_build_object(
                                         -- A pending invitation is known by the address the organizer typed only:
                                         -- the profile name of an invited account is not theirs to search or sort by.
-                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN person.email
+                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN listed_email.value
                                                       ELSE COALESCE(NULLIF(btrim(person.first_name || ' ' || person.last_name), ''),
                                                                     NULLIF(event_participant_public_name(participant.event_id, participant.user_id), ''),
-                                                                    person.email) END,
-                                        '@email', person.email,
+                                                                    listed_email.value) END,
+                                        '@email', listed_email.value,
                                         '@pseudonym', participant.pseudonym,
                                         '@status', participant.status::text,
                                         '@invitation', CASE WHEN participant.invitation_sent_at IS NULL THEN 'notSent' ELSE 'sent' END,
@@ -553,40 +657,42 @@ FROM event_participants participant
                                                      ELSE COALESCE(participant.team_id::text, 'none') END,
                                         '@teamName', CASE
                                                          WHEN participant.invited AND participant.status = 1 THEN invited_team.name
-                                                         ELSE team.name END,
+                                                         ELSE event_team_public_name(team.individual, team.event_id, team.captain_id, team.name) END,
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
                                         '@lastLab', lab.at) AS doc) listed
-WHERE participant.event_id = $2::uuid
-  AND ($3::int < 0 OR participant.status = $3::int)
-  AND ($4::text = ''
-    OR ($4::text = 'participants' AND participant.status = 2)
-    OR ($4::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR ($4::text = 'invitations' AND participant.invited AND participant.status = 1))
+WHERE participant.event_id = $3::uuid
+  AND (coalesce(cardinality($4::int[]), 0) = 0 OR participant.status = ANY ($4::int[]))
   AND ($5::text = ''
-    OR person.email ILIKE '%' || $5::text || '%'
+    OR ($5::text = 'participants' AND participant.status = 2)
+    OR ($5::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
+    OR ($5::text = 'invitations' AND participant.invited AND participant.status = 1))
+  AND ($6::text = ''
+    -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
+    OR (NOT $1::boolean AND person.email ILIKE '%' || $6::text || '%')
     OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $5::text || '%')
-    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $5::text || '%')
-  AND event_answers_match_all(listed.doc, $6::jsonb)
-ORDER BY CASE WHEN $7::text = 'asc' THEN event_list_sort_value(listed.doc, $8::text) END ASC NULLS LAST,
-         CASE WHEN $7::text = 'desc' THEN event_list_sort_value(listed.doc, $8::text) END DESC NULLS LAST,
+        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $6::text || '%')
+    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $6::text || '%')
+  AND event_answers_match_all(listed.doc, $7::jsonb)
+ORDER BY CASE WHEN $8::text = 'asc' THEN event_list_sort_value(listed.doc, $9::text) END ASC NULLS LAST,
+         CASE WHEN $8::text = 'desc' THEN event_list_sort_value(listed.doc, $9::text) END DESC NULLS LAST,
          participant.created_at DESC, participant.user_id DESC
-LIMIT $10 OFFSET $9
+LIMIT $11 OFFSET $10
 `
 
 type ListEventParticipantsTableParams struct {
-	WithAnswers  bool      `json:"with_answers"`
-	EventID      uuid.UUID `json:"event_id"`
-	StatusFilter int32     `json:"status_filter"`
-	Kind         string    `json:"kind"`
-	Search       string    `json:"search"`
-	Filters      []byte    `json:"filters"`
-	SortDir      string    `json:"sort_dir"`
-	SortKey      string    `json:"sort_key"`
-	OffsetVal    int32     `json:"offset_val"`
-	LimitVal     int32     `json:"limit_val"`
+	HideEmails    bool      `json:"hide_emails"`
+	WithAnswers   bool      `json:"with_answers"`
+	EventID       uuid.UUID `json:"event_id"`
+	StatusFilters []int32   `json:"status_filters"`
+	Kind          string    `json:"kind"`
+	Search        string    `json:"search"`
+	Filters       []byte    `json:"filters"`
+	SortDir       string    `json:"sort_dir"`
+	SortKey       string    `json:"sort_key"`
+	OffsetVal     int32     `json:"offset_val"`
+	LimitVal      int32     `json:"limit_val"`
 }
 
 type ListEventParticipantsTableRow struct {
@@ -615,6 +721,7 @@ type ListEventParticipantsTableRow struct {
 	InvitedTeamName             string             `json:"invited_team_name"`
 	LastSeenAt                  pgtype.Timestamptz `json:"last_seen_at"`
 	LastLabAt                   time.Time          `json:"last_lab_at"`
+	InvitationMail              string             `json:"invitation_mail"`
 }
 
 // Manage table (offset mode): every column can filter and sort. A row is
@@ -624,9 +731,10 @@ type ListEventParticipantsTableRow struct {
 // document key sorted by event_list_sort_value.
 func (q *Queries) ListEventParticipantsTable(ctx context.Context, arg ListEventParticipantsTableParams) ([]ListEventParticipantsTableRow, error) {
 	rows, err := q.db.Query(ctx, listEventParticipantsTable,
+		arg.HideEmails,
 		arg.WithAnswers,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
 		arg.Filters,
@@ -668,6 +776,7 @@ func (q *Queries) ListEventParticipantsTable(ctx context.Context, arg ListEventP
 			&i.InvitedTeamName,
 			&i.LastSeenAt,
 			&i.LastLabAt,
+			&i.InvitationMail,
 		); err != nil {
 			return nil, err
 		}
@@ -938,6 +1047,39 @@ func (q *Queries) MoveEventParticipantTeam(ctx context.Context, arg MoveEventPar
 		arg.EventID,
 		arg.UserID,
 		arg.FromTeamID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reinstateEventParticipant = `-- name: ReinstateEventParticipant :execrows
+UPDATE event_participants
+SET status     = 2,
+    decided_at = $1,
+    decided_by = $2,
+    team_id    = NULL,
+    team_role  = NULL
+WHERE event_id = $3
+  AND user_id = $4
+  AND status = 3
+`
+
+type ReinstateEventParticipantParams struct {
+	DecidedAt pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy uuid.NullUUID      `json:"decided_by"`
+	EventID   uuid.UUID          `json:"event_id"`
+	UserID    uuid.UUID          `json:"user_id"`
+}
+
+// A revision of a decision of the jury brings an excluded (rejected) participant back as approved, without a team.
+func (q *Queries) ReinstateEventParticipant(ctx context.Context, arg ReinstateEventParticipantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reinstateEventParticipant,
+		arg.DecidedAt,
+		arg.DecidedBy,
+		arg.EventID,
+		arg.UserID,
 	)
 	if err != nil {
 		return 0, err

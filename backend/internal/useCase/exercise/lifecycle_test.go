@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -16,6 +17,7 @@ import (
 func TestPublishDraft_NoDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 
@@ -31,6 +33,7 @@ func TestPublishDraft_NoDraft(t *testing.T) {
 func TestPublishDraft_ExerciseMissing(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 
@@ -45,6 +48,7 @@ func TestPublishDraft_ExerciseMissing(t *testing.T) {
 func TestPublishDraft_InvalidTopologyRejected(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 
@@ -68,6 +72,9 @@ func TestPublishDraft_InvalidTopologyRejected(t *testing.T) {
 func TestGetVersion_MasksSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// The cover of a version asks for its module; here it is not read.
+	q.EXPECT().GetExerciseByID(gomock.Any(), gomock.Any()).Return(postgres.Exercise{}, pgx.ErrNoRows).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 
@@ -89,6 +96,7 @@ func TestGetVersion_MasksSecrets(t *testing.T) {
 func TestGetVersion_WrongExercise(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	vID := uuid.Must(uuid.NewV7())
 
@@ -105,6 +113,7 @@ func TestGetVersion_WrongExercise(t *testing.T) {
 func TestDiscardDraft_NoDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -121,6 +130,7 @@ func TestDiscardDraft_NoDraft(t *testing.T) {
 func TestDiscardDraft_RemovesMediaReferences(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	m := newFakeMedia()
 	uc := newUC(q, m)
 	exID, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -139,6 +149,7 @@ func TestDiscardDraft_RemovesMediaReferences(t *testing.T) {
 func TestRollbackToVersion_VersionMissing(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -161,6 +172,7 @@ func TestRollbackToVersion_VersionMissing(t *testing.T) {
 func TestRollbackToVersion_ForeignVersionIsNotFound(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, otherExID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -178,6 +190,7 @@ func TestRollbackToVersion_ForeignVersionIsNotFound(t *testing.T) {
 func TestRollbackToVersion_DraftAlreadyExists(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -194,6 +207,7 @@ func TestRollbackToVersion_DraftAlreadyExists(t *testing.T) {
 func TestCreateCheckpoint_NoDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -207,6 +221,7 @@ func TestCreateCheckpoint_NoDraft(t *testing.T) {
 func TestCreateCheckpoint_PassesTrimmedLabel(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -226,6 +241,7 @@ func TestCreateCheckpoint_PassesTrimmedLabel(t *testing.T) {
 func TestListVersions_MapsLabel(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
@@ -240,6 +256,7 @@ func TestListVersions_MapsLabel(t *testing.T) {
 func TestRestoreToVersion_ForeignSourceDoesNotTouchDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, sourceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -255,6 +272,7 @@ func TestRestoreToVersion_ForeignSourceDoesNotTouchDraft(t *testing.T) {
 func TestListVersions_MapsToListItems(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	vs := draftVariants("v", false)

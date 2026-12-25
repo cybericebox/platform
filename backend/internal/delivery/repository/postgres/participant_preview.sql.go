@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const deleteEventPreviewRun = `-- name: DeleteEventPreviewRun :exec
@@ -64,19 +63,14 @@ func (q *Queries) GetEventPreviewRun(ctx context.Context, arg GetEventPreviewRun
 }
 
 const getEventPreviewSettings = `-- name: GetEventPreviewSettings :one
-SELECT selections,group_name FROM event_preview_settings WHERE event_id = $1
+SELECT selections FROM event_preview_settings WHERE event_id = $1
 `
 
-type GetEventPreviewSettingsRow struct {
-	Selections []byte      `json:"selections"`
-	GroupName  pgtype.Text `json:"group_name"`
-}
-
-func (q *Queries) GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) (GetEventPreviewSettingsRow, error) {
+func (q *Queries) GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getEventPreviewSettings, eventID)
-	var i GetEventPreviewSettingsRow
-	err := row.Scan(&i.Selections, &i.GroupName)
-	return i, err
+	var selections []byte
+	err := row.Scan(&selections)
+	return selections, err
 }
 
 const listEventPreviewRuns = `-- name: ListEventPreviewRuns :many
@@ -158,23 +152,17 @@ func (q *Queries) UpsertEventPreviewRun(ctx context.Context, arg UpsertEventPrev
 }
 
 const upsertEventPreviewSettings = `-- name: UpsertEventPreviewSettings :exec
-INSERT INTO event_preview_settings(event_id,selections,group_name,updated_at) VALUES($1,$2,$3,$4)
-ON CONFLICT(event_id) DO UPDATE SET selections=EXCLUDED.selections,group_name=EXCLUDED.group_name,updated_at=EXCLUDED.updated_at
+INSERT INTO event_preview_settings(event_id,selections,updated_at) VALUES($1,$2,$3)
+ON CONFLICT(event_id) DO UPDATE SET selections=EXCLUDED.selections,updated_at=EXCLUDED.updated_at
 `
 
 type UpsertEventPreviewSettingsParams struct {
-	EventID    uuid.UUID   `json:"event_id"`
-	Selections []byte      `json:"selections"`
-	GroupName  pgtype.Text `json:"group_name"`
-	UpdatedAt  time.Time   `json:"updated_at"`
+	EventID    uuid.UUID `json:"event_id"`
+	Selections []byte    `json:"selections"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 func (q *Queries) UpsertEventPreviewSettings(ctx context.Context, arg UpsertEventPreviewSettingsParams) error {
-	_, err := q.db.Exec(ctx, upsertEventPreviewSettings,
-		arg.EventID,
-		arg.Selections,
-		arg.GroupName,
-		arg.UpdatedAt,
-	)
+	_, err := q.db.Exec(ctx, upsertEventPreviewSettings, arg.EventID, arg.Selections, arg.UpdatedAt)
 	return err
 }

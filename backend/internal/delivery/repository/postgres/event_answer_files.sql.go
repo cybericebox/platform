@@ -58,24 +58,25 @@ func (q *Queries) AttachEventAnswerFiles(ctx context.Context, arg AttachEventAns
 
 const createEventAnswerFile = `-- name: CreateEventAnswerFile :exec
 WITH answer_file AS (
-    INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at)
+    INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at, form_id)
     VALUES ($1, $2, $3, $4, $5,
-            $6, $7, $8, $9)
+            $6, $7, $8, $9, $10)
     RETURNING file_id)
 INSERT INTO file_references (ref_type, ref_id, file_id)
 SELECT 'event_answer_file', file_id, file_id FROM answer_file
 `
 
 type CreateEventAnswerFileParams struct {
-	FileID      uuid.UUID `json:"file_id"`
-	EventID     uuid.UUID `json:"event_id"`
-	Scope       string    `json:"scope"`
-	FieldKey    string    `json:"field_key"`
-	Name        string    `json:"name"`
-	SizeBytes   int64     `json:"size_bytes"`
-	ContentType string    `json:"content_type"`
-	UploadedBy  uuid.UUID `json:"uploaded_by"`
-	CreatedAt   time.Time `json:"created_at"`
+	FileID      uuid.UUID     `json:"file_id"`
+	EventID     uuid.UUID     `json:"event_id"`
+	Scope       string        `json:"scope"`
+	FieldKey    string        `json:"field_key"`
+	Name        string        `json:"name"`
+	SizeBytes   int64         `json:"size_bytes"`
+	ContentType string        `json:"content_type"`
+	UploadedBy  uuid.UUID     `json:"uploaded_by"`
+	CreatedAt   time.Time     `json:"created_at"`
+	FormID      uuid.NullUUID `json:"form_id"`
 }
 
 // One statement for the row and the reference that keeps the blob alive, so
@@ -91,12 +92,13 @@ func (q *Queries) CreateEventAnswerFile(ctx context.Context, arg CreateEventAnsw
 		arg.ContentType,
 		arg.UploadedBy,
 		arg.CreatedAt,
+		arg.FormID,
 	)
 	return err
 }
 
 const getEventAnswerFile = `-- name: GetEventAnswerFile :one
-SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at FROM event_answer_files WHERE file_id = $1
+SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at, form_id FROM event_answer_files WHERE file_id = $1
 `
 
 func (q *Queries) GetEventAnswerFile(ctx context.Context, fileID uuid.UUID) (EventAnswerFile, error) {
@@ -114,12 +116,51 @@ func (q *Queries) GetEventAnswerFile(ctx context.Context, fileID uuid.UUID) (Eve
 		&i.OwnerID,
 		&i.AttachedAt,
 		&i.CreatedAt,
+		&i.FormID,
 	)
 	return i, err
 }
 
+const getEventAnswerFileUsage = `-- name: GetEventAnswerFileUsage :one
+SELECT count(*) FILTER (WHERE event_id = $1 AND attached_at IS NULL
+                          AND scope = $2 AND field_key = $3)::bigint            AS pending_in_field,
+       COALESCE(sum(size_bytes) FILTER (WHERE event_id = $1 AND attached_at IS NULL), 0)::bigint AS event_pending_bytes,
+       COALESCE(sum(size_bytes) FILTER (WHERE attached_at IS NULL), 0)::bigint                              AS user_pending_bytes
+FROM event_answer_files
+WHERE uploaded_by = $4
+`
+
+type GetEventAnswerFileUsageParams struct {
+	EventID    uuid.UUID `json:"event_id"`
+	Scope      string    `json:"scope"`
+	FieldKey   string    `json:"field_key"`
+	UploadedBy uuid.UUID `json:"uploaded_by"`
+}
+
+type GetEventAnswerFileUsageRow struct {
+	PendingInField    int64 `json:"pending_in_field"`
+	EventPendingBytes int64 `json:"event_pending_bytes"`
+	UserPendingBytes  int64 `json:"user_pending_bytes"`
+}
+
+// What one person's uploads still wait for an answer, for the upload caps: the
+// uploads of one question, their bytes in the event and their bytes in every
+// event. Attached files are not counted: the form bounds them, and an answer
+// that replaces a file releases the old one.
+func (q *Queries) GetEventAnswerFileUsage(ctx context.Context, arg GetEventAnswerFileUsageParams) (GetEventAnswerFileUsageRow, error) {
+	row := q.db.QueryRow(ctx, getEventAnswerFileUsage,
+		arg.EventID,
+		arg.Scope,
+		arg.FieldKey,
+		arg.UploadedBy,
+	)
+	var i GetEventAnswerFileUsageRow
+	err := row.Scan(&i.PendingInField, &i.EventPendingBytes, &i.UserPendingBytes)
+	return i, err
+}
+
 const listEventAnswerFiles = `-- name: ListEventAnswerFiles :many
-SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at FROM event_answer_files WHERE file_id = ANY($1::uuid[])
+SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at, form_id FROM event_answer_files WHERE file_id = ANY($1::uuid[])
 `
 
 func (q *Queries) ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID) ([]EventAnswerFile, error) {
@@ -143,6 +184,7 @@ func (q *Queries) ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID)
 			&i.OwnerID,
 			&i.AttachedAt,
 			&i.CreatedAt,
+			&i.FormID,
 		); err != nil {
 			return nil, err
 		}
@@ -152,4 +194,16 @@ func (q *Queries) ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockEventAnswerFileUploads = `-- name: LockEventAnswerFileUploads :exec
+SELECT pg_advisory_xact_lock(hashtextextended('event-answer-files:' || $1::uuid::text, 0))
+`
+
+// Serializes one person's uploads (to every event: the caps span events) for
+// the rest of the transaction, so the caps are checked against every earlier
+// upload (CreateWithinCaps).
+func (q *Queries) LockEventAnswerFileUploads(ctx context.Context, uploadedBy uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockEventAnswerFileUploads, uploadedBy)
+	return err
 }

@@ -1,0 +1,38 @@
+# Title: A network the participant configures
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: налаштуй мережу"
+  description: "Учасник сам задає адреси, лабораторія перевіряє звʼязок."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: link
+            name: "Звʼяжи компʼютер із сервером"
+            description: "Задай пристроям pc і server адреси 10.0.0.1/24 та 10.0.0.2/24, щоб pc відкривав порт 80 сервера."
+            difficulty: easy
+            # A state task: the laboratory looks itself. Not for events.
+            check:
+              state:
+                manual: true
+                conditions:
+                  - {device: pc, request: {protocol: tcp, host: 10.0.0.2, port: 80}}
+        topology:
+          devices:
+            - name: pc
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              # NET_ADMIN is needed to set an address by hand.
+              security_preset: extended
+              access: [{kind: terminal, command: /bin/sh}]
+              interfaces: [{name: eth0, ip: {type: none}}]
+            - name: server
+              type: node
+              image: busybox:1.37
+              command: [httpd, -f, -p, "80"]
+              security_preset: extended
+              access: [{kind: terminal, command: /bin/sh}]
+              interfaces: [{name: eth0, ip: {type: none}}]
+          connections:
+            - endpoints: [{kind: device, device: pc, interface: eth0}, {kind: device, device: server, interface: eth0}]

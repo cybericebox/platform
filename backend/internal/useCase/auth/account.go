@@ -10,6 +10,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
@@ -23,6 +24,10 @@ func (u *AuthUseCase) GetAccount(ctx context.Context, userID uuid.UUID) (*Accoun
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get user providers").Err()
 	}
+	role, err := u.users.RoleOf(ctx, userID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
 	return &AccountInfo{
 		ID:             user.ID,
 		FirstName:      user.FirstName,
@@ -30,7 +35,7 @@ func (u *AuthUseCase) GetAccount(ctx context.Context, userID uuid.UUID) (*Accoun
 		Email:          user.Email,
 		Picture:        user.Picture,
 		EmailConfirmed: user.EmailConfirmed,
-		Role:           rbac.Role(user.Role),
+		Role:           role,
 		Providers:      names,
 		HasPassword:    user.HasPassword(),
 		CreatedAt:      user.CreatedAt,
@@ -52,6 +57,12 @@ var errReturnedAfterWarning = errors.New("account active again after the inactiv
 // warnedAt through the same cascade as a deletion request. It reports false
 // and changes nothing when the owner has signed in since the warning.
 func (u *AuthUseCase) DeleteInactiveAccount(ctx context.Context, userID uuid.UUID, warnedAt time.Time) (bool, error) {
+	// The head of an event that is not archived is kept: the administrators see them marked in the list of events.
+	if err := u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrHeadOfActiveEvents); errors.Is(err, eventStaffModel.ErrHeadOfActiveEvents.Err()) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
 	err := u.deleteUserCascade(ctx, userID, func(user *userModel.User) error {
 		if user.SeenAfter(warnedAt) {
 			return errReturnedAfterWarning
@@ -68,22 +79,20 @@ func (u *AuthUseCase) DeleteInactiveAccount(ctx context.Context, userID uuid.UUI
 // and provider links so the freed email + identities can be reused.
 //
 // It is the end of the account, so the person proves they are the owner now, not only that
-// somebody holds a session: the account password, or for an account without one (Google only)
-// a sign-in from the last minutes.
+// somebody holds a session (confirmIdentity).
 func (u *AuthUseCase) DeleteAccount(ctx context.Context, userID uuid.UUID, currentPassword string) error {
-	if err := u.reauthenticate(ctx, userID, currentPassword); err != nil {
+	if err := u.confirmIdentity(ctx, userID, currentPassword, confirmAccount); err != nil {
+		return err
+	}
+	if err := u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrHeadOfActiveEvents); err != nil {
 		return err
 	}
 	return u.deleteUserCascade(ctx, userID, nil)
 }
 
-// recentSignInWindow is how recent the sign-in must be for an account without a password to
-// confirm a sensitive action.
-const recentSignInWindow = 15 * time.Minute
-
-// reauthenticate re-confirms the owner before an action that cannot be undone or that gives the
-// account away. A stolen session alone must not be enough.
-func (u *AuthUseCase) reauthenticate(ctx context.Context, userID uuid.UUID, currentPassword string) error {
+// reauthenticateWithin checks what the password step-up is made with: the password, or for an account without one a
+// sign-in of the last window.
+func (u *AuthUseCase) reauthenticateWithin(ctx context.Context, userID uuid.UUID, currentPassword string, window time.Duration) error {
 	user, err := u.users.GetByID(ctx, userID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
@@ -96,7 +105,7 @@ func (u *AuthUseCase) reauthenticate(ctx context.Context, userID uuid.UUID, curr
 		return authModel.ErrAuthReauthRequired.Err()
 	}
 	// SignedInAt comes from the session cookie: the moment of the sign-in, which a re-issue keeps.
-	if claims.SignedInAt.IsZero() || time.Since(claims.SignedInAt) > recentSignInWindow {
+	if claims.SignedInAt.IsZero() || time.Since(claims.SignedInAt) > window {
 		return authModel.ErrAuthReauthRequired.Err()
 	}
 	return nil

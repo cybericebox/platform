@@ -1,6 +1,9 @@
 package usertext
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // Texts of events: invitation results, roles, preview values, defaults.
 
@@ -9,7 +12,7 @@ const (
 	InvitationFieldsInvalid      = "Некоректні значення полів анкети"
 	InvitationEmailInvalid       = "Некоректна адреса електронної пошти"
 	InvitationAlreadyParticipant = "Уже бере участь або подав заявку"
-	InvitationStaff              = "Власники й модератори заходу не беруть участі як учасники"
+	InvitationStaff              = "Власник і модератори заходу не беруть участі як учасники"
 	InvitationFailed             = "Не вдалося надіслати запрошення"
 )
 
@@ -17,6 +20,14 @@ const (
 const (
 	RoleModerator = "модератором"
 	RoleObserver  = "спостерігачем"
+)
+
+// How the head of an event changed, the second sentence of the notices about it.
+const (
+	HeadAssignedNote       = "Тепер ви маєте всі права на заході."
+	HeadPassedNote         = "Ви передали захід."
+	HeadChangedByAdminNote = "Власника змінив адміністратор платформи."
+	HeadSelfAppointedNote  = "Адміністратор платформи призначив себе власником."
 )
 
 // Placeholder values of the notification preview of an event.
@@ -30,7 +41,7 @@ const (
 // ModeratorsTeamName is the team name shown for the moderators' own team.
 const ModeratorsTeamName = "Команда модераторів"
 
-// UngroupedChallenges is the group name of a task that is in no group (board and participation page).
+// UngroupedChallenges is the category of a solve whose module is gone (participation page).
 const UngroupedChallenges = "Інші"
 
 // ForkNameSuffix marks the copy of an event exercise.
@@ -85,4 +96,59 @@ var ContentVariableLabels = map[string]string{
 	"event.availableChallengeCount":  "Доступні завдання",
 	"event.solvedChallengeCount":     "Розвʼязані завдання",
 	"event.solveCount":               "Успішні розвʼязання",
+}
+
+// StaffRoleInstrumental is the name of a role of an event in the instrumental case, for «assigned as ...» notices and
+// letters; the key is the role key of the access model.
+func StaffRoleInstrumental(role string) string {
+	if name, ok := staffRoles[role]; ok {
+		return name
+	}
+	return role
+}
+
+var staffRoles = map[string]string{
+	"event_owner":          "власником",
+	"event_manager":        "керівником",
+	"event_moderator":      RoleModerator,
+	"event_observer":       RoleObserver,
+	"event_task_author":    "автором завдань",
+	"event_analyst":        "аналітиком",
+	"event_jury":           "членом журі",
+	"event_content":        "відповідальним за вміст",
+	"event_teams":          "відповідальним за команди",
+	"event_lab_operator":   "оператором стендів",
+	"event_communications": "відповідальним за повідомлення",
+}
+
+// StaffUntil formats the end of a grant for a letter, in Kyiv time.
+func StaffUntil(t time.Time) string {
+	loc, err := time.LoadLocation("Europe/Kyiv")
+	if err != nil {
+		loc = time.UTC
+	}
+	return t.In(loc).Format("02.01.2006 15:04")
+}
+
+// StaffInvitationSubject is the subject of the letter that invites an address to the staff of an event.
+func StaffInvitationSubject(eventName string) string {
+	return fmt.Sprintf("Вас запрошено до організаторів заходу «%s»", eventName)
+}
+
+// StaffInvitationText is the plain text of that letter.
+func StaffInvitationText(eventName, role, until, url string) string {
+	text := fmt.Sprintf("Вас запрошено стати %s заходу «%s».\n\nЩоб прийняти запрошення, увійдіть на %s з цією адресою електронної пошти (або зареєструйтеся з нею). Запрошення діє 14 днів.", role, eventName, url)
+	if until != "" {
+		text += fmt.Sprintf("\n\nДоступ діятиме до %s.", until)
+	}
+	return text
+}
+
+// StaffInvitationHTML is the HTML of that letter; the arguments are already escaped.
+func StaffInvitationHTML(eventName, role, until, url string) string {
+	body := fmt.Sprintf("<p>Вас запрошено стати %s заходу «%s».</p><p>Щоб прийняти запрошення, увійдіть на <a href=\"%s\">%s</a> з цією адресою електронної пошти (або зареєструйтеся з нею). Запрошення діє 14 днів.</p>", role, eventName, url, url)
+	if until != "" {
+		body += fmt.Sprintf("<p>Доступ діятиме до %s.</p>", until)
+	}
+	return body
 }

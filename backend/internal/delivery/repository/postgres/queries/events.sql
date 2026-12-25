@@ -60,15 +60,34 @@ SET archive_at        = sqlc.arg(archive_at)::timestamptz,
 WHERE id = sqlc.arg(id)
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
 
+-- name: RestoreEvent :execrows
+-- Brings an archived event back: the window end and the canonical lifecycle come from the archive snapshot (or, without
+-- one, the window end is cleared and the lifecycle stays as the archive left it).
+UPDATE events
+SET archive_at           = sqlc.arg(archive_at),
+    lifecycle_configured = sqlc.arg(lifecycle_configured),
+    join_policy          = sqlc.arg(join_policy),
+    publish_at           = sqlc.arg(publish_at),
+    start_at             = sqlc.arg(start_at),
+    finish_at            = sqlc.arg(finish_at),
+    withdraw_at          = sqlc.arg(withdraw_at),
+    manual_finished_at   = sqlc.arg(manual_finished_at),
+    updated_at           = sqlc.arg(updated_at),
+    updated_by           = sqlc.arg(updated_by)
+WHERE id = sqlc.arg(id)
+  AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
+
 -- name: UpdateEventScoringProfile :execrows
 UPDATE events
 SET scoring_mode             = sqlc.arg(scoring_mode),
     dynamic_algorithm        = sqlc.arg(dynamic_algorithm),
-    dynamic_min_points       = sqlc.arg(dynamic_min_points),
-    dynamic_max_points       = sqlc.arg(dynamic_max_points),
+    dynamic_min_percent      = sqlc.arg(dynamic_min_percent),
     dynamic_floor_at_percent = sqlc.arg(dynamic_floor_at_percent),
     force_event_scoring      = sqlc.arg(force_event_scoring),
-    static_points            = sqlc.narg(static_points),
+    first_solve_bonus_1      = sqlc.arg(first_solve_bonus_1),
+    first_solve_bonus_2      = sqlc.arg(first_solve_bonus_2),
+    first_solve_bonus_3      = sqlc.arg(first_solve_bonus_3),
+    points_by_difficulty     = sqlc.arg(points_by_difficulty),
     updated_at               = sqlc.arg(updated_at),
     updated_by               = sqlc.arg(updated_by)
 WHERE id = sqlc.arg(id)
@@ -95,10 +114,83 @@ SET join_policy        = sqlc.arg(join_policy),
     finish_at          = sqlc.arg(finish_at),
     withdraw_at        = sqlc.arg(withdraw_at),
     manual_finished_at = sqlc.arg(manual_finished_at),
+    start_mode         = sqlc.arg(start_mode),
+    started_at         = sqlc.narg(started_at),
+    planned_start_at   = sqlc.narg(planned_start_at),
+    planned_finish_at  = sqlc.narg(planned_finish_at),
+    countdown_seconds  = sqlc.arg(countdown_seconds),
+    ready_by           = sqlc.narg(ready_by),
     updated_at         = sqlc.arg(updated_at),
     updated_by         = sqlc.arg(updated_by)
 WHERE id = sqlc.arg(id)
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
+
+-- name: UpdateEventRun :execrows
+-- The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
+-- (cancel) is a part of the statement: it writes only while more than a second is left before T0 by the clock of the
+-- database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
+UPDATE events
+SET start_at          = sqlc.arg(start_at),
+    finish_at         = sqlc.arg(finish_at),
+    withdraw_at       = sqlc.arg(withdraw_at),
+    started_at        = sqlc.narg(started_at),
+    planned_start_at  = sqlc.narg(planned_start_at),
+    planned_finish_at = sqlc.narg(planned_finish_at),
+    updated_at        = sqlc.arg(updated_at),
+    updated_by        = sqlc.arg(updated_by)
+WHERE id = sqlc.arg(id)
+  AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at)
+  AND (NOT sqlc.arg(cancel)::boolean
+       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- An extension of what is over writes nothing: the end must be ahead by the same clock.
+  AND (NOT sqlc.arg(require_open)::boolean
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp() AND manual_finished_at IS NULL));
+
+-- name: GetEventRunRevision :one
+-- One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
+-- stream of the run polls it once per event and process, never per client.
+SELECT clock_timestamp()::timestamptz AS now,
+       e.updated_at                   AS event_updated_at,
+       COALESCE((SELECT max(s.updated_at) FROM event_stages s WHERE s.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS stages_updated_at,
+       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages,
+       -- A big task opened by the button (event_exercises.opened_at) and its place (mode, opens, closes): the participants learn
+       -- of it through the same stream.
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
+FROM events e
+WHERE e.id = sqlc.arg(id);
+
+-- name: GetEventRunRevisionForParticipants :one
+-- The same signal for the participants, from what they can see only: the lifecycle and the start by the button of the event,
+-- the parts (their times, start, type and names, who takes part), the big tasks opened by the button and their place. Not the
+-- updated_at of the event: any autosave of its settings moves that, and nobody was told anything.
+SELECT clock_timestamp()::timestamptz AS now,
+       md5(concat_ws('|', e.lifecycle_configured, e.publish_at, e.start_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.archive_at,
+                     e.start_mode, e.started_at, e.planned_start_at, e.planned_finish_at, e.countdown_seconds))::text AS lifecycle,
+       md5(COALESCE((SELECT string_agg(concat_ws('|', s.id, s.name, s.opens_at, s.closes_at, s.kind, s.start_mode, s.started_at, s.countdown_seconds,
+                                                 s.keep_readable, s.participants_mode), ',' ORDER BY s.id)
+                     FROM event_stages s WHERE s.event_id = e.id), ''))::text AS stages,
+       (SELECT count(*)::text || ':' || COALESCE(max(t.added_at)::text, '') FROM event_stage_teams t WHERE t.event_id = e.id)::text AS stage_teams,
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
+FROM events e
+WHERE e.id = sqlc.arg(id);
+
+-- name: TryLockEventAnswersShared :one
+-- Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+-- in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+-- that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+-- of answers cannot starve the finish.
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0))::boolean AS locked;
+
+-- name: LockEventFinish :exec
+SELECT pg_advisory_xact_lock(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0));
+
+-- name: GetEventClock :one
+-- The clock of the database: the start by the button counts by it, never by the clock of a process.
+SELECT clock_timestamp()::timestamptz AS now;
 
 -- name: UpdateEventPublicName :execrows
 -- Event managers may change only the participant-visible name.
@@ -119,6 +211,7 @@ SELECT *
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
   AND (created_at, id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(limit_val);
@@ -127,25 +220,27 @@ LIMIT sqlc.arg(limit_val);
 SELECT count(*)
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
-    OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%');
+    OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]));
 
 -- name: ListEventsPage :many
 SELECT *
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (sqlc.arg(status)::text = '' OR
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
-         ELSE 'started' END = sqlc.arg(status)::text)
+         ELSE 'started' END = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(organizer_ids)::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY (sqlc.arg(organizer_ids)::uuid[])))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -162,7 +257,7 @@ ORDER BY
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 0
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 5
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 2
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 4
          ELSE 3 END END ASC,
@@ -171,7 +266,7 @@ ORDER BY
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 0
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 5
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 2
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 4
          ELSE 3 END END DESC,
@@ -197,18 +292,19 @@ SELECT count(*)
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (sqlc.arg(status)::text = '' OR
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
-         ELSE 'started' END = sqlc.arg(status)::text)
+         ELSE 'started' END = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(organizer_ids)::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY (sqlc.arg(organizer_ids)::uuid[])))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -260,7 +356,7 @@ LEFT JOIN event_scoring_populations p ON p.event_id = e.id
 WHERE p.event_id IS NULL
   AND e.lifecycle_configured
   AND e.join_policy = 0
-  AND e.start_at <= sqlc.arg(now)
+  AND event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(now))
   AND c.participation IS NOT NULL
 ORDER BY e.start_at ASC;
 
@@ -303,27 +399,27 @@ CROSS JOIN LATERAL (
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
          ELSE 'started' END]
         WHEN 'infrastructure' THEN ARRAY[events.infrastructure_allowed::text]
-        WHEN 'organizer' THEN COALESCE((SELECT array_agg(m.user_id::text) FROM event_managers m WHERE m.event_id = events.id), ARRAY[]::text[])
+        WHEN 'organizer' THEN COALESCE((SELECT array_agg(DISTINCT h.user_id::text) FROM access_holdings h WHERE h.event_id = events.id), ARRAY[]::text[])
         ELSE ARRAY[]::text[] END) AS value) v
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (sqlc.arg(status)::text = '' OR
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
-         ELSE 'started' END = sqlc.arg(status)::text)
+         ELSE 'started' END = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(organizer_ids)::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY (sqlc.arg(organizer_ids)::uuid[])))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -334,9 +430,9 @@ GROUP BY v.value
 ORDER BY v.value;
 
 -- name: ListEventOrganizers :many
--- Everyone who manages at least one event, for the organizer filter.
+-- Everyone with a role at an event, for the organizer filter.
 SELECT u.id, COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)::text AS name, u.email
 FROM users u
 WHERE u.deleted_at IS NULL
-  AND EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = u.id)
+  AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = u.id AND h.event_id IS NOT NULL)
 ORDER BY lower(COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)), u.id;

@@ -76,14 +76,11 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM event_exercises WHERE event_id = $1`, first.EventID); n != 10 {
 		t.Fatalf("attached exercises = %d", n)
 	}
-	if n := count(t, db, `SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`, first.EventID); n != 20 {
+	if n := count(t, db, `SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`, first.EventID); n != 22 {
 		t.Fatalf("published challenges = %d", n)
 	}
 	if n := count(t, db, `SELECT count(*) FROM event_challenge_prerequisites`); n != 4 {
 		t.Fatalf("prerequisites = %d", n)
-	}
-	if n := count(t, db, `SELECT count(*) FROM event_challenge_groups WHERE event_id = $1`, first.EventID); n != 4 {
-		t.Fatalf("challenge groups = %d", n)
 	}
 	if n := count(t, db, `SELECT count(*) FROM event_configs WHERE event_id = $1 AND task_reveal_mode = 'as_ready' AND registration = 2`, first.EventID); n != 1 {
 		t.Fatal("config: reveal mode or open registration not set")

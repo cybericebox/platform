@@ -7,7 +7,7 @@ import (
 )
 
 type FlagAcceptedPayload struct {
-	Challenge string `var:"Challenge" desc:"Challenge name" default:"SQL Injection 101"`
+	Challenge string `var:"Challenge" desc:"Task name" default:"SQL Injection 101"`
 	Points    int    `var:"Points"    desc:"Points awarded" default:"100"`
 }
 

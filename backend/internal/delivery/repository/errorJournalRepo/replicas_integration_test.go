@@ -157,6 +157,8 @@ func TestTwoReplicasEnqueueOneNotificationPerCooldownForANoisyKind(t *testing.T)
 				Method:     "GET",
 				HTTPStatus: 403,
 				Message:    "forbidden",
+				// Only a burst of refusals is told.
+				Count: 1000,
 			})
 			errs <- err
 		}()

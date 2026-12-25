@@ -2,7 +2,7 @@ package event_test
 
 import (
 	"context"
-	"fmt"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	"testing"
 	"time"
 
@@ -18,8 +18,8 @@ import (
 
 // shownTask is what a team saw of one task on its board.
 type shownTask struct {
-	group *uuid.UUID
-	files map[uuid.UUID]bool
+	module string
+	files  map[uuid.UUID]bool
 }
 
 // boardOf reads the team's board as its captain sees it.
@@ -37,12 +37,12 @@ func boardOf(
 		for _, file := range c.Files {
 			files[file.FileID] = true
 		}
-		out[c.EventChallengeID] = shownTask{group: c.GroupID, files: files}
+		out[c.EventChallengeID] = shownTask{module: c.ModuleName, files: files}
 	}
 	return out
 }
 
-// The board invariant: a task once shown to a team never disappears, never leaves its group and never loses a file,
+// The board invariant: a task once shown to a team never disappears, never leaves its module and never loses a file,
 // whatever the organizers or the platform do next.
 func TestBoardNeverTakesBackWhatATeamWasShown(t *testing.T) {
 	f, set := readySetFixture(t)
@@ -63,33 +63,7 @@ func TestBoardNeverTakesBackWhatATeamWasShown(t *testing.T) {
 	_, err = participantRepo.New(f.db.Queries).AssignTeam(ctx, member)
 	require.NoError(t, err)
 
-	// two groups, a file on the first task of the set
-	groupA, groupB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	for i, id := range []uuid.UUID{groupA, groupB} {
-		_, err = f.db.Pool.Exec(
-			ctx,
-			`INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at) VALUES ($1, $2, $3, $4, now())`,
-			id,
-			f.eventID,
-			fmt.Sprintf("Group %d", i),
-			i,
-		)
-		require.NoError(t, err)
-	}
-	_, err = f.db.Pool.Exec(
-		ctx,
-		`UPDATE event_challenges SET group_id = $2 WHERE id = ANY($1)`,
-		[]uuid.UUID{set.challenges[0], set.challenges[1]},
-		groupA,
-	)
-	require.NoError(t, err)
-	_, err = f.db.Pool.Exec(
-		ctx,
-		`UPDATE event_challenges SET group_id = $2 WHERE id = $1`,
-		set.challenges[2],
-		groupB,
-	)
-	require.NoError(t, err)
+	// a file on the first task of the set
 	file := uuid.Must(uuid.NewV7())
 	withFile := publishSetVersion(t, f, set, func(v *exerciseModel.ExerciseVersion) {
 		v.Variants[0].Tasks[0].Attachments = []exerciseModel.AttachmentRef{
@@ -115,7 +89,7 @@ func TestBoardNeverTakesBackWhatATeamWasShown(t *testing.T) {
 		for id, before := range shown {
 			after, still := now[id]
 			require.True(t, still, "%s: task %s vanished from the board", step, id)
-			require.Equal(t, before.group, after.group, "%s: task %s left its group", step, id)
+			require.Equal(t, before.module, after.module, "%s: task %s left its module", step, id)
 			for fileID := range before.files {
 				require.True(t, after.files[fileID], "%s: task %s lost file %s", step, id, fileID)
 			}
@@ -156,8 +130,8 @@ func TestBoardNeverTakesBackWhatATeamWasShown(t *testing.T) {
 	require.NoError(t, err)
 	check("stand recreated")
 
-	require.NoError(t, f.uc.SetEventExerciseVisibility(ctx, f.eventID, set.exerciseID, false))
-	require.NoError(t, f.uc.SetEventExerciseVisibility(ctx, f.eventID, set.exerciseID, true))
+	require.NoError(t, showModule(ctx, f.uc, f.eventID, set.exerciseID, eventExerciseModel.OpenNotChosen))
+	require.NoError(t, showModule(ctx, f.uc, f.eventID, set.exerciseID, eventExerciseModel.OpenWithPart))
 	check("hidden and published again")
 
 	synced, err := f.uc.SyncTeamCopies(ctx, f.eventID, set.exerciseID)

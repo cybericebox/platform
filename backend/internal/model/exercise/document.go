@@ -3,6 +3,7 @@ package exerciseModel
 import (
 	"encoding/json"
 	"fmt"
+	"iter"
 	"strconv"
 
 	"github.com/gofrs/uuid"
@@ -37,44 +38,46 @@ func (v *Variant) NormalizeTaskKeys() {
 // description, no hint texts): task keys and requires, the check of each task, the variables and every
 // substitution. The runtime keys of a device are checked with the topology (validateStructure).
 func (v Variant) ValidateDocument() error {
-	if err := validateVariables(v.Topology.Variables); err != nil {
-		return err
-	}
+	return firstFailure(v.documentFailures)
+}
+
+// DocumentFailures is every failure of ValidateDocument, one per task and place.
+func (v Variant) DocumentFailures() iter.Seq[error] { return every(v.documentFailures) }
+
+func (v Variant) documentFailures(f *failures) {
+	f.add(validateVariables(v.Topology.Variables))
 	keys := make(map[string]int, len(v.Tasks))
 	for i, task := range v.Tasks {
 		if task.Key == "" {
 			continue
 		}
-		if !ValidKey(task.Key) {
-			return forTask(ErrTaskKeyInvalid, task).
+		_, duplicate := keys[task.Key]
+		if !ValidKey(task.Key) || duplicate {
+			f.add(forTask(ErrTaskKeyInvalid, task).
 				WithPublicContext("key", task.Key).
-				Err()
+				Err())
 		}
-		if _, duplicate := keys[task.Key]; duplicate {
-			return forTask(ErrTaskKeyInvalid, task).
-				WithPublicContext("key", task.Key).
-				Err()
+		if !duplicate {
+			keys[task.Key] = i
 		}
-		keys[task.Key] = i
 	}
 	for _, task := range v.Tasks {
-		if err := validateTaskTexts(task); err != nil {
-			return err
+		f.add(validateKind(task))
+		// Theory blocks nothing: no task waits for it, as it is never done.
+		for _, key := range task.Requires {
+			if i, known := keys[key]; known && v.Tasks[i].IsTheory() {
+				f.add(forTask(ErrTaskRequiresInvalid, task).WithPublicContext("key", key).Err())
+				break
+			}
 		}
-		if err := v.validateTaskCheck(task, false); err != nil {
-			return err
-		}
-		if err := validateRequires(task, keys); err != nil {
-			return err
-		}
+		f.add(validateTaskTexts(task))
+		f.add(v.validateTaskCheck(task, false))
+		f.add(validateRequires(task, keys))
 	}
-	if err := requiresCycle(v.Tasks, keys); err != nil {
-		return err
-	}
-	if err := v.ValidateOpponents(); err != nil {
-		return err
-	}
-	return v.ValidateSubstitutions()
+	f.add(requiresCycle(v.Tasks, keys))
+	f.add(v.ValidateOpponents())
+	f.add(v.ValidateDefender())
+	v.substitutionFailures(f)
 }
 
 // validateTaskTexts refuses a substitution ({{task.<key>}}, {{var.<name>}}, or a malformed one) in the text a participant
@@ -196,21 +199,24 @@ func requiresCycle(tasks []Task, keys map[string]int) error {
 	return nil
 }
 
-// RequireChecks is the publish rule: every task has exactly one of answer and state. A draft may leave a task
+// RequireChecks is the publish rule: every practice task has exactly one of answer and state. A draft may leave a task
 // without one.
 func (v Variant) RequireChecks() error {
+	return firstFailure(v.requireCheckFailures)
+}
+
+func (v Variant) requireCheckFailures(f *failures) {
 	for _, task := range v.Tasks {
-		if task.Check.Kind() == "" {
-			return forTask(ErrTaskCheckInvalid, task).Err()
+		if !task.IsTheory() && task.Check.Kind() == "" {
+			f.add(forTask(ErrTaskCheckInvalid, task).Err())
 		}
 	}
-	return nil
 }
 
 // validateTaskCheck: at most one of answer and state (exactly one when required), each well-formed; a condition
 // looks at a node device.
 func (v Variant) validateTaskCheck(task Task, required bool) error {
-	if task.Check.Answer != nil && task.Check.State != nil {
+	if task.Check.count() > 1 {
 		return forTask(ErrTaskCheckInvalid, task).Err()
 	}
 	switch task.Check.Kind() {
@@ -250,11 +256,11 @@ func (v Variant) validateTaskCheck(task Task, required bool) error {
 	return nil
 }
 
-// validateChecksAcross: all variants of a version have the same kind of check, and the same answer type, at each
+// checksAcrossFailures: all variants of a version have the same kind of check, and the same answer type, at each
 // task position.
-func validateChecksAcross(variants []Variant) error {
+func checksAcrossFailures(f *failures, variants []Variant) {
 	if len(variants) < 2 {
-		return nil
+		return
 	}
 	canonical := variants[0].Tasks
 	for variantIndex, variant := range variants[1:] {
@@ -265,11 +271,10 @@ func validateChecksAcross(variants []Variant) error {
 			base := canonical[i].Check
 			if task.Check.Kind() != base.Kind() ||
 				(task.Check.Answer != nil && base.Answer != nil && task.Check.Answer.Type != base.Answer.Type) {
-				return InVariant(forTask(ErrTaskCheckInvalid, task).Err(), variantIndex+2)
+				f.add(InVariant(forTask(ErrTaskCheckInvalid, task).Err(), variantIndex+2))
 			}
 		}
 	}
-	return nil
 }
 
 // StateTasks lists the tasks of the variant that are checked by a lab state.

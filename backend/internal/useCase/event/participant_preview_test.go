@@ -4,9 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	event "github.com/cybericebox/backend/internal/useCase/event"
@@ -15,9 +23,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
-	"strings"
-	"testing"
-	"time"
 )
 
 type previewLabsFake struct {
@@ -45,6 +50,9 @@ func (f *previewLabsFake) CheckTestFlag(context.Context, uuid.UUID, uuid.UUID, u
 func (f *previewLabsFake) OpenTestDeployLink(context.Context, uuid.UUID, uuid.UUID, string, int32) (labaccess.Link, error) {
 	return labaccess.Link{}, nil
 }
+func (f *previewLabsFake) OpenTestDeployScreenLink(context.Context, uuid.UUID, uuid.UUID, string) (labaccess.Link, error) {
+	return labaccess.Link{}, nil
+}
 func (f *previewLabsFake) DestroyDeployTest(context.Context, uuid.UUID, uuid.UUID) error {
 	f.ends++
 	return f.destroyErr
@@ -58,13 +66,20 @@ type previewFixture struct {
 	selections                                                           []byte
 	infrastructureAllowed                                                bool
 	variants                                                             []byte
+	narrative                                                            []byte
 	row                                                                  *postgres.EventPreviewRun
 	defaults                                                             []byte
 }
 
 func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 	t.Helper()
+	return newPreviewFixtureWith(t, dynamic, exerciseModel.FlagCheck("ICE{secret}"))
+}
+
+func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check) *previewFixture {
+	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	f := &previewFixture{q: q, labs: &previewLabsFake{deploy: uuid.Must(uuid.NewV7()), allocated: true}}
 	ids := []*uuid.UUID{&f.event, &f.user, &f.version, &f.exercise, &f.variant, &f.task, &f.hint, &f.file}
 	for _, id := range ids {
@@ -84,7 +99,7 @@ func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 						ID:          f.task,
 						Name:        "Task",
 						Description: json.RawMessage(`{"root":{"children":[]}}`),
-						Check:       exerciseModel.FlagCheck("ICE{secret}"),
+						Check:       check,
 						Hints: []exerciseModel.Hint{
 							{ID: f.hint, Text: "hidden-hint", Level: exerciseModel.HintLevelSteps},
 						},
@@ -104,17 +119,25 @@ func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).DoAndReturn(func(context.Context, string) (postgres.AppSetting, error) {
 		return postgres.AppSetting{Value: f.defaults}, nil
 	}).AnyTimes()
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: f.event, UserID: f.user}).Return(postgres.EventManager{EventID: f.event, UserID: f.user, Role: 0}, nil).AnyTimes()
-	q.EXPECT().GetEventPreviewSettings(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) (postgres.GetEventPreviewSettingsRow, error) {
-		return postgres.GetEventPreviewSettingsRow{Selections: f.selections}, nil
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: f.event, UserID: f.user}).Return(postgres.GetEventManagerRow{EventID: f.event, UserID: f.user, Role: 0}, nil).AnyTimes()
+	q.EXPECT().GetEventPreviewSettings(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) ([]byte, error) {
+		return f.selections, nil
 	}).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), f.version).DoAndReturn(func(context.Context, uuid.UUID) (postgres.ExerciseVersion, error) {
-		return postgres.ExerciseVersion{ID: f.version, ExerciseID: f.exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: f.variants}, nil
+		return postgres.ExerciseVersion{ID: f.version, ExerciseID: f.exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: f.variants, Narrative: f.narrative}, nil
 	}).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), f.exercise).Return(postgres.Exercise{ID: f.exercise, Name: "Catalog"}, nil).AnyTimes()
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: f.exercise}).Return(true, nil).AnyTimes()
+	q.EXPECT().EventPinsExerciseVersion(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) (postgres.Event, error) {
 		return postgres.Event{ID: f.event, InfrastructureAllowed: f.infrastructureAllowed}, nil
+	}).AnyTimes()
+	q.EXPECT().ListFileSizes(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ids []uuid.UUID) ([]postgres.ListFileSizesRow, error) {
+		rows := make([]postgres.ListFileSizesRow, len(ids))
+		for i, id := range ids {
+			rows[i] = postgres.ListFileSizesRow{ID: id, SizeBytes: 7}
+		}
+		return rows, nil
 	}).AnyTimes()
 	q.EXPECT().LockEventPreviewOwner(gomock.Any(), f.event.String()+":"+f.user.String()).Return(nil).AnyTimes()
 	q.EXPECT().GetEventPreviewRun(gomock.Any(), postgres.GetEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: f.selection}).DoAndReturn(func(context.Context, postgres.GetEventPreviewRunParams) (postgres.EventPreviewRun, error) {
@@ -132,16 +155,16 @@ func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 }
 func TestPreviewStaticNeverDeploysAndOwnProgress(t *testing.T) {
 	f := newPreviewFixture(t, false)
-	ctx := context.Background()
-	result, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "wrong")
+	ctx := f.ctx()
+	result, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "wrong", eventChallengeModel.Choice{})
 	if err != nil || result.Correct {
 		t.Fatalf("wrong: %+v %v", result, err)
 	}
-	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}")
+	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err != nil || !result.Correct || !result.FirstSolve {
 		t.Fatalf("correct: %+v %v", result, err)
 	}
-	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}")
+	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err != nil || result.FirstSolve {
 		t.Fatal("duplicate solve")
 	}
@@ -173,10 +196,11 @@ func TestPreviewDynamicStartIsIdempotentAndQuotaErrorsPropagate(t *testing.T) {
 	for _, refuse := range []bool{false, true} {
 		t.Run(map[bool]string{false: "idempotent", true: "quota"}[refuse], func(t *testing.T) {
 			f := newPreviewFixture(t, true)
-			ctx := context.Background()
+			ctx := f.ctx()
 			quota := errors.New("quota refused")
 			if refuse {
 				f.labs.startErr = quota
+				f.allowClaimRelease()
 			}
 			first, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0)
 			if refuse {
@@ -194,19 +218,19 @@ func TestPreviewDynamicStartIsIdempotentAndQuotaErrorsPropagate(t *testing.T) {
 }
 func TestPreviewDynamicSubmitRequiresExplicitStart(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	_, err := f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}")
+	_, err := f.uc.SubmitPreviewFlag(f.ctx(), f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err == nil || f.labs.starts != 0 {
 		t.Fatal("implicit dynamic deployment")
 	}
 }
 func TestPreviewRejectsUnselectedTaskHintAndFile(t *testing.T) {
 	f := newPreviewFixture(t, false)
-	ctx := context.Background()
+	ctx := f.ctx()
 	other := uuid.Must(uuid.NewV7())
 	if _, err := f.uc.StartPreviewRun(ctx, f.event, f.user, other, 0); err == nil {
 		t.Fatal("unknown selection accepted")
 	}
-	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, other, "ICE{secret}"); err == nil {
+	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, other, "ICE{secret}", eventChallengeModel.Choice{}); err == nil {
 		t.Fatal("foreign task accepted")
 	}
 	if _, err := f.uc.UnlockPreviewHint(ctx, f.event, f.user, f.selection, f.task, other); err == nil {
@@ -216,38 +240,90 @@ func TestPreviewRejectsUnselectedTaskHintAndFile(t *testing.T) {
 		t.Fatal("foreign file accepted")
 	}
 }
+
+// The preview shows the pictures and films of a theory task inside the page, as the participant's board does.
+func TestPreviewShowsTheoryMedia(t *testing.T) {
+	f := newPreviewFixture(t, false)
+	ctx := f.ctx()
+	image, film, poster, subtitles, file := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	f.variants, _ = json.Marshal([]exerciseModel.Variant{{ID: f.variant, Tasks: []exerciseModel.Task{{ID: f.task, Name: "Theory", Kind: exerciseModel.TaskKindTheory, Content: []exerciseModel.ContentBlock{
+		{Type: exerciseModel.ContentImage, FileID: image},
+		{Type: exerciseModel.ContentVideo, FileID: film, Poster: &exerciseModel.AttachmentRef{FileID: poster, Name: "p.png"}, Subtitles: &exerciseModel.AttachmentRef{FileID: subtitles, Name: "s.vtt"}},
+		{Type: exerciseModel.ContentFile, FileID: file, Name: "a.pcap"},
+	}}}}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: f.q, UoW: testUnitOfWorker{repo: f.q, unit: &testUoW{}}, PreviewLabs: f.labs, BrandMedia: seekMedia{}})
+	open := func(fileID uuid.UUID) bool {
+		t.Helper()
+		content, _, err := uc.StreamPreviewFile(ctx, f.event, f.user, f.selection, f.task, fileID)
+		if err != nil {
+			t.Fatalf("%v: %v", fileID, err)
+		}
+		_, shown := content.(mediaModel.Shown)
+		return shown
+	}
+	for _, id := range []uuid.UUID{image, film, poster, subtitles} {
+		if !open(id) {
+			t.Fatal("theory media not shown inside the page")
+		}
+	}
+	if open(file) {
+		t.Fatal("a file block is a download")
+	}
+	if _, _, err := uc.StreamPreviewFile(ctx, f.event, f.user, f.selection, f.task, uuid.Must(uuid.NewV7())); err == nil {
+		t.Fatal("foreign file accepted")
+	}
+}
+
+// The preview lists the sizes of the files a task offers, as the participant's board does.
+func TestPreviewBoardListsFileSizes(t *testing.T) {
+	f := newPreviewFixture(t, false)
+	attached, block := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	f.variants, _ = json.Marshal([]exerciseModel.Variant{{ID: f.variant, Tasks: []exerciseModel.Task{{ID: f.task, Name: "Theory", Kind: exerciseModel.TaskKindTheory,
+		Attachments: []exerciseModel.AttachmentRef{{FileID: attached, Name: "readme"}},
+		Content:     []exerciseModel.ContentBlock{{Type: exerciseModel.ContentFile, FileID: block, Name: "a.pcap"}},
+	}}}})
+	board, err := f.uc.PreviewBoard(f.ctx(), f.event, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := board.Challenges[0]
+	want := []event.ChallengeFileView{{FileID: block, Name: "a.pcap", Size: 7}}
+	if !slices.Equal(got.ContentFiles, want) || len(got.Files) != 1 || got.Files[0].Size != 7 {
+		t.Fatalf("files %+v content %+v", got.Files, got.ContentFiles)
+	}
+}
 func TestPreviewForbidsViewerAndOtherEvent(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: user}).Return(postgres.EventManager{Role: 2}, nil)
 	if _, err := uc.PreviewBoard(context.Background(), eventID, user); err == nil {
 		t.Fatal("viewer accepted")
 	}
 	other := uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: other, UserID: user}).Return(postgres.EventManager{}, pgx.ErrNoRows)
 	if _, err := uc.StartPreviewRun(context.Background(), other, user, uuid.Must(uuid.NewV7()), 0); err == nil {
 		t.Fatal("other event accepted")
 	}
 }
 func TestPreviewExpiredDynamicRunRejectedOnStatus(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	_, err := f.uc.StartPreviewRun(context.Background(), f.event, f.user, f.selection, 0)
+	_, err := f.uc.StartPreviewRun(f.ctx(), f.event, f.user, f.selection, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.row.ExpiresAt = time.Now().Add(-time.Second)
-	if _, err = f.uc.PreviewLabStatus(context.Background(), f.event, f.user, f.selection); err == nil {
+	if _, err = f.uc.PreviewLabStatus(f.ctx(), f.event, f.user, f.selection); err == nil {
 		t.Fatal("expired status accepted")
 	}
 }
-func TestPreviewGlobalRejectsPrivateAndUnpublishedCatalogVersions(t *testing.T) {
+func TestPreviewGlobalRejectsEventAndUnpublishedVersions(t *testing.T) {
 	for _, tc := range []struct {
 		name, status  string
 		scope, access int16
-	}{{"private", "published", 0, 1}, {"event", "published", 1, 0}, {"draft", "draft", 0, 0}} {
+	}{{"event", "published", 1, 0}, {"draft", "draft", 0, 3}} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 			version, exercise, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
@@ -261,17 +337,18 @@ func TestPreviewGlobalRejectsPrivateAndUnpublishedCatalogVersions(t *testing.T) 
 }
 func TestPreviewInheritanceAndExplicitEmptyDiffer(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	ctx := context.Background()
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{Role: 0}, nil).AnyTimes()
-	q.EXPECT().GetEventPreviewSettings(gomock.Any(), eventID).Return(postgres.GetEventPreviewSettingsRow{}, pgx.ErrNoRows)
+	ctx := withAnyStaff(context.Background(), eventID)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{Role: 0}, nil).AnyTimes()
+	q.EXPECT().GetEventPreviewSettings(gomock.Any(), eventID).Return(nil, pgx.ErrNoRows)
 	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).Return(postgres.AppSetting{}, pgx.ErrNoRows).AnyTimes()
 	inherited, err := uc.GetPreviewSettings(ctx, eventID, user)
 	if err != nil || !inherited.Inherit {
 		t.Fatalf("inherit %+v %v", inherited, err)
 	}
-	q.EXPECT().GetEventPreviewSettings(gomock.Any(), eventID).Return(postgres.GetEventPreviewSettingsRow{Selections: []byte(`[]`)}, nil)
+	q.EXPECT().GetEventPreviewSettings(gomock.Any(), eventID).Return([]byte(`[]`), nil)
 	empty, err := uc.GetPreviewSettings(ctx, eventID, user)
 	if err != nil || empty.Inherit || len(empty.EffectiveSelections) != 0 {
 		t.Fatalf("empty %+v %v", empty, err)
@@ -287,15 +364,35 @@ type previewFailSave struct{}
 func (previewFailSave) Save() error    { return errors.New("commit failed") }
 func (previewFailSave) Restore() error { return nil }
 
-type previewFailWorker struct{ repo event.IRepository }
+// previewFailWorker fails the commit of one unit of work: failAt counts from one.
+type previewFailWorker struct {
+	repo           event.IRepository
+	opened, failAt *int
+}
 
 func (w previewFailWorker) UnitOfWork(ctx context.Context) (context.Context, event.IRepository, postgres.UoW, error) {
-	return ctx, w.repo, previewFailSave{}, nil
+	*w.opened++
+	if *w.opened == *w.failAt {
+		return ctx, w.repo, previewFailSave{}, nil
+	}
+	return ctx, w.repo, &testUoW{}, nil
 }
+
+// allowClaimRelease lets a failed start drop the row that held its place.
+func (f *previewFixture) allowClaimRelease() {
+	f.q.EXPECT().DeleteEventPreviewRun(gomock.Any(), postgres.DeleteEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: f.selection}).DoAndReturn(func(context.Context, postgres.DeleteEventPreviewRunParams) error {
+		f.row = nil
+		return nil
+	})
+}
+
+// The second unit of work writes the deployed laboratory down: when that fails, the laboratory is removed again.
 func TestPreviewRollbackCleansCreatedLaboratory(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	f.uc = event.NewEventUseCase(event.Dependencies{Repo: f.q, UoW: previewFailWorker{repo: f.q}, PreviewLabs: f.labs})
-	if _, err := f.uc.StartPreviewRun(context.Background(), f.event, f.user, f.selection, 0); err == nil {
+	f.allowClaimRelease()
+	opened, failAt := 0, 2
+	f.uc = event.NewEventUseCase(event.Dependencies{Repo: f.q, UoW: previewFailWorker{repo: f.q, opened: &opened, failAt: &failAt}, PreviewLabs: f.labs})
+	if _, err := f.uc.StartPreviewRun(f.ctx(), f.event, f.user, f.selection, 0); err == nil {
 		t.Fatal("commit failure hidden")
 	}
 	if f.labs.starts != 1 || f.labs.ends != 1 {
@@ -304,12 +401,15 @@ func TestPreviewRollbackCleansCreatedLaboratory(t *testing.T) {
 }
 func TestPreviewResetCleansRemovedSelectionsAndOnlyOwnedRows(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	ctx := context.Background()
+	ctx := f.ctx()
 	if _, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0); err != nil {
 		t.Fatal(err)
 	}
 	removed := uuid.Must(uuid.NewV7())
 	f.row.SelectionID = removed
+	f.q.EXPECT().GetEventPreviewRun(gomock.Any(), postgres.GetEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: removed}).DoAndReturn(func(context.Context, postgres.GetEventPreviewRunParams) (postgres.EventPreviewRun, error) {
+		return *f.row, nil
+	}).AnyTimes()
 	f.q.EXPECT().ListEventPreviewRuns(gomock.Any(), postgres.ListEventPreviewRunsParams{EventID: f.event, UserID: f.user}).Return([]postgres.EventPreviewRun{*f.row}, nil)
 	f.q.EXPECT().DeleteEventPreviewRun(gomock.Any(), postgres.DeleteEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: removed}).Return(nil)
 	if err := f.uc.EndPreviewRuns(ctx, f.event, f.user); err != nil {
@@ -326,7 +426,7 @@ func TestPreviewStaticVariantSurvivesDynamicSiblingAndDisabledEventInfrastructur
 	variants = append([]exerciseModel.Variant{{ID: uuid.Must(uuid.NewV7()), Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "dynamic"}}}}}, variants...)
 	f.variants, _ = json.Marshal(variants)
 	f.infrastructureAllowed = false
-	result, err := f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}")
+	result, err := f.uc.SubmitPreviewFlag(f.ctx(), f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err != nil || !result.Correct || f.labs.starts != 0 {
 		t.Fatalf("static blocked %+v %v", result, err)
 	}
@@ -342,7 +442,7 @@ func TestPreviewWithoutEventReservationKeepsDynamicAndStatic(t *testing.T) {
 		t.Run(map[bool]string{true: "dynamic", false: "static"}[dynamic], func(t *testing.T) {
 			f := newPreviewFixture(t, dynamic)
 			f.labs.allocated = false
-			board, err := f.uc.PreviewBoard(context.Background(), f.event, f.user)
+			board, err := f.uc.PreviewBoard(f.ctx(), f.event, f.user)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -370,14 +470,14 @@ func (f *previewLabsFake) ListTestDeploys(context.Context, uuid.UUID, uuid.UUID)
 func TestPreviewRunExpiryMatchesEarlierLaboratoryReservationEnd(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	f.labs.expiry = time.Now().Add(20 * time.Minute)
-	run, err := f.uc.StartPreviewRun(context.Background(), f.event, f.user, f.selection, 0)
+	run, err := f.uc.StartPreviewRun(f.ctx(), f.event, f.user, f.selection, 0)
 	if err != nil || !run.ExpiresAt.Equal(f.labs.expiry) {
 		t.Fatalf("lease %+v %v", run, err)
 	}
 }
 func TestPreviewRemovingSelectionBlocksOperationsButAllowsCleanup(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	ctx := context.Background()
+	ctx := f.ctx()
 	if _, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +485,7 @@ func TestPreviewRemovingSelectionBlocksOperationsButAllowsCleanup(t *testing.T) 
 	if _, err := f.uc.PreviewLabStatus(ctx, f.event, f.user, f.selection); err == nil {
 		t.Fatal("removed lab accessible")
 	}
-	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}"); err == nil {
+	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{}); err == nil {
 		t.Fatal("removed flag accepted")
 	}
 	if _, err := f.uc.UnlockPreviewHint(ctx, f.event, f.user, f.selection, f.task, f.hint); err == nil {
@@ -404,12 +504,11 @@ func TestPreviewRemovingSelectionBlocksOperationsButAllowsCleanup(t *testing.T) 
 }
 func TestPreviewOtherManagerCannotAccessOwnersRun(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	ctx := context.Background()
+	ctx := f.ctx()
 	if _, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0); err != nil {
 		t.Fatal(err)
 	}
 	other := uuid.Must(uuid.NewV7())
-	f.q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: f.event, UserID: other}).Return(postgres.EventManager{Role: 0}, nil)
 	f.q.EXPECT().GetEventPreviewRun(gomock.Any(), postgres.GetEventPreviewRunParams{EventID: f.event, UserID: other, SelectionID: f.selection}).Return(postgres.EventPreviewRun{}, pgx.ErrNoRows)
 	if _, err := f.uc.PreviewLabStatus(ctx, f.event, other, f.selection); err == nil {
 		t.Fatal("other manager borrowed run")
@@ -418,69 +517,17 @@ func TestPreviewOtherManagerCannotAccessOwnersRun(t *testing.T) {
 func TestPreviewDisabledInfrastructureRefusesDynamicStartBeforeDeployment(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	f.infrastructureAllowed = false
-	if _, err := f.uc.StartPreviewRun(context.Background(), f.event, f.user, f.selection, 0); err == nil || f.labs.starts != 0 {
+	if _, err := f.uc.StartPreviewRun(f.ctx(), f.event, f.user, f.selection, 0); err == nil || f.labs.starts != 0 {
 		t.Fatalf("disabled dynamic start %v", err)
-	}
-}
-func TestPreviewGroupNameIsIndependentOfSelectionInheritance(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
-	ctx := context.Background()
-	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{Role: 0}, nil).AnyTimes()
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID}, nil).AnyTimes()
-	defaultName := "Platform exercises"
-	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).DoAndReturn(func(context.Context, string) (postgres.AppSetting, error) {
-		value, _ := json.Marshal(preview.Defaults{GroupName: defaultName, Selections: []preview.Selection{}})
-		return postgres.AppSetting{Value: value}, nil
-	}).AnyTimes()
-	var stored *postgres.GetEventPreviewSettingsRow
-	q.EXPECT().GetEventPreviewSettings(gomock.Any(), eventID).DoAndReturn(func(context.Context, uuid.UUID) (postgres.GetEventPreviewSettingsRow, error) {
-		if stored == nil {
-			return postgres.GetEventPreviewSettingsRow{}, pgx.ErrNoRows
-		}
-		return *stored, nil
-	}).AnyTimes()
-	q.EXPECT().UpsertEventPreviewSettings(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.UpsertEventPreviewSettingsParams) error {
-		stored = &postgres.GetEventPreviewSettingsRow{Selections: p.Selections, GroupName: p.GroupName}
-		return nil
-	}).AnyTimes()
-	ownName := "  My group  "
-	view, err := uc.PutPreviewSettings(ctx, eventID, user, event.PreviewSettingsInput{Inherit: true, GroupName: &ownName})
-	if err != nil || !view.Inherit || view.GroupName != "My group" || view.GroupNameOverride == nil || stored.Selections != nil {
-		t.Fatalf("name-only override %+v %v", view, err)
-	}
-	defaultName = "Renamed platform group"
-	view, err = uc.GetPreviewSettings(ctx, eventID, user)
-	if err != nil || view.GroupName != "My group" {
-		t.Fatalf("default overwrote rename %+v %v", view, err)
-	}
-	view, err = uc.PutPreviewSettings(ctx, eventID, user, event.PreviewSettingsInput{Inherit: true, GroupName: nil})
-	if err != nil || view.GroupName != defaultName || view.GroupNameOverride != nil {
-		t.Fatalf("restore name inheritance %+v %v", view, err)
-	}
-	view, err = uc.PutPreviewSettings(ctx, eventID, user, event.PreviewSettingsInput{Inherit: false, Selections: []event.PreviewSelection{}, GroupName: &ownName})
-	if err != nil || view.Inherit || string(stored.Selections) != "[]" || view.GroupName != "My group" {
-		t.Fatalf("explicit empty named group %+v %v", view, err)
-	}
-}
-func TestPreviewGroupNameValidation(t *testing.T) {
-	for _, name := range []string{"", "  ", "line\nbreak", strings.Repeat("я", 101)} {
-		t.Run(name, func(t *testing.T) {
-			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
-			uc := event.NewEventUseCase(event.Dependencies{Repo: q})
-			if _, err := uc.PutPreviewDefaults(context.Background(), event.PreviewSettingsInput{GroupName: &name}); err == nil {
-				t.Fatal("invalid name persisted")
-			}
-		})
 	}
 }
 func TestPreviewLegacyDefaultsArrayStillInherits(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).Return(postgres.AppSetting{Value: []byte(`[]`)}, nil)
 	result, err := uc.GetPreviewDefaults(context.Background())
-	if err != nil || len(result.EffectiveSelections) != 0 || result.GroupName != "" {
+	if err != nil || len(result.EffectiveSelections) != 0 {
 		t.Fatalf("legacy %+v %v", result, err)
 	}
 }
@@ -489,7 +536,7 @@ func TestPreviewExpiredEngineLeaseDoesNotBlockRestartOrReset(t *testing.T) {
 	for _, reset := range []bool{false, true} {
 		t.Run(map[bool]string{true: "reset", false: "restart"}[reset], func(t *testing.T) {
 			f := newPreviewFixture(t, true)
-			ctx := context.Background()
+			ctx := f.ctx()
 			first, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -517,13 +564,13 @@ func TestPreviewSettingsExposePlatformDefaultsSeparatelyFromCurrentSelection(t *
 	f := newPreviewFixture(t, false)
 	version, exercise, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
-	f.defaults, _ = json.Marshal(preview.Defaults{GroupName: "Platform group", Selections: []preview.Selection{{ExerciseVersionID: version, VariantID: variant}}})
+	f.defaults, _ = json.Marshal(preview.Defaults{Selections: []preview.Selection{{ExerciseVersionID: version, VariantID: variant}}})
 	data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant, Index: 7}})
 	f.q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, ExerciseID: exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: data}, nil).AnyTimes()
 	f.q.EXPECT().GetExerciseByID(gomock.Any(), exercise).Return(postgres.Exercise{ID: exercise, Name: "Default exercise"}, nil).AnyTimes()
-	f.q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: exercise}).Return(true, nil).AnyTimes()
-	view, err := f.uc.GetPreviewSettings(context.Background(), f.event, f.user)
-	if err != nil || view.Inherit || len(view.EffectiveSelections) != 1 || view.EffectiveSelections[0].ExerciseVersionID != f.version || len(view.DefaultSelections) != 1 || view.DefaultSelections[0].ExerciseVersionID != version || view.DefaultGroupName != "Platform group" || view.DefaultSelections[0].VariantPosition != 0 || view.DefaultSelections[0].VariantIndex != 7 {
+	f.q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes() // closed to the event, yet in the platform sample
+	view, err := f.uc.GetPreviewSettings(f.ctx(), f.event, f.user)
+	if err != nil || view.Inherit || len(view.EffectiveSelections) != 1 || view.EffectiveSelections[0].ExerciseVersionID != f.version || len(view.DefaultSelections) != 1 || view.DefaultSelections[0].ExerciseVersionID != version || view.DefaultSelections[0].VariantPosition != 0 || view.DefaultSelections[0].VariantIndex != 7 {
 		t.Fatalf("restore preview %+v %v", view, err)
 	}
 }
@@ -532,6 +579,7 @@ func TestPreviewSettingsExposePlatformDefaultsSeparatelyFromCurrentSelection(t *
 // must start from the "after everything" sentinel, not the zero value.
 func TestPreviewGlobalCatalogStartsFromSentinelCursor(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	version, exercise, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
@@ -553,6 +601,7 @@ func TestPreviewGlobalCatalogStartsFromSentinelCursor(t *testing.T) {
 // Every matching task is listed: eligible first, the rest with the reason they cannot be chosen.
 func TestPreviewGlobalCatalogListsIneligibleWithReasons(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	id := func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 	okEx, draftEx, restrictedEx, archivedEx, emptyEx := id(), id(), id(), id(), id()
@@ -578,8 +627,10 @@ func TestPreviewGlobalCatalogListsIneligibleWithReasons(t *testing.T) {
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), okVer).Return(postgres.ExerciseVersion{ID: okVer, ExerciseID: okEx, Status: "published", PublishedAt: pgtype.Timestamptz{Time: published, Valid: true}, Variants: data}, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), emptyVer).Return(postgres.ExerciseVersion{ID: emptyVer, ExerciseID: emptyEx, Status: "published", PublishedAt: pgtype.Timestamptz{Time: published, Valid: true}, Variants: []byte("[]")}, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), okEx).Return(postgres.Exercise{ID: okEx, Name: "Ok"}, nil).AnyTimes()
+	q.EXPECT().GetExerciseVersionByID(gomock.Any(), restrictedVer).Return(postgres.ExerciseVersion{ID: restrictedVer, ExerciseID: restrictedEx, Status: "published", PublishedAt: pgtype.Timestamptz{Time: published, Valid: true}, Variants: data}, nil).AnyTimes()
+	q.EXPECT().GetExerciseByID(gomock.Any(), restrictedEx).Return(postgres.Exercise{ID: restrictedEx, Name: "Restricted", AccessLevel: 3}, nil).AnyTimes()
 	admin := id()
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: admin, Role: rbac.RoleAdmin})
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(everything{}, rights.FactorsOff, nil))
 	items, err := uc.ListPreviewCatalog(ctx, uuid.Nil, admin, "")
 	if err != nil || len(items) != 5 {
 		t.Fatalf("catalog = %v, err = %v", items, err)
@@ -587,18 +638,18 @@ func TestPreviewGlobalCatalogListsIneligibleWithReasons(t *testing.T) {
 	want := []struct {
 		name, reason string
 		eligible     bool
-	}{{"Ok", "", true}, {"Draft", event.PreviewReasonNotPublished, false}, {"Restricted", event.PreviewReasonRestrictedAccess, false}, {"Empty", event.PreviewReasonNoPreviewVariant, false}, {"Archived", event.PreviewReasonArchived, false}}
+	}{{"Ok", "", true}, {"Restricted", "", true}, {"Draft", event.PreviewReasonNotPublished, false}, {"Empty", event.PreviewReasonNoPreviewVariant, false}, {"Archived", event.PreviewReasonArchived, false}}
 	got := map[string]event.PreviewCatalogItem{}
 	for _, it := range items {
 		got[it.Name] = it
 	}
 	for i, w := range want {
 		it := got[w.name]
-		if it.Eligible != w.eligible || it.Reason != w.reason || (i == 0 && len(it.Variants) != 1) {
+		if it.Eligible != w.eligible || it.Reason != w.reason || (i < 2 && len(it.Variants) != 1) {
 			t.Fatalf("%s = %+v, want eligible=%v reason=%q", w.name, it, w.eligible, w.reason)
 		}
 	}
-	if !items[0].Eligible || items[1].Eligible {
+	if !items[1].Eligible || items[2].Eligible {
 		t.Fatalf("eligible items must come first: %+v", items)
 	}
 }
@@ -609,13 +660,13 @@ func TestPreviewEventCatalogMarksNoCapacity(t *testing.T) {
 	f.labs.startErr = errors.New("no capacity")
 	f.q.EXPECT().ListEventCatalog(gomock.Any(), gomock.Any()).Return([]postgres.ListEventCatalogRow{{ID: f.exercise, Name: "Catalog", PublishedVersionID: f.version}}, nil)
 	f.q.EXPECT().ListExercisesCursor(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-	items, err := f.uc.ListPreviewCatalog(context.Background(), f.event, f.user, "")
+	items, err := f.uc.ListPreviewCatalog(f.ctx(), f.event, f.user, "")
 	if err != nil || len(items) != 1 || items[0].Eligible || items[0].Reason != event.PreviewReasonNoCapacity {
 		t.Fatalf("items = %+v, err = %v", items, err)
 	}
 	f.labs.startErr = nil
 	f.q.EXPECT().ListEventCatalog(gomock.Any(), gomock.Any()).Return([]postgres.ListEventCatalogRow{{ID: f.exercise, Name: "Catalog", PublishedVersionID: f.version}}, nil)
-	items, err = f.uc.ListPreviewCatalog(context.Background(), f.event, f.user, "")
+	items, err = f.uc.ListPreviewCatalog(f.ctx(), f.event, f.user, "")
 	if err != nil || len(items) != 1 || !items[0].Eligible || items[0].Reason != "" {
 		t.Fatalf("items = %+v, err = %v", items, err)
 	}
@@ -624,6 +675,7 @@ func TestPreviewEventCatalogMarksNoCapacity(t *testing.T) {
 // An organizer without exercises.read only lists what they may read and never sees archived tasks.
 func TestPreviewCatalogMutedListIsScopedToCaller(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	organizer := uuid.Must(uuid.NewV7())
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: organizer, Role: rbac.RoleUser})
@@ -664,14 +716,14 @@ func TestPreviewSettingsListUnavailableDynamicTaskWithReason(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := newPreviewFixture(t, c.dynamic)
 			f.infrastructureAllowed, f.labs.allocated = c.infrastructure, c.allocated
-			settings, err := f.uc.GetPreviewSettings(context.Background(), f.event, f.user)
+			settings, err := f.uc.GetPreviewSettings(f.ctx(), f.event, f.user)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if len(settings.EffectiveSelections) != 1 || settings.EffectiveSelections[0].Reason != c.reason || settings.EffectiveSelections[0].Name != "Catalog" {
 				t.Fatalf("effective selections %+v, want one with reason %q", settings.EffectiveSelections, c.reason)
 			}
-			board, err := f.uc.PreviewBoard(context.Background(), f.event, f.user)
+			board, err := f.uc.PreviewBoard(f.ctx(), f.event, f.user)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -690,14 +742,13 @@ func TestPreviewSaveKeepsListedUnavailableDynamicTaskButRefusesNewOne(t *testing
 		f.selections = p.Selections
 		return nil
 	}).AnyTimes()
-	name := "Preview"
-	input := event.PreviewSettingsInput{GroupName: &name, Selections: []event.PreviewSelection{{ExerciseVersionID: f.version, VariantID: f.variant}}}
-	view, err := f.uc.PutPreviewSettings(context.Background(), f.event, f.user, input)
+	input := event.PreviewSettingsInput{Selections: []event.PreviewSelection{{ExerciseVersionID: f.version, VariantID: f.variant}}}
+	view, err := f.uc.PutPreviewSettings(f.ctx(), f.event, f.user, input)
 	if err != nil || len(view.EffectiveSelections) != 1 || view.EffectiveSelections[0].Reason != event.PreviewReasonNoInfrastructure {
 		t.Fatalf("saving the listed task: %+v %v", view, err)
 	}
 	f.selections = []byte(`[]`)
-	if _, err = f.uc.PutPreviewSettings(context.Background(), f.event, f.user, input); !errors.Is(err, preview.ErrUnavailable.Err()) {
+	if _, err = f.uc.PutPreviewSettings(f.ctx(), f.event, f.user, input); !errors.Is(err, preview.ErrUnavailable.Err()) {
 		t.Fatalf("a newly chosen task without capacity: %v", err)
 	}
 }
@@ -707,16 +758,16 @@ func TestPreviewSaveKeepsListedUnavailableDynamicTaskButRefusesNewOne(t *testing
 func TestPreviewRunFollowsTheTestLeaseMovedLater(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	f.labs.expiry = time.Now().Add(10 * time.Minute)
-	if _, err := f.uc.StartPreviewRun(context.Background(), f.event, f.user, f.selection, 0); err != nil {
+	if _, err := f.uc.StartPreviewRun(f.ctx(), f.event, f.user, f.selection, 0); err != nil {
 		t.Fatal(err)
 	}
 	f.row.ExpiresAt = time.Now().Add(-time.Second)
 	f.labs.expiry = time.Now().Add(30 * time.Minute)
-	board, err := f.uc.PreviewBoard(context.Background(), f.event, f.user)
+	board, err := f.uc.PreviewBoard(f.ctx(), f.event, f.user)
 	if err != nil || len(board.Challenges) != 1 || board.Challenges[0].PreviewExpiresAt == nil || !board.Challenges[0].PreviewExpiresAt.Equal(f.labs.expiry) {
 		t.Fatalf("board %+v %v", board, err)
 	}
-	if _, err = f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}"); err != nil || f.labs.ends != 0 {
+	if _, err = f.uc.SubmitPreviewFlag(f.ctx(), f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{}); err != nil || f.labs.ends != 0 {
 		t.Fatalf("a running lab must not end at the row's earlier end: %v, ends %d", err, f.labs.ends)
 	}
 }
@@ -725,7 +776,7 @@ func TestPreviewRunFollowsTheTestLeaseMovedLater(t *testing.T) {
 // event that used it are dropped.
 func TestStopOwnTestLabEndsItAndDropsItsPreviewRuns(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	ctx := context.Background()
+	ctx := f.ctx()
 	if _, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -735,3 +786,26 @@ func TestStopOwnTestLabEndsItAndDropsItsPreviewRuns(t *testing.T) {
 		t.Fatalf("stop %v, ends %d", err, f.labs.ends)
 	}
 }
+
+func TestPreviewBoardCarriesTheStoryAndTheCoverOfTheBigTask(t *testing.T) {
+	f := newPreviewFixture(t, false)
+	cover := uuid.Must(uuid.NewV7())
+	f.narrative = []byte(`{"cover":"` + cover.String() + `","story":{"root":{"children":[]}}}`)
+	board, err := f.uc.PreviewBoard(f.ctx(), f.event, f.user)
+	if err != nil || len(board.BigTasks) != 1 {
+		t.Fatalf("board = %+v, %v", board.BigTasks, err)
+	}
+	big := board.BigTasks[0]
+	want := "/api/events/" + f.event.String() + "/manage/participant-preview/selections/" + f.selection.String() + "/cover"
+	if big.ID != f.selection || big.Name != "Catalog" || string(big.Story) != `{"root":{"children":[]}}` || big.CoverURL == nil || *big.CoverURL != want {
+		t.Fatalf("big task = %+v, want the name, the story and the cover path %s", big, want)
+	}
+	f.narrative = nil
+	board, err = f.uc.PreviewBoard(f.ctx(), f.event, f.user)
+	if err != nil || len(board.BigTasks) != 1 || board.BigTasks[0].CoverURL != nil || len(board.BigTasks[0].Story) != 0 {
+		t.Fatalf("a task without a narrative = %+v, %v", board.BigTasks, err)
+	}
+}
+
+// ctx is a request of a person who holds the event of the fixture.
+func (f *previewFixture) ctx() context.Context { return withAnyStaff(context.Background(), f.event) }

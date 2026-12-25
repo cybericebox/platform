@@ -45,6 +45,7 @@ func lockFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, *po
 	t.Helper()
 	now := fixedNow()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(-time.Minute)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
@@ -52,7 +53,7 @@ func lockFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, *po
 	unit := &lockUnit{}
 	infra := &presenceInfra{fakeInfra: &fakeInfra{}, groupExists: groupExists}
 	checks := &orderedCheck{unit: unit}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, DeployUoW: lockWorker{q: q, unit: unit}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, DeployUoW: lockWorker{q: q, unit: unit}})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestDeployRemovalCheck(checks)
 	return uc, q, infra, checks, owner, id

@@ -1,14 +1,10 @@
 package assistant_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"mime"
-	"mime/multipart"
-	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -18,12 +14,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -32,12 +28,19 @@ import (
 
 // memRuns is the run store in memory.
 type memRuns struct {
-	mu      sync.Mutex
-	runs    map[uuid.UUID]assistantModel.Run
-	order   []uuid.UUID
-	events  map[uuid.UUID][]assistantModel.RunEvent
-	answers map[uuid.UUID][]assistantModel.RunAnswer
-	users   map[uuid.UUID]uuid.UUID
+	mu sync.Mutex
+	// refuseOpponent makes the create of a run of that opponent lose the race for it (the unique index).
+	refuseOpponent int
+	runs           map[uuid.UUID]assistantModel.Run
+	order          []uuid.UUID
+	events         map[uuid.UUID][]assistantModel.RunEvent
+	answers        map[uuid.UUID][]assistantModel.RunAnswer
+	users          map[uuid.UUID]uuid.UUID
+	// batches are the runs CreateAll stored, one entry per call; singles counts the calls of Create.
+	batches [][]uuid.UUID
+	singles int
+	// labPresent says the test lab of a deploy still exists (nil: every lab does).
+	labPresent func(uuid.UUID) bool
 }
 
 func newMemRuns() *memRuns {
@@ -47,6 +50,66 @@ func newMemRuns() *memRuns {
 func (m *memRuns) Create(_ context.Context, run assistantModel.Run, _ time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.singles++
+	return m.createLocked(run)
+}
+
+// CreateAll is atomic like the repository's: the cap and every run are checked before any is stored.
+func (m *memRuns) CreateAll(_ context.Context, runs []assistantModel.Run, maxActive int, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(runs) == 0 {
+		return nil
+	}
+	n := 0
+	for _, r := range m.runs {
+		if r.Actor == runs[0].Actor && r.State.Active() {
+			n++
+		}
+	}
+	if maxActive > 0 && n+len(runs) > maxActive {
+		return assistantRunRepo.ErrLimit
+	}
+	saved := make([]uuid.UUID, 0, len(runs))
+	for _, run := range runs {
+		if err := m.createLocked(run); err != nil {
+			for _, id := range saved {
+				delete(m.runs, id)
+			}
+			m.order = m.order[:len(m.order)-len(saved)]
+			return err
+		}
+		saved = append(saved, run.ID)
+	}
+	m.batches = append(m.batches, saved)
+	return nil
+}
+
+func (m *memRuns) IdleOpponentLabs(_ context.Context, _ time.Time, limit int) ([]assistantModel.RunLab, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	active, seen := map[uuid.UUID]bool{}, map[uuid.UUID]bool{}
+	for _, r := range m.runs {
+		if r.State.Active() {
+			active[r.DeployID] = true
+		}
+	}
+	var out []assistantModel.RunLab
+	for _, id := range m.order {
+		r := m.runs[id]
+		if r.Opponent == 0 || active[r.DeployID] || seen[r.DeployID] || len(out) >= limit || (m.labPresent != nil && !m.labPresent(r.DeployID)) {
+			continue
+		}
+		seen[r.DeployID] = true
+		out = append(out, assistantModel.RunLab{DeployID: r.DeployID, Owner: r.Actor})
+	}
+	return out, nil
+}
+
+func (m *memRuns) createLocked(run assistantModel.Run) error {
+	if run.Opponent > 0 && run.Opponent == m.refuseOpponent {
+		return assistantRunRepo.ErrActive
+	}
 	for _, r := range m.runs {
 		if run.Role == assistantModel.RoleGrader && r.Role == assistantModel.RoleGrader && r.VariantID == run.VariantID && r.State.Active() {
 			return assistantRunRepo.ErrActive
@@ -58,6 +121,12 @@ func (m *memRuns) Create(_ context.Context, run assistantModel.Run, _ time.Time)
 	m.runs[run.ID] = run
 	m.order = append(m.order, run.ID)
 	return nil
+}
+
+func (m *memRuns) batchesMade() ([][]uuid.UUID, int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([][]uuid.UUID(nil), m.batches...), m.singles
 }
 func (m *memRuns) Get(_ context.Context, id uuid.UUID) (assistantModel.Run, bool, error) {
 	m.mu.Lock()
@@ -296,6 +365,28 @@ func (m *memRuns) LabCount() int {
 	return n
 }
 
+func (m *memRuns) OthersActiveOnLab(_ context.Context, deploy, except uuid.UUID) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, r := range m.runs {
+		if r.DeployID == deploy && r.ID != except && r.State.Active() {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *memRuns) all() []assistantModel.Run {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]assistantModel.Run, 0, len(m.runs))
+	for _, id := range m.order {
+		out = append(out, m.runs[id])
+	}
+	return out
+}
+
 func (m *memRuns) state(id uuid.UUID) assistantModel.Run {
 	r, _, _ := m.Get(context.Background(), id)
 	return r
@@ -326,9 +417,16 @@ type fakeLabs struct {
 	toolsErr    error
 	ctlErr      error
 	places      []exerciseModel.ToolsPlacement
+	placeCalls  [][]exerciseModel.ToolsPlacement
 	opponents   []exerciseModel.Opponent
 	solved      map[string]bool
+	// present: the lab of the last deploy exists (no destroy took it down since).
+	present bool
+	// beforeDeploy runs before a deploy (outside the lock): a test holds two requests there.
+	beforeDeploy func()
 }
+
+func (f *fakeLabs) isPresent(uuid.UUID) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.present }
 
 func newFakeLabs() *fakeLabs { return &fakeLabs{hasLab: true, judged: map[string]string{}} }
 
@@ -358,6 +456,12 @@ func (f *fakeLabs) AuthorizeTestDeploy(_ context.Context, actor exerciseUseCase.
 }
 func (f *fakeLabs) DeployVariantTest(_ context.Context, owner, _, _ uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
 	f.mu.Lock()
+	hook := f.beforeDeploy
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "deploy")
 	f.deployLen, f.deployOwner = length, owner
@@ -365,11 +469,13 @@ func (f *fakeLabs) DeployVariantTest(_ context.Context, owner, _, _ uuid.UUID, l
 	if f.deployErr != nil {
 		return exerciseModel.DeployHandle{}, f.deployErr
 	}
+	f.present = true
 	return exerciseModel.DeployHandle{Group: runDeploy.String(), Lab: "l-lab"}, nil
 }
-func (f *fakeLabs) DeployVariantTestWithTools(ctx context.Context, owner, version, variant uuid.UUID, length time.Duration, place exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error) {
+func (f *fakeLabs) DeployVariantTestWithTools(ctx context.Context, owner, version, variant uuid.UUID, length time.Duration, places []exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error) {
 	f.mu.Lock()
-	f.places = append(f.places, place)
+	f.places = append(f.places, places...)
+	f.placeCalls = append(f.placeCalls, places)
 	f.mu.Unlock()
 	f.mu.Lock()
 	toolsErr := f.toolsErr
@@ -381,17 +487,22 @@ func (f *fakeLabs) DeployVariantTestWithTools(ctx context.Context, owner, versio
 	f.record("deploy-tools")
 	return f.DeployVariantTest(ctx, owner, version, variant, length)
 }
-func (f *fakeLabs) ControlAddress(context.Context, uuid.UUID, uuid.UUID) (string, error) {
+func (f *fakeLabs) ControlAddress(_ context.Context, _, _ uuid.UUID, index int) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "control-address")
 	if f.ctlErr != nil {
 		return "", f.ctlErr
 	}
-	return "10.8.4.10", nil
+	return "10.8." + strconv.Itoa(4+index) + ".10", nil // .10 of the device's own control gateway
 }
 func (f *fakeLabs) DestroyDeployTest(context.Context, uuid.UUID, uuid.UUID) error {
 	f.record("destroy")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.destroyErr == nil {
+		f.present = false
+	}
 	return f.destroyErr
 }
 func (f *fakeLabs) TestLabState(context.Context, uuid.UUID, uuid.UUID) (exerciseUseCase.LabState, error) {
@@ -541,7 +652,8 @@ type runRig struct {
 func newRunRig(t *testing.T, mutate func(*assistant.Dependencies)) *runRig {
 	t.Helper()
 	runs, labs := newMemRuns(), newFakeLabs()
-	users := &memUsers{users: map[uuid.UUID]userModel.User{runActor.UserID: {ID: runActor.UserID, Role: rbac.RoleUser, Status: userModel.UserStatusActive}}}
+	runs.labPresent = labs.isPresent
+	users := &memUsers{users: map[uuid.UUID]userModel.User{runActor.UserID: {ID: runActor.UserID, Status: userModel.UserStatusActive}}}
 	r := newRig(t, func(d *assistant.Dependencies) {
 		d.Runs, d.Labs, d.Users = runs, labs, users
 		d.RunPoll, d.RunPause = 3*time.Millisecond, time.Millisecond
@@ -553,8 +665,7 @@ func newRunRig(t *testing.T, mutate func(*assistant.Dependencies)) *runRig {
 	if _, err := r.uc.BootstrapBrain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	brn := brainfake.NewRuns()
-	r.fake.Runs = brn
+	brn := r.fake.Runs
 	return &runRig{rig: r, runs: runs, labs: labs, brn: brn, users: users}
 }
 
@@ -667,6 +778,9 @@ func (r *racingRuns) OfVariant(context.Context, uuid.UUID, int) ([]assistantMode
 func (r *racingRuns) Create(context.Context, assistantModel.Run, time.Time) error {
 	return assistantRunRepo.ErrActive
 }
+func (r *racingRuns) CreateAll(context.Context, []assistantModel.Run, int, time.Time) error {
+	return assistantRunRepo.ErrActive
+}
 
 func mustJSON(t *testing.T, raw []byte) map[string]json.RawMessage {
 	t.Helper()
@@ -692,33 +806,37 @@ func TestAGraderRunFromStartToTeardown(t *testing.T) {
 		t.Fatalf("materials first, then the start: %v", order)
 	}
 	uploaded := r.brn.Materials(id)
-	if len(uploaded) != 1 || uploaded[0].RequestedWith != "cybericebox-daemon" {
+	if len(uploaded) != 1 {
 		t.Fatalf("%+v", uploaded)
 	}
-	form := parseUpload(t, uploaded[0])
-	if form["task"].filename != "task.json" || !strings.Contains(form["task"].body, `"answer_kind":"flag"`) || form["file"].filename != "notes.txt" || form["file"].body != "participant file" {
-		t.Fatalf("%+v", form)
+	up := uploaded[0]
+	if up.Meta.GetRunId() != id || !strings.Contains(string(up.Meta.GetTaskJson()), `"answer_kind":"flag"`) || up.Meta.GetTotalSize() != uint64(len("participant file")) ||
+		len(up.Files) != 1 || up.Files[0].Name != "notes.txt" || up.Files[0].ContentType != "text/plain" || string(up.Files[0].Data) != "participant file" {
+		t.Fatalf("the meta with task.json inline, then the file: %+v", up)
 	}
 	body := mustJSON(t, r.brn.Started()[0])
-	for _, forbidden := range []string{"band", "budget", "goal"} {
-		if _, has := body[forbidden]; has {
-			t.Fatalf("the grader has no %s: %s", forbidden, r.brn.Started()[0])
+	for _, unset := range []string{"band", "goal", "spec_id"} {
+		if v := string(body[unset]); v != "0" && v != "[]" && v != `""` {
+			t.Fatalf("the grader has no %s: %s", unset, r.brn.Started()[0])
 		}
 	}
-	var role, taskRef, version, image, start string
+	if string(body["budget"]) != "null" {
+		t.Fatalf("the grader has no budget: %s", r.brn.Started()[0])
+	}
+	var role, taskRef, version, image string
 	_ = json.Unmarshal(body["role"], &role)
 	_ = json.Unmarshal(body["task_ref"], &taskRef)
 	_ = json.Unmarshal(body["version"], &version)
 	_ = json.Unmarshal(body["image"], &image)
-	_ = json.Unmarshal(body["start"], &start)
-	var access map[string]struct{ Entry string }
+	start := string(body["start"])
+	var access map[string]struct{ Entry, Addr string }
 	_ = json.Unmarshal(body["access"], &access)
 	var runID string
 	_ = json.Unmarshal(body["run_id"], &runID)
-	if runID != id || role != "grader" || taskRef != runExercise.String() || version != runVersion.String() || start != "immediate" || len(image) != 64 {
+	if runID != id || role != "grader" || taskRef != runExercise.String() || version != runVersion.String() || start != `{"immediate":{}}` || len(image) != 64 {
 		t.Fatalf("%s", r.brn.Started()[0])
 	}
-	if len(access) != 1 || !strings.Contains(access["vpn"].Entry, "PrivateKey = run-key") {
+	if len(access) != 1 || !strings.Contains(access["vpn"].Entry, "PrivateKey = run-key") || access["vpn"].Addr != "" {
 		t.Fatalf("the full config of the run's own client: %v", access)
 	}
 	if !strings.HasPrefix(r.runs.state(run.ID).AccessClient, "g-") {
@@ -750,7 +868,8 @@ func TestAGraderRunFromStartToTeardown(t *testing.T) {
 		t.Fatalf("%v", verdicts)
 	}
 	first, second := mustJSON(t, verdicts[0]), mustJSON(t, verdicts[1])
-	if string(first["correct"]) != "false" || string(second["correct"]) != "true" || string(first["subtask_ref"]) != `"login"` || len(first) != 3 {
+	if string(first["correct"]) != "false" || string(second["correct"]) != "true" || string(first["subtask_ref"]) != `"login"` || len(first) != 6 || string(first["state"]) != "false" ||
+		string(first["run_id"]) != `"`+id+`"` || string(first["answer_seq"]) != `"2"` || string(second["answer_seq"]) != `"3"` {
 		t.Fatalf("%s %s", verdicts[0], verdicts[1])
 	}
 	for _, v := range verdicts {
@@ -782,7 +901,7 @@ func TestAFinishedGraderRunSendsItsLabFactsAndRetriesThem(t *testing.T) {
 	r.labs.egress = true
 	run := r.start(t)
 	id := run.ID.String()
-	r.brn.FailLabFacts(2, http.StatusServiceUnavailable)
+	r.brn.FailLabFacts(2, codes.Unavailable)
 	r.drive(t)
 	r.waitState(t, run.ID, assistantModel.RunRunning)
 	r.brn.Emit(id, "run_finished", `{"type":"run_finished","run_id":"`+id+`","status":"done"}`)
@@ -797,8 +916,8 @@ func TestAFinishedGraderRunSendsItsLabFactsAndRetriesThem(t *testing.T) {
 		t.Fatalf("%s", sent[0])
 	}
 	for _, nullable := range []string{"egress_used", "vpn_bytes", "devices_touched", "console_minutes"} {
-		if v, has := got[nullable]; !has || string(v) != "null" {
-			t.Fatalf("%s is null while the laboratory does not report it: %s", nullable, sent[0])
+		if _, has := got[nullable]; has {
+			t.Fatalf("%s is unset (not measured) while the laboratory does not report it: %s", nullable, sent[0])
 		}
 	}
 	var ready float64
@@ -848,8 +967,8 @@ func TestTheLabFactsDeviceFiguresAreNullWithoutDeviceTouch(t *testing.T) {
 	got := mustJSON(t, r.brn.LabFacts(id)[0])
 	assert.Equal(t, "true", string(got["egress_used"]))
 	assert.Equal(t, "1", string(got["console_minutes"]))
-	assert.Equal(t, "null", string(got["vpn_bytes"]))
-	assert.Equal(t, "null", string(got["devices_touched"]))
+	assert.NotContains(t, got, "vpn_bytes")
+	assert.NotContains(t, got, "devices_touched")
 }
 
 // Reports that are off (or a lab the laboratory does not know) are null, never zero.
@@ -864,7 +983,7 @@ func TestTheLabFactsActivityIsNullWhenNothingIsReported(t *testing.T) {
 	r.waitState(t, run.ID, assistantModel.RunFinished)
 	got := mustJSON(t, r.brn.LabFacts(id)[0])
 	for _, key := range []string{"egress_used", "vpn_bytes", "devices_touched", "console_minutes"} {
-		assert.Equal(t, "null", string(got[key]), key)
+		assert.NotContains(t, got, key)
 	}
 }
 
@@ -879,7 +998,7 @@ func TestAFailingActivityReadIsRetriedThenLeftNull(t *testing.T) {
 	r.brn.Emit(id, "run_finished", `{"type":"run_finished","run_id":"`+id+`","status":"done"}`)
 	r.waitState(t, run.ID, assistantModel.RunFinished)
 	assert.Len(t, act.refreshed, 3, "three passes")
-	assert.Equal(t, "null", string(mustJSON(t, r.brn.LabFacts(id)[0])["vpn_bytes"]))
+	assert.NotContains(t, mustJSON(t, r.brn.LabFacts(id)[0]), "vpn_bytes")
 }
 
 // An answered 409 means the brain has the facts already: it counts as delivered and nothing is sent twice.
@@ -887,7 +1006,7 @@ func TestLabFactsRefusedAsKnownAreNotSentAgain(t *testing.T) {
 	r := newRunRig(t, nil)
 	run := r.start(t)
 	id := run.ID.String()
-	r.brn.FailLabFacts(1, http.StatusConflict)
+	r.brn.FailLabFacts(1, codes.AlreadyExists)
 	r.drive(t)
 	r.waitState(t, run.ID, assistantModel.RunRunning)
 	r.brn.Emit(id, "run_finished", `{"type":"run_finished","run_id":"`+id+`","status":"done"}`)
@@ -895,27 +1014,6 @@ func TestLabFactsRefusedAsKnownAreNotSentAgain(t *testing.T) {
 	if n := len(r.brn.LabFacts(id)); n != 0 {
 		t.Fatalf("a 409 is the end of it: %d", n)
 	}
-}
-
-type uploadedPart struct{ filename, contentType, body string }
-
-func parseUpload(t *testing.T, u brainfake.Upload) map[string]uploadedPart {
-	t.Helper()
-	_, params, err := mime.ParseMediaType(u.ContentType)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]uploadedPart{}
-	reader := multipart.NewReader(bytes.NewReader(u.Body), params["boundary"])
-	for {
-		part, err := reader.NextPart()
-		if err != nil {
-			break
-		}
-		body, _ := io.ReadAll(part)
-		out[part.FormName()] = uploadedPart{filename: part.FileName(), contentType: part.Header.Get("Content-Type"), body: string(body)}
-	}
-	return out
 }
 
 func indexOf(list []string, item string) int {
@@ -976,7 +1074,7 @@ func TestAnUnreachableBrainFailsTheRunAfterTheGraceAndTearsDown(t *testing.T) {
 	r.drive(t)
 	r.waitState(t, run.ID, assistantModel.RunRunning)
 
-	r.brn.SetEventsStatus(503)
+	r.brn.SetEventsStatus(codes.Unavailable)
 	r.brn.DropStreams()
 	eventually(t, "the grace to start", func() bool { return !r.runs.state(run.ID).StreamDownSince.IsZero() })
 	if r.runs.state(run.ID).State != assistantModel.RunRunning {
@@ -1043,7 +1141,7 @@ func TestALabThatFailsOrIsRefusedEndsTheRunWithItsReason(t *testing.T) {
 	})
 	t.Run("the brain refuses the run", func(t *testing.T) {
 		r := newRunRig(t, nil)
-		r.brn.SetStartStatus(422)
+		r.brn.SetStartStatus(codes.InvalidArgument)
 		run := r.start(t)
 		r.drive(t)
 		got := r.waitState(t, run.ID, assistantModel.RunFailed)
@@ -1066,7 +1164,7 @@ func TestALabThatFailsOrIsRefusedEndsTheRunWithItsReason(t *testing.T) {
 	})
 	t.Run("an unreachable brain at the start fails after the grace", func(t *testing.T) {
 		r := newRunRig(t, nil)
-		r.brn.SetStartStatus(503)
+		r.brn.SetStartStatus(codes.Unavailable)
 		run := r.start(t)
 		r.drive(t)
 		eventually(t, "the grace to start", func() bool { return !r.runs.state(run.ID).StreamDownSince.IsZero() })
@@ -1103,7 +1201,7 @@ func TestANewLeaderResumesARunFromTheStoredState(t *testing.T) {
 func TestAVerdictThatFailsIsSentAgainWithTheSameBody(t *testing.T) {
 	r := newRunRig(t, nil)
 	r.labs.judged["login"] = "ICE{real}"
-	r.brn.FailVerdicts(4, 503) // more than one send's attempts: left for the next pass
+	r.brn.FailVerdicts(4, codes.Unavailable) // more than one send's attempts: left for the next pass
 	run := r.start(t)
 	id := run.ID.String()
 	r.drive(t)
@@ -1267,10 +1365,10 @@ func TestAnotherExercisesIdsAreNotFoundOnEveryMeasureRoute(t *testing.T) {
 	}
 }
 
-func TestTheMaterialsAreRetriedOnServerErrorsAndAFailureRefusesTheRun(t *testing.T) {
-	t.Run("a server error twice, then accepted", func(t *testing.T) {
+func TestTheMaterialsAreRetriedOnARateLimitAndAFailureRefusesTheRun(t *testing.T) {
+	t.Run("rate limited twice, then accepted", func(t *testing.T) {
 		r := newRunRig(t, nil)
-		r.brn.FailMaterials(503, 502)
+		r.brn.FailMaterials(codes.ResourceExhausted, codes.ResourceExhausted)
 		run := r.start(t)
 		r.drive(t)
 		r.waitState(t, run.ID, assistantModel.RunRunning)
@@ -1278,9 +1376,9 @@ func TestTheMaterialsAreRetriedOnServerErrorsAndAFailureRefusesTheRun(t *testing
 			t.Fatalf("%v", r.brn.Order())
 		}
 	})
-	t.Run("a server error that does not stop", func(t *testing.T) {
+	t.Run("a rate limit that does not stop", func(t *testing.T) {
 		r := newRunRig(t, nil)
-		r.brn.FailMaterials(503, 503, 503)
+		r.brn.FailMaterials(codes.ResourceExhausted, codes.ResourceExhausted, codes.ResourceExhausted)
 		run := r.start(t)
 		r.drive(t)
 		got := r.waitState(t, run.ID, assistantModel.RunFailed)
@@ -1294,7 +1392,7 @@ func TestTheMaterialsAreRetriedOnServerErrorsAndAFailureRefusesTheRun(t *testing
 	})
 	t.Run("a refusal that cannot change", func(t *testing.T) {
 		r := newRunRig(t, nil)
-		r.brn.FailMaterials(422)
+		r.brn.FailMaterials(codes.InvalidArgument)
 		run := r.start(t)
 		r.drive(t)
 		if got := r.waitState(t, run.ID, assistantModel.RunFailed); got.FailureReason != assistantModel.FailureStartRefused || len(r.brn.Started()) != 0 {
@@ -1348,6 +1446,38 @@ func TestAStaticGraderRunEndToEnd(t *testing.T) {
 	}
 }
 
+// A run of a static variant (Access.none) has no lab: its teardown reads no lab activity, revokes no client and sends no lab
+// facts (the contract: lab_facts are facts of a lab run). Only the platform's own test row is removed, which asks no agent.
+func TestAStaticGraderRunTearsDownWithoutTheLab(t *testing.T) {
+	for name, status := range map[string]string{"finished": "done", "stopped": "stopped", "failed": "failed"} {
+		t.Run(name, func(t *testing.T) {
+			act := &fakeActivity{err: errors.New("infrastructure agent is not connected")}
+			r := newRunRig(t, func(d *assistant.Dependencies) { d.LabActivity = act })
+			r.labs.hasLab = false
+			run := r.start(t)
+			id := run.ID.String()
+			r.drive(t)
+			r.waitState(t, run.ID, assistantModel.RunRunning)
+			r.brn.Emit(id, "run_finished", `{"type":"run_finished","run_id":"`+id+`","status":"`+status+`"}`)
+			eventually(t, "the run to be torn down", func() bool { return !r.runs.state(run.ID).FinishedAt.IsZero() })
+
+			for _, c := range r.labs.called() {
+				if c == "labref" || strings.HasPrefix(c, "revoke:") || strings.HasPrefix(c, "mint:") || c == "control-address" {
+					t.Fatalf("a run without a lab never asks for the lab: %v", r.labs.called())
+				}
+			}
+			act.mu.Lock()
+			refreshed, asked := len(act.refreshed), len(act.askedFor)
+			act.mu.Unlock()
+			assert.Zero(t, refreshed, "no activity read of a lab that does not exist")
+			assert.Zero(t, asked, "no activity read of a lab that does not exist")
+			assert.Empty(t, r.brn.LabFacts(id), "a run with Access.none carries no lab facts")
+			assert.Nil(t, r.runs.state(run.ID).LabActivity)
+			assert.Equal(t, 1, r.labs.count("destroy"), "the static test row is removed")
+		})
+	}
+}
+
 func TestOnlyTheMeasureEventIsTheMeasurement(t *testing.T) {
 	r := newRunRig(t, nil)
 	run := r.start(t)
@@ -1366,7 +1496,7 @@ func TestOnlyTheMeasureEventIsTheMeasurement(t *testing.T) {
 func TestTeardownDoesNotWaitOnTheBrainOrOnARevocation(t *testing.T) {
 	t.Run("StopRun failing keeps nothing alive", func(t *testing.T) {
 		r := newRunRig(t, nil)
-		r.brn.SetStopStatus(503)
+		r.brn.SetStopStatus(codes.Unavailable)
 		run := r.start(t)
 		r.drive(t)
 		r.waitState(t, run.ID, assistantModel.RunRunning)
@@ -1383,8 +1513,8 @@ func TestTeardownDoesNotWaitOnTheBrainOrOnARevocation(t *testing.T) {
 		run := r.start(t)
 		r.drive(t)
 		r.waitState(t, run.ID, assistantModel.RunRunning)
-		r.brn.SetEventsStatus(503)
-		r.brn.SetStopStatus(503)
+		r.brn.SetEventsStatus(codes.Unavailable)
+		r.brn.SetStopStatus(codes.Unavailable)
 		r.brn.DropStreams()
 		r.clock.advance(11 * time.Minute)
 		got := r.waitState(t, run.ID, assistantModel.RunFailed)
@@ -1436,7 +1566,7 @@ func TestAStateSubtaskIsToldCorrectOnTheFirstPassAndOnlyOnce(t *testing.T) {
 	eventually(t, "the verdict of the passed subtask", func() bool { return len(r.brn.Verdicts(id)) == 1 })
 	time.Sleep(50 * time.Millisecond) // the state is looked at every pass, and the verdict goes once
 	got := verdictBodies(t, r, id)
-	if len(got) != 1 || string(got[0]["subtask_ref"]) != `"service"` || string(got[0]["correct"]) != "true" || len(got[0]) != 3 {
+	if len(got) != 1 || string(got[0]["subtask_ref"]) != `"service"` || string(got[0]["correct"]) != "true" || string(got[0]["state"]) != "true" || string(got[0]["answer_seq"]) != `"0"` || len(got[0]) != 6 {
 		t.Fatalf("%v", r.brn.Verdicts(id))
 	}
 	// a check that stops passing is not told again: only a change from nothing to a result is
@@ -1483,8 +1613,8 @@ func TestAStateSubtaskThatNeverPassedIsToldNotCorrectBeforeTheTeardown(t *testin
 func TestStateVerdictsNeverHoldTheTeardownWhenTheBrainIsDown(t *testing.T) {
 	r := newRunRig(t, nil)
 	r.labs.stateTasks = []exerciseUseCase.StateSubtask{{Key: "service"}}
-	r.brn.FailVerdicts(1000, 503)
-	r.brn.SetStopStatus(503)
+	r.brn.FailVerdicts(1000, codes.Unavailable)
+	r.brn.SetStopStatus(codes.Unavailable)
 	run := r.start(t)
 	r.drive(t)
 	r.waitState(t, run.ID, assistantModel.RunRunning)

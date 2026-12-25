@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -21,8 +22,9 @@ import (
 func TestSaveDraftWithAnEmptySecretMarksItMissingAndEnteringTheValueClearsIt(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 
@@ -69,6 +71,9 @@ func TestAnArchiveWithAnEmptySecretNeedsNoPasswordAndParses(t *testing.T) {
 func TestGetVersionListsTheMissingSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// The cover of a version asks for its module; here it is not read.
+	q.EXPECT().GetExerciseByID(gomock.Any(), gomock.Any()).Return(postgres.Exercise{}, pgx.ErrNoRows).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	for name, c := range map[string]struct {

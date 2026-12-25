@@ -124,10 +124,68 @@ type AgentFeatures struct {
 	AllowedRegistries *AllowedRegistriesFeature `json:"allowed_registries,omitempty"`
 	// Activity is the laboratory's activity reports (contract 2.5): nil for an agent older than the field.
 	Activity *ActivityFeature `json:"activity,omitempty"`
+	// ConsoleCables is the console lines of the laboratory (contract 3.1): nil for an agent older than the field, which serves
+	// no console port, serial port or console cable.
+	ConsoleCables *ConsoleCablesFeature `json:"console_cables,omitempty"`
+	// LabBaseNetwork is the range the laboratory takes its own networks from (contract 3.7); empty for an older agent.
+	LabBaseNetwork string `json:"lab_base_network,omitempty"`
+	// StartOrder is nil for an agent older than contract 3.8.
+	StartOrder *StartOrderFeature `json:"start_order,omitempty"`
 	// PersistenceUnavailable and LifecycleUnavailable say why a feature the cluster is configured for is held back
 	// (nil: nothing is). Only a fixed code and a count of nodes: never node names, paths or text of the agent.
 	PersistenceUnavailable *UnavailableReason `json:"persistence_unavailable,omitempty"`
 	LifecycleUnavailable   *UnavailableReason `json:"lifecycle_unavailable,omitempty"`
+}
+
+// ConsoleCablesFeature: Enabled says the laboratory serves console ports, serial ports and console cables (its chart switch is on
+// and the line relay is ready on every lab node); MaxCablesPerLab is the most cables of one lab and MaxBytesPerSecond the rate cap
+// of a line per direction (0: not reported).
+type ConsoleCablesFeature struct {
+	Enabled           bool  `json:"enabled"`
+	MaxCablesPerLab   int32 `json:"max_cables_per_lab"`
+	MaxBytesPerSecond int32 `json:"max_bytes_per_second"`
+	// KernelLog (contract 3.2): a console port may carry the guest kernel's log of a microvm device (the lines are on and the
+	// microvm profile is offered). False for an older agent.
+	KernelLog bool `json:"kernel_log"`
+}
+
+// StartOrderFeature: Enabled says the laboratory starts a device only after those its startAfter names, MaxDependencies the
+// most names of one device (0: not reported).
+type StartOrderFeature struct {
+	Enabled         bool  `json:"enabled"`
+	MaxDependencies int32 `json:"max_dependencies"`
+}
+
+// ServesStartOrder reports whether the laboratory holds a start order of devices.
+func (f AgentFeatures) ServesStartOrder() bool { return f.StartOrder != nil && f.StartOrder.Enabled }
+
+// ServesConsoleCables reports whether the laboratory serves console lines.
+func (f AgentFeatures) ServesConsoleCables() bool {
+	return f.ConsoleCables != nil && f.ConsoleCables.Enabled
+}
+
+// ServesKernelLog reports whether the laboratory puts the guest kernel's log on a console port (it serves console lines too).
+func (f AgentFeatures) ServesKernelLog() bool {
+	return f.ServesConsoleCables() && f.ConsoleCables.KernelLog
+}
+
+// RequireConsoleLines refuses a lab with console lines the laboratory does not serve (ErrConsoleUnavailable), or with more cables
+// than it takes (ErrConsoleCableLimit with the limit), or with the kernel log on a console port it does not offer
+// (ErrKernelLogUnavailable). A lab without console lines passes.
+func (f AgentFeatures) RequireConsoleLines(n exerciseModel.LabNeeds) error {
+	if !n.ConsoleLines {
+		return nil
+	}
+	if !f.ServesConsoleCables() {
+		return exerciseModel.ErrConsoleUnavailable.Err()
+	}
+	if limit := f.ConsoleCables.MaxCablesPerLab; limit > 0 && n.ConsoleCables > int(limit) {
+		return exerciseModel.ErrConsoleCableLimit.WithPublicContext("limit", limit).Err()
+	}
+	if n.KernelLog && !f.ServesKernelLog() {
+		return exerciseModel.ErrKernelLogUnavailable.Err()
+	}
+	return nil
 }
 
 // ActivityFeature: Enabled says the cluster keeps raw activity facts for the platform to pull; MaxEvents and RingMinutes bound
@@ -308,6 +366,13 @@ func (f AgentFeatures) RequireLabOptions(n exerciseModel.LabNeeds) error {
 	if f.VPN != nil {
 		over("gateways", n.Gateways, f.VPN.MaxGateways)
 	}
+	if n.StartOrder > 0 {
+		if !f.ServesStartOrder() {
+			refused = append(refused, "start order")
+		} else {
+			over("start_order.max_dependencies", n.StartOrder, f.StartOrder.MaxDependencies)
+		}
+	}
 	if n.VPN && !f.ServesVPN() {
 		refused = append(refused, "vpn")
 	}
@@ -400,6 +465,10 @@ type PersistenceFeature struct {
 	WriteQuotaBytes  int64    `json:"write_quota_bytes"`
 	MaxFileSizeBytes int64    `json:"max_file_size_bytes"`
 	ExcludedPaths    []string `json:"excluded_paths,omitempty"`
+	// VMWriteQuotaBytes and VMMaxFileSizeBytes are the same two limits for a device of the vm profile (contract 3.5): a disk layer is
+	// large, so the cluster has values of its own. 0: the agent reports none (it is older than the fields).
+	VMWriteQuotaBytes  int64 `json:"vm_write_quota_bytes,omitempty"`
+	VMMaxFileSizeBytes int64 `json:"vm_max_file_size_bytes,omitempty"`
 }
 
 // ImageCacheFeature is the agent's platform image cache.

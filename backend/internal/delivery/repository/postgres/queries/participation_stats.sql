@@ -1,11 +1,11 @@
 -- name: ListParticipationSolves :many
 -- The solves of one team for its participation page, live: the task, its
--- category (the task group), the points, who solved it (the earliest effective
+-- category (the module), the points, who solved it (the earliest effective
 -- correct attempt) and whether it was the first solve among ranked teams.
 -- Answers are never read here.
 SELECT ranked.event_challenge_id::uuid AS event_challenge_id,
        COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name,
-       COALESCE(grp.name, sqlc.arg(other_category)::text)::text AS category,
+       COALESCE(pinned.name, sqlc.arg(other_category)::text)::text AS category,
        ranked.points::integer AS points,
        ranked.solved_at::timestamptz AS solved_at,
        COALESCE(solver.user_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS solved_by,
@@ -24,7 +24,8 @@ FROM (
     WHERE s.solve
 ) ranked
 LEFT JOIN event_challenges challenge ON challenge.id = ranked.event_challenge_id
-LEFT JOIN event_challenge_groups grp ON grp.id = challenge.group_id
+LEFT JOIN event_exercises module ON module.id = challenge.event_exercise_id
+LEFT JOIN exercise_versions pinned ON pinned.id = module.exercise_version_id
 LEFT JOIN LATERAL (
     SELECT a.user_id, person.first_name, person.last_name
     FROM effective_challenge_attempts a
@@ -55,23 +56,29 @@ WHERE participant.event_id = sqlc.arg(event_id)
 ORDER BY participant.team_role ASC, display_name ASC, participant.user_id ASC;
 
 -- name: ListModeratorsParticipationMembers :many
--- The roster of the moderators team: the event managers (owner first), each
--- with the counters of what they did as the team. Same shape as
--- ListParticipationMembers; team_role 0 is the owner, 1 everyone else.
+-- The roster of the moderators team: everyone who may play as it through a role at the event (owner first), each with
+-- the counters of what they did as the team. Same shape as ListParticipationMembers; team_role 0 is the owner, 1
+-- everyone else.
+WITH manager AS (SELECT h.user_id,
+                        (CASE WHEN bool_or(h.role_key = 'event_owner') THEN 0 ELSE 1 END)::smallint AS team_role,
+                        min(h.granted_at)::timestamptz                                             AS joined_at
+                 FROM access_granted h
+                 WHERE h.event_id = sqlc.arg(event_id)::uuid
+                   AND access_role_has(h.role_key, 'event.labs.modteam')
+                 GROUP BY h.user_id)
 SELECT manager.user_id,
-       (CASE WHEN manager.role = 0 THEN 0 ELSE 1 END)::smallint AS team_role,
+       manager.team_role,
        COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), person.email)::text AS display_name,
-       manager.created_at::timestamptz AS joined_at,
+       manager.joined_at,
        (SELECT count(*) FROM effective_challenge_attempts a
-         WHERE a.event_id = manager.event_id AND a.event_team_id = sqlc.arg(event_team_id)::uuid AND a.user_id = manager.user_id)::bigint AS attempts,
+         WHERE a.event_id = sqlc.arg(event_id)::uuid AND a.event_team_id = sqlc.arg(event_team_id)::uuid AND a.user_id = manager.user_id)::bigint AS attempts,
        (SELECT count(*) FROM effective_challenge_attempts a
-         WHERE a.event_id = manager.event_id AND a.event_team_id = sqlc.arg(event_team_id)::uuid AND a.user_id = manager.user_id AND a.effective_correct)::bigint AS correct_attempts,
+         WHERE a.event_id = sqlc.arg(event_id)::uuid AND a.event_team_id = sqlc.arg(event_team_id)::uuid AND a.user_id = manager.user_id AND a.effective_correct)::bigint AS correct_attempts,
        (SELECT count(*) FROM team_challenge_hint_unlocks unlock
          WHERE unlock.event_team_id = sqlc.arg(event_team_id)::uuid AND unlock.unlocked_by = manager.user_id)::bigint AS hints
-FROM event_managers manager
+FROM manager
 JOIN users person ON person.id = manager.user_id
-WHERE manager.event_id = sqlc.arg(event_id)
-ORDER BY team_role ASC, display_name ASC, manager.user_id ASC;
+ORDER BY manager.team_role ASC, display_name ASC, manager.user_id ASC;
 
 -- name: GetParticipationTeamTotals :one
 -- Team-wide counters, including members who have left since.

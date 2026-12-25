@@ -25,8 +25,12 @@ var (
 // ticketContext is authenticated with every ticket, so a ciphertext of another secret family never opens here.
 var ticketContext = secretctx.SessionTicket()
 
-// ticketSize is the plain size of an encoded ticket: two UUIDs and three unix times.
-const ticketSize = 16 + 16 + 3*8
+// ticketSize is the plain size of an encoded ticket: two UUIDs and three unix times. The ticket of an event-only
+// session carries the event id after them.
+const (
+	ticketSize      = 16 + 16 + 3*8
+	eventTicketSize = ticketSize + 16
+)
 
 // Ticket is what the session cookie holds. No role and no name: the rights of the caller are read from the
 // user row on the requests that need them.
@@ -36,6 +40,8 @@ type Ticket struct {
 	SignedInAt time.Time
 	IssuedAt   time.Time
 	ExpiresAt  time.Time
+	// EventID limits the session to one event; uuid.Nil: a normal session.
+	EventID uuid.UUID
 }
 
 // Lifetimes are the two TTLs of a session.
@@ -86,12 +92,15 @@ func NewCodec(sealer secret.Sealer) *Codec { return &Codec{sealer: sealer} }
 
 // Seal returns the cookie value of a ticket.
 func (c *Codec) Seal(t Ticket) (string, error) {
-	plain := make([]byte, 0, ticketSize)
+	plain := make([]byte, 0, eventTicketSize)
 	plain = append(plain, t.SessionID.Bytes()...)
 	plain = append(plain, t.UserID.Bytes()...)
 	plain = binary.BigEndian.AppendUint64(plain, uint64(t.SignedInAt.Unix()))
 	plain = binary.BigEndian.AppendUint64(plain, uint64(t.IssuedAt.Unix()))
 	plain = binary.BigEndian.AppendUint64(plain, uint64(t.ExpiresAt.Unix()))
+	if t.EventID != uuid.Nil {
+		plain = append(plain, t.EventID.Bytes()...)
+	}
 	return c.sealer.EncryptWithContext(plain, ticketContext)
 }
 
@@ -99,7 +108,7 @@ func (c *Codec) Seal(t Ticket) (string, error) {
 // ErrInvalidTicket, a genuine but expired one ErrExpiredTicket.
 func (c *Codec) Open(value string, now time.Time) (Ticket, error) {
 	plain, err := c.sealer.DecryptWithContext(value, ticketContext)
-	if err != nil || len(plain) != ticketSize {
+	if err != nil || (len(plain) != ticketSize && len(plain) != eventTicketSize) {
 		return Ticket{}, ErrInvalidTicket
 	}
 	t := Ticket{
@@ -108,6 +117,11 @@ func (c *Codec) Open(value string, now time.Time) (Ticket, error) {
 		SignedInAt: time.Unix(int64(binary.BigEndian.Uint64(plain[32:40])), 0),
 		IssuedAt:   time.Unix(int64(binary.BigEndian.Uint64(plain[40:48])), 0),
 		ExpiresAt:  time.Unix(int64(binary.BigEndian.Uint64(plain[48:56])), 0),
+	}
+	if len(plain) == eventTicketSize {
+		if t.EventID = uuid.FromBytesOrNil(plain[ticketSize:]); t.EventID == uuid.Nil {
+			return Ticket{}, ErrInvalidTicket
+		}
 	}
 	if t.SessionID == uuid.Nil || t.UserID == uuid.Nil {
 		return Ticket{}, ErrInvalidTicket

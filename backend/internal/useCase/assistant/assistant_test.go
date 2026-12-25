@@ -50,11 +50,32 @@ type memStore struct {
 
 func newMemStore() *memStore { return &memStore{conns: map[string]assistantModel.Connection{}} }
 
+func (s *memStore) Current(context.Context) (assistantModel.Connection, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out assistantModel.Connection
+	found := false
+	for _, c := range s.conns {
+		if !found || c.CreatedAt.After(out.CreatedAt) {
+			out, found = c, true
+		}
+	}
+	return out, found, nil
+}
+
+// Get is the row of one endpoint, for the assertions.
 func (s *memStore) Get(_ context.Context, endpoint string) (assistantModel.Connection, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.conns[endpoint]
 	return c, ok, nil
+}
+
+func (s *memStore) Replace(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conns = map[string]assistantModel.Connection{c.Endpoint: c}
+	return nil
 }
 
 func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool, error) {
@@ -70,15 +91,15 @@ func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool,
 	return true, nil
 }
 
-func (s *memStore) SetCertificate(_ context.Context, endpoint, tenant, certPEM, keyCT, caPEM string, notAfter, at time.Time) (bool, error) {
+func (s *memStore) SetCertificate(_ context.Context, was assistantModel.Connection, certPEM, keyCT, caPEM string, notAfter, at time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.conns[endpoint]
-	if !ok || c.Tenant != tenant {
+	c, ok := s.conns[was.Endpoint]
+	if !ok || c.Tenant != was.Tenant || !c.CreatedAt.Equal(was.CreatedAt) {
 		return false, nil
 	}
 	c.CertPEM, c.KeyCiphertext, c.CAPEM, c.CertNotAfter, c.UpdatedAt = certPEM, keyCT, caPEM, notAfter, at
-	s.conns[endpoint] = c
+	s.conns[was.Endpoint] = c
 	return true, nil
 }
 
@@ -104,7 +125,7 @@ func (c *clock) advance(d time.Duration) {
 func newRig(t *testing.T, mutate func(*assistant.Dependencies)) *rig {
 	t.Helper()
 	f := brainfake.New()
-	t.Cleanup(f.Server.Close)
+	t.Cleanup(f.Close)
 	r := &rig{fake: f, store: newMemStore(), clock: &clock{t: time.Now()}}
 	caFile := filepath.Join(t.TempDir(), "brain-ca.crt")
 	if err := os.WriteFile(caFile, f.CAPEM, 0o600); err != nil {
@@ -113,7 +134,7 @@ func newRig(t *testing.T, mutate func(*assistant.Dependencies)) *rig {
 	d := assistant.Dependencies{
 		Store: r.store, Cipher: cipher(t, keyA), Subjects: newMemSubjects(),
 		// The fake's CA is not in the system roots: BRAIN_CA_FILE names it.
-		Config: assistant.Config{Endpoint: f.Endpoint(), EnrollmentToken: brainfake.Token, CAFile: caFile},
+		Config: assistant.Config{Endpoint: f.Endpoint(), GRPCEndpoint: f.GRPCEndpoint(), EnrollmentToken: brainfake.Token, CAFile: caFile},
 		Now:    r.clock.now,
 	}
 	if mutate != nil {
@@ -248,14 +269,35 @@ func TestBootstrapEnrollsOnceAndSealsTheKey(t *testing.T) {
 	}
 }
 
+// The stored connection is the truth: a changed BRAIN_GRPC_ENDPOINT or BRAIN_ENDPOINT changes nothing.
+func TestBootstrapStoresTheGRPCEndpointAndNeverEnrollsOverAStoredConnection(t *testing.T) {
+	r := newRig(t, nil)
+	if _, err := r.uc.BootstrapBrain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	conn, _, _ := r.store.Current(context.Background())
+	if conn.GRPCEndpoint != r.fake.GRPCEndpoint() {
+		t.Fatalf("the gRPC endpoint is stored next to the HTTP one: %+v", conn)
+	}
+	moved := newRig(t, func(d *assistant.Dependencies) {
+		d.Store, d.Config.Endpoint, d.Config.GRPCEndpoint = r.store, "brain.example.test:8099", "brain.example.test:9443"
+	})
+	if enrolled, err := moved.uc.BootstrapBrain(context.Background()); err != nil || enrolled {
+		t.Fatalf("no second enrollment: %v %v", enrolled, err)
+	}
+	if after, _, _ := r.store.Current(context.Background()); after != conn {
+		t.Fatalf("the stored connection changed: %+v", after)
+	}
+}
+
 func TestBootstrapIsOffWithoutEndpointAndUnavailableWithoutTheSecretsKey(t *testing.T) {
 	off := newRig(t, func(d *assistant.Dependencies) { d.Config.Endpoint = "" })
-	if ok, err := off.uc.BootstrapBrain(context.Background()); ok || err != nil || off.uc.Enabled() {
+	if ok, err := off.uc.BootstrapBrain(context.Background()); ok || err != nil || off.uc.Enabled(context.Background()) {
 		t.Fatalf("no endpoint: %v %v", ok, err)
 	}
 	nokey := newRig(t, func(d *assistant.Dependencies) { d.Cipher = nil })
 	ok, err := nokey.uc.BootstrapBrain(context.Background())
-	if ok || !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) || nokey.uc.Enabled() {
+	if ok || !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) || nokey.uc.Enabled(context.Background()) {
 		t.Fatalf("no cipher: ok=%v err=%v", ok, err)
 	}
 	if nokey.fake.Enrolls() != 0 {
@@ -380,7 +422,7 @@ func TestEnrollmentPinsTheCAThatTheBrainReturned(t *testing.T) {
 
 func TestAServerOfAnotherCAIsRejectedAfterEnrollmentEvenWhenBRAINCAFileTrustsIt(t *testing.T) {
 	other := brainfake.New()
-	defer other.Server.Close()
+	defer other.Close()
 	r := newRig(t, func(d *assistant.Dependencies) {
 		// BRAIN_CA_FILE trusts both brains: it is only for the first enrollment.
 		both, err := os.ReadFile(d.Config.CAFile)
@@ -422,7 +464,7 @@ func TestAServerOfAnotherCAIsRejectedAfterEnrollmentEvenWhenBRAINCAFileTrustsIt(
 		t.Skipf("cannot take over the address: %v", err)
 	}
 	imposter := brainfake.NewOn(l)
-	defer imposter.Server.Close()
+	defer imposter.Close()
 	imposter.Assistant = other.Assistant
 	if err = call(); !errors.Is(err, assistantModel.ErrAssistantBrainUnreachable.Err()) {
 		t.Fatalf("a server of another CA must be refused, got %v", err)
@@ -455,7 +497,7 @@ func TestRenewalMayRotateTheCAAndThePinMovesWithIt(t *testing.T) {
 
 func TestRenewalWhoseCertificateDoesNotChainToTheReturnedCAIsRefused(t *testing.T) {
 	other := brainfake.New()
-	defer other.Server.Close()
+	defer other.Close()
 	r := newRig(t, nil)
 	r.fake.CertTTL = 30 * 24 * time.Hour
 	if _, err := r.uc.BootstrapBrain(context.Background()); err != nil {

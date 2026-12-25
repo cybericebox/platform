@@ -51,9 +51,20 @@ const (
 	AnswerTypeFlag AnswerType = "flag"
 	// AnswerTypeText is free text.
 	AnswerTypeText AnswerType = "text"
+	// AnswerTypeOne and AnswerTypeMany are one or several of the offered options.
+	AnswerTypeOne  AnswerType = "one"
+	AnswerTypeMany AnswerType = "many"
+	// AnswerTypeMatch is a matching table: every item of the left column gets one of the right.
+	AnswerTypeMatch AnswerType = "match"
 )
 
-func (t AnswerType) Valid() bool { return t == AnswerTypeFlag || t == AnswerTypeText }
+func (t AnswerType) Valid() bool {
+	switch t {
+	case AnswerTypeFlag, AnswerTypeText, AnswerTypeOne, AnswerTypeMany, AnswerTypeMatch:
+		return true
+	}
+	return false
+}
 
 // StateMode says how long a state check runs.
 type StateMode string
@@ -68,7 +79,8 @@ const (
 func (m StateMode) Valid() bool { return m == "" || m == StateModeOnce || m == StateModeContinuous }
 
 type (
-	// Check is what makes a task done: exactly one of an answer the participant types or a state the lab checks.
+	// Check is what makes a task done: exactly one of an answer the participant gives or a state the lab checks. The
+	// system checks every answer: none waits for a person.
 	Check struct {
 		Answer *AnswerCheck `json:"answer,omitempty"`
 		State  *StateCheck  `json:"state,omitempty"`
@@ -86,6 +98,22 @@ type (
 		// set to false.
 		IgnoreCase bool  `json:"ignore_case,omitempty"`
 		Trim       *bool `json:"trim,omitempty"`
+
+		// Accept (text) lists every spelling that is right; Pattern (text) is a regular expression the whole answer must
+		// match. Either stands instead of Values, which keeps meaning «one is pinned per instance».
+		Accept  []string `json:"accept,omitempty"`
+		Pattern string   `json:"pattern,omitempty"`
+		// Options (one, many); Pairs and Distractors (match): extra items of the right column.
+		Options     []AnswerOption `json:"options,omitempty"`
+		Pairs       []AnswerPair   `json:"pairs,omitempty"`
+		Distractors []AnswerItem   `json:"distractors,omitempty"`
+		// Inherited marks an answer of a linked variant whose lists are its base's (see takeKey): stored so that they
+		// follow the base, never written to the editor or an archive.
+		Inherited bool `json:"inherited,omitempty"`
+		// Left and Right are the two columns of a matching table without the pairing: what a reader who may not see the
+		// solution gets. Never stored.
+		Left  []AnswerItem `json:"-"`
+		Right []AnswerItem `json:"-"`
 	}
 
 	// StateCheck is the check of a task by the lab: nothing is typed, the lab checks devices and the task is
@@ -156,15 +184,26 @@ func (c Check) IsAnswer() bool { return c.Answer != nil }
 // IsState reports whether the task is checked by the state of the lab.
 func (c Check) IsState() bool { return c.State != nil }
 
-// Kind names the check for messages and comparisons: "answer", "state" or "" (none or both).
-func (c Check) Kind() string {
-	switch {
-	case c.Answer != nil && c.State == nil:
-		return "answer"
-	case c.State != nil && c.Answer == nil:
-		return "state"
+// count is how many kinds of check the task names (exactly one is right).
+func (c Check) count() int {
+	n := 0
+	for _, set := range []bool{c.Answer != nil, c.State != nil} {
+		if set {
+			n++
+		}
 	}
-	return ""
+	return n
+}
+
+// Kind names the check for messages and comparisons: "answer", "state" or "" (none or several).
+func (c Check) Kind() string {
+	if c.count() != 1 {
+		return ""
+	}
+	if c.Answer != nil {
+		return "answer"
+	}
+	return "state"
 }
 
 // TrimEffective reports whether a text answer drops the spaces at the edges: it does unless trim is false.
@@ -200,17 +239,17 @@ func validAnswerShape(a AnswerCheck) string {
 		strings.ContainsFunc(a.InputHint, unicode.IsControl) {
 		return "input_hint"
 	}
+	if field := keyFields(a); field != "" {
+		return field
+	}
 	if a.Type == AnswerTypeFlag {
-		if a.IgnoreCase {
-			return "ignore_case"
-		}
-		if a.Trim != nil {
-			return "trim"
-		}
 		if !validFlag(a.Values) {
 			return "values"
 		}
 		return ""
+	}
+	if a.Type != AnswerTypeText || !a.Pinned() {
+		return validListedShape(a)
 	}
 	if len(a.Values) == 0 || len(a.Values) > MaxAnswerValues {
 		return "values"
@@ -361,8 +400,7 @@ func validConditionShape(c Condition) string {
 // itself is not changed.
 func (t Task) WithoutSolution() Task {
 	if t.Check.Answer != nil {
-		answer := *t.Check.Answer
-		answer.Values = nil
+		answer := t.Check.Answer.redacted()
 		t.Check.Answer = &answer
 	}
 	if t.Check.State != nil {

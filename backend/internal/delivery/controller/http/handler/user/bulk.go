@@ -11,7 +11,9 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/err"
@@ -48,25 +50,27 @@ type (
 )
 
 // parseUserFilters reads and validates the extra filters of the user table.
-func parseUserFilters(ctx *gin.Context) (string, string, int, error) {
-	emailConfirmed, signIn := ctx.Query("emailConfirmed"), ctx.Query("signIn")
+func parseUserFilters(ctx *gin.Context) (string, []string, int, error) {
+	emailConfirmed, signIns := ctx.Query("emailConfirmed"), utils.QueryValues(ctx, "signIn")
 	inactiveDays := 0
 	if emailConfirmed != "" && emailConfirmed != "true" && emailConfirmed != "false" {
-		return "", "", 0, errors.New("emailConfirmed must be true or false")
+		return "", nil, 0, errors.New("emailConfirmed must be true or false")
 	}
-	switch signIn {
-	case "", "password", "google", "passkey":
-	default:
-		return "", "", 0, errors.New("signIn must be password, google or passkey")
+	for _, signIn := range signIns {
+		switch signIn {
+		case "password", "google", "passkey":
+		default:
+			return "", nil, 0, errors.New("signIn must be password, google or passkey")
+		}
 	}
 	if raw := ctx.Query("inactiveDays"); raw != "" {
 		days, parseErr := strconv.Atoi(raw)
 		if parseErr != nil || days < 1 || days > 3650 {
-			return "", "", 0, errors.New("inactiveDays must be between 1 and 3650")
+			return "", nil, 0, errors.New("inactiveDays must be between 1 and 3650")
 		}
 		inactiveDays = days
 	}
-	return emailConfirmed, signIn, inactiveDays, nil
+	return emailConfirmed, signIns, inactiveDays, nil
 }
 
 // listParticipations godoc
@@ -233,7 +237,7 @@ func (h *Handler) auditBulkItem(
 	status int,
 ) {
 	_ = h.useCase.RecordAdminAction(ctx.Request.Context(), adminAuditUseCase.Entry{
-		ActorID: actor, Permission: string(permission), Method: ctx.Request.Method,
+		ActorID: actor, Permission: audit.Permission(ctx, permission), Method: ctx.Request.Method,
 		Route: ctx.FullPath(), ResponseStatus: status, Target: "user:" + target.String(),
 	})
 }
@@ -253,4 +257,13 @@ func describeBulkError(e error) (string, string, int) {
 		}
 	}
 	return "", "Internal server error", http.StatusInternalServerError
+}
+
+// parseUserStatuses reads the repeatable status filter; an unknown status matches nobody.
+func parseUserStatuses(ctx *gin.Context) []userModel.UserStatus {
+	var out []userModel.UserStatus
+	for _, raw := range utils.QueryValues(ctx, "status") {
+		out = append(out, userModel.UserStatus(raw))
+	}
+	return out
 }

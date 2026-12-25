@@ -46,8 +46,6 @@ type (
 		Description string
 		Tags        []string
 		Variants    []variantSpec
-		// Group is the event challenge group the exercise's tasks go to.
-		Group string
 		// Chain makes each task require the previous one on the event board.
 		Chain bool
 	}
@@ -77,8 +75,11 @@ type (
 		Name       string
 		Difficulty exerciseModel.Difficulty
 		Flag       string
-		Text       []string
-		Hints      []hintSpec
+		// Answer makes the task a text question: a typed text compared with Flag (kind "text"), or any
+		// text that is not blank ("any"). Empty: a flag.
+		Answer string
+		Text   []string
+		Hints  []hintSpec
 		// Device and FlagVar hand the flag to a lab device through an env var.
 		Device  string
 		FlagVar string
@@ -124,12 +125,7 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 				Description: mustJSON(lexical(task.Text...)),
 				Difficulty:  task.Difficulty,
 				Key:         task.Key,
-				Check: exerciseModel.Check{
-					Answer: &exerciseModel.AnswerCheck{
-						Type:   exerciseModel.AnswerTypeFlag,
-						Values: []string{task.Flag},
-					},
-				},
+				Check:       task.check(),
 			}
 			if task.Device != "" {
 				// The flag reaches the device through its bootstrap env, like any task value.
@@ -157,6 +153,17 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 		})
 	}
 	return out
+}
+
+// check is the answer check of the task: a flag by default, a text compared with a value, or any non-blank text.
+func (t taskSpec) check() exerciseModel.Check {
+	switch t.Answer {
+	case "text":
+		return exerciseModel.TextCheck(t.Flag)
+	case "any":
+		return exerciseModel.Check{Answer: &exerciseModel.AnswerCheck{Type: exerciseModel.AnswerTypeText, Pattern: `.*\S.*`, InputHint: "Describe what you found"}}
+	}
+	return exerciseModel.FlagCheck(t.Flag)
 }
 
 func (v variantSpec) topology(exerciseKey, variantKey string) (exerciseModel.Topology, map[string]uuid.UUID) {
@@ -250,10 +257,10 @@ func catalog() []exerciseSpec {
 	)
 	return []exerciseSpec{
 		{
-			Key: "crypto-warmup", Name: NamePrefix + "Crypto Warm-up", Tags: []string{MarkerTag, "crypto"}, Group: "Warm-up",
+			Key: "crypto-warmup", Name: NamePrefix + "Crypto Warm-up", Tags: []string{MarkerTag, "crypto"},
 			Description: "Two short ciphers to get started.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
-				{Key: "caesar", Name: "Caesar shift", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_caesar_shift}",
+				{Key: "caesar", Name: "Caesar shift", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_caesar_shift}",
 					Text:  []string{"The note says: «Fdhvdu lv vwloo hdvb». Decode it and submit the flag."},
 					Hints: []hintSpec{hint(nudge, "The alphabet is shifted by a small constant."), hint(steps, "Shift every letter back by three.")}},
 				{Key: "base64", Name: "Base64 layers", Difficulty: exerciseModel.DifficultyEasy, Flag: "ICE{seed_base64_layers}",
@@ -262,7 +269,7 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "forensics-quiz", Name: NamePrefix + "Forensics Quiz", Tags: []string{MarkerTag, "forensics"}, Group: "Forensics",
+			Key: "forensics-quiz", Name: NamePrefix + "Forensics Quiz", Tags: []string{MarkerTag, "forensics"},
 			Description: "Questions about a seized disk image.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "metadata", Name: "Hidden metadata", Difficulty: exerciseModel.DifficultyEasy, Flag: "ICE{seed_hidden_metadata}",
@@ -274,15 +281,19 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "osint-trivia", Name: NamePrefix + "OSINT Trivia", Tags: []string{MarkerTag, "osint"}, Group: "Warm-up",
+			Key: "osint-trivia", Name: NamePrefix + "OSINT Trivia", Tags: []string{MarkerTag, "osint"},
 			Description: "One question that needs a search engine.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "landmark", Name: "Find the landmark", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_find_landmark}",
 					Text: []string{"Name the building on the photo and submit the flag."}},
+				{Key: "city", Name: "Name the city", Difficulty: exerciseModel.DifficultyElementary, Flag: "Lviv", Answer: "text",
+					Text: []string{"In which city was the photo taken? Type the name."}},
+				{Key: "write_up", Name: "Write what you found", Difficulty: exerciseModel.DifficultyEasy, Answer: "any",
+					Text: []string{"Describe in a few sentences how you found the place. Any answer is accepted."}},
 			}}},
 		},
 		{
-			Key: "logic-puzzle", Name: NamePrefix + "Logic Puzzle", Tags: []string{MarkerTag, "misc"}, Group: "Warm-up", Chain: true,
+			Key: "logic-puzzle", Name: NamePrefix + "Logic Puzzle", Tags: []string{MarkerTag, "misc"}, Chain: true,
 			Description: "Three puzzles, each one needs the previous answer.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "one", Name: "Puzzle one", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_puzzle_one}",
@@ -295,7 +306,7 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "web-basics", Name: NamePrefix + "Web Basics", Tags: []string{MarkerTag, "web"}, Group: "Web",
+			Key: "web-basics", Name: NamePrefix + "Web Basics", Tags: []string{MarkerTag, "web"},
 			Description: "A single web server with a flag in its environment.",
 			Variants: []variantSpec{{
 				Devices: []deviceSpec{{Key: "web", Name: "web", Image: imageWeb, Web: true, Host: 10, Preset: exerciseModel.SecurityPresetStandard}},
@@ -305,7 +316,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "web-cache", Name: NamePrefix + "Web Plus Cache", Tags: []string{MarkerTag, "web", "net"}, Group: "Web",
+			Key: "web-cache", Name: NamePrefix + "Web Plus Cache", Tags: []string{MarkerTag, "web", "net"},
 			Description: "A web server and a cache behind one switch; the web box keeps its state.",
 			Variants: []variantSpec{{
 				Switch: true,
@@ -323,7 +334,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "net-recon", Name: NamePrefix + "Network Recon", Tags: []string{MarkerTag, "net"}, Group: "Network",
+			Key: "net-recon", Name: NamePrefix + "Network Recon", Tags: []string{MarkerTag, "net"},
 			Description: "Map the segment: two services and a client that leases its address.",
 			Variants: []variantSpec{{
 				Switch: true, DHCP: true,
@@ -340,7 +351,7 @@ func catalog() []exerciseSpec {
 					{Key: "client", Name: "client", Image: imageWeb2},
 				},
 				Tasks: []taskSpec{
-					{Key: "scan", Name: "Who is alive", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_who_is_alive}", Device: "gw", FlagVar: "FLAG_SCAN",
+					{Key: "scan", Name: "Who is alive", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_who_is_alive}", Device: "gw", FlagVar: "FLAG_SCAN",
 						Text: []string{"Find every host on the segment."}},
 					{Key: "echo", Name: "Echo chamber", Difficulty: exerciseModel.DifficultyMedium, Flag: "ICE{seed_echo_chamber}", Device: "echo", FlagVar: "FLAG_ECHO",
 						Text: []string{"One service repeats everything it hears."}, Hints: []hintSpec{hint(direction, "Read the headers it prints back.")}},
@@ -348,7 +359,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "variant-roulette", Name: NamePrefix + "Variant Roulette", Tags: []string{MarkerTag, "web", "crypto"}, Group: "Web",
+			Key: "variant-roulette", Name: NamePrefix + "Variant Roulette", Tags: []string{MarkerTag, "web", "crypto"},
 			Description: "Every team gets its own variant: another server, another flag.",
 			Variants: []variantSpec{
 				{Note: "nginx", Devices: []deviceSpec{{Key: "web", Name: "web", Image: imageWeb, Web: true, Host: 10, Preset: exerciseModel.SecurityPresetStandard}},
@@ -360,7 +371,7 @@ func catalog() []exerciseSpec {
 			},
 		},
 		{
-			Key: "persistent-box", Name: NamePrefix + "Persistent Box", Tags: []string{MarkerTag, "forensics", "persistence"}, Group: "Forensics", Chain: true,
+			Key: "persistent-box", Name: NamePrefix + "Persistent Box", Tags: []string{MarkerTag, "forensics", "persistence"}, Chain: true,
 			Description: "Two boxes that keep their state across a restart; the tasks go one after another.",
 			Variants: []variantSpec{{
 				Switch: true,
@@ -369,7 +380,7 @@ func catalog() []exerciseSpec {
 					{Key: "store", Name: "store", Image: imageStore, Persist: "default", Host: 11},
 				},
 				Tasks: []taskSpec{
-					{Key: "first", Name: "First foothold", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_first_foothold}", Device: "box", FlagVar: "FLAG_1",
+					{Key: "first", Name: "First foothold", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_first_foothold}", Device: "box", FlagVar: "FLAG_1",
 						Text: []string{"Get onto the box."}},
 					{Key: "second", Name: "Leave a mark", Difficulty: exerciseModel.DifficultyMedium, Flag: "ICE{seed_leave_mark}", Device: "store", FlagVar: "FLAG_2",
 						Text: []string{"Change something, restart the box, find it again."}, Hints: []hintSpec{hint(direction, "Restart the container and check the change is still there.")}},
@@ -380,7 +391,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "edge-services", Name: NamePrefix + "Edge Services", Tags: []string{MarkerTag, "net", "web"}, Group: "Network",
+			Key: "edge-services", Name: NamePrefix + "Edge Services", Tags: []string{MarkerTag, "net", "web"},
 			Description: "Three public services on one switch.",
 			Variants: []variantSpec{{
 				Switch: true,
@@ -392,7 +403,7 @@ func catalog() []exerciseSpec {
 				Tasks: []taskSpec{
 					{Key: "alpha", Name: "Alpha", Difficulty: exerciseModel.DifficultyEasy, Flag: "ICE{seed_alpha}", Device: "a", FlagVar: "FLAG_A", Text: []string{"Service one."}},
 					{Key: "bravo", Name: "Bravo", Difficulty: exerciseModel.DifficultyMedium, Flag: "ICE{seed_bravo}", Device: "b", FlagVar: "FLAG_B", Text: []string{"Service two."}},
-					{Key: "charlie", Name: "Charlie", Difficulty: exerciseModel.DifficultyInsane, Flag: "ICE{seed_charlie}", Device: "c", FlagVar: "FLAG_C", Text: []string{"Service three."},
+					{Key: "charlie", Name: "Charlie", Difficulty: exerciseModel.DifficultyExpert, Flag: "ICE{seed_charlie}", Device: "c", FlagVar: "FLAG_C", Text: []string{"Service three."},
 						Hints: []hintSpec{hint(near, "It reflects what you send.")}},
 				},
 			}},

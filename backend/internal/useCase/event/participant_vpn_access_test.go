@@ -54,7 +54,7 @@ func TestOwnVPNProbeStatusRequiresApprovedTeamAndUsesGroupSubnet(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
 	q.EXPECT().GetLabMonitoringCurrent(gomock.Any(), postgres.GetLabMonitoringCurrentParams{EventID: eventID, EventTeamID: teamID, LabGroupName: testLabGroup(eventID, teamID)}).Return(postgres.LabMonitoringCurrent{}, pgx.ErrNoRows)
 	status, err := uc.GetOwnVPNProbeStatus(context.Background(), eventID, userID)
@@ -72,7 +72,7 @@ func TestOwnVPNConfigReturnsTheStoredEventScopedSecretAndNeverCreatesAClient(t *
 	store, infra := &recordingVPNStore{config: "private-personal-config"}, &earlyVPNInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: store, Infra: infra})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil).Times(2)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil).Times(2)
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}, nil).Times(2)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil).Times(2)
@@ -96,7 +96,7 @@ func TestOwnVPNConfigWithoutAClientIsRefusedNotCreated(t *testing.T) {
 	store, infra := &recordingVPNStore{}, &earlyVPNInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: store, Infra: infra})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
@@ -132,7 +132,7 @@ func TestOwnVPNConfigDeniesDisabledPendingAndTeamless(t *testing.T) {
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 				Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(tc.status), TeamID: team}, nil)
 			if tc.status == participantModel.StatusApproved && tc.hasTeam {
-				q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: tc.useVPN}, nil)
+				q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, tc.useVPN), nil)
 			}
 			if config, err := uc.GetOwnLabVPNConfig(context.Background(), eventID, userID); err == nil || config != "" {
 				t.Fatalf("unauthorized config=%q err=%v", config, err)
@@ -158,7 +158,7 @@ func TestVPNDownloadRequiresReadyGroupIndependentlyOfChallengeLabs(t *testing.T)
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: store, Infra: infra})
 			eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}, nil)
-			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 			group := readyVPNGroup(eventID, teamID)
 			var readErr error
 			switch name {
@@ -199,7 +199,7 @@ func TestModeratorVPNDownloadDoesNotCreateAnUnreadyGroup(t *testing.T) {
 	infra := &earlyVPNInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "old"}, Infra: infra})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(postgres.EventTeamGroupAllocation{}, pgx.ErrNoRows)
 	config, err := uc.GetModeratorsVPNConfig(context.Background(), eventID, userID)
@@ -214,7 +214,7 @@ func TestModeratorVPNWithoutInitializedTeamRemainsUnavailable(t *testing.T) {
 	infra := &earlyVPNInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "old"}, Infra: infra})
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil).Times(2)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil).Times(2)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{}, pgx.ErrNoRows).Times(2)
 	_, err := uc.GetModeratorsVPNProbeStatus(context.Background(), eventID, userID)
 	if !errors.Is(err, eventStandModel.ErrStandModeratorsTeamUnavailable.Err()) {

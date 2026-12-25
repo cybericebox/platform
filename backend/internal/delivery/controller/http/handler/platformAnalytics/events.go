@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -25,7 +26,10 @@ type EventsUseCase interface {
 }
 
 func (h *Handler) initEvents(router *gin.RouterGroup) {
-	analytics := router.Group("analytics", h.prot.RequirePermission(rbac.PermAnalyticsRead))
+	analytics := router.Group("analytics", h.prot.Route(
+		authz.AnyOf(authz.SourcePlatform, authz.AnalyticsRead), // Appendix A.3.4 of the access spec
+		h.prot.RequirePermission(rbac.PermAnalyticsRead),
+	))
 	analytics.GET("events", h.events)
 	analytics.GET("events/table", h.eventsTable)
 	analytics.GET("events/export.csv", h.exportEvents)
@@ -166,6 +170,7 @@ func (h *Handler) events(ctx *gin.Context) {
 // @Param table query string true "events, series or upcoming"
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
+// @Param status query []string false "table=events: lifecycle status, repeated" collectionFormat(multi)
 // @Success 200 {string} string "CSV"
 // @Router /analytics/events/export.csv [get]
 func (h *Handler) exportEvents(ctx *gin.Context) {
@@ -185,7 +190,7 @@ func (h *Handler) exportEvents(ctx *gin.Context) {
 	if table == "events" {
 		// The per-event table is exported whole, with the search and the sorting of the screen.
 		q, valid := parseTableQuery(ctx, platformAnalyticsUseCase.EventSortColumns, false)
-		if !valid {
+		if !valid || !parseStatuses(ctx, &q) {
 			return
 		}
 		var all platformAnalyticsUseCase.EventsTable

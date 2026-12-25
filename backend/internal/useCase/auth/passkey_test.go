@@ -19,10 +19,12 @@ import (
 	"github.com/cybericebox/backend/internal/model/errorJournal"
 	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 	liberr "github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/password"
+	"github.com/cybericebox/backend/pkg/secret"
 	"github.com/cybericebox/backend/pkg/token"
 )
 
@@ -42,6 +44,8 @@ type passkeyEnv struct {
 	keys    map[uuid.UUID]postgres.UserPasskey
 	session uuid.UUID
 	signIns int
+	// stepUp is the step-up of the session (sessions.step_up_at); a factor change clears it.
+	stepUp postgres.GetSessionStepUpRow
 }
 
 type journalSpy struct{ events []errorJournal.Event }
@@ -75,7 +79,8 @@ func newPasskeyEnv(t *testing.T, withPassword bool) *passkeyEnv {
 	e.stubAccount(repo)
 	e.stubPasskeys(repo)
 	e.uc = auth.NewAuthUseCase(auth.Dependencies{
-		Repo: repo,
+		Accounts: testAccounts(),
+		Repo:     repo,
 		Token: token.MustNew(
 			token.Config{TokenSignature: "test-signing-key-that-is-long-enough"},
 		),
@@ -87,6 +92,13 @@ func newPasskeyEnv(t *testing.T, withPassword bool) *passkeyEnv {
 		},
 		Sessions: testSessions(t),
 	})
+	// The first passkey issues recovery codes, which need the platform key.
+	cipher, err := secret.New("k1:" + factorKeyOld)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.uc.SetSecondFactorCipher(cipher)
+	repo.EXPECT().ReplaceUserRecoveryCodes(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(10), nil)
 	return e
 }
 
@@ -220,6 +232,39 @@ func (e *passkeyEnv) stubPasskeys(repo *postgresMocks.MockQuerier) {
 			return 1, nil
 		})
 	e.stubPasskeyChanges(repo)
+	e.stubFactors(repo)
+}
+
+// stubFactors backs the second-factor reads of a passkey account: no authenticator app, the passkeys that count, the
+// step-up of the session.
+func (e *passkeyEnv) stubFactors(repo *postgresMocks.MockQuerier) {
+	repo.EXPECT().CountUserFactorPasskeys(gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
+		func(_ context.Context, userID uuid.UUID) (int64, error) {
+			n := int64(0)
+			for _, k := range e.keys {
+				if k.UserID == userID && k.UserVerified && !k.CompromisedAt.Valid {
+					n++
+				}
+			}
+			return n, nil
+		})
+	repo.EXPECT().GetUserTOTP(gomock.Any(), gomock.Any()).AnyTimes().Return(postgres.UserTotp{}, pgx.ErrNoRows)
+	repo.EXPECT().GetSessionStepUp(gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
+		func(context.Context, uuid.UUID) (postgres.GetSessionStepUpRow, error) { return e.stepUp, nil })
+	repo.EXPECT().ClearUserStepUps(gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
+		func(context.Context, uuid.UUID) (int64, error) {
+			e.stepUp = postgres.GetSessionStepUpRow{}
+			return 1, nil
+		})
+	repo.EXPECT().DeleteUserRecoveryCodes(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(0), nil)
+}
+
+// steppedUp records a passkey step-up of the session made ago.
+func (e *passkeyEnv) steppedUp(ago time.Duration) {
+	e.stepUp = postgres.GetSessionStepUpRow{
+		StepUpAt:     pgtype.Timestamptz{Time: time.Now().Add(-ago), Valid: true},
+		StepUpMethod: pgtype.Text{String: "passkey", Valid: true},
+	}
 }
 
 // stubPasskeyChanges backs the counter, compromise and delete statements.
@@ -266,11 +311,14 @@ func (e *passkeyEnv) authenticator() *softAuthenticator {
 // register runs a whole registration ceremony and returns the stored passkey.
 func (e *passkeyEnv) register(a *softAuthenticator, name string) passkeyModel.Passkey {
 	e.t.Helper()
+	if len(e.keys) > 0 || !e.user.HashedPassword.Valid {
+		e.steppedUp(0) // a further passkey, and any change of an account without a password, needs a step-up
+	}
 	ceremony, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
 	if err != nil {
 		e.t.Fatalf("BeginPasskeyRegistration: %v", err)
 	}
-	created, err := e.uc.FinishPasskeyRegistration(
+	created, _, _, err := e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -456,7 +504,7 @@ func TestPasskey_RegisterWithoutUserVerification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.uc.FinishPasskeyRegistration(
+	_, _, _, err = e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -475,7 +523,7 @@ func TestPasskey_RegisterWrongOrigin(t *testing.T) {
 	a.origin = "https://evil.example.test"
 
 	ceremony, _ := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
-	_, err := e.uc.FinishPasskeyRegistration(
+	_, _, _, err := e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -490,7 +538,7 @@ func TestPasskey_RegisterReplayedChallenge(t *testing.T) {
 	a := e.authenticator()
 	ceremony, _ := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
 	attestation := a.create(ceremony.Options)
-	if _, err := e.uc.FinishPasskeyRegistration(
+	if _, _, _, err := e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -499,7 +547,8 @@ func TestPasskey_RegisterReplayedChallenge(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	_, err := e.uc.FinishPasskeyRegistration(
+	e.steppedUp(0) // the account has a factor now
+	_, _, _, err := e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -520,7 +569,7 @@ func TestPasskey_RegisterCeremonyFromAnotherSession(t *testing.T) {
 		Role:       rbac.RoleUser,
 		SignedInAt: time.Now(),
 	})
-	_, err := e.uc.FinishPasskeyRegistration(
+	_, _, _, err := e.uc.FinishPasskeyRegistration(
 		other,
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -535,11 +584,12 @@ func TestPasskey_RegisterDuplicateKeyRefused(t *testing.T) {
 	a := e.authenticator()
 	e.register(a, "Laptop")
 
+	e.steppedUp(0) // a second key is added with a step-up made with the first
 	ceremony, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.uc.FinishPasskeyRegistration(
+	_, _, _, err = e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
 		ceremony.CeremonyID,
@@ -554,12 +604,13 @@ func TestPasskey_RegisterNeedsReauthentication(t *testing.T) {
 	_, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, "wrong")
 	wantErr(t, err, authModel.ErrAuthInvalidOldPassword)
 
-	// An account without a password confirms with a recent sign-in.
+	// An account without a password confirms with a step-up; the sign-in alone is not enough.
 	e = newPasskeyEnv(t, false)
-	_, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Hour), e.user.ID, "")
-	wantErr(t, err, authModel.ErrAuthReauthRequired)
-	if _, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Minute), e.user.ID, ""); err != nil {
-		t.Fatalf("recent sign-in: %v", err)
+	_, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Minute), e.user.ID, "")
+	wantErr(t, err, secondFactorModel.ErrStepUpRequired)
+	e.steppedUp(time.Minute)
+	if _, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Hour), e.user.ID, ""); err != nil {
+		t.Fatalf("step-up: %v", err)
 	}
 	// And no session at all is refused.
 	_, err = e.uc.BeginPasskeyRegistration(context.Background(), e.user.ID, passkeyPass)
@@ -571,7 +622,7 @@ func TestPasskey_RegisterInvalidName(t *testing.T) {
 	a := e.authenticator()
 	ceremony, _ := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
 	for _, name := range []string{"", "   ", "bad\x00name", string(make([]rune, 65))} {
-		_, err := e.uc.FinishPasskeyRegistration(
+		_, _, _, err := e.uc.FinishPasskeyRegistration(
 			e.signedIn(0),
 			e.user.ID,
 			ceremony.CeremonyID,
@@ -587,8 +638,21 @@ func TestPasskey_Limit(t *testing.T) {
 	for range passkeyModel.MaxPerUser {
 		e.register(e.authenticator(), "Key")
 	}
+	e.steppedUp(0)
 	_, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
 	wantErr(t, err, passkeyModel.ErrPasskeyLimit)
+}
+
+// With a key the password no longer adds another: a step-up made with the key does.
+func TestPasskey_ASecondKeyNeedsAStepUpWithTheFirst(t *testing.T) {
+	e := newPasskeyEnv(t, true)
+	e.register(e.authenticator(), "One")
+	_, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
+	wantErr(t, err, secondFactorModel.ErrStepUpRequired)
+	e.steppedUp(time.Minute)
+	if _, err = e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, ""); err != nil {
+		t.Fatalf("with a passkey step-up: %v", err)
+	}
 }
 
 func TestPasskey_CounterRegressionRefused(t *testing.T) {
@@ -623,7 +687,7 @@ func TestPasskey_CounterRegressionRefused(t *testing.T) {
 	if got := e.keys[created.ID].SignCount; got != 5 {
 		t.Fatalf("the stored counter must not move back, got %d", got)
 	}
-	if len(spy.events) != 1 || spy.events[0].Key != "passkey-clone:"+created.ID.String() ||
+	if len(spy.events) != 1 || spy.events[0].Kind != errorJournal.KindSecurity || spy.events[0].Key != "passkey-clone:"+created.ID.String() ||
 		spy.events[0].UserID == nil {
 		t.Fatalf("the clone must reach the error journal once, got %+v", spy.events)
 	}
@@ -695,15 +759,12 @@ func TestPasskey_Remove(t *testing.T) {
 	e := newPasskeyEnv(t, true)
 	first := e.register(e.authenticator(), "One")
 
-	// The owner is confirmed first: a wrong password removes nothing.
-	wantErr(
-		t,
-		e.uc.RemovePasskey(e.signedIn(0), e.user.ID, first.ID, "wrong"),
-		authModel.ErrAuthInvalidOldPassword,
-	)
+	// The key is a second factor: the password does not confirm its removal, a step-up made with a factor does.
+	wantErr(t, e.uc.RemovePasskey(e.signedIn(0), e.user.ID, first.ID, passkeyPass), secondFactorModel.ErrStepUpRequired)
 	if len(e.keys) != 1 {
-		t.Fatal("a wrong password must not remove the key")
+		t.Fatal("without a step-up the key stays")
 	}
+	e.steppedUp(time.Minute)
 	// Another person's id looks the same as an unknown one.
 	foreign := uuid.Must(uuid.NewV7())
 	e.keys[foreign] = postgres.UserPasskey{
@@ -713,16 +774,25 @@ func TestPasskey_Remove(t *testing.T) {
 	}
 	wantErr(
 		t,
-		e.uc.RemovePasskey(e.signedIn(0), e.user.ID, foreign, passkeyPass),
+		e.uc.RemovePasskey(e.signedIn(0), e.user.ID, foreign, ""),
 		passkeyModel.ErrPasskeyNotFound,
 	)
 	delete(e.keys, foreign)
-	if err := e.uc.RemovePasskey(e.signedIn(0), e.user.ID, first.ID, passkeyPass); err != nil {
+	if err := e.uc.RemovePasskey(e.signedIn(0), e.user.ID, first.ID, ""); err != nil {
 		t.Fatalf("RemovePasskey: %v", err)
 	}
 	if len(e.keys) != 0 {
 		t.Fatal("the passkey must be gone")
 	}
+	if e.stepUp.StepUpAt.Valid {
+		t.Fatal("removing a factor clears the step-ups")
+	}
+	// With no factor left the password confirms again.
+	wantErr(
+		t,
+		e.uc.RemovePasskey(e.signedIn(0), e.user.ID, first.ID, "wrong"),
+		authModel.ErrAuthInvalidOldPassword,
+	)
 	wantErr(
 		t,
 		e.uc.RemovePasskey(e.signedIn(0), e.user.ID, first.ID, passkeyPass),
@@ -730,21 +800,21 @@ func TestPasskey_Remove(t *testing.T) {
 	)
 }
 
-func TestPasskey_RemoveWithoutPasswordNeedsAFreshSignIn(t *testing.T) {
+func TestPasskey_RemoveNeedsAFreshFactorStepUp(t *testing.T) {
 	e := newPasskeyEnv(t, false)
 	e.register(e.authenticator(), "One")
 	second := e.register(e.authenticator(), "Two")
 
-	wantErr(
-		t,
-		e.uc.RemovePasskey(e.signedIn(time.Hour), e.user.ID, second.ID, ""),
-		authModel.ErrAuthReauthRequired,
-	)
+	// A fresh sign-in is no confirmation once the account has a factor.
+	wantErr(t, e.uc.RemovePasskey(e.signedIn(time.Minute), e.user.ID, second.ID, ""), secondFactorModel.ErrStepUpRequired)
+	e.steppedUp(6 * time.Minute)
+	wantErr(t, e.uc.RemovePasskey(e.signedIn(0), e.user.ID, second.ID, ""), secondFactorModel.ErrStepUpRequired)
 	if len(e.keys) != 2 {
-		t.Fatal("a stale sign-in must not remove the key")
+		t.Fatal("a stale step-up must not remove the key")
 	}
-	if err := e.uc.RemovePasskey(e.signedIn(time.Minute), e.user.ID, second.ID, ""); err != nil {
-		t.Fatalf("fresh sign-in: %v", err)
+	e.steppedUp(time.Minute)
+	if err := e.uc.RemovePasskey(e.signedIn(time.Hour), e.user.ID, second.ID, ""); err != nil {
+		t.Fatalf("fresh step-up: %v", err)
 	}
 }
 
@@ -752,6 +822,7 @@ func TestPasskey_RemoveLastLoginMethodRefused(t *testing.T) {
 	e := newPasskeyEnv(t, false) // no password
 	e.user.EmailConfirmed = true
 	only := e.register(e.authenticator(), "Only")
+	e.steppedUp(0)
 	wantErr(
 		t,
 		e.uc.RemovePasskey(e.signedIn(0), e.user.ID, only.ID, ""),
@@ -759,6 +830,7 @@ func TestPasskey_RemoveLastLoginMethodRefused(t *testing.T) {
 	)
 
 	second := e.register(e.authenticator(), "Second")
+	e.steppedUp(0)
 	if err := e.uc.RemovePasskey(e.signedIn(0), e.user.ID, second.ID, ""); err != nil {
 		t.Fatalf("with a second key the first may go: %v", err)
 	}
@@ -768,7 +840,8 @@ func TestPasskey_RemovedKeyCannotSignIn(t *testing.T) {
 	e := newPasskeyEnv(t, true)
 	a := e.authenticator()
 	created := e.register(a, "Laptop")
-	if err := e.uc.RemovePasskey(e.signedIn(0), e.user.ID, created.ID, passkeyPass); err != nil {
+	e.steppedUp(0)
+	if err := e.uc.RemovePasskey(e.signedIn(0), e.user.ID, created.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	a.counter = 1
@@ -779,7 +852,8 @@ func TestPasskey_RemovedKeyCannotSignIn(t *testing.T) {
 func TestPasskey_UnavailableWithoutHosts(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
-		Repo: postgresMocks.NewMockQuerier(ctrl),
+		Accounts: testAccounts(),
+		Repo:     postgresMocks.NewMockQuerier(ctrl),
 		Token: token.MustNew(
 			token.Config{TokenSignature: "test-signing-key-that-is-long-enough"},
 		),

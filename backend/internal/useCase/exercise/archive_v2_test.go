@@ -1,10 +1,13 @@
 package exercise
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/gofrs/uuid"
@@ -32,7 +35,7 @@ func mustDecodeV2(t *testing.T, payload string) archiveDocV2 {
 
 func TestDecodeArchiveV2_MapsEveryEnumByName(t *testing.T) {
 	doc := mustDecodeV2(t, v2Header+`"exercise":{"name":"Sample"},"versions":[{"status":"published","variants":[{"tasks":[{"name":"t","difficulty":"hard","hints":[{"text":"h","level":"steps"}]}],"topology":{"devices":[{"name":"web","type":"container","security_preset":"extended","interfaces":[{"name":"eth0","ip":{"type":"static","addresses":["10.0.0.2/24"]}}]},{"name":"vpn","type":"vpn_gateway"}],"connections":[{"endpoints":[{"kind":"device","device":"web","interface":"eth0"},{"kind":"device","device":"vpn","interface":"eth0"}]}]}}]}]}`)
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}
@@ -92,7 +95,7 @@ func TestDecodeArchiveV2_StrictShape(t *testing.T) {
 
 func TestToParsed_ResolvesDeviceNames(t *testing.T) {
 	const doc = v2Header + `"exercise":{"name":"x"},"versions":[{"status":"draft","variants":[{"tasks":[{"name":"t","difficulty":"easy","check":{"state":{"conditions":[{"device":"%s","file":{"path":"/etc/app"}}]}}}],"topology":{"devices":[{"name":"web","type":"container"},{"name":"vpn","type":"vpn_gateway"}],"connections":[{"endpoints":[{"kind":"device","device":"web","interface":"eth0"},{"kind":"device","device":"vpn","interface":"eth0"}]}]}}]}]}`
-	parsed, err := mustDecodeV2(t, strings.Replace(doc, "%s", "web", 1)).toParsed(nil)
+	parsed, err := toParsed(mustDecodeV2(t, strings.Replace(doc, "%s", "web", 1)), nil)
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}
@@ -110,7 +113,7 @@ func TestToParsed_ResolvesDeviceNames(t *testing.T) {
 	if variant.ID == uuid.Nil {
 		t.Fatal("id-less variant gets a fresh id")
 	}
-	_, err = mustDecodeV2(t, strings.Replace(doc, "%s", "nope", 1)).toParsed(nil)
+	_, err = toParsed(mustDecodeV2(t, strings.Replace(doc, "%s", "nope", 1)), nil)
 	if !errors.Is(err, exerciseModel.ErrArchiveInvalid.Err()) {
 		t.Fatalf("unknown device err = %v, want ErrArchiveInvalid", err)
 	}
@@ -119,7 +122,7 @@ func TestToParsed_ResolvesDeviceNames(t *testing.T) {
 func TestToParsed_IgnoresTaskAndVersionIDs(t *testing.T) {
 	const id = "0192f0a0-0000-7000-8000-000000000001"
 	doc := mustDecodeV2(t, `{"schema":"cib-exercise/1.0","exercise":{"id":"`+id+`","name":"x"},"versions":[{"id":"`+id+`","status":"draft","variants":[{"id":"`+id+`","tasks":[{"id":"`+id+`","name":"t","difficulty":"easy"}]}]}]}`)
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}
@@ -134,7 +137,7 @@ func TestToParsed_IgnoresTaskAndVersionIDs(t *testing.T) {
 		t.Fatalf("task id = %v, want the given one", variant.Tasks[0].ID)
 	}
 	bad := mustDecodeV2(t, `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"status":"draft","variants":[{"id":"not-a-uuid"}]}]}`)
-	if _, err = bad.toParsed(nil); !errors.Is(err, exerciseModel.ErrArchiveInvalid.Err()) {
+	if _, err = toParsed(bad, nil); !errors.Is(err, exerciseModel.ErrArchiveInvalid.Err()) {
 		t.Fatalf("bad variant id err = %v, want ErrArchiveInvalid", err)
 	}
 }
@@ -147,7 +150,7 @@ func TestToParsed_ImageFileFormReserved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	_, err = doc.toParsed(nil)
+	_, err = toParsed(doc, nil)
 	if !errors.Is(err, exerciseModel.ErrArchiveImageFileUnsupported.Err()) {
 		t.Fatalf("err = %v, want ErrArchiveImageFileUnsupported", err)
 	}
@@ -164,7 +167,7 @@ func TestToParsed_ImageFileFormReserved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}
@@ -173,15 +176,23 @@ func TestToParsed_ImageFileFormReserved(t *testing.T) {
 	}
 }
 
-func TestToParsed_VisualRenderOpaque(t *testing.T) {
-	const render = `{"nodes":[{"x":1.50,"y":2}],  "z":null}`
-	doc := mustDecodeV2(t, v2Header+`"exercise":{"name":"x"},"versions":[{"status":"draft","variants":[{"topology":{"visual_render":`+render+`}}]}]}`)
-	parsed, err := doc.toParsed(nil)
-	if err != nil {
-		t.Fatalf("toParsed: %v", err)
-	}
-	if got := string(parsed.Versions[0].Variants[0].Topology.VisualRender); got != render {
-		t.Fatalf("visual_render = %s, want %s", got, render)
+// The picture of the schema is written by name and stored by id; a name that is nothing is kept.
+func TestToParsed_VisualRenderByName(t *testing.T) {
+	const render = `{"icons":{"web":"database","gone":"web"},"positions":{"web":{"x":0.5,"y":0.25}},"port_label_offsets":{"web":{"eth9":{"x":1,"y":2}}},"canvas":{"width":960,"height":560}}`
+	doc := mustDecodeV2(t, v2Header+`"exercise":{"name":"x"},"versions":[{"status":"draft","variants":[{"topology":{"devices":[{"name":"web","type":"node"}],"visual_render":`+render+`}}]}]}`)
+	parsed, err := toParsed(doc, nil)
+	require.NoError(t, err)
+	topology := parsed.Versions[0].Variants[0].Topology
+	id := topology.Devices[0].ID.String()
+	require.JSONEq(t, `{"version":1,"icons":{"`+id+`":"database","gone":"web"},"positions":{"`+id+`":{"x":0.5,"y":0.25}},"portLabelOffsets":{"[\"`+id+`\",\"eth9\"]":{"x":1,"y":2}},"canvas":{"width":960,"height":560}}`, string(topology.VisualRender))
+	require.Equal(t, []exerciseModel.LayoutProblem{{Section: "icons", Device: "gone"}, {Section: "port_label_offsets", Device: "web", Port: "eth9"}}, topology.LayoutProblems())
+	written, err := json.Marshal(exerciseModel.DocumentLayout(topology.VisualRender, topology.Devices))
+	require.NoError(t, err)
+	require.JSONEq(t, render, string(written), "the export writes what was written")
+
+	for name, render := range map[string]string{"an id as the key": `{"labelOffsets":{}}`, "the former shape": `{"nodes":[]}`} {
+		_, err := decodeArchiveV2([]byte(v2Header + `"exercise":{"name":"x"},"versions":[{"variants":[{"topology":{"visual_render":` + render + `}}]}]}`))
+		require.Error(t, err, name)
 	}
 }
 
@@ -273,7 +284,7 @@ func TestParseExerciseArchive_SchemaRequired(t *testing.T) {
 			continue
 		}
 		ctx := publicContext(t, err)
-		if ctx["expected"] != "cib-exercise/1.0" {
+		if ctx["expected"] != "cib-exercise/1.0 or cib-exercise/2.0" {
 			t.Errorf("%s: context = %v", name, ctx)
 		}
 	}
@@ -285,7 +296,7 @@ func TestToParsed_ImageObjectFormAlwaysRejected(t *testing.T) {
 	}
 	doc, err := build(`{"file":""}`)
 	if err == nil {
-		_, err = doc.toParsed(nil)
+		_, err = toParsed(doc, nil)
 	}
 	if !errors.Is(err, exerciseModel.ErrArchiveInvalid.Err()) || !strings.Contains(publicContext(t, err)["reason"].(string), "image") {
 		t.Fatalf("empty file err = %v, want ErrArchiveInvalid naming image", err)
@@ -294,7 +305,7 @@ func TestToParsed_ImageObjectFormAlwaysRejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if _, err = doc.toParsed(nil); !errors.Is(err, exerciseModel.ErrArchiveImageFileUnsupported.Err()) {
+	if _, err = toParsed(doc, nil); !errors.Is(err, exerciseModel.ErrArchiveImageFileUnsupported.Err()) {
 		t.Fatalf("err = %v, want ErrArchiveImageFileUnsupported", err)
 	}
 }
@@ -351,7 +362,7 @@ func TestToParsed_UnknownEnumNamesRejected(t *testing.T) {
 	} {
 		parsed, err := decodeArchiveV2([]byte(v2Header + `"exercise":{"name":"x"},` + doc + `}`))
 		if err == nil {
-			_, err = parsed.toParsed(nil)
+			_, err = toParsed(parsed, nil)
 		}
 		if !errors.Is(err, exerciseModel.ErrArchiveInvalid.Err()) {
 			t.Errorf("%s: err = %v, want ErrArchiveInvalid", field, err)
@@ -369,7 +380,7 @@ func TestToParsed_RetiredSecurityPresetsRejected(t *testing.T) {
 		doc := `"versions":[{"status":"draft","variants":[{"topology":{"devices":[{"name":"d","type":"container","security_preset":"` + old + `"}]}}]}]`
 		parsed, err := decodeArchiveV2([]byte(v2Header + `"exercise":{"name":"x"},` + doc + `}`))
 		if err == nil {
-			_, err = parsed.toParsed(nil)
+			_, err = toParsed(parsed, nil)
 		}
 		if !errors.Is(err, exerciseModel.ErrArchiveInvalid.Err()) {
 			t.Errorf("%s: err = %v, want ErrArchiveInvalid", old, err)
@@ -379,7 +390,7 @@ func TestToParsed_RetiredSecurityPresetsRejected(t *testing.T) {
 
 func TestDecodeArchiveV2_WaitReadyFileRoundTrips(t *testing.T) {
 	doc := mustDecodeV2(t, v2Header+`"exercise":{"name":"Sample"},"versions":[{"status":"published","variants":[{"tasks":[{"name":"t","difficulty":"hard","hints":[{"text":"h","level":"steps"}]}],"topology":{"devices":[{"name":"web","type":"container","wait_ready_file":true},{"name":"db","type":"container"}],"connections":[]}}]}]}`)
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}

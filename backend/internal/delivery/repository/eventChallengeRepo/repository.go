@@ -13,23 +13,21 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 )
 
 type Queries interface {
 	CreateEventChallenge(ctx context.Context, arg postgres.CreateEventChallengeParams) (postgres.EventChallenge, error)
 	ListEventChallenges(ctx context.Context, eventExerciseID uuid.UUID) ([]postgres.EventChallenge, error)
 	GetEventContentStatistics(ctx context.Context, arg postgres.GetEventContentStatisticsParams) (postgres.GetEventContentStatisticsRow, error)
+	ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventBigTaskQuestionsRow, error)
 	GetEventChallengeByID(ctx context.Context, arg postgres.GetEventChallengeByIDParams) (postgres.EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg postgres.GetEventChallengeForEventParams) (postgres.EventChallenge, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
+	ApplyEventPointsTable(ctx context.Context, arg postgres.ApplyEventPointsTableParams) (int64, error)
 	GetEventChallengeAccess(ctx context.Context, arg postgres.GetEventChallengeAccessParams) (postgres.GetEventChallengeAccessRow, error)
 	UpdateEventChallenge(ctx context.Context, arg postgres.UpdateEventChallengeParams) (postgres.EventChallenge, error)
 	UpdateEventChallengeScoring(ctx context.Context, arg postgres.UpdateEventChallengeScoringParams) (postgres.EventChallenge, error)
-	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
-	SetEventChallengeOrder(ctx context.Context, arg postgres.SetEventChallengeOrderParams) (int64, error)
-	SetEventChallengeGroup(ctx context.Context, arg postgres.SetEventChallengeGroupParams) (int64, error)
-	ListEventGroupChallengeIDs(ctx context.Context, arg postgres.ListEventGroupChallengeIDsParams) ([]uuid.UUID, error)
-	SetEventChallengeBoardOrder(ctx context.Context, arg postgres.SetEventChallengeBoardOrderParams) (int64, error)
 	ListEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error)
 	DeleteEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) error
 	CreateEventChallengePrerequisite(ctx context.Context, arg postgres.CreateEventChallengePrerequisiteParams) error
@@ -42,6 +40,11 @@ type Queries interface {
 	DeleteTeamChallengesForChallenges(ctx context.Context, ids []uuid.UUID) error
 	DeleteEventChallengesByIDs(ctx context.Context, arg postgres.DeleteEventChallengesByIDsParams) error
 	UnpublishEventExerciseChallenges(ctx context.Context, eventExerciseID uuid.UUID) error
+	CountEventTaskHints(ctx context.Context, eventID uuid.UUID) (postgres.CountEventTaskHintsRow, error)
+	SetEventHintsEnabled(ctx context.Context, arg postgres.SetEventHintsEnabledParams) (int64, error)
+	ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventModuleShowingRow, error)
+	MarkEventModuleNotice(ctx context.Context, arg postgres.MarkEventModuleNoticeParams) (int64, error)
+	ListEventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 	SetEventExerciseChallengesPublished(ctx context.Context, arg postgres.SetEventExerciseChallengesPublishedParams) error
 	MaxEventChallengeOrder(ctx context.Context, eventExerciseID uuid.UUID) (int32, error)
 	ListUnpublishedEventChallenges(
@@ -56,8 +59,7 @@ func (r *Repository) UpdateScoring(ctx context.Context, value eventChallengeMode
 		arg.ScoringMode = pgtype.Int2{Int16: int16(p.Mode), Valid: true}
 		if p.Mode != eventModel.ScoringStatic {
 			arg.DynamicAlgorithm = pgtype.Int2{Int16: int16(p.Mode - 1), Valid: true}
-			arg.DynamicMinPoints = pgtype.Int4{Int32: p.MinPoints, Valid: true}
-			arg.DynamicMaxPoints = pgtype.Int4{Int32: p.MaxPoints, Valid: true}
+			arg.DynamicMinPercent = pgtype.Int4{Int32: p.MinPercent, Valid: true}
 			arg.DynamicFloorAtPercent = pgtype.Int4{Int32: p.FloorAtPercent, Valid: true}
 		}
 	}
@@ -77,7 +79,7 @@ func (r *Repository) Create(ctx context.Context, value eventChallengeModel.Event
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
-	row, err := r.q.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, TaskID: value.TaskID, OrderIndex: value.Order, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, Snapshot: value.Snapshot, CreatedAt: value.CreatedAt, Hints: hints, HintCosts: costs})
+	row, err := r.q.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, TaskID: value.TaskID, OrderIndex: value.Order, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, Snapshot: value.Snapshot, CreatedAt: value.CreatedAt, Hints: hints, HintCosts: costs, TaskType: int16(value.TaskType)})
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
@@ -108,10 +110,51 @@ func (r *Repository) ContentStatistics(ctx context.Context, eventID uuid.UUID, c
 		return eventContentModel.Statistics{}, err
 	}
 	return eventContentModel.Statistics{
-		ChallengeCount: row.ChallengeCount, PublishedChallengeCount: row.PublishedChallengeCount,
+		ChallengeCount: row.ChallengeCount, PublishedChallengeCount: row.PublishedChallengeCount, PublishedFlagCount: row.PublishedFlagCount,
 		SolvedChallengeCount: row.SolvedChallengeCount, SolveCount: row.SolveCount,
 		PublishedMaxPoints: row.PublishedMaxPoints,
 	}, nil
+}
+
+// BigTaskQuestion is a published question of a big task: which big task it belongs to, with the task's name and place.
+type BigTaskQuestion struct {
+	TaskID      uuid.UUID
+	TaskName    string
+	TaskOrder   int32
+	ChallengeID uuid.UUID
+	// The place of the task at the database clock `At`: how it opens and closes, and the phase of its part (judged alone,
+	// for no team).
+	OpenMode eventExerciseModel.OpenMode
+	OpenAt   *time.Time
+	OpenedAt *time.Time
+	CloseAt  *time.Time
+	Stage    eventModel.StagePhase
+	// StageChosen: the part takes the chosen teams only.
+	StageChosen bool
+	At          time.Time
+}
+
+func optionalTime(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	at := value.Time
+	return &at
+}
+
+// BigTaskQuestions lists the published questions of every big task of the event, in the order of the tasks.
+func (r *Repository) BigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]BigTaskQuestion, error) {
+	rows, err := r.q.ListEventBigTaskQuestions(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BigTaskQuestion, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID,
+			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: knownTime(row.CloseAt),
+			Stage: eventModel.StagePhase(row.StagePhase), StageChosen: row.StageChosen, At: row.At})
+	}
+	return out, nil
 }
 
 func (r *Repository) GetByID(ctx context.Context, eventExerciseID, id uuid.UUID) (eventChallengeModel.EventChallenge, error) {
@@ -148,46 +191,22 @@ func (r *Repository) Access(ctx context.Context, id uuid.UUID, at time.Time) (Ac
 	return Access{Published: row.Published, Phase: eventModel.StagePhase(row.Phase)}, nil
 }
 
+// ApplyPointsTable gives the tasks of the event whose value was not set by hand the value of their difficulty:
+// every one of them, or only the named ones.
+func (r *Repository) ApplyPointsTable(ctx context.Context, eventID uuid.UUID, ids ...uuid.UUID) (int64, error) {
+	return r.q.ApplyEventPointsTable(ctx, postgres.ApplyEventPointsTableParams{EventID: eventID, Ids: ids})
+}
+
 func (r *Repository) Published(ctx context.Context, id uuid.UUID) (bool, error) {
 	return r.q.IsEventChallengePublished(ctx, id)
 }
 
 func (r *Repository) Update(ctx context.Context, value eventChallengeModel.EventChallenge) (eventChallengeModel.EventChallenge, error) {
-	row, err := r.q.UpdateEventChallenge(ctx, postgres.UpdateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts)})
+	row, err := r.q.UpdateEventChallenge(ctx, postgres.UpdateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts), PointsManual: value.PointsManual})
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
 	return ToDomain(row), nil
-}
-
-func (r *Repository) VacateOrders(ctx context.Context, eventExerciseID uuid.UUID) error {
-	return r.q.VacateEventChallengeOrders(ctx, eventExerciseID)
-}
-
-func (r *Repository) SetOrder(ctx context.Context, eventExerciseID, id uuid.UUID, order int32) (int64, error) {
-	return r.q.SetEventChallengeOrder(ctx, postgres.SetEventChallengeOrderParams{ID: id, EventExerciseID: eventExerciseID, OrderIndex: order})
-}
-
-func (r *Repository) SetGroup(ctx context.Context, eventExerciseID, id uuid.UUID, groupID *uuid.UUID) (int64, error) {
-	var group uuid.NullUUID
-	if groupID != nil {
-		group = uuid.NullUUID{UUID: *groupID, Valid: true}
-	}
-	return r.q.SetEventChallengeGroup(ctx, postgres.SetEventChallengeGroupParams{GroupID: group, ID: id, EventExerciseID: eventExerciseID})
-}
-
-// GroupChallengeIDs lists the challenges of the event's active sets in one
-// group (nil = no group).
-func (r *Repository) GroupChallengeIDs(ctx context.Context, eventID uuid.UUID, groupID *uuid.UUID) ([]uuid.UUID, error) {
-	var group uuid.NullUUID
-	if groupID != nil {
-		group = uuid.NullUUID{UUID: *groupID, Valid: true}
-	}
-	return r.q.ListEventGroupChallengeIDs(ctx, postgres.ListEventGroupChallengeIDsParams{EventID: eventID, GroupID: group})
-}
-
-func (r *Repository) SetBoardOrder(ctx context.Context, eventID, id uuid.UUID, order int32) (int64, error) {
-	return r.q.SetEventChallengeBoardOrder(ctx, postgres.SetEventChallengeBoardOrderParams{BoardOrder: pgtype.Int4{Int32: order, Valid: true}, ID: id, EventID: eventID})
 }
 
 func (r *Repository) Prerequisites(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error) {
@@ -207,22 +226,12 @@ func (r *Repository) ReplacePrerequisites(ctx context.Context, challengeID uuid.
 }
 
 func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
-	var groupID *uuid.UUID
-	if row.GroupID.Valid {
-		id := row.GroupID.UUID
-		groupID = &id
-	}
 	var override *eventModel.ScoringProfile
 	if row.ScoringMode.Valid {
-		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPoints: row.DynamicMinPoints.Int32, MaxPoints: row.DynamicMaxPoints.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
-	}
-	var boardOrder *int32
-	if row.BoardOrder.Valid {
-		value := row.BoardOrder.Int32
-		boardOrder = &value
+		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPercent: row.DynamicMinPercent.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
 	}
 	hints, costs := UnmarshalHints(row.Hints, row.HintCosts)
-	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
+	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, Order: row.OrderIndex, Points: row.Points, PointsManual: row.PointsManual, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
 }
 
 func marshalHints(value eventChallengeModel.EventChallenge) ([]byte, []byte, error) {
@@ -272,7 +281,8 @@ func (r *Repository) UpdateContent(ctx context.Context, value eventChallengeMode
 	if err != nil {
 		return 0, err
 	}
-	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints})
+	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints, TaskType: int16(value.TaskType), Points: value.Points, PointsManual: value.PointsManual,
+		MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts)})
 	if err != nil || affected == 0 {
 		return affected, err
 	}

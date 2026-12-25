@@ -38,11 +38,12 @@ func TestUnlockHint_BalanceModeChargesOverrideAndRecalculates(t *testing.T) {
 		Return(postgres.EventParticipant{EventID: f.eventID, UserID: f.userID, Status: 2, TeamID: uuid.NullUUID{UUID: f.teamID, Valid: true}, CreatedAt: f.now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintChargeMode: 1}, nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: 1,
 			TeamHints: []byte(`[{"id":"` + f.hintID.String() + `","text":"Variant text"}]`), BoardHints: []byte(`[{"id":"` + f.hintID.String() + `","cost":20,"text":"Canonical"}]`),
 			HintCosts: []byte(`{"` + f.hintID.String() + `":35}`), HintsEnabled: true, Published: true}, nil)
-	q.EXPECT().ListTeamChallengePrerequisites(gomock.Any(), f.teamID).Return(nil, nil)
 	q.EXPECT().CreateHintUnlock(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateHintUnlockParams) (postgres.CreateHintUnlockRow, error) {
 		if arg.Cost != 35 || arg.HintID != f.hintID || arg.TeamChallengeID != f.teamChallengeID || !arg.UnlockedBy.Valid || arg.UnlockedBy.UUID != f.userID {
 			t.Fatalf("unexpected unlock: %+v", arg)
@@ -71,29 +72,10 @@ func TestUnlockHint_RefusesDisabledHints(t *testing.T) {
 		Return(postgres.EventParticipant{EventID: f.eventID, UserID: f.userID, Status: 2, TeamID: uuid.NullUUID{UUID: f.teamID, Valid: true}, CreatedAt: f.now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID}, nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: 1, Published: true}, nil)
-
-	_, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID)
-	if !errors.Is(err, eventChallengeModel.ErrEventChallengeHintsDisabled.Err()) || unit.saved {
-		t.Fatalf("want ErrEventChallengeHintsDisabled, got %v", err)
-	}
-}
-
-// The event can only hide hints: a task that enables them stays closed while
-// "Disable hints for all tasks" is on.
-func TestUnlockHint_RefusesWhenEventDisablesHints(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	unit := &testUoW{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
-	f := newHintFixture()
-	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).
-		Return(postgres.EventParticipant{EventID: f.eventID, UserID: f.userID, Status: 2, TeamID: uuid.NullUUID{UUID: f.teamID, Valid: true}, CreatedAt: f.now}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
-	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintsDisabled: true}, nil)
-	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: 1, Published: true, HintsEnabled: true}, nil)
 
 	_, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID)
 	if !errors.Is(err, eventChallengeModel.ErrEventChallengeHintsDisabled.Err()) || unit.saved {
@@ -105,6 +87,9 @@ func TestUnlockHint_RefusesWhenEventDisablesHints(t *testing.T) {
 func TestUnlockHint_RefusedWhileRequiredFormsAreBlocking(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
+	q.EXPECT().LockEventChallengeShared(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()
+	q.EXPECT().TryLockEventAnswersShared(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	stubParticipationModelReads(q)
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
@@ -115,7 +100,14 @@ func TestUnlockHint_RefusedWhileRequiredFormsAreBlocking(t *testing.T) {
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), f.eventID).Return(postgres.EventFormVersion{
 		EventID: f.eventID, Version: 2, Enabled: true, Required: true, RequireExisting: true, BlockSubmissions: true, Document: []byte(`{"blocks":[]}`),
 	}, nil)
-	// no event, hint or unlock is read: the gate is first
+	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
+	q.EXPECT().GetEventTeamStanding(gomock.Any(), gomock.Any()).Return(postgres.GetEventTeamStandingRow{}, nil)
+	q.EXPECT().GetEventTeamStandingForShare(gomock.Any(), gomock.Any()).Return(postgres.GetEventTeamStandingForShareRow{}, nil)
+	q.EXPECT().ListIncompleteRequiredEventFormGates(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
+	// no hint or unlock is read: the gate comes before them
 
 	if _, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID); !errors.Is(err, participantModel.ErrEventFormRequired.Err()) {
 		t.Fatalf("want ErrEventFormRequired, got %v", err)

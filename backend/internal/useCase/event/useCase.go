@@ -9,6 +9,11 @@ import (
 	"io"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+
+	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/autoRecreateRepo"
 
 	"github.com/gofrs/uuid"
@@ -20,12 +25,13 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventActivityRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnswerFileRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventJournalRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabAllocationRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabObservationRepo"
@@ -34,12 +40,15 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventNotificationRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventPageGateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventSignInRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStandRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/fairPlayCaseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/flagFilterRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/inAppTemplateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labAccessSyncRepo"
@@ -52,15 +61,19 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/revealDeclineRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -68,6 +81,7 @@ import (
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
@@ -80,7 +94,20 @@ import (
 // (each now including its list/count shapes), so the use case holds no postgres.*
 // types. The gomock Querier and the real Queries both satisfy it structurally.
 type IRepository interface {
+	// The grants of a person, for the checker that reads them inside a change (rightsRepo).
+	rightsRepo.Queries
 	eventCopyQueries
+	// The anonymous task statistics kept before an event is deleted (StatsKeeper).
+	assistantStatsRepo.Queries
+	// The head of an event (head.go).
+	ListEventHeads(context.Context, []uuid.UUID) ([]postgres.ListEventHeadsRow, error)
+	ListEventHeadRows(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	SetEventHeadRow(context.Context, postgres.SetEventHeadRowParams) error
+	DeleteEventHeadRow(context.Context, postgres.DeleteEventHeadRowParams) error
+	DeleteUserEventGrants(context.Context, postgres.DeleteUserEventGrantsParams) error
+	// The recipients of a notice sent by hand are counted by the rules of its delivery.
+	ListEventRightHolderUserIDs(context.Context, postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
+	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
 	participantPreviewRepo.Queries
 	platformSettingsRepo.Queries
 	eventLabAllocationRepo.Queries
@@ -103,10 +130,11 @@ type IRepository interface {
 	inAppTemplateRepo.Queries
 	eventNotificationRepo.Queries
 	eventContentRepo.Queries
-	eventChallengeGroupRepo.Queries
+	eventPageGateRepo.Queries
 	challengeAttemptRepo.Queries
 	requestIdempotencyRepo.Queries
 	eventResultRepo.Queries
+	eventCorrectionRepo.Queries
 	scoreboardRepo.Queries
 	labBindingRepo.Queries
 	eventLabRepo.Queries
@@ -115,11 +143,27 @@ type IRepository interface {
 	eventStandRepo.Queries
 	eventStageRepo.Queries
 	teamChallengeRepo.Queries
+	MarkTheoryRead(ctx context.Context, arg postgres.MarkTheoryReadParams) error
+	ListTheoryReads(ctx context.Context, arg postgres.ListTheoryReadsParams) ([]uuid.UUID, error)
 	flagFilterRepo.Queries
 	exerciseRepo.Queries
 	signalOutboxRepo.CreateQueries
 	mailRepo.Queries
 	eventActivityRepo.Queries
+	eventJournalRepo.Queries
+	fairPlayCaseRepo.Queries
+	eventSignInRepo.Queries
+	sessionRepo.Queries
+	// ListFairPlayTasks names the tasks of an event for the page of the jury.
+	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlayTasksRow, error)
+	InsertLabClientDrop(ctx context.Context, arg postgres.InsertLabClientDropParams) error
+	ListLabClientDrops(ctx context.Context, afterID int64) ([]postgres.EventLabClientDrop, error)
+	DeleteLabClientDrop(ctx context.Context, id int64) error
+	DeleteUserVPNConfig(ctx context.Context, arg postgres.DeleteUserVPNConfigParams) (int64, error)
+	// HasRecentStaffNotice says whether the person was told of this role at this event within the window.
+	HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error)
+	// FairPlayTeamsStandTogether says whether a case or a report a juror may read names the two teams together.
+	FairPlayTeamsStandTogether(ctx context.Context, arg postgres.FairPlayTeamsStandTogetherParams) (bool, error)
 }
 
 // SignalPublisher is deliberately limited to emitting a prepared typed signal;
@@ -142,10 +186,10 @@ func NewOutboxSignalPublisherFactory(now func() time.Time) SignalPublisherFactor
 	}
 }
 
-// RequireManageEvent authorizes the authenticated user for the explicit event
-// ID supplied by a management route. Origin and host never participate.
-func (u *EventUseCase) RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error {
-	return eventManagerUseCase.NewAccessUseCase(u.managers).RequireManage(ctx, eventID, userID)
+// RequireEventRight refuses a person who does not hold the right at the event a management route names. Origin and
+// host never participate.
+func (u *EventUseCase) RequireEventRight(ctx context.Context, eventID, userID uuid.UUID, right rights.Right) error {
+	return eventManagerUseCase.Require(ctx, eventID, userID, right)
 }
 
 // RequireEventWritable refuses a write to an archived event: an archived event is read-only for its managers (reads,
@@ -164,14 +208,21 @@ func (u *EventUseCase) RequireEventWritable(ctx context.Context, eventID uuid.UU
 	return nil
 }
 
+// EventKeys lists the event keys of the panel that the caller's rights stand for.
+func (u *EventUseCase) EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error) {
+	return eventManagerUseCase.EventKeys(ctx, eventID, claims.UserID)
+}
+
+// RequireReadEvent refuses a person who may not open the management of the event.
 func (u *EventUseCase) RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error {
-	return eventManagerUseCase.NewAccessUseCase(u.managers).RequireRead(ctx, eventID, userID)
+	return eventManagerUseCase.RequireRead(ctx, eventID, userID)
 }
 
 type EventUseCase struct {
 	previewLabs                                PreviewTestLabs
 	lifecycleControls                          bool
 	repo                                       IRepository
+	headAppointer                              HeadAppointer
 	allocationAccounting                       bool
 	labLifecycleWake                           func(context.Context) error
 	labLifecycleBatch                          int32
@@ -179,12 +230,16 @@ type EventUseCase struct {
 	labLifecycleWorkers                        int
 	// labBusy holds the labs a pass is handling now, so a lab is never moved by two workers at once (a slow pass overlapping the next).
 	labBusy *labBusySet
+	// labPolls paces the safety-net status polls of pending labs the monitoring stream does not report.
+	labPolls *labPollTimes
 	// labCleanupWake runs the queued laboratory group teardown now instead of at the next periodic tick; nil: no wake.
 	labCleanupWake func(context.Context) error
 	// cancelNotices cancels the queued notices of a deleted event; nil: nothing is cancelled.
 	cancelNotices func(ctx context.Context, eventID uuid.UUID) (int64, error)
 	// resourceGate checks a new task of a running event against the event's resource reservation; nil: unchecked.
 	resourceGate ResourceGate
+	// runHub is the one poller per event of the stream of the run (see run_hub.go).
+	runHub *runHubHolder
 	// reservationWait replaces the reservation check in tests; nil: the real one.
 	reservationWait   func(ctx context.Context, eventID uuid.UUID) bool
 	observations      *eventLabObservationRepo.Repository
@@ -211,6 +266,7 @@ type EventUseCase struct {
 	answerFiles              *eventAnswerFileRepo.Repository
 	eventChallenges          *eventChallengeRepo.Repository
 	content                  *eventContentRepo.Repository
+	pageGates                *eventPageGateRepo.Repository
 	liveScreens              *liveScreenRepo.Repository
 	liveScreenTokens         *liveScreenTokenSet
 	teamChallenges           *teamChallengeRepo.Repository
@@ -228,7 +284,6 @@ type EventUseCase struct {
 	infrastructureCapability InfrastructureCapability
 	topologies               TopologyResolver
 	vpn                      VPNStore
-	challengeGroups          *eventChallengeGroupRepo.Repository
 	notificationDefaults     *eventNotificationRepo.Repository
 	emailTemplates           *emailTemplateRepo.Repository
 	emailImages              *emailUseCase.TemplateImages
@@ -243,10 +298,17 @@ type EventUseCase struct {
 	labSessions        LabSessionIssuer
 	invitationNotifier InvitationNotifier
 	// standInbox closes failed-laboratory requests on re-creation; nil until wired.
-	standInbox       StandInbox
-	inAppTemplates   *inAppTemplateRepo.Repository
-	exercises        *exerciseRepo.Repository
-	uow              postgres.IUnitOfWorker[IRepository]
+	standInbox StandInbox
+	// revealTimeoutInbox raises the organizers' alarm of a task set opened at the reveal timeout; nil sends none.
+	revealTimeoutInbox RevealTimeoutInbox
+	correctionInbox    CorrectionInbox
+	inAppTemplates     *inAppTemplateRepo.Repository
+	exercises          *exerciseRepo.Repository
+	uow                postgres.IUnitOfWorker[IRepository]
+	statsKeeper        StatsKeeper
+	// entryKeys and eventSessions serve the sign-in by the entry code of an event (SetEntryCodes).
+	entryKeys        authModel.EntryCodeKeys
+	eventSessions    EventSessions
 	signalPublishers SignalPublisherFactory
 	flagRandomBytes  int
 	mail             *mailRepo.Repository
@@ -254,7 +316,9 @@ type EventUseCase struct {
 	resultsCache *resultsCache
 	// activity is the event activity log (analytics); taskOpens dedupes the
 	// task open beacon in process.
-	activity  ActivityLog
+	activity ActivityLog
+	// journal is the log of the organiser's actions (journal.go): written in the transaction of the change.
+	journal   *eventJournalRepo.Repository
 	taskOpens *taskOpenThrottle
 	// tagListener is told when an event is created, deleted or retagged.
 	tagListener TagListener
@@ -360,6 +424,9 @@ type BrandMedia interface {
 	GetReferences(context.Context, string, uuid.UUID) ([]uuid.UUID, error)
 	AddReference(context.Context, string, uuid.UUID, uuid.UUID) error
 	ReplaceReferences(context.Context, string, uuid.UUID, []uuid.UUID) error
+	// DiscardFile removes at once a file its owner stored and nothing references (an answer upload refused when
+	// its row is written).
+	DiscardFile(ctx context.Context, id, owner uuid.UUID) error
 }
 
 type Infrastructure interface {
@@ -412,7 +479,7 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 	if retryMax < retryMin {
 		retryMax = 5 * time.Minute
 	}
-	return &EventUseCase{previewLabs: deps.PreviewLabs, repo: deps.Repo, labLifecycleBatch: batch, labLifecycleRetryMin: retryMin, labLifecycleRetryMax: retryMax, labLifecycleWorkers: labLifecycleWorkers(deps.LabLifecycleWorkers), labBusy: &labBusySet{},
+	return &EventUseCase{previewLabs: deps.PreviewLabs, repo: deps.Repo, labLifecycleBatch: batch, labLifecycleRetryMin: retryMin, labLifecycleRetryMax: retryMax, labLifecycleWorkers: labLifecycleWorkers(deps.LabLifecycleWorkers), labBusy: &labBusySet{}, labPolls: &labPollTimes{},
 		standDeployBudget:        standDeployBudget,
 		prewarmLead:              deps.StandPrewarmLead,
 		prewarmWait:              deps.StandPrewarmWait,
@@ -433,6 +500,7 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		answerFiles:              eventAnswerFileRepo.New(deps.Repo),
 		eventChallenges:          eventChallengeRepo.New(deps.Repo),
 		content:                  eventContentRepo.New(deps.Repo),
+		pageGates:                eventPageGateRepo.New(deps.Repo),
 		liveScreens:              liveScreenRepo.New(deps.Repo),
 		liveScreenTokens:         &liveScreenTokenSet{},
 		teamChallenges:           teamChallengeRepo.New(deps.Repo),
@@ -456,7 +524,6 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		infrastructureCapability: deps.InfrastructureCapability,
 		topologies:               deps.Topologies,
 		vpn:                      deps.VPN,
-		challengeGroups:          eventChallengeGroupRepo.New(deps.Repo),
 		notificationDefaults:     eventNotificationRepo.New(deps.Repo),
 		emailTemplates:           emailTemplateRepo.New(deps.Repo),
 		emailImages:              emailUseCase.NewTemplateImages(deps.Media, emailTemplateRepo.New(deps.Repo)),
@@ -470,10 +537,12 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		exercises:                exerciseRepo.New(deps.Repo),
 		flagRandomBytes:          flagRandomBytes,
 		resultsCache:             newResultsCache(),
-		uow:                      deps.UoW,
+		runHub:                   &runHubHolder{},
+		uow:                      withJournalUnit(deps.UoW),
 		signalPublishers:         deps.SignalPublishers,
 		mail:                     mailRepo.New(deps.Repo),
 		activity:                 eventActivityRepo.New(deps.Repo),
+		journal:                  eventJournalRepo.New(deps.Repo),
 		taskOpens:                newTaskOpenThrottle(eventActivityModel.TaskOpenWindow),
 		resources:                deps.Resources,
 		elevations:               deps.Elevations,
@@ -486,9 +555,39 @@ type StandInbox interface {
 	StandRecreated(ctx context.Context, eventID, teamID, by uuid.UUID) error
 }
 
+// StatsKeeper keeps the anonymous statistics of an event's tasks in the transaction that deletes it (satisfied by
+// assistant.StatsKeeper).
+type StatsKeeper interface {
+	KeepEvent(ctx context.Context, tx assistantStatsRepo.Queries, eventID uuid.UUID) error
+}
+
+// SetStatsKeeper wires the keeper of the task statistics.
+func (u *EventUseCase) SetStatsKeeper(keeper StatsKeeper) { u.statsKeeper = keeper }
+
 // SetStandInbox wires the stand inbox after the dispatcher exists.
 func (u *EventUseCase) SetStandInbox(inbox StandInbox) {
 	u.standInbox = inbox
+}
+
+// RevealTimeoutInbox tells the organizers which teams did not get the tasks of a set opened at the reveal timeout
+// (satisfied by inbox.RequestRouter).
+type RevealTimeoutInbox interface {
+	RevealTimedOut(ctx context.Context, alarm inboxUseCase.RevealTimeout) error
+}
+
+// CorrectionInbox tells the teams that a question of theirs was corrected (satisfied by inbox.RequestRouter).
+type CorrectionInbox interface {
+	QuestionCorrected(ctx context.Context, c inboxUseCase.QuestionCorrection) error
+}
+
+// SetCorrectionInbox wires the message about a corrected question after the dispatcher exists; nil sends none.
+func (u *EventUseCase) SetCorrectionInbox(inbox CorrectionInbox) {
+	u.correctionInbox = inbox
+}
+
+// SetRevealTimeoutInbox wires the reveal timeout alarm after the dispatcher exists; nil sends none.
+func (u *EventUseCase) SetRevealTimeoutInbox(inbox RevealTimeoutInbox) {
+	u.revealTimeoutInbox = inbox
 }
 
 // SetLabCleanupWake wires the immediate start of the laboratory cleanup job after a cleanup request is queued.
@@ -543,21 +642,43 @@ func (u *EventUseCase) mutateEvent(ctx context.Context, id uuid.UUID, mutate fun
 		}
 		return eventModel.Event{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
+	// The client says which version of the event it read (If-Match): another one is a 409.
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return eventModel.Event{}, err
+	}
 	expectedUpdatedAt := e.UpdatedAt
 	previousAvailableFrom, previousArchiveAt := e.AvailableFrom, e.ArchiveAt
+	before := e
 	if err = mutate(&e); err != nil {
 		return eventModel.Event{}, err
 	}
+	record := func(txCtx context.Context) error {
+		b, a := eventFacts(before, e)
+		if len(a) == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, Action: eventJournalModel.ActionEventUpdated,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id, Before: b, After: a})
+	}
 	var affected int64
 	if e.Lifecycle.Configured && (!e.AvailableFrom.Equal(previousAvailableFrom) || !e.ArchiveAt.Equal(previousArchiveAt)) {
-		affected, err = u.saveEventAvailabilityWithStages(ctx, e, expectedUpdatedAt)
+		affected, err = u.saveEventAvailabilityWithStages(ctx, e, expectedUpdatedAt, record)
 		if err != nil {
 			return eventModel.Event{}, err
 		}
 	} else {
-		affected, err = u.events.Update(ctx, e, expectedUpdatedAt)
+		err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+			var updateErr error
+			if affected, updateErr = tx.events.Update(txCtx, e, expectedUpdatedAt); updateErr != nil {
+				return classifyEventWriteError(updateErr, "update")
+			}
+			if affected == 0 {
+				return nil
+			}
+			return record(txCtx)
+		})
 		if err != nil {
-			return eventModel.Event{}, classifyEventWriteError(err, "update")
+			return eventModel.Event{}, err
 		}
 	}
 	if affected == 0 {
@@ -571,7 +692,7 @@ func (u *EventUseCase) mutateEvent(ctx context.Context, id uuid.UUID, mutate fun
 
 // Availability changes span the event and its stage windows. Validate and write under the
 // event-row lock shared by stage mutations; no stage date or source is rewritten here.
-func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e eventModel.Event, expected time.Time) (int64, error) {
+func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e eventModel.Event, expected time.Time, record func(context.Context) error) (int64, error) {
 	if u.uow == nil {
 		return 0, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -611,6 +732,9 @@ func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e ev
 	if affected == 0 {
 		return 0, nil
 	}
+	if err = record(txCtx); err != nil {
+		return 0, err
+	}
 	if err = unit.Save(); err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event availability").Err()
 	}
@@ -639,28 +763,58 @@ func classifyEventWriteError(err error, action string) error {
 // if UpdateEventConfig is the very first call for an event whose config
 // insert hasn't landed (or raced) yet.
 func (u *EventUseCase) mutateEventConfig(ctx context.Context, eventID uuid.UUID, mutate func(*eventConfigModel.EventConfig) error) (eventConfigModel.EventConfig, error) {
-	c, err := u.configs.Get(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventConfigModel.EventConfig{}, eventConfigModel.ErrEventConfigNotFound.Err()
+	return u.mutateEventConfigAs(ctx, eventID, "", mutate)
+}
+
+// mutateEventConfigAs is mutateEventConfig that also writes an entry of the event journal named by action (empty: none),
+// in the same transaction, with the settings that changed as its before and after. When the client sent the version it
+// read (If-Match, eventModel.ExpectedVersion), a config written by someone else since is a 409.
+func (u *EventUseCase) mutateEventConfigAs(ctx context.Context, eventID uuid.UUID, action string, mutate func(*eventConfigModel.EventConfig) error) (eventConfigModel.EventConfig, error) {
+	var out eventConfigModel.EventConfig
+	err := u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		c, err := tx.configs.Get(ctx, eventID)
+		if err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) {
+				return eventConfigModel.ErrEventConfigNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 		}
-		return eventConfigModel.EventConfig{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
-	}
-	expected := c.UpdatedAt
-	if err = mutate(&c); err != nil {
-		return eventConfigModel.EventConfig{}, err
-	}
-	affected, err := u.configs.Update(ctx, c, expected)
-	if err != nil {
-		return eventConfigModel.EventConfig{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event config").Err()
-	}
-	if affected == 0 {
-		if _, err = u.configs.Get(ctx, eventID); err != nil {
-			return eventConfigModel.EventConfig{}, eventConfigModel.ErrEventConfigNotFound.Err()
+		if err = eventModel.CheckExpectedVersion(ctx, c.UpdatedAt); err != nil {
+			return err
 		}
-		return eventConfigModel.EventConfig{}, eventModel.ErrEventModified.Err()
-	}
-	return c, nil
+		expected, before := c.UpdatedAt, c
+		if err = mutate(&c); err != nil {
+			return err
+		}
+		affected, err := tx.configs.Update(ctx, c, expected)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to update event config").Err()
+		}
+		if affected == 0 {
+			if _, err = tx.configs.Get(ctx, eventID); err != nil {
+				return eventConfigModel.ErrEventConfigNotFound.Err()
+			}
+			return eventModel.ErrEventModified.Err()
+		}
+		if action != "" {
+			b, a := configFacts(before, c)
+			if len(a) > 0 {
+				if err = tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: action,
+					ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID, Before: b, After: a}); err != nil {
+					return err
+				}
+			}
+		}
+		// These two move points already earned: readers of the results load them again.
+		if before.HintChargeMode != c.HintChargeMode {
+			if err = tx.announceScoreboardReload(ctx, eventID, time.Now()); err != nil {
+				return err
+			}
+		}
+		out = c
+		return nil
+	})
+	return out, err
 }
 
 // LabLifecyclePreparationCapability is a Task1 prerequisite for the producer
@@ -670,7 +824,28 @@ type LabLifecyclePreparationCapability interface {
 	RequireLabLifecyclePreparation(context.Context, string, eventLabModel.Policy, exerciseModel.Topology) error
 }
 
+// ConsoleLinesCapability refuses a topology with console ports or cables while no laboratory offers them.
+type ConsoleLinesCapability interface {
+	RequireConsoleLines(exerciseModel.Topology) error
+}
+
+// StartOrderCapability refuses a topology with a start order while no laboratory holds one.
+type StartOrderCapability interface {
+	RequireStartOrder(exerciseModel.Topology) error
+}
+
 func (u *EventUseCase) validateLabPreparation(ctx context.Context, group string, policy eventLabModel.Policy, topology exerciseModel.Topology) error {
+	// Console lines first, whatever the snapshot mode: the event fails when it is prepared, not at each stand.
+	if capability, ok := u.infra.(ConsoleLinesCapability); ok {
+		if err := capability.RequireConsoleLines(topology); err != nil {
+			return err
+		}
+	}
+	if capability, ok := u.infra.(StartOrderCapability); ok {
+		if err := capability.RequireStartOrder(topology); err != nil {
+			return err
+		}
+	}
 	if err := policy.ValidatePreparation(topology, true); err != nil {
 		return err
 	}

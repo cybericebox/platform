@@ -218,6 +218,7 @@ func mustJSON(t *testing.T, value any) string {
 func TestImportExerciseArchive_LinkedVariantInheritsBase(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := linkedArchive(t, "draft", `[`+fullBase+`,
 		{"linked_to":1,"note":"generated","tasks":[{"check":{"answer":{"values":["ICE{own}"]}},"attachments":[{"file":"files/own.txt"}]},{}]}]`,
 		map[string]string{"files/base.txt": "base", "files/own.txt": "own"})
@@ -225,7 +226,7 @@ func TestImportExerciseArchive_LinkedVariantInheritsBase(t *testing.T) {
 	var written []exerciseModel.Variant
 	expectImport(q, func(variants []exerciseModel.Variant) { written = variants })
 	expectFilesAdoptedAsIs(q)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 
 	_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.NoError(t, err)
@@ -264,24 +265,26 @@ func TestImportExerciseArchive_LinkedVariantInheritsBase(t *testing.T) {
 
 func TestImportExerciseArchive_LinkedSameFlagIsAPublishRule(t *testing.T) {
 	variants := `[{"tasks":[{"name":"Test","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{same}"]}},
-		"description":{"root":{"type":"text","text":"Description"}}}]},
+		"description":{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Description"}]}]}}}]},
 		{"linked_to":1,"tasks":[{"check":{"answer":{"values":["ICE{same}"]}}}]}]`
 	// The distinct-flags rule is a publish rule: an archive marked published imports as a draft and passes.
 	t.Run("published", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		expectImport(q, func(written []exerciseModel.Variant) {
 			require.Equal(t, uuid.NullUUID{UUID: written[0].ID, Valid: true}, written[1].LinkedTo)
 		})
-		uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+		uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 		_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: linkedArchive(t, "published", variants, nil)})
 		require.NoError(t, err)
 	})
 	t.Run("draft", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		expectImport(q, func(written []exerciseModel.Variant) {
 			require.Equal(t, uuid.NullUUID{UUID: written[0].ID, Valid: true}, written[1].LinkedTo)
 		})
-		uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+		uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 		_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: linkedArchive(t, "draft", variants, nil)})
 		require.NoError(t, err)
 	})
@@ -300,8 +303,9 @@ func linkedExportVersions() []exerciseModel.ExerciseVersion {
 func exportLinked(t *testing.T) []byte {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Export", linkedExportVersions())
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	return data
@@ -366,12 +370,13 @@ func TestToParsed_LinkedTaskIDAgainstInvalidBaseID(t *testing.T) {
 // The ids and placeholder keys the import gives the base reach its linked variant (the second sync).
 func TestImportExerciseArchive_LinkedGetsBaseGeneratedIDs(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variants := `[{"linked_to":2,"tasks":[{"check":{"answer":{"values":["ICE{own}"]}}}]},
 		{"tasks":[{"name":"Test","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{base}"]}},"placeholders":[{"kind":"vpn.subnet"}],
 		  "hints":[{"text":"hint"}]}]}]`
 	var written []exerciseModel.Variant
 	expectImport(q, func(variants []exerciseModel.Variant) { written = variants })
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: linkedArchive(t, "draft", variants, nil)})
 	require.NoError(t, err)
 	linked, base := written[0], written[1]
@@ -390,8 +395,9 @@ func TestExportThenImport_VariantWeights(t *testing.T) {
 	versions[0].Variants[0].Weight = 3
 	versions[0].Variants[1].Weight = 2
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Export", versions)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 
@@ -481,8 +487,9 @@ func TestExportThenImport_LinkedDeviceImages(t *testing.T) {
 	versions[0].Variants[1].ImageOverrides = []exerciseModel.ImageOverride{{DeviceID: device.ID, Image: "own/image:2"}}
 	require.NoError(t, versions[0].SyncLinkedVariants())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Export", versions)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 
@@ -517,8 +524,9 @@ func TestExportExerciseArchive_LinkedDeviceImageOfAmbiguousNameWrittenWhole(t *t
 	versions[0].Variants[1].ImageOverrides = []exerciseModel.ImageOverride{{DeviceID: devices[0].ID, Image: "own/image:2"}}
 	require.NoError(t, versions[0].SyncLinkedVariants())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Export", versions)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	var doc struct {

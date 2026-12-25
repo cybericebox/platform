@@ -29,7 +29,7 @@ func (u *MailUseCase) Deliver(ctx context.Context, eventID *uuid.UUID, msg email
 
 	// Before any route or limit is touched: such a message is never sent and never counts as a send.
 	if reservedAddress(msg.To) {
-		return &dispatchModel.SkippedError{Message: dispatchModel.SkippedMessageReserved}
+		return &dispatchModel.SkippedError{Message: dispatchModel.SkippedMessageReserved, Code: dispatchModel.ReasonSkippedReservedDomain}
 	}
 
 	route, err := u.platformRoute(ctx)
@@ -58,7 +58,7 @@ func (u *MailUseCase) Deliver(ctx context.Context, eventID *uuid.UUID, msg email
 				// not take the message over.
 				return eventErr
 			}
-			note.FallbackError = eventErr.Error()
+			note.FallbackError, note.FallbackReasonCode = eventErr.Error(), dispatchModel.ReasonCode(eventErr)
 			note.ExtraAttempts++
 		}
 	}
@@ -78,7 +78,7 @@ func (u *MailUseCase) sendPlatform(ctx context.Context, route platformRoute, msg
 	if len(route.transports) == 0 {
 		switch {
 		case route.exhausted:
-			return &dispatchModel.DeferredError{Message: dispatchModel.DeferredQuotaMessage, RetryAfter: quotaRetryAfter}
+			return &dispatchModel.DeferredError{Message: dispatchModel.DeferredQuotaMessage, Code: dispatchModel.ReasonDeferredQuota, RetryAfter: quotaRetryAfter}
 		case route.err != nil:
 			return route.err
 		}
@@ -105,7 +105,7 @@ func (u *MailUseCase) sendPlatform(ctx context.Context, route platformRoute, msg
 			return err
 		}
 		failure = err
-		note.FallbackError = err.Error()
+		note.FallbackError, note.FallbackReasonCode = err.Error(), dispatchModel.ReasonCode(err)
 		note.ExtraAttempts++
 	}
 	if deferred != nil {
@@ -127,7 +127,7 @@ func (u *MailUseCase) eventRoute(ctx context.Context, eventID uuid.UUID, platfor
 	}
 	identity, err := mailModel.EventIdentity(platform.identity, platform.domain, e.Name, e.Tag, own)
 	if err != nil {
-		return transport{}, false, mailModel.Identity{}, "", fmt.Errorf("event sender: %w", err)
+		return transport{}, false, mailModel.Identity{}, "", dispatchModel.WithReason(dispatchModel.ReasonEventSenderInvalid, fmt.Errorf("event sender: %w", err))
 	}
 	cfg, ok, err := u.mail.EventSMTP(ctx, eventID)
 	if err != nil {

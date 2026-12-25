@@ -15,11 +15,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz"
 	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
 	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	tablePrefsModel "github.com/cybericebox/backend/internal/model/tablePrefs"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
@@ -27,6 +30,8 @@ import (
 
 type fakeUC struct {
 	completeErr       error
+	confirmErr        error
+	confirmAsked      int
 	completeCalls     int
 	acceptedDocuments []string
 	cookie, redirect  string
@@ -52,11 +57,19 @@ type fakeUC struct {
 	loginHint         string
 	setupStartToken   string
 	passkeyErr        error
-	exportErr         error
-	tablePrefs        *tablePrefsModel.Prefs
-	tableKey          string
-	passkeys          []passkeyModel.Passkey
-	sessionEmailErr   error
+
+	recoveryCodes   []string
+	exportErr       error
+	tablePrefs      *tablePrefsModel.Prefs
+	tableKey        string
+	draftKey        draftKeyModel.Key
+	draftCookie     string
+	forgotDraft     string
+	keptDraft       string
+	draftCalls      int
+	forgetDraftErr  error
+	passkeys        []passkeyModel.Passkey
+	sessionEmailErr error
 }
 
 func (f *fakeUC) SignIn(
@@ -254,6 +267,11 @@ func (f *fakeUC) ResetTablePrefs(_ context.Context, _ uuid.UUID, key string) err
 	return f.passkeyErr
 }
 
+func (f *fakeUC) RequireConfirmation(_ context.Context, _ uuid.UUID) error {
+	f.confirmAsked++
+	return f.confirmErr
+}
+
 func (f *fakeUC) ExportMyData(_ context.Context, _ uuid.UUID) (*userModel.DataExport, error) {
 	if f.exportErr != nil {
 		return nil, f.exportErr
@@ -289,9 +307,9 @@ func (f *fakeUC) FinishPasskeyRegistration(
 	userID uuid.UUID,
 	_, name string,
 	_ []byte,
-) (passkeyModel.Passkey, error) {
+) (passkeyModel.Passkey, []string, *secondFactorModel.Pending, error) {
 	created := passkeyModel.Passkey{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: name}
-	return created, f.passkeyErr
+	return created, f.recoveryCodes, nil, f.passkeyErr
 }
 func (f *fakeUC) ListPasskeys(_ context.Context, _ uuid.UUID) ([]passkeyModel.Passkey, error) {
 	return f.passkeys, nil
@@ -330,6 +348,15 @@ func (fakeProt) RequirePermission(required rbac.Permission) gin.HandlerFunc {
 			return
 		}
 		c.Next()
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate (if any) runs unchanged.
+func (fakeProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
 	}
 }
 

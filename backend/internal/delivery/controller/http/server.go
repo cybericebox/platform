@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/quic-go/quic-go"
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/config"
@@ -31,6 +32,9 @@ type (
 	Server struct {
 		listeners []*listener
 		h3        *h3Listener
+		// stopping is closed when Stop begins: held reads are answered at once.
+		stopping chan struct{}
+		stopOnce sync.Once
 	}
 
 	listener struct {
@@ -188,8 +192,11 @@ func healthHandler() http.Handler {
 
 // NewServer builds the listeners for cfg. healthBind is HEALTH_BIND.
 func NewServer(cfg *config.HTTPServerConfig, healthBind string, handler http.Handler, hosts config.HostsConfig) *Server {
+	stopping := make(chan struct{})
+	base := middleware.WithStopping(context.Background(), stopping)
 	newHTTP := func(addr string, h http.Handler, tlsCfg *tls.Config) *http.Server {
 		return &http.Server{
+			BaseContext:    func(net.Listener) context.Context { return base },
 			Addr:           addr,
 			Handler:        h,
 			ReadTimeout:    cfg.ReadTimeout,
@@ -199,7 +206,7 @@ func NewServer(cfg *config.HTTPServerConfig, healthBind string, handler http.Han
 			TLSConfig:      tlsCfg,
 		}
 	}
-	s := &Server{}
+	s := &Server{stopping: stopping}
 	plain := handler
 	// With the entry proxy on, only the backend's own host is served here, over TCP and QUIC alike: the TLS
 	// config refuses any other server name, whatever reached it.
@@ -212,6 +219,9 @@ func NewServer(cfg *config.HTTPServerConfig, healthBind string, handler http.Han
 	}
 	if cfg.HTTP3.Enabled && cfg.TLSEnabled() {
 		s.h3 = newH3Listener(cfg, tlsFor(), handler)
+		s.h3.srv.ConnContext = func(ctx context.Context, _ *quic.Conn) context.Context {
+			return middleware.WithStopping(ctx, stopping)
+		}
 		handler = altSvc(handler, cfg.HTTP3.AdvertisedPort)
 	}
 	if cfg.Port != "" {
@@ -300,6 +310,7 @@ func onlyServerName(cfg *tls.Config, host string) {
 }
 
 func (s *Server) Stop(ctx context.Context) {
+	s.stopOnce.Do(func() { close(s.stopping) })
 	var wg sync.WaitGroup
 	if s.h3 != nil {
 		wg.Add(1)

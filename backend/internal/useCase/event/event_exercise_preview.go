@@ -61,7 +61,7 @@ func (u *EventUseCase) PreviewEventExerciseUpdate(ctx context.Context, eventID, 
 		}
 		target = entry.PublishedVersionID.UUID
 	}
-	version, _, err := u.attachableVersion(ctx, eventID, target, true)
+	version, _, err := u.attachableVersion(ctx, eventID, target, viewerOf(ctx), true)
 	if err != nil {
 		return EventExerciseUpdatePreview{}, err
 	}

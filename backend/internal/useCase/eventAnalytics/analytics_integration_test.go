@@ -2,10 +2,11 @@ package eventAnalytics_test
 
 import (
 	"context"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 	"strconv"
 	"testing"
 	"time"
+
+	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 
 	"github.com/gofrs/uuid"
 
@@ -20,7 +21,6 @@ import (
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	"github.com/cybericebox/backend/internal/useCase/eventAnalytics"
@@ -104,9 +104,6 @@ VALUES ($1, $2, $3, 'group', 'agent', $4, $5, $5, 1, false, $6)`, uuid.Must(uuid
 		t.Fatalf("vpn sessions = %d rx = %d err=%v", sessions, rx, err)
 	}
 
-	if err = uc.RequireEventAnalytics(ctx, event.ID, rbac.Claims{UserID: user.ID, Role: rbac.RoleUser}, eventAnalytics.LevelSections); err == nil {
-		t.Fatal("a participant without an event role has no analytics access")
-	}
 	v, err := uc.GetEventAnalyticsOverview(ctx, event.ID, nil, nil)
 	if err != nil {
 		t.Fatal(err)

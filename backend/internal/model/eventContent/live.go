@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,6 +34,52 @@ type LiveLayout struct {
 	// layout is the «running» scene; a state without its own scene shows it.
 	// The screen settings (theme, aspect, screen, refresh) are shared.
 	Scenes map[string]LiveScene `json:"scenes,omitempty"`
+	// Brand is the look of the screen: a picture, three colours and a logo.
+	// Without it the screen looks as the theme gives it.
+	Brand *LiveBrand `json:"brand,omitempty"`
+}
+
+// LiveBrand is the organizer's look of one screen. Every colour but the three
+// below is derived from them; there is no free CSS. All parts are optional:
+// what is not set comes from the theme.
+type LiveBrand struct {
+	// Background, Text and Accent are #RRGGBB.
+	Background string `json:"background,omitempty"`
+	Text       string `json:"text,omitempty"`
+	Accent     string `json:"accent,omitempty"`
+	// Image is the background picture: an uploaded file or an HTTPS image,
+	// like a logo. Shade darkens it with the background colour, in per cent.
+	Image string `json:"image,omitempty"`
+	Shade int    `json:"shade,omitempty"`
+	// Logo replaces the event logo on this screen (same kinds of image).
+	Logo string `json:"logo,omitempty"`
+}
+
+// liveBrandShadeMax is the darkest a picture may be made: past it the picture
+// is not seen, and the organizer should drop it.
+const liveBrandShadeMax = 90
+
+func (b *LiveBrand) validate() error {
+	if b == nil {
+		return nil
+	}
+	for _, value := range []string{b.Background, b.Text, b.Accent} {
+		if value != "" && !validLiveHex(value) {
+			return errors.New("live brand colours must be #RRGGBB")
+		}
+	}
+	for _, value := range []string{b.Image, b.Logo} {
+		if value != "" && !validLiveImageURL(value) {
+			return errors.New("live brand images must be uploaded files or HTTPS images")
+		}
+	}
+	if b.Shade < 0 || b.Shade > liveBrandShadeMax {
+		return errors.New("live brand shade must be between 0 and 90 per cent")
+	}
+	if b.Shade > 0 && b.Image == "" {
+		return errors.New("live brand shade needs a picture")
+	}
+	return nil
 }
 
 // LiveScene is the canvas of one event state: its own grid, widgets and
@@ -140,6 +187,23 @@ func DefaultLiveLayout() LiveLayout {
 	}
 }
 
+// BuiltinResultsLayout is the screen of the built-in results page: the table and, when the results settings show it, the
+// chart of the first places. It follows the settings; nothing of it is stored.
+func BuiltinResultsLayout(chart bool, chartTeams int) LiveLayout {
+	widgets := []LiveWidget{{ID: "table", Type: "table", X: 1, Y: 1, W: 12, H: 8, Props: map[string]json.RawMessage{}}}
+	if chart {
+		widgets = []LiveWidget{
+			{ID: "chart", Type: "chart", X: 1, Y: 1, W: 12, H: 5, Props: map[string]json.RawMessage{"lines": json.RawMessage(strconv.Itoa(clampInt(chartTeams, 1, liveChartLinesMax)))}},
+			{ID: "table", Type: "table", X: 1, Y: 6, W: 12, H: 7, Props: map[string]json.RawMessage{}},
+		}
+	}
+	return LiveLayout{
+		Version: 1, Theme: "light", Aspect: "4:3", RefreshSeconds: LiveRefreshDefault,
+		Screen: LiveScreen{Width: 1440, Height: 1080, Anchor: "full", TextScale: 1},
+		Grid:   LiveGrid{Cols: 12, Rows: 12}, Widgets: widgets,
+	}
+}
+
 type liveSize struct{ w, h int }
 
 // liveGridMinSize matches the editor: smaller grids cannot host a usable
@@ -170,7 +234,7 @@ var livePropTypes = map[string]map[string]string{
 	"chart": {"lines": "lines", "labels": "chart-labels"},
 	"table": {"rowsPerPage": "rows", "pageSeconds": "seconds", "pinTop": "pin-top", "columns": "table-columns", "limit": "limit", "offset": "table-offset",
 		"highlightTop": "highlight-top", "placeColors": "place-colors", "showBars": "boolean", "marker": "place-marker", "placeImages": "place-images",
-		"showLegend": "boolean", "barsAt": "bars-at", "showFlags": "boolean", "showInitials": "boolean"},
+		"showLegend": "boolean", "barsAt": "bars-at", "showFlags": "boolean", "showInitials": "boolean", "showTasks": "boolean", "rating": "boolean"},
 	"ad_table":     {"columns": "text-list"},
 	"logos":        {"mode": "logo-mode", "title": "text", "logos": "logo-list", "items": "logo-items", "color": "logo-color", "speed": "speed", "paused": "boolean", "rows": "logo-rows"},
 	"solves":       {"rows": "rows", "mode": "solves-mode"},
@@ -223,6 +287,9 @@ func (l LiveLayout) validate(minGrid int) error {
 	}
 	if l.Screen.SafeArea != 0 && l.Screen.SafeArea != 2.5 && l.Screen.SafeArea != 5 {
 		return errors.New("live safe area is invalid")
+	}
+	if err := l.Brand.validate(); err != nil {
+		return err
 	}
 	if err := validateLiveCanvas(l.Aspect, l.Grid, l.Widgets, l.Formats, minGrid); err != nil {
 		return err
@@ -475,7 +542,8 @@ func (w LiveWidget) validateTimer() error {
 }
 
 // validLogoItems: each logo has a src and an optional dark-theme file, both
-// uploaded files or HTTPS images; nothing else.
+// uploaded files or HTTPS images, and an optional "opaque" mark (the picture
+// has a background of its own, so it is never recoloured); nothing else.
 func validLogoItems(items []map[string]json.RawMessage) bool {
 	image := func(raw json.RawMessage) bool {
 		var value string
@@ -487,7 +555,18 @@ func validLogoItems(items []map[string]json.RawMessage) bool {
 			return false
 		}
 		for key, raw := range item {
-			if key != "src" && (key != "dark" || !image(raw)) {
+			switch key {
+			case "src":
+			case "dark":
+				if !image(raw) {
+					return false
+				}
+			case "opaque":
+				var mark bool
+				if json.Unmarshal(raw, &mark) != nil {
+					return false
+				}
+			default:
 				return false
 			}
 		}

@@ -41,6 +41,10 @@ type TemporalEmailChangeCodeData struct {
 // TemporalSetupLinkCodeData is the JSON payload stored with a setup-link code.
 type TemporalSetupLinkCodeData struct {
 	UserID uuid.UUID
+	// AddressProven: the flow that issued the link proves the address of the account (it went to the mailbox, the provider
+	// verified it, the operator issued it). Only a proven link may finish a set-up that gives the designated super admin role.
+	// Absent (an older row, the event invitations): not proven.
+	AddressProven bool
 }
 
 // TemporalNotificationPayloadCodeData is the stored form of a queued notification's payload. UserID is
@@ -69,6 +73,11 @@ const (
 	PasskeyRegistrationCodeType
 	// PasskeyLoginCodeType keeps the server half of a passkey sign-in ceremony (the challenge).
 	PasskeyLoginCodeType
+	// PasskeyStepUpCodeType keeps the server half of a passkey step-up (challenge, person, session).
+	PasskeyStepUpCodeType
+	// SignInSecondStepCodeType marks a sign-in whose first step (password, Google) passed and whose second factor is
+	// still to come: it is no session, opens nothing but the second step and counts the answers given to it.
+	SignInSecondStepCodeType
 )
 
 // Error-code convention: see internal/model/auth/errors.go. Enforced by

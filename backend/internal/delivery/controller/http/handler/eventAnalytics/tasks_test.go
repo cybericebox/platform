@@ -22,8 +22,6 @@ import (
 // call panics on the nil embedded interface.
 type taskUseCase struct {
 	IUseCase
-	levels    []eventAnalyticsUseCase.Level
-	deny      map[eventAnalyticsUseCase.Level]error
 	tasks     eventAnalyticsUseCase.TasksView
 	matrix    eventAnalyticsUseCase.MatrixView
 	inactive  eventAnalyticsUseCase.InactiveView
@@ -33,13 +31,13 @@ type taskUseCase struct {
 	wrongHit  bool
 }
 
-func (f *taskUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
-	f.levels = append(f.levels, level)
-	return f.deny[level]
-}
 func (f *taskUseCase) GetEventAnalyticsTasks(context.Context, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TasksView, error) {
 	return f.tasks, nil
 }
+func (f *taskUseCase) GetEventAnalyticsTaskChoices(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TaskChoicesView, error) {
+	return eventAnalyticsUseCase.TaskChoicesView{}, nil
+}
+
 func (f *taskUseCase) GetEventAnalyticsTaskWrongAnswers(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.WrongAnswersView, error) {
 	f.wrongHit = true
 	return eventAnalyticsUseCase.WrongAnswersView{Answers: []eventAnalyticsUseCase.WrongAnswerView{{Answer: "ICE{x}", Attempts: 4, Teams: 2}}}, nil
@@ -80,9 +78,6 @@ func TestTasksReport(t *testing.T) {
 		Calibration: eventAnalyticsUseCase.CalibrationView{Verdict: eventAnalyticsModel.CalibrationTooHard},
 	}}}}
 	w := serveTasks(t, uc, analyticsURL("tasks"))
-	if w.Code != http.StatusOK || len(uc.levels) != 1 || uc.levels[0] != eventAnalyticsUseCase.LevelSections {
-		t.Fatalf("status = %d levels = %v", w.Code, uc.levels)
-	}
 	var body struct {
 		Data tasksResponse `json:"data"`
 	}
@@ -104,26 +99,6 @@ func TestTasksExportIsCSVWithBOMAndNeutralizesFormulas(t *testing.T) {
 	body := w.Body.String()
 	if !strings.HasPrefix(body, "\xEF\xBB\xBF") || !strings.Contains(body, "'=1+1") || strings.Count(body, "\n") != 2 {
 		t.Fatalf("csv: %q", body)
-	}
-}
-
-// Wrong answer texts are behind the sensitive level; the use case is not
-// reached without it.
-func TestWrongAnswersNeedTheSensitiveLevel(t *testing.T) {
-	uc := &taskUseCase{deny: map[eventAnalyticsUseCase.Level]error{eventAnalyticsUseCase.LevelSensitive: eventAnalyticsModel.ErrEventAnalyticsSensitiveForbidden.Err()}}
-	target := analyticsURL("tasks/" + uuid.Must(uuid.NewV7()).String() + "/wrong-answers")
-	w := serveTasks(t, uc, target)
-	if w.Code != http.StatusForbidden || uc.wrongHit {
-		t.Fatalf("status = %d, use case reached = %v", w.Code, uc.wrongHit)
-	}
-	if len(uc.levels) != 1 || uc.levels[0] != eventAnalyticsUseCase.LevelSensitive {
-		t.Fatalf("levels: %v", uc.levels)
-	}
-
-	uc = &taskUseCase{}
-	w = serveTasks(t, uc, target)
-	if w.Code != http.StatusOK || !uc.wrongHit || !strings.Contains(w.Body.String(), "ICE{x}") {
-		t.Fatalf("status = %d body = %s", w.Code, w.Body.String())
 	}
 }
 
@@ -197,6 +172,10 @@ func (f *fakeUseCase) GetEventAnalyticsTasks(context.Context, uuid.UUID, *time.T
 func (f *fakeUseCase) GetEventAnalyticsTaskDetail(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TaskDetailView, error) {
 	return eventAnalyticsUseCase.TaskDetailView{}, nil
 }
+func (f *fakeUseCase) GetEventAnalyticsTaskChoices(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TaskChoicesView, error) {
+	return eventAnalyticsUseCase.TaskChoicesView{}, nil
+}
+
 func (f *fakeUseCase) GetEventAnalyticsTaskWrongAnswers(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.WrongAnswersView, error) {
 	return eventAnalyticsUseCase.WrongAnswersView{}, nil
 }

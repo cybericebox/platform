@@ -35,14 +35,16 @@ type answerFileFixture struct {
 
 func newAnswerFileFixture(t *testing.T) answerFileFixture {
 	t.Helper()
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
+	allowJournal(q)
 	media := &brandMediaFake{file: mediaModel.File{ID: uuid.Must(uuid.NewV7()), SizeBytes: 9}}
-	f := answerFileFixture{q: q, media: media, uc: event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: media}),
+	f := answerFileFixture{q: q, media: media, uc: event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: media, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}}),
 		eventID: uuid.Must(uuid.NewV7()), userID: uuid.Must(uuid.NewV7()), formVer: uuid.Must(uuid.NewV7())}
-	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, nil).AnyTimes()                             // an unfinished event
-	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes() // has not applied yet
+	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(answerFileEvent(f.eventID, false, false, true), nil).AnyTimes() // published, open to join
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()   // has not applied yet
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), f.eventID).
 		Return(postgres.EventFormVersion{ID: f.formVer, EventID: f.eventID, Version: 1, Enabled: true, Document: []byte(fileFormDocument)}, nil)
+	q.EXPECT().LockEventAnswerFileUploads(gomock.Any(), gomock.Any()).Return(nil).AnyTimes() // a participant upload's write
 	return f
 }
 
@@ -124,7 +126,8 @@ func TestSubmitParticipantFormRejectsSomeoneElsesUpload(t *testing.T) {
 
 // A finished event takes no more registration answers from anyone logged in.
 func TestSubmitParticipantFormIsRefusedAfterTheEventFinished(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()

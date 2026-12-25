@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -16,11 +17,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
+	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -31,7 +33,7 @@ var (
 	jobID   = uuid.FromStringOrNil("44444444-4444-4444-8444-444444444444")
 	fileID  = uuid.FromStringOrNil("55555555-5555-4555-8555-555555555555")
 	archive = []byte("PK-the-finished-task")
-	actor   = exerciseUseCase.Actor{UserID: userOne, Role: rbac.Role("")}
+	actor   = exerciseUseCase.Actor{UserID: userOne}
 )
 
 // timeline records the order of everything the save flow does, at the brain and at the importer.
@@ -64,11 +66,62 @@ type fakeImporter struct {
 	input   exerciseUseCase.ImportExerciseInput
 	authErr error
 	queued  exerciseUseCase.QueueImportInput
-	job     exerciseUseCase.ImportJobView // what the job is now
-	jobErr  error
-	delay   time.Duration
+	// queueErr refuses the queued import, inspectErr the archive.
+	queueErr, inspectErr error
+	job                  exerciseUseCase.ImportJobView // what the job is now
+	jobErr               error
+	delay                time.Duration
 	// during runs while the import is in progress (the row must already be claimed).
 	during func()
+	// hasImages and tasks describe the archive as InspectArchive finds it; inspected are the bytes it read.
+	hasImages bool
+	inspected []byte
+	// limit is the archive limit without images (zero: 1 MiB).
+	limit int64
+	// The edit of an existing task (uuid.Nil in editTarget: the archive is a new task).
+	editTarget   uuid.UUID
+	editBase     exerciseUseCase.EditBase // what the edit started from
+	carriesValue bool
+	editErr      error
+	previewItems []exerciseUseCase.ArchiveImportPreviewItem
+	previewErr   error
+	previewIn    exerciseUseCase.PreviewArchiveInput
+	commitStart  exerciseUseCase.ArchiveImportStart
+	commitErr    error
+	commitIn     exerciseUseCase.CommitArchiveInput
+}
+
+func (f *fakeImporter) InspectArchive(r io.ReaderAt, size int64, _ exerciseModel.ArchiveLimits) (exerciseUseCase.InspectedArchive, error) {
+	body, err := io.ReadAll(io.NewSectionReader(r, 0, size))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.inspected = body
+	return exerciseUseCase.InspectedArchive{HasImages: f.hasImages, CarriesSecretValue: f.carriesValue}, errors.Join(err, f.inspectErr)
+}
+
+func (f *fakeImporter) EditedArchiveTarget(context.Context, exerciseUseCase.Actor, exerciseUseCase.InspectedArchive) (exerciseUseCase.EditTarget, error) {
+	return exerciseUseCase.EditTarget{ExerciseID: f.editTarget, Base: f.editBase}, f.editErr
+}
+
+func (f *fakeImporter) StaleDraftError(context.Context, uuid.UUID) error {
+	f.line.add("stale")
+	return exerciseModel.ErrDraftModified.Err()
+}
+
+func (f *fakeImporter) PreviewArchiveImport(_ context.Context, _ exerciseUseCase.Actor, in exerciseUseCase.PreviewArchiveInput) (exerciseUseCase.ArchiveImportPreview, error) {
+	f.line.add("preview")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.previewIn = in
+	return exerciseUseCase.ArchiveImportPreview{Items: f.previewItems}, f.previewErr
+}
+
+func (f *fakeImporter) CommitArchiveImport(_ context.Context, _ exerciseUseCase.Actor, in exerciseUseCase.CommitArchiveInput) (exerciseUseCase.ArchiveImportStart, error) {
+	f.line.add("commit")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.commitIn = in
+	return f.commitStart, f.commitErr
 }
 
 func (f *fakeImporter) AuthorizeImport(context.Context, exerciseUseCase.Actor, *uuid.UUID) error {
@@ -77,6 +130,9 @@ func (f *fakeImporter) AuthorizeImport(context.Context, exerciseUseCase.Actor, *
 }
 
 func (f *fakeImporter) ArchiveLimits(context.Context) exerciseModel.ArchiveLimits {
+	if f.limit > 0 {
+		return exerciseModel.ArchiveLimits{ArchiveBytes: f.limit}
+	}
 	return exerciseModel.ArchiveLimits{ArchiveBytes: 1 << 20}
 }
 
@@ -98,7 +154,7 @@ func (f *fakeImporter) QueueArchiveImport(_ context.Context, in exerciseUseCase.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.queued = in
-	return jobID, nil
+	return jobID, f.queueErr
 }
 
 func (f *fakeImporter) ArchiveImportJob(context.Context, uuid.UUID, uuid.UUID) (exerciseUseCase.ImportJobView, error) {
@@ -111,14 +167,61 @@ func (f *fakeImporter) ArchiveImportJob(context.Context, uuid.UUID, uuid.UUID) (
 func (f *fakeImporter) setJob(v exerciseUseCase.ImportJobView) { f.mu.Lock(); f.job = v; f.mu.Unlock() }
 
 type fakeFiles struct {
+	mu   sync.Mutex
 	line *timeline
 	body []byte
+	// owner is who the stored file belongs to (zero: the author of the test).
+	owner uuid.UUID
+	// discarded are the stored files removed again.
+	discarded []uuid.UUID
+	// maxBytes is the cap the last upload asked for; full overrides it, to fill the storage's cap with a small body.
+	maxBytes, full int64
 }
 
-func (f *fakeFiles) UploadFile(_ context.Context, _, _ string, r io.Reader, _ uuid.UUID) (mediaModel.File, error) {
+// DiscardFile records that the stored file was removed again.
+func (f *fakeFiles) DiscardFile(_ context.Context, id, _ uuid.UUID) error {
+	f.line.add("discard")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.discarded = append(f.discarded, id)
+	return nil
+}
+
+// UploadLargeFile stores as the media use case does: a body that breaks off or is over the cap stores nothing.
+func (f *fakeFiles) UploadLargeFile(_ context.Context, _, _ string, r io.Reader, _ uuid.UUID, maxBytes int64) (mediaModel.File, error) {
 	f.line.add("upload")
-	f.body, _ = io.ReadAll(r)
-	return mediaModel.File{ID: fileID}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.maxBytes = maxBytes
+	if f.full > 0 {
+		maxBytes = f.full
+	}
+	body, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		return mediaModel.File{}, err
+	}
+	if int64(len(body)) > maxBytes {
+		return mediaModel.File{}, mediaModel.ErrFileTooLarge.Err()
+	}
+	f.body = body
+	sum := sha256.Sum256(body)
+	return mediaModel.File{ID: fileID, SizeBytes: int64(len(body)), ContentHash: hex.EncodeToString(sum[:])}, nil
+}
+
+func (f *fakeFiles) OpenFileAt(context.Context, uuid.UUID) (io.ReaderAt, mediaModel.File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return bytes.NewReader(f.body), mediaModel.File{ID: fileID}, nil
+}
+
+// GetFile is the record of the stored file: its owner and the SHA-256 of its bytes.
+func (f *fakeFiles) GetFile(context.Context, uuid.UUID) (mediaModel.File, error) {
+	sum := sha256.Sum256(f.body)
+	owner := f.owner
+	if owner == uuid.Nil {
+		owner = actor.UserID
+	}
+	return mediaModel.File{ID: fileID, ContentHash: hex.EncodeToString(sum[:]), CreatedBy: uuid.NullUUID{UUID: owner, Valid: true}}, nil
 }
 
 // memSaves is the save store in memory, with the same claim rules as the table.
@@ -128,6 +231,8 @@ type memSaves struct {
 	hash map[string]string
 	// completeFails makes the next n Complete calls fail.
 	completeFails int
+	// lose makes every claim go to another request.
+	lose bool
 }
 
 func key(session string, author uuid.UUID) string { return session + "/" + author.String() }
@@ -143,6 +248,9 @@ func (m *memSaves) Claim(_ context.Context, session string, author uuid.UUID, ha
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	k := key(session, author)
+	if m.lose {
+		return false, nil
+	}
 	if r, ok := m.rows[k]; ok && !(r.State == assistantModel.SaveFailed || (r.State == assistantModel.SavePending && r.JobID == uuid.Nil && r.ClaimedAt.Before(staleBefore))) {
 		return false, nil
 	}
@@ -253,18 +361,20 @@ type saveRig struct {
 	brainSaveStatus   int
 	brainFailedStatus int
 	failedBodies      []string
+	// accepted counts the save_failed calls the brain took.
+	accepted int
 }
 
 func newSaveRig(t *testing.T, images bool) *saveRig {
 	t.Helper()
 	line := &timeline{}
 	imp := &fakeImporter{line: line, start: exerciseUseCase.ArchiveImportStart{Exercises: []exerciseUseCase.ExerciseView{{ID: taskID}}}}
+	imp.hasImages = images
 	files := &fakeFiles{line: line}
 	s := &saveRig{line: line, importer: imp, files: files, saves: &memSaves{rows: map[string]assistantModel.Save{}, hash: map[string]string{}}, audit: &auditLog{}}
 	s.rig = enrolledRig(t, func(d *assistant.Dependencies) {
 		d.Saves, d.Audit = s.saves, s.audit.record
 		d.Importer, d.Files = imp, files
-		d.NamesImages = func([]byte, exerciseModel.ArchiveLimits) bool { return images }
 	})
 	s.archive = func(w http.ResponseWriter) {
 		w.Header().Set("Content-Type", "application/zip")
@@ -285,6 +395,19 @@ func newSaveRig(t *testing.T, images bool) *saveRig {
 			s.failedBodies = append(s.failedBodies, string(b))
 			status := s.brainFailedStatus
 			s.mu.Unlock()
+			// As strict as cyber-brain's handler: the code is a non-empty string, other fields are ignored.
+			var told struct {
+				Code string `json:"code"`
+			}
+			if json.Unmarshal(b, &told) != nil || strings.TrimSpace(told.Code) == "" {
+				brainfake.Fail(w, http.StatusBadRequest, "bad_request", "bad request")
+				return
+			}
+			if status == 0 {
+				s.mu.Lock()
+				s.accepted++
+				s.mu.Unlock()
+			}
 			if status != 0 {
 				brainfake.Fail(w, status, "x", "x")
 				return
@@ -338,7 +461,7 @@ func TestSaveFetchesImportsThenTellsTheBrainTheExerciseID(t *testing.T) {
 	if err != nil || !done {
 		t.Fatalf("done=%v err=%v", done, err)
 	}
-	if got := s.line.list(); len(got) != 3 || got[0] != "brain:archive" || got[1] != "import" || got[2] != "brain:save" {
+	if got := s.line.list(); len(got) != 6 || got[0] != "brain:archive" || got[1] != "upload" || got[2] != "authorize" || got[3] != "import" || got[4] != "brain:save" || got[5] != "discard" {
 		t.Fatalf("order: %v", got)
 	}
 	if id := bodyID(t, s.savedBodies()[0]); id != taskID.String() {
@@ -364,7 +487,7 @@ func TestSaveDoesNotTellTheBrainWhenTheImportFails(t *testing.T) {
 	if !errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()) {
 		t.Fatalf("the import's own error must come back, got %v", err)
 	}
-	if got := s.line.list(); len(got) != 3 || got[1] != "import" || got[2] != "brain:save_failed" || len(s.savedBodies()) != 0 {
+	if got := s.line.list(); len(got) != 6 || got[3] != "import" || got[4] != "brain:save_failed" || got[5] != "discard" || len(s.savedBodies()) != 0 {
 		t.Fatalf("the brain is told of the failure, not of a task: %v", got)
 	}
 	if r, _ := s.saves.row("s1"); r.State != assistantModel.SaveFailed || r.ExerciseID != uuid.Nil {
@@ -438,7 +561,7 @@ func TestRepeatedSaveSkipsFetchAndImportAndTellsTheBrainTheStoredID(t *testing.T
 			t.Fatalf("done=%v err=%v", done, err)
 		}
 	}
-	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "import" || got[2] != "brain:save" || got[3] != "brain:save" {
+	if got := s.line.list(); len(got) != 7 || got[0] != "brain:archive" || got[1] != "upload" || got[2] != "authorize" || got[3] != "import" || got[4] != "brain:save" || got[5] != "discard" || got[6] != "brain:save" {
 		t.Fatalf("order: %v", got)
 	}
 	saved := s.savedBodies()
@@ -604,7 +727,7 @@ func TestSaveWithImagesQueuesTheImportAndReturnsAtOnce(t *testing.T) {
 	if err != nil || d {
 		t.Fatalf("queued: done=%v err=%v", d, err)
 	}
-	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "authorize" || got[2] != "upload" || got[3] != "queue" {
+	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "upload" || got[2] != "authorize" || got[3] != "queue" {
 		t.Fatalf("order: %v", got)
 	}
 	if !bytes.Equal(s.files.body, archive) || s.importer.queued.CreatedBy != userOne || s.importer.queued.OwnerEventID != nil || s.importer.queued.SourceID != fileID {
@@ -713,8 +836,9 @@ func TestSaveWithImagesNeedsImportRights(t *testing.T) {
 	if _, err := s.save(t); !errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()) {
 		t.Fatalf("got %v", err)
 	}
-	if s.line.count("upload") != 0 || s.line.count("queue") != 0 {
-		t.Fatal("an unauthorized caller reached the upload or the queue")
+	// The archive is stored to be read before the rights are known; a refusal removes it and nothing imports it.
+	if s.line.count("queue") != 0 || s.line.count("discard") != 1 {
+		t.Fatalf("an unauthorized caller reached the queue or left a file: %v", s.line.list())
 	}
 	if _, ok := s.saves.row("s1"); ok {
 		t.Fatal("a refused import leaves no claim behind")
@@ -751,7 +875,7 @@ func TestASavedTaskIsAuditedOnceLikeAnImport(t *testing.T) {
 	}
 	e := entries[0]
 	if e.ActorID != userOne || e.Target != "exercise:"+taskID.String()+" source:assistant" || e.Method != http.MethodPost || e.ResponseStatus != http.StatusOK ||
-		e.Route != "/api/assistant/sessions/:id/save" || e.Permission != string(rbac.PermSelf) {
+		e.Route != "/api/assistant/sessions/:id/save" || e.Permission != string(rights.BrainUse) {
 		t.Fatalf("entry: %+v", e)
 	}
 }
@@ -809,13 +933,55 @@ func failedBodies(s *saveRig) []string {
 	return append([]string(nil), s.failedBodies...)
 }
 
-func codeIn(t *testing.T, body string) int {
+type saveFailed struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Context map[string]any `json:"context"`
+}
+
+func failureIn(t *testing.T, body string) saveFailed {
 	t.Helper()
-	var sent map[string]int
-	if err := json.Unmarshal([]byte(body), &sent); err != nil || len(sent) != 1 {
+	var sent saveFailed
+	if err := json.Unmarshal([]byte(body), &sent); err != nil || sent.Message == "" {
 		t.Fatalf("save_failed body: %q %v", body, err)
 	}
-	return sent["code"]
+	return sent
+}
+
+func codeIn(t *testing.T, body string) int {
+	t.Helper()
+	code, err := strconv.Atoi(failureIn(t, body).Code)
+	if err != nil {
+		t.Fatalf("save_failed body: %q %v", body, err)
+	}
+	return code
+}
+
+func TestSaveFailedIsTakenByTheBrainWithItsMessageAndPlace(t *testing.T) {
+	s := newSaveRig(t, false)
+	s.importer.err = exerciseModel.ErrExerciseForbidden.WithPublicContext("field", "tasks[0].name").WithContext("internal", "secret").Err()
+	_, _ = s.save(t)
+	bodies := failedBodies(s)
+	if len(bodies) != 1 || s.accepted != 1 {
+		t.Fatalf("the brain did not take it: %v", bodies)
+	}
+	told := failureIn(t, bodies[0])
+	if told.Message != exerciseModel.ErrExerciseForbidden.Err().StatusCode().Message() || len(told.Context) != 1 || told.Context["field"] != "tasks[0].name" {
+		t.Fatalf("told: %+v", told)
+	}
+}
+
+func TestAnInternalFailureTellsTheBrainNoDetail(t *testing.T) {
+	s := newSaveRig(t, false)
+	s.importer.err = model.ErrPlatform.WithError(errors.New("database host unreachable")).WithMessage("Failed to write the row").Err()
+	_, _ = s.save(t)
+	bodies := failedBodies(s)
+	if len(bodies) != 1 || s.accepted != 1 {
+		t.Fatalf("save_failed: %v", bodies)
+	}
+	if told := failureIn(t, bodies[0]); told.Message != "The module could not be saved" || told.Context != nil {
+		t.Fatalf("told: %+v", told)
+	}
 }
 
 func TestAFailedSynchronousImportTellsTheBrainWithTheStableCode(t *testing.T) {
@@ -903,13 +1069,16 @@ func TestAFailedBackgroundImportTellsTheBrainWithTheJobsCode(t *testing.T) {
 	if len(failedBodies(s)) != 0 {
 		t.Fatal("not failed yet")
 	}
-	s.importer.setJob(exerciseUseCase.ImportJobView{State: exerciseModel.ImportJobFailed, Error: &exerciseModel.ImportJobError{Code: 70995}})
+	s.importer.setJob(exerciseUseCase.ImportJobView{State: exerciseModel.ImportJobFailed, Error: &exerciseModel.ImportJobError{Code: 70995, Message: "no room", Context: map[string]any{"file": "a.img"}}})
 	if err := s.uc.SettleSaves(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	bodies := failedBodies(s)
-	if len(bodies) != 1 || codeIn(t, bodies[0]) != 70995 {
+	if len(bodies) != 1 || codeIn(t, bodies[0]) != 70995 || s.accepted != 1 {
 		t.Fatalf("save_failed: %v", bodies)
+	}
+	if told := failureIn(t, bodies[0]); told.Message != "no room" || told.Context["file"] != "a.img" {
+		t.Fatalf("told: %+v", told)
 	}
 	if r, _ := s.saves.row("s1"); r.State != assistantModel.SaveFailed || !r.Notified || r.FailureCode != 70995 {
 		t.Fatalf("row: %+v", r)

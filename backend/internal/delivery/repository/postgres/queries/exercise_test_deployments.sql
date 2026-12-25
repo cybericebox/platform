@@ -1,6 +1,6 @@
 -- name: CreateExerciseTestDeploy :one
-INSERT INTO exercise_test_deployments (id, group_name, lab_name, version_id, variant_id, created_by, created_at, expires_at, flags, event_id, run_seconds)
-VALUES (sqlc.arg(id), sqlc.arg(group_name), sqlc.arg(lab_name), sqlc.arg(version_id), sqlc.arg(variant_id), sqlc.arg(created_by), sqlc.arg(created_at), sqlc.arg(expires_at), sqlc.arg(flags), sqlc.narg(event_id), sqlc.narg(run_seconds)) RETURNING *;
+INSERT INTO exercise_test_deployments (id, group_name, lab_name, version_id, variant_id, created_by, created_at, expires_at, flags, event_id, run_seconds, dossier)
+VALUES (sqlc.arg(id), sqlc.arg(group_name), sqlc.arg(lab_name), sqlc.arg(version_id), sqlc.arg(variant_id), sqlc.arg(created_by), sqlc.arg(created_at), sqlc.arg(expires_at), sqlc.arg(flags), sqlc.narg(event_id), sqlc.narg(run_seconds), sqlc.narg(dossier)) RETURNING *;
 -- name: GetOwnedExerciseTestDeploy :one
 SELECT * FROM exercise_test_deployments WHERE id = sqlc.arg(id) AND created_by = sqlc.arg(created_by);
 -- name: DeleteOwnedExerciseTestDeploy :execrows
@@ -33,3 +33,15 @@ SELECT count(*) FROM exercise_test_deployments WHERE created_by = sqlc.arg(creat
 UPDATE exercise_test_deployments
 SET solved = CASE WHEN solved @> jsonb_build_array(sqlc.arg(task_id)::text) THEN solved ELSE solved || jsonb_build_array(sqlc.arg(task_id)::text) END
 WHERE id = sqlc.arg(id) AND created_by = sqlc.arg(created_by) RETURNING *;
+-- name: DeleteLablessExerciseTestDeploys :exec
+-- Test runs without a laboratory go with the module (or with its draft); runs with one are never dropped here.
+DELETE FROM exercise_test_deployments d
+USING exercise_versions v
+WHERE v.id = d.version_id AND v.exercise_id = sqlc.arg(exercise_id) AND d.group_name = ''
+  AND (NOT sqlc.arg(drafts_only)::bool OR v.status = 'draft');
+-- name: CountExerciseTestLabs :one
+-- Test runs that hold a laboratory on a version of the module (or on its draft).
+SELECT count(*) FROM exercise_test_deployments d
+JOIN exercise_versions v ON v.id = d.version_id
+WHERE v.exercise_id = sqlc.arg(exercise_id) AND d.group_name <> ''
+  AND (NOT sqlc.arg(drafts_only)::bool OR v.status = 'draft');

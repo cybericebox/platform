@@ -38,7 +38,7 @@ WITH access_state AS (
            CASE WHEN event.lifecycle_configured
                AND event.available_from <= now()
                AND (event.archive_at IS NULL OR now() < event.archive_at)
-               AND event.start_at <= now()
+               AND event_started(event.start_at, event.start_mode, event.started_at, now())
                AND (event.finish_at IS NULL OR now() < event.finish_at)
                AND (event.manual_finished_at IS NULL OR now() < event.manual_finished_at)
                AND (event.withdraw_at IS NULL OR now() < event.withdraw_at)
@@ -134,12 +134,14 @@ FROM event_participants participant
 WHERE participant.team_id = sqlc.arg(event_team_id)::uuid
   AND participant.status = 2
 UNION
-SELECT manager.user_id
-FROM event_managers manager
+SELECT manager.subject_id
+FROM event_access_grants manager
 JOIN event_teams team ON team.event_id = manager.event_id
 WHERE team.id = sqlc.arg(event_team_id)::uuid
   AND team.moderators
-  AND manager.role IN (0, 1)
+  AND manager.subject_type = 'user'
+  AND manager.role_key IN ('event_owner', 'event_moderator')
+  AND (manager.expires_at IS NULL OR manager.expires_at > now())
 ORDER BY user_id;
 
 -- name: ListEventLabAccessLabs :many
@@ -153,11 +155,13 @@ SELECT lb.lab_group_name,
                 AND (team.moderators
                     OR (ec.published
                         AND ee.status <> 2
-                        -- A staged set is reachable only while its stage is open, or ended but returnable.
-                        AND event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, now()) IN (1, 2)
+                        AND ee.open_mode <> 4
+                        -- A staged set is reachable only while its stage is open.
+                        AND event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) IN (1, 2)
                         AND NOT EXISTS (SELECT 1
                                         FROM event_challenge_prerequisites prerequisite
                                         WHERE prerequisite.challenge_id = tc.event_challenge_id
+                                          AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)
                                           AND NOT EXISTS (SELECT 1
                                                           FROM team_challenges own
                                                           JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
@@ -207,3 +211,13 @@ WHERE m.event_team_id=sqlc.arg(event_team_id) ORDER BY m.observed_at DESC,m.lab_
 
 -- name: GetEventLabAccessSync :one
 SELECT * FROM event_lab_access_syncs WHERE event_team_id=sqlc.arg(event_team_id);
+
+-- name: InsertLabClientDrop :exec
+-- A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
+INSERT INTO event_lab_client_drops (event_id, user_id) VALUES (sqlc.arg(event_id), sqlc.arg(user_id));
+
+-- name: ListLabClientDrops :many
+SELECT id, event_id, user_id, created_at FROM event_lab_client_drops WHERE id > sqlc.arg(after_id) ORDER BY id LIMIT 100;
+
+-- name: DeleteLabClientDrop :exec
+DELETE FROM event_lab_client_drops WHERE id = $1;

@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
@@ -124,19 +125,19 @@ func TestGetEventAnalyticsIntegrity_ListsFlaggedSolves(t *testing.T) {
 
 	t.Run("filters", func(t *testing.T) {
 		got, err := f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{Signal: eventAnalyticsModel.IntegrityNoAccess})
+			eventAnalytics.IntegrityFilter{Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityNoAccess}})
 		require.NoError(t, err)
 		require.Len(t, got.Items, 1)
 		require.Equal(t, 1, got.Counts[eventAnalyticsModel.IntegrityTooFast], "chips keep counting the other signals")
 
 		got, err = f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{TeamID: f.teamA})
+			eventAnalytics.IntegrityFilter{TeamIDs: []uuid.UUID{f.teamA}})
 		require.NoError(t, err)
 		require.Len(t, got.Items, 1)
 		require.Equal(t, f.noAccess, got.Items[0].TeamChallengeID)
 
 		got, err = f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{ChallengeID: f.taskCrypto})
+			eventAnalytics.IntegrityFilter{ChallengeIDs: []uuid.UUID{f.taskCrypto}})
 		require.NoError(t, err)
 		require.Empty(t, got.Items)
 		require.Equal(t, 0, got.Total)
@@ -206,7 +207,7 @@ func TestIntegrityReadsAreCachedButReviewsAreFresh(t *testing.T) {
 
 func TestDismissIntegrityPattern(t *testing.T) {
 	f := newIntegrityFixture(t)
-	ctx := context.Background()
+	ctx := reviewerOfAll()
 	th := eventAnalyticsModel.DefaultIntegrityThresholds()
 	by := uuid.UUID{15: 77}
 
@@ -244,7 +245,8 @@ func TestDismissIntegrityPattern(t *testing.T) {
 	require.NoError(t, f.uc.DismissIntegrityPattern(adminCtx, f.eventID, f.tooFast, by, eventAnalyticsModel.DismissExercise, eventAnalyticsModel.IntegritySharedWrong, "  ICE{Decoy} ", ""))
 	list, err = f.uc.ListIntegrityDismissals(ctx, f.eventID)
 	require.NoError(t, err)
-	require.Equal(t, "ice{decoy}", list[0].Key, "the value is stored normalized")
+	require.Equal(t, eventAnalyticsModel.DismissalKey("ice{decoy}"), f.store.dismissals[len(f.store.dismissals)-1].Key, "the normalized value is stored as its hash")
+	require.Empty(t, list[0].Key, "no team of the event sent the value, so there is nothing to show")
 	require.Equal(t, eventAnalyticsModel.DismissExercise, list[0].Scope)
 }
 
@@ -311,7 +313,7 @@ func TestExerciseScopeDismissalsAreForPlatformAdmins(t *testing.T) {
 	f := newIntegrityFixture(t)
 	manager := uuid.UUID{15: 5}
 	managerCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: manager, Role: rbac.RoleUser})
-	adminCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.UUID{15: 6}, Role: rbac.RoleAdmin})
+	adminCtx := reviewerOfAll()
 	denied := authModel.ErrInsufficientPermission.Err()
 
 	// create: the manager may dismiss for THIS event only; without any identity not at all.
@@ -395,4 +397,31 @@ func TestLabTrafficQuestionNamesTaskSurfaces(t *testing.T) {
 	require.Zero(t, noLab, "no VPN session does not flag a proxy-only task")
 	lab, _ = run(false, false)
 	require.Equal(t, []labTraffic.Surface{labTraffic.SurfaceVPN}, lab.surfaces)
+}
+
+// A dismissed wrong value is stored as its hash; the list still shows the value, read back from the answers.
+func TestDismissSharedWrongValueIsStoredHashed(t *testing.T) {
+	f := newIntegrityFixture(t)
+	ctx := context.Background()
+	f.store.facts.Attempts = []eventAnalyticsModel.IntegrityAttempt{{TeamChallengeID: f.tooFast, ChallengeID: f.taskWeb, Answer: " ICE{Decoy} "}}
+
+	require.NoError(t, f.uc.DismissIntegrityPattern(ctx, f.eventID, f.tooFast, uuid.UUID{15: 77}, eventAnalyticsModel.DismissEvent, eventAnalyticsModel.IntegritySharedWrong, "ICE{decoy}", ""))
+
+	require.Equal(t, eventAnalyticsModel.DismissalKey("ice{decoy}"), f.store.dismissals[0].Key)
+	require.NotContains(t, f.store.dismissals[0].Key, "decoy")
+	list, err := f.uc.ListIntegrityDismissals(ctx, f.eventID)
+	require.NoError(t, err)
+	require.Equal(t, "ice{decoy}", list[0].Key)
+}
+
+// reviewerOfAll is the request of a person who reviews signals in every event.
+func reviewerOfAll() context.Context {
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.UUID{15: 6}})
+	return rights.WithChecker(ctx, rights.NewChecker(everyRight{}, rights.FactorsOff, nil))
+}
+
+type everyRight struct{}
+
+func (everyRight) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
 }

@@ -17,6 +17,7 @@ import (
 func TestAssignManualEventFormImmediatelyCreatesRecipientDeliveries(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	formID := uuid.Must(uuid.NewV7())
@@ -28,6 +29,7 @@ func TestAssignManualEventFormImmediatelyCreatesRecipientDeliveries(t *testing.T
 		t.Fatalf("marshal audience: %v", err)
 	}
 
+	q.EXPECT().LockEventForm(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventForm(gomock.Any(), postgres.GetEventFormParams{EventID: eventID, FormID: formID}).Return(postgres.GetEventFormRow{
 		ID: formID, EventID: eventID, Title: "Feedback", Enabled: true, CurrentVersionID: versionID,
 		CurrentVersion: 1, CurrentDocument: []byte(`{"blocks":[]}`), CreatedAt: now, UpdatedAt: now, VersionCreatedAt: now,
@@ -57,6 +59,7 @@ func TestAssignManualEventFormImmediatelyCreatesRecipientDeliveries(t *testing.T
 		Rule:          eventFormModel.Assignment{Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceAllParticipants}, Presentation: eventFormModel.PresentationTask},
 		Enabled:       true,
 		IncludeFuture: true,
+		BlocksEnabled: func() *bool { v := true; return &v }(),
 	})
 	if err != nil {
 		t.Fatalf("AssignEventForm: %v", err)

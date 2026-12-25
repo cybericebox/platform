@@ -14,7 +14,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
@@ -917,7 +916,8 @@ func TestListOwnTeamMembers_OnlyTheCaptainGetsAccountIDs(t *testing.T) {
 
 func TestGetTeamProfile_ReturnsRosterStatusAnswersAndResults(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	q := postgresMocks.NewMockQuerier(ctrl)
+	q := newQuerierMock(ctrl)
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, teamID, captainID, inviteeID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now().UTC()

@@ -46,6 +46,20 @@ type EventExercise struct {
 	CreatedBy         uuid.NullUUID
 	// StageID is the stage the set belongs to; nil lives for the whole event.
 	StageID *uuid.UUID
+	// SortOrder, OpenMode, OpenAt and CloseAt are the place of the big task in the event (see Placement); the defaults
+	// keep the behaviour of an event that does not use them.
+	SortOrder int32
+	OpenMode  OpenMode
+	OpenAt    *time.Time
+	CloseAt   *time.Time
+	// OpenAfterSeconds and CloseAfterSeconds are the relative times of the setting; ShownAt is the moment the module
+	// shows as it counts now (nil: not known), filled by the reads of the management list only.
+	OpenAfterSeconds  *int32
+	CloseAfterSeconds *int32
+	ShownAt           *time.Time
+	// OpenedAt is when the organizer pressed the button (OpenByButton only); nil = not pressed. The press is written by
+	// the part of the event that owns the button; a copy of an event never carries it.
+	OpenedAt *time.Time
 }
 
 func New(eventID, exerciseID, versionID uuid.UUID, mode VariantMode, fixedVariantIndex *int32, now time.Time, by uuid.UUID) (EventExercise, error) {
@@ -60,7 +74,7 @@ func New(eventID, exerciseID, versionID uuid.UUID, mode VariantMode, fixedVarian
 		value := *fixedVariantIndex
 		fixed = &value
 	}
-	return EventExercise{ID: uuid.Must(uuid.NewV7()), EventID: eventID, ExerciseID: exerciseID, ExerciseVersionID: versionID, VariantMode: mode, FixedVariantIndex: fixed, Revision: 1, Status: StatusActive, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}}, nil
+	return EventExercise{ID: uuid.Must(uuid.NewV7()), EventID: eventID, ExerciseID: exerciseID, ExerciseVersionID: versionID, VariantMode: mode, FixedVariantIndex: fixed, Revision: 1, Status: StatusActive, OpenMode: OpenNotChosen, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}}, nil
 }
 
 // EnsureActive guards every change of an attachment: only the active one of

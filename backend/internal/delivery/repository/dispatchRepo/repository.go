@@ -11,6 +11,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/backend/pkg/pagination"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.
@@ -21,6 +22,7 @@ type Queries interface {
 	UpsertDispatchTarget(ctx context.Context, arg postgres.UpsertDispatchTargetParams) error
 	GetActiveChannels(ctx context.Context, arg postgres.GetActiveChannelsParams) ([]string, error)
 	GetDispatch(ctx context.Context, id uuid.UUID) (postgres.GetDispatchRow, error)
+	ListDispatchSortKeys(ctx context.Context, arg postgres.ListDispatchSortKeysParams) ([]postgres.ListDispatchSortKeysRow, error)
 	ListDispatches(ctx context.Context, arg postgres.ListDispatchesParams) ([]postgres.ListDispatchesRow, error)
 	CountDispatches(ctx context.Context, arg postgres.CountDispatchesParams) (int64, error)
 	FacetDispatches(
@@ -101,10 +103,12 @@ func (r *Repository) SetStatus(ctx context.Context, id uuid.UUID, status dispatc
 
 // TargetResult is the journal record of one channel of a dispatch run.
 type TargetResult struct {
-	Status   dispatchModel.TargetStatus
-	Error    string
-	Attempts int32
-	Note     dispatchModel.DeliveryNote
+	Status dispatchModel.TargetStatus
+	Error  string
+	// ReasonCode is the platform's code of Error (dispatchModel.Reason*).
+	ReasonCode string
+	Attempts   int32
+	Note       dispatchModel.DeliveryNote
 }
 
 func (r *Repository) UpsertTarget(
@@ -116,9 +120,11 @@ func (r *Repository) UpsertTarget(
 	return r.q.UpsertDispatchTarget(ctx, postgres.UpsertDispatchTargetParams{
 		DispatchID: dispatchID, Channel: string(channel), Status: string(result.Status), Error: result.Error,
 		Attempts: result.Attempts, Transport: result.Note.Transport, Recipient: result.Note.Recipient,
-		FallbackError:     result.Note.FallbackError,
-		SmtpConnectionKey: result.Note.SMTPConnectionKey,
-		SmtpProviderID:    nullableUUID(result.Note.SMTPProviderID),
+		FallbackError:      result.Note.FallbackError,
+		ReasonCode:         result.ReasonCode,
+		FallbackReasonCode: result.Note.FallbackReasonCode,
+		SmtpConnectionKey:  result.Note.SMTPConnectionKey,
+		SmtpProviderID:     nullableUUID(result.Note.SMTPProviderID),
 	})
 }
 
@@ -154,32 +160,56 @@ func (r *Repository) Get(ctx context.Context, id uuid.UUID) (dispatchModel.Dispa
 	return toInfo(journalRow(row)), nil
 }
 
+// SortKeys returns one page of an event journal in the given order, after the cursor (nil = the first page). The
+// event filter of f is required.
+func (r *Repository) SortKeys(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort, after *pagination.SortCursor, limit int32) ([]dispatchModel.SortKey, error) {
+	params := postgres.ListDispatchSortKeysParams{
+		SortBy: sort.By, WithAddress: sort.WithAddress, ShownChannel: sort.Channel, EventID: eventID,
+		TypeFilters: f.Types, StatusFilters: f.Statuses, UserFilter: f.User, FromFilter: f.From, ToFilter: f.To, RecipientFilter: f.Recipient,
+		ChannelFilters: f.Channels, ResultFilters: f.Results, TransportFilters: f.Transports,
+		Descending: sort.Desc, FirstPage: after == nil, LimitVal: limit,
+	}
+	if after != nil {
+		params.AfterKey, params.AfterID = after.Key, after.ID
+	}
+	rows, err := r.q.ListDispatchSortKeys(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dispatchModel.SortKey, len(rows))
+	for i, row := range rows {
+		out[i] = dispatchModel.SortKey{ID: row.ID, Key: row.SortKey}
+	}
+	return out, nil
+}
+
 // List returns one journal page with every dispatch's targets.
 func (r *Repository) List(ctx context.Context, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error) {
 	rows, err := r.q.ListDispatches(ctx, postgres.ListDispatchesParams{
-		TypeFilter:      f.Type,
-		StatusFilter:    f.Status,
-		UserFilter:      f.User,
-		EventFilter:     f.Event,
-		RecipientFilter: f.Recipient,
-		FromFilter:      f.From,
-		ToFilter:        f.To,
-		ChannelFilter:   f.Channel,
-		ResultFilter:    f.Result,
-		TransportFilter: f.Transport,
-		CursorFilter:    f.Cursor,
-		LimitVal:        f.Limit,
-		OffsetVal:       f.Offset,
-		SortBy:          f.SortBy,
-		SortDir:         f.SortDir,
+		TypeFilters:      f.Types,
+		StatusFilters:    f.Statuses,
+		UserFilter:       f.User,
+		EventFilters:     f.EventIDs,
+		RecipientFilter:  f.Recipient,
+		FromFilter:       f.From,
+		ToFilter:         f.To,
+		ChannelFilters:   f.Channels,
+		ResultFilters:    f.Results,
+		TransportFilters: f.Transports,
+		CursorFilter:     f.Cursor,
+		LimitVal:         f.Limit,
+		OffsetVal:        f.Offset,
+		SortBy:           f.SortBy,
+		SortDir:          f.SortDir,
+		Ids:              f.IDs,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := r.q.CountDispatches(ctx, postgres.CountDispatchesParams{
-		TypeFilter: f.Type, StatusFilter: f.Status, UserFilter: f.User, EventFilter: f.Event,
+		TypeFilters: f.Types, StatusFilters: f.Statuses, UserFilter: f.User, EventFilters: f.EventIDs,
 		RecipientFilter: f.Recipient, FromFilter: f.From, ToFilter: f.To,
-		ChannelFilter: f.Channel, ResultFilter: f.Result, TransportFilter: f.Transport,
+		ChannelFilters: f.Channels, ResultFilters: f.Results, TransportFilters: f.Transports,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -289,6 +319,7 @@ func toTarget(t postgres.NotificationDispatchTarget) dispatchModel.DispatchTarge
 	return dispatchModel.DispatchTarget{
 		Channel: t.Channel, Status: t.Status, Error: t.Error, Attempts: t.Attempts,
 		Transport: t.Transport, Recipient: t.Recipient, FallbackError: t.FallbackError, UpdatedAt: t.UpdatedAt,
+		ReasonCode: t.ReasonCode, FallbackReasonCode: t.FallbackReasonCode,
 	}
 }
 
@@ -331,17 +362,17 @@ func (r *Repository) Facet(
 	f dispatchModel.ListDispatchesFilter,
 ) (map[string]int64, error) {
 	rows, err := r.q.FacetDispatches(ctx, postgres.FacetDispatchesParams{
-		Field:           field,
-		TypeFilter:      f.Type,
-		StatusFilter:    f.Status,
-		UserFilter:      f.User,
-		EventFilter:     f.Event,
-		RecipientFilter: f.Recipient,
-		FromFilter:      f.From,
-		ToFilter:        f.To,
-		ChannelFilter:   f.Channel,
-		ResultFilter:    f.Result,
-		TransportFilter: f.Transport,
+		Field:            field,
+		TypeFilters:      f.Types,
+		StatusFilters:    f.Statuses,
+		UserFilter:       f.User,
+		EventFilters:     f.EventIDs,
+		RecipientFilter:  f.Recipient,
+		FromFilter:       f.From,
+		ToFilter:         f.To,
+		ChannelFilters:   f.Channels,
+		ResultFilters:    f.Results,
+		TransportFilters: f.Transports,
 	})
 	if err != nil {
 		return nil, err

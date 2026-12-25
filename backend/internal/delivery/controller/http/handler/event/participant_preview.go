@@ -3,28 +3,36 @@ package event
 import (
 	"context"
 	"fmt"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"io"
 	"mime"
 	"net/http"
 	"time"
 
+	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/cybericebox/backend/pkg/labaccess"
-	"github.com/gin-gonic/gin"
-	"github.com/gofrs/uuid"
 )
 
 type previewFlagRequest struct {
-	Flag string `json:"Flag"`
+	Flag    string         `json:"Flag"`
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
 }
 type previewProxyRequest struct {
 	Device string `json:"Device"`
 	Port   int32  `json:"Port"`
+	// Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.
+	Access string `json:"Access,omitempty" binding:"omitempty,oneof=http vnc" enums:"http,vnc"`
 }
 
 type previewUseCase interface {
@@ -37,38 +45,43 @@ type previewUseCase interface {
 	ListPreviewCatalog(context.Context, uuid.UUID, uuid.UUID, string) ([]eventUseCase.PreviewCatalogItem, error)
 	PreviewBoard(context.Context, uuid.UUID, uuid.UUID) (eventUseCase.PreviewBoard, error)
 	StartPreviewRun(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (eventUseCase.PreviewRunView, error)
-	SubmitPreviewFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string) (eventUseCase.SubmitChallengeResult, error)
+	SubmitPreviewFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string, eventChallengeModel.Choice) (eventUseCase.SubmitChallengeResult, error)
 	UnlockPreviewHint(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.OwnHintView, error)
 	PreviewSolves(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.ChallengeSolvesPage, error)
 	StreamPreviewFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
+	StreamPreviewCover(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
+	StreamPreviewModuleFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	PreviewLabStatus(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (exerciseModel.LabDeployStatus, error)
 	PreviewVPNConfig(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (string, error)
 	PreviewProxyLink(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, int32) (labaccess.Link, error)
+	PreviewScreenLink(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (labaccess.Link, error)
 	EndPreviewRun(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 }
 
 func (h *Handler) initPreviewAPI(router *gin.RouterGroup) {
 	defaults := router.Group("settings/participant-preview")
-	defaults.GET("", h.prot.RequirePermission(rbac.PermPlatformSettingsRead), h.getPreviewDefaults)
-	defaults.PUT("", h.prot.RequirePermission(rbac.PermPlatformSettingsWrite), h.putPreviewDefaults)
-	defaults.GET("catalog", h.prot.RequirePermission(rbac.PermPlatformSettingsRead), h.previewCatalog)
+	defaults.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.getPreviewDefaults)
+	defaults.PUT("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.putPreviewDefaults)
+	defaults.GET("catalog", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.previewCatalog)
 	preview := router.Group("events/:id/manage/participant-preview", h.prot.RequirePermission(rbac.PermSelf))
 	// Preview reads also require manage access; observer/read roles cannot enter participant simulation.
-	preview.GET("settings", h.requireManage, h.getPreviewSettings)
-	preview.PUT("settings", h.requireManage, h.putPreviewSettings)
-	preview.GET("catalog", h.requireManage, h.previewCatalog)
-	preview.GET("board", h.requireManage, h.previewBoard)
-	preview.DELETE("runs", h.requirePreviewCleanup, h.endPreviewRuns)
-	preview.DELETE("labs/:deployID", h.requireManage, h.stopOwnTestLab)
-	preview.POST("selections/:selectionID/start", h.requireManage, h.startPreview)
-	preview.DELETE("selections/:selectionID/run", h.requirePreviewCleanup, h.endPreview)
-	preview.GET("selections/:selectionID/lab", h.requireManage, h.previewLab)
-	preview.GET("selections/:selectionID/vpn", h.requireManage, h.previewVPN)
-	preview.POST("selections/:selectionID/proxy", h.requireManage, h.previewProxy)
-	preview.POST("selections/:selectionID/tasks/:taskID/submit", h.requireManage, h.submitPreview)
-	preview.GET("selections/:selectionID/tasks/:taskID/solves", h.requireManage, h.previewSolves)
-	preview.POST("selections/:selectionID/tasks/:taskID/hints/:hintID/unlock", h.requireManage, h.previewHint)
-	preview.GET("selections/:selectionID/tasks/:taskID/files/:fileID", h.requireManage, h.previewFile)
+	preview.GET("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.getPreviewSettings)
+	preview.PUT("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireWritableEvent, h.putPreviewSettings)
+	preview.GET("catalog", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewCatalog)
+	preview.GET("board", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewBoard)
+	preview.DELETE("runs", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.endPreviewRuns)
+	preview.DELETE("labs/:deployID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.stopOwnTestLab)
+	preview.POST("selections/:selectionID/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.startPreview)
+	preview.DELETE("selections/:selectionID/run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.endPreview)
+	preview.GET("selections/:selectionID/lab", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewLab)
+	preview.GET("selections/:selectionID/vpn", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewVPN)
+	preview.POST("selections/:selectionID/proxy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewProxy)
+	preview.POST("selections/:selectionID/tasks/:taskID/submit", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.submitPreview)
+	preview.GET("selections/:selectionID/tasks/:taskID/solves", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewSolves)
+	preview.POST("selections/:selectionID/tasks/:taskID/hints/:hintID/unlock", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewHint)
+	preview.GET("selections/:selectionID/cover", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewCover)
+	preview.GET("selections/:selectionID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewModuleFile)
+	preview.GET("selections/:selectionID/tasks/:taskID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewFile)
 }
 func previewUser(ctx *gin.Context) uuid.UUID {
 	claims, _ := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -103,7 +116,7 @@ func (h *Handler) requirePreviewCleanup(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.useCase.RequireManageEvent(ctx.Request.Context(), event, previewUser(ctx)); err != nil {
+	if err := h.requireRight(ctx.Request.Context(), event, previewUser(ctx), rights.EventPreview); err != nil {
 		response.AbortWithError(ctx, err)
 	}
 }
@@ -304,7 +317,13 @@ func (h *Handler) previewProxy(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, e := h.useCase.PreviewProxyLink(ctx.Request.Context(), event, user, selection, in.Device, in.Port)
+	var v labaccess.Link
+	var e error
+	if in.Access == string(exerciseModel.AccessVNC) {
+		v, e = h.useCase.PreviewScreenLink(ctx.Request.Context(), event, user, selection, in.Device)
+	} else {
+		v, e = h.useCase.PreviewProxyLink(ctx.Request.Context(), event, user, selection, in.Device, in.Port)
+	}
 	previewReply(ctx, v, e)
 }
 
@@ -331,7 +350,7 @@ func (h *Handler) submitPreview(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, e := h.useCase.SubmitPreviewFlag(ctx.Request.Context(), event, user, selection, task, in.Flag)
+	v, e := h.useCase.SubmitPreviewFlag(ctx.Request.Context(), event, user, selection, task, in.Flag, toChoice(in.Options, in.Matches))
 	previewReply(ctx, v, e)
 }
 
@@ -382,6 +401,63 @@ func (h *Handler) previewSolves(ctx *gin.Context) {
 	previewReply(ctx, v, e)
 }
 
+// previewCover godoc
+// @Summary Download the cover of the big task of a preview selection
+// @Tags participant-preview
+// @Param id path string true "Event ID"
+// @Param selectionID path string true "selectionID"
+// @Success 200 {file} file
+// @Router /events/{id}/manage/participant-preview/selections/{selectionID}/cover [get]
+func (h *Handler) previewCover(ctx *gin.Context) {
+	event, user, selection, ok := previewIDs(ctx)
+	if !ok {
+		return
+	}
+	stream, file, err := h.useCase.StreamPreviewCover(ctx.Request.Context(), event, user, selection)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	defer stream.Close()
+	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
+	ctx.Header("X-Content-Type-Options", "nosniff")
+	download.ExtendDeadline(ctx)
+	ctx.Header("Cache-Control", "private, no-store")
+	ctx.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	download.File(ctx, stream, file.SizeBytes, file.ContentType)
+}
+
+// previewModuleFile godoc
+// @Summary Download a file of the whole module of a preview selection
+// @Tags participant-preview
+// @Param id path string true "Event ID"
+// @Param selectionID path string true "selectionID"
+// @Param fileID path string true "fileID"
+// @Success 200 {file} file
+// @Router /events/{id}/manage/participant-preview/selections/{selectionID}/files/{fileID} [get]
+func (h *Handler) previewModuleFile(ctx *gin.Context) {
+	event, user, selection, ok := previewIDs(ctx)
+	if !ok {
+		return
+	}
+	fileID, ok := previewParam(ctx, "fileID")
+	if !ok {
+		return
+	}
+	stream, file, err := h.useCase.StreamPreviewModuleFile(ctx.Request.Context(), event, user, selection, fileID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	defer stream.Close()
+	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
+	ctx.Header("X-Content-Type-Options", "nosniff")
+	download.ExtendDeadline(ctx)
+	ctx.Header("Cache-Control", "private, no-store")
+	ctx.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	download.File(ctx, stream, file.SizeBytes, file.ContentType)
+}
+
 // previewFile godoc
 // @Summary Download selected preview task attachment
 // @Tags participant-preview
@@ -410,12 +486,27 @@ func (h *Handler) previewFile(ctx *gin.Context) {
 		return
 	}
 	defer stream.Close()
+	if showInPage(ctx, stream, file) {
+		return
+	}
 	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
 	ctx.Header("X-Content-Type-Options", "nosniff")
 	download.ExtendDeadline(ctx)
 	ctx.Header("Cache-Control", "private, no-store")
 	ctx.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	download.File(ctx, stream, file.SizeBytes, file.ContentType)
+}
+
+// showInPage answers with a picture or film of a theory task, shown inside the page: the event site loads it from
+// another host of the platform, and it is not kept, so a revoked access stops it at once.
+func showInPage(ctx *gin.Context, stream io.ReadCloser, file mediaModel.File) bool {
+	shown, ok := stream.(mediaModel.Shown)
+	if !ok {
+		return false
+	}
+	ctx.Header("Cross-Origin-Resource-Policy", "same-site")
+	download.ShowInlineUncached(ctx, shown, file.ContentHash)
+	return true
 }
 
 // endPreviewRuns godoc

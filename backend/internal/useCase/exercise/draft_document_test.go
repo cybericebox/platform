@@ -20,6 +20,7 @@ func TestDraftDocument(t *testing.T) {
 	ctx := context.Background()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, publishedID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants := draftVariants("hunter2-secret", true)

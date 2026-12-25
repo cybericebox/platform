@@ -88,18 +88,12 @@ func TestParticipantBoard_PrerequisitesSolvesFilesAndRoster(t *testing.T) {
 	if open.Locked || len(open.Files) != 2 || open.Files[0].Size != 12345 || open.Files[1].Size != 0 || open.SolveCount == nil || *open.SolveCount != 1 || open.Infrastructure {
 		t.Fatalf("open challenge = %+v", open)
 	}
-	// Hints: the task decides; the event can only hide them for every task.
+	// Hints: the task decides.
 	exec(`UPDATE event_challenges SET hints_enabled = true, hints = '[{"id":"01900000-0000-7000-8000-00000000abcd","level":"nudge","text":"x"}]'::jsonb WHERE id = $1`, f.staticChallenge)
 	board, err = uc.ListOwnChallenges(ctx, f.eventID, captainID)
 	if err != nil || !board[0].HintsEnabled || len(board[0].Hints) != 1 {
 		t.Fatalf("task hints = %+v, %v", board, err)
 	}
-	exec(`UPDATE event_configs SET hints_disabled = true WHERE event_id = $1`, f.eventID)
-	board, err = uc.ListOwnChallenges(ctx, f.eventID, captainID)
-	if err != nil || board[0].HintsEnabled || len(board[0].Hints) != 0 {
-		t.Fatalf("event-disabled hints = %+v, %v", board, err)
-	}
-	exec(`UPDATE event_configs SET hints_disabled = false WHERE event_id = $1`, f.eventID)
 	page, err := uc.ListChallengeSolves(ctx, f.eventID, captainID, f.staticChallenge, uuid.Nil, 30)
 	solves := page.Items
 	if err != nil || len(solves) != 1 || solves[0].TeamName != "Red" || solves[0].Own || !solves[0].FirstBlood || page.Total != 1 || page.HasMore {
@@ -124,14 +118,20 @@ func TestParticipantBoard_PrerequisitesSolvesFilesAndRoster(t *testing.T) {
 		t.Fatalf("own solve = %+v, %v", solves, err)
 	}
 
-	// Hidden results: no counts, and the solves route is denied.
+	// The solves setting decides, not the results visibility: hidden scoreboard with names still counts.
 	exec(`UPDATE event_configs SET scoreboard_visibility = $2 WHERE event_id = $1`, f.eventID, int16(eventConfigModel.VisibilityHidden))
 	board, err = uc.ListOwnChallenges(ctx, f.eventID, captainID)
-	if err != nil || board[0].SolveCount != nil {
-		t.Fatalf("hidden results = %+v, %v", board, err)
+	if err != nil || board[0].SolveCount == nil {
+		t.Fatalf("hidden scoreboard, names = %+v, %v", board, err)
 	}
-	if _, err = uc.ListChallengeSolves(ctx, f.eventID, captainID, f.staticChallenge, uuid.Nil, 30); !errors.Is(err, eventConfigModel.ErrResultsHidden.Err()) {
-		t.Fatalf("solves with hidden results: %v", err)
+	// Solves hidden: no counts, an empty solves page with no total.
+	exec(`UPDATE event_configs SET solves_visibility = 'hidden' WHERE event_id = $1`, f.eventID)
+	board, err = uc.ListOwnChallenges(ctx, f.eventID, captainID)
+	if err != nil || board[0].SolveCount != nil {
+		t.Fatalf("hidden solves = %+v, %v", board, err)
+	}
+	if page, err = uc.ListChallengeSolves(ctx, f.eventID, captainID, f.staticChallenge, uuid.Nil, 30); err != nil || len(page.Items) != 0 || page.Total != 0 {
+		t.Fatalf("solves page with hidden solves: %+v, %v", page, err)
 	}
 
 	roster, err := uc.ListOwnTeamMembers(ctx, f.eventID, member.ID)

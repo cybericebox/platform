@@ -162,7 +162,7 @@ WHERE ($1::boolean AND c.updated_at >= $2::timestamptz)
    OR (e.lifecycle_configured
        AND e.available_from <= $3::timestamptz
        AND (e.archive_at IS NULL OR e.archive_at > $3::timestamptz)
-       AND e.start_at <= $3::timestamptz
+       AND event_started(e.start_at, e.start_mode, e.started_at, $3::timestamptz)
        AND (e.finish_at IS NULL OR e.finish_at > $3::timestamptz)
        AND (e.manual_finished_at IS NULL OR e.manual_finished_at > $3::timestamptz)
        AND (e.withdraw_at IS NULL OR e.withdraw_at > $3::timestamptz))

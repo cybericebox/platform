@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
@@ -28,6 +31,10 @@ type eventCRUDContractUC struct {
 	archiveCalls int
 	facetField   string
 	deleteCalls  int
+	deleteName   string
+	deleteErr    error
+	restoreCalls int
+	timesLost    bool
 	config       eventUseCase.EventConfigView
 	configInput  eventUseCase.UpdateConfigInput
 }
@@ -68,9 +75,16 @@ func (u *eventCRUDContractUC) ArchiveEvent(_ context.Context, _ uuid.UUID, _ uui
 	return u.view, nil
 }
 
-func (u *eventCRUDContractUC) DeleteEvent(_ context.Context, _ uuid.UUID) error {
+func (u *eventCRUDContractUC) RestoreEvent(_ context.Context, _ uuid.UUID, _ uuid.UUID) (eventUseCase.RestoreResult, error) {
+	u.restoreCalls++
+	u.view.Status = eventModel.EventActiveStatus
+	return eventUseCase.RestoreResult{Event: u.view, Outcome: eventModel.RestoreOutcome{TimesLost: u.timesLost}}, nil
+}
+
+func (u *eventCRUDContractUC) DeleteEvent(_ context.Context, _ uuid.UUID, confirmName string) error {
 	u.deleteCalls++
-	return nil
+	u.deleteName = confirmName
+	return u.deleteErr
 }
 
 type allowEventCRUD struct{}
@@ -92,8 +106,36 @@ func testEventCRUDRouterFor(u eventHandler.IUseCase, actor uuid.UUID) *gin.Engin
 		ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
 		ctx.Next()
 	})
-	eventHandler.NewEventAPIHandler(u, allowEventCRUD{}).Init(router.Group("api"))
+	eventHandler.NewEventAPIHandler(byRights(u), allowEventCRUD{}).Init(router.Group("api"))
 	return router
+}
+
+type manages interface {
+	RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error
+}
+
+// rightsFixture answers the right a handler asks from the two answers of a fixture: one for looking, one for changing.
+type rightsFixture struct {
+	eventHandler.IUseCase
+	manage manages
+}
+
+func (f rightsFixture) RequireEventRight(ctx context.Context, eventID, userID uuid.UUID, right rights.Right) error {
+	if lookingRights[right] {
+		return f.IUseCase.RequireReadEvent(ctx, eventID, userID)
+	}
+	return f.manage.RequireManageEvent(ctx, eventID, userID)
+}
+
+func byRights(u eventHandler.IUseCase) eventHandler.IUseCase {
+	inner := u
+	if c, ok := u.(*eventCRUDContractUC); ok {
+		inner = c.IUseCase
+	}
+	if m, ok := inner.(manages); ok {
+		return rightsFixture{IUseCase: u, manage: m}
+	}
+	return u
 }
 
 func eventRequest(t *testing.T, router *gin.Engine, method, path, body string) map[string]json.RawMessage {
@@ -125,7 +167,7 @@ func TestEventCRUDHTTPContractForAdmin(t *testing.T) {
 	router := testEventCRUDRouter(u, actor)
 	base := "/api/events"
 	item := base + "/" + eventID.String()
-	input := `{"Tag":"autumn","Name":"Internal","AvailableFrom":"2026-10-01T09:00:00Z","ArchiveAt":null}`
+	input := `{"HeadEmail":"head@x.test","Tag":"autumn","Name":"Internal","AvailableFrom":"2026-10-01T09:00:00Z","ArchiveAt":null}`
 
 	created := eventRequest(t, router, http.MethodPost, base, input)
 	if !u.createInput.ArchiveAt.IsZero() || u.createInput.CreatedBy != actor {
@@ -150,7 +192,7 @@ func TestEventCRUDHTTPContractForAdmin(t *testing.T) {
 	}
 	page := eventRequest(t, router, http.MethodGet, base+"?page=2&pageSize=25&sortBy=status&sortDir=asc&status=published", "")
 	if u.listFilter.Page != 2 || u.listFilter.PageSize != 25 || u.listFilter.SortBy != "status" ||
-		u.listFilter.SortDir != "asc" || u.listFilter.Status != "published" ||
+		u.listFilter.SortDir != "asc" || !slices.Equal(u.listFilter.Statuses, []string{"published"}) ||
 		!strings.Contains(string(page["Data"]), `"Page":2`) {
 		t.Fatalf("offset list contract: filter=%+v data=%s", u.listFilter, page["Data"])
 	}
@@ -163,7 +205,10 @@ func TestEventCRUDHTTPContractForAdmin(t *testing.T) {
 	if u.archiveCalls != 1 || !strings.Contains(string(archived["Data"]), `"Status":"archived"`) {
 		t.Fatalf("archive response mismatch: calls=%d data=%s", u.archiveCalls, archived["Data"])
 	}
-	eventRequest(t, router, http.MethodDelete, item, "")
+	eventRequest(t, router, http.MethodDelete, item, `{"Name":"Internal"}`)
+	if u.deleteName != "Internal" {
+		t.Fatalf("the name sent to confirm the delete reached the use case as %q", u.deleteName)
+	}
 	if u.deleteCalls != 1 {
 		t.Fatalf("delete calls=%d, want 1", u.deleteCalls)
 	}
@@ -184,15 +229,24 @@ func TestCreateEventPassesInfrastructureChoice(t *testing.T) {
 	actor := uuid.Must(uuid.NewV7())
 	u := &eventCRUDContractUC{view: eventUseCase.EventView{ID: uuid.Must(uuid.NewV7()), Tag: "ctf", Name: "CTF", InfrastructureAllowed: true}}
 	router := testEventCRUDRouter(u, actor)
-	created := eventRequest(t, router, http.MethodPost, "/api/events", `{"Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z","InfrastructureAllowed":false}`)
+	created := eventRequest(t, router, http.MethodPost, "/api/events", `{"HeadEmail":"head@x.test","Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z","InfrastructureAllowed":false}`)
 	if u.createInput.InfrastructureAllowed == nil || *u.createInput.InfrastructureAllowed {
 		t.Fatalf("explicit choice lost: %+v", u.createInput)
 	}
 	if !strings.Contains(string(created["Data"]), `"InfrastructureAllowed":true`) {
 		t.Fatalf("response must expose the stored flag: %s", created["Data"])
 	}
-	eventRequest(t, router, http.MethodPost, "/api/events", `{"Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z"}`)
+	eventRequest(t, router, http.MethodPost, "/api/events", `{"HeadEmail":"head@x.test","Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z"}`)
 	if u.createInput.InfrastructureAllowed != nil {
 		t.Fatal("an omitted choice must stay nil so the use case applies the default")
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (allowEventCRUD) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
 	}
 }

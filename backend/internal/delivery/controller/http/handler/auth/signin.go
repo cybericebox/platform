@@ -63,6 +63,9 @@ func (h *Handler) signIn(ctx *gin.Context) {
 		req.Redirect,
 		meta,
 	)
+	if secondStepAnswered(ctx, err) {
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -140,6 +143,7 @@ func (h *Handler) revokeOtherSessions(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	h.forgetOtherDraftKeys(ctx, userID)
 	response.AbortWithSuccess(ctx)
 }
 

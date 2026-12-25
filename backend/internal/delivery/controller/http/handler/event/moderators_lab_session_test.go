@@ -10,7 +10,6 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/pkg/labaccess"
 )
 
@@ -44,18 +43,5 @@ func TestModeratorsLabLinkReturnsTheLinkForTheManager(t *testing.T) {
 	}
 	if len(w.Result().Cookies()) != 0 {
 		t.Fatalf("the platform sets no lab cookie: %+v", w.Result().Cookies())
-	}
-}
-
-func TestModeratorsLabLinkRequiresManageAccess(t *testing.T) {
-	actor, eventID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	u := &moderatorsLabLinkUC{accessContractUC: accessContractUC{manageErr: eventManagerModel.ErrEventManagementForbidden.Err()}}
-	router := testEventCRUDRouter(&eventCRUDContractUC{IUseCase: u}, actor)
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, linkPath(eventID, challengeID), strings.NewReader(`{"Device":"web","Port":80}`))
-	req.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(w, req)
-	if w.Code != http.StatusForbidden || len(u.calls) != 0 {
-		t.Fatalf("viewer must not get a link: status=%d calls=%v", w.Code, u.calls)
 	}
 }

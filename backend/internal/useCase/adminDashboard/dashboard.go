@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/dashboardRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
 	"github.com/cybericebox/backend/internal/model"
@@ -15,13 +17,15 @@ import (
 )
 
 // Attention kinds: what needs the admin and where to fix it (Target is a place of the admin panel: stands,
-// reservations, elevations, errors, mail; the items point at events or error groups).
+// reservations, elevations, errors, mail; the items point at events or error groups). mail_not_set_up is a state, not a
+// list: its Count is 0.
 const (
 	KindFailedStands        = "failed_stands"
 	KindEventsNoReservation = "events_without_reservation"
 	KindPendingElevations   = "pending_elevations"
 	KindOpenErrors          = "open_errors"
 	KindMailErrors          = "mail_errors"
+	KindMailNotSetUp        = "mail_not_set_up"
 	TargetStands            = "stands"
 	TargetReservations      = "reservations"
 	TargetElevations        = "elevations"
@@ -71,9 +75,15 @@ type (
 		) ([]platformAnalyticsRepo.InfraCapacity, error)
 	}
 
+	// Mail tells whether platform mail has a server to go out through (satisfied by *mail.MailUseCase).
+	Mail interface {
+		PlatformMailConfigured(ctx context.Context) (bool, error)
+	}
+
 	Dashboard struct {
 		store Store
 		infra Infra
+		mail  Mail
 		now   func() time.Time
 	}
 
@@ -117,15 +127,24 @@ type (
 	}
 )
 
-func New(store Store, infra Infra) *Dashboard {
-	return &Dashboard{store: store, infra: infra, now: time.Now}
+func New(store Store, infra Infra, mail Mail) *Dashboard {
+	return &Dashboard{store: store, infra: infra, mail: mail, now: time.Now}
 }
 
 // SetClock replaces the clock (tests).
 func (d *Dashboard) SetClock(now func() time.Time) { d.now = now }
 
-func allowed(ctx context.Context, permission rbac.Permission) bool {
-	return rbac.HasPermissionInContext(ctx, permission)
+// allowed is the block gate: whether the caller holds the right of the block on everything.
+func allowed(ctx context.Context, right rights.Right) bool {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok {
+		return false
+	}
+	held, err := rights.Can(ctx, claims.UserID, right, rights.All())
+	if err != nil {
+		log.Warn().Err(err).Str("right", string(right)).Msg("Failed to check a dashboard block")
+	}
+	return err == nil && held
 }
 
 // GetAdminDashboard builds the blocks the caller may see.
@@ -136,7 +155,7 @@ func (d *Dashboard) GetAdminDashboard(ctx context.Context) (View, error) {
 	if view.Attention, err = d.attention(ctx, now); err != nil {
 		return View{}, err
 	}
-	if allowed(ctx, rbac.PermEventsRead) {
+	if allowed(ctx, rights.EventSee) {
 		if view.CurrentAndUpcoming, err = d.store.CurrentEvents(
 			ctx,
 			now,
@@ -153,7 +172,7 @@ func (d *Dashboard) GetAdminDashboard(ctx context.Context) (View, error) {
 	if visible {
 		view.Trends7d = &trends
 	}
-	if allowed(ctx, rbac.PermInfrastructureRead) {
+	if allowed(ctx, rights.InfraView) {
 		if view.Infrastructure, err = d.infrastructure(ctx, now); err != nil {
 			return View{}, err
 		}
@@ -164,7 +183,7 @@ func (d *Dashboard) GetAdminDashboard(ctx context.Context) (View, error) {
 func (d *Dashboard) attention(ctx context.Context, now time.Time) ([]Attention, error) {
 	out := []Attention{}
 	for _, collect := range []func(context.Context, time.Time) ([]Attention, error){
-		d.standAttention, d.elevationAttention, d.errorAttention, d.mailAttention,
+		d.mailSetupAttention, d.standAttention, d.elevationAttention, d.errorAttention, d.mailAttention,
 	} {
 		items, err := collect(ctx, now)
 		if err != nil {
@@ -192,7 +211,7 @@ func listAttention(kind, target string, list dashboardRepo.ItemList) []Attention
 }
 
 func (d *Dashboard) standAttention(ctx context.Context, now time.Time) ([]Attention, error) {
-	if !allowed(ctx, rbac.PermInfrastructureRead) {
+	if !allowed(ctx, rights.InfraView) {
 		return nil, nil
 	}
 	failed, err := d.store.FailedStands(ctx, now, attentionItems)
@@ -214,7 +233,7 @@ func (d *Dashboard) standAttention(ctx context.Context, now time.Time) ([]Attent
 }
 
 func (d *Dashboard) elevationAttention(ctx context.Context, _ time.Time) ([]Attention, error) {
-	if !allowed(ctx, rbac.PermExercisesElevationsRead) {
+	if !allowed(ctx, rights.ModuleElevationDecide) {
 		return nil, nil
 	}
 	total, oldest, err := d.store.PendingElevations(ctx)
@@ -235,7 +254,7 @@ func (d *Dashboard) elevationAttention(ctx context.Context, _ time.Time) ([]Atte
 }
 
 func (d *Dashboard) errorAttention(ctx context.Context, _ time.Time) ([]Attention, error) {
-	if !allowed(ctx, rbac.PermPlatformErrorsRead) {
+	if !allowed(ctx, rights.ErrorsView) {
 		return nil, nil
 	}
 	open, err := d.store.OpenErrors(ctx, attentionItems)
@@ -245,8 +264,24 @@ func (d *Dashboard) errorAttention(ctx context.Context, _ time.Time) ([]Attentio
 	return listAttention(KindOpenErrors, TargetErrors, open), nil
 }
 
+// mailSetupAttention is for who may read the mail settings. That key alone does not open the dashboard, so it is not
+// one of the block keys.
+func (d *Dashboard) mailSetupAttention(ctx context.Context, _ time.Time) ([]Attention, error) {
+	if !allowed(ctx, rights.MailView) {
+		return nil, nil
+	}
+	configured, err := d.mail.PlatformMailConfigured(ctx)
+	if err != nil {
+		return nil, fail(err, "Failed to read the mail settings")
+	}
+	if configured {
+		return nil, nil
+	}
+	return []Attention{{Kind: KindMailNotSetUp, Target: TargetMail}}, nil
+}
+
 func (d *Dashboard) mailAttention(ctx context.Context, now time.Time) ([]Attention, error) {
-	if !allowed(ctx, rbac.PermAnalyticsRead) {
+	if !allowed(ctx, rights.AnalyticsView) {
 		return nil, nil
 	}
 	failed, err := d.store.MailErrors(ctx, now.Add(-mailErrorsDays*hoursInDay))
@@ -260,7 +295,7 @@ func (d *Dashboard) mailAttention(ctx context.Context, now time.Time) ([]Attenti
 }
 
 func (d *Dashboard) trends(ctx context.Context, now time.Time) (Trends, bool, error) {
-	users, solves := allowed(ctx, rbac.PermUsersRead), allowed(ctx, rbac.PermAnalyticsRead)
+	users, solves := allowed(ctx, rights.UsersView), allowed(ctx, rights.AnalyticsView)
 	if !users && !solves {
 		return Trends{}, false, nil
 	}

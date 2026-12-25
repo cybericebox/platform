@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gofrs/uuid"
 )
 
 func validContentHref(raw string) bool {
@@ -25,7 +27,10 @@ func validContentHref(raw string) bool {
 type BlockType string
 
 const (
-	BlockSection   BlockType = "section"
+	BlockSection BlockType = "section"
+	// BlockPending holds the place of a block whose time has not come. Only the public answers carry it: it is never
+	// saved.
+	BlockPending   BlockType = "pending"
 	BlockText      BlockType = "text"
 	BlockField     BlockType = "field"
 	BlockFacts     BlockType = "facts"
@@ -38,6 +43,9 @@ const (
 	BlockBanner    BlockType = "banner"
 	BlockDoc       BlockType = "doc"
 	BlockPartners  BlockType = "partners"
+	// BlockResults shows one result screen of the event, laid out to the
+	// width of the page (ScreenID). The page decides who sees it.
+	BlockResults BlockType = "results"
 )
 
 // PartnerLogo is one logo of a partners block. Name is the logo's alt text;
@@ -191,7 +199,10 @@ type Block struct {
 	Editable bool `json:"editable,omitempty"`
 	// StaffOnly hides a participant/team field from participants: organizers
 	// fill it in the manage tables, and it never counts as required.
-	StaffOnly         bool                              `json:"staffOnly,omitempty"`
+	StaffOnly bool `json:"staffOnly,omitempty"`
+	// Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it
+	// is never in an export, and it is deleted SensitiveRetentionDays after the event ends.
+	Sensitive         bool                              `json:"sensitive,omitempty"`
 	Options           []string                          `json:"options,omitempty"`
 	FileTypes         []string                          `json:"fileTypes,omitempty"` // formats a file question accepts
 	MaxSizeMB         int                               `json:"maxSizeMB,omitempty"` // size limit of a file question
@@ -239,6 +250,10 @@ type Block struct {
 	DateDisplays      map[string]map[string]DateDisplay `json:"dateDisplays,omitempty"`
 	Visibility        []VisibilityCondition             `json:"visibility,omitempty"`
 	Condition         *Condition                        `json:"condition,omitempty"`
+	// ScreenID is the result screen a results block shows.
+	ScreenID string `json:"screenId,omitempty"`
+	// ShowAt is set on a BlockPending only: when the block it holds the place of is sent.
+	ShowAt string `json:"showAt,omitempty"`
 }
 
 type Document struct {
@@ -263,6 +278,9 @@ func (d Document) Validate() error {
 	for _, block := range d.Blocks {
 		if err := validateBlockLayout(block); err != nil {
 			return err
+		}
+		if block.ScreenID != "" && block.Type != BlockResults {
+			return errors.New("only a results block has a screen")
 		}
 		if err := validateVariables(block); err != nil {
 			return err
@@ -500,6 +518,10 @@ func (d Document) Validate() error {
 			if err := validatePartners(block); err != nil {
 				return err
 			}
+		case BlockResults:
+			if _, err := uuid.FromString(block.ScreenID); err != nil || block.ScreenID != strings.ToLower(block.ScreenID) {
+				return errors.New("results block requires a screen")
+			}
 		case BlockDivider:
 			if block.Size != "" && block.Size != "sm" && block.Size != "md" && block.Size != "lg" {
 				return errors.New("divider size is unsupported")
@@ -571,6 +593,32 @@ func validatePartners(block Block) error {
 		}
 	}
 	return nil
+}
+
+// HasResults tells whether the document holds a results block.
+func (d Document) HasResults() bool {
+	for _, block := range d.Blocks {
+		if block.Type == BlockResults {
+			return true
+		}
+	}
+	return false
+}
+
+// ResultScreenIDs lists the result screens the document shows, once each.
+func (d Document) ResultScreenIDs() []uuid.UUID {
+	var ids []uuid.UUID
+	seen := make(map[uuid.UUID]bool)
+	for _, block := range d.Blocks {
+		if block.Type != BlockResults {
+			continue
+		}
+		if id, err := uuid.FromString(block.ScreenID); err == nil && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // ContentImageURLs lists every uploaded image a document references: custom

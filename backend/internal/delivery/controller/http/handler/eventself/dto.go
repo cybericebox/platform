@@ -7,8 +7,11 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -20,41 +23,83 @@ type ownChallengeResponse struct {
 	ID               uuid.UUID                       `json:"ID"`
 	EventChallengeID uuid.UUID                       `json:"EventChallengeID"`
 	Snapshot         json.RawMessage                 `json:"Snapshot" swaggertype:"object"`
-	Readiness        int16                           `json:"Readiness"`
-	SolvedAt         *time.Time                      `json:"SolvedAt"`
-	Points           int32                           `json:"Points"`
-	Order            int32                           `json:"Order"`
-	GroupID          *uuid.UUID                      `json:"GroupID"`
-	GroupName        string                          `json:"GroupName"`
-	GroupOrder       int32                           `json:"GroupOrder"`
-	Infrastructure   bool                            `json:"Infrastructure"`
-	HintsEnabled     bool                            `json:"HintsEnabled"`
+	// AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).
+	AnswerMaxBytes int        `json:"AnswerMaxBytes"`
+	Readiness      int16      `json:"Readiness"`
+	SolvedAt       *time.Time `json:"SolvedAt"`
+	Points         int32      `json:"Points"`
+	Order          int32      `json:"Order"`
+	ModuleName     string     `json:"ModuleName"`
+	Infrastructure bool       `json:"Infrastructure"`
+	HintsEnabled   bool       `json:"HintsEnabled"`
 	// MaxAttempts / AttemptsLeft: the team's wrong flag submissions allowed on this task and what remains; both
 	// null when unlimited or already solved. At AttemptsLeft 0 submissions are refused.
 	MaxAttempts  *int32 `json:"MaxAttempts"`
 	AttemptsLeft *int32 `json:"AttemptsLeft"`
+	// AttemptsUsed: the wrong submissions made so far on a limited task; null when unlimited, solved, or the event's
+	// team detail is minimal.
+	AttemptsUsed *int32 `json:"AttemptsUsed"`
 	// Locked: a prerequisite is unsolved; Snapshot then holds only name and
 	// difficulty and Files is empty.
 	Locked        bool                            `json:"Locked"`
 	Prerequisites []challengePrerequisiteResponse `json:"Prerequisites"`
 	Files         []challengeFileResponse         `json:"Files"`
-	// SolveCount is null when event results are not available to the caller.
+	// ContentFiles are the files of the file blocks of a theory task, with their sizes; the content shows them.
+	ContentFiles []challengeFileResponse `json:"ContentFiles,omitempty"`
+	// Read: the caller marked this theory task as read.
+	Read bool `json:"Read"`
+	// Withdrawn: the organizers withdrew the question; its text stays readable and it takes no answers or hints.
+	Withdrawn bool `json:"Withdrawn"`
+	// SolveCount is null when the event's solves setting hides the number from participants.
 	SolveCount *int64 `json:"SolveCount"`
+	// LastAnswer is the own team's newest answer to the task; null when the event hides it or there is none.
+	LastAnswer *lastAnswerResponse `json:"LastAnswer"`
 	// Hints (hints enabled): Content only once the team unlocked the hint.
 	Hints         []ownHintResponse `json:"Hints"`
 	HintCostTotal int32             `json:"HintCostTotal"`
-	// StageID is the stage of the task's set (null: the whole event). Closed: the stage closed and is not
-	// returnable (visible, no submissions or hints). Practice: solved after a returnable stage closed; the rating
-	// does not count it.
-	StageID  *uuid.UUID `json:"StageID"`
-	Closed   bool       `json:"Closed"`
-	Practice bool       `json:"Practice"`
+	// StageID is the stage of the task's set (null: the whole event). Closed: the part closed
+	// (visible, no submissions or hints).
+	StageID *uuid.UUID `json:"StageID"`
+	Closed  bool       `json:"Closed"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for
-	// it now (after the hint penalty, the current value under dynamic scoring, 0 for a practice solve), the hint
+	// it now (after the hint penalty, the current value under dynamic scoring), the hint
 	// cost charged to the solve and the team member who submitted the accepted answer.
-	AwardedPoints *int32          `json:"AwardedPoints"`
-	HintPenalty   *int32          `json:"HintPenalty"`
-	SolvedBy      *solverResponse `json:"SolvedBy"`
+	AwardedPoints *int32 `json:"AwardedPoints"`
+	HintPenalty   *int32 `json:"HintPenalty"`
+	// FirstSolveBonus is the part of AwardedPoints for being among the first three solves; 0 without one.
+	FirstSolveBonus int32           `json:"FirstSolveBonus"`
+	SolvedBy        *solverResponse `json:"SolvedBy"`
+}
+
+// lastAnswerResponse: only ever the caller's own team's answer.
+type lastAnswerResponse struct {
+	Answer  string    `json:"Answer"`
+	Correct bool      `json:"Correct"`
+	At      time.Time `json:"At"`
+	ByName  string    `json:"ByName"`
+}
+
+func toLastAnswerResponse(v *eventUseCase.LastAnswerView) *lastAnswerResponse {
+	if v == nil {
+		return nil
+	}
+	return &lastAnswerResponse{Answer: v.Answer, Correct: v.Correct, At: v.At, ByName: v.ByName}
+}
+
+type teamAttemptResponse struct {
+	Answer  string    `json:"Answer"`
+	Correct bool      `json:"Correct"`
+	At      time.Time `json:"At"`
+	ByName  string    `json:"ByName"`
+}
+
+// teamAttemptsResponse is the history of the own team's answers to a task, newest first.
+type teamAttemptsResponse struct {
+	Items []teamAttemptResponse `json:"Items"`
+	// Detail is the event's team detail; the list is empty unless it is full.
+	Detail string `json:"Detail" enums:"minimal,normal,full"`
+	// Truncated: older answers than the cap exist.
+	Truncated bool `json:"Truncated"`
 }
 
 type solverResponse struct {
@@ -63,11 +108,10 @@ type solverResponse struct {
 }
 
 type boardStageResponse struct {
-	ID         uuid.UUID `json:"ID"`
-	Name       string    `json:"Name"`
-	OpensAt    time.Time `json:"OpensAt"`
-	ClosesAt   time.Time `json:"ClosesAt"`
-	Returnable bool      `json:"Returnable"`
+	ID       uuid.UUID `json:"ID"`
+	Name     string    `json:"Name"`
+	OpensAt  time.Time `json:"OpensAt"`
+	ClosesAt time.Time `json:"ClosesAt"`
 	// State: open | closed (upcoming stages are never sent).
 	State string `json:"State"`
 }
@@ -91,16 +135,86 @@ type ownBoardResponse struct {
 	// NextOpensAt is the start of the next stage, only during a break.
 	NextOpensAt  *time.Time `json:"NextOpensAt"`
 	NextChangeAt *time.Time `json:"NextChangeAt"`
+	// Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
+	// left. While one blocks the tasks, Challenges is empty.
+	Blocking []blockingItemResponse `json:"Blocking"`
+	// BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is "" | time | button
+	// | dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.
+	BigTasks []bigTaskResponse `json:"BigTasks"`
+	// Countdown is set between the press of the button of a part and T0, and carries the moment only: no name, no task, no
+	// number of tasks is sent before T0. Waiting: a part is open and the team is not in it.
+	Countdown *boardCountdownResponse `json:"Countdown" extensions:"x-nullable"`
+	Waiting   bool                    `json:"Waiting"`
+}
+
+type boardCountdownResponse struct {
+	StartsAt time.Time `json:"StartsAt"`
+}
+
+type bigTaskAfterResponse struct {
+	ID   uuid.UUID `json:"ID"`
+	Name string    `json:"Name"`
+}
+
+type bigTaskResponse struct {
+	ID       uuid.UUID       `json:"ID"`
+	Name     string          `json:"Name"`
+	Story    json.RawMessage `json:"Story" swaggertype:"object"`
+	CoverURL *string         `json:"CoverURL"`
+	// Cover is the generated cover of the module; absent while the task is closed.
+	Cover *coverModel.Cover `json:"Cover,omitempty"`
+	// StoryPlaceholders are the values of the lab the story names; empty while it is closed.
+	StoryPlaceholders []exerciseModel.Placeholder `json:"StoryPlaceholders,omitempty"`
+	// Files are the files of the whole module; empty while it is closed.
+	Files  []challengeFileResponse `json:"Files"`
+	Order  int32                   `json:"Order"`
+	State  string                  `json:"State"`
+	Reason string                  `json:"Reason"`
+	// OpensAt is set only for the reason "time".
+	OpensAt  *time.Time `json:"OpensAt"`
+	ClosesAt *time.Time `json:"ClosesAt"`
+	// After lists the big tasks it comes after that the team has not finished yet.
+	After  []bigTaskAfterResponse `json:"After"`
+	Total  *int32                 `json:"Total"`
+	Solved *int32                 `json:"Solved"`
+}
+
+// blockingItemResponse is a page or a form the person has to confirm. Kind is page or form; Slug is set for a page;
+// Blocks names what it holds back: challenge.view, challenge.submit, lab.access, team.join_or_create, team.manage.
+type blockingItemResponse struct {
+	Kind   string    `json:"Kind"`
+	ID     uuid.UUID `json:"ID"`
+	Slug   string    `json:"Slug"`
+	Title  string    `json:"Title"`
+	Blocks []string  `json:"Blocks"`
 }
 
 func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 	out := ownBoardResponse{Challenges: make([]ownChallengeResponse, 0, len(v.Challenges)), Stages: make([]boardStageResponse, 0, len(v.Stages)),
-		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt}
+		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Waiting: v.Waiting, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
+	if v.Countdown != nil {
+		out.Countdown = &boardCountdownResponse{StartsAt: v.Countdown.StartsAt}
+	}
+	for _, task := range v.BigTasks {
+		after := make([]bigTaskAfterResponse, 0, len(task.After))
+		for _, item := range task.After {
+			after = append(after, bigTaskAfterResponse{ID: item.ID, Name: item.Name})
+		}
+		files := make([]challengeFileResponse, 0, len(task.Files))
+		for _, f := range task.Files {
+			files = append(files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
+		}
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{Cover: task.Cover, Files: files, ID: task.ID, Name: task.Name, Story: task.Story, StoryPlaceholders: task.StoryPlaceholders, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
+	}
+	for _, item := range v.Blocking {
+		out.Blocking = append(out.Blocking, blockingItemResponse{Kind: string(item.Kind), ID: item.ID, Slug: item.Slug, Title: item.Title, Blocks: item.Blocks})
+	}
 	for _, item := range v.Challenges {
 		out.Challenges = append(out.Challenges, toOwnChallengeResponse(item))
 	}
 	for _, stage := range v.Stages {
-		out.Stages = append(out.Stages, boardStageResponse{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, Returnable: stage.Returnable, State: string(stage.State)})
+		out.Stages = append(out.Stages, boardStageResponse{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, State: string(stage.State)})
 	}
 	if c := v.CurrentStage; c != nil {
 		out.CurrentStage = &currentStageResponse{ID: c.ID, Name: c.Name, OpensAt: c.OpensAt, EndsAt: c.EndsAt, Last: c.Last}
@@ -155,6 +269,8 @@ type challengeSolveResponse struct {
 type challengeSolvesPageResponse struct {
 	pagination.CursorPage[challengeSolveResponse]
 	Frozen bool `json:"Frozen"`
+	// Visibility is what the event shows participants of the solves: names | count (Items empty) | hidden (Items empty, Total 0).
+	Visibility string `json:"Visibility" enums:"names,count,hidden"`
 }
 
 // teamMemberResponse.Role is participantModel.TeamRole: 0 captain, 1 member.
@@ -167,9 +283,11 @@ type teamMemberResponse struct {
 	Pending     bool       `json:"Pending"`
 }
 type participantAnswersResponse struct {
-	Form     participantFormResponse `json:"Form"`
-	Answers  map[string]any          `json:"Answers"`
-	Editable bool                    `json:"Editable"`
+	Form    participantFormResponse `json:"Form"`
+	Answers map[string]any          `json:"Answers"`
+	// ErasedAnswers: questions whose answers were removed after their retention period; they are not asked again.
+	ErasedAnswers []string `json:"ErasedAnswers,omitempty"`
+	Editable      bool     `json:"Editable"`
 	// Missing lists the required fields the caller still has to fill;
 	// Blocking: solution submissions wait until they do.
 	Missing  []string `json:"Missing"`
@@ -184,7 +302,7 @@ func toParticipantAnswersResponse(v eventUseCase.OwnParticipantAnswersView) part
 	if missing == nil {
 		missing = []string{}
 	}
-	return participantAnswersResponse{Form: toParticipantFormResponse(v.Form), Answers: participantVisibleAnswers(v.Form.Document, v.Answers), Editable: v.Editable, Missing: missing, Blocking: v.Blocking}
+	return participantAnswersResponse{Form: toParticipantFormResponse(v.Form), Answers: participantVisibleAnswers(v.Form.Document, v.Answers), ErasedAnswers: v.ErasedAnswers, Editable: v.Editable, Missing: missing, Blocking: v.Blocking}
 }
 
 type scoreboardEntryResponse struct {
@@ -195,7 +313,63 @@ type scoreboardEntryResponse struct {
 	NameHidden bool  `json:"NameHidden"`
 	Points     int64 `json:"Points"`
 	Solved     int64 `json:"Solved"`
+	// TaskDone: the questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.
+	TaskDone []int32 `json:"TaskDone,omitempty"`
 }
+
+// ratingScopeResponse is a part that counts in the overall rating at the moment of the read.
+type ratingScopeResponse struct {
+	PartID uuid.UUID `json:"PartID"`
+	// Name is the organizer's own text.
+	Name   string `json:"Name"`
+	Weight int32  `json:"Weight"`
+}
+
+// ratingPartResponse is the standing of a team in one part: the points, the rating 0..100 against the best counted team of the part
+// and the place inside the part. Points are 0 for a reader who sees totals only.
+type ratingPartResponse struct {
+	PartID uuid.UUID `json:"PartID"`
+	Points int64     `json:"Points"`
+	Rating float64   `json:"Rating"`
+	Place  int32     `json:"Place"`
+}
+
+// ratingRowResponse is a team of the overall rating: Rating 0..100 is the main number, Points are the points of the whole event beside it.
+type ratingRowResponse struct {
+	Place    int32     `json:"Place"`
+	TeamID   uuid.UUID `json:"TeamID"`
+	TeamName string    `json:"TeamName"`
+	// NameHidden: the participant's real name is withheld by the event's participants visibility (TeamName is empty).
+	NameHidden bool                 `json:"NameHidden"`
+	Rating     float64              `json:"Rating"`
+	Points     int64                `json:"Points"`
+	Parts      []ratingPartResponse `json:"Parts"`
+}
+
+// resultsRatingResponse is the overall rating of the event: the parts that count and the teams ranked by it.
+type resultsRatingResponse struct {
+	Scopes  []ratingScopeResponse `json:"Scopes"`
+	Entries []ratingRowResponse   `json:"Entries"`
+}
+
+func toResultsRatingResponse(v *eventUseCase.ResultsRatingView) *resultsRatingResponse {
+	if v == nil {
+		return nil
+	}
+	out := &resultsRatingResponse{Scopes: make([]ratingScopeResponse, 0, len(v.Scopes)), Entries: make([]ratingRowResponse, 0, len(v.Entries))}
+	for _, scope := range v.Scopes {
+		out.Scopes = append(out.Scopes, ratingScopeResponse{PartID: scope.PartID, Name: scope.Name, Weight: scope.Weight})
+	}
+	for _, row := range v.Entries {
+		item := ratingRowResponse{Place: row.Place, TeamID: row.TeamID, TeamName: row.TeamName, NameHidden: row.NameHidden, Rating: row.Rating, Points: row.Points, Parts: make([]ratingPartResponse, 0, len(row.Parts))}
+		for _, part := range row.Parts {
+			item.Parts = append(item.Parts, ratingPartResponse{PartID: part.PartID, Points: part.Points, Rating: part.Rating, Place: part.Place})
+		}
+		out.Entries = append(out.Entries, item)
+	}
+	return out
+}
+
 type ownScoreTimelineEntryResponse struct {
 	EventChallengeID uuid.UUID `json:"EventChallengeID"`
 	Points           int32     `json:"Points"`
@@ -211,8 +385,6 @@ type teamResultAttemptResponse struct {
 	AutomaticCorrect, Correct                                  bool
 	Decision                                                   string
 	ReceivedAt                                                 time.Time
-	// Practice: made after a returnable stage closed; never rated.
-	Practice bool
 }
 type ownTeamResultsResponse struct {
 	Entry    scoreboardEntryResponse
@@ -226,6 +398,20 @@ type eventScoreTimelineEntryResponse struct {
 	Points           int32     `json:"Points"`
 	SolvedAt         time.Time `json:"SolvedAt"`
 }
+type resultsFactsResponse struct {
+	Solves      int                              `json:"Solves"`
+	SolvedTasks int                              `json:"SolvedTasks"`
+	FirstSolve  *eventScoreTimelineEntryResponse `json:"FirstSolve,omitempty"`
+}
+
+type bigTaskResultResponse struct {
+	ID    uuid.UUID `json:"ID"`
+	Name  string    `json:"Name"`
+	Total int32     `json:"Total"`
+	// FirstTeamID: the team that finished the task first; absent while none did.
+	FirstTeamID *uuid.UUID `json:"FirstTeamID,omitempty"`
+}
+
 type resultsSnapshotResponse struct {
 	Revision   int64                             `json:"Revision"`
 	Scoreboard []scoreboardEntryResponse         `json:"Scoreboard"`
@@ -235,9 +421,18 @@ type resultsSnapshotResponse struct {
 	Tasks *int64 `json:"Tasks,omitempty"`
 	// MaxPoints: the points all published tasks can award at most (static
 	// points or dynamic max), only on the live screen (view=live).
-	MaxPoints *int64                 `json:"MaxPoints,omitempty"`
-	Freeze    resultsFreezeResponse  `json:"Freeze"`
-	Display   resultsDisplayResponse `json:"Display"`
+	MaxPoints *int64 `json:"MaxPoints,omitempty"`
+	// Facts: ready numbers about the solves, only for a reader who gets no
+	// solve list (a screen or a results block).
+	Facts *resultsFactsResponse `json:"Facts,omitempty"`
+	// BigTasks: the big tasks of the progress columns, only when a table shows them.
+	BigTasks []bigTaskResultResponse `json:"BigTasks,omitempty"`
+	// Scene: the event state the cut was made for (see the screen scenes); empty when not cut.
+	Scene   string                 `json:"Scene,omitempty"`
+	Freeze  resultsFreezeResponse  `json:"Freeze"`
+	Display resultsDisplayResponse `json:"Display"`
+	// Rating is the overall rating of the event (the cumulative rating over its parts); absent while no part counts.
+	Rating *resultsRatingResponse `json:"Rating,omitempty"`
 }
 
 // resultsFreezeResponse: Applied tells whether this response is the frozen
@@ -256,12 +451,19 @@ type resultsDisplayResponse struct {
 	ChartEnabled bool   `json:"ChartEnabled"`
 	ChartTeams   int32  `json:"ChartTeams"`
 	RowsLimit    *int32 `json:"RowsLimit"`
+	// What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the
+	// own total and place are withheld (Rank 0 and Points 0 on the own row).
+	SolvesVisibility string `json:"SolvesVisibility" enums:"names,count,hidden"`
+	ResultsDetail    string `json:"ResultsDetail" enums:"full,totals"`
+	OwnPointsHidden  bool   `json:"OwnPointsHidden"`
 }
 type participantFormResponse struct {
 	Version  int32 `json:"Version"`
 	Enabled  bool  `json:"Enabled"`
 	Required bool  `json:"Required"`
 	Document any   `json:"Document"`
+	// SensitiveRetentionDays: the days after the event the answer to a sensitive question is kept (0: none asked).
+	SensitiveRetentionDays int `json:"SensitiveRetentionDays"`
 }
 
 // participantFormWithAnswersResponse adds the caller's stored answers
@@ -278,6 +480,11 @@ type publicEventContentResponse struct {
 type publicEventPageResponse struct {
 	Page      publicEventPageContentResponse `json:"Page"`
 	Variables map[string]any                 `json:"Variables"`
+	// AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.
+	AwaitsConfirmation bool `json:"AwaitsConfirmation"`
+	// ServerNow is the server's clock; NextChangeAt the next moment another set of blocks is due (null when none is known).
+	ServerNow    time.Time  `json:"ServerNow"`
+	NextChangeAt *time.Time `json:"NextChangeAt"`
 }
 type publicEventPageContentResponse struct {
 	Slug     string `json:"Slug"`
@@ -289,6 +496,10 @@ func toPublicEventPageResponse(v eventUseCase.PublicEventPageView) publicEventPa
 	return publicEventPageResponse{
 		Page:      publicEventPageContentResponse{Slug: v.Page.Slug, Title: v.Page.Title, Document: v.Page.Document},
 		Variables: v.Variables,
+
+		AwaitsConfirmation: v.AwaitsConfirmation,
+		ServerNow:          v.ServerNow,
+		NextChangeAt:       v.NextChangeAt,
 	}
 }
 
@@ -314,7 +525,7 @@ type participantFormAnswerResponse struct {
 // questions are removed here whatever the use case handed over.
 func toParticipantFormResponse(v eventUseCase.ParticipantFormView) participantFormResponse {
 	v = v.ForParticipant()
-	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document}
+	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document, SensitiveRetentionDays: v.SensitiveRetentionDays}
 }
 func toParticipantFormAnswerResponse(v eventUseCase.ParticipantFormAnswerView) participantFormAnswerResponse {
 	return participantFormAnswerResponse{FormVersion: v.FormVersion, Answers: v.Answers, SubmittedAt: v.SubmittedAt}
@@ -352,10 +563,10 @@ type labAccessResponse struct {
 }
 
 func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeResponse {
-	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
-		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, Locked: v.Locked, SolveCount: v.SolveCount, StageID: v.StageID, Closed: v.Closed, Practice: v.Practice,
+	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, ModuleName: v.ModuleName,
+		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Read: v.Read, Withdrawn: v.Withdrawn,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
-		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
+		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty, FirstSolveBonus: v.FirstSolveBonus}
 	if v.SolvedBy != nil {
 		out.SolvedBy = &solverResponse{UserID: v.SolvedBy.UserID, Name: v.SolvedBy.Name}
 	}
@@ -365,10 +576,13 @@ func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeRespons
 	for _, f := range v.Files {
 		out.Files = append(out.Files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
 	}
+	for _, f := range v.ContentFiles {
+		out.ContentFiles = append(out.ContentFiles, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
+	}
 	return out
 }
 func toScoreboardEntryResponse(v eventUseCase.ScoreboardEntryView) scoreboardEntryResponse {
-	return scoreboardEntryResponse{Rank: v.Rank, TeamID: v.TeamID, TeamName: v.TeamName, NameHidden: v.NameHidden, Points: v.Points, Solved: v.Solved}
+	return scoreboardEntryResponse{Rank: v.Rank, TeamID: v.TeamID, TeamName: v.TeamName, NameHidden: v.NameHidden, Points: v.Points, Solved: v.Solved, TaskDone: v.TaskDone}
 }
 func toOwnScoreTimelineEntryResponse(v eventUseCase.OwnScoreTimelineEntryView) ownScoreTimelineEntryResponse {
 	return ownScoreTimelineEntryResponse{EventChallengeID: v.EventChallengeID, Points: v.Points, SolvedAt: v.SolvedAt}
@@ -380,7 +594,7 @@ func toOwnTeamResultsResponse(v eventUseCase.OwnTeamResultsView) ownTeamResultsR
 	}
 	attempts := make([]teamResultAttemptResponse, 0, len(v.Attempts))
 	for _, x := range v.Attempts {
-		attempts = append(attempts, teamResultAttemptResponse{ID: x.ID, EventTeamID: x.EventTeamID, UserID: x.UserID, TeamChallengeID: x.TeamChallengeID, EventChallengeID: x.EventChallengeID, ParticipantName: x.ParticipantName, Answer: x.Answer, AutomaticCorrect: x.AutomaticCorrect, Correct: x.Correct, Decision: x.Decision.String(), ReceivedAt: x.ReceivedAt, Practice: x.Practice})
+		attempts = append(attempts, teamResultAttemptResponse{ID: x.ID, EventTeamID: x.EventTeamID, UserID: x.UserID, TeamChallengeID: x.TeamChallengeID, EventChallengeID: x.EventChallengeID, ParticipantName: x.ParticipantName, Answer: x.Answer, AutomaticCorrect: x.AutomaticCorrect, Correct: x.Correct, Decision: x.Decision.String(), ReceivedAt: x.ReceivedAt})
 	}
 	return ownTeamResultsResponse{Entry: toScoreboardEntryResponse(v.Entry), Timeline: timeline, Attempts: attempts}
 }
@@ -401,9 +615,21 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 	for _, item := range v.Timeline {
 		timeline = append(timeline, eventScoreTimelineEntryResponse{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
 	}
-	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints,
-		Freeze:  toResultsFreezeResponse(v.Freeze),
-		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit}}
+	var facts *resultsFactsResponse
+	if v.Facts != nil {
+		facts = &resultsFactsResponse{Solves: v.Facts.Solves, SolvedTasks: v.Facts.SolvedTasks}
+		if first := v.Facts.FirstSolve; first != nil {
+			facts.FirstSolve = &eventScoreTimelineEntryResponse{EventTeamID: first.EventTeamID, EventChallengeID: first.EventChallengeID, ChallengeName: first.ChallengeName, Points: first.Points, SolvedAt: first.SolvedAt}
+		}
+	}
+	var bigTasks []bigTaskResultResponse
+	for _, task := range v.BigTasks {
+		bigTasks = append(bigTasks, bigTaskResultResponse{ID: task.ID, Name: task.Name, Total: task.Total, FirstTeamID: task.FirstTeamID})
+	}
+	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, BigTasks: bigTasks, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
+		Freeze: toResultsFreezeResponse(v.Freeze), Rating: toResultsRatingResponse(v.Rating),
+		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
+			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}
 }
 
 // eventInfoResponse is the participant-facing view of an event: the tenancy
@@ -451,14 +677,19 @@ type participantEventInfoResponse struct {
 	TeamAdmitted        *bool      `json:"TeamAdmitted"`
 	MinTeamSize         int32      `json:"MinTeamSize"`
 	MaxTeamSize         int32      `json:"MaxTeamSize"`
-	// ShowDifficulty and HintsDisabled (hints hidden for every task).
+	// ShowDifficulty.
 	ShowDifficulty bool `json:"ShowDifficulty"`
-	HintsDisabled  bool `json:"HintsDisabled"`
 	// HasInfrastructureChallenges: infrastructure allowed AND an active
 	// exercise has a lab topology.
 	HasInfrastructureChallenges bool `json:"HasInfrastructureChallenges"`
 	// HintChargeMode: reward (hint costs reduce the solve) | balance.
 	HintChargeMode string `json:"HintChargeMode"`
+	// BoardView: how the board is drawn: list | tiles. A setting of the event.
+	BoardView string `json:"BoardView"`
+	// ResultsPage: the slug of the organizers' own results page this reader may open; "" when there is none or it is not
+	// for them. ResultsPageOwn: an own page exists, so the built-in results page is off.
+	ResultsPage    string `json:"ResultsPage"`
+	ResultsPageOwn bool   `json:"ResultsPageOwn"`
 }
 
 func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) participantEventInfoResponse {
@@ -468,12 +699,13 @@ func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) par
 		participation = &value
 	}
 	return participantEventInfoResponse{
-		EventID: v.EventID, UseVPN: v.UseVPN, CanViewResults: v.CanViewResults, ResultsAvailability: string(v.ResultsAvailability), CanViewParticipants: v.CanViewParticipants,
+		EventID: v.EventID, UseVPN: v.UseVPN, ResultsPage: v.ResultsPage.Slug, ResultsPageOwn: v.ResultsPage.Own, CanViewResults: v.CanViewResults, ResultsAvailability: string(v.ResultsAvailability), CanViewParticipants: v.CanViewParticipants,
 		Participation: participation, RealName: v.RealName, Pseudonym: v.Pseudonym, DisplayName: v.DisplayName,
 		AllowPseudonyms: v.AllowPseudonyms, PseudonymEditable: v.PseudonymEditable, TeamID: v.TeamID, TeamAdmitted: v.TeamAdmitted,
 		MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
-		ShowDifficulty: v.ShowDifficulty, HintsDisabled: v.HintsDisabled, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
+		ShowDifficulty: v.ShowDifficulty, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
 		HintChargeMode: hintChargeModeName(v.HintChargeMode),
+		BoardView:      v.BoardView.String(),
 	}
 }
 
@@ -516,6 +748,10 @@ type publicEventInfoResponse struct {
 	FinishCountdownMinutes int32 `json:"FinishCountdownMinutes"`
 	// FinishCountdownMode: before_end | from_start (see the manage config).
 	FinishCountdownMode string `json:"FinishCountdownMode"`
+	// ResultsPage: the slug of the organizers' own results page this reader may open; "" when there is none or it is not
+	// for them. ResultsPageOwn: an own page exists, so the built-in results page is off.
+	ResultsPage    string `json:"ResultsPage"`
+	ResultsPageOwn bool   `json:"ResultsPageOwn"`
 }
 
 func toPublicEventInfoResponse(v eventUseCase.EventInfoView) publicEventInfoResponse {
@@ -529,6 +765,8 @@ func toPublicEventInfoResponse(v eventUseCase.EventInfoView) publicEventInfoResp
 		StartTime: v.StartTime, FinishTime: v.FinishTime, Status: int32(v.Status),
 		Participation:       participation,
 		Registration:        int32(v.Registration),
+		ResultsPage:         v.ResultsPage.Slug,
+		ResultsPageOwn:      v.ResultsPage.Own,
 		CanViewResults:      v.ResultsAvailability == eventUseCase.ResultsAvailable,
 		ResultsAvailability: string(v.ResultsAvailability),
 		CanViewParticipants: v.ParticipantsVisibility == eventConfigModel.VisibilityPublic,
@@ -685,13 +923,32 @@ type transferCaptainRequest struct {
 
 type submitChallengeRequest struct {
 	Answer string `json:"Answer"`
+	// Options answers a one- or several-option task, Matches a matching table (every left item with one right item);
+	// either stands instead of Answer. The ids are those of the task's snapshot.
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
 }
+
+type matchRequest struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
+}
+
+func toChoice(options []uuid.UUID, matches []matchRequest) eventChallengeModel.Choice {
+	choice := eventChallengeModel.Choice{Options: options}
+	for _, match := range matches {
+		choice.Matches = append(choice.Matches, eventChallengeModel.Match{Left: match.Left, Right: match.Right})
+	}
+	return choice
+}
+
 type submitChallengeResponse struct {
-	Lab        *labview.ParticipantLabResponse `json:"Lab" extensions:"x-nullable"`
-	Correct    bool                            `json:"Correct"`
-	FirstSolve bool                            `json:"FirstSolve"`
-	// Practice: the answer came after a returnable stage closed; verified, not rated.
-	Practice bool `json:"Practice"`
+	Lab     *labview.ParticipantLabResponse `json:"Lab" extensions:"x-nullable"`
+	Correct bool                            `json:"Correct"`
+	// FirstSolve is false whenever the event does not tell participants who solves what.
+	FirstSolve bool `json:"FirstSolve"`
+	// LastAnswer is the own team's newest answer to the task (the one just given); null when the event hides it.
+	LastAnswer *lastAnswerResponse `json:"LastAnswer"`
 }
 
 // ownTeamResponse carries no account ids: Role says whether the caller is the captain.
@@ -703,6 +960,7 @@ type ownTeamResponse struct {
 	JoinCodeExpiresAt *time.Time     `json:"JoinCodeExpiresAt"`
 	MemberCount       int32          `json:"MemberCount"`
 	ExtraFields       map[string]any `json:"ExtraFields"`
+	ErasedFields      []string       `json:"ErasedFields,omitempty"`
 	Role              int16          `json:"Role"`
 	Admitted          bool           `json:"Admitted"`
 	MinTeamSize       int32          `json:"MinTeamSize"`
@@ -714,12 +972,16 @@ type ownTeamResponse struct {
 	// Formed: the roster is closed for good (FormedAt says when).
 	Formed   bool       `json:"Formed"`
 	FormedAt *time.Time `json:"FormedAt"`
+	// Notice is one neutral line when the jury suspended or excluded the team; empty otherwise. Only the team sees it.
+	Notice string `json:"Notice"`
+	// CanAppeal: the latest decision about the team can be appealed now; the page shows the appeal button only then.
+	CanAppeal bool `json:"CanAppeal"`
 }
 
 func toOwnTeamResponse(v eventUseCase.OwnTeamView) ownTeamResponse {
-	return ownTeamResponse{ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, Role: int16(v.Role),
+	return ownTeamResponse{ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, ErasedFields: v.ErasedFields, Role: int16(v.Role),
 		Admitted: v.Admitted, MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
-		MissingFields: nonNilKeys(v.MissingFields), BlockingFields: v.BlockingFields, Formed: v.Formed, FormedAt: v.FormedAt}
+		MissingFields: nonNilKeys(v.MissingFields), BlockingFields: v.BlockingFields, Formed: v.Formed, FormedAt: v.FormedAt, Notice: v.Notice, CanAppeal: v.CanAppeal}
 }
 
 func hintChargeModeName(m eventConfigModel.HintChargeMode) string {

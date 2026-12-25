@@ -97,6 +97,8 @@ type Fleet struct {
 	members     []*Member // ordered by priority, then name
 	// policy is the platform's device resources settings (the frame an agent must meet, the presets).
 	policy resourcesModel.Policy
+	// stream is the lab status the monitoring streams reported (see StreamLabStatus).
+	stream streamLabs
 }
 
 // NewFleet builds a fleet. store may be nil only while the fleet has at most one member.
@@ -238,6 +240,11 @@ func (f *Fleet) memberForCreate(ctx context.Context, group string) (*Member, err
 		return nil, runnersErr
 	}
 	enabled = runners
+	if need.ConsoleLines || need.KernelLog {
+		if enabled, err = consoleRunners(ctx, enabled, exerciseModel.LabNeeds{ConsoleLines: true, KernelLog: need.KernelLog}); err != nil {
+			return nil, err
+		}
+	}
 	if need.Known() {
 		var fitting []*Member
 		var worst *infraModel.FitViolation
@@ -342,6 +349,10 @@ func (f *Fleet) Health(ctx context.Context) error {
 }
 
 func (f *Fleet) DeployLab(ctx context.Context, group, lab string, meta infraModel.LabMeta, topo exerciseModel.Topology) error {
+	// Console lines first, before any agent work: no agent that is used serves them, or none takes this many cables.
+	if err := f.requireConsoleLinesFresh(ctx, topo); err != nil {
+		return err
+	}
 	// The need is read from the presets; then the agent gets explicit resources: requests equal limits, the
 	// size of the preset.
 	policy := f.Policy()
@@ -375,8 +386,12 @@ func (f *Fleet) DeployLab(ctx context.Context, group, lab string, meta infraMode
 			return infraModel.ErrDevicePersistenceUnavailable.Err()
 		}
 	}
-	// The same for the options of contract 1.5: checks, terminal, bootstrap and their sizes.
-	if err = f.requireLabOptions(ctx, m, exerciseModel.NeedsOf(topo, meta.Checks)); err != nil {
+	// The same for the options of contract 1.5: checks, terminal, bootstrap and their sizes; and the console lines of contract 3.1.
+	needs := exerciseModel.NeedsOf(topo, meta.Checks)
+	if err = f.requireLabOptions(ctx, m, needs); err != nil {
+		return err
+	}
+	if err = f.requireConsoleLines(ctx, m, needs); err != nil {
 		return err
 	}
 	if meta.GroupPartID, err = f.partOn(ctx, m, meta.GroupReservation); err != nil {
@@ -398,20 +413,49 @@ func (f *Fleet) DeployLab(ctx context.Context, group, lab string, meta infraMode
 		meta.AgentEnforcesVPNReverse = feat.EnforcesVPNReverse()
 	}
 	err = m.Client.DeployLab(f.withSizes(ctx, m), group, lab, meta, topo)
-	if errors.Is(err, infraModel.ErrDevicePersistenceUnavailable.Err()) {
+	if errors.Is(err, infraModel.ErrDevicePersistenceUnavailable.Err()) || errors.Is(err, exerciseModel.ErrConsoleUnavailable.Err()) ||
+		errors.Is(err, exerciseModel.ErrKernelLogUnavailable.Err()) {
 		// The agent itself refused: what it offers changed since the cached report; the next try sees the truth.
 		refreshOnRefusal(ctx, m.Features, time.Now(), featuresReader(m))
 	}
 	return err
 }
 
+// RequireStartOrder refuses a topology with a start order that no agent in use can hold. The event pre-flight asks it for
+// every task, so an event fails when it is prepared; a deploy asks the agent the lab goes to again (requireLabOptions).
+func (f *Fleet) RequireStartOrder(topo exerciseModel.Topology) error {
+	needs := exerciseModel.LabNeeds{StartOrder: exerciseModel.NeedsOf(topo, nil).StartOrder}
+	if needs.StartOrder == 0 {
+		return nil
+	}
+	var refusal error = exerciseModel.ErrLabOptionUnavailable.WithPublicContext("options", "start order").Err()
+	for _, m := range f.eligible() {
+		if feat := m.Features.Get(); feat != nil {
+			err := feat.RequireLabOptions(needs)
+			if err == nil {
+				return nil
+			}
+			if feat.ServesStartOrder() {
+				refusal = err // a limit is more telling than the absence
+			}
+		}
+	}
+	return refusal
+}
+
 // requireLabOptions refuses a lab that needs an option of the laboratory the agent does not offer. An agent that has not
-// reported is not refused here (it refuses on its own). The cached report may be old (an option can be switched on after
+// reported is not refused here (it refuses on its own), except for a start order, which an older agent would drop without
+// a word. The cached report may be old (an option can be switched on after
 // the agent started): it is read again, once per window, before a refusal stands.
 func (f *Fleet) requireLabOptions(ctx context.Context, m *Member, needs exerciseModel.LabNeeds) error {
 	feat := m.Features.Get()
 	if feat == nil {
-		return nil
+		if needs.StartOrder == 0 {
+			return nil
+		}
+		if feat = refreshOnRefusal(ctx, m.Features, time.Now(), featuresReader(m)); feat == nil {
+			return status.Error(codes.Unavailable, "the features of the laboratory agent are not known yet")
+		}
 	}
 	err := feat.RequireLabOptions(needs)
 	if err == nil {

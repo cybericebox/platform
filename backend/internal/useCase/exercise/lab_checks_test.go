@@ -132,7 +132,7 @@ func TestDeployTestStatus_ShowsTheStateOfStateTasksToTheAuthor(t *testing.T) {
 		failed("service:1", t0.Add(time.Minute)), // continuous, now failing
 		// quiet:1 has no result yet
 	}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: f.q, Infra: &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready"}}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: f.q, Infra: &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready"}}})
 	uc.SetLabChecks(checks)
 
 	st, err := uc.DeployTestStatus(context.Background(), f.userID, f.deployID)
@@ -172,7 +172,7 @@ func TestDeployTestStatus_ShowsTheStateOfStateTasksToTheAuthor(t *testing.T) {
 func TestRunTestDeployChecks_AsksForTheChecksOfOneTask(t *testing.T) {
 	f := newStateFixture(t)
 	infra := &checksInfra{fakeInfra: &fakeInfra{}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: f.q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: f.q, Infra: infra})
 	uc.SetLabChecks(&memoryLabChecks{})
 	ctx := context.Background()
 
@@ -194,7 +194,7 @@ func TestRunTestDeployChecks_AsksForTheChecksOfOneTask(t *testing.T) {
 func TestRunTestDeployChecks_IsRateLimitedPerTask(t *testing.T) {
 	f := newStateFixture(t)
 	infra := &checksInfra{fakeInfra: &fakeInfra{}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: f.q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: f.q, Infra: infra})
 	uc.SetLabChecks(&memoryLabChecks{})
 	now := time.Now()
 	uc.SetClock(func() time.Time { return now })
@@ -219,7 +219,7 @@ func TestRunTestDeployChecks_IsRateLimitedPerTask(t *testing.T) {
 func TestRunTestDeployChecks_OnlyOnALiveOwnLab(t *testing.T) {
 	f := newStateFixture(t)
 	infra := &checksInfra{fakeInfra: &fakeInfra{}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: f.q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: f.q, Infra: infra})
 	uc.SetLabChecks(&memoryLabChecks{})
 	f.deploy.ExpiresAt = time.Now().Add(-time.Minute)
 	require.ErrorIs(t, uc.RunTestDeployChecks(context.Background(), f.userID, f.deployID, f.onceID), exerciseModel.ErrTestDeployNotFound.Err())

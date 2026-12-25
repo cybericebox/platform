@@ -43,12 +43,14 @@ type (
 	}
 
 	// FailureResponse explains a pod that did not start. Reason is ImagePull, CrashLoop, Unschedulable,
-	// StartupTimeout or DoesNotFit; Message is the last error the node reported.
+	// StartupTimeout, DoesNotFit or DependencyFailed; Message is the last error the node reported.
 	FailureResponse struct {
 		Reason       string     `json:"Reason"`
 		Message      string     `json:"Message"`
 		RestartCount int32      `json:"RestartCount"`
 		At           *time.Time `json:"At"`
+		// Dependency (Reason DependencyFailed): the device that did not start, so this one did not either.
+		Dependency string `json:"Dependency,omitempty"`
 	}
 
 	// StandQueueResponse summarizes the labs of one stand that wait in the launch queue: how many, and
@@ -88,6 +90,8 @@ type (
 		// Scheduling is null when the scheduler does not track the device.
 		Scheduling *SchedulingResponse `json:"Scheduling"`
 		Snapshot   *SnapshotResponse   `json:"Snapshot"`
+		// WaitingFor are the devices this one still waits for before it starts; absent when it waits for none.
+		WaitingFor []string `json:"WaitingFor,omitempty"`
 		// Bootstrap is the device's bootstrap: absent for a device without one. Organizers and the task author only.
 		Bootstrap *BootstrapResponse `json:"Bootstrap,omitempty"`
 	}
@@ -170,7 +174,7 @@ func Scheduling(p *exerciseModel.PodScheduling) *SchedulingResponse {
 	}
 	out := &SchedulingResponse{State: p.State, QueuedAt: optionalTime(p.QueuedAt), DispatchedAt: optionalTime(p.DispatchedAt), StartedAt: optionalTime(p.StartedAt)}
 	if f := p.Failure; f != nil {
-		out.Failure = &FailureResponse{Reason: f.Reason, Message: f.Message, RestartCount: f.RestartCount, At: optionalTime(f.At)}
+		out.Failure = &FailureResponse{Reason: f.Reason, Message: f.Message, RestartCount: f.RestartCount, At: optionalTime(f.At), Dependency: f.Dependency}
 	}
 	return out
 }
@@ -183,9 +187,23 @@ func Bootstrap(b *exerciseModel.DeviceBootstrapStatus) *BootstrapResponse {
 	return &BootstrapResponse{Phase: b.Phase, Attempts: b.Attempts, Reason: b.Reason}
 }
 
+// GuestResponse says which agents run in the guest of a vm device.
+type GuestResponse struct {
+	ClipboardAgent bool `json:"ClipboardAgent"`
+	GuestAgent     bool `json:"GuestAgent"`
+}
+
+// Guest maps the agents of a vm guest; nil stays nil.
+func Guest(g *exerciseModel.DeviceGuestAgents) *GuestResponse {
+	if g == nil {
+		return nil
+	}
+	return &GuestResponse{ClipboardAgent: g.ClipboardAgent, GuestAgent: g.GuestAgent}
+}
+
 // Device maps one device.
 func Device(d exerciseModel.LabDeployedDevice) DeviceResponse {
-	return DeviceResponse{Name: d.Name, Ready: d.Ready, Reason: d.Reason, Scheduling: Scheduling(d.Scheduling), Snapshot: Snapshot(d.Snapshot), Bootstrap: Bootstrap(d.Bootstrap)}
+	return DeviceResponse{Name: d.Name, Ready: d.Ready, Reason: d.Reason, Scheduling: Scheduling(d.Scheduling), Snapshot: Snapshot(d.Snapshot), Bootstrap: Bootstrap(d.Bootstrap), WaitingFor: d.WaitingFor}
 }
 
 // Status maps the live state of a lab.

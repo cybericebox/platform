@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/dispatchRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/siteBannerRepo"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
+	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -37,6 +38,7 @@ func bcIDs(rs []broadcastModel.Recipient) map[uuid.UUID]bool {
 
 func TestBroadcastAudience_PlatformScope(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := broadcastRepo.New(db.Queries)
 	a := mustSeedUser(t, db, "bc-plat-a@test.test")
@@ -92,7 +94,7 @@ func TestBroadcastAudience_EventScope(t *testing.T) {
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role) VALUES ($1, $2, 2, $3, $4, 1)`, event.ID, member, rtNow, team)
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 1, $3)`, event.ID, pending, rtNow)
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 3, $3)`, event.ID, rejected, rtNow)
-	rtExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, $3)`, event.ID, staff, rtNow)
+	rtExec(t, db, `INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', $3)`, event.ID, staff, rtNow)
 
 	cases := []struct {
 		name string
@@ -163,19 +165,51 @@ func TestBroadcast_DispatchesLinkAndCounters(t *testing.T) {
 	rtExec(t, db, `INSERT INTO notification_dispatch_targets (dispatch_id, channel, status) VALUES ($1, 'email', 'done'), ($2, 'email', 'error')`, da, db2)
 	rtExec(t, db, `UPDATE notification_dispatch_targets SET error = 'mailbox full' WHERE dispatch_id = $1`, db2)
 
+	// c's letter was deliberately not sent (a reserved domain): done with the reason, neither sent nor failed.
+	c := mustSeedUser(t, db, "bc-link-c@test.test")
+	dc := uuid.Must(uuid.NewV7())
+	if err := dispatches.CreateForBroadcast(ctx, dc, "broadcast", c, nil, &bc.ID); err != nil {
+		t.Fatal(err)
+	}
+	rtExec(t, db, `UPDATE notification_dispatches SET status = 'done' WHERE id = $1`, dc)
+	rtExec(t, db, `INSERT INTO notification_dispatch_targets (dispatch_id, channel, status, error) VALUES ($1, 'email', 'done', 'skipped')`, dc)
+
+	// d's letter was skipped as the journal records it now: its own status, with the reason and its code.
+	d := mustSeedUser(t, db, "bc-link-d@test.test")
+	dd := uuid.Must(uuid.NewV7())
+	if err := dispatches.CreateForBroadcast(ctx, dd, "broadcast", d, nil, &bc.ID); err != nil {
+		t.Fatal(err)
+	}
+	rtExec(t, db, `UPDATE notification_dispatches SET status = 'done' WHERE id = $1`, dd)
+	if err := dispatches.UpsertTarget(ctx, dd, notificationTypes.NotificationChannelEmail, dispatchRepo.TargetResult{
+		Status: dispatchModel.TargetStatusSkipped, Error: "skipped", ReasonCode: dispatchModel.ReasonSkippedReservedDomain,
+		Note: dispatchModel.DeliveryNote{FallbackError: "blocked", FallbackReasonCode: dispatchModel.ReasonSMTPDestinationBlocked},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := dispatches.ListTargets(ctx, dd)
+	if err != nil || len(stored) != 1 || stored[0].ReasonCode != dispatchModel.ReasonSkippedReservedDomain ||
+		stored[0].FallbackReasonCode != dispatchModel.ReasonSMTPDestinationBlocked {
+		t.Fatalf("stored codes = %+v err %v", stored, err)
+	}
+
 	got, err := repo.Get(ctx, bc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SentCount != 1 || got.FailedCount != 1 || got.Status != broadcastModel.StatusSending {
-		t.Fatalf("counters = sent %d failed %d status %s", got.SentCount, got.FailedCount, got.Status)
+	if got.SentCount != 1 || got.FailedCount != 1 || got.SkippedCount != 2 || got.Status != broadcastModel.StatusSending {
+		t.Fatalf("counters = sent %d failed %d skipped %d status %s", got.SentCount, got.FailedCount, got.SkippedCount, got.Status)
+	}
+	list, err := repo.List(ctx, broadcastModel.ListFilter{Limit: 10})
+	if err != nil || len(list) != 1 || list[0].SentCount != 1 || list[0].FailedCount != 1 || list[0].SkippedCount != 2 {
+		t.Fatalf("history counters = %+v err %v", list, err)
 	}
 	queued, err := repo.QueuedUserIDs(ctx, bc.ID)
 	if err != nil || !queued[a] || !queued[b] {
 		t.Fatalf("queued = %v err %v", queued, err)
 	}
-	deliveries, err := repo.Deliveries(ctx, bc.ID, "", 10, 0)
-	if err != nil || len(deliveries) != 2 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
+	deliveries, err := repo.Deliveries(ctx, bc.ID, nil, 10, 0)
+	if err != nil || len(deliveries) != 4 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
 		t.Fatalf("deliveries = %+v err %v (failures must come first)", deliveries, err)
 	}
 	info, err := dispatches.Get(ctx, da)
@@ -395,7 +429,7 @@ func TestBroadcast_HistoryPageNumberMode(t *testing.T) {
 		t.Fatalf("search is case-insensitive: %v", got)
 	}
 	if got := subjects(
-		broadcastModel.ListFilter{Status: "canceled"},
+		broadcastModel.ListFilter{Statuses: []string{"canceled"}},
 	); len(got) != 1 ||
 		got[0] != "Alpha news" {
 		t.Fatalf("status filter: %v", got)
@@ -403,8 +437,11 @@ func TestBroadcast_HistoryPageNumberMode(t *testing.T) {
 	if n := count(broadcastModel.ListFilter{Search: "news"}); n != 2 {
 		t.Fatalf("count follows the search: %d", n)
 	}
-	if n := count(broadcastModel.ListFilter{Status: "sending"}); n != 1 {
+	if n := count(broadcastModel.ListFilter{Statuses: []string{"sending"}}); n != 1 {
 		t.Fatalf("count follows the status: %d", n)
+	}
+	if n := count(broadcastModel.ListFilter{Statuses: []string{"sending", "canceled"}}); n != 2 {
+		t.Fatalf("two statuses give their union: %d", n)
 	}
 	if n := count(broadcastModel.ListFilter{Scope: "platform"}); n != 3 {
 		t.Fatalf("count follows the scope: %d", n)

@@ -11,14 +11,12 @@ import (
 // owned preview identities; the catalog Task is never a response DTO.
 type previewBoardItemResponse struct {
 	moderatorsBoardItemResponse
-	EventExerciseID        uuid.UUID                       `json:"EventExerciseID"`
 	Lab                    *labview.ParticipantLabResponse `json:"Lab"`
 	MaxAttempts            *int32                          `json:"MaxAttempts"`
 	AttemptsLeft           *int32                          `json:"AttemptsLeft"`
 	HintCostTotal          int32                           `json:"HintCostTotal"`
 	StageID                *uuid.UUID                      `json:"StageID"`
 	Closed                 bool                            `json:"Closed"`
-	Practice               bool                            `json:"Practice"`
 	PreviewSelectionID     uuid.UUID                       `json:"PreviewSelectionID"`
 	PreviewRunID           *uuid.UUID                      `json:"PreviewRunID"`
 	PreviewDynamic         bool                            `json:"PreviewDynamic"`
@@ -45,7 +43,7 @@ type previewBoardResponse struct {
 func toPreviewBoardResponse(v eventUseCase.PreviewBoard) previewBoardResponse {
 	out := previewBoardResponse{Challenges: []previewBoardItemResponse{}, Stages: []struct{}{}, ServerNow: v.ServerNow, Availability: previewAvailabilityResponse(v.Availability)}
 	for _, task := range v.Challenges {
-		out.Challenges = append(out.Challenges, previewBoardItemResponse{moderatorsBoardItemResponse: toModeratorsBoardItemResponse(task.OwnChallengeView), EventExerciseID: task.EventExerciseID, Lab: labview.ParticipantLab(task.Lab), MaxAttempts: task.MaxAttempts, AttemptsLeft: task.AttemptsLeft, HintCostTotal: task.HintCostTotal, StageID: task.StageID, Closed: task.Closed, Practice: task.Practice, PreviewSelectionID: task.PreviewSelectionID, PreviewRunID: task.PreviewRunID, PreviewDynamic: task.PreviewDynamic, PreviewExpiresAt: task.PreviewExpiresAt, PreviewAttempts: task.PreviewAttempts, PreviewCorrectAttempts: task.PreviewCorrectAttempts, PreviewCanStart: task.PreviewCanStart})
+		out.Challenges = append(out.Challenges, previewBoardItemResponse{moderatorsBoardItemResponse: toModeratorsBoardItemResponse(task.OwnChallengeView), Lab: labview.ParticipantLab(task.Lab), MaxAttempts: task.MaxAttempts, AttemptsLeft: task.AttemptsLeft, HintCostTotal: task.HintCostTotal, StageID: task.StageID, Closed: task.Closed, PreviewSelectionID: task.PreviewSelectionID, PreviewRunID: task.PreviewRunID, PreviewDynamic: task.PreviewDynamic, PreviewExpiresAt: task.PreviewExpiresAt, PreviewAttempts: task.PreviewAttempts, PreviewCorrectAttempts: task.PreviewCorrectAttempts, PreviewCanStart: task.PreviewCanStart})
 	}
 	return out
 }

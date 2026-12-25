@@ -18,6 +18,8 @@ import (
 const AdminLinkTTL = 30 * time.Minute
 
 var (
+	// ErrAdminLinkNotHolder: somebody else holds full access, so the configured address gets no link.
+	ErrAdminLinkNotHolder = errors.New("somebody else holds full access and SUPER_ADMIN_EMAIL does not: they give access now")
 	// ErrAdminLinkNoSuperAdmin: SUPER_ADMIN_EMAIL is not configured, so there is nobody to issue a link for.
 	ErrAdminLinkNoSuperAdmin = errors.New("SUPER_ADMIN_EMAIL is not set")
 	// ErrAdminLinkAccountActive: the super admin already finished the setup; the link is for the first sign-up only.
@@ -48,6 +50,13 @@ func (u *AuthUseCase) IssueSuperAdminSetupLink(ctx context.Context) (AdminLink, 
 		return AdminLink{}, model.ErrPlatform.WithError(dbErr).WithMessage("Failed to get user by email").Err()
 	}
 	userID := user.ID
+	may, err := u.designatedMayHaveFullAccess(ctx, userID)
+	if err != nil {
+		return AdminLink{}, err
+	}
+	if !may {
+		return AdminLink{}, ErrAdminLinkNotHolder
+	}
 	switch {
 	case repositoryTools.IsObjectNotFoundError(dbErr):
 		userID = tools.NewUUIDv7()

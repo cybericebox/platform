@@ -20,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	assistantHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/assistant"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
@@ -48,11 +49,13 @@ type memStore struct {
 	conn map[string]assistantModel.Connection
 }
 
-func (s *memStore) Get(_ context.Context, e string) (assistantModel.Connection, bool, error) {
+func (s *memStore) Current(context.Context) (assistantModel.Connection, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.conn[e]
-	return c, ok, nil
+	for _, c := range s.conn {
+		return c, true, nil
+	}
+	return assistantModel.Connection{}, false, nil
 }
 
 func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool, error) {
@@ -62,7 +65,14 @@ func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool,
 	return true, nil
 }
 
-func (s *memStore) SetCertificate(context.Context, string, string, string, string, string, time.Time, time.Time) (bool, error) {
+func (s *memStore) Replace(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conn = map[string]assistantModel.Connection{c.Endpoint: c}
+	return nil
+}
+
+func (s *memStore) SetCertificate(context.Context, assistantModel.Connection, string, string, string, time.Time, time.Time) (bool, error) {
 	return false, nil
 }
 
@@ -147,6 +157,24 @@ func (i *importer) ArchiveImportJob(context.Context, uuid.UUID, uuid.UUID) (exer
 	return exerciseUseCase.ImportJobView{State: exerciseModel.ImportJobRunning}, nil
 }
 
+// The edit of an existing task is not exercised here: every archive of these tests is a new task.
+func (i *importer) InspectArchive(r io.ReaderAt, size int64, _ exerciseModel.ArchiveLimits) (exerciseUseCase.InspectedArchive, error) {
+	body, err := io.ReadAll(io.NewSectionReader(r, 0, size))
+	return exerciseUseCase.InspectedArchive{HasImages: string(body) == "PK-with-images"}, err
+}
+func (i *importer) EditedArchiveTarget(context.Context, exerciseUseCase.Actor, exerciseUseCase.InspectedArchive) (exerciseUseCase.EditTarget, error) {
+	return exerciseUseCase.EditTarget{}, nil
+}
+func (i *importer) StaleDraftError(context.Context, uuid.UUID) error {
+	return exerciseModel.ErrDraftModified.Err()
+}
+func (i *importer) PreviewArchiveImport(context.Context, exerciseUseCase.Actor, exerciseUseCase.PreviewArchiveInput) (exerciseUseCase.ArchiveImportPreview, error) {
+	return exerciseUseCase.ArchiveImportPreview{}, nil
+}
+func (i *importer) CommitArchiveImport(context.Context, exerciseUseCase.Actor, exerciseUseCase.CommitArchiveInput) (exerciseUseCase.ArchiveImportStart, error) {
+	return exerciseUseCase.ArchiveImportStart{}, nil
+}
+
 type subjects struct {
 	mu   sync.Mutex
 	rows map[uuid.UUID]uuid.UUID
@@ -178,11 +206,27 @@ func subjectOf(t *testing.T, uc *assistantUseCase.UseCase, user uuid.UUID) strin
 	return s
 }
 
-type files struct{}
-
-func (files) UploadFile(context.Context, string, string, io.Reader, uuid.UUID) (mediaModel.File, error) {
-	return mediaModel.File{ID: taskID}, nil
+// files keeps the last stored archive.
+type files struct {
+	mu   sync.Mutex
+	body []byte
 }
+
+func (f *files) UploadLargeFile(_ context.Context, _, _ string, r io.Reader, _ uuid.UUID, _ int64) (mediaModel.File, error) {
+	body, err := io.ReadAll(r)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.body = body
+	return mediaModel.File{ID: taskID, SizeBytes: int64(len(body))}, err
+}
+
+func (f *files) OpenFileAt(context.Context, uuid.UUID) (io.ReaderAt, mediaModel.File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return bytes.NewReader(f.body), mediaModel.File{ID: taskID}, nil
+}
+
+func (*files) DiscardFile(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
 // port is the handler's use case port over the real assistant use case. Only the author may author.
 type port struct{ *assistantUseCase.UseCase }
@@ -196,8 +240,13 @@ func (p port) RequireAuthor(_ context.Context, a exerciseUseCase.Actor) error {
 func (p port) AssistantProxy(ctx context.Context, u uuid.UUID, c assistantUseCase.Call) (*http.Response, error) {
 	return p.Proxy(ctx, u, c)
 }
+func (p port) AssistantConnected(ctx context.Context) (bool, error) { return p.Connected(ctx) }
 func (p port) AssistantSaveSession(ctx context.Context, a exerciseUseCase.Actor, id string) (bool, error) {
 	return p.SaveSession(ctx, a, id)
+}
+
+func (p port) AssistantSaveStatus(ctx context.Context, u uuid.UUID, id string) (assistantUseCase.SaveStatus, error) {
+	return p.SaveStatus(ctx, u, id)
 }
 
 // protector is the sign-in gate: X-Test-User names the signed-in person, none is a 401 like the real one.
@@ -227,7 +276,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	f := brainfake.New()
-	t.Cleanup(f.Server.Close)
+	t.Cleanup(f.Close)
 	caFile := filepath.Join(t.TempDir(), "brain-ca.crt")
 	if err := os.WriteFile(caFile, f.CAPEM, 0o600); err != nil {
 		t.Fatal(err)
@@ -238,11 +287,10 @@ func newRig(t *testing.T) *rig {
 	}
 	imp := &importer{}
 	uc := assistantUseCase.New(assistantUseCase.Dependencies{
-		Store: &memStore{conn: map[string]assistantModel.Connection{}}, Cipher: cipher, Importer: imp, Files: files{},
-		NamesImages: func(a []byte, _ exerciseModel.ArchiveLimits) bool { return bytes.Equal(a, []byte("PK-with-images")) },
-		Saves:       &saves{rows: map[string]assistantModel.Save{}},
-		Subjects:    &subjects{rows: map[uuid.UUID]uuid.UUID{}},
-		Config:      assistantUseCase.Config{Endpoint: f.Endpoint(), EnrollmentToken: brainfake.Token, CAFile: caFile},
+		Store: &memStore{conn: map[string]assistantModel.Connection{}}, Cipher: cipher, Importer: imp, Files: &files{},
+		Saves:    &saves{rows: map[string]assistantModel.Save{}},
+		Subjects: &subjects{rows: map[uuid.UUID]uuid.UUID{}},
+		Config:   assistantUseCase.Config{Endpoint: f.Endpoint(), GRPCEndpoint: f.GRPCEndpoint(), EnrollmentToken: brainfake.Token, CAFile: caFile},
 	})
 	if _, err = uc.BootstrapBrain(context.Background()); err != nil {
 		t.Fatal(err)
@@ -610,6 +658,34 @@ func TestSaveOfATaskWithImagesAnswers202AndDoesNotTellTheBrainYet(t *testing.T) 
 	}
 }
 
+func TestTheSaveStatusOfARunningImportIsReadWithoutAskingTheBrain(t *testing.T) {
+	r := newRig(t)
+	calls := 0
+	r.fake.Assistant = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/zip")
+		_, _ = w.Write([]byte("PK-with-images"))
+	})
+	state := func() string {
+		resp := r.do(t, author, http.MethodGet, "/api/assistant/sessions/s1/save", nil, nil)
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("status %d %q", resp.StatusCode, resp.Header.Get("Cache-Control"))
+		}
+		return string(decodeEnvelope(t, resp).Data)
+	}
+	if got := state(); got != `{"State":"none"}` {
+		t.Fatalf("before a save: %s", got)
+	}
+	_ = r.do(t, author, http.MethodPost, "/api/assistant/sessions/s1/save", strings.NewReader(`{}`), map[string]string{"Content-Type": "application/json"})
+	asked := calls
+	if got := state(); got != `{"State":"pending"}` || calls != asked {
+		t.Fatalf("while the import runs: %s, the brain was asked %d times more", got, calls-asked)
+	}
+	if other := r.do(t, stranger, http.MethodGet, "/api/assistant/sessions/s1/save", nil, nil); other.StatusCode != http.StatusForbidden {
+		t.Fatalf("a person who may not author: %d", other.StatusCode)
+	}
+}
+
 // ── what the brain says about content types is not trusted ──────────────────
 
 func TestAJSONRouteAnswerOfAnotherTypeIsNotRelayed(t *testing.T) {
@@ -777,6 +853,15 @@ func TestErrorsAreOurEnvelopeWithTheCatalogCodeAndNeverTheBrainsBody(t *testing.
 		}
 		if strings.Contains(raw, "secret_code") || strings.Contains(raw, "brain private text") || strings.Contains(raw, "leak") {
 			t.Errorf("brain %d: the brain's body reached the page: %s", brainStatus, raw)
+		}
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (protector) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
 		}
 	}
 }

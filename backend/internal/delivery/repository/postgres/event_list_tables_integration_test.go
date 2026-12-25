@@ -61,7 +61,7 @@ func TestParticipantsTableFiltersAndSortsColumns(t *testing.T) {
 		{"email contains", `[{"key":"@email","op":"contains","value":"PTABLE-B"}]`, "@email", false, "b"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			query := participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, Filters: []byte(tc.filters), SortKey: tc.sortKey, SortDesc: tc.desc, Limit: 10}
+			query := participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, Filters: []byte(tc.filters), SortKey: tc.sortKey, SortDesc: tc.desc, Limit: 10}
 			rows, err := repo.ListTable(ctx, query)
 			if err != nil {
 				t.Fatalf("ListTable: %v", err)
@@ -75,7 +75,7 @@ func TestParticipantsTableFiltersAndSortsColumns(t *testing.T) {
 			}
 		})
 	}
-	page, err := repo.ListTable(ctx, participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, SortKey: "@email", Limit: 2, Offset: 2})
+	page, err := repo.ListTable(ctx, participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, SortKey: "@email", Limit: 2, Offset: 2})
 	if err != nil || emails(page) != "c" {
 		t.Fatalf("second page = %s err=%v, want c", emails(page), err)
 	}

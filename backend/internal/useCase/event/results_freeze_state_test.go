@@ -62,13 +62,15 @@ func TestResultsFreezeReadUsesCommonGatesWithoutScoreQueries(t *testing.T) {
 			q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(cfg, nil)
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil)
 			q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 7, UpdatedAt: now}, nil)
-			access := event.ResultsAccess{Role: rbac.RolePublic}
+			access := resultsViaBlock(q, eventID, event.ResultsAccess{Role: rbac.RolePublic})
+			ctx := context.Background()
 			if tc.audience == "staff" {
-				access.Role = rbac.RoleAdmin
+				access.UserID = &userID
+				ctx = withAnyStaff(ctx, eventID)
 			}
 			if tc.audience == "participant" || tc.audience == "applicant" {
 				access.UserID, access.Role = &userID, rbac.RoleUser
-				q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+				q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 				status := participantModel.StatusApproved
 				if tc.audience == "applicant" {
 					status = participantModel.StatusPending
@@ -77,7 +79,7 @@ func TestResultsFreezeReadUsesCommonGatesWithoutScoreQueries(t *testing.T) {
 			}
 			// Two calls share event/config state. No score projection query has an expectation.
 			for repeat := 0; repeat < 2; repeat++ {
-				view, err := uc.ResultsFreezeBanner(context.Background(), eventID, access)
+				view, err := uc.ResultsFreezeBanner(ctx, eventID, access)
 				if tc.wantErr != nil {
 					// A viewer who may not read the results has no freeze banner, and no error.
 					if err != nil || view.Applied || view.BannerText != "" {

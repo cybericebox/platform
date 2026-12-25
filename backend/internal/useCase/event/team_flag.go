@@ -83,8 +83,8 @@ func (f *teamFlags) issue(
 	task exerciseModel.Task,
 ) (string, error) {
 	answer := task.Check.Answer
-	if answer == nil {
-		return "", nil // a state task has nothing to issue
+	if answer == nil || !answer.Pinned() {
+		return "", nil // a state task, or an answer judged by what it lists: nothing to issue
 	}
 	if len(answer.Values) == 0 {
 		return flagpattern.Resolve(nil, f.randomBytes, f.source)

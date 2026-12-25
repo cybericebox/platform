@@ -168,9 +168,24 @@ func TestPlatformStandsFilterSearchAndPage(t *testing.T) {
 	if err != nil || total != 2 || len(active) != 2 {
 		t.Fatalf("active = %+v total=%d err=%v", active, total, err)
 	}
-	byEvent, total, err := repo.List(ctx, platformStandRepo.Filter{EventID: uuid.NullUUID{UUID: beta.ID, Valid: true}, Limit: 10})
+	byEvent, total, err := repo.List(ctx, platformStandRepo.Filter{EventIDs: []uuid.UUID{beta.ID}, Limit: 10})
 	if err != nil || total != 1 || byEvent[0].TeamName != "Blue Team" {
 		t.Fatalf("byEvent = %+v total=%d err=%v", byEvent, total, err)
+	}
+	// Two values of one filter give their union; filters narrow each other.
+	for name, tc := range map[string]struct {
+		filter platformStandRepo.Filter
+		want   int64
+	}{
+		"two events":         {platformStandRepo.Filter{EventIDs: []uuid.UUID{alpha.ID, beta.ID}}, 3},
+		"two kinds":          {platformStandRepo.Filter{Kinds: []string{platformStandRepo.KindEvent, platformStandRepo.KindModerators}}, 3},
+		"one kind":           {platformStandRepo.Filter{Kinds: []string{platformStandRepo.KindModerators}}, 0},
+		"event and statuses": {platformStandRepo.Filter{EventIDs: []uuid.UUID{alpha.ID}, Statuses: []eventStandModel.Status{eventStandModel.StatusFailed, eventStandModel.StatusCreating}}, 1},
+	} {
+		tc.filter.Limit = 10
+		if _, got, listErr := repo.List(ctx, tc.filter); listErr != nil || got != tc.want {
+			t.Fatalf("%s: total=%d err=%v, want %d", name, got, listErr, tc.want)
+		}
 	}
 	for search, want := range map[string]int{"amber": 1, "IMBETA": 1, strings.ToLower(alpha.Name): 2, "nothing-matches": 0} {
 		found, _, searchErr := repo.List(ctx, platformStandRepo.Filter{Search: search, Limit: 10})

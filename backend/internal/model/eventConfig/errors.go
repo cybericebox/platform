@@ -10,7 +10,7 @@ import (
 // Error-code convention: see internal/model/exercise/errors.go. Enforced by
 // `mise run lint:errors`. Each var has exactly one non-test call site.
 //
-// EventConfigObjectCode — next free detail code: 24
+// EventConfigObjectCode — next free detail code: 25
 var (
 	ErrFooterSignatureInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).WithMessage("Website footer signature is invalid").WithDetailCode(23)
 	ErrParticipationLocked    = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
@@ -60,8 +60,18 @@ var (
 						WithMessage("The live screen is available to event managers only").WithDetailCode(18)
 	ErrHintChargeModeInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Hint charge mode must be reward or balance").WithDetailCode(19)
+	ErrBoardViewInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("Board view must be list or tiles").WithDetailCode(24)
 	ErrCountdownSettingsInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Finish countdown minutes must be between 1 and 1440").WithDetailCode(20)
+
+	// The notice "the results are published" is sent by hand, after the finish, while participants see the results.
+	ErrResultsNoticeNotFinished = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+					WithMessage("The results notice is sent after the event has finished").WithDetailCode(25)
+	ErrResultsNoticeHidden = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("Participants cannot see the results: they are hidden").WithDetailCode(26)
+	ErrResultsNoticeFrozen = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("The results are still frozen: open them first").WithDetailCode(27)
 
 	// ErrTaskRevealModeInvalid: the task reveal mode is neither all_ready nor as_ready.
 	ErrTaskRevealModeInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).

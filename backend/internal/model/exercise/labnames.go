@@ -2,6 +2,7 @@ package exerciseModel
 
 import (
 	"fmt"
+	"iter"
 	"strconv"
 	"strings"
 
@@ -36,47 +37,52 @@ func LabDeviceNames(devices []Device) []string {
 	return names
 }
 
-// ValidateDeviceNames refuses the first device of the variants named like a platform endpoint (or like the control gateway and its
-// switch of a tools device, which the platform adds to a lab), or with ':' in its name or in
+// ValidateDeviceNames refuses the first device of the variants named like a platform endpoint (or like a control gateway of a tools
+// device, "ctl" or "ctl-2" ... "ctl-8", or the control switch, which the platform adds to a lab), or with ':' in its name or in
 // the name of one of its variables (see ErrNameHasSeparator). A switch or a hub has a display name only, is named in the
 // lab by its id and holds no variables, so it is not checked.
 func ValidateDeviceNames(variants []Variant) error {
+	return firstFailure(func(f *failures) { deviceNameFailures(f, variants) })
+}
+
+// DeviceNameFailures is every failure of ValidateDeviceNames, one per device.
+func DeviceNameFailures(variants []Variant) iter.Seq[error] {
+	return every(func(f *failures) { deviceNameFailures(f, variants) })
+}
+
+func deviceNameFailures(f *failures, variants []Variant) {
 	for vi, variant := range variants {
 		for _, device := range variant.Topology.Devices {
-			// The control gateway and its switch are added by the platform to the lab of a tools device: no device, gateway or switch of
-			// an author may take their names.
-			for _, reserved := range []string{ControlGatewayName, controlSwitchName} {
-				if strings.EqualFold(strings.TrimSpace(device.Name), reserved) {
-					return ErrDeviceNameReserved.WithPublicContext("variant", vi+1).
-						WithPublicContext("device", device.Name).
-						Err()
-				}
-			}
-			if !device.IsNode() {
-				continue
-			}
-			if strings.Contains(device.Name, ":") {
-				return ErrNameHasSeparator.WithPublicContext("variant", vi+1).
-					WithPublicContext("device", device.Name).
-					WithPublicContext("field", "device").
-					Err()
-			}
-			for ei, env := range device.Bootstrap.Env {
-				if strings.Contains(env.Name, ":") {
-					return ErrNameHasSeparator.WithPublicContext("variant", vi+1).
-						WithPublicContext("device", device.Name).
-						WithPublicContext("field", fmt.Sprintf("env[%d].name", ei+1)).
-						WithPublicContext("name", env.Name).
-						Err()
-				}
-			}
-			for _, reserved := range labnames.ReservedDeviceNames {
-				if strings.EqualFold(strings.TrimSpace(device.Name), reserved) {
-					return ErrDeviceNameReserved.WithPublicContext("variant", vi+1).
-						WithPublicContext("device", device.Name).
-						Err()
-				}
-			}
+			f.add(InVariant(deviceNameFailure(device), vi+1))
+		}
+	}
+}
+
+func deviceNameFailure(device Device) error {
+	// The control gateways and their switch are added by the platform to the lab of a tools device: no device, gateway or switch
+	// of an author may take their names.
+	if IsControlGatewayName(device.Name) || strings.EqualFold(strings.TrimSpace(device.Name), controlSwitchName) {
+		return ErrDeviceNameReserved.WithPublicContext("device", device.Name).Err()
+	}
+	if !device.IsNode() {
+		return nil
+	}
+	if strings.Contains(device.Name, ":") {
+		return ErrNameHasSeparator.WithPublicContext("device", device.Name).
+			WithPublicContext("field", "device").
+			Err()
+	}
+	for ei, env := range device.Bootstrap.Env {
+		if strings.Contains(env.Name, ":") {
+			return ErrNameHasSeparator.WithPublicContext("device", device.Name).
+				WithPublicContext("field", fmt.Sprintf("env[%d].name", ei+1)).
+				WithPublicContext("name", env.Name).
+				Err()
+		}
+	}
+	for _, reserved := range labnames.ReservedDeviceNames {
+		if strings.EqualFold(strings.TrimSpace(device.Name), reserved) {
+			return ErrDeviceNameReserved.WithPublicContext("device", device.Name).Err()
 		}
 	}
 	return nil

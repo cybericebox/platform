@@ -20,13 +20,6 @@ type (
 		IDs []uuid.UUID `json:"IDs" binding:"required,min=1,max=200"`
 	}
 
-	// bulkAccessRequest: IDs as bulkExercisesRequest (max = MaxBulkExercises); EventIDs capped as for one task.
-	bulkAccessRequest struct {
-		IDs         []uuid.UUID `json:"IDs" binding:"required,min=1,max=200"`
-		AccessLevel string      `json:"AccessLevel" enums:"all,selected,own,none"`
-		EventIDs    []uuid.UUID `json:"EventIDs" binding:"max=500"`
-	}
-
 	bulkItemResponse struct {
 		ID uuid.UUID `json:"ID"`
 		// Exercise is the changed card; null for a skipped task.
@@ -79,39 +72,6 @@ func (h *Handler) bulkSetArchived(ctx *gin.Context, archived bool) {
 		return
 	}
 	results, err := h.useCase.BulkSetArchived(ctx, actor, req.IDs, archived)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, bulkToResponse(ctx, results))
-}
-
-// bulkSetAccess godoc
-// @Summary  Set the same access on the selected catalog exercises
-// @Tags     exercises
-// @Accept   json
-// @Produce  json
-// @Param    body  body  bulkAccessRequest  true  "exercise IDs (1..200); all | selected (+EventIDs) | own | none"
-// @Success  200  {object}  response.Response{data=bulkResultResponse}
-// @Failure  400  {object}  response.Response
-// @Router   /exercises/bulk/access [put]
-func (h *Handler) bulkSetAccess(ctx *gin.Context) {
-	actor, ok := actorFrom(ctx)
-	if !ok {
-		return
-	}
-	var req bulkAccessRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
-	if !valid {
-		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be all, selected, own or none"))
-		return
-	}
-	in := exerciseUseCase.SetAccessInput{AccessLevel: level, EventIDs: req.EventIDs, UpdatedBy: actor.UserID}
-	results, err := h.useCase.BulkSetAccess(ctx, actor, req.IDs, in)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

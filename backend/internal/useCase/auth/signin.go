@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -30,6 +31,8 @@ func (u *AuthUseCase) SignIn(
 	meta authModel.SessionMetadata,
 ) (sessionCookie, safeRedirect string, err error) {
 	safeRedirect = u.resolveRedirect(redirect)
+	setAttemptUser, attemptDone := u.trackSignIn(attemptMethodPassword, meta)
+	defer func() { attemptDone(err) }()
 
 	account := normalizeEmail(emailAddr)
 	// Throttled BEFORE any lookup or hashing: a locked address costs the server
@@ -51,6 +54,10 @@ func (u *AuthUseCase) SignIn(
 		return "", "", model.ErrPlatform.WithError(dbErr).WithMessage("Failed to get user by email").Err()
 	}
 
+	if dbErr == nil {
+		setAttemptUser(user.ID)
+	}
+
 	// timing-safe: always run bcrypt even when the user is absent or has no hash.
 	if repositoryTools.IsObjectNotFoundError(dbErr) || !user.HasPassword() {
 		_, _ = u.password.Matches(plainPassword, fakeHashedPassword)
@@ -70,7 +77,7 @@ func (u *AuthUseCase) SignIn(
 		return "", "", err
 	}
 
-	cookie, err := u.createSession(ctx, user.ID, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepPassword, safeRedirect, meta)
 	if err != nil {
 		return "", "", err
 	}
@@ -85,18 +92,29 @@ func (u *AuthUseCase) createSession(
 	userID uuid.UUID,
 	meta authModel.SessionMetadata,
 ) (string, error) {
+	cookie, _, err := u.createSessionWithID(ctx, userID, meta)
+	return cookie, err
+}
+
+// createSessionWithID is createSession that also returns the id of the new session.
+func (u *AuthUseCase) createSessionWithID(
+	ctx context.Context,
+	userID uuid.UUID,
+	meta authModel.SessionMetadata,
+) (string, uuid.UUID, error) {
 	now := time.Now()
 	session, err := u.sessions.Create(ctx, authModel.NewSession(userID, meta, u.cfg.SessionIdleTTL, now))
 	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to create session").Err()
+		return "", uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to create session").Err()
 	}
 
 	u.evictOldestSessions(ctx, userID, session.ID)
+	u.claimStaffInvitations(ctx, userID)
 	cookie, err := u.rt.Codec.Seal(sessionPkg.NewTicket(session.ID, userID, now, u.lifetimes()))
 	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to generate session cookie").Err()
+		return "", uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to generate session cookie").Err()
 	}
-	return cookie, nil
+	return cookie, session.ID, nil
 }
 
 // resolveRedirect returns raw if it is a trusted platform URL, else the
@@ -140,6 +158,8 @@ func (u *AuthUseCase) evictOldestSessions(ctx context.Context, userID, keep uuid
 		log.Warn().Err(err).Str("user_id", userID.String()).Msg("Failed to list sessions for the cap")
 		return
 	}
+	// Event-only sessions neither count against the cap nor are pushed out by it.
+	sessions = slices.DeleteFunc(sessions, func(s authModel.Session) bool { return s.EventID != uuid.Nil })
 	if len(sessions) <= limit {
 		return
 	}

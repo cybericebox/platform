@@ -24,6 +24,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -55,13 +56,16 @@ var sessionIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$`)
 type (
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
 		// RequireAuthor: whoever may author tasks somewhere (an admin, or a manager of an event) may use the assistant.
 		RequireAuthor(ctx context.Context, actor exerciseUseCase.Actor) error
+		AssistantConnected(ctx context.Context) (bool, error)
 		AssistantProxy(ctx context.Context, user uuid.UUID, call assistantUseCase.Call) (*http.Response, error)
 		AssistantSaveSession(ctx context.Context, actor exerciseUseCase.Actor, sessionID string) (done bool, err error)
+		AssistantSaveStatus(ctx context.Context, user uuid.UUID, sessionID string) (assistantUseCase.SaveStatus, error)
 	}
 
 	Handler struct {
@@ -77,18 +81,39 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	// self: a signed-in person; author: one who may author tasks somewhere (the same rule as importing a task)
 	self := h.prot.RequirePermission(rbac.PermSelf)
 	long := download.LongOperation()
-	g.GET("ideas", self, h.author, h.passJSON(http.MethodGet, "/v1/assistant/ideas"))
-	g.POST("sessions", self, h.author, h.passJSON(http.MethodPost, "/v1/assistant/sessions"))
-	g.POST("sessions/:id/messages", self, h.author, h.passSessionJSON(http.MethodPost, "/messages"))
-	g.POST("sessions/:id/attachments", self, h.author, h.uploadAttachment)
-	g.DELETE("sessions/:id/attachments/:aid", self, h.author, h.deleteAttachment)
-	g.POST("sessions/:id/start", self, h.author, h.passSessionJSON(http.MethodPost, "/start"))
-	g.POST("sessions/:id/stop", self, h.author, h.passSessionJSON(http.MethodPost, "/stop"))
+	g.GET("status", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.status)
+	g.GET("ideas", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passJSON(http.MethodGet, "/v1/assistant/ideas"))
+	g.POST("sessions", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passJSON(http.MethodPost, "/v1/assistant/sessions"))
+	g.POST("sessions/:id/messages", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodPost, "/messages"))
+	g.POST("sessions/:id/attachments", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.uploadAttachment)
+	g.DELETE("sessions/:id/attachments/:aid", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.deleteAttachment)
+	g.POST("sessions/:id/start", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodPost, "/start"))
+	g.POST("sessions/:id/stop", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodPost, "/stop"))
 	// save imports the finished task (a background import waits for its images), then tells the brain
-	g.POST("sessions/:id/save", long, self, h.author, h.save)
-	g.GET("sessions/:id/archive", self, h.author, h.archive)
-	g.DELETE("sessions/:id", self, h.author, h.passSessionJSON(http.MethodDelete, ""))
-	g.GET("sessions/:id/events", self, h.author, h.events)
+	g.POST("sessions/:id/save", long, h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse).WithData(authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.author, h.save)
+	g.GET("sessions/:id/save", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.saveStatus)
+	g.GET("sessions/:id/archive", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.archive)
+	g.DELETE("sessions/:id", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodDelete, ""))
+	g.GET("sessions/:id/events", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.events)
+}
+
+type statusResponse struct {
+	Connected bool `json:"Connected"`
+}
+
+// GetAssistantStatus godoc
+// @Summary  Whether the authoring assistant is connected; the sites show it only then
+// @Tags     assistant
+// @Produce  json
+// @Success  200  {object}  response.Response{data=statusResponse}
+// @Router   /assistant/status [get]
+func (h *Handler) status(c *gin.Context) {
+	connected, err := h.useCase.AssistantConnected(c.Request.Context())
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithData(c, statusResponse{Connected: connected})
 }
 
 const actorKey = "assistant.actor"
@@ -101,7 +126,7 @@ func (h *Handler) author(c *gin.Context) {
 		response.AbortWithUnauthenticated(c)
 		return
 	}
-	actor := exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}
+	actor := exerciseUseCase.Actor{UserID: claims.UserID}
 	if err := h.useCase.RequireAuthor(c.Request.Context(), actor); err != nil {
 		response.AbortWithError(c, err)
 		return
@@ -249,11 +274,6 @@ func (h *Handler) save(c *gin.Context) {
 	if !ok {
 		return
 	}
-	middleware.LimitBody(c, maxJSONBody)
-	if _, err := io.Copy(io.Discard, c.Request.Body); err != nil {
-		response.AbortWithBadRequest(c, err)
-		return
-	}
 	done, err := h.useCase.AssistantSaveSession(c.Request.Context(), actor, id)
 	if err != nil {
 		response.AbortWithError(c, err)
@@ -266,6 +286,45 @@ func (h *Handler) save(c *gin.Context) {
 		return
 	}
 	response.AbortWithSuccess(c)
+}
+
+type saveStatusResponse struct {
+	// State is none, pending, done or failed.
+	State string `json:"State"`
+	// Code is the platform's error code of a failed save.
+	Code int `json:"Code,omitempty"`
+	// ExerciseID is the module of a done save.
+	ExerciseID string `json:"ExerciseID,omitempty"`
+}
+
+// GetAssistantSaveStatus godoc
+// @Summary  Where the save of the author's session stands, so an opened page shows an import that still runs
+// @Tags     assistant
+// @Produce  json
+// @Param    id   path     string  true  "session id"
+// @Success  200  {object}  response.Response{data=saveStatusResponse}
+// @Router   /assistant/sessions/{id}/save [get]
+func (h *Handler) saveStatus(c *gin.Context) {
+	id := c.Param("id")
+	if !sessionIDPattern.MatchString(id) {
+		response.AbortWithNotFound(c)
+		return
+	}
+	actor, ok := h.actor(c)
+	if !ok {
+		return
+	}
+	status, err := h.useCase.AssistantSaveStatus(c.Request.Context(), actor.UserID, id)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := saveStatusResponse{State: string(status.State), Code: status.Code}
+	if status.ExerciseID != uuid.Nil {
+		out.ExerciseID = status.ExerciseID.String()
+	}
+	privateNoStore(c)
+	response.AbortWithData(c, out)
 }
 
 // archive streams the finished task archive with the brain's file name.

@@ -50,7 +50,7 @@ var (
 	// ErrRuntimeNotSupported: the lab would start without something the document asks for (files, script, command,
 	// terminal, a state check); features lists it.
 	ErrRuntimeNotSupported = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
-				WithMessage("The laboratory cannot apply everything this task asks for yet").
+				WithMessage("The laboratory cannot apply everything this module asks for yet").
 				WithDetailCode(9)
 	// ErrRuntimeDeviceUnresolved: a resolved bootstrap names a device the topology does not have.
 	ErrRuntimeDeviceUnresolved = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
@@ -73,6 +73,11 @@ var (
 	ErrGatewayDeviceInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A gateway has only its own settings: DHCP, DNS and reverse connections").
 				WithDetailCode(24)
+	// ErrStartOrderInvalid: "start this device after others" cannot hold; device names it and reason says why: not_node (a
+	// switch, hub or gateway waits or is waited for), too_many (over MaxStartAfter), self, unknown, repeated or cycle.
+	ErrStartOrderInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The start order of a device is invalid: only nodes, at most 8, never itself and never in a circle").
+				WithDetailCode(47)
 	// ErrServiceUserUnknown: a device is started through the launcher (a bootstrap list, a command or arguments) and the
 	// platform does not know which user its image declares: an image by reference to an external registry, or a platform
 	// image uploaded before its configuration was kept. device and variant name the place, field is "image".
@@ -87,12 +92,29 @@ var (
 	// ErrLabOptionUnavailable: the target laboratory lacks an option the task needs (checks, terminal, a bootstrap limit);
 	// options names it and limit the value when it is a limit.
 	ErrLabOptionUnavailable = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
-				WithMessage("The laboratory does not offer an option this task needs").
+				WithMessage("The laboratory does not offer an option this module needs").
 				WithDetailCode(12)
 	// ErrStateTaskNotForEvent: a task with check.state belongs to the Academy and cannot be part of an event.
 	ErrStateTaskNotForEvent = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A task checked by the state of the lab cannot be used in an event").
 				WithDetailCode(13)
+	// ErrTaskKindInvalid: the kind of a task is unknown, differs between variants, or the task carries what its kind does
+	// not take; field names it.
+	ErrTaskKindInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The task carries something its kind does not take").
+				WithDetailCode(41)
+	// ErrTheoryContentInvalid: a block of a theory task is wrong or the content is empty at publish; field names it.
+	ErrTheoryContentInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The content of the theory task is invalid").
+				WithDetailCode(42)
+	// ErrTheoryMediaTooLarge: a picture of a theory task is over 5 MB or a film over 50 MB; field and limit (bytes) say which.
+	ErrTheoryMediaTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("A picture of the theory is over 5 MB or a video over 50 MB (show a longer video as an embed)").
+				WithDetailCode(44)
+	// ErrTheoryMediaType: a picture of a theory task is not PNG, JPEG or WebP, or a film is not MP4 or WebM; field says which.
+	ErrTheoryMediaType = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("A picture of the theory must be PNG, JPEG or WebP, a video MP4 or WebM").
+				WithDetailCode(45)
 	// ErrTaskLocked: the task waits for other tasks (requires) that are not done; waits_for names them.
 	ErrTaskLocked = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
 			WithMessage("This task opens after the tasks it waits for are done").
@@ -120,7 +142,9 @@ var (
 	// ErrOpponentInvalid: an opponent of a variant is wrong; field is its path under the variant with 1-based
 	// positions (opponents[2].operates[1]) and reason says what is wrong: too_many, role, band, goal_empty,
 	// goal_unknown, goal_repeated, start_unknown, operates_required, operates_forbidden, operates_unknown, foothold_required, foothold_forbidden, foothold_unknown,
-	// operates_repeated, brief_too_long, or forbidden_field (the image, toolset, key or budget are the platform's).
+	// operates_repeated, brief_too_long, forbidden_field (the image, toolset, key or budget are the platform's), or one of the
+	// seat: seat_unknown, seat_no_serial, seat_forbidden, seat_repeated, seat_operated, seat_on_foothold, seat_no_network,
+	// seat_referenced, seat_console_end.
 	ErrOpponentInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("An opponent of the variant is invalid").
 				WithDetailCode(25)
@@ -129,6 +153,16 @@ var (
 	ErrSecretValueMissing = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("Secret variables have no value yet: enter them before publishing").
 				WithDetailCode(26)
+	// ErrNarrativeInvalid: the story of a version is not a rich-text document of the allowed size, or
+	// holds a substitution, or the cover is not a stored raster picture; field names the part (story, cover).
+	ErrNarrativeInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The story or the cover of the module is invalid").
+				WithDetailCode(40)
+	// ErrRichTextInvalid: a description, a hint, a text block of the theory or a story is not a document of the editor
+	// ({"root":{"type":"root","children":[...]}}); field names it.
+	ErrRichTextInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The text is not a document of the editor").
+				WithDetailCode(46)
 	ErrBootstrapTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A bootstrap file is over 256 KiB, or the script and files of a device are over 512 KiB").
 				WithDetailCode(17)

@@ -10,9 +10,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -32,6 +34,7 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
@@ -263,11 +266,12 @@ type (
 
 	standsQuery struct {
 		pagination.OffsetParams
-		EventID string `form:"eventId"`
-		Status  string `form:"status"`
-		// Kind is event (event teams) or moderators (the moderators team); empty for both.
-		Kind   string `form:"kind"`
-		Search string `form:"search"`
+		// EventID, Status and Kind repeat: any of the values. Kind is event (event teams) or moderators (the
+		// moderators team).
+		EventID []string `form:"eventId"`
+		Status  []string `form:"status"`
+		Kind    []string `form:"kind"`
+		Search  string   `form:"search"`
 		// SortBy is event, team, status, updatedAt, statusChangedAt or generation; SortDir asc or desc.
 		SortBy  string `form:"sortBy"`
 		SortDir string `form:"sortDir"`
@@ -276,10 +280,10 @@ type (
 	testLabsQuery struct {
 		pagination.OffsetParams
 		Search string `form:"search"`
-		// Status is active (the lease runs) or expired; Author and Exercise are ids.
-		Status   string `form:"status"`
-		Author   string `form:"author"`
-		Exercise string `form:"exercise"`
+		// Status is active (the lease runs) or expired; Author and Exercise are ids. All three repeat.
+		Status   []string `form:"status"`
+		Author   []string `form:"author"`
+		Exercise []string `form:"exercise"`
 		// SortBy is exercise, author, createdAt or expiresAt; SortDir asc or desc.
 		SortBy  string `form:"sortBy"`
 		SortDir string `form:"sortDir"`
@@ -292,69 +296,69 @@ func NewInfrastructureAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 
 func (h *Handler) Init(router *gin.RouterGroup) {
 	read := h.prot.RequirePermission(rbac.PermInfrastructureRead)
-	router.GET("infrastructure/status", read, h.getStatus)
-	router.GET("infrastructure/summary", read, h.getSummary)
-	router.GET("infrastructure/monitoring/current", read, h.currentLabMonitoring)
-	router.GET("infrastructure/monitoring/observations", read, h.listLabMonitoring)
-	router.GET("infrastructure/monitoring/capacity/current", read, h.currentCapacityMonitoring)
-	router.GET("infrastructure/monitoring/capacity/observations", read, h.listCapacityMonitoring)
-	router.GET("infrastructure/agents", read, h.listAgents)
-	router.POST("infrastructure/agents", h.prot.RequirePermission(rbac.PermInfrastructureWrite), h.createAgent)
-	router.PUT("infrastructure/agents/:agentID", h.prot.RequirePermission(rbac.PermInfrastructureWrite), h.updateAgent)
-	router.DELETE("infrastructure/agents/:agentID", h.prot.RequirePermission(rbac.PermInfrastructureWrite), h.deleteAgent)
-	router.POST("infrastructure/agents/:agentID/check", read, h.checkAgent)
-	router.GET("infrastructure/agents/:agentID/delete-preview", read, h.previewAgentDelete)
-	router.POST("infrastructure/agents/:agentID/reconnect", h.prot.RequirePermission(rbac.PermInfrastructureWrite), h.reconnectAgent)
-	router.POST("infrastructure/agents/:agentID/renew-certificate", h.prot.RequirePermission(rbac.PermInfrastructureWrite), h.renewAgentCertificate)
-	router.POST("infrastructure/agents/:agentID/rotate-access-key", h.prot.RequirePermission(rbac.PermInfrastructureWrite), h.rotateAgentAccessKey)
-	router.GET("infrastructure/stands", read, h.listStands)
+	router.GET("infrastructure/status", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getStatus)
+	router.GET("infrastructure/summary", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getSummary)
+	router.GET("infrastructure/monitoring/current", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.currentLabMonitoring)
+	router.GET("infrastructure/monitoring/observations", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listLabMonitoring)
+	router.GET("infrastructure/monitoring/capacity/current", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.currentCapacityMonitoring)
+	router.GET("infrastructure/monitoring/capacity/observations", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listCapacityMonitoring)
+	router.GET("infrastructure/agents", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listAgents)
+	router.POST("infrastructure/agents", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)), h.createAgent)
+	router.PUT("infrastructure/agents/:agentID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)), h.updateAgent)
+	router.DELETE("infrastructure/agents/:agentID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureDelete), h.prot.RequirePermission(rbac.PermInfrastructureWrite)), h.deleteAgent)
+	router.POST("infrastructure/agents/:agentID/check", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.checkAgent)
+	router.GET("infrastructure/agents/:agentID/delete-preview", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.previewAgentDelete)
+	router.POST("infrastructure/agents/:agentID/reconnect", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)), h.reconnectAgent)
+	router.POST("infrastructure/agents/:agentID/renew-certificate", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)), h.renewAgentCertificate)
+	router.POST("infrastructure/agents/:agentID/rotate-access-key", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)), h.rotateAgentAccessKey)
+	router.GET("infrastructure/stands", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listStands)
 	router.POST(
 		"infrastructure/stands/bulk/recreate",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.bulkRecreateStands,
 	)
 	router.POST(
 		"infrastructure/test-labs/bulk/terminate",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.bulkTerminateTestLabs,
 	)
-	router.GET("infrastructure/stands/events", read, h.listStandEvents)
-	router.GET("infrastructure/stands/facets", read, h.standFacets)
-	router.GET("infrastructure/test-labs/facets", read, h.testLabFacets)
+	router.GET("infrastructure/stands/events", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listStandEvents)
+	router.GET("infrastructure/stands/facets", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.standFacets)
+	router.GET("infrastructure/test-labs/facets", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.testLabFacets)
 	// The target ids live in the route so the audit entry names the stand.
 	router.POST(
 		"infrastructure/stands/:eventID/:teamID/recreate",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.recreateStand,
 	)
-	router.GET("infrastructure/stands/:eventID/:teamID/detail", read, h.getStandDetail)
+	router.GET("infrastructure/stands/:eventID/:teamID/detail", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getStandDetail)
 	// The stand, lab and device live in the route so the audit entry names what was touched.
 	router.POST(
 		"infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/reset",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.resetStandDevice,
 	)
 	router.POST(
 		"infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/rescue",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.rescueStandDevice,
 	)
-	router.GET("infrastructure/test-labs", read, h.listTestLabs)
-	router.GET("infrastructure/test-labs/:labID/detail", read, h.getTestLabDetail)
+	router.GET("infrastructure/test-labs", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listTestLabs)
+	router.GET("infrastructure/test-labs/:labID/detail", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getTestLabDetail)
 	router.POST(
 		"infrastructure/test-labs/:labID/devices/:device/reset",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.resetTestLabDevice,
 	)
 	router.POST(
 		"infrastructure/test-labs/:labID/devices/:device/rescue",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.rescueTestLabDevice,
 	)
 	// The lab id lives in the route so the audit entry names the lab.
 	router.POST(
 		"infrastructure/test-labs/:labID/terminate",
-		h.prot.RequirePermission(rbac.PermInfrastructureWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), h.prot.RequirePermission(rbac.PermInfrastructureWrite)),
 		h.terminateTestLab,
 	)
 }
@@ -425,7 +429,7 @@ func (h *Handler) currentLabMonitoring(ctx *gin.Context) {
 //	@Description	Returns immutable secret-free resource and access observations (snapshots and deltas), newest first, as a cursor page. Requires infrastructure.read (super_admin only).
 //	@Tags		infrastructure
 //	@Produce	json
-//	@Param		eventId		query	string	false	"event ID"
+//	@Param		eventId		query	[]string	false	"event ID (repeat: any of them)"  collectionFormat(multi)
 //	@Param		teamId		query	string	false	"event team ID"
 //	@Param		from		query	string	false	"RFC3339 lower time bound"
 //	@Param		to			query	string	false	"RFC3339 upper time bound"
@@ -506,9 +510,9 @@ func (h *Handler) listCapacityMonitoring(ctx *gin.Context) {
 //	@Description	Platform-wide stand table with event and team names. status is creating, ready, failed, removed or active (creating + ready). Requires infrastructure.read (super_admin only).
 //	@Tags		infrastructure
 //	@Produce	json
-//	@Param		eventId		query	string	false	"event ID"
-//	@Param		status		query	string	false	"creating | ready | failed | removed | active"
-//	@Param		kind		query	string	false	"event | moderators"
+//	@Param		eventId		query	[]string	false	"event ID (repeat: any of them)"  collectionFormat(multi)
+//	@Param		status		query	[]string	false	"creating | ready | failed | removed | active (repeat: any of them)"  collectionFormat(multi)
+//	@Param		kind		query	[]string	false	"event | moderators (repeat: any of them)"  collectionFormat(multi)
 //	@Param		search		query	string	false	"event name or tag, team name"
 //	@Param		sortBy		query	string	false	"event | team | status | reason | cpu | memory | updatedAt | statusChangedAt | generation"
 //	@Param		sortDir		query	string	false	"asc | desc"
@@ -632,9 +636,9 @@ func (h *Handler) recreateStand(ctx *gin.Context) {
 //	@Tags		infrastructure
 //	@Produce	json
 //	@Param		search		query	string	false	"exercise name, author name or email"
-//	@Param		status		query	string	false	"active | expired"
-//	@Param		author		query	string	false	"author user ID"
-//	@Param		exercise	query	string	false	"exercise ID"
+//	@Param		status		query	[]string	false	"active | expired (repeat: any of them)"  collectionFormat(multi)
+//	@Param		author		query	[]string	false	"author user ID, any of them"  collectionFormat(multi)
+//	@Param		exercise	query	[]string	false	"exercise ID, any of them"  collectionFormat(multi)
 //	@Param		sortBy		query	string	false	"exercise | author | variant | status | createdAt | expiresAt"
 //	@Param		sortDir		query	string	false	"asc | desc"
 //	@Param		page		query	int		false	"1-based page"
@@ -744,8 +748,6 @@ func parseObservationWindow(ctx *gin.Context) (observationWindow, bool) {
 
 func parseStatuses(value string) ([]eventStandModel.Status, error) {
 	switch value {
-	case "":
-		return nil, nil
 	case "active":
 		return []eventStandModel.Status{eventStandModel.StatusCreating, eventStandModel.StatusReady}, nil
 	case "creating":
@@ -1016,23 +1018,25 @@ func standsFilter(query standsQuery) (infrastructureUseCase.StandsFilter, error)
 	if !validSort(query.SortBy, query.SortDir, "event", "team", "status", "reason", "cpu", "memory", "updatedAt", "statusChangedAt", "generation") {
 		return filter, errInvalidSort
 	}
-	if query.EventID != "" {
-		id, err := uuid.FromString(query.EventID)
+	for _, raw := range utils.NonEmpty(query.EventID) {
+		id, err := uuid.FromString(raw)
 		if err != nil {
 			return filter, err
 		}
-		filter.EventID = uuid.NullUUID{UUID: id, Valid: true}
+		filter.EventIDs = append(filter.EventIDs, id)
 	}
-	statuses, err := parseStatuses(query.Status)
-	if err != nil {
-		return filter, err
+	for _, raw := range utils.NonEmpty(query.Status) {
+		statuses, err := parseStatuses(raw)
+		if err != nil {
+			return filter, err
+		}
+		filter.Statuses = append(filter.Statuses, statuses...)
 	}
-	filter.Statuses = statuses
-	switch query.Kind {
-	case "", platformStandKindEvent, platformStandKindModerators:
-		filter.Kind = query.Kind
-	default:
-		return filter, errInvalidKind
+	for _, kind := range utils.NonEmpty(query.Kind) {
+		if kind != platformStandKindEvent && kind != platformStandKindModerators {
+			return filter, errInvalidKind
+		}
+		filter.Kinds = append(filter.Kinds, kind)
 	}
 	return filter, nil
 }

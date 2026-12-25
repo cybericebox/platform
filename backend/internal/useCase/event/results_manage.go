@@ -6,18 +6,16 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/mailRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // GetResultsSettings is the moderator "results settings" read.
@@ -37,26 +35,25 @@ func (u *EventUseCase) GetResultsSettings(ctx context.Context, eventID uuid.UUID
 // visibility; live clients reload since the freeze or the presentation moved.
 func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility, in eventConfigModel.ResultsSettings, by uuid.UUID) (ResultsSettingsView, error) {
 	now := time.Now()
-	cfg, err := u.mutateEventConfig(ctx, eventID, func(c *eventConfigModel.EventConfig) error {
+	cfg, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionResultsSettings, func(c *eventConfigModel.EventConfig) error {
 		return c.SetResultsSettings(visibility, in, now, by)
 	})
 	if err != nil {
 		return ResultsSettingsView{}, err
 	}
+	// The settings bind participants at once: the shared results read (which holds the config for a moment) is dropped.
+	u.resultsCache.forget(eventID)
 	if err = u.announceScoreboardReload(ctx, eventID, now); err != nil {
 		return ResultsSettingsView{}, err
 	}
 	return u.resultsSettingsView(ctx, cfg)
 }
 
-// SetResultsOpened ends the freeze ("open results") or restores it.
-// Opening announces participant.event.results_published (participants and
-// managers, Activity), but only while the participants can see the results.
+// SetResultsOpened ends the freeze ("open results") or restores it. It tells nobody: the organizers send the notice
+// themselves (SendResultsNotice).
 func (u *EventUseCase) SetResultsOpened(ctx context.Context, eventID uuid.UUID, opened bool, by uuid.UUID) (ResultsSettingsView, error) {
 	now := time.Now()
-	var newlyOpened bool
-	cfg, err := u.mutateEventConfig(ctx, eventID, func(c *eventConfigModel.EventConfig) error {
-		newlyOpened = opened && c.Results.OpenedAt == nil
+	cfg, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionResultsOpened, func(c *eventConfigModel.EventConfig) error {
 		c.SetResultsOpened(opened, now, by)
 		return nil
 	})
@@ -66,32 +63,7 @@ func (u *EventUseCase) SetResultsOpened(ctx context.Context, eventID uuid.UUID, 
 	if err = u.announceScoreboardReload(ctx, eventID, now); err != nil {
 		return ResultsSettingsView{}, err
 	}
-	if newlyOpened {
-		u.publishResultsOpened(ctx, eventID, cfg.ScoreboardVisibility)
-	}
 	return u.resultsSettingsView(ctx, cfg)
-}
-
-// publishResultsOpened is best-effort: the results are already open, so a
-// failed announcement is logged, not returned. While the participants cannot
-// see the results (unpublished, not started, hidden) the notice is noise.
-func (u *EventUseCase) publishResultsOpened(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility) {
-	if u.signalPublishers == nil || u.uow == nil {
-		return
-	}
-	e, err := u.events.GetByID(ctx, eventID)
-	if err == nil && !participantsSeeResults(visibility, e.Lifecycle, time.Now()) {
-		return
-	}
-	if err == nil {
-		payload := signalModel.EventNoticePayload{ScopeEventID: e.ID, EventTag: e.Tag, EventName: e.Name, EventURL: u.eventURL(e.Tag)}
-		err = u.publishNotice(ctx, signalModel.TypeParticipantEventResultsPublished, &payload, func(context.Context, *mailRepo.Repository) error {
-			return nil
-		})
-	}
-	if err != nil {
-		log.Error().Err(err).Str("event_id", eventID.String()).Msg("Failed to announce opened results")
-	}
 }
 
 // participantsSeeResults: the event is running or finished and its results
@@ -102,6 +74,14 @@ func participantsSeeResults(visibility eventConfigModel.Visibility, lifecycle ev
 	}
 	status := lifecycle.Status(now)
 	return status == eventModel.LifecycleStarted || status == eventModel.LifecycleFinished
+}
+
+// announceScoreboardReloadIn is announceScoreboardReload inside a transaction the caller holds.
+func (u *EventUseCase) announceScoreboardReloadIn(ctx context.Context, repo IRepository, eventID uuid.UUID, now time.Time) error {
+	if _, err := eventResultRepo.New(repo).Advance(ctx, eventID, eventResultRepo.Change{Kind: eventResultRepo.ChangeScoreboardRecalculated, Payload: json.RawMessage(`{}`), CreatedAt: now.UTC()}); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+	}
+	return nil
 }
 
 func (u *EventUseCase) announceScoreboardReload(ctx context.Context, eventID uuid.UUID, now time.Time) error {
@@ -117,9 +97,14 @@ func (u *EventUseCase) resultsSettingsView(ctx context.Context, cfg eventConfigM
 		return ResultsSettingsView{}, err
 	}
 	s := cfg.Results
-	return ResultsSettingsView{ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
+	sentAt, recipients, err := u.resultsNotice(ctx, cfg.EventID)
+	if err != nil {
+		return ResultsSettingsView{}, err
+	}
+	return ResultsSettingsView{NoticeSentAt: sentAt, NoticeRecipients: recipients, UpdatedAt: cfg.UpdatedAt, ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
 		FreezeBannerText: s.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(s.FreezeBannerLevel),
-		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now())}, nil
+		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now()),
+		SolvesVisibility: s.SolvesVisibility.OrDefault(), ShowOwnPoints: s.ShowOwnPoints, ResultsDetail: s.ResultsDetail.OrDefault(), TeamDetail: s.TeamDetail.OrDefault()}, nil
 }
 
 func (u *EventUseCase) eventFinish(ctx context.Context, eventID uuid.UUID) (*time.Time, error) {
@@ -227,6 +212,20 @@ func (u *EventUseCase) AnnulSolve(ctx context.Context, eventID, teamID, challeng
 		return AnnulSolveView{}, err
 	}
 	defer unit.Restore()
+	view, err := u.annulSolveIn(txCtx, txRepo, eventID, teamID, challengeID, reason, by, now)
+	if err != nil {
+		return AnnulSolveView{}, err
+	}
+	if err = unit.Save(); err != nil {
+		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to annul solve").Err()
+	}
+	return view, nil
+}
+
+// annulSolveIn is AnnulSolve inside a unit of work the caller owns and saves: a decision of a case annuls the solve and
+// records the decision together.
+func (u *EventUseCase) annulSolveIn(txCtx context.Context, txRepo IRepository, eventID, teamID, challengeID uuid.UUID, reason string, by uuid.UUID, now time.Time) (AnnulSolveView, error) {
+	var err error
 	// The team must be this event's before any row is locked: a team of another event gets the same answer as a
 	// team without a solve, and its admission and lab rows are never held by this event's managers. The check is a
 	// plain read, so the lock order (lab, then team challenge) stays as everywhere else.
@@ -267,7 +266,7 @@ func (u *EventUseCase) AnnulSolve(ctx context.Context, eventID, teamID, challeng
 	if err != nil {
 		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge result").Err()
 	}
-	if _, _, err = attempts.RefreshSolvedProjectionValue(txCtx, teamChallengeID, effective, nil); err != nil {
+	if _, _, err = attempts.RefreshSolvedProjectionValue(txCtx, teamChallengeID, effective); err != nil {
 		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to recalculate challenge result").Err()
 	}
 	// Removing a solve can move dynamic points of other solves: reload all.
@@ -278,10 +277,13 @@ func (u *EventUseCase) AnnulSolve(ctx context.Context, eventID, teamID, challeng
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, now); err != nil {
 		return AnnulSolveView{}, err
 	}
-	if err = unit.Save(); err != nil {
-		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to annul solve").Err()
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionSolveAnnulled,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID, Reason: reason,
+		Before: eventJournalModel.Facts{"solved": true}, After: eventJournalModel.Facts{"solved": false, "challenge_id": challengeID,
+			"attempts_rejected": len(accepted)}}); err != nil {
+		return AnnulSolveView{}, err
 	}
-	return AnnulSolveView{TeamID: teamID, ChallengeID: challengeID, Rejected: len(accepted)}, nil
+	return AnnulSolveView{TeamID: teamID, ChallengeID: challengeID, Rejected: len(accepted), AttemptIDs: accepted}, nil
 }
 
 // GetSolutionAttemptsStamp is the change marker of the live attempts journal.

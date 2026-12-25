@@ -12,6 +12,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
@@ -43,6 +45,7 @@ type fakeUseCase struct {
 	testID       *uuid.UUID
 	settings     mailUseCase.EventSettingsView
 	journalRows  []dispatchModel.DispatchDetail
+	journalSort  dispatchModel.EventSort
 	// viewer: a read-only event moderator (RequireManageEvent answers like the real access check).
 	viewer bool
 }
@@ -106,6 +109,10 @@ func (f *fakeUseCase) ListEventMailJournal(_ context.Context, eventID uuid.UUID,
 	f.journalEvent, f.journalF = eventID, filter
 	return f.journalRows, int64(len(f.journalRows)), nil
 }
+func (f *fakeUseCase) ListEventMailJournalSorted(_ context.Context, eventID uuid.UUID, filter dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error) {
+	f.journalEvent, f.journalF, f.journalSort = eventID, filter, sort
+	return f.journalRows, int64(len(f.journalRows)), "", nil
+}
 func (f *fakeUseCase) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error {
 	if f.manageDenied {
 		return authModel.ErrInsufficientPermission.Err()
@@ -125,7 +132,8 @@ func serveAs(uc *fakeUseCase, role rbac.Role, method, path, body string) *httpte
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(response.WithErrorHandler, func(c *gin.Context) {
-		c.Request = c.Request.WithContext(rbac.ContextWithCurrentUserSession(c.Request.Context(), rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role}))
+		reqCtx := rbac.ContextWithCurrentUserSession(c.Request.Context(), rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role})
+		c.Request = c.Request.WithContext(rights.WithChecker(reqCtx, rights.NewChecker(mailRights{full: !uc.viewer && !uc.manageDenied}, rights.FactorsOff, nil)))
 	})
 	NewMailAPIHandler(uc, passThrough{}).Init(router.Group("/api"))
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -218,15 +226,35 @@ func TestEventJournal_ForcesEventAndKeepsFilters(t *testing.T) {
 	w := serve(uc, http.MethodGet, "/api/events/"+eventID.String()+"/manage/mail/journal?channel=email&result=error&transport=event", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, eventID, uc.journalEvent)
-	require.Equal(t, "email", uc.journalF.Channel)
-	require.Equal(t, "error", uc.journalF.Result)
-	require.Equal(t, "event", uc.journalF.Transport)
+	require.Equal(t, []string{"email"}, uc.journalF.Channels)
+	require.Equal(t, []string{"error"}, uc.journalF.Results)
+	require.Equal(t, []string{"event"}, uc.journalF.Transports)
+
+	w = serve(uc, http.MethodGet, "/api/events/"+eventID.String()+"/manage/mail/journal?channel=email&channel=in_app&result=error&result=done", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{"email", "in_app"}, uc.journalF.Channels)
+	require.Equal(t, []string{"error", "done"}, uc.journalF.Results)
 }
 
-func TestEventSMTP_WriteNeedsManageAccess(t *testing.T) {
-	uc := &fakeUseCase{manageDenied: true}
-	w := serve(uc, http.MethodPut, "/api/events/"+uuid.Must(uuid.NewV7()).String()+"/manage/mail/smtp", `{"Host":"h","Port":587}`)
-	require.Equal(t, http.StatusForbidden, w.Code)
+func TestEventJournal_SortsByTheListedColumnsOnly(t *testing.T) {
+	uc := &fakeUseCase{}
+	eventID := uuid.Must(uuid.NewV7())
+	base := "/api/events/" + eventID.String() + "/manage/mail/journal?"
+
+	// The cursor of a sorted page is opaque: it is passed on as it is, not read as a dispatch id.
+	w := serve(uc, http.MethodGet, base+"sortBy=recipient&sortDir=asc&cursor=b3BhcXVl&channel=in_app", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, dispatchModel.EventSort{By: "recipient", Desc: false, Channel: "in_app", WithAddress: true, Cursor: "b3BhcXVl"}, uc.journalSort)
+
+	w = serve(uc, http.MethodGet, base+"sortBy=time", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.True(t, uc.journalSort.Desc, "descending unless asked")
+	require.Equal(t, "email", uc.journalSort.Channel)
+
+	for _, query := range []string{"sortBy=password", "sortBy=time%3Bdrop", "sortBy=time&sortDir=up", "sortDir=asc"} {
+		w = serve(uc, http.MethodGet, base+query, "")
+		require.Equal(t, http.StatusBadRequest, w.Code, query)
+	}
 }
 
 func TestIdentity_PlatformAndEventMapBothParties(t *testing.T) {
@@ -241,9 +269,6 @@ func TestIdentity_PlatformAndEventMapBothParties(t *testing.T) {
 	path := "/api/events/" + uuid.Must(uuid.NewV7()).String() + "/manage/mail/identity"
 	require.Equal(t, http.StatusOK, serve(uc, http.MethodPut, path, body).Code)
 	require.Equal(t, want, uc.identity)
-
-	uc = &fakeUseCase{manageDenied: true}
-	require.Equal(t, http.StatusForbidden, serve(uc, http.MethodPut, path, body).Code)
 }
 
 func TestPlatformIdentity_PassesTheSendingDomain(t *testing.T) {
@@ -291,8 +316,6 @@ func TestEventMail_PrivateDataPerRole(t *testing.T) {
 	}{
 		{"owner or write moderator", rbac.RoleUser, false, true},
 		{"read-only moderator", rbac.RoleUser, true, false},
-		{"platform admin", rbac.RoleAdmin, true, true},
-		{"platform admin viewer", rbac.RoleAdminViewer, true, true},
 	}
 	eventID := uuid.Must(uuid.NewV7())
 	for _, c := range cases {
@@ -313,4 +336,23 @@ func TestEventMail_PrivateDataPerRole(t *testing.T) {
 	}
 	// The stored view is not changed by the masking.
 	require.Equal(t, "mailer@uni.edu", settings.SMTP.Username)
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (passThrough) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+// mailRights reads the caller's rights from the fixture: everything, or nothing.
+type mailRights struct{ full bool }
+
+func (r mailRights) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	if !r.full {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
 }

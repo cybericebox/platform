@@ -377,9 +377,6 @@ func (u *EventUseCase) groupRuntimeAuthorized(ctx context.Context, q IRepository
 			if err != nil {
 				return false, err
 			}
-			if s.Returnable && !now.Before(s.ClosesAt) {
-				return true, nil
-			}
 			if l.DesiredState == "Running" && now.Before(s.ClosesAt) {
 				return true, nil
 			}

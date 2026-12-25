@@ -2,6 +2,7 @@ package exerciseModel
 
 import (
 	"fmt"
+	"iter"
 	"regexp"
 	"strings"
 	"time"
@@ -41,9 +42,9 @@ const (
 )
 
 type (
-	// SystemKind is the guest system of a node; reserved for the vm profile.
+	// SystemKind is the guest system of a vm node; empty is linux.
 	SystemKind string
-	// HardwareKind is the kind of virtual hardware of a node; reserved for the vm profile.
+	// HardwareKind is the kind of virtual hardware of a vm node. Stored only: nothing runs differently for it.
 	HardwareKind string
 )
 
@@ -87,7 +88,8 @@ type (
 
 	// Access is one way a participant reaches the device in the browser, without VPN. Kind says which keys apply:
 	// http uses Port and Protocol (http | https, empty = http); terminal uses Command (default /bin/sh) and User (default
-	// the user of the image); vnc and rdp use Port and are reserved (accepted and stored, not served yet).
+	// the user of the image); vnc (the screen of a vm device) takes no key; rdp uses Port and is reserved (accepted and
+	// stored, not served).
 	Access struct {
 		Kind     AccessKind `json:"kind"`
 		Port     int32      `json:"port,omitempty"`
@@ -134,8 +136,8 @@ func (k AccessKind) Valid() bool {
 	}
 }
 
-// Served reports whether the platform runs the kind (vnc and rdp are only accepted and stored for now).
-func (k AccessKind) Served() bool { return k == AccessHTTP || k == AccessTerminal }
+// Served reports whether the platform runs the kind (rdp is only accepted and stored).
+func (k AccessKind) Served() bool { return k == AccessHTTP || k == AccessTerminal || k == AccessVNC }
 
 // AccessOf returns the entry of a kind.
 func (d Device) AccessOf(kind AccessKind) (Access, bool) {
@@ -194,7 +196,19 @@ func validateAccess(list []Access, bad func(string) error) error {
 			if a.Protocol != "" && a.Protocol != "http" && a.Protocol != "https" {
 				return bad(field + ".protocol")
 			}
-		default: // vnc, rdp
+		case AccessVNC:
+			switch {
+			case a.Protocol != "":
+				return bad(field + ".protocol")
+			case a.Port != 0:
+				return bad(field + ".port")
+			case a.Command != "":
+				return bad(field + ".command")
+			case a.User != "":
+				return bad(field + ".user")
+			}
+			continue
+		default: // rdp
 			if a.Protocol != "" {
 				return bad(field + ".protocol")
 			}
@@ -212,34 +226,15 @@ func validateAccess(list []Access, bad func(string) error) error {
 	return nil
 }
 
-// UnappliedKeys names, in document terms, the runtime keys of a node that the laboratory cannot apply on its profile: the
-// bootstrap list (files, script), command, args and the terminal access of a vm-profile device need a guest agent that does
-// not exist yet; the reserved access kinds vnc and rdp are not served on any profile. (A container and a micro-VM apply all of them; bootstrap.env is applied everywhere.)
+// UnappliedKeys names, in document terms, the runtime keys of a node that the laboratory cannot apply: rdp, which nothing
+// serves, and the settings that do not go with the node's profile (see vm.go).
 func (d Device) UnappliedKeys() []string {
 	var keys []string
-	// vnc and rdp are reserved: nothing serves them on any profile, so a lab is not started as if they worked.
-	for _, kind := range []AccessKind{AccessVNC, AccessRDP} {
-		if d.HasAccess(kind) {
-			keys = append(keys, "access."+string(kind))
-		}
+	if d.HasAccess(AccessRDP) {
+		keys = append(keys, "access.rdp")
 	}
-	if d.EffectiveProfile() != NodeProfileVM {
-		return keys
-	}
-	if len(d.Command) > 0 {
-		keys = append(keys, "command")
-	}
-	if len(d.Args) > 0 {
-		keys = append(keys, "args")
-	}
-	if len(d.Bootstrap.Files) > 0 {
-		keys = append(keys, "bootstrap.files")
-	}
-	if d.Bootstrap.Script != "" {
-		keys = append(keys, "bootstrap.script")
-	}
-	if d.HasAccess(AccessTerminal) {
-		keys = append(keys, "access.terminal")
+	if field, reason := d.vmViolation(); reason != "" {
+		keys = append(keys, field)
 	}
 	return keys
 }
@@ -265,7 +260,7 @@ func validateDeviceRuntime(d Device) error {
 		if len(d.Command) > 0 || len(d.Args) > 0 || d.System != "" || d.Hardware != "" ||
 			!d.Bootstrap.IsZero() ||
 			len(d.Access) > 0 {
-			return ErrDeviceTypeInvalid.WithContext("device", d.Name).Err()
+			return ErrDeviceTypeInvalid.WithPublicContext("device", d.Name).Err()
 		}
 		return nil
 	}
@@ -364,51 +359,55 @@ func validateBootstrap(d Device, bad func(string) error) error {
 
 // validateVariables checks the variables of a topology: unique valid names, exactly one of value and template.
 func validateVariables(vars []Variable) error {
+	return firstFailure(func(f *failures) { variableFailures(f, vars) })
+}
+
+func variableFailures(f *failures, vars []Variable) {
 	if len(vars) > MaxVariables {
-		return ErrVariableInvalid.WithPublicContext("field", "variables").Err()
+		f.add(ErrVariableInvalid.WithPublicContext("field", "variables").Err())
 	}
 	seen := make(map[string]struct{}, len(vars))
 	for i, v := range vars {
-		bad := func(key string) error {
-			return ErrVariableInvalid.WithPublicContext("field", fmt.Sprintf("variables[%d].%s", i+1, key)).
-				Err()
-		}
-		if !ValidKey(v.Name) {
-			return bad("name")
-		}
-		if _, duplicate := seen[v.Name]; duplicate {
-			return bad("name")
-		}
+		_, duplicate := seen[v.Name]
 		seen[v.Name] = struct{}{}
-		if (v.Value == "") == (v.Template == "") {
-			return bad("value")
-		}
-		if v.Template != "" {
-			if _, err := flagpattern.ParseVariable(
-				v.Template,
-			); err != nil ||
-				utf8.RuneCountInString(v.Template) > MaxTextAnswerRunes {
-				return bad("template")
-			}
-		} else if len(v.Value) > MaxVariableValueBytes || strings.ContainsFunc(v.Value, unicode.IsControl) {
-			return bad("value")
+		if key := variableInvalid(v, duplicate); key != "" {
+			f.add(ErrVariableInvalid.WithPublicContext("field", fmt.Sprintf("variables[%d].%s", i+1, key)).Err())
 		}
 	}
-	return nil
+}
+
+// variableInvalid names the key of the variable that is wrong, "" when none is.
+func variableInvalid(v Variable, duplicate bool) string {
+	if !ValidKey(v.Name) || duplicate {
+		return "name"
+	}
+	if (v.Value == "") == (v.Template == "") {
+		return "value"
+	}
+	if v.Template != "" {
+		if _, err := flagpattern.ParseVariable(v.Template); err != nil || utf8.RuneCountInString(v.Template) > MaxTextAnswerRunes {
+			return "template"
+		}
+	} else if len(v.Value) > MaxVariableValueBytes || strings.ContainsFunc(v.Value, unicode.IsControl) {
+		return "value"
+	}
+	return ""
 }
 
 // ValidateDeviceRuntime checks the runtime keys (command, args, system, hardware, terminal, bootstrap) of every
 // device of the topology on their own.
 func (t Topology) ValidateDeviceRuntime() error {
-	if err := t.validateGateways(); err != nil {
-		return err
-	}
+	return firstFailure(t.deviceRuntimeFailures)
+}
+
+// DeviceRuntimeFailures is every failure of ValidateDeviceRuntime, one per device.
+func (t Topology) DeviceRuntimeFailures() iter.Seq[error] { return every(t.deviceRuntimeFailures) }
+
+func (t Topology) deviceRuntimeFailures(f *failures) {
+	t.gatewayFailures(f)
 	for _, device := range t.Devices {
-		if err := validateDeviceRuntime(device); err != nil {
-			return err
-		}
+		f.add(validateDeviceRuntime(device))
 	}
-	return nil
 }
 
 // ValidateBootstrapSizes checks the sizes a bootstrap takes in the lab: a file over MaxBootstrapFileBytes, or a script
@@ -416,28 +415,41 @@ func (t Topology) ValidateDeviceRuntime() error {
 // for a file, its path in the device (file). The size of a file of the archive is asked through size (its stored or imported
 // bytes); a file whose size is unknown is an error of size itself.
 func (v Variant) ValidateBootstrapSizes(size func(AttachmentRef) (int64, error)) error {
+	return firstFailure(func(f *failures) { v.bootstrapSizeFailures(f, size) })
+}
+
+// BootstrapSizeFailures is every failure of ValidateBootstrapSizes, one per device.
+func (v Variant) BootstrapSizeFailures(size func(AttachmentRef) (int64, error)) iter.Seq[error] {
+	return every(func(f *failures) { v.bootstrapSizeFailures(f, size) })
+}
+
+func (v Variant) bootstrapSizeFailures(f *failures, size func(AttachmentRef) (int64, error)) {
 	for _, d := range v.Topology.Devices {
-		total := int64(len(d.Bootstrap.Script))
-		for i, f := range d.Bootstrap.Files {
-			field := fmt.Sprintf("bootstrap.files[%d]", i+1)
-			n := int64(len(f.Content))
-			if f.Source != nil {
-				var err error
-				if n, err = size(*f.Source); err != nil {
-					return err
-				}
-				field += ".source"
+		f.add(bootstrapSizeFailure(d, size))
+	}
+}
+
+func bootstrapSizeFailure(d Device, size func(AttachmentRef) (int64, error)) error {
+	total := int64(len(d.Bootstrap.Script))
+	for i, f := range d.Bootstrap.Files {
+		field := fmt.Sprintf("bootstrap.files[%d]", i+1)
+		n := int64(len(f.Content))
+		if f.Source != nil {
+			var err error
+			if n, err = size(*f.Source); err != nil {
+				return err
 			}
-			if n > MaxBootstrapFileBytes {
-				return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", field).
-					WithPublicContext("file", f.Path).WithPublicContext("limit", MaxBootstrapFileBytes).Err()
-			}
-			total += n
+			field += ".source"
 		}
-		if total > MaxBootstrapDeviceBytes {
-			return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", "bootstrap").
-				WithPublicContext("limit", MaxBootstrapDeviceBytes).Err()
+		if n > MaxBootstrapFileBytes {
+			return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", field).
+				WithPublicContext("file", f.Path).WithPublicContext("limit", MaxBootstrapFileBytes).Err()
 		}
+		total += n
+	}
+	if total > MaxBootstrapDeviceBytes {
+		return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", "bootstrap").
+			WithPublicContext("limit", MaxBootstrapDeviceBytes).Err()
 	}
 	return nil
 }

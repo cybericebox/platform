@@ -165,7 +165,8 @@ func flatten(v any) map[string]any {
 		return out
 	}
 	var decoded any
-	if err = json.Unmarshal(raw, &decoded); err != nil {
+	// null (nil, or a typed nil pointer or map, as after a delete) is no fields at all, not a value of its own.
+	if err = json.Unmarshal(raw, &decoded); err != nil || decoded == nil {
 		return out
 	}
 	walk("", decoded, out)

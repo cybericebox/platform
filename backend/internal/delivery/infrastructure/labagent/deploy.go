@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -612,18 +613,25 @@ func (c *Client) labStatus(
 			errNotFound,
 		)
 	}
-	status := mapLabStatus(list.GetItems()[0])
+	status := statusOfLab(list.GetItems()[0], agentEnforces)
+	status.GroupImageWarning = g.GetStatus().GetImageWarning()
+	return status, nil
+}
+
+// statusOfLab is mapLabStatus with the VPN gateways' reverse-connection view, which comes from the labels of the lab and
+// depends on whether the agent enforces the block.
+func statusOfLab(l *labpb.Lab, agentEnforces bool) exerciseModel.LabDeployStatus {
+	status := mapLabStatus(l)
 	for i := range status.Gateways {
 		g := &status.Gateways[i]
 		if g.Kind != "vpn" {
 			continue
 		}
-		labels := list.GetItems()[0].GetLabels()
+		labels := l.GetLabels()
 		g.ReverseConnections = labels[infraModel.LabelVPNReversePrefix+g.Name] == "1"
 		g.Reverse = vpnReverseOf(labels, g.Name, g.LabInitiatedBlocked, agentEnforces)
 	}
-	status.GroupImageWarning = g.GetStatus().GetImageWarning()
-	return status, nil
+	return status
 }
 
 // ListGroupLabs names the Labs of one group. A group the agent does not know has none.
@@ -969,6 +977,7 @@ func mapLabStatus(l *labpb.Lab) exerciseModel.LabDeployStatus {
 			Ready:               d.GetReady(),
 			Reason:              d.GetPodReason(),
 			CPUThrottledPercent: d.GetCpuThrottledPercent(),
+			WaitingFor:          d.GetWaitingFor(),
 		}
 		if sn := d.GetSnapshot(); sn != nil {
 			device.Snapshot = &exerciseModel.DeviceSnapshot{
@@ -983,6 +992,10 @@ func mapLabStatus(l *labpb.Lab) exerciseModel.LabDeployStatus {
 		}
 		device.Scheduling = mapPodScheduling(d.GetScheduling())
 		device.Bootstrap = mapBootstrap(d.GetBootstrap())
+		device.Stopped = d.GetStopped()
+		if g := d.GetGuest(); g != nil {
+			device.Guest = &exerciseModel.DeviceGuestAgents{ClipboardAgent: g.GetClipboardAgent(), GuestAgent: g.GetGuestAgent(), ObservedAt: unixMilli(g.GetObservedUnixMs())}
+		}
 		out.Devices = append(out.Devices, device)
 	}
 	for _, a := range st.GetAccess() {
@@ -990,8 +1003,32 @@ func mapLabStatus(l *labpb.Lab) exerciseModel.LabDeployStatus {
 			Device: a.GetDevice(), Port: a.GetPort(), Protocol: a.GetProtocol(), URL: a.GetUrl(),
 		})
 	}
+	for _, c := range st.GetConsoleCables() {
+		out.ConsoleCables = append(out.ConsoleCables, exerciseModel.LabConsoleCable{
+			SerialDevice: c.GetSerialDevice(), SerialPort: c.GetSerialPort(), ConsoleDevice: c.GetConsoleDevice(), ConsolePort: c.GetConsolePort(),
+			LineUp: c.GetLineUp(), Reason: consoleCableReason(c.GetLineUp(), c.GetReason()),
+		})
+	}
 	out.FillQueueDetails()
 	return out
+}
+
+// consoleCableReasons are the reasons a line is down that the laboratory reports (the Ready condition of a ConsoleCable); another
+// text is not passed on as it is.
+var consoleCableReasons = []string{
+	exerciseModel.ConsoleCableWaitingForDevice, exerciseModel.ConsoleCablePortDown, exerciseModel.ConsoleCablePeerUnreachable,
+	exerciseModel.ConsoleCableNodeLineLimit,
+}
+
+// consoleCableReason is the reason of a line that is down: one of the fixed list, else "Unknown"; empty while the line is up.
+func consoleCableReason(up bool, reason string) string {
+	if up {
+		return ""
+	}
+	if slices.Contains(consoleCableReasons, reason) {
+		return reason
+	}
+	return exerciseModel.ConsoleCableUnknown
 }
 
 // mapBootstrap maps the bootstrap state of a device; nil when the device has none (or the laboratory has not seen it yet).
@@ -1036,6 +1073,7 @@ func mapPodScheduling(p *labpb.PodScheduling) *exerciseModel.PodScheduling {
 			Reason:       f.GetReason(),
 			Message:      f.GetMessage(),
 			RestartCount: f.GetRestartCount(),
+			Dependency:   f.GetDependency(),
 			At:           unixMilli(f.GetAtUnixMs()),
 		}
 	}
@@ -1066,6 +1104,15 @@ func agentErr(op string, err error) error {
 	if labclient.IsRegistryNotAllowed(err) {
 		return fmt.Errorf("%s: %w: %s", op, exerciseModel.ErrLabOptionUnavailable.WithPublicContext("options", "registry").Err(), status.Convert(err).Message())
 	}
+	// Console ports or cables the laboratory refuses (contract 3.1): the platform checks the same rules first, so the two disagree.
+	// The agent's message (it names the variant, the device and the port) goes to the log, not to the user.
+	if isRefusedSpec(err, labclient.ReasonConsoleCableInvalid) {
+		return fmt.Errorf("%s: %w: %s", op, exerciseModel.ErrConsoleSpecRefused.Err(), status.Convert(err).Message())
+	}
+	// The same for a start order (contract 3.8): the platform checks the same rules first.
+	if isRefusedSpec(err, labclient.ReasonStartOrderInvalid) {
+		return fmt.Errorf("%s: %w: %s", op, exerciseModel.ErrStartOrderInvalid.Err(), status.Convert(err).Message())
+	}
 	if labclient.IsTerminating(err) {
 		return &infraModel.TerminatingError{
 			Message:    fmt.Sprintf("%s: %s", op, err),
@@ -1074,6 +1121,21 @@ func agentErr(op string, err error) error {
 		}
 	}
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+// isRefusedSpec reports whether err is the refusal of a lab spec that breaks a rule of the laboratory (InvalidArgument with
+// that ErrorInfo reason: console ports and cables, or the start order).
+func isRefusedSpec(err error, reason string) bool {
+	st, ok := status.FromError(err)
+	if !ok || st.Code() != codes.InvalidArgument {
+		return false
+	}
+	for _, d := range st.Details() {
+		if info, isInfo := d.(*errdetails.ErrorInfo); isInfo && info.GetDomain() == labclient.ErrorDomain && info.GetReason() == reason {
+			return true
+		}
+	}
+	return false
 }
 
 // unixMilli is the zero time for 0 (the agent's "never"/"not yet").

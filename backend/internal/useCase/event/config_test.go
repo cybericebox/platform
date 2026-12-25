@@ -139,6 +139,7 @@ func TestParticipantEventInfoRequiresApprovalAndExposesVPNIntent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := newFormGateMock(ctrl)
+			q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := newUC(q)
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
@@ -462,6 +463,7 @@ func TestGetEventConfig_ConcurrentCreateRace_ReturnsWinnerRow(t *testing.T) {
 func TestGetEventInfo_ComposesEventAndConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
+	q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())
 	t0 := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
@@ -529,7 +531,7 @@ func TestCreateEvent_AlsoCreatesConfig(t *testing.T) {
 	uc := newUC(q)
 	adminID := uuid.Must(uuid.NewV7())
 	availableFrom := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
-	archiveAt := time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC)
+	archiveAt := time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC)
 
 	q.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -562,13 +564,6 @@ func TestCreateEvent_AlsoCreatesConfig(t *testing.T) {
 				CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt,
 			}, nil
 		})
-	q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg postgres.CreateEventManagerParams) (postgres.EventManager, error) {
-			if arg.EventID == uuid.Nil || arg.UserID != adminID || arg.Role != 0 {
-				t.Fatalf("want owner membership for the event creator, got %+v", arg)
-			}
-			return postgres.EventManager{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
-		})
 
 	v, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "myevent", Name: "My Event", AvailableFrom: availableFrom, ArchiveAt: archiveAt, CreatedBy: adminID,
@@ -599,6 +594,7 @@ func TestParticipantEventInfoExposesBoardPresentationAndInfrastructure(t *testin
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := newFormGateMock(ctrl)
+			q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, Media: newTemplateMediaFake(), Topologies: dynamicTopologyResolver{}})
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).
@@ -614,7 +610,7 @@ func TestParticipantEventInfoExposesBoardPresentationAndInfrastructure(t *testin
 			if err != nil {
 				t.Fatalf("GetApprovedParticipantInfo: %v", err)
 			}
-			if view.ShowDifficulty || view.HintsDisabled || view.HasInfrastructureChallenges != tc.wantInfra {
+			if view.ShowDifficulty || view.HasInfrastructureChallenges != tc.wantInfra {
 				t.Fatalf("unexpected projection: %+v", view)
 			}
 		})
@@ -687,9 +683,13 @@ func TestUpdateEventConfig_TeamLimitChangeRebuildsEveryFlagFilterInOneTransactio
 	gomock.InOrder(
 		q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(row, nil),
 		q.EXPECT().UpdateEventConfig(gomock.Any(), gomock.Any()).Return(int64(1), nil),
-		q.EXPECT().ListEventExercises(gomock.Any(), eventID).Return([]postgres.EventExercise{
-			{ID: high, EventID: eventID, ExerciseVersionID: versionHigh}, {ID: low, EventID: eventID, ExerciseVersionID: versionLow},
-		}, nil),
+		// The config change commits in its own unit first; the rebuild is the next one.
+		q.EXPECT().ListEventExercises(gomock.Any(), eventID).DoAndReturn(func(context.Context, uuid.UUID) ([]postgres.EventExercise, error) {
+			unit.saved = false
+			return []postgres.EventExercise{
+				{ID: high, EventID: eventID, ExerciseVersionID: versionHigh}, {ID: low, EventID: eventID, ExerciseVersionID: versionLow},
+			}, nil
+		}),
 		q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), low).Return(nil),
 		q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), high).Return(nil),
 		q.EXPECT().

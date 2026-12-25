@@ -11,16 +11,23 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-const listEventManagerUserIDs = `-- name: ListEventManagerUserIDs :many
-SELECT user_id
-FROM event_managers
-WHERE event_id = $1
-ORDER BY user_id
+const listEventRightHolderUserIDs = `-- name: ListEventRightHolderUserIDs :many
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE h.event_id = $1::uuid
+  AND access_role_has(h.role_key, $2)
+ORDER BY 1
 `
 
-// Every management membership of the Event (owner, moderator, viewer).
-func (q *Queries) ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventManagerUserIDs, eventID)
+type ListEventRightHolderUserIDsParams struct {
+	EventID  uuid.UUID `json:"event_id"`
+	RightKey string    `json:"right_key"`
+}
+
+// Those who hold the right through a role at this event. Holders on everything are not listed: the messages of one
+// event go to its own people.
+func (q *Queries) ListEventRightHolderUserIDs(ctx context.Context, arg ListEventRightHolderUserIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventRightHolderUserIDs, arg.EventID, arg.RightKey)
 	if err != nil {
 		return nil, err
 	}
@@ -39,18 +46,17 @@ func (q *Queries) ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID
 	return items, nil
 }
 
-const listEventWriteManagerUserIDs = `-- name: ListEventWriteManagerUserIDs :many
-SELECT user_id
-FROM event_managers
-WHERE event_id = $1
-  AND role IN (0, 1)
-ORDER BY user_id
+const listRightHolderUserIDs = `-- name: ListRightHolderUserIDs :many
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE h.event_id IS NULL
+  AND access_role_has(h.role_key, $1)
+ORDER BY 1
 `
 
-// Owners and moderators: the memberships that may act on participants
-// (viewers are read-only).
-func (q *Queries) ListEventWriteManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventWriteManagerUserIDs, eventID)
+// Accounts in use that hold the right on everything: who is told about what that right decides.
+func (q *Queries) ListRightHolderUserIDs(ctx context.Context, rightKey string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listRightHolderUserIDs, rightKey)
 	if err != nil {
 		return nil, err
 	}
@@ -62,68 +68,6 @@ func (q *Queries) ListEventWriteManagerUserIDs(ctx context.Context, eventID uuid
 			return nil, err
 		}
 		items = append(items, user_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPlatformAdminUserIDs = `-- name: ListPlatformAdminUserIDs :many
-SELECT id
-FROM users
-WHERE role IN ('super_admin', 'admin')
-  AND status = 'active'
-  AND deleted_at IS NULL
-ORDER BY id
-`
-
-// Active platform administrators (super admins and admins; read-only admin
-// viewers cannot act on requests).
-func (q *Queries) ListPlatformAdminUserIDs(ctx context.Context) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listPlatformAdminUserIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSuperAdminUserIDs = `-- name: ListSuperAdminUserIDs :many
-SELECT id
-FROM users
-WHERE role = 'super_admin'
-  AND status = 'active'
-  AND deleted_at IS NULL
-ORDER BY id
-`
-
-// Active super admins: the only role that sees and decides infrastructure (resource requests and alarms,
-// elevations).
-func (q *Queries) ListSuperAdminUserIDs(ctx context.Context) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listSuperAdminUserIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

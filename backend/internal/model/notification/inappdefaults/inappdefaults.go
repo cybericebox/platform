@@ -27,6 +27,11 @@ type Template struct {
 // the defaults skip them.
 var StartupSeeded = map[string]bool{
 	"exercise.elevation.requested": true, "exercise.elevation.approved": true, "exercise.elevation.rejected": true,
+	"participant.fair_play.decision": true, "participant.fair_play.answer": true,
+	"event.modules.unscheduled":        true,
+	"event.modules.none_visible":       true,
+	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true,
+	"event.head.assigned": true, "event.head.removed": true,
 }
 
 // All returns the copy of lang, one entry per type whose text is rewritten.
@@ -39,6 +44,8 @@ func All(lang Lang) []Template {
 
 var uk = []Template{
 	{"flag_accepted", "Прапор зараховано", "«{{.Challenge}}»: {{.Points}} балів.", ""},
+	{"event.head.assigned", "Вас призначено власником заходу", "Вас призначено власником заходу «{{.event_name}}». {{.note}}", "{{.event_url}}manage/"},
+	{"event.head.removed", "Ви більше не власник заходу", "Ви більше не власник заходу «{{.event_name}}». {{.note}}", "{{.event_url}}"},
 	{"event.manager.assigned", "Вам надано доступ до заходу", "Вас призначено {{.role_name}} заходу «{{.event_name}}».", "{{.event_url}}manage/"},
 	{"event.lab.failed", "Лабораторія не працює", "Команда «{{.team_name}}», захід «{{.event_name}}». Перевірте лабораторію на сторінці «Лабораторії».", ""},
 	{"participant.approval_registration.submitted", "Заявку подано", "Заявку на участь у заході «{{.event_name}}» отримано. Очікуйте рішення.", ""},
@@ -53,6 +60,13 @@ var uk = []Template{
 	{"participant.event.start_reminder", "Захід скоро почнеться", "Захід «{{.event_name}}» починається {{.start_at}} (за київським часом).", "{{.event_url}}"},
 	{"participant.event.finished", "Захід завершено", "Дякуємо за участь у заході «{{.event_name}}»!", "{{.event_url}}"},
 	{"participant.event.results_published", "Підсумки відкрито", "Результати заходу «{{.event_name}}» уже доступні.", "{{.event_url}}"},
+	{"event.modules.unscheduled", "Завдання без часу показу", "Завдань без показу: {{.count}}. Захід «{{.event_name}}», старт {{.start_at}}.", "{{.manage_url}}"},
+	{"event.modules.none_visible", "Учасники не бачать жодного завдання", "Захід «{{.event_name}}» почався {{.start_at}}, а жодне завдання не показано і не заплановано.", "{{.manage_url}}"},
+	{"participant.fair_play.decision", "Повідомлення журі", "{{.message}}", "{{.event_url}}"},
+	{"participant.fair_play.answer", "Відповідь на звернення", "{{.message}}", "{{.event_url}}"},
+	{"participant.requirement.reminder", "Заповніть форму", "Форма «{{.form_title}}» чекає на вашу відповідь.", "{{.event_url}}"},
+	{"participant.requirement.deadline_near", "Строк наближається", "Форма «{{.form_title}}»: відповісти треба до {{.deadline_at}}.", "{{.event_url}}"},
+	{"participant.requirement.overdue", "Строк минув", "Строк форми «{{.form_title}}» ({{.deadline_at}}) минув, а відповіді ще немає.", "{{.event_url}}"},
 	{"exercise.elevation.requested", "Запит на більше ресурсів", "{{.requester_name}} просить дозволити пристроям завдання «{{.exercise_name}}» більше ресурсів, ніж дає платформа: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
 	{"exercise.elevation.approved", "Більше ресурсів схвалено", "Пристроям завдання «{{.exercise_name}}» дозволено більше ресурсів: {{.devices}}.", ""},
 	{"exercise.elevation.rejected", "Запит на ресурси відхилено", "Запит на більше ресурсів для завдання «{{.exercise_name}}» відхилено.", ""},
@@ -60,6 +74,8 @@ var uk = []Template{
 
 var en = []Template{
 	{"flag_accepted", "Flag accepted", "«{{.Challenge}}»: {{.Points}} points.", ""},
+	{"event.head.assigned", "You are the owner of an event", "You have been appointed owner of the event «{{.event_name}}». {{.note}}", "{{.event_url}}manage/"},
+	{"event.head.removed", "You are no longer the owner of an event", "You are no longer the owner of the event «{{.event_name}}». {{.note}}", "{{.event_url}}"},
 	{"event.manager.assigned", "You now have access to an event", "You have been assigned as {{.role_name}} of the event «{{.event_name}}».", "{{.event_url}}manage/"},
 	{"event.lab.failed", "A lab is down", "Team «{{.team_name}}», event «{{.event_name}}». Check the lab on the «Labs» page.", ""},
 	{"participant.approval_registration.submitted", "Application received", "Your application to «{{.event_name}}» is received. Wait for the decision.", ""},
@@ -74,6 +90,13 @@ var en = []Template{
 	{"participant.event.start_reminder", "The event starts soon", "«{{.event_name}}» starts {{.start_at}} (Kyiv time).", "{{.event_url}}"},
 	{"participant.event.finished", "The event has ended", "Thank you for taking part in «{{.event_name}}»!", "{{.event_url}}"},
 	{"participant.event.results_published", "Results are open", "The results of «{{.event_name}}» are now available.", "{{.event_url}}"},
+	{"event.modules.unscheduled", "Tasks without a show time", "Tasks without a show time: {{.count}}. Event «{{.event_name}}», start {{.start_at}}.", "{{.manage_url}}"},
+	{"event.modules.none_visible", "Participants see no task", "Event «{{.event_name}}» started {{.start_at}}, no task is shown or planned.", "{{.manage_url}}"},
+	{"participant.fair_play.decision", "A message from the jury", "{{.message}}", "{{.event_url}}"},
+	{"participant.fair_play.answer", "The answer to your report", "{{.message}}", "{{.event_url}}"},
+	{"participant.requirement.reminder", "Please fill in the form", "The form “{{.form_title}}” is waiting for your answer.", "{{.event_url}}"},
+	{"participant.requirement.deadline_near", "The deadline is near", "The form “{{.form_title}}” must be answered by {{.deadline_at}}.", "{{.event_url}}"},
+	{"participant.requirement.overdue", "The deadline has passed", "The deadline of the form “{{.form_title}}” ({{.deadline_at}}) has passed and there is no answer yet.", "{{.event_url}}"},
 	{"exercise.elevation.requested", "More resources requested", "{{.requester_name}} asks to give devices of the task «{{.exercise_name}}» more than the platform frame: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
 	{"exercise.elevation.approved", "More resources approved", "Devices of the task «{{.exercise_name}}» may use more resources: {{.devices}}.", ""},
 	{"exercise.elevation.rejected", "Resource request declined", "The request for more resources for the task «{{.exercise_name}}» was declined.", ""},

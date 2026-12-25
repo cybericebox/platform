@@ -179,6 +179,11 @@ func RateLimitExemptRoutes() []string {
 func UngatedPublicRoutes() []string {
 	return []string{
 		"POST /api/auth/sign-in",
+		"GET /api/auth/sign-in/second-step",
+		"POST /api/auth/sign-in/second-step/totp",
+		"POST /api/auth/sign-in/second-step/passkey/begin",
+		"POST /api/auth/sign-in/second-step/passkey",
+		"POST /api/auth/sign-in/second-step/recovery",
 		"POST /api/auth/sign-up",
 		"POST /api/auth/passkeys/sign-in/begin",
 		"POST /api/auth/passkeys/sign-in/finish",
@@ -197,6 +202,8 @@ func UngatedPublicRoutes() []string {
 		"GET /api/auth/google/callback",
 		"GET /api/auth/google/pending",
 		"POST /api/auth/google/pending/code",
+		"GET /api/events/self/sign-in-code",
+		"POST /api/events/self/sign-in-code",
 		"POST /api/auth/google/pending/confirm",
 		"DELETE /api/auth/google/pending",
 		"GET /api/render/key",

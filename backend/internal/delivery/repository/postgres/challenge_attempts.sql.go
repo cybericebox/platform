@@ -16,6 +16,7 @@ import (
 const countEventSolutionAttempts = `-- name: CountEventSolutionAttempts :one
 SELECT count(*)
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 WHERE ca.event_id = $1::uuid
@@ -54,23 +55,23 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice)
+                                ip)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip
 `
 
 type CreateChallengeAttemptParams struct {
-	ID              uuid.UUID `json:"id"`
-	EventID         uuid.UUID `json:"event_id"`
-	EventTeamID     uuid.UUID `json:"event_team_id"`
-	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
-	UserID          uuid.UUID `json:"user_id"`
-	Answer          string    `json:"answer"`
-	Correct         bool      `json:"correct"`
-	ReceivedAt      time.Time `json:"received_at"`
-	CreatedAt       time.Time `json:"created_at"`
-	Practice        bool      `json:"practice"`
+	ID              uuid.UUID   `json:"id"`
+	EventID         uuid.UUID   `json:"event_id"`
+	EventTeamID     uuid.UUID   `json:"event_team_id"`
+	TeamChallengeID uuid.UUID   `json:"team_challenge_id"`
+	UserID          uuid.UUID   `json:"user_id"`
+	Answer          string      `json:"answer"`
+	Correct         bool        `json:"correct"`
+	ReceivedAt      time.Time   `json:"received_at"`
+	CreatedAt       time.Time   `json:"created_at"`
+	Ip              pgtype.Text `json:"ip"`
 }
 
 func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error) {
@@ -84,7 +85,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.Correct,
 		arg.ReceivedAt,
 		arg.CreatedAt,
-		arg.Practice,
+		arg.Ip,
 	)
 	var i ChallengeAttempt
 	err := row.Scan(
@@ -97,24 +98,25 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.Correct,
 		&i.ReceivedAt,
 		&i.CreatedAt,
-		&i.Practice,
+		&i.Ip,
 	)
 	return i, err
 }
 
 const createChallengeAttemptDecision = `-- name: CreateChallengeAttemptDecision :one
-INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, challenge_attempt_id, decision, reason, decided_by, decided_at
+INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id
 `
 
 type CreateChallengeAttemptDecisionParams struct {
-	ID                 uuid.UUID `json:"id"`
-	ChallengeAttemptID uuid.UUID `json:"challenge_attempt_id"`
-	Decision           int16     `json:"decision"`
-	Reason             string    `json:"reason"`
-	DecidedBy          uuid.UUID `json:"decided_by"`
-	DecidedAt          time.Time `json:"decided_at"`
+	ID                 uuid.UUID     `json:"id"`
+	ChallengeAttemptID uuid.UUID     `json:"challenge_attempt_id"`
+	Decision           int16         `json:"decision"`
+	Reason             string        `json:"reason"`
+	DecidedBy          uuid.UUID     `json:"decided_by"`
+	DecidedAt          time.Time     `json:"decided_at"`
+	CorrectionID       uuid.NullUUID `json:"correction_id"`
 }
 
 func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg CreateChallengeAttemptDecisionParams) (ChallengeAttemptDecision, error) {
@@ -125,6 +127,7 @@ func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg Create
 		arg.Reason,
 		arg.DecidedBy,
 		arg.DecidedAt,
+		arg.CorrectionID,
 	)
 	var i ChallengeAttemptDecision
 	err := row.Scan(
@@ -134,6 +137,7 @@ func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg Create
 		&i.Reason,
 		&i.DecidedBy,
 		&i.DecidedAt,
+		&i.CorrectionID,
 	)
 	return i, err
 }
@@ -146,6 +150,26 @@ WHERE team_challenge_id = $1
 func (q *Queries) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteTeamChallengeSolve, teamChallengeID)
 	return err
+}
+
+const getAttemptCurrentDecision = `-- name: GetAttemptCurrentDecision :one
+SELECT decision_id, decided_by, decided_at
+FROM effective_challenge_attempts
+WHERE id = $1
+`
+
+type GetAttemptCurrentDecisionRow struct {
+	DecisionID uuid.UUID `json:"decision_id"`
+	DecidedBy  uuid.UUID `json:"decided_by"`
+	DecidedAt  time.Time `json:"decided_at"`
+}
+
+// The latest verdict on one attempt (the nil id and the epoch while it has none).
+func (q *Queries) GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error) {
+	row := q.db.QueryRow(ctx, getAttemptCurrentDecision, id)
+	var i GetAttemptCurrentDecisionRow
+	err := row.Scan(&i.DecisionID, &i.DecidedBy, &i.DecidedAt)
+	return i, err
 }
 
 const getEffectiveTeamChallengeSolvedAt = `-- name: GetEffectiveTeamChallengeSolvedAt :one
@@ -333,7 +357,7 @@ func (q *Queries) GetTeamAttemptWindow(ctx context.Context, arg GetTeamAttemptWi
 }
 
 const getTeamChallengeAttemptLimit = `-- name: GetTeamChallengeAttemptLimit :one
-SELECT COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS max_attempts,
+SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -401,16 +425,13 @@ func (q *Queries) GetTeamChallengeAttemptWindow(ctx context.Context, arg GetTeam
 const getTeamChallengeScoringContext = `-- name: GetTeamChallengeScoringContext :one
 SELECT tc.event_id,
        tc.event_challenge_id,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS static_points,
+       ec.points AS task_points,
+       (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
-       ec.dynamic_min_points AS local_min_points,
-       ec.dynamic_max_points AS local_max_points,
+       ec.dynamic_min_percent AS local_min_percent,
        ec.dynamic_floor_at_percent AS local_floor_at_percent,
        e.scoring_mode AS event_scoring_mode,
-       e.dynamic_min_points AS event_min_points,
-       e.dynamic_max_points AS event_max_points,
+       e.dynamic_min_percent AS event_min_percent,
        e.dynamic_floor_at_percent AS event_floor_at_percent,
        e.force_event_scoring,
        e.start_at,
@@ -430,14 +451,13 @@ WHERE tc.id = $1
 type GetTeamChallengeScoringContextRow struct {
 	EventID             uuid.UUID          `json:"event_id"`
 	EventChallengeID    uuid.UUID          `json:"event_challenge_id"`
-	StaticPoints        int32              `json:"static_points"`
+	TaskPoints          int32              `json:"task_points"`
+	FlagAnswer          bool               `json:"flag_answer"`
 	LocalScoringMode    pgtype.Int2        `json:"local_scoring_mode"`
-	LocalMinPoints      pgtype.Int4        `json:"local_min_points"`
-	LocalMaxPoints      pgtype.Int4        `json:"local_max_points"`
+	LocalMinPercent     pgtype.Int4        `json:"local_min_percent"`
 	LocalFloorAtPercent pgtype.Int4        `json:"local_floor_at_percent"`
 	EventScoringMode    int16              `json:"event_scoring_mode"`
-	EventMinPoints      int32              `json:"event_min_points"`
-	EventMaxPoints      int32              `json:"event_max_points"`
+	EventMinPercent     int32              `json:"event_min_percent"`
 	EventFloorAtPercent int32              `json:"event_floor_at_percent"`
 	ForceEventScoring   bool               `json:"force_event_scoring"`
 	StartAt             time.Time          `json:"start_at"`
@@ -453,14 +473,13 @@ func (q *Queries) GetTeamChallengeScoringContext(ctx context.Context, teamChalle
 	err := row.Scan(
 		&i.EventID,
 		&i.EventChallengeID,
-		&i.StaticPoints,
+		&i.TaskPoints,
+		&i.FlagAnswer,
 		&i.LocalScoringMode,
-		&i.LocalMinPoints,
-		&i.LocalMaxPoints,
+		&i.LocalMinPercent,
 		&i.LocalFloorAtPercent,
 		&i.EventScoringMode,
-		&i.EventMinPoints,
-		&i.EventMaxPoints,
+		&i.EventMinPercent,
 		&i.EventFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.StartAt,
@@ -500,6 +519,104 @@ func (q *Queries) ListEffectiveCorrectAttemptIDs(ctx context.Context, teamChalle
 	return items, nil
 }
 
+const listEventSolutionAttemptSortKeys = `-- name: ListEventSolutionAttemptSortKeys :many
+SELECT page.id, page.sort_key
+FROM (
+    SELECT ca.id,
+           (CASE $1::text
+                WHEN 'time' THEN to_char(ca.received_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'team' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
+                WHEN 'participant' THEN lower(concat_ws(' ', u.first_name, u.last_name))
+                WHEN 'challenge' THEN lower(COALESCE(ec.snapshot->>'name', ''))
+                WHEN 'result' THEN CASE WHEN ca.effective_correct THEN '1' ELSE '0' END
+                WHEN 'points' THEN lpad(COALESCE(score.points, 0)::text, 12, '0')
+                ELSE '' END)::text AS sort_key
+    FROM effective_challenge_attempts ca
+    JOIN challenge_attempts raw ON raw.id = ca.id
+    JOIN event_teams t ON t.id = ca.event_team_id
+    JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+    JOIN event_challenges ec ON ec.id = tc.event_challenge_id
+    JOIN users u ON u.id = ca.user_id
+    LEFT JOIN event_solved_scores_at($2::uuid, NULL, NULL) score
+           ON score.solve AND ca.effective_correct
+          AND score.team_challenge_id = ca.team_challenge_id AND score.solved_at = ca.received_at
+    WHERE ca.event_id = $2::uuid
+      AND ($3::uuid IS NULL OR ca.event_team_id = $3::uuid)
+      AND ($4::uuid IS NULL OR ca.user_id = $4::uuid)
+      AND ($5::uuid IS NULL OR ec.id = $5::uuid)
+      AND ($6::bool IS NULL OR ca.effective_correct = $6::bool)
+          AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
+      AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
+) page
+WHERE $9::bool
+   OR ($10::bool AND (page.sort_key, page.id) < ($11::text, $12::uuid))
+   OR (NOT $10::bool AND (page.sort_key, page.id) > ($11::text, $12::uuid))
+ORDER BY CASE WHEN $10::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT $10::bool THEN page.sort_key END ASC,
+         CASE WHEN $10::bool THEN page.id END DESC,
+         CASE WHEN NOT $10::bool THEN page.id END ASC
+LIMIT $13
+`
+
+type ListEventSolutionAttemptSortKeysParams struct {
+	SortBy        string             `json:"sort_by"`
+	EventID       uuid.UUID          `json:"event_id"`
+	TeamID        uuid.NullUUID      `json:"team_id"`
+	ParticipantID uuid.NullUUID      `json:"participant_id"`
+	ChallengeID   uuid.NullUUID      `json:"challenge_id"`
+	Correct       pgtype.Bool        `json:"correct"`
+	FromAt        pgtype.Timestamptz `json:"from_at"`
+	ToAt          pgtype.Timestamptz `json:"to_at"`
+	FirstPage     bool               `json:"first_page"`
+	Descending    bool               `json:"descending"`
+	AfterKey      string             `json:"after_key"`
+	AfterID       uuid.UUID          `json:"after_id"`
+	LimitVal      int32              `json:"limit_val"`
+}
+
+type ListEventSolutionAttemptSortKeysRow struct {
+	ID      uuid.UUID `json:"id"`
+	SortKey string    `json:"sort_key"`
+}
+
+// One page of the attempts log sorted by a chosen column: the ids in order with their sort keys. The key is text for
+// every column (a time and a number are padded so that text order is their order), so one keyset (key, id) pages all of
+// them; an unknown column sorts by nothing, the caller accepts only the listed ones. The filters are those of
+// ListEventSolutionAttempts.
+func (q *Queries) ListEventSolutionAttemptSortKeys(ctx context.Context, arg ListEventSolutionAttemptSortKeysParams) ([]ListEventSolutionAttemptSortKeysRow, error) {
+	rows, err := q.db.Query(ctx, listEventSolutionAttemptSortKeys,
+		arg.SortBy,
+		arg.EventID,
+		arg.TeamID,
+		arg.ParticipantID,
+		arg.ChallengeID,
+		arg.Correct,
+		arg.FromAt,
+		arg.ToAt,
+		arg.FirstPage,
+		arg.Descending,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventSolutionAttemptSortKeysRow{}
+	for rows.Next() {
+		var i ListEventSolutionAttemptSortKeysRow
+		if err := rows.Scan(&i.ID, &i.SortKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventSolutionAttempts = `-- name: ListEventSolutionAttempts :many
 SELECT ca.id,
        ca.event_id,
@@ -513,6 +630,8 @@ SELECT ca.id,
        concat_ws(' ', u.first_name, u.last_name)::text AS participant_name,
        ca.answer,
        tc.expected_flag,
+       tc.snapshot                                                               AS team_snapshot,
+       tc.answer_key,
        ca.automatic_correct,
        ca.decision,
        ca.effective_correct AS correct,
@@ -523,16 +642,17 @@ SELECT ca.id,
        ca.received_at,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
-       COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN event_teams t ON t.id = ca.event_team_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = ca.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
-    FROM (SELECT a.effective_correct, a.received_at,
+    SELECT count(*) FILTER (WHERE x.judged_wrong AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
+    FROM (SELECT a.effective_correct, a.judged_wrong, a.received_at,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
           WHERE a.team_challenge_id = ca.team_challenge_id) x
@@ -550,8 +670,10 @@ WHERE ca.event_id = $1::uuid
   AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
   AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
   AND (ca.received_at, ca.id) < ($8::timestamptz, $9::uuid)
+  -- the rows of one sorted page (ListEventSolutionAttemptSortKeys chose them)
+  AND ($10::uuid[] IS NULL OR ca.id = ANY($10::uuid[]))
 ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListEventSolutionAttemptsParams struct {
@@ -564,6 +686,7 @@ type ListEventSolutionAttemptsParams struct {
 	ToAt             pgtype.Timestamptz `json:"to_at"`
 	CursorReceivedAt time.Time          `json:"cursor_received_at"`
 	CursorID         uuid.UUID          `json:"cursor_id"`
+	Ids              []uuid.UUID        `json:"ids"`
 	LimitVal         int32              `json:"limit_val"`
 }
 
@@ -580,6 +703,8 @@ type ListEventSolutionAttemptsRow struct {
 	ParticipantName  string      `json:"participant_name"`
 	Answer           string      `json:"answer"`
 	ExpectedFlag     string      `json:"expected_flag"`
+	TeamSnapshot     []byte      `json:"team_snapshot"`
+	AnswerKey        []byte      `json:"answer_key"`
 	AutomaticCorrect bool        `json:"automatic_correct"`
 	Decision         int16       `json:"decision"`
 	Correct          bool        `json:"correct"`
@@ -605,6 +730,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 		arg.ToAt,
 		arg.CursorReceivedAt,
 		arg.CursorID,
+		arg.Ids,
 		arg.LimitVal,
 	)
 	if err != nil {
@@ -627,6 +753,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.ParticipantName,
 			&i.Answer,
 			&i.ExpectedFlag,
+			&i.TeamSnapshot,
+			&i.AnswerKey,
 			&i.AutomaticCorrect,
 			&i.Decision,
 			&i.Correct,
@@ -652,7 +780,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 
 const listTeamChallengeAttemptLimits = `-- name: ListTeamChallengeAttemptLimits :many
 SELECT tc.id AS team_challenge_id,
-       COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS max_attempts,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -667,7 +795,7 @@ CROSS JOIN LATERAL (
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = $1
-  AND COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) IS NOT NULL
+  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) IS NOT NULL
 `
 
 type ListTeamChallengeAttemptLimitsRow struct {
@@ -703,6 +831,119 @@ func (q *Queries) ListTeamChallengeAttemptLimits(ctx context.Context, eventTeamI
 	return items, nil
 }
 
+const listTeamChallengeAttempts = `-- name: ListTeamChallengeAttempts :many
+SELECT ca.answer,
+       ca.effective_correct AS correct,
+       ca.received_at,
+       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
+FROM effective_challenge_attempts ca
+JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+WHERE ca.event_id = $1
+  AND ca.event_team_id = $2
+  AND tc.event_challenge_id = $3
+ORDER BY ca.received_at DESC, ca.id DESC
+LIMIT $4
+`
+
+type ListTeamChallengeAttemptsParams struct {
+	EventID          uuid.UUID `json:"event_id"`
+	EventTeamID      uuid.UUID `json:"event_team_id"`
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	RowLimit         int32     `json:"row_limit"`
+}
+
+type ListTeamChallengeAttemptsRow struct {
+	Answer          string    `json:"answer"`
+	Correct         bool      `json:"correct"`
+	ReceivedAt      time.Time `json:"received_at"`
+	ParticipantName string    `json:"participant_name"`
+}
+
+// The answers of one team to one task, newest first (the caller asks for one row more than it shows).
+func (q *Queries) ListTeamChallengeAttempts(ctx context.Context, arg ListTeamChallengeAttemptsParams) ([]ListTeamChallengeAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listTeamChallengeAttempts,
+		arg.EventID,
+		arg.EventTeamID,
+		arg.EventChallengeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamChallengeAttemptsRow{}
+	for rows.Next() {
+		var i ListTeamChallengeAttemptsRow
+		if err := rows.Scan(
+			&i.Answer,
+			&i.Correct,
+			&i.ReceivedAt,
+			&i.ParticipantName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamLastAnswers = `-- name: ListTeamLastAnswers :many
+SELECT DISTINCT ON (tc.event_challenge_id)
+       tc.event_challenge_id,
+       ca.answer,
+       ca.effective_correct AS correct,
+       ca.received_at,
+       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
+FROM effective_challenge_attempts ca
+JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+WHERE ca.event_id = $1
+  AND ca.event_team_id = $2
+ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC
+`
+
+type ListTeamLastAnswersParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	EventTeamID uuid.UUID `json:"event_team_id"`
+}
+
+type ListTeamLastAnswersRow struct {
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	Answer           string    `json:"answer"`
+	Correct          bool      `json:"correct"`
+	ReceivedAt       time.Time `json:"received_at"`
+	ParticipantName  string    `json:"participant_name"`
+}
+
+// The newest answer of one team to each of its tasks.
+func (q *Queries) ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error) {
+	rows, err := q.db.Query(ctx, listTeamLastAnswers, arg.EventID, arg.EventTeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamLastAnswersRow{}
+	for rows.Next() {
+		var i ListTeamLastAnswersRow
+		if err := rows.Scan(
+			&i.EventChallengeID,
+			&i.Answer,
+			&i.Correct,
+			&i.ReceivedAt,
+			&i.ParticipantName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeamResultAttempts = `-- name: ListTeamResultAttempts :many
 SELECT ca.id,
        ca.event_team_id,
@@ -717,9 +958,8 @@ SELECT ca.id,
        ca.decision_reason,
        ca.decided_by,
        ca.decided_at,
-       ca.received_at,
-       ca.practice
-FROM effective_challenge_attempts_all ca
+       ca.received_at
+FROM effective_challenge_attempts ca
 JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -748,7 +988,6 @@ type ListTeamResultAttemptsRow struct {
 	DecidedBy        uuid.UUID `json:"decided_by"`
 	DecidedAt        time.Time `json:"decided_at"`
 	ReceivedAt       time.Time `json:"received_at"`
-	Practice         bool      `json:"practice"`
 }
 
 func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error) {
@@ -775,7 +1014,6 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 			&i.DecidedBy,
 			&i.DecidedAt,
 			&i.ReceivedAt,
-			&i.Practice,
 		); err != nil {
 			return nil, err
 		}
@@ -811,38 +1049,19 @@ func (q *Queries) LockEventTeamChallenge(ctx context.Context, arg LockEventTeamC
 	return id, err
 }
 
-const upsertTeamChallengePracticeSolve = `-- name: UpsertTeamChallengePracticeSolve :exec
-INSERT INTO team_challenge_practice_solves (team_challenge_id, solved_at)
+const upsertTeamChallengeSolve = `-- name: UpsertTeamChallengeSolve :exec
+INSERT INTO team_challenge_solves (team_challenge_id, solved_at)
 VALUES ($1, $2)
-ON CONFLICT (team_challenge_id) DO NOTHING
+ON CONFLICT (team_challenge_id) DO UPDATE
+SET solved_at = EXCLUDED.solved_at
 `
 
-type UpsertTeamChallengePracticeSolveParams struct {
+type UpsertTeamChallengeSolveParams struct {
 	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
 	SolvedAt        time.Time `json:"solved_at"`
 }
 
-// A correct answer after a returnable stage closed: shown to the team, never rated.
-func (q *Queries) UpsertTeamChallengePracticeSolve(ctx context.Context, arg UpsertTeamChallengePracticeSolveParams) error {
-	_, err := q.db.Exec(ctx, upsertTeamChallengePracticeSolve, arg.TeamChallengeID, arg.SolvedAt)
-	return err
-}
-
-const upsertTeamChallengeSolve = `-- name: UpsertTeamChallengeSolve :exec
-INSERT INTO team_challenge_solves (team_challenge_id, solved_at, awarded_points)
-VALUES ($1, $2, $3)
-ON CONFLICT (team_challenge_id) DO UPDATE
-SET solved_at = EXCLUDED.solved_at,
-    awarded_points = COALESCE(team_challenge_solves.awarded_points, EXCLUDED.awarded_points)
-`
-
-type UpsertTeamChallengeSolveParams struct {
-	TeamChallengeID uuid.UUID   `json:"team_challenge_id"`
-	SolvedAt        time.Time   `json:"solved_at"`
-	AwardedPoints   pgtype.Int4 `json:"awarded_points"`
-}
-
 func (q *Queries) UpsertTeamChallengeSolve(ctx context.Context, arg UpsertTeamChallengeSolveParams) error {
-	_, err := q.db.Exec(ctx, upsertTeamChallengeSolve, arg.TeamChallengeID, arg.SolvedAt, arg.AwardedPoints)
+	_, err := q.db.Exec(ctx, upsertTeamChallengeSolve, arg.TeamChallengeID, arg.SolvedAt)
 	return err
 }

@@ -11,10 +11,12 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	"github.com/cybericebox/backend/internal/useCase/retention"
 )
 
@@ -54,6 +56,21 @@ func (s *fakeStore) purge(name string, cutoff time.Time) (int64, error) {
 
 func (s *fakeStore) PurgeExpiredSessions(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("sessions", before)
+}
+func (s *fakeStore) EraseAdminAuditAddresses(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("audit_addresses", before)
+}
+func (s *fakeStore) EraseChallengeAttemptAddresses(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("attempt_addresses", before)
+}
+func (s *fakeStore) PurgeSignInAttempts(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sign_in_attempts", before)
+}
+func (s *fakeStore) PurgeLabClientAddresses(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("lab_client_addresses", before)
+}
+func (s *fakeStore) PurgeFairplayAddresses(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("fairplay_addresses", before)
 }
 func (s *fakeStore) PurgeEventLabObservations(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("lab", before)
@@ -141,6 +158,15 @@ func (s *fakeStore) PurgeEventAnalytics(_ context.Context, before time.Time, _ i
 func (s *fakeStore) PurgeEventFormAnswers(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("answers", before)
 }
+func (s *fakeStore) PurgeSensitiveFormAnswers(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sensitive_answers", before)
+}
+func (s *fakeStore) PurgeSensitiveTeamFields(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sensitive_team_fields", before)
+}
+func (s *fakeStore) PurgeSensitiveAnswerFiles(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sensitive_files", before)
+}
 func (s *fakeStore) PurgeEventAnswerFiles(_ context.Context, before, unused time.Time, _ int32) (int64, error) {
 	if s.cutoffs == nil {
 		s.cutoffs = map[string]time.Time{}
@@ -154,11 +180,53 @@ func (s *fakeStore) PurgeDeletedAccounts(_ context.Context, at time.Time, _ int3
 func (s *fakeStore) PurgeExpiredEventInvitations(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("invitations", before)
 }
+func (s *fakeStore) EraseFairPlayCaseTexts(_ context.Context, cut retentionModel.Cutoffs, _ time.Time, _ int32) (int64, error) {
+	return s.purge("fair_play_cases", cut.SensitiveBefore)
+}
+func (s *fakeStore) EraseFairPlayReportTexts(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
+	return s.purge("fair_play_reports", cut.FairPlayDecidedBefore)
+}
+func (s *fakeStore) EraseDeletedAuthorsReportBodies(context.Context, int32) (int64, error) {
+	return s.purge("fair_play_author_bodies", time.Time{})
+}
+func (s *fakeStore) DeleteOldFairPlayNotifications(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
+	return s.purge("fair_play_notifications", cut.SensitiveBefore)
+}
+func (s *fakeStore) EraseFairPlaySignalMessages(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
+	return s.purge("fair_play_signals", cut.SensitiveBefore)
+}
+func (s *fakeStore) EraseSolveReviewNotes(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
+	return s.purge("solve_review_notes", cut.SensitiveBefore)
+}
+func (s *fakeStore) EraseDismissalNotes(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
+	return s.purge("dismissal_notes", cut.SensitiveBefore)
+}
+func (s *fakeStore) PurgeExpiredEventSignInCodes(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sign_in_codes", before)
+}
+func (s *fakeStore) PurgeEventSignInFailures(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sign_in_failures", before)
+}
+func (s *fakeStore) PurgeFairplayScanState(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("fairplay_scan_states", before)
+}
+func (s *fakeStore) PurgeStaffLetterAttempts(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("staff_attempts", before)
+}
+func (s *fakeStore) PurgeStaffInvitations(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("staff_invitations", before)
+}
 func (s *fakeStore) PurgeUnconfirmedAccounts(_ context.Context, before, _ time.Time, _ int32) (int64, error) {
 	return s.purge("pending", before)
 }
 func (s *fakeStore) PurgeExpiredTemporalCodes(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("temporal_codes", before)
+}
+func (s *fakeStore) PurgeSecondFactorPending(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("second_factor_pending", before)
+}
+func (s *fakeStore) PurgeSecondFactorStarts(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("second_factor_starts", before)
 }
 func (s *fakeStore) ClearReturnedInactivityWarnings(context.Context) (int64, error) {
 	s.clearCall++
@@ -334,8 +402,12 @@ func TestEnforceDataRetention_DrainsBatchesWithPolicyCutoffs(t *testing.T) {
 	for name, cutoff := range map[string]time.Time{
 		"sessions": want.SessionsExpiredBefore, "lab": want.LabParticipantsBefore, "lab_telemetry_participants": want.LabParticipantsBefore, "lab_rolled_up": want.LabRolledUpBefore, "capacity": want.LabObservedBefore, "lab_telemetry": want.LabObservedBefore,
 		"dispatches": want.DispatchesCreatedBefore, "signals": want.SignalsCreatedBefore, "analytics": want.AnalyticsEventsEndedBefore, "answers": want.EventsEndedBefore, "deleted": now,
+		"second_factor_pending": now, "second_factor_starts": now.Add(-secondFactorModel.ConfirmStartsWindow),
 		"invitations": want.InvitationsExpiredBefore, "pending": want.PendingAccountsCreatedBefore,
-		"answer_files": want.EventsEndedBefore, "unused_answer_files": want.UnusedAnswerFilesCreatedBefore,
+		"answer_files": want.EventsEndedBefore, "sensitive_answers": want.SensitiveBefore, "sensitive_team_fields": want.SensitiveBefore, "sensitive_files": want.SensitiveBefore, "unused_answer_files": want.UnusedAnswerFilesCreatedBefore,
+		"sign_in_attempts": want.ClientAddressesBefore, "attempt_addresses": want.ClientAddressesBefore, "audit_addresses": want.ClientAddressesBefore, "lab_client_addresses": want.ClientAddressesBefore, "fairplay_addresses": want.ClientAddressesBefore,
+		"sign_in_codes": now, "sign_in_failures": now.Add(-authModel.EntryCodeWindow), "fairplay_scan_states": want.ClientAddressesBefore,
+		"fair_play_cases": want.SensitiveBefore, "fair_play_reports": want.FairPlayDecidedBefore, "fair_play_notifications": want.SensitiveBefore, "fair_play_signals": want.SensitiveBefore, "solve_review_notes": want.SensitiveBefore, "dismissal_notes": want.SensitiveBefore,
 	} {
 		if !store.cutoffs[name].Equal(cutoff) {
 			t.Errorf("%s cutoff: got %s, want %s", name, store.cutoffs[name], cutoff)
@@ -350,7 +422,7 @@ func TestEnforceDataRetention_FailingStepDoesNotStopTheOthers(t *testing.T) {
 	if err := uc.EnforceDataRetention(context.Background()); err == nil {
 		t.Fatal("a failing purge must fail the run")
 	}
-	for _, name := range []string{"sessions", "lab_rolled_up", "lab_telemetry", "lab_telemetry_participants", "capacity", "dispatches", "signals", "analytics", "answers", "answer_files", "deleted", "invitations", "pending"} {
+	for _, name := range []string{"sessions", "lab_rolled_up", "lab_telemetry", "lab_telemetry_participants", "capacity", "dispatches", "signals", "analytics", "answers", "sensitive_answers", "sensitive_team_fields", "sensitive_files", "answer_files", "deleted", "invitations", "pending"} {
 		if _, ran := store.cutoffs[name]; !ran {
 			t.Errorf("%s purge did not run after the failure", name)
 		}

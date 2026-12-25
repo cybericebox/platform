@@ -37,12 +37,11 @@ SET torn_down_at = COALESCE(event_stand_rollouts.torn_down_at, EXCLUDED.torn_dow
 -- locked, excluded from every participant, scoring and team-management read.
 INSERT INTO event_teams (id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at,
                          individual, admitted_manually, admission_locked, moderators, formed_at)
-SELECT sqlc.arg(id), manager.event_id, sqlc.arg(name), sqlc.arg(join_code), manager.user_id, true, 1,
+SELECT sqlc.arg(id), manager.event_id, sqlc.arg(name), sqlc.arg(join_code), manager.subject_id, true, 1,
        sqlc.arg(now), sqlc.arg(now), false, true, true, true, sqlc.arg(now)
-FROM event_managers manager
+FROM event_access_grants manager
 WHERE manager.event_id = sqlc.arg(event_id)
-  AND manager.role = 0
-ORDER BY manager.created_at, manager.user_id
+  AND manager.role_key = 'event_owner'
 LIMIT 1
 ON CONFLICT DO NOTHING;
 
@@ -62,8 +61,11 @@ WHERE id = sqlc.arg(id)
 -- name: ListMissingTeamAssignments :many
 -- (team, active exercise) pairs the engine still has to prepare: an admitted
 -- team (or the moderators team) lacks a team challenge, or has a preparing
--- one without its Lab binding while infrastructure is allowed.
-SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id
+-- one without its Lab binding while infrastructure is allowed. A team that is
+-- not formed yet is listed only when it forms by itself at the start (formed =
+-- false): its static tasks are prepared ahead, unpublished.
+SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id,
+       (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))::boolean AS formed
 FROM event_teams team
 JOIN event_exercises exercise ON exercise.event_id = team.event_id AND exercise.status = 0
 JOIN event_challenges challenge ON challenge.event_exercise_id = exercise.id
@@ -72,7 +74,9 @@ LEFT JOIN team_challenges assignment ON assignment.event_team_id = team.id
 WHERE team.event_id = sqlc.arg(event_id)
   AND (team.moderators OR event_team_admitted(team.event_id, team.individual, team.admitted_manually,
                                               team.admission_locked, team.member_count))
-  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))
+  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at)
+    OR EXISTS (SELECT 1 FROM events event
+               WHERE event.id = team.event_id AND event.lifecycle_configured AND event.join_policy = 0))
   AND (assignment.id IS NULL
     OR (sqlc.arg(infrastructure_allowed)::boolean
         AND assignment.readiness = 0
@@ -227,20 +231,12 @@ WHERE team.event_id = sqlc.arg(event_id)
 ORDER BY challenge.order_index, assignment.event_challenge_id;
 
 -- name: ListEventStandRecipients :many
--- Every event manager (read or write access) and every active platform
--- administrator receives stand failures, once each.
-SELECT DISTINCT recipient.user_id::uuid AS user_id
-FROM (
-    SELECT m.user_id
-    FROM event_managers m
-    WHERE m.event_id = sqlc.arg(event_id)
-    UNION
-    SELECT u.id
-    FROM users u
-    WHERE u.role IN ('super_admin', 'admin')
-      AND u.status = 'active'
-      AND u.deleted_at IS NULL
-) recipient
+-- Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and those who
+-- operate the infrastructure.
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE (h.event_id = sqlc.arg(event_id)::uuid AND access_role_has(h.role_key, sqlc.arg(event_right)))
+   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate'))
 ORDER BY 1;
 
 -- name: GetEventTeamStand :one

@@ -19,6 +19,7 @@ import (
 func TestGetOwnEventFormReturnsDeliveredVersionInsteadOfCurrentFormVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	formID := uuid.Must(uuid.NewV7())
@@ -49,12 +50,16 @@ func TestGetOwnEventFormReturnsDeliveredVersionInsteadOfCurrentFormVersion(t *te
 func TestSubmitEventFormResponseRejectsVersionOutsideDeliveredVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	formID := uuid.Must(uuid.NewV7())
 	userID := uuid.Must(uuid.NewV7())
 	deliveredVersionID := uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventFormDelivery(gomock.Any(), postgres.GetEventFormDeliveryParams{EventID: eventID, FormID: formID, UserID: userID}).Return(postgres.EventFormDelivery{FormVersionID: deliveredVersionID, UserID: userID, Gates: []byte(`[]`)}, nil)
+	q.EXPECT().GetEventFormDelivery(gomock.Any(), postgres.GetEventFormDeliveryParams{EventID: eventID, FormID: formID, UserID: userID}).Return(postgres.EventFormDelivery{FormVersionID: deliveredVersionID, UserID: userID, Gates: []byte(`[]`)}, nil).Times(2)
+	q.EXPECT().GetEventFormAssignmentSubject(gomock.Any(), gomock.Any()).Return("person", nil)
+	q.EXPECT().LockEventFormDeliveryGroup(gomock.Any(), gomock.Any()).Return(nil)
+	q.EXPECT().IsEventFormAssignmentLive(gomock.Any(), gomock.Any()).Return(true, nil)
 
 	err := uc.SubmitEventFormResponse(context.Background(), eventID, formID, userID, SubmitEventFormResponseInput{FormVersionID: uuid.Must(uuid.NewV7()), Answers: map[string]any{}})
 	if err == nil {
@@ -66,6 +71,7 @@ func TestSubmitEventFormResponseRejectsVersionOutsideDeliveredVersion(t *testing
 func TestOwnEventFormNotDeliveredIsNotFound(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID, formID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventFormDelivery(gomock.Any(), postgres.GetEventFormDeliveryParams{EventID: eventID, FormID: formID, UserID: userID}).Return(postgres.EventFormDelivery{}, pgx.ErrNoRows).Times(2)

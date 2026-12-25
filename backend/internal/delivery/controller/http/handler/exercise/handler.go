@@ -15,11 +15,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
@@ -40,12 +42,15 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
 		InfrastructureAvailable() bool
 		MaxActiveTestDeploys() int
 		DevicePersistenceAllowed() bool
+		ConsoleCablesAvailable() bool
+		KernelLogAvailable() bool
 		LabCapabilities(ctx context.Context) exerciseUseCase.LabCapabilitiesView
 		DraftDocument(ctx context.Context, exerciseID uuid.UUID, withFlags bool) ([]byte, error)
 		// Policy is the platform's device resources settings (presets, frame, ceiling).
@@ -65,7 +70,6 @@ type (
 		UnarchiveExercise(ctx context.Context, id, by uuid.UUID) (exerciseUseCase.ExerciseView, error)
 		// bulk actions of the catalog table: per task by the rule of the single-task route
 		BulkSetArchived(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID, archived bool) ([]exerciseUseCase.BulkResult, error)
-		BulkSetAccess(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID, in exerciseUseCase.SetAccessInput) ([]exerciseUseCase.BulkResult, error)
 		// lifecycle
 		SaveDraft(ctx context.Context, exerciseID uuid.UUID, in exerciseUseCase.SaveDraftInput) (exerciseUseCase.VersionView, error)
 		PublishDraft(ctx context.Context, exerciseID uuid.UUID) (exerciseUseCase.VersionView, error)
@@ -78,17 +82,20 @@ type (
 		ListVersions(ctx context.Context, exerciseID uuid.UUID) ([]exerciseUseCase.VersionListItem, error)
 		// deploy (per-variant test)
 		DeployVariantTest(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
+		DeployVariantWalkthrough(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
 		TestRunLengths(ctx context.Context) (allowed []int, defaultMinutes int)
 		DeployTestStatus(ctx context.Context, userID, deployID uuid.UUID) (exerciseModel.LabDeployStatus, error)
+		TestDeployDossier(ctx context.Context, actor exerciseUseCase.Actor, deployID uuid.UUID) (exerciseUseCase.DossierView, error)
 		DestroyDeployTest(ctx context.Context, userID, deployID uuid.UUID) error
 		ResetTestDeployDevice(ctx context.Context, userID, deployID uuid.UUID, device string) error
 		RescueTestDeployDevice(ctx context.Context, userID, deployID uuid.UUID, device string, enable bool) error
 		ListTestDeploys(ctx context.Context, userID, exerciseID uuid.UUID) ([]exerciseModel.TestDeploy, error)
 		ExtendTestDeploy(ctx context.Context, userID, deployID uuid.UUID) (exerciseModel.TestDeploy, error)
-		CheckTestFlag(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string) (bool, error)
+		CheckTestAnswer(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (bool, error)
 		RunTestDeployChecks(ctx context.Context, userID, deployID, taskID uuid.UUID) error
 		OpenTestDeployLink(ctx context.Context, userID, deployID uuid.UUID, device string, port int32) (labaccess.Link, error)
 		OpenTestDeployConsoleLink(ctx context.Context, userID, deployID uuid.UUID, device string) (labaccess.Link, error)
+		OpenTestDeployScreenLink(ctx context.Context, userID, deployID uuid.UUID, device string) (labaccess.Link, error)
 		PreviewArchiveImport(context.Context, exerciseUseCase.Actor, exerciseUseCase.PreviewArchiveInput) (exerciseUseCase.ArchiveImportPreview, error)
 		CommitArchiveImport(context.Context, exerciseUseCase.Actor, exerciseUseCase.CommitArchiveInput) (exerciseUseCase.ArchiveImportStart, error)
 		ImportRawArchive(context.Context, exerciseUseCase.Actor, exerciseUseCase.ImportExerciseInput) (exerciseUseCase.ArchiveImportStart, error)
@@ -136,23 +143,25 @@ type (
 		AuthorizeImport(ctx context.Context, actor exerciseUseCase.Actor, ownerEventID *uuid.UUID) error
 		// AuthorizeExport: exercises.export, or every task belongs to an event the caller manages.
 		AuthorizeExport(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error
+		// AuthorizeExportSecrets: the data-level key exercises.secrets.read for an export that carries secret values.
+		AuthorizeExportSecrets(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error
 		AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, file mediaModel.File) error
+		OpenExerciseFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
 		AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) error
-		RedactFlags(ctx context.Context, actor exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error)
 		GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error)
 		CreateExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error)
+		DuplicateExercise(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, name string) (exerciseUseCase.ExerciseView, error)
 		GetExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID) (exerciseUseCase.ExerciseView, error)
 		ListExercisesFor(ctx context.Context, actor exerciseUseCase.Actor, f exerciseUseCase.ExercisesFilter) (exerciseUseCase.ExercisesListResult, error)
 		CatalogColumns(ctx context.Context, actor exerciseUseCase.Actor) ([]exerciseUseCase.CatalogColumn, error)
 		SetCatalogColumns(ctx context.Context, actor exerciseUseCase.Actor, columns []exerciseUseCase.CatalogColumn) error
-		SetExerciseAccess(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, in exerciseUseCase.SetAccessInput) (exerciseUseCase.ExerciseView, error)
 		RequestElevation(ctx context.Context, actor exerciseUseCase.Actor, exerciseID uuid.UUID, reason string) (exerciseUseCase.ElevationView, error)
 		LatestElevation(ctx context.Context, exerciseID uuid.UUID) (*exerciseUseCase.ElevationView, error)
 		GetElevation(ctx context.Context, id uuid.UUID) (exerciseUseCase.ElevationView, error)
 		ListElevations(
 			ctx context.Context,
-			status string,
-			author uuid.UUID,
+			statuses []string,
+			authors []uuid.UUID,
 		) ([]exerciseUseCase.ElevationView, error)
 		CountPendingElevations(ctx context.Context) (int64, error)
 		ClusterFreeCapacity(ctx context.Context) (calendarUseCase.FreeCapacityView, error)
@@ -190,80 +199,87 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		self := h.prot.RequirePermission(rbac.PermSelf)
 		// long: whole-file server-side work (assemble, promote, import) outlives the server WriteTimeout
 		long := download.LongOperation()
-		ex.GET("", self, h.list)
-		ex.GET("tags", self, h.listTags)
-		ex.GET("authors", self, h.listAuthors)
-		ex.GET("access", self, h.access)
+		ex.GET("", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.list)
+		ex.GET("tags", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.listTags)
+		ex.GET("authors", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.listAuthors)
+		ex.GET("access", h.prot.Route(authz.Related(authz.SourceObject("rights"), authz.RelOwner), self), h.access)
+		// the document format as one text, for a language model: open to whoever may open the catalog
+		ex.GET("format-guide", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.formatGuide)
 		// the caller's own catalog table columns (order and visibility)
-		ex.GET("preferences/catalog-columns", self, h.catalogColumns)
-		ex.PUT("preferences/catalog-columns", self, h.setCatalogColumns)
-		ex.POST("", self, h.create)
+		ex.GET("preferences/catalog-columns", h.prot.Route(authz.Related(authz.SourceObject("preferences"), authz.RelOwner), self), h.catalogColumns)
+		ex.PUT("preferences/catalog-columns", h.prot.Route(authz.Related(authz.SourceObject("preferences"), authz.RelOwner), self), h.setCatalogColumns)
+		ex.POST("", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate), self), h.create)
 
 		// files routes are static segments ("files", "files/:fileID") and must
 		// be registered before the ":id" param routes below — gin's router
 		// clashes registering a static child under a path where a differently
 		// named wildcard (":id") was already claimed at that position.
-		ex.POST("files", self, h.uploadFile)
-		ex.GET("files/:fileID", self, h.downloadFile)
+		ex.POST("files", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.uploadFile)
+		ex.GET("files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), h.downloadFile)
+		// a picture or film of a theory task, shown inside the page: the same access as the download
+		ex.GET("files/:fileID/inline", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), middleware.SameSiteResource, h.showFile)
 		// chunked resumable download of a stored file (the export): the meta says how many chunks there are
-		ex.GET("files/:fileID/meta", self, h.fileMeta)
-		ex.GET("files/:fileID/chunks/:index", self, h.fileChunk)
+		ex.GET("files/:fileID/meta", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), h.fileMeta)
+		ex.GET("files/:fileID/chunks/:index", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), h.fileChunk)
 		// resumable chunked upload: chunks of at most 50 MiB through the API, in order
-		ex.POST("uploads", self, h.startUpload)
-		ex.GET("uploads/:uploadID", self, h.uploadStatus)
-		ex.PUT("uploads/:uploadID/chunks/:index", self, middleware.RawBody, h.putUploadChunk)
-		ex.POST("uploads/:uploadID/complete", long, self, h.completeUpload)
-		ex.DELETE("uploads/:uploadID", self, h.abortUpload)
+		ex.POST("uploads", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.startUpload)
+		ex.GET("uploads/:uploadID", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.uploadStatus)
+		ex.PUT("uploads/:uploadID/chunks/:index", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), middleware.RawBody, h.putUploadChunk)
+		ex.POST("uploads/:uploadID/complete", long, h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.completeUpload)
+		ex.DELETE("uploads/:uploadID", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.abortUpload)
 		// a ZIP archive that went up in chunks; the target (catalog or event) is authorized in the handler
-		ex.POST("import/preview", long, self, h.previewArchive)
-		ex.GET("import/targets", self, h.importTargets)
-		ex.POST("import/uploaded", long, self, h.importUploadedArchive)
+		ex.POST("import/preview", long, h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesUpdate), self), h.previewArchive)
+		ex.GET("import/targets", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesUpdate), self), h.importTargets)
+		ex.POST("import/uploaded", long, h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesUpdate), self), h.importUploadedArchive)
 		// a task archive upload (purpose exercise-archive), read where its chunks lie; with images a background job
-		ex.POST("import/upload", long, self, h.importArchiveUpload)
+		ex.POST("import/upload", long, h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesUpdate), self), h.importArchiveUpload)
 		// the background import's state, for the user who started it only (the use case scopes it to them)
-		ex.GET("import/jobs", self, h.runningImportJobs)
-		ex.GET("import/jobs/:jobID", self, h.importJob)
-		ex.DELETE("import/jobs/:jobID", self, h.dismissImportJob)
+		ex.GET("import/jobs", h.prot.Route(authz.Related(authz.SourceObject("job"), authz.RelOwner), self), h.runningImportJobs)
+		ex.GET("import/jobs/:jobID", h.prot.Route(authz.Related(authz.SourceObject("job"), authz.RelOwner), self), h.importJob)
+		ex.DELETE("import/jobs/:jobID", h.prot.Route(authz.Related(authz.SourceObject("job"), authz.RelOwner), self), h.dismissImportJob)
 		// the built-in example archive: for whoever may import somewhere
-		ex.GET("import/example", self, h.importExample)
-		ex.GET("import/example/document", self, h.importExampleDocument)
+		ex.GET("import/example", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate), self), h.importExample)
+		ex.GET("import/example/document", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate), self), h.importExampleDocument)
 		// every task of the selection is authorized in the handler (AuthorizeExport)
-		ex.POST("export", self, h.export)
+		ex.POST("export", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesExport, authz.EventTasksExport).WithData(authz.ExercisesSecretsRead, authz.ExercisesFlagsRead, authz.EventFlagsRead), self), h.export)
 		// the background export's state, for the user who started it only (the use case scopes it to them)
-		ex.GET("export/jobs/:jobID", self, h.exportJob)
-		ex.POST("import", long, self, h.importArchive)
-		ex.GET("capabilities", self, h.capabilities)
-		ex.GET("flag-policy", self, h.flagPolicy)
+		ex.GET("export/jobs/:jobID", h.prot.Route(authz.Related(authz.SourceObject("job"), authz.RelOwner), self), h.exportJob)
+		ex.POST("import", long, h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.EventExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesUpdate), self), h.importArchive)
+		// the editor settings: for who may author tasks somewhere (RequireAuthor), as the example archive
+		ex.GET("capabilities", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.capabilities)
+		ex.GET("flag-policy", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.flagPolicy)
+		// the editor's tester of a short text answer: pure, saves nothing
+		ex.POST("answer-check", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.answerCheck)
 
 		// catalog proposals (admin review)
-		ex.GET("proposals", h.prot.RequirePermission(rbac.PermExercisesRead), h.listProposals)
-		ex.POST("proposals/:proposalID/approve", h.prot.RequirePermission(rbac.PermExercisesPublish), h.approveProposal)
-		ex.POST("proposals/:proposalID/reject", h.prot.RequirePermission(rbac.PermExercisesPublish), h.rejectProposal)
+		ex.GET("proposals", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesRead)), h.listProposals)
+		ex.POST("proposals/:proposalID/approve", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesPublish)), h.approveProposal)
+		ex.POST("proposals/:proposalID/reject", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesPublish)), h.rejectProposal)
 
 		// resource elevations: a platform admin lists and decides the requests to take devices above the frame
 		ex.GET(
 			"elevations",
-			h.prot.RequirePermission(rbac.PermExercisesElevationsRead),
+			h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesElevationsRead), h.prot.RequirePermission(rbac.PermExercisesElevationsRead)),
 			h.listElevations,
 		)
 		ex.GET(
 			"elevations/pending-count",
-			h.prot.RequirePermission(rbac.PermExercisesElevationsRead),
+			h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesElevationsRead), h.prot.RequirePermission(rbac.PermExercisesElevationsRead)),
 			h.pendingElevationCount,
 		)
 		ex.GET(
 			"elevations/:elevationID",
-			h.prot.RequirePermission(rbac.PermExercisesElevationsRead),
+			h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesElevationsRead), h.prot.RequirePermission(rbac.PermExercisesElevationsRead)),
 			h.getElevation,
 		)
 		ex.POST(
 			"elevations/:elevationID/approve",
-			h.prot.RequirePermission(rbac.PermExercisesElevationsWrite),
+			h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesElevationsUpdate), h.prot.RequirePermission(rbac.PermExercisesElevationsWrite)),
 			h.approveElevation,
 		)
 		ex.POST(
 			"elevations/:elevationID/reject",
-			h.prot.RequirePermission(rbac.PermExercisesElevationsWrite),
+			h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesElevationsUpdate), h.prot.RequirePermission(rbac.PermExercisesElevationsWrite)),
 			h.rejectElevation,
 		)
 
@@ -271,58 +287,58 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		// "files", must be registered before the ":id" param routes. Status,
 		// extend and destroy are owner-scoped in the use case; creating one
 		// is authorized per exercise (h.deploy).
-		ex.GET("deploys", self, h.listDeploys)
-		ex.GET("test-runs/lengths", self, h.testRunLengths)
-		ex.GET("deploys/:deployID", self, h.deployStatus)
-		ex.POST("deploys/:deployID/extend", self, h.extendDeploy)
-		ex.POST("deploys/:deployID/link", self, h.deployLink)
-		ex.POST("deploys/:deployID/check", self, h.checkDeploy)
-		ex.POST("deploys/:deployID/tasks/:taskID/run-checks", self, h.runDeployChecks)
-		ex.POST("deploys/:deployID/devices/:device/reset", self, h.resetDeployDevice)
-		ex.POST("deploys/:deployID/devices/:device/rescue", self, h.rescueDeployDevice)
-		ex.DELETE("deploys/:deployID", self, h.destroyDeploy)
+		ex.GET("deploys", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.listDeploys)
+		ex.GET("test-runs/lengths", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.testRunLengths)
+		ex.GET("deploys/:deployID", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.deployStatus)
+		ex.GET("deploys/:deployID/dossier", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner).WithData(authz.ExercisesRead, authz.EventExercisesRead), self), h.deployDossier)
+		ex.POST("deploys/:deployID/extend", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.extendDeploy)
+		ex.POST("deploys/:deployID/link", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.deployLink)
+		ex.POST("deploys/:deployID/check", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.checkDeploy)
+		ex.POST("deploys/:deployID/tasks/:taskID/run-checks", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.runDeployChecks)
+		ex.POST("deploys/:deployID/devices/:device/reset", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.resetDeployDevice)
+		ex.POST("deploys/:deployID/devices/:device/rescue", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.rescueDeployDevice)
+		ex.DELETE("deploys/:deployID", h.prot.Route(authz.Related(authz.SourceObject("deploy"), authz.RelOwner), self), h.destroyDeploy)
 
 		// bulk actions of the catalog table ("bulk" is a static segment, registered before ":id"): every task is
-		// authorized as by its single-task route (archive: the exercise policy per task; access: exercises.write).
-		ex.POST("bulk/archive", self, h.bulkArchive)
-		ex.POST("bulk/unarchive", self, h.bulkUnarchive)
-		ex.PUT("bulk/access", h.prot.RequirePermission(rbac.PermExercisesWrite), h.bulkSetAccess)
+		// authorized as by its single-task route (archive: the exercise policy per task).
+		ex.POST("bulk/archive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.bulkArchive)
+		ex.POST("bulk/unarchive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.bulkUnarchive)
 
-		ex.GET(":id", self, h.authorize(exerciseUseCase.ActionReadPublished), h.get)
-		ex.GET(":id/usage", self, h.authorize(exerciseUseCase.ActionRead), h.usage)
-		ex.GET(":id/variant-stats", self, h.authorize(exerciseUseCase.ActionRead), h.variantStats)
-		ex.PATCH(":id", self, h.authorize(exerciseUseCase.ActionWrite), h.update)
-		ex.DELETE(":id", self, h.authorize(exerciseUseCase.ActionDelete), h.delete)
-		ex.POST(":id/archive", self, h.authorize(exerciseUseCase.ActionWrite), h.archive)
-		ex.POST(":id/unarchive", self, h.authorize(exerciseUseCase.ActionWrite), h.unarchive)
-		ex.PUT(":id/access", h.prot.RequirePermission(rbac.PermExercisesWrite), h.setAccess)
-		ex.POST(":id/proposals", self, h.authorize(exerciseUseCase.ActionPublish), h.propose)
-		ex.GET(":id/elevation", self, h.authorize(exerciseUseCase.ActionRead), h.exerciseElevation)
-		ex.POST(":id/elevation", self, h.authorize(exerciseUseCase.ActionWrite), h.requestElevation)
-		ex.POST(":id/files/lookup", self, h.authorize(exerciseUseCase.ActionWrite), h.lookupFile)
+		ex.GET(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead, authz.EventTasksRead).Or(authz.RelAuthor).WithData(authz.ExercisesFlagsRead, authz.EventFlagsRead), self), h.authorize(exerciseUseCase.ActionReadPublished), h.get)
+		ex.GET(":id/usage", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionUsage), h.usage)
+		ex.GET(":id/variant-stats", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionUsage), h.variantStats)
+		ex.POST(":id/duplicate", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionCopy), h.duplicate)
+		ex.PATCH(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.update)
+		ex.DELETE(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesDelete, authz.EventExercisesDelete).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionDelete), h.delete)
+		ex.POST(":id/archive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionArchive), h.archive)
+		ex.POST(":id/unarchive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionArchive), h.unarchive)
+		ex.POST(":id/proposals", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesPublish, authz.EventExercisesPublish), self), h.authorize(exerciseUseCase.ActionPublish), h.propose)
+		ex.GET(":id/elevation", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.exerciseElevation)
+		ex.POST(":id/elevation", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.requestElevation)
+		ex.POST(":id/files/lookup", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.lookupFile)
 
-		ex.GET(":id/versions", self, h.authorize(exerciseUseCase.ActionRead), h.listVersions)
-		ex.GET(":id/versions/:versionID", self, h.authorize(exerciseUseCase.ActionReadPublished), h.getVersion)
-		ex.POST(":id/versions/:versionID/rollback", self, h.authorize(exerciseUseCase.ActionPublish), h.rollback)
-		ex.POST(":id/versions/:versionID/restore", self, h.authorize(exerciseUseCase.ActionWrite), h.restore)
-		ex.POST(":id/checkpoints", self, h.authorize(exerciseUseCase.ActionWrite), h.checkpoint)
-		ex.POST(":id/versions/:versionID/variants/:variantID/deploy", self, h.deploy)
+		ex.GET(":id/versions", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.listVersions)
+		ex.GET(":id/versions/:versionID", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead, authz.EventTasksRead).Or(authz.RelAuthor).WithData(authz.ExercisesFlagsRead, authz.EventFlagsRead), self), h.authorize(exerciseUseCase.ActionReadPublished), h.getVersion)
+		ex.POST(":id/versions/:versionID/rollback", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesPublish, authz.EventExercisesPublish), self), h.authorize(exerciseUseCase.ActionPublish), h.rollback)
+		ex.POST(":id/versions/:versionID/restore", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.restore)
+		ex.POST(":id/checkpoints", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.checkpoint)
+		ex.POST(":id/versions/:versionID/variants/:variantID/deploy", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor).And(authz.ExercisesTestlabStart), self), h.deploy)
 
-		ex.GET(":id/draft", self, h.authorize(exerciseUseCase.ActionRead), h.getDraft)
-		ex.PUT(":id/draft", self, h.authorize(exerciseUseCase.ActionWrite), h.saveDraft)
+		ex.GET(":id/draft", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.getDraft)
+		ex.PUT(":id/draft", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.saveDraft)
 		// the working copy as the exercise document in YAML: the same access as reading the draft
-		ex.GET(":id/draft/document", self, h.authorize(exerciseUseCase.ActionRead), h.getDraftDocument)
+		ex.GET(":id/draft/document", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.getDraftDocument)
 		// image availability: the same access as saving the draft
-		ex.POST(":id/images/check", self, h.authorize(exerciseUseCase.ActionWrite), h.checkImages)
+		ex.POST(":id/images/check", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.checkImages)
 		// the image's own start configuration (entrypoint, cmd, user, working dir): the same access as saving the draft
-		ex.POST(":id/images/service", self, h.authorize(exerciseUseCase.ActionWrite), h.imageServices)
+		ex.POST(":id/images/service", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.imageServices)
 		// image upload through the site: the same access as saving the draft
-		ex.POST(":id/images/blobs/missing", self, h.authorize(exerciseUseCase.ActionWrite), h.missingImageBlobs)
-		ex.POST(":id/images/blobs", self, h.authorize(exerciseUseCase.ActionWrite), h.pushImageBlob)
-		ex.GET(":id/images/blobs/:digest", self, h.authorize(exerciseUseCase.ActionWrite), h.imageBlobStatus)
-		ex.POST(":id/images", self, h.authorize(exerciseUseCase.ActionWrite), h.createImage)
-		ex.DELETE(":id/draft", self, h.authorize(exerciseUseCase.ActionPublish), h.discardDraft)
-		ex.POST(":id/publish", self, h.authorize(exerciseUseCase.ActionPublish), h.publish)
+		ex.POST(":id/images/blobs/missing", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.missingImageBlobs)
+		ex.POST(":id/images/blobs", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.pushImageBlob)
+		ex.GET(":id/images/blobs/:digest", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.imageBlobStatus)
+		ex.POST(":id/images", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.createImage)
+		ex.DELETE(":id/draft", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionPublish), h.discardDraft)
+		ex.POST(":id/publish", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesPublish, authz.EventExercisesPublish), self), h.authorize(exerciseUseCase.ActionPublish), h.publish)
 	}
 }
 
@@ -421,10 +437,20 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 		Resources resourceSettingsResponse `json:"Resources"`
 		// LabCapabilities is what the laboratories that are used can run, without naming any: see labCapabilitiesResponse.
 		LabCapabilities labCapabilitiesResponse `json:"LabCapabilities"`
+		// ConsoleCablesAvailable: a laboratory agent that is used reports console ports and console cables (its feature
+		// report, agent contract 3.1), so a lab that uses them can be deployed. False when none does; the editor may still show
+		// the ports (they save and publish), but a test lab with them is refused (409, ErrConsoleUnavailable).
+		// LabCapabilities.ConsoleCables says the same as all/some/none/unknown.
+		ConsoleCablesAvailable bool `json:"ConsoleCablesAvailable"`
+		// KernelLogAvailable: a laboratory agent that is used puts the guest kernel's log on a console port of a microvm device
+		// (agent contract 3.2, console_cables.kernel_log). False when none does; the flag still saves and publishes, but a test
+		// lab with it is refused (409, ErrKernelLogUnavailable).
+		KernelLogAvailable bool `json:"KernelLogAvailable"`
 	}{
 		Laboratories: h.useCase.InfrastructureAvailable(), MaxActiveTestDeploys: h.useCase.MaxActiveTestDeploys(), MaxLabGateways: exerciseModel.MaxLabGateways,
 		DevicePersistence: h.useCase.DevicePersistenceAllowed(), Resources: toResourceSettings(h.useCase.Policy()),
-		LabCapabilities: toLabCapabilities(h.useCase.LabCapabilities(ctx)),
+		LabCapabilities: toLabCapabilities(h.useCase.LabCapabilities(ctx)), ConsoleCablesAvailable: h.useCase.ConsoleCablesAvailable(),
+		KernelLogAvailable: h.useCase.KernelLogAvailable(),
 	})
 }
 
@@ -437,8 +463,9 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    withTag   query  []string  false  "tasks having every one of these tags (offset pages only)"  collectionFormat(multi)
 // @Param    withoutTag  query  []string  false  "tasks having none of these tags (offset pages only)"  collectionFormat(multi)
 // @Param    author    query  []string  false  "author (creator) ids, repeated or comma-separated, max 100: any of them (offset pages only)"  collectionFormat(multi)
-// @Param    difficultyMin  query  int  false  "lowest rounded average difficulty level, 1 elementary … 6 insane; tasks without one are excluded (offset pages only)"
-// @Param    difficultyMax  query  int  false  "highest rounded average difficulty level, 1..6 (offset pages only)"
+// @Param    difficultyMin  query  int  false  "lowest rounded average difficulty level, 1 elementary … 5 expert; tasks without one are excluded (offset pages only)"
+// @Param    difficultyMax  query  int  false  "highest rounded average difficulty level, 1..5 (offset pages only)"
+// @Param    difficulty     query  []int  false  "rounded average difficulty level 1..5, repeated or comma-separated: any of them (offset pages only)"  collectionFormat(multi)
 // @Param    cursor    query  string    false  "id of the last row of the previous page"
 // @Param    page      query  int       false  "1-based page; selects offset pagination"
 // @Param    pageSize  query  int       false  "page size"
@@ -449,6 +476,7 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    scope     query  string    false  "catalog, event, or empty for both"
 // @Param    event     query  []string  false  "event ids, repeated or comma-separated (max 100): relevant to ANY of them"  collectionFormat(multi)
 // @Param    infrastructure  query  string  false  "yes or no"
+// @Param    suitability     query  []string  false  "competition, mixed or not_for_events (by the published version), repeated or comma-separated: any of them"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[exerciseListItemResponse]}
 // @Failure  400  {object}  response.Response
 // @Router   /exercises [get]
@@ -529,9 +557,45 @@ func (h *Handler) create(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.CreateExerciseFor(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CreateExerciseInput{
+	v, err := h.useCase.CreateExerciseFor(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseUseCase.CreateExerciseInput{
 		Name: req.Name, Description: req.Description, Tags: req.Tags, CreatedBy: claims.UserID, OwnerEventID: req.OwnerEventID,
 	})
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	audit.SetTarget(ctx, "exercise:"+v.ID.String())
+	response.AbortWithData(ctx, exerciseToResponse(v))
+}
+
+// duplicate godoc
+// @Summary  Copy a module
+// @Description  A new closed module with a draft of this one's content; for whoever reads it in full and may create modules.
+// @Tags     exercises
+// @Accept   json
+// @Produce  json
+// @Param    id    path  string                    true  "exercise ID"
+// @Param    body  body  duplicateExerciseRequest  true  "name of the copy"
+// @Success  200  {object}  response.Response{data=exerciseResponse}
+// @Failure  400  {object}  response.Response
+// @Failure  403  {object}  response.Response
+// @Router   /exercises/{id}/duplicate [post]
+func (h *Handler) duplicate(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, ok := parseExerciseID(ctx)
+	if !ok {
+		return
+	}
+	var req duplicateExerciseRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	v, err := h.useCase.DuplicateExercise(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, id, req.Name)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -782,31 +846,16 @@ func (h *Handler) getVersion(ctx *gin.Context) {
 		response.AbortWithError(ctx, exerciseModel.ErrExerciseVersionNotFound.Err())
 		return
 	}
-	// An event viewer reads their event's tasks without the flags.
-	if access := accessFrom(ctx); access.Full && !access.Flags {
-		v = exerciseUseCase.WithoutFlags(v)
-	}
-	// The internal notes reach only full access: not an event viewer, not a published-only reader.
+	// Without the right to see flags there are no answers, no conditions and no internal notes.
 	if !accessFrom(ctx).Flags {
-		v = exerciseUseCase.WithoutNotes(v)
-	}
-	// The fixed flags of a catalog exercise reach only the managers of an event it is attached to.
-	if !accessFrom(ctx).Full {
-		actor, ok := actorFrom(ctx)
-		if !ok {
-			return
-		}
-		if v, err = h.useCase.RedactFlags(ctx, actor, v); err != nil {
-			response.AbortWithError(ctx, err)
-			return
-		}
+		v = exerciseUseCase.WithoutNotes(exerciseUseCase.WithoutFlags(v))
 	}
 	response.AbortWithData(ctx, versionToResponse(v))
 }
 
 // getDraftDocument godoc
 // @Summary  The working copy as the exercise document (YAML)
-// @Description Same access as reading the draft. The working copy (the draft, else the published content, else an empty copy) written as the exercise document of the archive: schema cib-exercise/1.0, one version, the keys in the order of the specification, files as their archive paths (files/...). Secret env values are empty (secret: true stays); a reader who may not see flags gets no answer values and no conditions. Content-Type application/yaml; charset=utf-8, at most 8 MiB (413 above). It is a view: nothing is written. Not wrapped in the response envelope.
+// @Description Same access as reading the draft. The working copy (the draft, else the published content, else an empty copy) written as the exercise document of the archive (schema cib-exercise/1.0), one version, the keys in the order of the specification, files as their archive paths (files/...). Secret env values are empty (secret: true stays); a reader who may not see flags gets no answer values and no conditions. Content-Type application/yaml; charset=utf-8, at most 8 MiB (413 above). It is a view: nothing is written. Not wrapped in the response envelope.
 // @Tags     exercises
 // @Produce  application/yaml
 // @Param    id  path  string  true  "exercise ID"
@@ -892,7 +941,13 @@ func (h *Handler) saveDraft(ctx *gin.Context) {
 		variants = append(variants, v.toDomain())
 		copyOf = append(copyOf, v.copyOf())
 	}
+	var narrative *exerciseModel.Narrative
+	if req.Narrative != nil {
+		value := req.Narrative.toDomain()
+		narrative = &value
+	}
 	view, err := h.useCase.SaveDraft(ctx, id, exerciseUseCase.SaveDraftInput{
+		Narrative: narrative,
 		AdminNote: req.AdminNote,
 		Variants:  variants,
 		CopyOf:    copyOf,
@@ -933,7 +988,8 @@ func (h *Handler) discardDraft(ctx *gin.Context) {
 // @Tags     exercises
 // @Produce  json
 // @Param    id  path  string  true  "exercise ID"
-// @Success  200  {object}  response.Response{data=versionResponse}
+// @Description  The published version with Warnings: content warnings that never stop a publish (attachments_in_some_variants).
+// @Success  200  {object}  response.Response{data=publishResponse}
 // @Failure  400  {object}  response.Response
 // @Router   /exercises/{id}/publish [post]
 func (h *Handler) publish(ctx *gin.Context) {
@@ -946,7 +1002,7 @@ func (h *Handler) publish(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, versionToResponse(v))
+	response.AbortWithData(ctx, publishToResponse(v))
 }
 
 // rollback godoc

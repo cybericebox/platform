@@ -6,7 +6,7 @@ WHERE lb.lab_group_name = sqlc.arg(lab_group_name)
   AND e.lifecycle_configured
   AND e.available_from <= sqlc.arg(observed_at)
   AND (e.archive_at IS NULL OR e.archive_at > sqlc.arg(observed_at))
-  AND e.start_at <= sqlc.arg(observed_at)
+  AND event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(observed_at))
   AND (e.finish_at IS NULL OR e.finish_at > sqlc.arg(observed_at))
   AND (e.manual_finished_at IS NULL OR e.manual_finished_at > sqlc.arg(observed_at))
   AND (e.withdraw_at IS NULL OR e.withdraw_at > sqlc.arg(observed_at))

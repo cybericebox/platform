@@ -117,7 +117,11 @@ type DispatchTarget struct {
 	Transport     string
 	Recipient     string
 	FallbackError string
-	UpdatedAt     time.Time
+	// ReasonCode and FallbackReasonCode are the platform's codes of Error and FallbackError (Reason*); empty for a
+	// reply of a mail server and for rows stored before there were codes.
+	ReasonCode         string
+	FallbackReasonCode string
+	UpdatedAt          time.Time
 }
 
 // DispatchDetail is a dispatch plus its targets.
@@ -150,23 +154,45 @@ type Stats struct {
 
 // ListDispatchesFilter is the dispatch-log query filter.
 type ListDispatchesFilter struct {
-	Type   string
-	Status string
-	User   string // UUID string; "" = no filter
-	Event  string // UUID string; "" = no filter
+	// Types, Statuses, EventIDs, Channels, Results and Transports: any of the values; empty does not filter.
+	Types    []string
+	Statuses []string
+	User     string // UUID string; "" = no filter
+	EventIDs []uuid.UUID
 	// Recipient is a case-insensitive part of the recipient's email or name; "" = no filter.
 	Recipient string
 	// From (inclusive) and To (exclusive) bound the dispatch creation time, RFC 3339; "" = open.
 	From string
 	To   string
-	// Channel, Result (target status) and Transport match a single target.
-	Channel   string
-	Result    string
-	Transport string
-	Cursor    string // last dispatch ID from the previous page; "" = first page
-	Limit     int32
+	// Channels, Results (target status) and Transports match a single target.
+	Channels   []string
+	Results    []string
+	Transports []string
+	Cursor     string // last dispatch ID from the previous page; "" = first page
+	Limit      int32
 	// SortBy is type, recipient, event, status or created ("": newest first); SortDir asc or desc. Offset skips
 	// rows for the page-number mode; the cursor and a sort do not go together.
 	SortBy, SortDir string
 	Offset          int32
+	// IDs, when set, keeps only these rows (one page of a sorted event journal).
+	IDs []uuid.UUID
+}
+
+// SortKey is one row of a sorted page of an event journal: the dispatch and the value it is sorted by.
+type SortKey struct {
+	ID  uuid.UUID
+	Key string
+}
+
+// EventSort is the order of a sorted event journal.
+type EventSort struct {
+	// By is time, recipient, type, status, attempts or transport.
+	By   string
+	Desc bool
+	// Channel is the target whose time, status, attempts and transport are shown.
+	Channel string
+	// WithAddress lets the recipient order look at the address (the reader sees it).
+	WithAddress bool
+	// Cursor is the opaque cursor of the previous page; "" = the first page.
+	Cursor string
 }

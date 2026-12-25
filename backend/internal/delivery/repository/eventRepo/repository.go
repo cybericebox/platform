@@ -8,12 +8,15 @@ package eventRepo
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 )
 
@@ -24,8 +27,18 @@ type Queries interface {
 	LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateEvent(ctx context.Context, arg postgres.UpdateEventParams) (int64, error)
 	ArchiveEvent(ctx context.Context, arg postgres.ArchiveEventParams) (int64, error)
+	RestoreEvent(ctx context.Context, arg postgres.RestoreEventParams) (int64, error)
+	SaveEventArchiveSnapshot(ctx context.Context, arg postgres.SaveEventArchiveSnapshotParams) error
+	GetEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) (postgres.EventArchiveSnapshot, error)
+	DeleteEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error
 	UpdateEventInfrastructure(ctx context.Context, arg postgres.UpdateEventInfrastructureParams) (int64, error)
 	UpdateEventLifecycle(ctx context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error)
+	UpdateEventRun(ctx context.Context, arg postgres.UpdateEventRunParams) (int64, error)
+	GetEventClock(ctx context.Context) (time.Time, error)
+	TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error)
+	LockEventFinish(ctx context.Context, eventID uuid.UUID) error
+	GetEventRunRevision(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionRow, error)
+	GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionForParticipantsRow, error)
 	UpdateEventPublicName(ctx context.Context, arg postgres.UpdateEventPublicNameParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg postgres.UpdateEventScoringProfileParams) (int64, error)
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
@@ -46,7 +59,7 @@ type Queries interface {
 		ctx context.Context,
 		eventIds []uuid.UUID,
 	) ([]postgres.ListEventCountsRow, error)
-	CountEvents(ctx context.Context, search string) (int64, error)
+	CountEvents(ctx context.Context, arg postgres.CountEventsParams) (int64, error)
 	ListEventScheduleChanges(
 		ctx context.Context,
 		eventID uuid.UUID,
@@ -67,23 +80,28 @@ type ListParams struct {
 	CursorCreatedAt time.Time
 	CursorID        uuid.UUID
 	Limit           int32
+	// Only, when not nil, keeps these events.
+	Only []uuid.UUID
 }
 
 type PageParams struct {
-	Search  string
-	Status  string
-	SortBy  string
-	SortDir string
-	Now     time.Time
-	Limit   int32
-	Offset  int32
-	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerID keeps the events the user manages;
+	Search string
+	// Statuses and OrganizerIDs: any of them; empty does not filter.
+	Statuses []string
+	SortBy   string
+	SortDir  string
+	Now      time.Time
+	Limit    int32
+	Offset   int32
+	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerIDs keeps the events these users manage;
 	// Infrastructure is "", "true" or "false".
 	StartFrom, StartTo *time.Time
-	OrganizerID        uuid.NullUUID
+	OrganizerIDs       []uuid.UUID
 	Infrastructure     string
 	// NeedsReservation "true" keeps the events that run stands, have not finished and have no active reservation.
 	NeedsReservation string
+	// Only, when not nil, keeps these events.
+	Only []uuid.UUID
 }
 
 type Repository struct {
@@ -107,6 +125,8 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]eventModel
 		CursorCreatedAt: p.CursorCreatedAt,
 		CursorID:        p.CursorID,
 		LimitVal:        p.Limit,
+		Narrowed:        p.Only != nil,
+		OnlyIds:         p.Only,
 	})
 	if err != nil {
 		return nil, err
@@ -121,7 +141,7 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]eventModel
 func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.Event, error) {
 	rows, err := r.q.ListEventsPage(ctx, postgres.ListEventsPageParams{
 		Search:           p.Search,
-		Status:           p.Status,
+		Statuses:         p.Statuses,
 		SortBy:           p.SortBy,
 		SortDir:          p.SortDir,
 		Now:              p.Now,
@@ -129,9 +149,11 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.E
 		OffsetVal:        p.Offset,
 		StartFrom:        optionalTimestamptz(p.StartFrom),
 		StartTo:          optionalTimestamptz(p.StartTo),
-		OrganizerID:      p.OrganizerID,
+		OrganizerIds:     p.OrganizerIDs,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
+		Narrowed:         p.Only != nil,
+		OnlyIds:          p.Only,
 	})
 	if err != nil {
 		return nil, err
@@ -145,12 +167,14 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.E
 
 func (r *Repository) CountPage(ctx context.Context, p PageParams) (int64, error) {
 	return r.q.CountEventsPage(ctx, postgres.CountEventsPageParams{
+		Narrowed:         p.Only != nil,
+		OnlyIds:          p.Only,
 		Search:           p.Search,
-		Status:           p.Status,
+		Statuses:         p.Statuses,
 		Now:              p.Now,
 		StartFrom:        optionalTimestamptz(p.StartFrom),
 		StartTo:          optionalTimestamptz(p.StartTo),
-		OrganizerID:      p.OrganizerID,
+		OrganizerIds:     p.OrganizerIDs,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
 	})
@@ -190,8 +214,8 @@ func (r *Repository) CountsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 }
 
 // Count returns the number of events matching the search filter.
-func (r *Repository) Count(ctx context.Context, search string) (int64, error) {
-	return r.q.CountEvents(ctx, search)
+func (r *Repository) Count(ctx context.Context, search string, only []uuid.UUID) (int64, error) {
+	return r.q.CountEvents(ctx, postgres.CountEventsParams{Search: search, Narrowed: only != nil, OnlyIds: only})
 }
 
 func (r *Repository) Create(ctx context.Context, e eventModel.Event) (eventModel.Event, error) {
@@ -263,6 +287,55 @@ func (r *Repository) Archive(ctx context.Context, e eventModel.Event, expectedUp
 	})
 }
 
+// SaveArchiveSnapshot keeps what the archive of the event overwrites, so a restore can bring the times back.
+func (r *Repository) SaveArchiveSnapshot(ctx context.Context, s eventModel.ArchiveSnapshot) error {
+	l := s.Lifecycle
+	return r.q.SaveEventArchiveSnapshot(ctx, postgres.SaveEventArchiveSnapshotParams{
+		EventID: s.EventID, ArchivedAt: s.ArchivedAt, ArchivedBy: s.ArchivedBy, ArchiveAt: optionalPGTime(s.ArchiveAt),
+		LifecycleConfigured: l.Configured, JoinPolicy: int16(l.JoinPolicy),
+		PublishAt: l.PublishAt, StartAt: l.StartAt,
+		FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt), ManualFinishedAt: nullablePGTime(l.ManualFinishAt),
+	})
+}
+
+// GetArchiveSnapshot returns the snapshot of an event, or nil when the event was archived before snapshots were kept.
+func (r *Repository) GetArchiveSnapshot(ctx context.Context, eventID uuid.UUID) (*eventModel.ArchiveSnapshot, error) {
+	row, err := r.q.GetEventArchiveSnapshot(ctx, eventID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &eventModel.ArchiveSnapshot{
+		EventID: row.EventID, ArchivedAt: row.ArchivedAt, ArchivedBy: row.ArchivedBy,
+		ArchiveAt: row.ArchiveAt.Time,
+		Lifecycle: eventModel.Lifecycle{
+			Configured: row.LifecycleConfigured, JoinPolicy: eventModel.JoinPolicy(row.JoinPolicy),
+			PublishAt: row.PublishAt, StartAt: row.StartAt,
+			FinishAt: nullableTime(row.FinishAt), WithdrawAt: nullableTime(row.WithdrawAt), ManualFinishAt: nullableTime(row.ManualFinishedAt),
+		},
+	}, nil
+}
+
+// DeleteArchiveSnapshot drops the snapshot after a restore.
+func (r *Repository) DeleteArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error {
+	return r.q.DeleteEventArchiveSnapshot(ctx, eventID)
+}
+
+// Restore writes the window end and the canonical lifecycle of a restored event under the optimistic lock.
+func (r *Repository) Restore(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time) (int64, error) {
+	l := e.Lifecycle
+	return r.q.RestoreEvent(ctx, postgres.RestoreEventParams{
+		ID: e.ID, ArchiveAt: optionalPGTime(e.ArchiveAt),
+		LifecycleConfigured: l.Configured, JoinPolicy: int16(l.JoinPolicy),
+		PublishAt: l.PublishAt, StartAt: l.StartAt,
+		FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt), ManualFinishedAt: nullablePGTime(l.ManualFinishAt),
+		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy,
+		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+	})
+}
+
 // UpdateInfrastructure writes only the administrator's infrastructure flag.
 func (r *Repository) UpdateInfrastructure(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time) (int64, error) {
 	return r.q.UpdateEventInfrastructure(ctx, postgres.UpdateEventInfrastructureParams{
@@ -284,6 +357,12 @@ func (r *Repository) UpdateLifecycle(ctx context.Context, e eventModel.Event, ex
 		FinishAt:          nullablePGTime(lifecycle.FinishAt),
 		WithdrawAt:        nullablePGTime(lifecycle.WithdrawAt),
 		ManualFinishedAt:  nullablePGTime(lifecycle.ManualFinishAt),
+		StartMode:         int16(lifecycle.StartMode),
+		StartedAt:         nullablePGTime(lifecycle.StartedAt),
+		PlannedStartAt:    nullablePGTime(lifecycle.PlannedStartAt),
+		PlannedFinishAt:   nullablePGTime(lifecycle.PlannedFinishAt),
+		CountdownSeconds:  int32(lifecycle.CountdownSeconds),
+		ReadyBy:           nullablePGTime(lifecycle.ReadyBy),
 		UpdatedAt:         pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
 		UpdatedBy:         e.UpdatedBy,
 		ID:                e.ID,
@@ -291,14 +370,64 @@ func (r *Repository) UpdateLifecycle(ctx context.Context, e eventModel.Event, ex
 	})
 }
 
+// UpdateRun writes the start, the end and the plan kept by the button (a press, a cancel or an extension) under the
+// optimistic lock. A cancel is refused by the statement itself (zero rows) once less than a second is left before T0.
+// requireOpen: the write also demands, by the database clock, that the end is still ahead (an extension).
+func (r *Repository) UpdateRun(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time, cancel, requireOpen bool) (int64, error) {
+	l := e.Lifecycle
+	return r.q.UpdateEventRun(ctx, postgres.UpdateEventRunParams{
+		StartAt: l.StartAt, FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt),
+		StartedAt: nullablePGTime(l.StartedAt), PlannedStartAt: nullablePGTime(l.PlannedStartAt), PlannedFinishAt: nullablePGTime(l.PlannedFinishAt),
+		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy, ID: e.ID, Cancel: cancel, RequireOpen: requireOpen,
+		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+	})
+}
+
+// RunRevision is what changes whenever the run of the event changes, with the clock of the database.
+func (r *Repository) RunRevision(ctx context.Context, id uuid.UUID) (string, time.Time, error) {
+	row, err := r.q.GetEventRunRevision(ctx, id)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return fmt.Sprintf("%d.%d.%d.%d.%s", row.EventUpdatedAt.Time.UnixMicro(), row.StagesUpdatedAt.UnixMicro(), row.Stages, row.ExercisesOpenedAt.UnixMicro(), row.Placement), row.Now, nil
+}
+
+// RunRevisionForParticipants is RunRevision from what a participant can see: an autosave of the settings of the event moves
+// nothing in it.
+func (r *Repository) RunRevisionForParticipants(ctx context.Context, id uuid.UUID) (string, time.Time, error) {
+	row, err := r.q.GetEventRunRevisionForParticipants(ctx, id)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return fmt.Sprintf("p.%s.%s.%s.%d.%s", row.Lifecycle, row.Stages, row.StageTeams, row.ExercisesOpenedAt.UnixMicro(), row.Placement), row.Now, nil
+}
+
+// TryLockAnswersShared is taken by an answer or a hint before anything is read (see LockFinish); false: the event is
+// being finished.
+func (r *Repository) TryLockAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	return r.q.TryLockEventAnswersShared(ctx, eventID)
+}
+
+// LockFinish waits for the answers in flight and holds back the new ones until the transaction ends.
+func (r *Repository) LockFinish(ctx context.Context, eventID uuid.UUID) error {
+	return r.q.LockEventFinish(ctx, eventID)
+}
+
+// DatabaseNow is the clock of the database.
+func (r *Repository) DatabaseNow(ctx context.Context) (time.Time, error) {
+	return r.q.GetEventClock(ctx)
+}
+
 func (r *Repository) UpdateScoringProfile(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time) (int64, error) {
 	p := e.ScoringProfile
 	return r.q.UpdateEventScoringProfile(ctx, postgres.UpdateEventScoringProfileParams{
-		ScoringMode: int16(p.Mode), DynamicAlgorithm: dynamicAlgorithm(p.Mode), DynamicMinPoints: p.MinPoints,
-		DynamicMaxPoints: p.MaxPoints, DynamicFloorAtPercent: p.FloorAtPercent,
-		ForceEventScoring: e.ForceEventScoring, StaticPoints: staticPoints(e.StaticPoints),
-		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
-		UpdatedBy: e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+		ScoringMode: int16(p.Mode), DynamicAlgorithm: dynamicAlgorithm(p.Mode), DynamicMinPercent: p.MinPercent,
+		DynamicFloorAtPercent: p.FloorAtPercent,
+		ForceEventScoring:     e.ForceEventScoring,
+		FirstSolveBonus1:      int16(e.FirstSolveBonus[0]), FirstSolveBonus2: int16(e.FirstSolveBonus[1]), FirstSolveBonus3: int16(e.FirstSolveBonus[2]),
+		PointsByDifficulty: pointsTableToDB(e.PointsByDifficulty),
+		UpdatedAt:          pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
+		UpdatedBy:          e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
 }
 
@@ -325,19 +454,27 @@ func (r *Repository) TagExists(ctx context.Context, tag string) (bool, error) {
 // the column level (pgtype.Timestamptz) but the domain field is a plain
 // time.Time — every row this repository ever reads was written by Create/
 // Update above, which always set it valid.
-func staticPoints(value *int32) pgtype.Int4 {
-	if value == nil {
-		return pgtype.Int4{}
+// pointsTableToDB stores a table; an event without one keeps the default.
+func pointsTableToDB(table eventModel.PointsTable) []byte {
+	if table == (eventModel.PointsTable{}) {
+		table = eventModel.DefaultPointsTable()
 	}
-	return pgtype.Int4{Int32: *value, Valid: true}
+	raw, err := json.Marshal(table)
+	if err != nil {
+		return []byte("{}")
+	}
+	return raw
+}
+
+func pointsTableFromDB(raw []byte) eventModel.PointsTable {
+	table := eventModel.PointsTable{}
+	if json.Unmarshal(raw, &table) != nil {
+		return eventModel.DefaultPointsTable()
+	}
+	return table
 }
 
 func ToDomain(row postgres.Event) eventModel.Event {
-	var static *int32
-	if row.StaticPoints.Valid {
-		value := row.StaticPoints.Int32
-		static = &value
-	}
 	archiveAt := time.Time{}
 	if row.ArchiveAt.Valid {
 		archiveAt = row.ArchiveAt.Time
@@ -366,15 +503,19 @@ func ToDomain(row postgres.Event) eventModel.Event {
 			publishAt, row.AvailableFrom, &finishAt, &withdrawAt, nil)
 	}
 	lifecycle.Configured = row.LifecycleConfigured
+	lifecycle.StartMode = eventModel.StartMode(row.StartMode)
+	lifecycle.StartedAt, lifecycle.PlannedStartAt, lifecycle.PlannedFinishAt = nullableTime(row.StartedAt), nullableTime(row.PlannedStartAt), nullableTime(row.PlannedFinishAt)
+	lifecycle.CountdownSeconds, lifecycle.ReadyBy = int(row.CountdownSeconds), nullableTime(row.ReadyBy)
 	return eventModel.Event{
 		ID:                    row.ID,
 		Tag:                   row.Tag,
 		Name:                  row.Name,
 		InternalName:          row.InternalName,
 		Lifecycle:             lifecycle,
-		ScoringProfile:        eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode), MinPoints: row.DynamicMinPoints, MaxPoints: row.DynamicMaxPoints, FloorAtPercent: row.DynamicFloorAtPercent},
+		ScoringProfile:        eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode), MinPercent: row.DynamicMinPercent, FloorAtPercent: row.DynamicFloorAtPercent},
 		ForceEventScoring:     row.ForceEventScoring,
-		StaticPoints:          static,
+		FirstSolveBonus:       [3]int32{int32(row.FirstSolveBonus1), int32(row.FirstSolveBonus2), int32(row.FirstSolveBonus3)},
+		PointsByDifficulty:    pointsTableFromDB(row.PointsByDifficulty),
 		InfrastructureAllowed: row.InfrastructureAllowed,
 		AvailableFrom:         row.AvailableFrom,
 		ArchiveAt:             archiveAt,
@@ -494,10 +635,10 @@ func (r *Repository) Facet(
 		Field:            field,
 		Now:              p.Now,
 		Search:           p.Search,
-		Status:           p.Status,
+		Statuses:         p.Statuses,
 		StartFrom:        optionalTimestamptz(p.StartFrom),
 		StartTo:          optionalTimestamptz(p.StartTo),
-		OrganizerID:      p.OrganizerID,
+		OrganizerIds:     p.OrganizerIDs,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
 	})

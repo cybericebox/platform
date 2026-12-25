@@ -71,7 +71,7 @@ func TestFailedChannelsDoNotSetLastNotifiedAndCaptureKeepsWorking(t *testing.T) 
 func TestQueuedEmailRechecksEligibilityBeforeSending(t *testing.T) {
 	h := newHarness(DefaultConfig())
 	h.repo.afterRecord = nil
-	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "ops@example.org", Role: "super_admin", Status: "active", EmailConfirmed: true}}}
+	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "ops@example.org", Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true}}}
 	h.j.repo = r
 	rec, err := h.j.Record(context.Background(), errorJournal.Event{Kind: errorJournal.KindPanic, Message: "boom"})
 	require.NoError(t, err)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
@@ -22,11 +24,11 @@ import (
 // the nil embedded interface.
 type catalogUseCase struct {
 	IUseCase
-	events          platformAnalyticsUseCase.EventsView
-	tasks           platformAnalyticsUseCase.TasksView
-	calls           int
-	category, level string
-	tableQuery      platformAnalyticsUseCase.TableQuery
+	events             platformAnalyticsUseCase.EventsView
+	tasks              platformAnalyticsUseCase.TasksView
+	calls              int
+	categories, levels []string
+	tableQuery         platformAnalyticsUseCase.TableQuery
 }
 
 func (f *catalogUseCase) GetEvents(context.Context, *time.Time, *time.Time) (platformAnalyticsUseCase.EventsView, error) {
@@ -50,20 +52,24 @@ func (f *catalogUseCase) GetEventsTable(
 func (f *catalogUseCase) GetTasksTable(
 	_ context.Context,
 	_, _ *time.Time,
-	category, level string,
+	categories, levels []string,
 	q platformAnalyticsUseCase.TableQuery,
 ) (platformAnalyticsUseCase.TasksTable, error) {
 	f.calls++
-	f.category, f.level, f.tableQuery = category, level, q
+	f.categories, f.levels, f.tableQuery = categories, levels, q
+	rows := f.tasks.Tasks
+	if q.Unsolved {
+		rows = f.tasks.Unsolved
+	}
 	return platformAnalyticsUseCase.TasksTable{
-		Rows:  f.tasks.Tasks,
-		Total: int64(len(f.tasks.Tasks)),
+		Rows:  rows,
+		Total: int64(len(rows)),
 	}, nil
 }
 
-func (f *catalogUseCase) GetTasks(_ context.Context, _, _ *time.Time, category, level string) (platformAnalyticsUseCase.TasksView, error) {
+func (f *catalogUseCase) GetTasks(_ context.Context, _, _ *time.Time, categories, levels []string) (platformAnalyticsUseCase.TasksView, error) {
 	f.calls++
-	f.category, f.level = category, level
+	f.categories, f.levels = categories, levels
 	return f.tasks, nil
 }
 
@@ -188,14 +194,14 @@ func TestTasksResponseAndCSV(t *testing.T) {
 	dead := platformAnalyticsUseCase.TaskRowView{Exercise: "Misc", Task: "Dead", Categories: []string{}, EventsUsed: 1, Calibration: "unknown"}
 	uc := &catalogUseCase{tasks: platformAnalyticsUseCase.TasksView{
 		Totals:     platformAnalyticsUseCase.TasksTotals{TasksUsed: 2, NeverSolved: 1},
-		Categories: []string{"sql", "web"}, Levels: []string{"trivial", "easy"},
+		Categories: []string{"sql", "web"}, Levels: []string{"elementary", "easy"},
 		Tasks: []platformAnalyticsUseCase.TaskRowView{row, dead}, TasksTotal: 2, TasksLimit: 200,
 		Unsolved: []platformAnalyticsUseCase.TaskRowView{dead}, UnsolvedTotal: 1,
 	}}
 
 	w := serveCatalog(t, uc, &catalogProt{}, "/api/analytics/tasks?category=web&level=easy")
-	if w.Code != http.StatusOK || uc.category != "web" || uc.level != "easy" {
-		t.Fatalf("status = %d, filters = %q/%q: %s", w.Code, uc.category, uc.level, w.Body)
+	if w.Code != http.StatusOK || !slices.Equal(uc.categories, []string{"web"}) || !slices.Equal(uc.levels, []string{"easy"}) {
+		t.Fatalf("status = %d, filters = %q/%q: %s", w.Code, uc.categories, uc.levels, w.Body)
 	}
 	var body struct {
 		Data tasksResponse `json:"data"`
@@ -301,7 +307,7 @@ func TestCompareWithThePreviousPeriodAndTheEventTables(t *testing.T) {
 		&catalogProt{},
 		"/api/analytics/tasks/table?page=1&category=web&level=easy&search=sql&sortBy=solveRate",
 	)
-	if w.Code != http.StatusOK || uc.category != "web" || uc.level != "easy" ||
+	if w.Code != http.StatusOK || !slices.Equal(uc.categories, []string{"web"}) || !slices.Equal(uc.levels, []string{"easy"}) ||
 		uc.tableQuery.SortBy != "solveRate" {
 		t.Fatalf("tasks table: status = %d", w.Code)
 	}
@@ -315,6 +321,44 @@ func TestCompareTrueIsTheSameAsPrevious(t *testing.T) {
 		w := serveCatalog(t, uc, &catalogProt{}, base+"&compare="+compare)
 		if got := strings.Contains(w.Body.String(), `"PreviousPeriod"`); got != wrapped {
 			t.Errorf("compare=%q: envelope = %v, want %v (%s)", compare, got, wrapped, w.Body)
+		}
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (p *catalogProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+// Filters that take several values reach the use case with all of them; an unknown status is refused.
+func TestAnalyticsFiltersTakeSeveralValues(t *testing.T) {
+	uc := &catalogUseCase{}
+	for _, target := range []string{
+		"/api/analytics/tasks?category=web&category=crypto&level=easy&level=hard",
+		"/api/analytics/tasks/table?page=1&category=web&category=crypto&level=easy&level=hard",
+		"/api/analytics/tasks/unsolved?page=1&category=web&category=crypto&level=easy&level=hard",
+		"/api/analytics/tasks/export.csv?table=unsolved&category=web&category=crypto&level=easy&level=hard",
+	} {
+		uc.categories, uc.levels = nil, nil
+		if w := serveCatalog(t, uc, &catalogProt{}, target); w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", target, w.Code, w.Body.String())
+		}
+		if !slices.Equal(uc.categories, []string{"web", "crypto"}) || !slices.Equal(uc.levels, []string{"easy", "hard"}) {
+			t.Fatalf("%s: %v %v", target, uc.categories, uc.levels)
+		}
+	}
+	if w := serveCatalog(t, uc, &catalogProt{}, "/api/analytics/events/table?page=1&status=started&status=finished"); w.Code != http.StatusOK ||
+		!slices.Equal(uc.tableQuery.Statuses, []string{"started", "finished"}) {
+		t.Fatalf("status filter: %d %v", w.Code, uc.tableQuery.Statuses)
+	}
+	for _, target := range []string{"/api/analytics/events/table?page=1&status=paused", "/api/analytics/events/export.csv?table=events&status=paused"} {
+		calls := uc.calls
+		if w := serveCatalog(t, uc, &catalogProt{}, target); w.Code != http.StatusBadRequest || uc.calls != calls {
+			t.Fatalf("%s: %d, want 400 and no read", target, w.Code)
 		}
 	}
 }

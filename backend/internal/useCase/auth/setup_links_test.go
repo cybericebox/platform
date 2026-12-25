@@ -36,11 +36,22 @@ func allowSetupLinkIssue(repo *postgresMocks.MockQuerier) {
 // liveSetupLink issues a setup token for uid and registers its live row, as the store would have.
 func liveSetupLink(t *testing.T, repo *postgresMocks.MockQuerier, tk *token.Client, uid uuid.UUID) string {
 	t.Helper()
+	return liveSetupLinkProof(t, repo, tk, uid, false)
+}
+
+// liveProvenSetupLink is a link of a flow that proves the address (mailed, provider-verified, operator-issued).
+func liveProvenSetupLink(t *testing.T, repo *postgresMocks.MockQuerier, tk *token.Client, uid uuid.UUID) string {
+	t.Helper()
+	return liveSetupLinkProof(t, repo, tk, uid, true)
+}
+
+func liveSetupLinkProof(t *testing.T, repo *postgresMocks.MockQuerier, tk *token.Client, uid uuid.UUID, proven bool) string {
+	t.Helper()
 	signed, id, expires, err := tk.IssueSetupToken(uid, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, _ := json.Marshal(temporalCodeModel.TemporalSetupLinkCodeData{UserID: uid})
+	data, _ := json.Marshal(temporalCodeModel.TemporalSetupLinkCodeData{UserID: uid, AddressProven: proven})
 	repo.EXPECT().GetTemporalCodeByCode(gomock.Any(), auth.ExportHashTemporalCode(id)).Return(postgres.TemporalCode{
 		ID: uuid.Must(uuid.NewV7()), Type: temporalCodeModel.SetupLinkCodeType, Data: data, ExpiresAt: expires,
 	}, nil).AnyTimes()
@@ -52,7 +63,8 @@ func bareUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *token
 	t.Helper()
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	tk := token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"})
-	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
+	noSecondFactor(repo)
+	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t), Accounts: testAccounts(),
 		Repo: repo, Token: tk, Password: password.New(password.Config{HashCost: 4}), Notifier: &fakeNotifier{},
 		Config: config.AuthConfig{SessionIdleTTL: time.Hour, TemporalCodeTTL: time.Hour, Hosts: testHosts("example.test"), TermsURL: "https://example.org/terms", PrivacyURL: "https://example.org/privacy"},
 	})
@@ -105,6 +117,8 @@ func TestReinviteReplacesThePreviousSetupLink(t *testing.T) {
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "inc@b.test").Return(postgres.User{ID: uid, Status: "incomplete"}, nil)
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), uid).Return(int64(0), nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: "incomplete"}, nil)
+	directRoles(repo)
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	repo.EXPECT().DeleteTemporalCodesForUser(gomock.Any(), postgres.DeleteTemporalCodesForUserParams{Type: temporalCodeModel.SetupLinkCodeType, UserID: uid.String()}).
 		DoAndReturn(func(context.Context, postgres.DeleteTemporalCodesForUserParams) (int64, error) {

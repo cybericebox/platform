@@ -83,8 +83,17 @@ func TestRequireProfiles(t *testing.T) {
 	require.ErrorIs(
 		t,
 		requireProfiles(memberWith(true, ready), nodeOf(exerciseModel.NodeProfileVM)),
-		exerciseModel.ErrNodeProfileVMUnsupported.Err(),
+		exerciseModel.ErrNodeProfileUnavailable.Err(),
+		"a vm goes only to an agent that reports the profile",
 	)
+	require.ErrorIs(
+		t,
+		requireProfiles(memberWith(true, nil), nodeOf(exerciseModel.NodeProfileVM)),
+		exerciseModel.ErrNodeProfileUnavailable.Err(),
+		"an agent that has not reported gets no vm",
+	)
+	vm := map[exerciseModel.NodeProfile]ProfileCapacity{exerciseModel.NodeProfileVM: {AvailableNow: true}}
+	require.NoError(t, requireProfiles(memberWith(true, vm), nodeOf(exerciseModel.NodeProfileVM)))
 }
 
 func TestFleet_RunnableNodeProfilesAndTheEarlyRefusal(t *testing.T) {
@@ -210,7 +219,7 @@ func TestFleetRefusesANewGroupWhenNoAgentRunsTheProfiles(t *testing.T) {
 	require.ErrorIs(
 		t,
 		f.fleet.EnsureVPNGroup(ctx, "e-1-t-2"),
-		exerciseModel.ErrNodeProfileVMUnsupported.Err(),
+		exerciseModel.ErrNodeProfileUnavailable.Err(),
 	)
 }
 

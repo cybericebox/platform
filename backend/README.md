@@ -12,6 +12,7 @@ laboratory, while the laboratory also works on its own.
 - [Requirements](#requirements)
 - [Run locally](#run-locally)
 - [Configuration](#configuration)
+- [Second factor and key rotation](#second-factor-and-key-rotation)
 - [Development](#development)
 - [Releases](#releases)
 - [License](#license)
@@ -96,12 +97,29 @@ required value.
 | `SUPPORT_EMAIL` | Default Reply-To and contact in the mail footer |
 | `POSTGRES_PASSWORD` | Database password (host, port, user and database have defaults) |
 | `HTTP_SERVER_ENTRY_MAIN`, `_ID`, `_ADMIN`, `_EXERCISES`, `_EVENT` | Optional transparent proxy by TLS server name (default off: all five empty). Each is `host:port` of a frontend service; the backend owns the HTTPS port, serves its own API host and passes the TLS stream of the matching host (main = `DOMAIN`, `id`, `admin`, `exercises`, one label under `DOMAIN` for event sites) untouched to that address. A host whose class is empty, any other name, and `labs`, `vpn`, `ctl` are refused. Needs TLS; TCP only (no HTTP/3 for forwarded hosts) |
-| `HTTP_SERVER_TLS_CLIENT_AUTH`, `HTTP_SERVER_TLS_CLIENT_CA_FILE` | Client certificates (authenticated origin pull); `CLIENT_AUTH` is `off` (default), `optional` or `require`. The client address is the peer of the connection; only on a TLS connection whose client certificate was verified against `CLIENT_CA_FILE` (Cloudflare in attack mode) is the single `CF-Connecting-IP` value used instead, when it is exactly one IP address (a missing or malformed value keeps the peer). Applies to HTTPS, HTTP/3 and the entry hand-off alike; no other forwarding header and no PROXY protocol is read |
+| `HTTP_SERVER_TLS_CLIENT_AUTH`, `HTTP_SERVER_TLS_CLIENT_CA_FILE` | Client certificates (authenticated origin pull); `CLIENT_AUTH` is `off` (default), `optional` or `require`. The client address is the peer of the connection; only on a TLS connection whose client certificate was verified against `CLIENT_CA_FILE` (Cloudflare in attack mode) is the single `CF-Connecting-IP` value used instead, when it is exactly one IP address (a missing or malformed value keeps the peer). Applies to HTTPS, HTTP/3 and the entry hand-off alike; no PROXY protocol is read. Which other peers may name the client address is `CLIENT_IP_TRUST` |
+| `CLIENT_IP_TRUST` | Rules `who -> header` separated by `;`; the first rule whose `who` matches the connection decides, and a missing or malformed header keeps the peer. `who`: `cert` (a verified client certificate of any CA in `CLIENT_CA_FILE`), `cert:sha256:<hex>` or `cert:subject:<subject>` (the chain must end at that CA, so a certificate of one CA does not unlock the header of another; several CAs go in one `CLIENT_CA_FILE` bundle), `cidr:<list>` (the peer is inside one of the comma-separated CIDRs or addresses: an own proxy or load balancer). `header`: `CF-Connecting-IP`, `X-Real-IP` (exactly one value) or `X-Forwarded-For` (read from the right; entries inside the CIDRs of all `cidr` rules are skipped, the first other one is the client; a malformed entry stops the walk and keeps the peer). Prefer `cert:sha256:<fingerprint of the CA certificate>` to plain `cert` and to `cert:subject:` (a plain `cert` accepts every CA in the bundle; a subject is not bound to a key). A `cidr` rule with a `/0` prefix is refused for `CF-Connecting-IP` and `X-Real-IP` (any client could choose its address) and allowed for `X-Forwarded-For`. Default `cert -> CF-Connecting-IP` (what runs when it is unset or empty); `none` trusts no header. Example: `cidr:10.0.0.0/8 -> X-Forwarded-For; cert -> CF-Connecting-IP`. An invalid value stops the start with the rule that is wrong |
 | `HTTP_SERVER_HTTP3_ENABLED`, `_PORT`, `_ADVERTISED_PORT` | HTTP/3 (QUIC) served by the backend itself on UDP, same certificate and handler as HTTPS; default off, UDP port = HTTPS port, advertised `443` |
+| `BRAIN_ENDPOINT`, `BRAIN_GRPC_ENDPOINT` | Optional cyber-brain (the authoring assistant), connected in the admin panel (`/api/brain/connection`) or bootstrapped from here when nothing is stored (after a connect or a disconnect in the panel these values are not used again): `BRAIN_ENDPOINT` is host:port of its HTTPS endpoint (the chat, the enrollment and the renewal), `BRAIN_GRPC_ENDPOINT` host:port of its gRPC control plane (`pkg/brainapi/v1`: runs, outbox, statistics, task archives, opponents), stored with the connection. Both use the client certificate enrolled with `BRAIN_ENROLLMENT_TOKEN` and the pinned brain CA (`BRAIN_CA_FILE` for the first enrollment). `BRAIN_TOOLS_IMAGE` is deprecated: only the fallback while the brain answers `GetOpponent` with `Unimplemented`. The rest of `BRAIN_*` is in `BrainConfig` |
 | `CAPTCHA_PROVIDER` | `turnstile`, `recaptcha` (default) or `none`; `none` is refused in production |
 
 Everything else is optional with a default: HTTP and TLS listeners, SMTP, object storage, Google sign-in, laboratory
 agent bootstrap, rate limits and data retention periods.
+
+## Second factor and key rotation
+
+An authenticator app (TOTP, `user_totp`) and recovery codes (`user_recovery_codes`) back the step-up of the access model.
+Both depend on the platform key (`PLATFORM_SECRETS_KEY`, or derived from `SECRETS_MASTER_KEY`):
+
+- The TOTP secrets are sealed with it. `keys check` counts them (`user_totp.secret_ciphertext`), a secret sealed by an older
+  key is sealed again on its next use, and the daemon does not start while secrets exist and no platform key is set.
+- The recovery codes are stored as HMACs with a key derived from each key of the ring; a code is checked against every key,
+  so a rotation keeps them working. **Dropping a key from the ring invalidates every recovery code hashed under it**, and
+  `keys check` cannot see that (a hash names no key). Before retiring a platform key, let the people with a second factor
+  make new codes (`POST /api/auth/recovery-codes`, which hashes under the current key), or accept that their old codes stop
+  working.
+- `AUTHZ_STEP_UP_REQUIRED` and `AUTHZ_SECOND_FACTOR_REQUIRED` (both default `false`) switch the enforcement on.
+- `AUTHZ_MODE` (`gate`, `compare` or `keys`; default `gate`) says which check decides a route. `gate`: today's role gate decides. `compare`: the gate decides and the key check of the route's declaration runs beside it; every disagreement is logged as one `authz disagreement` line (route, keys, scope type, user and event ids). `keys`: the key check decides in place of the role permission (the use-case checks inside the handlers stay). It is read at start, so an environment switches by restarting with the variable, without a rebuild. Grants are mirrored from `users.role` and `event_managers` by database triggers (migration 0258), so the three modes see the same facts.
 
 ## Files bucket encryption
 

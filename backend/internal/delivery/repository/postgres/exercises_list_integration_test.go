@@ -29,6 +29,7 @@ func TestExerciseCatalogList(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: eventA.ID, UserID: manager, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, manager)
 
 	create := func(e exerciseModel.Exercise, err error) exerciseModel.Exercise {
 		t.Helper()
@@ -75,6 +76,15 @@ func TestExerciseCatalogList(t *testing.T) {
 	save(ownA, "edited")
 	save(same, "")
 	save(draftOnly, "")
+	// The catalog modules the manager reads are open to every event of the test.
+	for _, e := range []exerciseModel.Exercise{published, changed, same, draftOnly, none, archived} {
+		mustShareWithEvents(t, db, e.ID, eventA.ID, eventB.ID, eventC.ID)
+	}
+	for _, e := range []*exerciseModel.Exercise{&changed, &same, &draftOnly} {
+		if *e, err = repo.GetByID(ctx, e.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err = repo.ReplaceAccessEvents(ctx, selected.ID, []uuid.UUID{eventB.ID, eventC.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +96,11 @@ func TestExerciseCatalogList(t *testing.T) {
 	if affected, updateErr := repo.Update(ctx, archived, loadedAt); updateErr != nil || affected != 1 {
 		t.Fatalf("archive: %d err=%v", affected, updateErr)
 	}
+
+	// The manager reads the catalog modules they were given.
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, manager)
+	rtExec(t, db, `INSERT INTO module_access_grants (exercise_id, subject_id, role_key) SELECT unnest($1::uuid[]), $2, 'module_uses'`,
+		[]uuid.UUID{published.ID, changed.ID, same.ID}, manager)
 
 	admin := exerciseRepo.Visibility{}
 	asManager := exerciseRepo.Visibility{ViewerID: uuid.NullUUID{UUID: manager, Valid: true}}
@@ -141,19 +156,25 @@ func TestExerciseCatalogList(t *testing.T) {
 	expect("manager changed", list("changed", "exclude", asManager), ownA.ID)
 	expect("manager draft_only", list("draft_only", "exclude", asManager))
 
-	// Several events: scope event = owned by any; catalog = available to any.
+	// Several events: scope event = owned by any; catalog = connected to any (events hold no access to modules).
+	for _, e := range []uuid.UUID{published.ID, same.ID} {
+		if _, err = db.Queries.CreateEventExercise(ctx, postgres.CreateEventExerciseParams{ID: uuid.Must(uuid.NewV7()), EventID: eventC.ID,
+			ExerciseID: e, ExerciseVersionID: mustPublishedVersion(t, db, e), Revision: 1, CreatedAt: itNow}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	events := func(scope string, ids ...uuid.UUID) exerciseRepo.Visibility {
 		return exerciseRepo.Visibility{Scope: scope, EventIDs: ids}
 	}
 	expect("owned by A or B", list("", "exclude", events("event", eventA.ID, eventB.ID)), ownA.ID, ownB.ID)
-	expect("available to C", list("", "exclude", events("catalog", eventC.ID)), published.ID, changed.ID, same.ID, draftOnly.ID, none.ID, selected.ID)
-	expect("union for B and C", list("", "exclude", events("", eventB.ID, eventC.ID)), published.ID, changed.ID, same.ID, draftOnly.ID, none.ID, selected.ID, ownB.ID)
+	expect("connected at C", list("", "exclude", events("catalog", eventC.ID)), published.ID, same.ID)
+	expect("union for B and C", list("", "exclude", events("", eventB.ID, eventC.ID)), published.ID, same.ID, ownB.ID)
 
-	// Paging over several events: every row once, in the requested order.
+	// Paging: every row once, in the requested order.
 	seen := map[uuid.UUID]bool{}
-	for offset := int32(0); offset < 7; offset += 2 {
+	for offset := int32(0); offset < 8; offset += 2 {
 		rows, pageErr := repo.ListPage(ctx, exerciseRepo.PageParams{Tags: []string{}, Archived: "exclude", SortBy: "status", SortDir: "asc", Limit: 2, Offset: offset,
-			Visibility: events("", eventB.ID, eventC.ID)})
+			Visibility: admin})
 		if pageErr != nil {
 			t.Fatal(pageErr)
 		}
@@ -167,8 +188,8 @@ func TestExerciseCatalogList(t *testing.T) {
 			t.Fatalf("status asc starts with none, then draft_only: %+v", rows)
 		}
 	}
-	if len(seen) != 7 {
-		t.Fatalf("pages covered %d rows, want 7", len(seen))
+	if len(seen) != 8 {
+		t.Fatalf("pages covered %d rows, want 8", len(seen))
 	}
 
 	access, err := repo.AccessEventsOf(ctx, []uuid.UUID{selected.ID, published.ID})
@@ -176,7 +197,7 @@ func TestExerciseCatalogList(t *testing.T) {
 		t.Fatal(err)
 	}
 	refs := access[selected.ID]
-	if len(refs) != 2 || refs[0].ID != eventB.ID || refs[1].ID != eventC.ID || refs[0].Name == "" || len(access[published.ID]) != 0 {
+	if len(refs) != 2 || refs[0].ID != eventB.ID || refs[1].ID != eventC.ID || refs[0].Name == "" || len(access[published.ID]) != 3 {
 		t.Fatalf("selected events by name: %+v", access)
 	}
 
@@ -204,6 +225,7 @@ func TestExerciseAccessNone(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: manager, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, manager)
 	e, err := exerciseModel.NewExercise("Nobody may use", "", nil, uuid.Nil, itNow)
 	if err != nil {
 		t.Fatal(err)
@@ -231,13 +253,13 @@ func TestExerciseAccessNone(t *testing.T) {
 		t.Fatalf("round trip: %+v err=%v", stored.AccessLevel, getErr)
 	}
 
-	if available, availErr := repo.AvailableToEvent(ctx, e.ID, event.ID); availErr != nil || available {
+	if available, availErr := repo.UsableBy(ctx, e.ID, manager, event.ID); availErr != nil || available {
 		t.Fatalf("available=%t err=%v", available, availErr)
 	}
 	if readable, readErr := repo.ReadableBy(ctx, e.ID, manager); readErr != nil || readable {
 		t.Fatalf("readable=%t err=%v", readable, readErr)
 	}
-	catalog, err := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: event.ID})
+	catalog, err := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: event.ID, ViewerID: manager})
 	if err != nil || len(catalog) != 0 {
 		t.Fatalf("event catalog: %+v err=%v", catalog, err)
 	}

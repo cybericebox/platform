@@ -12,7 +12,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -71,12 +70,6 @@ func TestEventCatalogIsScopedToEventReadAccess(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || len(body.Data) != 1 || body.Data[0].ID != exerciseID.String() || body.Data[0].PublishedVersionID != versionID.String() {
 		t.Fatalf("catalog response=%s error=%v", w.Body.String(), err)
 	}
-	u.readErr = eventManagerModel.ErrEventManagementForbidden.Err()
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("unauthorized status=%d body=%s", w.Code, w.Body.String())
-	}
 }
 
 func TestEventCatalogPreviewIsScopedAndOmitsSecrets(t *testing.T) {
@@ -91,12 +84,6 @@ func TestEventCatalogPreviewIsScopedAndOmitsSecrets(t *testing.T) {
 	}
 	if !json.Valid(w.Body.Bytes()) || !bytes.Contains(w.Body.Bytes(), []byte(`"VariantCount":1`)) || !bytes.Contains(w.Body.Bytes(), []byte(`"Name":"Find it"`)) || bytes.Contains(w.Body.Bytes(), []byte(`"Flag"`)) {
 		t.Fatalf("unexpected preview body=%s", w.Body.String())
-	}
-	u.readErr = eventManagerModel.ErrEventManagementForbidden.Err()
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("unauthorized status=%d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -164,10 +151,4 @@ func TestEventCatalogTagsAreScopedAndShaped(t *testing.T) {
 		}
 	}
 
-	u.readErr = eventManagerModel.ErrEventManagementForbidden.Err()
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, base, nil))
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("unauthorized status=%d body=%s", w.Code, w.Body.String())
-	}
 }

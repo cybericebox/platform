@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/stretchr/testify/require"
+	"slices"
 	"testing"
 	"time"
 
@@ -34,7 +35,8 @@ func TestJoinEvent_RequiredParticipantFormNeedsCurrentAnswer(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			q := postgresMocks.NewMockQuerier(ctrl)
+			q := newQuerierMock(ctrl)
+			allowJournal(q)
 			allowNonStaff(q)
 			uc := newUC(q)
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -452,6 +454,7 @@ func TestGetJoinInfo_RowExists_ReturnsItsStatus(t *testing.T) {
 func TestApproveParticipant_Pending_WritesApprovedWithDecidedBy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
+	allowNonStaff(q)
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())
 	userID := uuid.Must(uuid.NewV7())
@@ -487,6 +490,7 @@ func TestApproveParticipant_Pending_WritesApprovedWithDecidedBy(t *testing.T) {
 func TestApproveParticipant_IndividualAfterStart_CreatesSoloTeam(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
+	allowNonStaff(q)
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	eventID, userID, moderatorID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -520,6 +524,7 @@ func TestApproveParticipant_IndividualAfterStart_CreatesSoloTeam(t *testing.T) {
 func TestApproveParticipant_NotPending_ReturnsErrParticipantNotPending(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
+	allowNonStaff(q)
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())
 	userID := uuid.Must(uuid.NewV7())
@@ -540,6 +545,7 @@ func TestApproveParticipant_NotPending_ReturnsErrParticipantNotPending(t *testin
 func TestApproveParticipant_NoRow_ReturnsErrParticipantNotFound(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
+	allowNonStaff(q)
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())
 	userID := uuid.Must(uuid.NewV7())
@@ -605,8 +611,8 @@ func TestListParticipants_FirstPage_FiltersByStatus(t *testing.T) {
 			if arg.EventID != eventID {
 				t.Fatalf("want EventID = %v, got %v", eventID, arg.EventID)
 			}
-			if arg.StatusFilter != int32(participantModel.StatusPending) || arg.Kind != "applications" {
-				t.Fatalf("want StatusFilter = Pending and applications kind, got %d %q", arg.StatusFilter, arg.Kind)
+			if !slices.Equal(arg.StatusFilters, []int32{int32(participantModel.StatusPending)}) || arg.Kind != "applications" {
+				t.Fatalf("want StatusFilters = Pending and applications kind, got %v %q", arg.StatusFilters, arg.Kind)
 			}
 			return []postgres.ListEventParticipantsDetailedRow{
 				{EventID: eventID, UserID: participantID, Status: int16(participantModel.StatusPending), CreatedAt: t0, FirstName: "Olena", LastName: "Koval", Email: "olena@example.test", DisplayName: "Olena Koval"},
@@ -616,7 +622,7 @@ func TestListParticipants_FirstPage_FiltersByStatus(t *testing.T) {
 	expectParticipantListSides(q, 3)
 
 	res, err := uc.ListParticipants(context.Background(), event.ListParticipantsFilter{
-		EventID: eventID, Status: &status, Kind: participantRepo.KindApplications,
+		EventID: eventID, Statuses: []participantModel.Status{status}, Kind: participantRepo.KindApplications,
 	})
 	if err != nil {
 		t.Fatalf("ListParticipants: %v", err)
@@ -647,7 +653,7 @@ func TestListParticipants_PassesSearchToListAndCount(t *testing.T) {
 		})
 	q.EXPECT().ListLatestRegistrationAnswersForUsers(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, pgx.ErrNoRows).AnyTimes()
-	q.EXPECT().CountEventParticipants(gomock.Any(), postgres.CountEventParticipantsParams{EventID: eventID, StatusFilter: -1, Kind: "participants", Search: "olena", FieldFilters: []byte(`[{"key":"city","op":"contains","value":"Kyiv"}]`)}).Return(int64(1), nil)
+	q.EXPECT().CountEventParticipants(gomock.Any(), postgres.CountEventParticipantsParams{EventID: eventID, Kind: "participants", Search: "olena", FieldFilters: []byte(`[{"key":"city","op":"contains","value":"Kyiv"}]`)}).Return(int64(1), nil)
 	q.EXPECT().CountEventParticipantKinds(gomock.Any(), gomock.Any()).Return(postgres.CountEventParticipantKindsRow{}, nil)
 
 	res, err := uc.ListParticipants(context.Background(), event.ListParticipantsFilter{EventID: eventID, Kind: participantRepo.KindParticipants, Search: "olena", Fields: []event.AnswerFilter{{Key: "city", Op: event.AnswerFilterContains, Value: "Kyiv"}}})
@@ -677,8 +683,8 @@ func TestListParticipants_NoFilter_UsesSentinel(t *testing.T) {
 
 	q.EXPECT().ListEventParticipantsDetailed(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.ListEventParticipantsDetailedParams) ([]postgres.ListEventParticipantsDetailedRow, error) {
-			if arg.StatusFilter != -1 || arg.Kind != "" {
-				t.Fatalf("want StatusFilter = -1 (any) and no kind, got %d %q", arg.StatusFilter, arg.Kind)
+			if arg.StatusFilters != nil || arg.Kind != "" {
+				t.Fatalf("want no status filter and no kind, got %v %q", arg.StatusFilters, arg.Kind)
 			}
 			return nil, nil
 		})
@@ -767,7 +773,59 @@ func TestSetIndividualParticipantHiddenUpdatesPersonalTeam(t *testing.T) {
 // allowNonStaff answers the event-staff lookup of a join, invitation or
 // participation read: the user holds no event-local management membership.
 func allowNonStaff(q *postgresMocks.MockQuerier) {
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+}
+
+// Staff by a grant only (to the person, or to a group they are in): event_managers has no row, the access grants do.
+func TestJoinEvent_StaffThroughAGrantIsRejected(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	q := newFormGateMock(ctrl)
+	uc := newUC(q)
+	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	expectJoinInfoEvent(q, eventID)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
+	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), postgres.HasLiveEventAccessGrantParams{EventID: eventID, UserID: userID}).Return(true, nil)
+
+	_, err := uc.JoinEvent(context.Background(), eventID, userID)
+	if !errors.Is(err, participantModel.ErrStaffCannotParticipate.Err()) {
+		t.Fatalf("want ErrStaffCannotParticipate, got %v", err)
+	}
+}
+
+func TestApproveParticipant_StaffThroughAGrantIsRefused(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	q := newFormGateMock(ctrl)
+	uc := newUC(q)
+	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().LockEventUserAccess(gomock.Any(), postgres.LockEventUserAccessParams{EventID: eventID, UserID: userID}).Return(nil)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
+	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil)
+
+	err := uc.ApproveParticipant(context.Background(), eventID, userID, uuid.Must(uuid.NewV7()))
+	if !errors.Is(err, participantModel.ErrStaffCannotParticipate.Err()) {
+		t.Fatalf("want ErrStaffCannotParticipate, got %v", err)
+	}
+}
+
+func TestGetJoinInfo_StaffThroughAGrantCannotRegister(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	q := newFormGateMock(ctrl)
+	uc := newUC(q)
+	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
+	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil)
+	expectJoinInfoEvent(q, eventID)
+
+	v, err := uc.GetJoinInfo(context.Background(), eventID, userID)
+	if err != nil {
+		t.Fatalf("GetJoinInfo: %v", err)
+	}
+	if v.Participation.Register.Allowed || v.Participation.Register.Reason != event.ReasonStaff || !v.Participation.Staff {
+		t.Fatalf("staff through a grant must not be offered registration: %+v", v.Participation.Register)
+	}
 }
 
 // expectJoinInfoEvent answers the event and config reads GetJoinInfo adds to
@@ -808,7 +866,7 @@ func TestGetJoinInfo_StaffCannotRegister(t *testing.T) {
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: 0}, nil)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: 0}, nil)
 	expectJoinInfoEvent(q, eventID)
 
 	v, err := uc.GetJoinInfo(context.Background(), eventID, userID)
@@ -829,7 +887,7 @@ func TestJoinEvent_StaffIsRejectedWithClearCode(t *testing.T) {
 		uc := newUC(q)
 		eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		expectJoinInfoEvent(q, eventID)
-		q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: role}, nil)
+		q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: role}, nil)
 
 		_, err := uc.JoinEvent(context.Background(), eventID, userID)
 		if !errors.Is(err, participantModel.ErrStaffCannotParticipate.Err()) {

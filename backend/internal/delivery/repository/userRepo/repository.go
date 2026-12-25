@@ -14,6 +14,8 @@ package userRepo
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -56,6 +58,12 @@ type Queries interface {
 	ListUsersCursor(ctx context.Context, arg postgres.ListUsersCursorParams) ([]postgres.User, error)
 	ListUsersPage(ctx context.Context, arg postgres.ListUsersPageParams) ([]postgres.User, error)
 	CountUsers(ctx context.Context, arg postgres.CountUsersParams) (int64, error)
+	LookupPeople(ctx context.Context, arg postgres.LookupPeopleParams) ([]postgres.LookupPeopleRow, error)
+	ListBroadcastAudienceNames(ctx context.Context, arg postgres.ListBroadcastAudienceNamesParams) ([]postgres.ListBroadcastAudienceNamesRow, error)
+	SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error
+	AccountRoleExists(ctx context.Context, key string) (bool, error)
+	ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserRolesOfRow, error)
 	CountUsersByRole(ctx context.Context, role string) (int64, error)
 	CountUsersByRoleAll(ctx context.Context) ([]postgres.CountUsersByRoleAllRow, error)
 	CountUsersByStatus(ctx context.Context, status string) (int64, error)
@@ -68,28 +76,44 @@ type Queries interface {
 	MarkUserInvitationSent(ctx context.Context, arg postgres.MarkUserInvitationSentParams) (int64, error)
 }
 
+// PeopleFilter narrows people by access group, event and last sign-in. Every
+// field that is set narrows; the values of one field add up. Zero means any.
+type PeopleFilter struct {
+	// GroupIDs: a member of any of these groups that is not archived.
+	GroupIDs []uuid.UUID
+	// EventIDs: of any of these events, as EventPart says: participants
+	// (approved), staff or everyone.
+	EventIDs  []uuid.UUID
+	EventPart string
+	// ActiveDays: signed in within that many days.
+	ActiveDays int32
+}
+
 // ListParams is the keyset-page + role-filter query for the admin user list.
 type ListParams struct {
+	PeopleFilter
 	Search          string
 	Roles           []string
-	Status          string
+	Statuses        []string
 	CursorCreatedAt time.Time
 	CursorID        uuid.UUID
 	Limit           int32
 }
 
 type PageParams struct {
-	Search  string
-	Roles   []string
-	Status  string
-	SortBy  string
-	SortDir string
-	Limit   int32
-	Offset  int32
-	// EmailConfirmed is "", "true" or "false"; SignIn is "", "password", "google" or "passkey" (passkey
+	PeopleFilter
+	Search string
+	Roles  []string
+	// Statuses and SignIns: any of them; empty does not filter.
+	Statuses []string
+	SortBy   string
+	SortDir  string
+	Limit    int32
+	Offset   int32
+	// EmailConfirmed is "", "true" or "false"; SignIns are "password", "google" or "passkey" (passkey
 	// matches nobody until passkeys are stored); InactiveDays 0 means any.
 	EmailConfirmed string
-	SignIn         string
+	SignIns        []string
 	InactiveDays   int32
 }
 
@@ -118,7 +142,8 @@ func New(q Queries) *Repository {
 // ListCursor returns a keyset page of users as domain entities.
 func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]userModel.User, error) {
 	rows, err := r.q.ListUsersCursor(ctx, postgres.ListUsersCursorParams{
-		Search: p.Search, Roles: p.Roles, Status: p.Status, CursorCreatedAt: p.CursorCreatedAt, CursorID: p.CursorID, LimitVal: p.Limit,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
+		Search: p.Search, Roles: p.Roles, Statuses: p.Statuses, CursorCreatedAt: p.CursorCreatedAt, CursorID: p.CursorID, LimitVal: p.Limit,
 	})
 	if err != nil {
 		return nil, err
@@ -132,9 +157,10 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]userModel.
 
 func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.User, error) {
 	rows, err := r.q.ListUsersPage(ctx, postgres.ListUsersPageParams{
-		Search: p.Search, Roles: p.Roles, Status: p.Status, SortBy: p.SortBy,
+		Search: p.Search, Roles: p.Roles, Statuses: p.Statuses, SortBy: p.SortBy,
 		SortDir: p.SortDir, LimitVal: p.Limit, OffsetVal: p.Offset,
-		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		EmailConfirmed: p.EmailConfirmed, SignIns: p.SignIns, InactiveDays: p.InactiveDays,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 	if err != nil {
 		return nil, err
@@ -146,17 +172,107 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.Us
 	return out, nil
 }
 
+// Person is what the search of people shows of an account.
+type Person struct {
+	ID                                  uuid.UUID
+	FirstName, LastName, Email, Picture string
+}
+
+// Lookup finds up to ten active people by a part of their name, or by their exact address.
+func (r *Repository) Lookup(ctx context.Context, text string) ([]Person, error) {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text)
+	rows, err := r.q.LookupPeople(ctx, postgres.LookupPeopleParams{Pattern: "%" + escaped + "%", Prefix: escaped + "%", Address: text})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Person, len(rows))
+	for i, row := range rows {
+		out[i] = Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, Picture: row.Picture}
+	}
+	return out, nil
+}
+
+// Choosable counts which of the events and groups a filter names exist; an
+// archived group does not count.
+func (r *Repository) Choosable(ctx context.Context, eventIDs, groupIDs []uuid.UUID) (events, groups int, err error) {
+	rows, err := r.q.ListBroadcastAudienceNames(ctx, postgres.ListBroadcastAudienceNamesParams{
+		EventIds: append([]uuid.UUID{}, eventIDs...), GroupIds: append([]uuid.UUID{}, groupIDs...), Roles: []string{},
+	})
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, row := range rows {
+		switch {
+		case row.Kind == "event":
+			events++
+		case row.Kind == "group" && row.Live:
+			groups++
+		}
+	}
+	return events, groups, nil
+}
+
 // Count returns the number of users matching the search/roles filter.
-func (r *Repository) Count(ctx context.Context, search string, roles []string, status string) (int64, error) {
-	return r.q.CountUsers(ctx, postgres.CountUsersParams{Search: search, Roles: roles, Status: status})
+func (r *Repository) Count(ctx context.Context, search string, roles, statuses []string) (int64, error) {
+	return r.q.CountUsers(ctx, postgres.CountUsersParams{Search: search, Roles: roles, Statuses: statuses})
 }
 
 // CountFiltered counts the users of an offset-mode list with all its filters.
 func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, error) {
 	return r.q.CountUsers(ctx, postgres.CountUsersParams{
-		Search: p.Search, Roles: p.Roles, Status: p.Status,
-		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		Search: p.Search, Roles: p.Roles, Statuses: p.Statuses,
+		EmailConfirmed: p.EmailConfirmed, SignIns: p.SignIns, InactiveDays: p.InactiveDays,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
+}
+
+// PrimaryRole is the one role shown where there is room for one, out of those held on everything: full access, the
+// administrator, the observer; an account with none of them is a user.
+func PrimaryRole(roles []string) rbac.Role {
+	for _, role := range []rbac.Role{rbac.RoleSuperAdmin, rbac.RoleAdmin, rbac.RoleAdminViewer} {
+		if slices.Contains(roles, string(role)) {
+			return role
+		}
+	}
+	return rbac.RoleUser
+}
+
+// RoleOf is PrimaryRole of one account.
+func (r *Repository) RoleOf(ctx context.Context, userID uuid.UUID) (rbac.Role, error) {
+	roles, err := r.RolesOf(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return "", err
+	}
+	return PrimaryRole(roles[userID]), nil
+}
+
+// DirectRoles are the roles given to the person themself on everything.
+func (r *Repository) DirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	return r.q.ListUserDirectRoles(ctx, userID)
+}
+
+// SetPlatformRole gives the account one role on everything in place of the one it was given; the plain user role gives
+// none. It is the only write of the role of an existing account.
+func (r *Repository) SetPlatformRole(ctx context.Context, userID uuid.UUID, role rbac.Role) error {
+	return r.q.SetUserPlatformRole(ctx, postgres.SetUserPlatformRoleParams{UserID: userID, Role: string(role)})
+}
+
+// AccountRoleExists reports whether an account can be given the role.
+func (r *Repository) AccountRoleExists(ctx context.Context, key string) (bool, error) {
+	return r.q.AccountRoleExists(ctx, key)
+}
+
+// RolesOf returns, for each of the accounts, the roles held on everything (their own and through groups).
+func (r *Repository) RolesOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error) {
+	rows, err := r.q.ListUserRolesOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]string, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.Roles
+	}
+	return out, nil
 }
 
 // CountByRole returns the number of users with a role.
@@ -225,8 +341,9 @@ func (r *Repository) TouchLastSeen(ctx context.Context, id uuid.UUID, at time.Ti
 
 // Access is what a request needs to know of its caller: the global role and the status.
 type Access struct {
-	Role   string
 	Status userModel.UserStatus
+	// Version is users.access_version: it changes with every change of the user's grants.
+	Version int64
 }
 
 // GetAccess is the one query of a signed-in request (not found for a deleted account).
@@ -235,7 +352,7 @@ func (r *Repository) GetAccess(ctx context.Context, id uuid.UUID) (Access, error
 	if err != nil {
 		return Access{}, err
 	}
-	return Access{Role: row.Role, Status: userModel.UserStatus(row.Status)}, nil
+	return Access{Status: userModel.UserStatus(row.Status), Version: row.AccessVersion}, nil
 }
 
 // ── provider links (part of the User aggregate identity) ──
@@ -315,7 +432,6 @@ func (r *Repository) Create(ctx context.Context, u userModel.User) (userModel.Us
 		LastName:       u.LastName,
 		HashedPassword: textFromString(u.HashedPassword),
 		Picture:        u.Picture,
-		Role:           string(u.Role),
 		Status:         string(u.Status),
 		EmailConfirmed: u.EmailConfirmed,
 		LastSeen:       u.LastSeen,
@@ -361,7 +477,6 @@ func (r *Repository) Update(ctx context.Context, u userModel.User, expectedUpdat
 		LastName:          u.LastName,
 		HashedPassword:    textFromString(u.HashedPassword),
 		Picture:           u.Picture,
-		Role:              string(u.Role),
 		Status:            string(u.Status),
 		EmailConfirmed:    u.EmailConfirmed,
 		TosAcceptedAt:     timestamptzFromPtr(u.TosAcceptedAt),
@@ -382,7 +497,6 @@ func ToDomain(row postgres.User) userModel.User {
 		LastName:       row.LastName,
 		HashedPassword: row.HashedPassword.String,
 		Picture:        row.Picture,
-		Role:           rbac.Role(row.Role),
 		Status:         userModel.UserStatus(row.Status),
 		EmailConfirmed: row.EmailConfirmed,
 		TosAcceptedAt:  ptrFromTimestamptz(row.TosAcceptedAt),
@@ -480,8 +594,9 @@ func (r *Repository) Facet(
 	p PageParams,
 ) (map[string]int64, error) {
 	rows, err := r.q.CountUsersFacet(ctx, postgres.CountUsersFacetParams{
-		Field: field, Search: p.Search, Roles: p.Roles, Status: p.Status,
-		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		Field: field, Search: p.Search, Roles: p.Roles, Statuses: p.Statuses,
+		EmailConfirmed: p.EmailConfirmed, SignIns: p.SignIns, InactiveDays: p.InactiveDays,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 	if err != nil {
 		return nil, err

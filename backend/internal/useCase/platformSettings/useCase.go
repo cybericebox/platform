@@ -6,12 +6,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/platformSettingsRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
-	"github.com/cybericebox/backend/internal/model/platformSettings"
+	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
 )
@@ -83,7 +84,7 @@ func (u *PlatformSettingsUseCase) ListPlatformSettings(
 	}
 	out := make([]platformSettingsModel.PlatformSetting, 0, len(settings))
 	for _, s := range settings {
-		if rbac.HasPermissionInContext(ctx, rbac.Permission(s.ReadPermission())) {
+		if canReadSetting(ctx, s) {
 			out = append(out, s)
 		}
 	}
@@ -104,7 +105,7 @@ func (u *PlatformSettingsUseCase) GetPlatformSetting(
 		}
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get setting").Err()
 	}
-	if !rbac.HasPermissionInContext(ctx, rbac.Permission(setting.ReadPermission())) {
+	if !canReadSetting(ctx, setting) {
 		return nil, platformSettingsModel.ErrSettingNotFound.Err()
 	}
 	return &setting, nil
@@ -144,4 +145,18 @@ func (u *PlatformSettingsUseCase) UpsertPlatformSetting(
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to upsert setting").Err()
 	}
 	return &saved, nil
+}
+
+// canReadSetting is the row filter of the settings: a setting only writers read needs the right to edit them.
+func canReadSetting(ctx context.Context, s platformSettingsModel.PlatformSetting) bool {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok {
+		return false
+	}
+	right := rights.SettingsView
+	if s.ReadPermission() == string(rbac.PermPlatformSettingsWrite) {
+		right = rights.SettingsEdit
+	}
+	held, err := rights.Can(ctx, claims.UserID, right, rights.All())
+	return err == nil && held
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -38,6 +39,8 @@ type IMedia interface {
 }
 
 type ExerciseUseCase struct {
+	// rights answers for work outside a request (jobs); a request carries its own checker.
+	rights      *rights.Checker
 	repo        IRepository
 	exercises   *exerciseRepo.Repository
 	testDeploys *testDeployRepo.Repository
@@ -153,6 +156,8 @@ type Dependencies struct {
 	FileGCGrace time.Duration
 	// Settings give the archive limits and test run leases in force (the platform settings); nil: the defaults.
 	Settings ISettings
+	// Rights answers what a person may do where no request carries a checker (jobs); nil holds nothing.
+	Rights *rights.Checker
 }
 
 // ISettings is the platform settings source (satisfied by *platformSettingsUseCase.PlatformSettingsUseCase).
@@ -182,6 +187,7 @@ func (u *ExerciseUseCase) FlagPolicy() FlagPolicy {
 
 func NewExerciseUseCase(deps Dependencies) *ExerciseUseCase {
 	return &ExerciseUseCase{
+		rights:      deps.Rights,
 		repo:        deps.Repo,
 		exercises:   exerciseRepo.New(deps.Repo),
 		testDeploys: testDeployRepo.New(deps.Repo),
@@ -266,8 +272,10 @@ func (u *ExerciseUseCase) exerciseView(ctx context.Context, e exerciseModel.Exer
 	}
 	v := toExerciseView(e)
 	v.HasChanges = hasChanges
-	names := u.authorNames(ctx, e.CreatedBy, e.UpdatedBy)
-	v.AuthorName, v.UpdatedByName = names[e.CreatedBy.UUID], names[e.UpdatedBy.UUID]
+	v.Cover = cover(e, v.Name, v.Tags, v.Description)
+	author := u.moduleAuthors(ctx, e)[e.ID]
+	names := u.authorNames(ctx, author, e.UpdatedBy)
+	v.AuthorName, v.UpdatedByName = names[author.UUID], names[e.UpdatedBy.UUID]
 	if e.DraftVersionID.Valid {
 		// Best effort: a failed read leaves the revision empty, and a write that sends it is refused as stale (409).
 		if draft, readErr := u.exercises.GetDraftRevision(ctx, e.ID); readErr == nil {

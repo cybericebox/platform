@@ -1,693 +1,821 @@
-GET    /api/admin/assistant/statistics | gate: platform.settings.read | layers: -
-PUT    /api/admin/assistant/statistics/defaults/:source | gate: platform.settings.write | layers: -
-GET    /api/admin/assistant/statistics/events/:eventID | gate: platform.settings.read | layers: -
-PUT    /api/admin/assistant/statistics/events/:eventID | gate: platform.settings.write | layers: -
-GET    /api/admin/audit-log | gate: platform.audit.read | layers: -
-GET    /api/admin/audit-log/export | gate: platform.audit.read | layers: -
-GET    /api/admin/dashboard | gate: self | layers: dashboard.requireAdminTier
-GET    /api/admin/errors | gate: platform.errors.read | layers: -
-GET    /api/admin/errors/:groupID | gate: platform.errors.read | layers: -
-PATCH  /api/admin/errors/:groupID/status | gate: platform.errors.write | layers: -
-POST   /api/admin/errors/bulk/ignore | gate: platform.errors.write | layers: -
-POST   /api/admin/errors/bulk/reopen | gate: platform.errors.write | layers: -
-POST   /api/admin/errors/bulk/resolve | gate: platform.errors.write | layers: -
-GET    /api/admin/errors/not-found | gate: platform.errors.read | layers: -
-GET    /api/admin/errors/settings | gate: platform.errors.read | layers: -
-PUT    /api/admin/errors/settings | gate: platform.errors.write | layers: -
-POST   /api/admin/errors/settings/test | gate: platform.errors.write | layers: -
-GET    /api/admin/errors/stream | gate: platform.errors.read | layers: -
-GET    /api/analytics/events | gate: analytics.read | layers: -
-GET    /api/analytics/events/export.csv | gate: analytics.read | layers: -
-GET    /api/analytics/events/table | gate: analytics.read | layers: -
-GET    /api/analytics/infrastructure | gate: analytics.read | layers: -
-GET    /api/analytics/infrastructure/export.csv | gate: analytics.read | layers: -
-GET    /api/analytics/mail | gate: analytics.read | layers: -
-GET    /api/analytics/mail/export.csv | gate: analytics.read | layers: -
-GET    /api/analytics/overview | gate: analytics.read | layers: -
-GET    /api/analytics/overview/export.csv | gate: analytics.read | layers: -
-GET    /api/analytics/tasks | gate: analytics.read | layers: -
-GET    /api/analytics/tasks/export.csv | gate: analytics.read | layers: -
-GET    /api/analytics/tasks/table | gate: analytics.read | layers: -
-GET    /api/analytics/users | gate: analytics.read | layers: -
-GET    /api/analytics/users/export.csv | gate: analytics.read | layers: -
-GET    /api/analytics/users/people | gate: analytics.users.read | layers: -
-GET    /api/assistant/ideas | gate: self | layers: assistant.author
-POST   /api/assistant/sessions | gate: self | layers: assistant.author
-DELETE /api/assistant/sessions/:id | gate: self | layers: assistant.author
-GET    /api/assistant/sessions/:id/archive | gate: self | layers: assistant.author
-POST   /api/assistant/sessions/:id/attachments | gate: self | layers: assistant.author
-DELETE /api/assistant/sessions/:id/attachments/:aid | gate: self | layers: assistant.author
-GET    /api/assistant/sessions/:id/events | gate: self | layers: assistant.author
-POST   /api/assistant/sessions/:id/messages | gate: self | layers: assistant.author
-POST   /api/assistant/sessions/:id/save | gate: self | layers: download.LongOperation.func,assistant.author
-POST   /api/assistant/sessions/:id/start | gate: self | layers: assistant.author
-POST   /api/assistant/sessions/:id/stop | gate: self | layers: assistant.author
-DELETE /api/auth/account | gate: self | layers: -
-GET    /api/auth/account | gate: self | layers: -
-DELETE /api/auth/account/avatar | gate: self | layers: -
-POST   /api/auth/account/avatar | gate: self | layers: -
-POST   /api/auth/account/email | gate: self | layers: recaptcha,middleware.RateLimitPerUser.func
-POST   /api/auth/account/email/confirm | gate: - | layers: -
-GET    /api/auth/account/export | gate: self | layers: -
-PATCH  /api/auth/account/profile | gate: self | layers: -
-DELETE /api/auth/account/table-prefs/:tableKey | gate: self | layers: -
-GET    /api/auth/account/table-prefs/:tableKey | gate: self | layers: -
-PUT    /api/auth/account/table-prefs/:tableKey | gate: self | layers: -
-GET    /api/auth/avatar/:id | gate: - | layers: middleware.PublicMedia
-GET    /api/auth/google | gate: - | layers: -
-GET    /api/auth/google/callback | gate: - | layers: -
-DELETE /api/auth/google/link | gate: self | layers: -
-POST   /api/auth/google/link | gate: self | layers: -
-DELETE /api/auth/google/pending | gate: - | layers: -
-GET    /api/auth/google/pending | gate: - | layers: -
-POST   /api/auth/google/pending/code | gate: - | layers: recaptcha
-POST   /api/auth/google/pending/confirm | gate: - | layers: -
-GET    /api/auth/google/register | gate: - | layers: -
-GET    /api/auth/google/setup | gate: - | layers: -
-DELETE /api/auth/last-email | gate: - | layers: -
-GET    /api/auth/last-email | gate: - | layers: -
-GET    /api/auth/me | gate: self | layers: -
-GET    /api/auth/passkeys | gate: self | layers: -
-DELETE /api/auth/passkeys/:id | gate: self | layers: -
-POST   /api/auth/passkeys/registration/begin | gate: self | layers: middleware.RateLimitPerUser.func
-POST   /api/auth/passkeys/registration/finish | gate: self | layers: -
-POST   /api/auth/passkeys/sign-in/begin | gate: - | layers: recaptcha
-POST   /api/auth/passkeys/sign-in/finish | gate: - | layers: -
-POST   /api/auth/password/change | gate: self | layers: middleware.RateLimitPerUser.func
-GET    /api/auth/password/policy | gate: - | layers: -
-POST   /api/auth/password/reset | gate: - | layers: -
-POST   /api/auth/password/reset-request | gate: - | layers: recaptcha
-DELETE /api/auth/sessions | gate: self | layers: -
-GET    /api/auth/sessions | gate: self | layers: -
-DELETE /api/auth/sessions/:id | gate: self | layers: -
-GET    /api/auth/setup | gate: - | layers: -
-POST   /api/auth/setup | gate: - | layers: -
-POST   /api/auth/sign-in | gate: - | layers: recaptcha
-POST   /api/auth/sign-out | gate: self | layers: -
-POST   /api/auth/sign-up | gate: - | layers: recaptcha
-GET    /api/events | gate: events.read | layers: -
-POST   /api/events | gate: events.write | layers: -
-DELETE /api/events/:id | gate: events.write | layers: -
-GET    /api/events/:id | gate: events.read | layers: -
-PUT    /api/events/:id | gate: events.write | layers: -
-POST   /api/events/:id/archive | gate: events.write | layers: -
-GET    /api/events/:id/config | gate: events.read | layers: -
-PUT    /api/events/:id/config | gate: events.write | layers: event.requireWritableEvent
-GET    /api/events/:id/content-images/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia
-GET    /api/events/:id/content/pages | gate: events.content.read(public) | layers: -
-GET    /api/events/:id/content/pages/:slug | gate: events.content.read(public) | layers: -
-GET    /api/events/:id/favicon/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia
-GET    /api/events/:id/forms/:formID | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/forms/:formID/response | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/forms/pending | gate: self | layers: eventself.touchPresence
-PUT    /api/events/:id/infrastructure | gate: events.write | layers: event.requireWritableEvent
-GET    /api/events/:id/logo/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia
-GET    /api/events/:id/manage/access | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/analytics/access | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/communications | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/communications/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/integrity | gate: self | layers: eventAnalytics.requireSensitive
-GET    /api/events/:id/manage/analytics/integrity/dismissals | gate: self | layers: eventAnalytics.requireSensitive
-POST   /api/events/:id/manage/analytics/integrity/dismissals | gate: self | layers: eventAnalytics.requireSensitive,eventAnalytics.requireWritable
-DELETE /api/events/:id/manage/analytics/integrity/dismissals/:dismissalID | gate: self | layers: eventAnalytics.requireSensitive,eventAnalytics.requireWritable
-GET    /api/events/:id/manage/analytics/integrity/export.csv | gate: self | layers: eventAnalytics.requireSensitive
-GET    /api/events/:id/manage/analytics/integrity/flags | gate: self | layers: eventAnalytics.requireSensitive
-DELETE /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | gate: self | layers: eventAnalytics.requireSensitive,eventAnalytics.requireWritable
-PUT    /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | gate: self | layers: eventAnalytics.requireSensitive,eventAnalytics.requireWritable
-GET    /api/events/:id/manage/analytics/lab-telemetry | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/lab-telemetry/transitions | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/overview | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/overview/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/participants | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/participants/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/progress/heatmap | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/progress/inactive | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/progress/inactive/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/progress/matrix | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/progress/matrix/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/progress/scores | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/report | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/report/export.zip | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/stands | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/stands/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/submissions | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/submissions/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/tasks | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/tasks/:challengeID | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | gate: self | layers: eventAnalytics.requireSensitive
-GET    /api/events/:id/manage/analytics/tasks/export.csv | gate: self | layers: eventAnalytics.requireExport
-GET    /api/events/:id/manage/analytics/usage | gate: self | layers: eventAnalytics.requireSections
-GET    /api/events/:id/manage/analytics/usage/export.csv | gate: self | layers: eventAnalytics.requireExport
-POST   /api/events/:id/manage/answer-files | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/answer-files/:fileID | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/appearance | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/banners | gate: self | layers: messaging.requireRead
-POST   /api/events/:id/manage/banners | gate: self | layers: messaging.requireManage
-DELETE /api/events/:id/manage/banners/:bannerID | gate: self | layers: messaging.requireManage
-PUT    /api/events/:id/manage/banners/:bannerID | gate: self | layers: messaging.requireManage
-POST   /api/events/:id/manage/brand-drafts/:kind | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/broadcasts | gate: self | layers: messaging.requireRead
-POST   /api/events/:id/manage/broadcasts | gate: self | layers: messaging.requireManage
-GET    /api/events/:id/manage/broadcasts/:broadcastID | gate: self | layers: messaging.requireRead
-POST   /api/events/:id/manage/broadcasts/:broadcastID/cancel | gate: self | layers: messaging.requireManage
-GET    /api/events/:id/manage/broadcasts/:broadcastID/deliveries | gate: self | layers: messaging.requireRead
-GET    /api/events/:id/manage/broadcasts/:broadcastID/deliveries/export | gate: self | layers: messaging.requireRead
-POST   /api/events/:id/manage/broadcasts/audience-count | gate: self | layers: messaging.requireManage
-GET    /api/events/:id/manage/challenge-groups | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/challenge-groups | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/challenge-groups/:groupID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/challenge-groups/:groupID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/challenge-groups/order | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/challenge-order | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/config | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/config | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/content-images | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/content/landing | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/content/landing/draft | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/landing/publish | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content/live | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/content/live | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/logos | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/publish | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/content/live/screen-link | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content/live/screen-link | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/screen-link | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/screen-link/regenerate | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/content/live/screen-order | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content/live/screens | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/content/live/screens | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/content/live/screens/:screenID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content/live/screens/:screenID | gate: self | layers: event.requireRead
-PATCH  /api/events/:id/manage/content/live/screens/:screenID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/content/live/screens/:screenID/draft | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/screens/:screenID/duplicate | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/content/live/screens/:screenID/link | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content/live/screens/:screenID/link | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/screens/:screenID/link | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/screens/:screenID/link/regenerate | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/content/live/screens/:screenID/publish | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/content/live/screens/:screenID/version | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/content/live/version | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/content/variables | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/exercise-catalog | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/exercise-catalog/:versionID | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/exercise-catalog/tags | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/exercises | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/exercises | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/exercises/:exerciseID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/exercises/:exerciseID/challenges | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/exercises/:exerciseID/fork | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/exercises/:exerciseID/replace | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/exercises/:exerciseID/revert | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/:exerciseID/stage | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/exercises/:exerciseID/team-copies | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/exercises/:exerciseID/team-copies/sync | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/exercises/:exerciseID/update | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/exercises/:exerciseID/update/preview | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/:exerciseID/visibility | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/exercises/bulk/detach | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/bulk/scoring | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/exercises/bulk/visibility | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/forms | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/forms | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/forms/:formID | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/forms/:formID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/forms/:formID/answers | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/forms/:formID/deliveries | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/forms/:formID/deliveries | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/general | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/hint-unlocks | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/images/availability | gate: self | layers: imageRegistry.requireRead
-GET    /api/events/:id/manage/labs | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/:teamID/detail | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/labs/:teamID/recreate | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/board | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/challenges | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/challenges/:challengeID/files/:fileID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/challenges/:challengeID/lab | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/labs/moderators/challenges/:challengeID/lab/link | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/challenges/:challengeID/solves | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/labs/moderators/challenges/:challengeID/submit | gate: self | layers: event.requireManage,middleware.ReceivedAfterBody
-GET    /api/events/:id/manage/labs/moderators/team | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/vpn | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/labs/moderators/vpn/status | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/labs/settings | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/lifecycle | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/lifecycle | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/lifecycle/changes | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/list-columns/:list | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/list-columns/:list | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/logo | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/logo | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/mail | gate: self | layers: mail.requireRead
-PUT    /api/events/:id/manage/mail/identity | gate: self | layers: mail.requireManage
-GET    /api/events/:id/manage/mail/journal | gate: self | layers: mail.requireRead
-DELETE /api/events/:id/manage/mail/smtp | gate: self | layers: mail.requireManage
-PUT    /api/events/:id/manage/mail/smtp | gate: self | layers: mail.requireManage
-POST   /api/events/:id/manage/mail/smtp/test | gate: self | layers: mail.requireManage
-GET    /api/events/:id/manage/name | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/name | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-subscriptions | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/notification-subscriptions | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/notification-subscriptions/:signalType/:channel | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-templates/custom | gate: self | layers: messaging.requireRead
-POST   /api/events/:id/manage/notification-templates/custom | gate: self | layers: messaging.requireManage
-DELETE /api/events/:id/manage/notification-templates/custom/:templateID | gate: self | layers: messaging.requireManage
-GET    /api/events/:id/manage/notification-templates/custom/:templateID | gate: self | layers: messaging.requireRead
-PUT    /api/events/:id/manage/notification-templates/custom/:templateID | gate: self | layers: messaging.requireManage
-GET    /api/events/:id/manage/notification-templates/email | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/notification-templates/email | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/notification-templates/email/:templateID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-templates/email/:templateID | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/notification-templates/email/:templateID | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/email/:templateID/customize | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/email/:templateID/images | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/email/:templateID/publish | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/email/:templateID/rollback | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/email/:templateID/test | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-templates/email/brand/logo | gate: self | layers: event.requireRead,middleware.SameSiteResource
-GET    /api/events/:id/manage/notification-templates/email/images/:fileID | gate: self | layers: event.requireRead,middleware.SameSiteResource
-GET    /api/events/:id/manage/notification-templates/email/presets | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/notification-templates/email/preview | gate: self | layers: event.requireRead,middleware.RateLimitPerUser.func
-DELETE /api/events/:id/manage/notification-templates/email/type/:notificationType | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-templates/in-app | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/notification-templates/in-app | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/notification-templates/in-app/:templateID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-templates/in-app/:templateID | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/notification-templates/in-app/:templateID | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/in-app/:templateID/customize | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/in-app/:templateID/publish | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/notification-types | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/pages | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/pages | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/pages/:pageID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/pages/:pageID | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/pages/:pageID/draft | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/pages/:pageID/publish | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/pages/:slug | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/participant-form | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/participant-form | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participant-form/answers | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/participant-preview/board | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participant-preview/catalog | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/participant-preview/labs/:deployID | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/participant-preview/runs | gate: self | layers: event.requirePreviewCleanup
-GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | gate: self | layers: event.requirePreviewCleanup
-POST   /api/events/:id/manage/participant-preview/selections/:selectionID/start | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/files/:fileID | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/hints/:hintID/unlock | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/solves | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participant-preview/selections/:selectionID/vpn | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participant-preview/settings | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/participant-preview/settings | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participants | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/participants/:userID | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/participants/:userID/approve | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/participants/:userID/invitation | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participants/:userID/invitation/accept | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/participants/:userID/invitation/email | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participants/:userID/invitation/resend | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participants/:userID/reject | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/participants/:userID/staff-fields | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/participants/:userID/staff-fields | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/participants/:userID/team/:teamID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/participants/:userID/visibility | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/participants/invitations | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/preview-picture | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/preview-picture | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/readiness | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/registry-secrets | gate: self | layers: imageRegistry.requireManageAccess
-POST   /api/events/:id/manage/registry-secrets | gate: self | layers: imageRegistry.requireManage
-DELETE /api/events/:id/manage/registry-secrets/:secretId | gate: self | layers: imageRegistry.requireManage
-PUT    /api/events/:id/manage/registry-secrets/:secretId | gate: self | layers: imageRegistry.requireManage
-POST   /api/events/:id/manage/registry-secrets/:secretId/check | gate: self | layers: imageRegistry.requireManage
-GET    /api/events/:id/manage/resource-plan | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/resources | gate: self | layers: resourceCalendar.requireRead
-POST   /api/events/:id/manage/resources/change-requests | gate: self | layers: resourceCalendar.requireManage
-GET    /api/events/:id/manage/results | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/results-settings | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/results-settings | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/results/export.csv | gate: self | layers: event.requireExport
-PUT    /api/events/:id/manage/results/opened | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/scoring | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/scoring | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/solution-attempts | gate: self | layers: event.requireRead
-PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/solution-attempts/annul | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/solution-attempts/export.csv | gate: self | layers: event.requireExport
-GET    /api/events/:id/manage/solution-attempts/live | gate: self | layers: event.requireRead
-GET    /api/events/:id/manage/stages | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/stages | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/stages/:stageID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/stages/:stageID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/team-fields | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/team-fields | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/teams | gate: self | layers: event.requireRead
-POST   /api/events/:id/manage/teams | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/teams/:teamID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/teams/:teamID | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/teams/:teamID | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/teams/:teamID/admission | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/teams/:teamID/captain/:userID | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/teams/:teamID/form | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/teams/:teamID/hidden | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/teams/:teamID/invitations | gate: self | layers: event.requireManage
-DELETE /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireManage
-GET    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireRead
-PUT    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/teams/batch | gate: self | layers: event.requireManage
-POST   /api/events/:id/manage/teams/form | gate: self | layers: event.requireManage
-PUT    /api/events/:id/manage/theme | gate: self | layers: event.requireManage
-GET    /api/events/:id/managers | gate: events.read | layers: -
-DELETE /api/events/:id/managers/:userID | gate: events.write | layers: -
-PUT    /api/events/:id/managers/:userID | gate: events.write | layers: -
-GET    /api/events/:id/participants | gate: events.read | layers: -
-POST   /api/events/:id/participants/:userID/approve | gate: events.write | layers: event.requireWritableEvent
-POST   /api/events/:id/participants/:userID/reject | gate: events.write | layers: -
-GET    /api/events/:id/preview-picture/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia
-GET    /api/events/:id/results | gate: events.results.read(public) | layers: -
-GET    /api/events/:id/results/changes | gate: events.results.read(public) | layers: -
-GET    /api/events/:id/results/live | gate: events.results.read(public) | layers: -
-GET    /api/events/:id/results/participation | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/results/team | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/solution-attempts | gate: events.solution-attempts.read | layers: -
-PATCH  /api/events/:id/solution-attempts/:attemptID/decision | gate: events.solution-attempts.write | layers: -
-POST   /api/events/:id/teams | gate: self | layers: eventself.touchPresence
-DELETE /api/events/:id/teams/:teamID | gate: self | layers: eventself.touchPresence
-PUT    /api/events/:id/teams/:teamID | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/:teamID/captain | gate: self | layers: eventself.touchPresence
-PUT    /api/events/:id/teams/:teamID/fields | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/:teamID/join-code | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/:teamID/members/:userID/kick | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/challenges/:challengeID/files/:fileID | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/challenges/:challengeID/lab | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/challenges/:challengeID/lab/link | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/challenges/:challengeID/open | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/challenges/:challengeID/run-checks | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/challenges/:challengeID/solves | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/challenges/:challengeID/submit | gate: self | layers: eventself.touchPresence,middleware.ReceivedAfterBody
-GET    /api/events/:id/teams/challenges/mine | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/join | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/labs/:labID | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/labs/:labID/restart | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/labs/:labID/stop | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/labs/stand | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/labs/vpn | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/labs/vpn/status | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/mine | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/mine/form | gate: self | layers: eventself.touchPresence
-POST   /api/events/:id/teams/mine/leave | gate: self | layers: eventself.touchPresence
-GET    /api/events/:id/teams/mine/members | gate: self | layers: eventself.touchPresence
-PUT    /api/events/:id/theme | gate: events.write | layers: event.requireWritableEvent
-POST   /api/events/bulk/archive | gate: events.write | layers: -
-GET    /api/events/facets | gate: events.read | layers: -
-GET    /api/events/organizers | gate: events.read | layers: -
-POST   /api/events/self/answer-files | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/answer-files/:fileID | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/info | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-POST   /api/events/self/invitation/accept | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-POST   /api/events/self/invitation/decline | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-POST   /api/events/self/join | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/join/info | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-POST   /api/events/self/join/invitation/accept | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/live-screen | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func
-GET    /api/events/self/live-screen/results | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func,eventself.liveScreenAccess
-GET    /api/events/self/live-screen/results/live | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func,eventself.liveScreenAccess
-GET    /api/events/self/live-screen/version | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func
-GET    /api/events/self/participant-answers | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-PUT    /api/events/self/participant-answers | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/participant-form | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-POST   /api/events/self/participant-form | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/participant-info | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-PUT    /api/events/self/pseudonym | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/events/self/public-info | gate: events.content.read(public) | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-POST   /api/events/self/render-grant | gate: self | layers: eventself.(*EventRenderHandler).noStore,eventself.(*EventRenderHandler).resolveGrantTenant
-GET    /api/events/self/team-fields | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence
-GET    /api/exercises | gate: self | layers: -
-POST   /api/exercises | gate: self | layers: -
-DELETE /api/exercises/:id | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id | gate: self | layers: exercise.authorize.func
-PATCH  /api/exercises/:id | gate: self | layers: exercise.authorize.func
-PUT    /api/exercises/:id/access | gate: exercises.write | layers: -
-POST   /api/exercises/:id/archive | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/checkpoints | gate: self | layers: exercise.authorize.func
-DELETE /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func
-PUT    /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/draft/document | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/files/lookup | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/images | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/images/blobs | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/images/blobs/:digest | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/images/blobs/missing | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/images/check | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/images/service | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/proposals | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/publish | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/unarchive | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/usage | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/variant-stats | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/versions | gate: self | layers: exercise.authorize.func
-GET    /api/exercises/:id/versions/:versionID | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/versions/:versionID/restore | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/versions/:versionID/rollback | gate: self | layers: exercise.authorize.func
-POST   /api/exercises/:id/versions/:versionID/variants/:variantID/deploy | gate: self | layers: -
-GET    /api/exercises/:id/versions/:versionID/variants/:variantID/measure | gate: self | layers: -
-POST   /api/exercises/:id/versions/:versionID/variants/:variantID/measure | gate: self | layers: -
-GET    /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID | gate: self | layers: -
-GET    /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/events | gate: self | layers: -
-POST   /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/stop | gate: self | layers: -
-GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | gate: self | layers: -
-POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | gate: self | layers: -
-GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID | gate: self | layers: -
-GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/events | gate: self | layers: -
-POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | gate: self | layers: -
-GET    /api/exercises/access | gate: self | layers: -
-GET    /api/exercises/authors | gate: self | layers: -
-PUT    /api/exercises/bulk/access | gate: exercises.write | layers: -
-POST   /api/exercises/bulk/archive | gate: self | layers: -
-POST   /api/exercises/bulk/unarchive | gate: self | layers: -
-GET    /api/exercises/capabilities | gate: self | layers: -
-GET    /api/exercises/deploys | gate: self | layers: -
-DELETE /api/exercises/deploys/:deployID | gate: self | layers: -
-GET    /api/exercises/deploys/:deployID | gate: self | layers: -
-POST   /api/exercises/deploys/:deployID/check | gate: self | layers: -
-POST   /api/exercises/deploys/:deployID/devices/:device/rescue | gate: self | layers: -
-POST   /api/exercises/deploys/:deployID/devices/:device/reset | gate: self | layers: -
-POST   /api/exercises/deploys/:deployID/extend | gate: self | layers: -
-POST   /api/exercises/deploys/:deployID/link | gate: self | layers: -
-POST   /api/exercises/deploys/:deployID/tasks/:taskID/run-checks | gate: self | layers: -
-GET    /api/exercises/elevations | gate: exercises.elevations.read | layers: -
-GET    /api/exercises/elevations/:elevationID | gate: exercises.elevations.read | layers: -
-POST   /api/exercises/elevations/:elevationID/approve | gate: exercises.elevations.write | layers: -
-POST   /api/exercises/elevations/:elevationID/reject | gate: exercises.elevations.write | layers: -
-GET    /api/exercises/elevations/pending-count | gate: exercises.elevations.read | layers: -
-POST   /api/exercises/export | gate: self | layers: -
-GET    /api/exercises/export/jobs/:jobID | gate: self | layers: -
-POST   /api/exercises/files | gate: self | layers: -
-GET    /api/exercises/files/:fileID | gate: self | layers: -
-GET    /api/exercises/files/:fileID/chunks/:index | gate: self | layers: -
-GET    /api/exercises/files/:fileID/meta | gate: self | layers: -
-GET    /api/exercises/flag-policy | gate: self | layers: -
-POST   /api/exercises/import | gate: self | layers: download.LongOperation.func
-GET    /api/exercises/import/example | gate: self | layers: -
-GET    /api/exercises/import/example/document | gate: self | layers: -
-GET    /api/exercises/import/jobs | gate: self | layers: -
-DELETE /api/exercises/import/jobs/:jobID | gate: self | layers: -
-GET    /api/exercises/import/jobs/:jobID | gate: self | layers: -
-POST   /api/exercises/import/preview | gate: self | layers: download.LongOperation.func
-GET    /api/exercises/import/targets | gate: self | layers: -
-POST   /api/exercises/import/upload | gate: self | layers: download.LongOperation.func
-POST   /api/exercises/import/uploaded | gate: self | layers: download.LongOperation.func
-GET    /api/exercises/preferences/catalog-columns | gate: self | layers: -
-PUT    /api/exercises/preferences/catalog-columns | gate: self | layers: -
-GET    /api/exercises/proposals | gate: exercises.read | layers: -
-POST   /api/exercises/proposals/:proposalID/approve | gate: exercises.publish | layers: -
-POST   /api/exercises/proposals/:proposalID/reject | gate: exercises.publish | layers: -
-GET    /api/exercises/tags | gate: self | layers: -
-GET    /api/exercises/test-labs/bookings | gate: self | layers: resourceCalendar.requireTestLabAuthor
-POST   /api/exercises/test-labs/bookings | gate: self | layers: resourceCalendar.requireTestLabAuthor
-DELETE /api/exercises/test-labs/bookings/:bookingID | gate: self | layers: resourceCalendar.requireTestLabAuthor
-GET    /api/exercises/test-labs/room | gate: self | layers: resourceCalendar.requireTestLabAuthor
-GET    /api/exercises/test-runs/lengths | gate: self | layers: -
-POST   /api/exercises/uploads | gate: self | layers: -
-DELETE /api/exercises/uploads/:uploadID | gate: self | layers: -
-GET    /api/exercises/uploads/:uploadID | gate: self | layers: -
-PUT    /api/exercises/uploads/:uploadID/chunks/:index | gate: self | layers: middleware.RawBody
-POST   /api/exercises/uploads/:uploadID/complete | gate: self | layers: download.LongOperation.func
-GET    /api/infrastructure/agents | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/agents | gate: infrastructure.write | layers: -
-DELETE /api/infrastructure/agents/:agentID | gate: infrastructure.write | layers: -
-PUT    /api/infrastructure/agents/:agentID | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/agents/:agentID/check | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/agents/:agentID/delete-preview | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/agents/:agentID/reconnect | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/agents/:agentID/renew-certificate | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/agents/:agentID/rotate-access-key | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/calendar/alarms | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/calendar/alarms/:alarmID/acknowledge | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/calendar/capacity | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/calendar/change-requests | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/calendar/change-requests/:requestID/decision | gate: infrastructure.write | layers: -
-DELETE /api/infrastructure/calendar/events/:eventID/reservation | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/calendar/events/:eventID/reservation | gate: infrastructure.read | layers: -
-PUT    /api/infrastructure/calendar/events/:eventID/reservation | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/calendar/recheck | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/calendar/reservations/:reservationID/replan | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/calendar/settings | gate: infrastructure.read | layers: -
-PUT    /api/infrastructure/calendar/settings | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/calendar/stats | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/calendar/timeline | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/monitoring/capacity/current | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/monitoring/capacity/observations | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/monitoring/current | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/monitoring/observations | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/stands | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/rescue | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/reset | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/stands/:eventID/:teamID/detail | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/stands/:eventID/:teamID/recreate | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/stands/bulk/recreate | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/stands/events | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/stands/facets | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/status | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/summary | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/test-labs | gate: infrastructure.read | layers: -
-GET    /api/infrastructure/test-labs/:labID/detail | gate: infrastructure.read | layers: -
-POST   /api/infrastructure/test-labs/:labID/devices/:device/rescue | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/test-labs/:labID/devices/:device/reset | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/test-labs/:labID/terminate | gate: infrastructure.write | layers: -
-POST   /api/infrastructure/test-labs/bulk/terminate | gate: infrastructure.write | layers: -
-GET    /api/infrastructure/test-labs/facets | gate: infrastructure.read | layers: -
-GET    /api/mail/settings | gate: platform.settings.read | layers: -
-PUT    /api/mail/settings/footer | gate: platform.settings.write | layers: -
-POST   /api/mail/settings/footer/preview | gate: platform.settings.write | layers: -
-PUT    /api/mail/settings/identity | gate: platform.settings.write | layers: -
-POST   /api/mail/settings/providers | gate: platform.settings.write | layers: -
-DELETE /api/mail/settings/providers/:providerId | gate: platform.settings.write | layers: -
-PUT    /api/mail/settings/providers/:providerId | gate: platform.settings.write | layers: -
-PATCH  /api/mail/settings/providers/:providerId/enabled | gate: platform.settings.write | layers: -
-POST   /api/mail/settings/providers/:providerId/test | gate: platform.settings.write | layers: -
-PUT    /api/mail/settings/providers/order | gate: platform.settings.write | layers: -
-POST   /api/mail/settings/providers/test | gate: platform.settings.write | layers: -
-GET    /api/notifications/banners | gate: banners.view(public) | layers: middleware.(*SiteResolver).ResolveSite.func
-PATCH  /api/notifications/banners/:id/dismiss | gate: notifications.self | layers: -
-GET    /api/notifications/broadcasts | gate: notifications.broadcast | layers: -
-POST   /api/notifications/broadcasts | gate: notifications.broadcast | layers: -
-GET    /api/notifications/broadcasts/:broadcastID | gate: notifications.broadcast | layers: -
-POST   /api/notifications/broadcasts/:broadcastID/cancel | gate: notifications.broadcast | layers: -
-GET    /api/notifications/broadcasts/:broadcastID/deliveries | gate: notifications.broadcast | layers: -
-GET    /api/notifications/broadcasts/:broadcastID/deliveries/export | gate: notifications.broadcast | layers: -
-POST   /api/notifications/broadcasts/audience-count | gate: notifications.broadcast | layers: -
-GET    /api/notifications/dispatches | gate: notifications.templates.read | layers: -
-GET    /api/notifications/dispatches/:id | gate: notifications.templates.read | layers: -
-GET    /api/notifications/dispatches/facets | gate: notifications.templates.read | layers: -
-POST   /api/notifications/dispatches/resend | gate: notifications.broadcast | layers: -
-GET    /api/notifications/inbox | gate: notifications.self | layers: middleware.(*SiteResolver).ResolveSite.func
-PATCH  /api/notifications/inbox/:id/read | gate: notifications.self | layers: -
-POST   /api/notifications/inbox/:id/resolve | gate: notifications.self | layers: -
-PATCH  /api/notifications/inbox/read-all | gate: notifications.self | layers: middleware.(*SiteResolver).ResolveSite.func
-GET    /api/notifications/pulse | gate: banners.view(public) | layers: middleware.(*SiteResolver).ResolveSite.func
-GET    /api/notifications/settings/global | gate: notifications.settings.read | layers: -
-PUT    /api/notifications/settings/global | gate: notifications.settings.write | layers: -
-GET    /api/notifications/settings/user | gate: notifications.self | layers: -
-PUT    /api/notifications/settings/user | gate: notifications.self | layers: -
-GET    /api/notifications/signal-defaults | gate: notifications.settings.read | layers: -
-PUT    /api/notifications/signal-defaults | gate: notifications.settings.write | layers: -
-GET    /api/notifications/site-banners | gate: notifications.banners.read | layers: -
-POST   /api/notifications/site-banners | gate: notifications.banners.write | layers: -
-DELETE /api/notifications/site-banners/:bannerID | gate: notifications.banners.write | layers: -
-PUT    /api/notifications/site-banners/:bannerID | gate: notifications.banners.write | layers: -
-GET    /api/notifications/stats | gate: notifications.templates.read | layers: -
-GET    /api/notifications/templates/custom | gate: notifications.broadcast | layers: -
-POST   /api/notifications/templates/custom | gate: notifications.broadcast | layers: -
-DELETE /api/notifications/templates/custom/:templateID | gate: notifications.broadcast | layers: -
-GET    /api/notifications/templates/custom/:templateID | gate: notifications.broadcast | layers: -
-PUT    /api/notifications/templates/custom/:templateID | gate: notifications.broadcast | layers: -
-GET    /api/notifications/templates/email | gate: notifications.templates.read | layers: -
-POST   /api/notifications/templates/email | gate: notifications.templates.write | layers: -
-DELETE /api/notifications/templates/email/:id | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/email/:id | gate: notifications.templates.read | layers: -
-PUT    /api/notifications/templates/email/:id | gate: notifications.templates.write | layers: -
-POST   /api/notifications/templates/email/:id/publish | gate: notifications.templates.write | layers: -
-POST   /api/notifications/templates/email/:id/rollback | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/email/block-presets | gate: notifications.templates.read | layers: -
-POST   /api/notifications/templates/email/block-presets | gate: notifications.templates.write | layers: -
-DELETE /api/notifications/templates/email/block-presets/:id | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/email/block-presets/:id | gate: notifications.templates.read | layers: -
-PUT    /api/notifications/templates/email/block-presets/:id | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/email/brand/logo | gate: notifications.templates.read | layers: middleware.SameSiteResource
-POST   /api/notifications/templates/email/images | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/email/images/:fileID | gate: notifications.templates.read | layers: middleware.SameSiteResource
-GET    /api/notifications/templates/email/latest | gate: notifications.templates.read | layers: -
-POST   /api/notifications/templates/email/preview | gate: notifications.templates.read | layers: -
-GET    /api/notifications/templates/inapp | gate: notifications.templates.read | layers: -
-POST   /api/notifications/templates/inapp | gate: notifications.templates.write | layers: -
-DELETE /api/notifications/templates/inapp/:id | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/inapp/:id | gate: notifications.templates.read | layers: -
-PUT    /api/notifications/templates/inapp/:id | gate: notifications.templates.write | layers: -
-POST   /api/notifications/templates/inapp/:id/publish | gate: notifications.templates.write | layers: -
-POST   /api/notifications/templates/inapp/:id/rollback | gate: notifications.templates.write | layers: -
-GET    /api/notifications/templates/inapp/latest | gate: notifications.templates.read | layers: -
-POST   /api/notifications/test | gate: notifications.test | layers: -
-GET    /api/notifications/types | gate: notifications.templates.read | layers: -
-GET    /api/notifications/types/:type | gate: notifications.templates.read | layers: -
-GET    /api/render/events/:tag/manifest | gate: - | layers: eventself.(*EventRenderHandler).requireSecret
-GET    /api/render/events/:tag/page | gate: - | layers: eventself.(*EventRenderHandler).requireSecret
-GET    /api/render/key | gate: - | layers: eventself.(*EventRenderHandler).requireSecret
-GET    /api/settings | gate: platform.settings.read | layers: -
-GET    /api/settings/:key | gate: platform.settings.read | layers: -
-PUT    /api/settings/:key | gate: platform.settings.write | layers: -
-GET    /api/settings/:key/value | gate: platform.settings.read | layers: -
-DELETE /api/settings/archive-limits | gate: platform.settings.write | layers: -
-GET    /api/settings/archive-limits | gate: platform.settings.read | layers: -
-PUT    /api/settings/archive-limits | gate: platform.settings.write | layers: -
-DELETE /api/settings/image-registry | gate: platform.settings.write | layers: -
-GET    /api/settings/image-registry | gate: platform.settings.read | layers: -
-PUT    /api/settings/image-registry | gate: platform.settings.write | layers: -
-POST   /api/settings/image-registry/check | gate: platform.settings.write | layers: -
-POST   /api/settings/image-registry/repositories | gate: platform.settings.write | layers: -
-DELETE /api/settings/node-profiles | gate: platform.settings.write | layers: -
-GET    /api/settings/node-profiles | gate: platform.settings.read | layers: -
-PUT    /api/settings/node-profiles | gate: platform.settings.write | layers: -
-GET    /api/settings/participant-preview | gate: platform.settings.read | layers: -
-PUT    /api/settings/participant-preview | gate: platform.settings.write | layers: -
-GET    /api/settings/participant-preview/catalog | gate: platform.settings.read | layers: -
-DELETE /api/settings/retention | gate: platform.settings.write | layers: -
-GET    /api/settings/retention | gate: platform.settings.read | layers: -
-PUT    /api/settings/retention | gate: platform.settings.write | layers: -
-DELETE /api/settings/test-runs | gate: platform.settings.write | layers: -
-GET    /api/settings/test-runs | gate: platform.settings.read | layers: -
-PUT    /api/settings/test-runs | gate: platform.settings.write | layers: -
-GET    /api/users | gate: users.read | layers: -
-DELETE /api/users/:userID | gate: users.delete | layers: -
-GET    /api/users/:userID | gate: users.read | layers: -
-POST   /api/users/:userID/invitation/resend | gate: users.invite | layers: -
-GET    /api/users/:userID/participations | gate: users.read | layers: -
-PATCH  /api/users/:userID/role | gate: users.role.write | layers: -
-POST   /api/users/:userID/sessions/end | gate: users.status.write | layers: -
-PATCH  /api/users/:userID/status | gate: users.status.write | layers: -
-POST   /api/users/bulk/block | gate: users.status.write | layers: -
-POST   /api/users/bulk/end-sessions | gate: users.status.write | layers: -
-POST   /api/users/bulk/resend-invitation | gate: users.invite | layers: -
-POST   /api/users/bulk/unblock | gate: users.status.write | layers: -
-GET    /api/users/facets | gate: users.read | layers: -
-POST   /api/users/invite | gate: users.invite | layers: -
-GET    /api/users/stats | gate: users.read | layers: -
+GET    /api/access/grants | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
+POST   /api/access/grants | gate: self | layers: accessRole.requireManage,middleware.RateLimitPerUser.func | keys: access.grants.create @ platform
+DELETE /api/access/grants/:grantID | gate: self | layers: accessRole.requireManage | keys: access.grants.delete @ platform
+GET    /api/access/groups | gate: users.role.write | layers: - | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform
+POST   /api/access/groups | gate: * | layers: - | keys: access.groups.manage @ platform
+DELETE /api/access/groups/:id | gate: * | layers: - | keys: access.groups.manage @ platform
+GET    /api/access/groups/:id | gate: users.role.write | layers: - | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform
+PATCH  /api/access/groups/:id | gate: * | layers: - | keys: access.groups.manage @ platform
+GET    /api/access/groups/:id/grants | gate: users.role.write | layers: - | keys: anyOf(access.groups.manage,access.grants.read) @ platform
+DELETE /api/access/groups/:id/members/:userID | gate: * | layers: - | keys: access.groups.manage @ platform
+PUT    /api/access/groups/:id/members/:userID | gate: * | layers: - | keys: access.groups.manage @ platform
+GET    /api/access/journal | gate: self | layers: accessRole.requireRead | keys: access.audit.read @ platform
+GET    /api/access/me | gate: self | layers: - | keys: self @ self
+GET    /api/access/rights | gate: self | layers: - | keys: self @ self
+GET    /api/access/roles | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
+POST   /api/access/roles | gate: self | layers: accessRole.requireManage | keys: roles.manage @ platform
+DELETE /api/access/roles/:key | gate: self | layers: accessRole.requireManage | keys: roles.manage @ platform
+PATCH  /api/access/roles/:key | gate: self | layers: accessRole.requireManage | keys: roles.manage @ platform
+GET    /api/admin/assistant/statistics | gate: platform.settings.read | layers: - | keys: cyberbrain.stats.read @ platform
+PUT    /api/admin/assistant/statistics/defaults/:source | gate: platform.settings.write | layers: - | keys: cyberbrain.stats.update @ platform
+GET    /api/admin/assistant/statistics/events/:eventID | gate: platform.settings.read | layers: - | keys: anyOf(cyberbrain.stats.read,events.read) @ platform
+PUT    /api/admin/assistant/statistics/events/:eventID | gate: platform.settings.write | layers: - | keys: anyOf(cyberbrain.stats.update,events.stats_source.update) @ platform
+GET    /api/admin/audit-log | gate: platform.audit.read | layers: - | keys: platform.audit.read @ platform data(platform.addresses.read)
+GET    /api/admin/audit-log/export | gate: platform.audit.read | layers: - | keys: platform.audit.read @ platform data(platform.addresses.read)
+GET    /api/admin/audit-log/facets | gate: platform.audit.read | layers: - | keys: platform.audit.read @ platform
+GET    /api/admin/client-addresses | gate: platform.audit.read | layers: - | keys: platform.addresses.read @ platform
+GET    /api/admin/dashboard | gate: self | layers: - | keys: anyOf(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list) @ platform data(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list)
+GET    /api/admin/errors | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
+GET    /api/admin/errors/:groupID | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
+PATCH  /api/admin/errors/:groupID/status | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
+POST   /api/admin/errors/bulk/ignore | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
+POST   /api/admin/errors/bulk/reopen | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
+POST   /api/admin/errors/bulk/resolve | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
+GET    /api/admin/errors/not-found | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
+GET    /api/admin/errors/settings | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
+PUT    /api/admin/errors/settings | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
+POST   /api/admin/errors/settings/test | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
+GET    /api/admin/errors/stream | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
+GET    /api/admin/fairplay/findings | gate: platform.audit.read | layers: - | keys: platform.addresses.read @ platform
+GET    /api/admin/fairplay/findings/:findingID/evidence | gate: platform.audit.read | layers: - | keys: platform.addresses.read @ platform
+GET    /api/analytics/events | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/events/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/events/table | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/infrastructure | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/infrastructure/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/mail | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/mail/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/overview | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/overview/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/tasks | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/tasks/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/tasks/table | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/tasks/unsolved | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/users | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/users/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/users/people | gate: analytics.users.read | layers: - | keys: analytics.users.read @ platform
+GET    /api/assistant/ideas | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+POST   /api/assistant/sessions | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+DELETE /api/assistant/sessions/:id | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+GET    /api/assistant/sessions/:id/archive | gate: self | layers: assistant.author | keys: cyberbrain.sessions.read @ platform
+POST   /api/assistant/sessions/:id/attachments | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+DELETE /api/assistant/sessions/:id/attachments/:aid | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+GET    /api/assistant/sessions/:id/events | gate: self | layers: assistant.author | keys: cyberbrain.sessions.read @ platform
+POST   /api/assistant/sessions/:id/messages | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+GET    /api/assistant/sessions/:id/save | gate: self | layers: assistant.author | keys: cyberbrain.sessions.read @ platform
+POST   /api/assistant/sessions/:id/save | gate: self | layers: download.LongOperation.func,assistant.author | keys: cyberbrain.chat.use @ platform data(exercises.create,exercises.update,event.exercises.create,event.exercises.update)
+POST   /api/assistant/sessions/:id/start | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+POST   /api/assistant/sessions/:id/stop | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+GET    /api/assistant/status | gate: self | layers: assistant.author | keys: cyberbrain.chat.use @ platform
+DELETE /api/auth/account | gate: self | layers: - | keys: self @ self
+GET    /api/auth/account | gate: self | layers: - | keys: self @ self
+DELETE /api/auth/account/avatar | gate: self | layers: - | keys: self @ self
+POST   /api/auth/account/avatar | gate: self | layers: - | keys: self @ self
+POST   /api/auth/account/email | gate: self | layers: recaptcha,middleware.RateLimitPerUser.func,auth.confirmedBeforeCaptcha | keys: self @ self
+POST   /api/auth/account/email/confirm | gate: - | layers: - | keys: - @ public
+GET    /api/auth/account/export | gate: self | layers: - | keys: self @ self
+PATCH  /api/auth/account/profile | gate: self | layers: - | keys: self @ self
+DELETE /api/auth/account/table-prefs/:tableKey | gate: self | layers: - | keys: self @ self
+GET    /api/auth/account/table-prefs/:tableKey | gate: self | layers: - | keys: self @ self
+PUT    /api/auth/account/table-prefs/:tableKey | gate: self | layers: - | keys: self @ self
+GET    /api/auth/avatar/:id | gate: - | layers: middleware.PublicMedia | keys: - @ public
+GET    /api/auth/google | gate: - | layers: - | keys: - @ public
+GET    /api/auth/google/callback | gate: - | layers: - | keys: - @ public
+DELETE /api/auth/google/link | gate: self | layers: - | keys: self @ self
+POST   /api/auth/google/link | gate: self | layers: - | keys: self @ self
+DELETE /api/auth/google/pending | gate: - | layers: - | keys: - @ public
+GET    /api/auth/google/pending | gate: - | layers: - | keys: - @ public
+POST   /api/auth/google/pending/code | gate: - | layers: recaptcha | keys: - @ public
+POST   /api/auth/google/pending/confirm | gate: - | layers: - | keys: - @ public
+GET    /api/auth/google/register | gate: - | layers: - | keys: - @ public
+GET    /api/auth/google/setup | gate: - | layers: - | keys: - @ public
+DELETE /api/auth/last-email | gate: - | layers: - | keys: - @ public
+GET    /api/auth/last-email | gate: - | layers: - | keys: - @ public
+GET    /api/auth/me | gate: self | layers: - | keys: self @ self
+GET    /api/auth/passkeys | gate: self | layers: - | keys: self @ self
+DELETE /api/auth/passkeys/:id | gate: self | layers: - | keys: self @ self
+POST   /api/auth/passkeys/registration/begin | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+POST   /api/auth/passkeys/registration/finish | gate: self | layers: - | keys: self @ self
+POST   /api/auth/passkeys/sign-in/begin | gate: - | layers: recaptcha | keys: - @ public
+POST   /api/auth/passkeys/sign-in/finish | gate: - | layers: - | keys: - @ public
+POST   /api/auth/password/change | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+GET    /api/auth/password/policy | gate: - | layers: - | keys: - @ public
+POST   /api/auth/password/reset | gate: - | layers: - | keys: - @ public
+POST   /api/auth/password/reset-request | gate: - | layers: recaptcha | keys: - @ public
+POST   /api/auth/recovery-codes | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+GET    /api/auth/second-factor | gate: self | layers: - | keys: self @ self
+POST   /api/auth/second-factor/confirm | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+POST   /api/auth/second-factor/resend | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+DELETE /api/auth/sessions | gate: self | layers: - | keys: self @ self
+GET    /api/auth/sessions | gate: self | layers: - | keys: self @ self
+DELETE /api/auth/sessions/:id | gate: self | layers: - | keys: self @ self
+GET    /api/auth/setup | gate: - | layers: - | keys: - @ public
+POST   /api/auth/setup | gate: - | layers: - | keys: - @ public
+POST   /api/auth/sign-in | gate: - | layers: recaptcha | keys: - @ public
+GET    /api/auth/sign-in/second-step | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/passkey | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/passkey/begin | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/recovery | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/totp | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-out | gate: self | layers: auth.forgetDraftKey | keys: self @ self
+POST   /api/auth/sign-up | gate: - | layers: recaptcha | keys: - @ public
+POST   /api/auth/step-up | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+POST   /api/auth/step-up/passkey/begin | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+DELETE /api/auth/totp | gate: self | layers: - | keys: self @ self
+POST   /api/auth/totp/begin | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+POST   /api/auth/totp/finish | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+DELETE /api/brain/connection | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+GET    /api/brain/connection | gate: platform.settings.read | layers: - | keys: cyberbrain.settings.read @ platform
+POST   /api/brain/connection | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+POST   /api/brain/connection/check | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+GET    /api/events | gate: events.read | layers: - | keys: events.list @ platform data(events.read,events.archived.read)
+POST   /api/events | gate: events.write | layers: - | keys: events.create @ platform
+DELETE /api/events/:id | gate: events.write | layers: - | keys: events.delete @ event(:id) data(events.archived.read)
+GET    /api/events/:id | gate: events.read | layers: - | keys: events.read @ event(:id) data(events.archived.read)
+PUT    /api/events/:id | gate: events.write | layers: - | keys: events.settings.update @ event(:id)
+POST   /api/events/:id/archive | gate: events.write | layers: - | keys: events.archive @ event(:id)
+GET    /api/events/:id/config | gate: events.read | layers: - | keys: anyOf(events.read,event.settings.read) @ platform
+PUT    /api/events/:id/config | gate: events.write | layers: event.requireWritableEvent | keys: events.settings.update @ event(:id)
+GET    /api/events/:id/content-images/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia | keys: - @ public(pages)
+GET    /api/events/:id/content/pages | gate: events.content.read(public) | layers: - | keys: - @ public(pages)
+GET    /api/events/:id/content/pages/:slug | gate: events.content.read(public) | layers: - | keys: - @ public(pages)
+GET    /api/events/:id/content/pages/:slug/results/:blockID | gate: events.content.read(public) | layers: - | keys: - @ public(pages)
+GET    /api/events/:id/favicon/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia | keys: - @ public(pages)
+GET    /api/events/:id/forms/:formID | gate: self | layers: eventself.touchPresence | keys: self @ event(:id)
+POST   /api/events/:id/forms/:formID/response | gate: self | layers: eventself.touchPresence | keys: self @ event(:id)
+GET    /api/events/:id/forms/pending | gate: self | layers: eventself.touchPresence | keys: self @ event(:id)
+PUT    /api/events/:id/infrastructure | gate: events.write | layers: event.requireWritableEvent | keys: events.settings.update @ event(:id)
+GET    /api/events/:id/logo/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia | keys: - @ public(pages)
+GET    /api/events/:id/manage/access | gate: self | layers: - | keys: event.read @ event(:id)
+GET    /api/events/:id/manage/analytics/access | gate: self | layers: - | keys: anyOf(event.stats.read,event.stats.sensitive.read) @ event(:id)
+GET    /api/events/:id/manage/analytics/communications | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/communications/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/integrity | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/analytics/integrity/dismissals | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+POST   /api/events/:id/manage/analytics/integrity/dismissals | gate: self | layers: eventAnalytics.requireWritable | keys: event.stats.sensitive.update @ event(:id)
+DELETE /api/events/:id/manage/analytics/integrity/dismissals/:dismissalID | gate: self | layers: eventAnalytics.requireWritable | keys: event.stats.sensitive.update @ event(:id)
+GET    /api/events/:id/manage/analytics/integrity/export.csv | gate: self | layers: - | keys: allOf(event.export,event.stats.sensitive.read) @ event(:id)
+GET    /api/events/:id/manage/analytics/integrity/flags | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+DELETE /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | gate: self | layers: eventAnalytics.requireWritable | keys: event.stats.sensitive.update @ event(:id)
+PUT    /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | gate: self | layers: eventAnalytics.requireWritable | keys: event.stats.sensitive.update @ event(:id)
+GET    /api/events/:id/manage/analytics/lab-telemetry | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/lab-telemetry/transitions | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/overview | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/overview/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/participants | gate: self | layers: - | keys: event.stats.read @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/participants/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/progress/heatmap | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/progress/inactive | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/progress/inactive/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/progress/matrix | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/progress/matrix/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/progress/scores | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/report | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/report/export.zip | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/stands | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/stands/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/submissions | gate: self | layers: - | keys: event.stats.read @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/submissions/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/tasks | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/tasks/:challengeID | gate: self | layers: - | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/tasks/:challengeID/choices | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/analytics/tasks/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/usage | gate: self | layers: - | keys: event.stats.read @ event(:id) data(event.stats.people.read)
+GET    /api/events/:id/manage/analytics/usage/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.stats.people.read)
+POST   /api/events/:id/manage/answer-files | gate: self | layers: event.requireWritableEvent | keys: anyOf(event.participants.update,event.teams.update) @ event(:id)
+GET    /api/events/:id/manage/answer-files/:fileID | gate: self | layers: - | keys: anyOf(event.participants.read,event.teams.read) @ event(:id)
+PUT    /api/events/:id/manage/appearance | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/banners | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/banners | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+DELETE /api/events/:id/manage/banners/:bannerID | gate: self | layers: messaging.writable | keys: event.comms.delete @ event(:id)
+PUT    /api/events/:id/manage/banners/:bannerID | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/brand-drafts/:kind | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/broadcasts | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/broadcasts | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/broadcasts/:broadcastID | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/broadcasts/:broadcastID/cancel | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/broadcasts/:broadcastID/deliveries | gate: self | layers: - | keys: event.comms.read @ event(:id) data(event.personal-data.read)
+GET    /api/events/:id/manage/broadcasts/:broadcastID/deliveries/export | gate: self | layers: - | keys: allOf(event.comms.read,event.export) @ event(:id) data(event.personal-data.read)
+POST   /api/events/:id/manage/broadcasts/audience-count | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/config | gate: self | layers: - | keys: event.settings.read @ event(:id)
+PUT    /api/events/:id/manage/config | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/content | gate: self | layers: - | keys: event.pages.read @ event(:id)
+POST   /api/events/:id/manage/content-images | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+PUT    /api/events/:id/manage/content/landing | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+DELETE /api/events/:id/manage/content/landing/draft | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/landing/publish | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+GET    /api/events/:id/manage/content/live | gate: self | layers: - | keys: event.pages.read @ event(:id)
+PUT    /api/events/:id/manage/content/live | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/logos | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/publish | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+DELETE /api/events/:id/manage/content/live/screen-link | gate: self | layers: event.requireWritableEvent | keys: event.pages.delete @ event(:id)
+GET    /api/events/:id/manage/content/live/screen-link | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/screen-link | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/screen-link/regenerate | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+PUT    /api/events/:id/manage/content/live/screen-order | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+GET    /api/events/:id/manage/content/live/screens | gate: self | layers: - | keys: event.pages.read @ event(:id)
+POST   /api/events/:id/manage/content/live/screens | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+DELETE /api/events/:id/manage/content/live/screens/:screenID | gate: self | layers: event.requireWritableEvent | keys: event.pages.delete @ event(:id)
+GET    /api/events/:id/manage/content/live/screens/:screenID | gate: self | layers: - | keys: event.pages.read @ event(:id)
+PATCH  /api/events/:id/manage/content/live/screens/:screenID | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+PUT    /api/events/:id/manage/content/live/screens/:screenID/draft | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/screens/:screenID/duplicate | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+DELETE /api/events/:id/manage/content/live/screens/:screenID/link | gate: self | layers: event.requireWritableEvent | keys: event.pages.delete @ event(:id)
+GET    /api/events/:id/manage/content/live/screens/:screenID/link | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/screens/:screenID/link | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/screens/:screenID/link/regenerate | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/content/live/screens/:screenID/publish | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+GET    /api/events/:id/manage/content/live/screens/:screenID/version | gate: self | layers: - | keys: event.pages.read @ event(:id)
+GET    /api/events/:id/manage/content/live/version | gate: self | layers: - | keys: event.pages.read @ event(:id)
+GET    /api/events/:id/manage/content/variables | gate: self | layers: - | keys: event.pages.read @ event(:id)
+GET    /api/events/:id/manage/exercise-catalog | gate: self | layers: - | keys: event.exercises.list @ event(:id) data(event.exercises.read)
+GET    /api/events/:id/manage/exercise-catalog/:versionID | gate: self | layers: - | keys: event.exercises.list @ event(:id) data(event.exercises.read)
+GET    /api/events/:id/manage/exercise-catalog/tags | gate: self | layers: - | keys: event.exercises.list @ event(:id) data(event.exercises.read)
+GET    /api/events/:id/manage/exercises | gate: self | layers: - | keys: event.tasks.list @ event(:id)
+POST   /api/events/:id/manage/exercises | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+DELETE /api/events/:id/manage/exercises/:exerciseID | gate: self | layers: event.requireWritableEvent | keys: event.tasks.delete @ event(:id)
+GET    /api/events/:id/manage/exercises/:exerciseID/challenges | gate: self | layers: - | keys: event.tasks.read @ event(:id) data(event.flags.read)
+PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/fork | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/open | gate: self | layers: event.requireWritableEvent | keys: event.run.control @ event(:id)
+PUT    /api/events/:id/manage/exercises/:exerciseID/placement | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/replace | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/revert | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/:exerciseID/stage | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+GET    /api/events/:id/manage/exercises/:exerciseID/team-copies | gate: self | layers: - | keys: event.tasks.read @ event(:id) data(event.flags.read)
+POST   /api/events/:id/manage/exercises/:exerciseID/team-copies/sync | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/update | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/update/preview | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/bulk/detach | gate: self | layers: event.requireWritableEvent | keys: event.tasks.delete @ event(:id)
+PUT    /api/events/:id/manage/exercises/bulk/scoring | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/bulk/showing | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/order | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+GET    /api/events/:id/manage/fairplay/cases | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/fairplay/cases/:caseId | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id) data(event.attempts.answers.read)
+POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | gate: self | layers: - | keys: event.verdicts.decide @ event(:id) data(event.attempts.answers.read)
+POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | gate: self | layers: - | keys: event.verdicts.decide @ event(:id) data(event.attempts.answers.read)
+GET    /api/events/:id/manage/fairplay/reports | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/fairplay/reports/:reportId | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+POST   /api/events/:id/manage/fairplay/reports/:reportId/answer | gate: self | layers: - | keys: anyOf(event.attempts.update,event.verdicts.decide) @ event(:id)
+POST   /api/events/:id/manage/fairplay/reports/:reportId/case | gate: self | layers: - | keys: anyOf(event.attempts.update,event.verdicts.decide) @ event(:id)
+GET    /api/events/:id/manage/fairplay/tasks | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/fairplay/timeline | gate: self | layers: - | keys: event.stats.sensitive.read @ event(:id)
+GET    /api/events/:id/manage/forms | gate: self | layers: - | keys: event.forms.read @ event(:id)
+POST   /api/events/:id/manage/forms | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+GET    /api/events/:id/manage/forms/:formID | gate: self | layers: - | keys: event.forms.read @ event(:id)
+PUT    /api/events/:id/manage/forms/:formID | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+GET    /api/events/:id/manage/forms/:formID/answers | gate: self | layers: - | keys: event.participants.read @ event(:id)
+GET    /api/events/:id/manage/forms/:formID/assignments | gate: self | layers: - | keys: event.forms.read @ event(:id)
+DELETE /api/events/:id/manage/forms/:formID/assignments/:assignmentID | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+PUT    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/blocks | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+GET    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/impact | gate: self | layers: - | keys: event.forms.read @ event(:id)
+POST   /api/events/:id/manage/forms/:formID/assignments/:assignmentID/remind | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+PUT    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/remind | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+GET    /api/events/:id/manage/forms/:formID/deliveries | gate: self | layers: - | keys: event.forms.read @ event(:id)
+POST   /api/events/:id/manage/forms/:formID/deliveries | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | gate: self | layers: event.requireWritableEvent | keys: event.requirements.review @ event(:id)
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | gate: self | layers: event.requireWritableEvent | keys: event.requirements.review @ event(:id)
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | gate: self | layers: event.requireWritableEvent | keys: event.requirements.review @ event(:id)
+PUT    /api/events/:id/manage/general | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/grants | gate: self | layers: accessRole.requireRead | keys: anyOf(event.staff.read,events.read) @ event(:id)
+POST   /api/events/:id/manage/grants | gate: self | layers: accessRole.requireManage,accessRole.writable | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+DELETE /api/events/:id/manage/grants/:grantID | gate: self | layers: accessRole.requireManage,accessRole.writable | keys: anyOf(event.staff.delete,events.staff.delete) @ event(:id)
+PUT    /api/events/:id/manage/head | gate: self | layers: eventStaff.requireHeadTransfer,eventStaff.writable | keys: anyOf(event.owner.transfer,events.owner.transfer) @ event(:id)
+GET    /api/events/:id/manage/hint-unlocks | gate: self | layers: - | keys: event.attempts.read @ event(:id)
+GET    /api/events/:id/manage/hints | gate: self | layers: - | keys: event.tasks.read @ event(:id)
+PUT    /api/events/:id/manage/hints | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+GET    /api/events/:id/manage/images/availability | gate: self | layers: - | keys: event.registry.images.read @ event(:id)
+GET    /api/events/:id/manage/journal | gate: self | layers: - | keys: event.journal.read @ event(:id)
+GET    /api/events/:id/manage/labs | gate: self | layers: - | keys: event.labs.read @ event(:id)
+POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | gate: self | layers: event.requireWritableEvent | keys: event.labs.update @ event(:id)
+POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | gate: self | layers: event.requireWritableEvent | keys: event.labs.update @ event(:id)
+GET    /api/events/:id/manage/labs/:teamID/detail | gate: self | layers: - | keys: event.labs.read @ event(:id)
+POST   /api/events/:id/manage/labs/:teamID/recreate | gate: self | layers: event.requireWritableEvent | keys: event.labs.update @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/board | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/challenges | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/challenges/:challengeID/files/:fileID | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/challenges/:challengeID/lab | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+POST   /api/events/:id/manage/labs/moderators/challenges/:challengeID/lab/link | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/challenges/:challengeID/solves | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+POST   /api/events/:id/manage/labs/moderators/challenges/:challengeID/submit | gate: self | layers: event.requireWritableEvent,middleware.ReceivedAfterBody | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/team | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/vpn | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+GET    /api/events/:id/manage/labs/moderators/vpn/status | gate: self | layers: event.requireWritableEvent | keys: event.labs.moderator-team.use @ event(:id)
+PUT    /api/events/:id/manage/labs/settings | gate: self | layers: event.requireWritableEvent | keys: event.labs.update @ event(:id)
+GET    /api/events/:id/manage/lifecycle | gate: self | layers: - | keys: event.settings.read @ event(:id)
+PUT    /api/events/:id/manage/lifecycle | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/lifecycle/changes | gate: self | layers: - | keys: event.settings.read @ event(:id)
+GET    /api/events/:id/manage/list-columns/:list | gate: self | layers: - | keys: event.settings.read @ event(:id)
+PUT    /api/events/:id/manage/list-columns/:list | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+DELETE /api/events/:id/manage/logo | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+POST   /api/events/:id/manage/logo | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/mail | gate: self | layers: - | keys: event.comms.read @ event(:id) data(event.personal-data.read)
+PUT    /api/events/:id/manage/mail/identity | gate: self | layers: mail.writable | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/mail/journal | gate: self | layers: - | keys: event.comms.read @ event(:id) data(event.personal-data.read)
+DELETE /api/events/:id/manage/mail/smtp | gate: self | layers: mail.writable | keys: event.comms.update @ event(:id)
+PUT    /api/events/:id/manage/mail/smtp | gate: self | layers: mail.writable | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/mail/smtp/test | gate: self | layers: mail.writable | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/name | gate: self | layers: - | keys: event.read @ event(:id)
+PUT    /api/events/:id/manage/name | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/notification-subscriptions | gate: self | layers: - | keys: event.comms.read @ event(:id)
+PUT    /api/events/:id/manage/notification-subscriptions | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+DELETE /api/events/:id/manage/notification-subscriptions/:signalType/:channel | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/notification-templates/custom | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/notification-templates/custom | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+DELETE /api/events/:id/manage/notification-templates/custom/:templateID | gate: self | layers: messaging.writable | keys: event.comms.delete @ event(:id)
+GET    /api/events/:id/manage/notification-templates/custom/:templateID | gate: self | layers: - | keys: event.comms.read @ event(:id)
+PUT    /api/events/:id/manage/notification-templates/custom/:templateID | gate: self | layers: messaging.writable | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/notification-templates/email | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+DELETE /api/events/:id/manage/notification-templates/email/:templateID | gate: self | layers: event.requireWritableEvent | keys: event.comms.delete @ event(:id)
+GET    /api/events/:id/manage/notification-templates/email/:templateID | gate: self | layers: - | keys: event.comms.read @ event(:id)
+PUT    /api/events/:id/manage/notification-templates/email/:templateID | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email/:templateID/customize | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email/:templateID/images | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email/:templateID/publish | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email/:templateID/rollback | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email/:templateID/test | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/notification-templates/email/brand/logo | gate: self | layers: middleware.SameSiteResource | keys: event.comms.read @ event(:id)
+GET    /api/events/:id/manage/notification-templates/email/images/:fileID | gate: self | layers: middleware.SameSiteResource | keys: event.comms.read @ event(:id)
+GET    /api/events/:id/manage/notification-templates/email/presets | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/notification-templates/email/preview | gate: self | layers: middleware.RateLimitPerUser.func | keys: event.comms.read @ event(:id)
+DELETE /api/events/:id/manage/notification-templates/email/type/:notificationType | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/notification-templates/in-app | gate: self | layers: - | keys: event.comms.read @ event(:id)
+POST   /api/events/:id/manage/notification-templates/in-app | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+DELETE /api/events/:id/manage/notification-templates/in-app/:templateID | gate: self | layers: event.requireWritableEvent | keys: event.comms.delete @ event(:id)
+GET    /api/events/:id/manage/notification-templates/in-app/:templateID | gate: self | layers: - | keys: event.comms.read @ event(:id)
+PUT    /api/events/:id/manage/notification-templates/in-app/:templateID | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/in-app/:templateID/customize | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/in-app/:templateID/publish | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | gate: self | layers: event.requireWritableEvent | keys: event.comms.update @ event(:id)
+GET    /api/events/:id/manage/notification-types | gate: self | layers: - | keys: event.comms.read @ event(:id)
+GET    /api/events/:id/manage/page-gates/:pageID | gate: self | layers: - | keys: event.pages.read @ event(:id)
+PUT    /api/events/:id/manage/page-gates/:pageID | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/page-gates/:pageID/waive | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+GET    /api/events/:id/manage/pages | gate: self | layers: - | keys: event.pages.read @ event(:id)
+POST   /api/events/:id/manage/pages | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+DELETE /api/events/:id/manage/pages/:pageID | gate: self | layers: event.requireWritableEvent | keys: event.pages.delete @ event(:id)
+PUT    /api/events/:id/manage/pages/:pageID | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+DELETE /api/events/:id/manage/pages/:pageID/draft | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/pages/:pageID/publish | gate: self | layers: event.requireWritableEvent | keys: event.pages.update @ event(:id)
+GET    /api/events/:id/manage/pages/:slug | gate: self | layers: - | keys: event.pages.read @ event(:id)
+GET    /api/events/:id/manage/participant-form | gate: self | layers: - | keys: event.forms.read @ event(:id)
+PUT    /api/events/:id/manage/participant-form | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+GET    /api/events/:id/manage/participant-form/answers | gate: self | layers: - | keys: event.participants.read @ event(:id)
+GET    /api/events/:id/manage/participant-preview/board | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/catalog | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+DELETE /api/events/:id/manage/participant-preview/labs/:deployID | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+DELETE /api/events/:id/manage/participant-preview/runs | gate: self | layers: - | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/cover | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | gate: self | layers: - | keys: event.preview.participant @ event(:id)
+POST   /api/events/:id/manage/participant-preview/selections/:selectionID/start | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/files/:fileID | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/hints/:hintID/unlock | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/solves | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/vpn | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/settings | gate: self | layers: event.requireWritableEvent | keys: event.preview.participant @ event(:id)
+PUT    /api/events/:id/manage/participant-preview/settings | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/participants | gate: self | layers: - | keys: event.participants.list @ event(:id) data(event.personal-data.read)
+GET    /api/events/:id/manage/participants/:userID | gate: self | layers: - | keys: event.participants.read @ event(:id) data(event.personal-data.read)
+POST   /api/events/:id/manage/participants/:userID/approve | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+DELETE /api/events/:id/manage/participants/:userID/invitation | gate: self | layers: event.requireWritableEvent | keys: event.participants.delete @ event(:id)
+POST   /api/events/:id/manage/participants/:userID/invitation/accept | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+PUT    /api/events/:id/manage/participants/:userID/invitation/email | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+POST   /api/events/:id/manage/participants/:userID/invitation/resend | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+POST   /api/events/:id/manage/participants/:userID/reject | gate: self | layers: event.requireWritableEvent | keys: event.participants.delete @ event(:id)
+POST   /api/events/:id/manage/participants/:userID/sign-in-code | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+GET    /api/events/:id/manage/participants/:userID/staff-fields | gate: self | layers: - | keys: event.participants.read @ event(:id) data(event.personal-data.read)
+PUT    /api/events/:id/manage/participants/:userID/staff-fields | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+PUT    /api/events/:id/manage/participants/:userID/team/:teamID | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+PUT    /api/events/:id/manage/participants/:userID/visibility | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+POST   /api/events/:id/manage/participants/invitations | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+DELETE /api/events/:id/manage/preview-picture | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+POST   /api/events/:id/manage/preview-picture | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/question-corrections | gate: self | layers: - | keys: event.attempts.read @ event(:id) data(event.attempts.answers.read)
+POST   /api/events/:id/manage/question-corrections | gate: self | layers: event.requireWritableEvent | keys: event.attempts.update @ event(:id)
+GET    /api/events/:id/manage/question-corrections/choices | gate: self | layers: - | keys: event.attempts.read @ event(:id) data(event.attempts.answers.read)
+POST   /api/events/:id/manage/question-corrections/preview | gate: self | layers: event.requireWritableEvent | keys: event.attempts.update @ event(:id)
+GET    /api/events/:id/manage/readiness | gate: self | layers: - | keys: event.read @ event(:id) data(event.tasks.read)
+GET    /api/events/:id/manage/registry-secrets | gate: self | layers: - | keys: event.registry.read @ event(:id)
+POST   /api/events/:id/manage/registry-secrets | gate: self | layers: imageRegistry.writable | keys: event.registry.update @ event(:id)
+DELETE /api/events/:id/manage/registry-secrets/:secretId | gate: self | layers: imageRegistry.writable | keys: event.registry.delete @ event(:id)
+PUT    /api/events/:id/manage/registry-secrets/:secretId | gate: self | layers: imageRegistry.writable | keys: event.registry.update @ event(:id)
+POST   /api/events/:id/manage/registry-secrets/:secretId/check | gate: self | layers: imageRegistry.writable | keys: event.registry.update @ event(:id)
+GET    /api/events/:id/manage/resource-plan | gate: self | layers: - | keys: event.labs.read @ event(:id)
+GET    /api/events/:id/manage/resources | gate: self | layers: - | keys: event.labs.read @ event(:id)
+POST   /api/events/:id/manage/resources/change-requests | gate: self | layers: resourceCalendar.writable | keys: event.labs.update @ event(:id)
+GET    /api/events/:id/manage/results | gate: self | layers: - | keys: event.scoreboard.read @ event(:id)
+GET    /api/events/:id/manage/results-settings | gate: self | layers: - | keys: event.scoreboard.read @ event(:id)
+PUT    /api/events/:id/manage/results-settings | gate: self | layers: event.requireWritableEvent | keys: event.scoreboard.update @ event(:id)
+GET    /api/events/:id/manage/results/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.attempts.answers.read)
+POST   /api/events/:id/manage/results/notice | gate: self | layers: event.requireWritableEvent | keys: event.scoreboard.update @ event(:id)
+PUT    /api/events/:id/manage/results/opened | gate: self | layers: event.requireWritableEvent | keys: event.scoreboard.update @ event(:id)
+GET    /api/events/:id/manage/roles | gate: self | layers: accessRole.requireRead | keys: anyOf(event.staff.read,events.read) @ event(:id)
+POST   /api/events/:id/manage/roles | gate: self | layers: accessRole.requireManage,accessRole.writable | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+DELETE /api/events/:id/manage/roles/:key | gate: self | layers: accessRole.requireManage,accessRole.writable | keys: anyOf(event.staff.delete,events.staff.delete) @ event(:id)
+PATCH  /api/events/:id/manage/roles/:key | gate: self | layers: accessRole.requireManage,accessRole.writable | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+GET    /api/events/:id/manage/run | gate: self | layers: - | keys: event.read @ event(:id)
+POST   /api/events/:id/manage/run/extend | gate: self | layers: event.requireWritableEvent | keys: event.run.control @ event(:id)
+POST   /api/events/:id/manage/run/finish | gate: self | layers: event.requireWritableEvent | keys: event.run.control @ event(:id)
+GET    /api/events/:id/manage/run/live | gate: self | layers: - | keys: event.read @ event(:id)
+GET    /api/events/:id/manage/run/pulse | gate: self | layers: - | keys: event.read @ event(:id) data(event.attempts.answers.read,event.labs.read)
+POST   /api/events/:id/manage/run/start | gate: self | layers: event.requireWritableEvent | keys: event.run.control @ event(:id)
+POST   /api/events/:id/manage/run/start/cancel | gate: self | layers: event.requireWritableEvent | keys: event.run.control @ event(:id)
+GET    /api/events/:id/manage/scoring | gate: self | layers: - | keys: event.settings.read @ event(:id)
+PUT    /api/events/:id/manage/scoring | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/showing | gate: self | layers: - | keys: event.tasks.read @ event(:id)
+GET    /api/events/:id/manage/sign-in-code | gate: self | layers: - | keys: event.settings.read @ event(:id)
+PUT    /api/events/:id/manage/sign-in-code | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/solution-attempts | gate: self | layers: - | keys: event.attempts.read @ event(:id) data(event.attempts.answers.read)
+PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | gate: self | layers: event.requireWritableEvent | keys: event.attempts.update @ event(:id)
+POST   /api/events/:id/manage/solution-attempts/annul | gate: self | layers: - | keys: event.verdicts.decide @ event(:id)
+GET    /api/events/:id/manage/solution-attempts/export.csv | gate: self | layers: - | keys: event.export @ event(:id) data(event.attempts.answers.read)
+GET    /api/events/:id/manage/solution-attempts/live | gate: self | layers: - | keys: event.attempts.read @ event(:id) data(event.attempts.answers.read)
+GET    /api/events/:id/manage/staff | gate: self | layers: eventStaff.requireStaffRead | keys: anyOf(event.staff.read,events.read) @ event(:id)
+POST   /api/events/:id/manage/staff | gate: self | layers: eventStaff.requireStaffUpdate,eventStaff.writable | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+DELETE /api/events/:id/manage/staff/:staffID | gate: self | layers: eventStaff.requireStaffDelete,eventStaff.writable | keys: anyOf(event.staff.delete,events.staff.delete) @ event(:id)
+PATCH  /api/events/:id/manage/staff/:staffID | gate: self | layers: eventStaff.requireStaffUpdate,eventStaff.writable | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+GET    /api/events/:id/manage/stages | gate: self | layers: - | keys: event.read @ event(:id)
+POST   /api/events/:id/manage/stages | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+DELETE /api/events/:id/manage/stages/:stageID | gate: self | layers: event.requireWritableEvent | keys: event.tasks.delete @ event(:id)
+PUT    /api/events/:id/manage/stages/:stageID | gate: self | layers: event.requireWritableEvent | keys: event.tasks.update @ event(:id)
+GET    /api/events/:id/manage/stages/:stageID/teams | gate: self | layers: - | keys: event.teams.read @ event(:id)
+PUT    /api/events/:id/manage/stages/:stageID/teams | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+POST   /api/events/:id/manage/stages/:stageID/teams/copy | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+GET    /api/events/:id/manage/stages/:stageID/teams/preview | gate: self | layers: - | keys: allOf(event.teams.read,event.scoreboard.read) @ event(:id)
+GET    /api/events/:id/manage/team-fields | gate: self | layers: - | keys: event.forms.read @ event(:id)
+PUT    /api/events/:id/manage/team-fields | gate: self | layers: event.requireWritableEvent | keys: event.forms.update @ event(:id)
+GET    /api/events/:id/manage/teams | gate: self | layers: - | keys: event.teams.read @ event(:id)
+POST   /api/events/:id/manage/teams | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+DELETE /api/events/:id/manage/teams/:teamID | gate: self | layers: event.requireWritableEvent | keys: event.teams.delete @ event(:id)
+GET    /api/events/:id/manage/teams/:teamID | gate: self | layers: - | keys: event.teams.read @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/admission | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/captain/:userID | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+POST   /api/events/:id/manage/teams/:teamID/form | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/hidden | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+POST   /api/events/:id/manage/teams/:teamID/invitations | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+DELETE /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireWritableEvent | keys: event.teams.delete @ event(:id)
+POST   /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | gate: self | layers: event.requireWritableEvent | keys: event.participants.update @ event(:id)
+GET    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: - | keys: event.teams.read @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+POST   /api/events/:id/manage/teams/batch | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+POST   /api/events/:id/manage/teams/form | gate: self | layers: event.requireWritableEvent | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/theme | gate: self | layers: event.requireWritableEvent | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/managers | gate: events.read | layers: - | keys: events.read @ platform
+DELETE /api/events/:id/managers/:userID | gate: events.write | layers: - | keys: events.staff.delete @ platform
+PUT    /api/events/:id/managers/:userID | gate: events.write | layers: - | keys: events.staff.update @ platform
+POST   /api/events/:id/pages/:slug/confirm | gate: self | layers: eventself.touchPresence,middleware.RateLimitPerUser.func | keys: self @ event(:id)
+GET    /api/events/:id/participants | gate: events.read | layers: - | keys: event.participants.list @ platform data(event.personal-data.read)
+POST   /api/events/:id/participants/:userID/approve | gate: events.write | layers: event.requireWritableEvent | keys: event.participants.update @ platform
+POST   /api/events/:id/participants/:userID/reject | gate: events.write | layers: - | keys: event.participants.delete @ platform
+GET    /api/events/:id/preview-picture/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia | keys: - @ public(pages)
+GET    /api/events/:id/results | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
+GET    /api/events/:id/results/changes | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
+GET    /api/events/:id/results/live | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
+GET    /api/events/:id/results/participation | gate: self | layers: eventself.touchPresence | keys: anyOf(event.labs.moderator-team.use,(participant)) @ event(:id)
+GET    /api/events/:id/results/screen | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
+GET    /api/events/:id/results/team | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/run/live | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/solution-attempts | gate: events.solution-attempts.read | layers: - | keys: event.attempts.read @ platform data(event.attempts.answers.read)
+PATCH  /api/events/:id/solution-attempts/:attemptID/decision | gate: events.solution-attempts.write | layers: - | keys: event.attempts.update @ platform
+POST   /api/events/:id/teams | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+DELETE /api/events/:id/teams/:teamID | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+PUT    /api/events/:id/teams/:teamID | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+POST   /api/events/:id/teams/:teamID/captain | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+PUT    /api/events/:id/teams/:teamID/fields | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+POST   /api/events/:id/teams/:teamID/join-code | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+POST   /api/events/:id/teams/:teamID/members/:userID/kick | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+GET    /api/events/:id/teams/challenges/:challengeID/attempts | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/challenges/:challengeID/files/:fileID | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/challenges/:challengeID/lab | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/challenges/:challengeID/lab/link | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/challenges/:challengeID/media/:fileID | gate: self | layers: eventself.touchPresence,middleware.SameSiteResource | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/challenges/:challengeID/open | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/challenges/:challengeID/read | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/challenges/:challengeID/run-checks | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/challenges/:challengeID/solves | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/challenges/:challengeID/submit | gate: self | layers: eventself.touchPresence,middleware.ReceivedAfterBody | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/challenges/mine | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/exercises/:exerciseID/files/:fileID | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/fairplay/reports | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/fairplay/reports | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/join | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/labs/:labID | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/labs/:labID/restart | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+POST   /api/events/:id/teams/labs/:labID/stop | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/labs/stand | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/labs/vpn | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/labs/vpn/status | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/mine | gate: self | layers: eventself.touchPresence | keys: (team-member) @ own-team(:id)
+POST   /api/events/:id/teams/mine/form | gate: self | layers: eventself.touchPresence | keys: (captain) @ own-team(:id)
+POST   /api/events/:id/teams/mine/leave | gate: self | layers: eventself.touchPresence | keys: self @ own-team(:id)
+GET    /api/events/:id/teams/mine/members | gate: self | layers: eventself.touchPresence | keys: (team-member) @ own-team(:id)
+PUT    /api/events/:id/theme | gate: events.write | layers: event.requireWritableEvent | keys: events.settings.update @ event(:id)
+POST   /api/events/:id/unarchive | gate: events.write | layers: - | keys: allOf(events.archived.update,events.archived.read) @ event(:id)
+POST   /api/events/bulk/archive | gate: events.write | layers: - | keys: events.archive @ platform
+GET    /api/events/facets | gate: events.read | layers: - | keys: events.list @ platform
+GET    /api/events/organizers | gate: events.read | layers: - | keys: events.list @ platform
+POST   /api/events/self/answer-files | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence,middleware.RateLimitPerUser.func | keys: (participant) @ tenant
+GET    /api/events/self/answer-files/:fileID | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/events/self/info | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+POST   /api/events/self/invitation/accept | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+POST   /api/events/self/invitation/decline | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+POST   /api/events/self/join | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/events/self/join/info | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+POST   /api/events/self/join/invitation/accept | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/events/self/live-screen | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func | keys: - @ bearer(live-screen)
+GET    /api/events/self/live-screen/results | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func,eventself.liveScreenAccess | keys: - @ bearer(live-screen)
+GET    /api/events/self/live-screen/results/live | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func,eventself.liveScreenAccess | keys: - @ bearer(live-screen)
+GET    /api/events/self/live-screen/version | gate: events.content.read(public) | layers: eventself.liveScreenNoStore,eventself.(*windowLimiter).middleware,eventself.liveScreenGate,middleware.ResolveEventTenant.func | keys: - @ bearer(live-screen)
+GET    /api/events/self/participant-answers | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+PUT    /api/events/self/participant-answers | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/events/self/participant-form | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+POST   /api/events/self/participant-form | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/events/self/participant-info | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: (participant) @ tenant
+GET    /api/events/self/profile-step | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+POST   /api/events/self/profile-step | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+PUT    /api/events/self/pseudonym | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/events/self/public-info | gate: events.content.read(public) | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: - @ public(pages)
+POST   /api/events/self/render-grant | gate: self | layers: eventself.(*EventRenderHandler).noStore,eventself.(*EventRenderHandler).resolveGrantTenant | keys: event.read @ tenant
+GET    /api/events/self/sign-in-code | gate: - | layers: middleware.ResolveEventTenant.func | keys: - @ public
+POST   /api/events/self/sign-in-code | gate: - | layers: middleware.ResolveEventTenant.func | keys: - @ public
+GET    /api/events/self/team-fields | gate: self | layers: middleware.ResolveEventTenant.func,eventself.touchPresence | keys: self @ tenant
+GET    /api/exercises | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
+POST   /api/exercises | gate: self | layers: - | keys: anyOf(exercises.create,event.exercises.create) @ catalog
+DELETE /api/exercises/:id | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.delete,event.exercises.delete,(author)) @ object(exercise)
+GET    /api/exercises/:id | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,event.tasks.read,(author)) @ object(exercise) data(exercises.flags.read,event.flags.read)
+PATCH  /api/exercises/:id | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/archive | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/checkpoints | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+DELETE /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+PUT    /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/draft/document | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+POST   /api/exercises/:id/duplicate | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+GET    /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+POST   /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/files/lookup | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/grants | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
+POST   /api/exercises/:id/grants | gate: self | layers: accessRole.requireManage,middleware.RateLimitPerUser.func | keys: exercises.audiences.update @ object(exercise)
+DELETE /api/exercises/:id/grants/:grantID | gate: self | layers: accessRole.requireManage | keys: exercises.audiences.update @ object(exercise)
+PATCH  /api/exercises/:id/grants/:grantID | gate: self | layers: accessRole.requireManage | keys: exercises.audiences.update @ object(exercise)
+POST   /api/exercises/:id/images | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/images/blobs | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/images/blobs/:digest | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/images/blobs/missing | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/images/check | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/images/service | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+PUT    /api/exercises/:id/owner | gate: self | layers: accessRole.requireManage,middleware.RateLimitPerUser.func | keys: exercises.audiences.update @ object(exercise)
+POST   /api/exercises/:id/proposals | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
+POST   /api/exercises/:id/publish | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
+GET    /api/exercises/:id/roles | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
+POST   /api/exercises/:id/unarchive | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/usage | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+GET    /api/exercises/:id/variant-stats | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,event.tasks.read,(author)) @ object(exercise) data(exercises.flags.read,event.flags.read)
+POST   /api/exercises/:id/versions/:versionID/restore | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/rollback | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/variants/:variantID/deploy | gate: self | layers: - | keys: allOf(exercises.testlab.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID/variants/:variantID/measure | gate: self | layers: - | keys: allOf(cyberbrain.runs.read) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/variants/:variantID/measure | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID | gate: self | layers: - | keys: allOf(cyberbrain.runs.read) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/events | gate: self | layers: - | keys: allOf(cyberbrain.runs.read) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/stop | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | gate: self | layers: - | keys: allOf(cyberbrain.runs.read) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID | gate: self | layers: - | keys: allOf(cyberbrain.runs.read) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/events | gate: self | layers: - | keys: allOf(cyberbrain.runs.read) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/try | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/access | gate: self | layers: - | keys: (owner) @ object(rights)
+POST   /api/exercises/answer-check | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/authors | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
+POST   /api/exercises/bulk/archive | gate: self | layers: - | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+POST   /api/exercises/bulk/unarchive | gate: self | layers: - | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/capabilities | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/deploys | gate: self | layers: - | keys: (owner) @ object(deploy)
+DELETE /api/exercises/deploys/:deployID | gate: self | layers: - | keys: (owner) @ object(deploy)
+GET    /api/exercises/deploys/:deployID | gate: self | layers: - | keys: (owner) @ object(deploy)
+POST   /api/exercises/deploys/:deployID/check | gate: self | layers: - | keys: (owner) @ object(deploy)
+POST   /api/exercises/deploys/:deployID/devices/:device/rescue | gate: self | layers: - | keys: (owner) @ object(deploy)
+POST   /api/exercises/deploys/:deployID/devices/:device/reset | gate: self | layers: - | keys: (owner) @ object(deploy)
+GET    /api/exercises/deploys/:deployID/dossier | gate: self | layers: - | keys: (owner) @ object(deploy) data(exercises.read,event.exercises.read)
+POST   /api/exercises/deploys/:deployID/extend | gate: self | layers: - | keys: (owner) @ object(deploy)
+POST   /api/exercises/deploys/:deployID/link | gate: self | layers: - | keys: (owner) @ object(deploy)
+POST   /api/exercises/deploys/:deployID/tasks/:taskID/run-checks | gate: self | layers: - | keys: (owner) @ object(deploy)
+GET    /api/exercises/elevations | gate: exercises.elevations.read | layers: - | keys: exercises.elevations.read @ platform
+GET    /api/exercises/elevations/:elevationID | gate: exercises.elevations.read | layers: - | keys: exercises.elevations.read @ platform
+POST   /api/exercises/elevations/:elevationID/approve | gate: exercises.elevations.write | layers: - | keys: exercises.elevations.update @ platform
+POST   /api/exercises/elevations/:elevationID/reject | gate: exercises.elevations.write | layers: - | keys: exercises.elevations.update @ platform
+GET    /api/exercises/elevations/pending-count | gate: exercises.elevations.read | layers: - | keys: exercises.elevations.read @ platform
+POST   /api/exercises/export | gate: self | layers: - | keys: anyOf(exercises.export,event.tasks.export) @ object(exercise) data(exercises.secrets.read,exercises.flags.read,event.flags.read)
+GET    /api/exercises/export/jobs/:jobID | gate: self | layers: - | keys: (owner) @ object(job)
+POST   /api/exercises/files | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/files/:fileID | gate: self | layers: - | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file)
+GET    /api/exercises/files/:fileID/chunks/:index | gate: self | layers: - | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file)
+GET    /api/exercises/files/:fileID/inline | gate: self | layers: middleware.SameSiteResource | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file)
+GET    /api/exercises/files/:fileID/meta | gate: self | layers: - | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file)
+GET    /api/exercises/flag-policy | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/format-guide | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
+POST   /api/exercises/import | gate: self | layers: download.LongOperation.func | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog
+GET    /api/exercises/import/example | gate: self | layers: - | keys: anyOf(exercises.create,event.exercises.create) @ catalog
+GET    /api/exercises/import/example/document | gate: self | layers: - | keys: anyOf(exercises.create,event.exercises.create) @ catalog
+GET    /api/exercises/import/jobs | gate: self | layers: - | keys: (owner) @ object(job)
+DELETE /api/exercises/import/jobs/:jobID | gate: self | layers: - | keys: (owner) @ object(job)
+GET    /api/exercises/import/jobs/:jobID | gate: self | layers: - | keys: (owner) @ object(job)
+POST   /api/exercises/import/preview | gate: self | layers: download.LongOperation.func | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog
+GET    /api/exercises/import/targets | gate: self | layers: - | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog
+POST   /api/exercises/import/upload | gate: self | layers: download.LongOperation.func | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog
+POST   /api/exercises/import/uploaded | gate: self | layers: download.LongOperation.func | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog
+GET    /api/exercises/preferences/catalog-columns | gate: self | layers: - | keys: (owner) @ object(preferences)
+PUT    /api/exercises/preferences/catalog-columns | gate: self | layers: - | keys: (owner) @ object(preferences)
+GET    /api/exercises/proposals | gate: exercises.read | layers: - | keys: exercises.publish @ platform
+POST   /api/exercises/proposals/:proposalID/approve | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
+POST   /api/exercises/proposals/:proposalID/reject | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
+GET    /api/exercises/tags | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
+GET    /api/exercises/test-labs/bookings | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+POST   /api/exercises/test-labs/bookings | gate: self | layers: - | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+DELETE /api/exercises/test-labs/bookings/:bookingID | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/test-labs/room | gate: self | layers: - | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/test-runs/lengths | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+POST   /api/exercises/uploads | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+DELETE /api/exercises/uploads/:uploadID | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/uploads/:uploadID | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+PUT    /api/exercises/uploads/:uploadID/chunks/:index | gate: self | layers: middleware.RawBody | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+POST   /api/exercises/uploads/:uploadID/complete | gate: self | layers: download.LongOperation.func | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/infrastructure/agents | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/agents | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+DELETE /api/infrastructure/agents/:agentID | gate: infrastructure.write | layers: - | keys: infrastructure.delete @ platform
+PUT    /api/infrastructure/agents/:agentID | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/agents/:agentID/check | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/agents/:agentID/delete-preview | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/agents/:agentID/reconnect | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/agents/:agentID/renew-certificate | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/agents/:agentID/rotate-access-key | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/calendar/alarms | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/calendar/alarms/:alarmID/acknowledge | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/calendar/capacity | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/calendar/change-requests | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/calendar/change-requests/:requestID/decision | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+DELETE /api/infrastructure/calendar/events/:eventID/reservation | gate: infrastructure.write | layers: - | keys: infrastructure.delete @ platform
+GET    /api/infrastructure/calendar/events/:eventID/reservation | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+PUT    /api/infrastructure/calendar/events/:eventID/reservation | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/calendar/recheck | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/calendar/reservations/:reservationID/replan | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/calendar/settings | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+PUT    /api/infrastructure/calendar/settings | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/calendar/stats | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/calendar/timeline | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/monitoring/capacity/current | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/monitoring/capacity/observations | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/monitoring/current | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/monitoring/observations | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/stands | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/rescue | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/reset | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/stands/:eventID/:teamID/detail | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/stands/:eventID/:teamID/recreate | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/stands/bulk/recreate | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/stands/events | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/stands/facets | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/status | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/summary | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/test-labs | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/infrastructure/test-labs/:labID/detail | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+POST   /api/infrastructure/test-labs/:labID/devices/:device/rescue | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/test-labs/:labID/devices/:device/reset | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/test-labs/:labID/terminate | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+POST   /api/infrastructure/test-labs/bulk/terminate | gate: infrastructure.write | layers: - | keys: infrastructure.update @ platform
+GET    /api/infrastructure/test-labs/facets | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
+GET    /api/mail/settings | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/mail/settings/footer | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/mail/settings/footer/preview | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/mail/settings/identity | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/mail/settings/providers | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+DELETE /api/mail/settings/providers/:providerId | gate: platform.settings.write | layers: - | keys: platform.settings.delete @ platform
+PUT    /api/mail/settings/providers/:providerId | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+PATCH  /api/mail/settings/providers/:providerId/enabled | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/mail/settings/providers/:providerId/test | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+PUT    /api/mail/settings/providers/order | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/mail/settings/providers/test | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/me/draft-key | gate: self | layers: auth.requireEditorOrigin,middleware.RateLimitPerUser.func | keys: self @ self
+GET    /api/notifications/banners | gate: banners.view(public) | layers: middleware.(*SiteResolver).ResolveSite.func | keys: banners.view @ public
+PATCH  /api/notifications/banners/:id/dismiss | gate: notifications.self | layers: - | keys: notifications.self @ self
+GET    /api/notifications/broadcasts | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+POST   /api/notifications/broadcasts | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+GET    /api/notifications/broadcasts/:broadcastID | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+POST   /api/notifications/broadcasts/:broadcastID/cancel | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+GET    /api/notifications/broadcasts/:broadcastID/deliveries | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+GET    /api/notifications/broadcasts/:broadcastID/deliveries/export | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+POST   /api/notifications/broadcasts/audience-count | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+GET    /api/notifications/dispatches | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/notifications/dispatches/:id | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/notifications/dispatches/facets | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+POST   /api/notifications/dispatches/resend | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+GET    /api/notifications/inbox | gate: notifications.self | layers: middleware.(*SiteResolver).ResolveSite.func | keys: notifications.self @ self
+PATCH  /api/notifications/inbox/:id/read | gate: notifications.self | layers: - | keys: notifications.self @ self
+POST   /api/notifications/inbox/:id/resolve | gate: notifications.self | layers: - | keys: notifications.self @ self
+PATCH  /api/notifications/inbox/read-all | gate: notifications.self | layers: middleware.(*SiteResolver).ResolveSite.func | keys: notifications.self @ self
+GET    /api/notifications/pulse | gate: banners.view(public) | layers: middleware.(*SiteResolver).ResolveSite.func | keys: banners.view @ public
+GET    /api/notifications/settings/global | gate: notifications.settings.read | layers: - | keys: notifications.settings.read @ platform
+PUT    /api/notifications/settings/global | gate: notifications.settings.write | layers: - | keys: notifications.settings.update @ platform
+GET    /api/notifications/settings/user | gate: notifications.self | layers: - | keys: notifications.self @ self
+PUT    /api/notifications/settings/user | gate: notifications.self | layers: - | keys: notifications.self @ self
+GET    /api/notifications/signal-defaults | gate: notifications.settings.read | layers: - | keys: notifications.settings.read @ platform
+PUT    /api/notifications/signal-defaults | gate: notifications.settings.write | layers: - | keys: notifications.settings.update @ platform
+GET    /api/notifications/site-banners | gate: notifications.banners.read | layers: - | keys: notifications.banners.read @ platform
+POST   /api/notifications/site-banners | gate: notifications.banners.write | layers: - | keys: notifications.banners.update @ platform
+DELETE /api/notifications/site-banners/:bannerID | gate: notifications.banners.write | layers: - | keys: notifications.banners.delete @ platform
+PUT    /api/notifications/site-banners/:bannerID | gate: notifications.banners.write | layers: - | keys: notifications.banners.update @ platform
+GET    /api/notifications/stats | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/notifications/templates/custom | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+POST   /api/notifications/templates/custom | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+DELETE /api/notifications/templates/custom/:templateID | gate: notifications.broadcast | layers: - | keys: notifications.broadcast.delete @ platform
+GET    /api/notifications/templates/custom/:templateID | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+PUT    /api/notifications/templates/custom/:templateID | gate: notifications.broadcast | layers: - | keys: notifications.broadcast @ platform
+GET    /api/notifications/templates/email | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+POST   /api/notifications/templates/email | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+DELETE /api/notifications/templates/email/:id | gate: notifications.templates.write | layers: - | keys: notifications.templates.delete @ platform
+GET    /api/notifications/templates/email/:id | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+PUT    /api/notifications/templates/email/:id | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+POST   /api/notifications/templates/email/:id/publish | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+POST   /api/notifications/templates/email/:id/rollback | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+GET    /api/notifications/templates/email/block-presets | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+POST   /api/notifications/templates/email/block-presets | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+DELETE /api/notifications/templates/email/block-presets/:id | gate: notifications.templates.write | layers: - | keys: notifications.templates.delete @ platform
+GET    /api/notifications/templates/email/block-presets/:id | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+PUT    /api/notifications/templates/email/block-presets/:id | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+GET    /api/notifications/templates/email/brand/logo | gate: notifications.templates.read | layers: middleware.SameSiteResource | keys: notifications.templates.read @ platform
+POST   /api/notifications/templates/email/images | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+GET    /api/notifications/templates/email/images/:fileID | gate: notifications.templates.read | layers: middleware.SameSiteResource | keys: notifications.templates.read @ platform
+GET    /api/notifications/templates/email/latest | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+POST   /api/notifications/templates/email/preview | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/notifications/templates/inapp | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+POST   /api/notifications/templates/inapp | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+DELETE /api/notifications/templates/inapp/:id | gate: notifications.templates.write | layers: - | keys: notifications.templates.delete @ platform
+GET    /api/notifications/templates/inapp/:id | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+PUT    /api/notifications/templates/inapp/:id | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+POST   /api/notifications/templates/inapp/:id/publish | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+POST   /api/notifications/templates/inapp/:id/rollback | gate: notifications.templates.write | layers: - | keys: notifications.templates.update @ platform
+GET    /api/notifications/templates/inapp/latest | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+POST   /api/notifications/test | gate: notifications.test | layers: - | keys: notifications.test @ platform
+GET    /api/notifications/types | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/notifications/types/:type | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/people/lookup | gate: self | layers: middleware.RateLimitPerUser.func | keys: anyOf(access.grants.create,access.groups.manage,events.staff.update,events.create,exercises.audiences.update) @ catalog
+GET    /api/render/events/:tag/manifest | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
+GET    /api/render/events/:tag/page | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
+GET    /api/render/key | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
+GET    /api/settings | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+GET    /api/settings/:key | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/:key | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/:key/value | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+DELETE /api/settings/archive-limits | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/archive-limits | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/archive-limits | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+DELETE /api/settings/image-registry | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/image-registry | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/image-registry | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/settings/image-registry/check | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/settings/image-registry/repositories | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+DELETE /api/settings/node-profiles | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/node-profiles | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/node-profiles | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/participant-preview | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/participant-preview | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/participant-preview/catalog | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+DELETE /api/settings/retention | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/retention | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/retention | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+DELETE /api/settings/test-runs | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/settings/test-runs | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
+PUT    /api/settings/test-runs | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+GET    /api/users | gate: users.read | layers: - | keys: users.list @ platform
+DELETE /api/users/:userID | gate: users.delete | layers: - | keys: users.delete @ platform
+GET    /api/users/:userID | gate: users.read | layers: - | keys: users.read @ platform
+GET    /api/users/:userID/grants | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
+POST   /api/users/:userID/invitation/resend | gate: users.invite | layers: - | keys: users.invite @ platform
+GET    /api/users/:userID/participations | gate: users.read | layers: - | keys: users.read @ platform
+PATCH  /api/users/:userID/role | gate: users.role.write | layers: - | keys: allOf(access.grants.create,access.grants.delete) @ platform
+POST   /api/users/:userID/sessions/end | gate: users.status.write | layers: - | keys: users.status.update @ platform
+PATCH  /api/users/:userID/status | gate: users.status.write | layers: - | keys: users.status.update @ platform
+POST   /api/users/bulk/block | gate: users.status.write | layers: - | keys: users.status.update @ platform
+POST   /api/users/bulk/end-sessions | gate: users.status.write | layers: - | keys: users.status.update @ platform
+POST   /api/users/bulk/resend-invitation | gate: users.invite | layers: - | keys: users.invite @ platform
+POST   /api/users/bulk/unblock | gate: users.status.write | layers: - | keys: users.status.update @ platform
+GET    /api/users/facets | gate: users.read | layers: - | keys: users.list @ platform
+POST   /api/users/invite | gate: users.invite | layers: - | keys: users.invite @ platform
+GET    /api/users/stats | gate: users.read | layers: - | keys: users.list @ platform

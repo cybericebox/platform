@@ -34,6 +34,7 @@ func newEmailUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *f
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	notifier := &fakeNotifier{}
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
@@ -58,7 +59,7 @@ func accountWithPassword(t *testing.T, uid uuid.UUID) postgres.User {
 func TestRequestEmailChange_Taken(t *testing.T) {
 	uc, repo, _ := newEmailUC(t)
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil).AnyTimes()
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "taken@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7())}, nil)
 	if err := uc.RequestEmailChange(context.Background(), uid, "taken@b.test", "Correct!1"); !errors.Is(err, userModel.ErrUserExists.Err()) {
 		t.Fatalf("want ErrUserExists, got %v", err)
@@ -68,7 +69,7 @@ func TestRequestEmailChange_Taken(t *testing.T) {
 func TestRequestEmailChange_SendsToNewAddress(t *testing.T) {
 	uc, repo, notifier := newEmailUC(t)
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil).AnyTimes()
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "new@b.test").Return(postgres.User{}, pgx.ErrNoRows)
 	repo.EXPECT().CreateTemporalCode(gomock.Any(), gomock.Any()).Return(postgres.TemporalCode{}, nil)
 
@@ -84,7 +85,7 @@ func TestRequestEmailChange_SendsToNewAddress(t *testing.T) {
 func TestRequestEmailChange_WrongPasswordRefused(t *testing.T) {
 	uc, repo, notifier := newEmailUC(t)
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil).AnyTimes()
 	// No availability probe, no code, no mail.
 	if err := uc.RequestEmailChange(context.Background(), uid, "new@b.test", "Wrong!1"); !errors.Is(err, authModel.ErrAuthInvalidOldPassword.Err()) {
 		t.Fatalf("want ErrAuthInvalidOldPassword, got %v", err)
@@ -129,6 +130,7 @@ func TestConfirmEmailChange_Success(t *testing.T) {
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), uid).Return(int64(1), nil)
 	// M1: the recovery address changed — every session ends.
 	repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(1), nil)
+	repo.EXPECT().DeleteAllUserDraftKeys(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 
 	if err := uc.ConfirmEmailChange(context.Background(), bsCode); err != nil {
 		t.Fatalf("confirm: %v", err)
@@ -180,6 +182,7 @@ func TestConfirmEmailChange_NoticeAndSessionRevocationCommitTogether(t *testing.
 			// M1: the recovery address changed — every session ends.
 			rows := revokedRows(1)
 			repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(rows, nil)
+			repo.EXPECT().DeleteAllUserDraftKeys(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 
 			err = uc.ConfirmEmailChange(context.Background(), bsCode)
 			if fail {
@@ -198,7 +201,7 @@ func TestConfirmEmailChange_NoticeAndSessionRevocationCommitTogether(t *testing.
 func TestRequestEmailChange_OwnAddressResendsTheConfirmation(t *testing.T) {
 	uc, repo, notifier := newEmailUC(t)
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil).Times(2)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(accountWithPassword(t, uid), nil).AnyTimes()
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "old@b.test").Return(postgres.User{ID: uid, Email: "old@b.test"}, nil)
 	repo.EXPECT().CreateTemporalCode(gomock.Any(), gomock.Any()).Return(postgres.TemporalCode{}, nil)
 

@@ -22,6 +22,7 @@ func (h *Handler) getTeamFields(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, fields.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(fields))
 }
 
@@ -31,6 +32,7 @@ func (h *Handler) getTeamFields(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body configureParticipantFormRequest true "team fields"
 // @Success 200 {object} response.Response{data=participantFormResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/team-fields [put]
 func (h *Handler) configureTeamFields(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
@@ -47,5 +49,6 @@ func (h *Handler) configureTeamFields(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, fields.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(fields))
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/model/usertext"
@@ -22,8 +23,8 @@ type StandsUseCase interface {
 // initStands registers the Stands routes on the analytics group.
 func (h *Handler) initStands(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
-	analytics.GET("stands", h.requireSections, h.stands)
-	analytics.GET("stands/export.csv", h.requireExport, h.exportStands)
+	analytics.GET("stands", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.stands)
+	analytics.GET("stands/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportStands)
 }
 
 type (
@@ -52,8 +53,9 @@ type (
 		Restarts     int64  `json:"Restarts"`
 		VPNTeams     int64  `json:"VPNTeams"`
 		VPNSessions  int64  `json:"VPNSessions"`
-		VPNRxBytes   int64  `json:"VPNRxBytes"`
-		VPNTxBytes   int64  `json:"VPNTxBytes"`
+		// Absent without Access.Traffic, as a team's VPN bytes below.
+		VPNRxBytes *int64 `json:"VPNRxBytes,omitempty"`
+		VPNTxBytes *int64 `json:"VPNTxBytes,omitempty"`
 	}
 
 	// standTeamResponse: Status is not_deployed, creating, ready, failed or
@@ -101,8 +103,8 @@ type (
 		Users    int64      `json:"Users"`
 		Members  int64      `json:"Members"`
 		Seconds  int64      `json:"Seconds"`
-		RxBytes  int64      `json:"RxBytes"`
-		TxBytes  int64      `json:"TxBytes"`
+		RxBytes  *int64     `json:"RxBytes,omitempty"`
+		TxBytes  *int64     `json:"TxBytes,omitempty"`
 		LastAt   *time.Time `json:"LastAt"`
 	}
 )
@@ -126,13 +128,30 @@ func (h *Handler) stands(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	access, ok := h.viewerAccess(ctx)
+	if !ok {
+		return
+	}
 	v, err := h.useCase.GetEventAnalyticsStands(ctx, eventID, from, to)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toStandsResponse(v))
+	out := toStandsResponse(v)
+	if !access.Traffic {
+		out.withoutTraffic()
+	}
+	response.AbortWithData(ctx, out)
 }
+
+func (r *standsResponse) withoutTraffic() {
+	r.Summary.withoutTraffic()
+	for i := range r.Teams {
+		r.Teams[i].VPN.RxBytes, r.Teams[i].VPN.TxBytes = nil, nil
+	}
+}
+
+func (s *standsSummaryResponse) withoutTraffic() { s.VPNRxBytes, s.VPNTxBytes = nil, nil }
 
 func toStandsResponse(v eventAnalyticsUseCase.StandsView) standsResponse {
 	s := v.Summary
@@ -142,7 +161,7 @@ func toStandsResponse(v eventAnalyticsUseCase.StandsView) standsResponse {
 			Teams: s.Teams, Ready: s.Ready, Creating: s.Creating, Failed: s.Failed, NotDeployed: s.NotDeployed,
 			DeployAvg: s.DeployAvg, DeployMedian: s.DeployMedian, DeployMax: s.DeployMax,
 			Failures: s.Failures, Unresolved: s.Unresolved, RecoveryAvg: s.RecoveryAvg, RecoveryMax: s.RecoveryMax,
-			Restarts: s.Restarts, VPNTeams: s.VPNTeams, VPNSessions: s.VPNSessions, VPNRxBytes: s.VPNRxBytes, VPNTxBytes: s.VPNTxBytes,
+			Restarts: s.Restarts, VPNTeams: s.VPNTeams, VPNSessions: s.VPNSessions, VPNRxBytes: &s.VPNRxBytes, VPNTxBytes: &s.VPNTxBytes,
 		},
 		Teams: make([]standTeamResponse, 0, len(v.Teams)),
 	}
@@ -163,7 +182,7 @@ func toStandsResponse(v eventAnalyticsUseCase.StandsView) standsResponse {
 			},
 			VPN: standVPNResponse{
 				Sessions: t.VPN.Sessions, Users: t.VPN.Users, Members: t.VPN.Members, Seconds: t.VPN.Seconds,
-				RxBytes: t.VPN.RxBytes, TxBytes: t.VPN.TxBytes, LastAt: t.VPN.LastAt,
+				RxBytes: &t.VPN.RxBytes, TxBytes: &t.VPN.TxBytes, LastAt: t.VPN.LastAt,
 			},
 		})
 	}
@@ -188,21 +207,28 @@ func (h *Handler) exportStands(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	access, ok := h.viewerAccess(ctx)
+	if !ok {
+		return
+	}
 	v, err := h.useCase.GetEventAnalyticsStands(ctx, eventID, from, to)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	w := startAnalyticsCSV(ctx, "stands")
-	_ = w.Write(standsCSVHeader)
+	hidden := trafficColumns(access, standsCSVHeader, standsTrafficColumns)
+	_ = w.Write(withoutColumns(standsCSVHeader, hidden))
 	for _, t := range v.Teams {
-		_ = w.Write(standsCSVRow(t))
+		_ = w.Write(withoutColumns(standsCSVRow(t), hidden))
 	}
 	w.Flush()
 }
 
 var standsCSVHeader = []string{usertext.ColTeam, usertext.ColStatus, usertext.ColReason, usertext.ColDeploySeconds, usertext.ColDeploys, usertext.ColFailures, usertext.ColUnresolved, usertext.ColRecoveryAvgSeconds, usertext.ColRecoveryMaxSeconds,
 	usertext.ColDevices, usertext.ColCPUPeakMillicores, usertext.ColMemoryPeakBytes, usertext.ColRestarts, usertext.ColVPNSessions, usertext.ColVPNParticipants, usertext.ColTeamParticipants, usertext.ColVPNSeconds, usertext.ColVPNReceivedBytes, usertext.ColVPNSentBytes, usertext.ColLastVPNActivityUTC}
+
+var standsTrafficColumns = []string{usertext.ColVPNReceivedBytes, usertext.ColVPNSentBytes}
 
 func standsCSVRow(t eventAnalyticsUseCase.StandTeamView) []string {
 	n := func(v int64) string { return strconv.FormatInt(v, 10) }

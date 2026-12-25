@@ -25,6 +25,7 @@ type Queries interface {
 	GetEventParticipant(ctx context.Context, arg postgres.GetEventParticipantParams) (postgres.EventParticipant, error)
 	InviteEventParticipant(ctx context.Context, arg postgres.InviteEventParticipantParams) (postgres.EventParticipant, error)
 	RemoveEventParticipantFromEvent(ctx context.Context, arg postgres.RemoveEventParticipantFromEventParams) (int64, error)
+	ReinstateEventParticipant(ctx context.Context, arg postgres.ReinstateEventParticipantParams) (int64, error)
 	UpdateEventParticipant(ctx context.Context, arg postgres.UpdateEventParticipantParams) (int64, error)
 	AssignEventParticipantTeam(ctx context.Context, arg postgres.AssignEventParticipantTeamParams) (int64, error)
 	ClearEventParticipantTeam(ctx context.Context, arg postgres.ClearEventParticipantTeamParams) (int64, error)
@@ -79,6 +80,9 @@ type Listed struct {
 	InvitedTeamName string
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown
+	// ("" for a row that is not a pending invitation).
+	InvitationMail string
 	// LastSeenAt is the last request on the event (nil: never online);
 	// LastLabAt the last laboratory access over the VPN or the proxy (nil: never).
 	LastSeenAt *time.Time
@@ -87,6 +91,8 @@ type Listed struct {
 
 type KindCounts struct {
 	Participants, Applications, Invitations int64
+	// NotRegistered: pending invitations whose account was never set up; MailFailed: pending invitations whose mail failed.
+	NotRegistered, MailFailed int64
 }
 
 type TeamMember struct {
@@ -234,19 +240,21 @@ func (r *Repository) AssignTeam(ctx context.Context, p participantModel.Particip
 }
 
 // List returns a keyset page ordered by (created_at, user_id) DESC.
-// statusFilter < 0 means "any status"; kind narrows to one moderation tab;
+// empty statusFilters means "any status"; kind narrows to one moderation tab;
 // a non-empty search matches name, email or pseudonym; fieldFilters is a JSON
 // array of registration answer filters.
-func (r *Repository) List(ctx context.Context, eventID uuid.UUID, statusFilter int32, kind Kind, search string, fieldFilters []byte, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]Listed, error) {
+// List is a keyset page of the moderation list; hideEmails keeps the addresses out of the search (an observer).
+func (r *Repository) List(ctx context.Context, eventID uuid.UUID, statusFilters []int32, kind Kind, search string, fieldFilters []byte, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32, hideEmails bool) ([]Listed, error) {
 	rows, err := r.q.ListEventParticipantsDetailed(ctx, postgres.ListEventParticipantsDetailedParams{
 		EventID:         eventID,
-		StatusFilter:    statusFilter,
+		StatusFilters:   statusFilters,
 		Kind:            string(kind),
 		Search:          search,
 		FieldFilters:    jsonArray(fieldFilters),
 		CursorCreatedAt: cursorCreatedAt,
 		CursorID:        cursorID,
 		LimitVal:        limit,
+		HideEmails:      hideEmails,
 	})
 	if err != nil {
 		return nil, err
@@ -280,14 +288,14 @@ func listedFromRow(row postgres.ListEventParticipantsDetailedRow) Listed {
 		}),
 		FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, DisplayName: row.DisplayName,
 		TeamName: row.TeamName, TeamHidden: row.TeamHidden, InvitedTeamName: row.InvitedTeamName,
-		FieldsMissing: row.FieldsMissing,
-		LastSeenAt:    timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
+		FieldsMissing: row.FieldsMissing, InvitationMail: row.InvitationMail,
+		LastSeenAt: timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
 	}
 }
 
-// Count mirrors List's statusFilter and kind semantics.
-func (r *Repository) Count(ctx context.Context, eventID uuid.UUID, statusFilter int32, kind Kind) (int64, error) {
-	return r.CountMatching(ctx, eventID, statusFilter, kind, "", nil)
+// Count mirrors List's statusFilters and kind semantics.
+func (r *Repository) Count(ctx context.Context, eventID uuid.UUID, statusFilters []int32, kind Kind) (int64, error) {
+	return r.CountMatching(ctx, eventID, statusFilters, kind, "", nil, false)
 }
 
 // jsonArray defaults a missing filter list to an empty JSON array.
@@ -298,14 +306,15 @@ func jsonArray(raw []byte) []byte {
 	return raw
 }
 
-// CountMatching mirrors List's statusFilter, kind, search and field filters.
-func (r *Repository) CountMatching(ctx context.Context, eventID uuid.UUID, statusFilter int32, kind Kind, search string, fieldFilters []byte) (int64, error) {
+// CountMatching mirrors List's statusFilters, kind, search and field filters.
+func (r *Repository) CountMatching(ctx context.Context, eventID uuid.UUID, statusFilters []int32, kind Kind, search string, fieldFilters []byte, hideEmails bool) (int64, error) {
 	return r.q.CountEventParticipants(ctx, postgres.CountEventParticipantsParams{
-		EventID:      eventID,
-		StatusFilter: statusFilter,
-		Kind:         string(kind),
-		Search:       search,
-		FieldFilters: jsonArray(fieldFilters),
+		EventID:       eventID,
+		StatusFilters: statusFilters,
+		Kind:          string(kind),
+		Search:        search,
+		FieldFilters:  jsonArray(fieldFilters),
+		HideEmails:    hideEmails,
 	})
 }
 
@@ -314,7 +323,7 @@ func (r *Repository) CountKinds(ctx context.Context, eventID uuid.UUID) (KindCou
 	if err != nil {
 		return KindCounts{}, err
 	}
-	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations}, nil
+	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations, NotRegistered: row.NotRegistered, MailFailed: row.MailFailed}, nil
 }
 
 // SetPseudonym is a narrow column write: the pseudonym is independent of the
@@ -476,16 +485,19 @@ func (r *Repository) SetInvitedTeam(ctx context.Context, eventID, userID, teamID
 // and SortKey one of its keys; WithAnswers loads registration answers into
 // the document (needed only when a filter or the sort uses a form field).
 type TableQuery struct {
-	EventID      uuid.UUID
-	StatusFilter int32
-	Kind         Kind
-	Search       string
-	Filters      []byte
-	WithAnswers  bool
-	SortKey      string
-	SortDesc     bool
-	Limit        int32
-	Offset       int32
+	EventID       uuid.UUID
+	StatusFilters []int32
+	Kind          Kind
+	Search        string
+	Filters       []byte
+	WithAnswers   bool
+	SortKey       string
+	SortDesc      bool
+	Limit         int32
+	Offset        int32
+	// HideEmails: the caller does not see the addresses in full (an observer); the search skips them and the
+	// columns that hold one carry it masked.
+	HideEmails bool
 }
 
 func sortDir(desc bool) string {
@@ -497,9 +509,9 @@ func sortDir(desc bool) string {
 
 func (r *Repository) ListTable(ctx context.Context, q TableQuery) ([]Listed, error) {
 	rows, err := r.q.ListEventParticipantsTable(ctx, postgres.ListEventParticipantsTableParams{
-		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilter: q.StatusFilter, Kind: string(q.Kind),
+		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilters: q.StatusFilters, Kind: string(q.Kind),
 		Search: q.Search, Filters: jsonArray(q.Filters), SortDir: sortDir(q.SortDesc), SortKey: q.SortKey,
-		OffsetVal: q.Offset, LimitVal: q.Limit,
+		OffsetVal: q.Offset, LimitVal: q.Limit, HideEmails: q.HideEmails,
 	})
 	if err != nil {
 		return nil, err
@@ -514,8 +526,8 @@ func (r *Repository) ListTable(ctx context.Context, q TableQuery) ([]Listed, err
 // CountTable mirrors ListTable's filters.
 func (r *Repository) CountTable(ctx context.Context, q TableQuery) (int64, error) {
 	return r.q.CountEventParticipantsTable(ctx, postgres.CountEventParticipantsTableParams{
-		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilter: q.StatusFilter, Kind: string(q.Kind),
-		Search: q.Search, Filters: jsonArray(q.Filters),
+		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilters: q.StatusFilters, Kind: string(q.Kind),
+		Search: q.Search, Filters: jsonArray(q.Filters), HideEmails: q.HideEmails,
 	})
 }
 
@@ -523,6 +535,11 @@ func (r *Repository) CountTable(ctx context.Context, q TableQuery) (int64, error
 // Participant.RemoveFromEvent).
 func (r *Repository) RemoveFromEvent(ctx context.Context, p participantModel.Participant) (int64, error) {
 	return r.q.RemoveEventParticipantFromEvent(ctx, postgres.RemoveEventParticipantFromEventParams{EventID: p.EventID, UserID: p.UserID, DecidedAt: decidedAtToDB(p.DecidedAt)})
+}
+
+// Reinstate stores the return of an excluded participant (see Participant.Reinstate).
+func (r *Repository) Reinstate(ctx context.Context, p participantModel.Participant) (int64, error) {
+	return r.q.ReinstateEventParticipant(ctx, postgres.ReinstateEventParticipantParams{EventID: p.EventID, UserID: p.UserID, DecidedAt: decidedAtToDB(p.DecidedAt), DecidedBy: p.DecidedBy})
 }
 
 // labAtPtr maps the epoch the queries use for "never in a laboratory" to nil.

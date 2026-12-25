@@ -9,6 +9,7 @@ import (
 
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
@@ -23,6 +24,11 @@ type CreateEventInput struct {
 	AvailableFrom time.Time
 	ArchiveAt     time.Time
 	CreatedBy     uuid.UUID
+	// HeadEmail names the one head of the new event: an account, or an invitation when there is none yet. The creator
+	// gets no role unless they name themself. The route requires it or HeadUserID, never both.
+	HeadEmail string
+	// HeadUserID names the head by their account instead.
+	HeadUserID uuid.UUID
 	// InfrastructureAllowed nil defaults to whether Laboratory is available.
 	InfrastructureAllowed *bool
 	// CopyFromEventID, when set, copies the settings, theme, pages, organizers and task sets of that event (never
@@ -45,6 +51,10 @@ type UpdateLifecycleInput struct {
 	StartAt    time.Time
 	FinishAt   *time.Time
 	WithdrawAt *time.Time
+	// StartMode, CountdownSeconds and ReadyBy are the start by the button: left out they keep their value.
+	StartMode        *eventModel.StartMode
+	CountdownSeconds *int
+	ReadyBy          OptionalTime
 }
 
 type ConfigureParticipantFormInput struct {
@@ -76,9 +86,17 @@ type CreateEventFormInput struct {
 }
 
 type CreateEventFormAssignmentInput struct {
-	Rule          eventFormModel.Assignment
+	Rule eventFormModel.Assignment
+	// IncludeFuture: a manual or timed rule also reaches the people who come in after it was made (a rule of a signal trigger
+	// always does: it fires for each person who passes its moment).
 	IncludeFuture bool
 	Enabled       bool
+	// ForExisting: the people who have already passed the moment of a rule of a signal trigger (registered, applied, approved)
+	// get it when it is made. Nil means yes; false is the wish to reach only those who come later.
+	ForExisting *bool
+	// BlocksEnabled: nil means by the state of the event: a requirement made while the event runs does not block until the
+	// organizer switches it on (see SetEventFormAssignmentBlocks); before that it blocks from the start.
+	BlocksEnabled *bool
 }
 
 type SubmitEventFormResponseInput struct {
@@ -89,7 +107,12 @@ type SubmitEventFormResponseInput struct {
 type UpdateEventScoringProfileInput struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
-	StaticPoints      *int32
+	// FirstSolveBonus is nil when the client keeps the saved percents.
+	FirstSolveBonus *[3]int32
+	// PointsByDifficulty is nil when the client keeps the saved table.
+	PointsByDifficulty *eventModel.PointsTable
+	// KeepMinPercent leaves the saved minimum (the client sent none).
+	KeepMinPercent bool
 }
 
 type BulkUpdateChallengeScoringInput struct {
@@ -98,20 +121,23 @@ type BulkUpdateChallengeScoringInput struct {
 }
 
 type ListEventsFilter struct {
-	Search   string
-	Status   string
+	Search string
+	// Statuses, OrganizerIDs: any of them; empty does not filter.
+	Statuses []string
 	Cursor   uuid.UUID
 	Page     int
 	PageSize int
 	SortBy   string
 	SortDir  string
-	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerID keeps the events the user manages;
+	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerIDs keeps the events these users manage;
 	// Infrastructure is "", "true" or "false".
 	StartFrom, StartTo *time.Time
-	OrganizerID        uuid.UUID
+	OrganizerIDs       []uuid.UUID
 	Infrastructure     string
 	// NeedsReservation "true": only the stand events that have not finished and have no reservation.
 	NeedsReservation string
+	// CopySourceFor keeps the events this person may copy.
+	CopySourceFor uuid.UUID
 }
 
 // UpdateConfigInput carries the general config fields plus Participation.
@@ -129,9 +155,12 @@ type UpdateConfigInput struct {
 	MaxTeams               *int32
 	// AllowPseudonyms nil keeps the current value (older clients omit it).
 	AllowPseudonyms *bool
-	// ShowDifficulty / HintsDisabled nil keep the current value.
+	// BoardView nil keeps the current value: how the participant board is drawn (list or tiles).
+	BoardView *eventConfigModel.BoardView
+	// ShowDifficulty nil keeps the current value.
 	ShowDifficulty *bool
-	HintsDisabled  *bool
+	// ShowPartNamesBeforeOpen nil keeps the current value.
+	ShowPartNamesBeforeOpen *bool
 	// HintChargeMode nil keeps the current value.
 	HintChargeMode *eventConfigModel.HintChargeMode
 	// MaxFlagAttempts left unset keeps the current value; set to null clears it (unlimited).
@@ -152,12 +181,9 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 	if in.AllowPseudonyms != nil {
 		allowPseudonyms = *in.AllowPseudonyms
 	}
-	showDifficulty, hintsDisabled := current.ShowDifficulty, current.HintsDisabled
+	showDifficulty := current.ShowDifficulty
 	if in.ShowDifficulty != nil {
 		showDifficulty = *in.ShowDifficulty
-	}
-	if in.HintsDisabled != nil {
-		hintsDisabled = *in.HintsDisabled
 	}
 	hintChargeMode := current.HintChargeMode
 	if in.HintChargeMode != nil {
@@ -188,7 +214,6 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 		MaxTeams:               in.MaxTeams,
 		AllowPseudonyms:        allowPseudonyms,
 		ShowDifficulty:         showDifficulty,
-		HintsDisabled:          hintsDisabled,
 		HintChargeMode:         hintChargeMode,
 		MaxFlagAttempts:        maxFlagAttempts,
 		Countdown:              countdown,
@@ -196,16 +221,19 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 }
 
 // ListParticipantsFilter pages an event's participants, optionally narrowed
-// to one status (nil means any status), a name/email/pseudonym search and
+// to any of the statuses (empty means any status), a name/email/pseudonym search and
 // registration answer filters.
 type ListParticipantsFilter struct {
 	EventID  uuid.UUID
-	Status   *participantModel.Status
+	Statuses []participantModel.Status
 	Kind     participantRepo.Kind
 	Search   string
 	Fields   []AnswerFilter
 	Cursor   uuid.UUID
 	PageSize int
+	// HideEmails: the caller does not see the participants' addresses in full (a read-only moderator), so the
+	// search does not match them and the columns that hold one filter and sort by it masked.
+	HideEmails bool
 }
 
 // ListTeamsFilter pages an event's teams, optionally narrowed by a team name
@@ -243,12 +271,19 @@ type ListSolutionAttemptsFilter struct {
 	FromAt, ToAt  *time.Time
 	Cursor        uuid.UUID
 	PageSize      int
+	// SortBy "" keeps the newest-first list with its id cursor; a column sorts the list and pages it with SortCursor.
+	SortBy     string
+	SortDesc   bool
+	SortCursor string
 }
 
 type DecideSolutionAttemptInput struct {
 	Decision  challengeAttemptModel.Decision
 	Reason    string
 	DecidedBy uuid.UUID
+	// SeenDecisionID is the latest verdict the person saw when he decided (uuid.Nil: he saw none). When another verdict
+	// stands now, the decision is refused with ErrAttemptAlreadyDecided. Left out (nil), nothing is checked.
+	SeenDecisionID *uuid.UUID
 }
 
 type AttachExerciseInput struct {
@@ -264,8 +299,10 @@ type ReplaceEventExerciseInput struct {
 
 // UpdateEventChallengeInput: visibility is per set, not per task.
 type UpdateEventChallengeInput struct {
-	Points       int32
-	HintsEnabled bool
+	Points int32
+	// PointsFromTable gives the task back to the event's points table; Points is then not read.
+	PointsFromTable bool
+	HintsEnabled    bool
 	// MaxFlagAttempts left unset keeps the current override; set to null clears it (the event value applies).
 	MaxFlagAttempts OptionalLimit
 }
@@ -291,35 +328,22 @@ func (o OptionalLimit) Or(fallback *int32) *int32 {
 	return o.Value
 }
 
+// OptionalTime is a nullable time that tells "not sent" from "sent as null".
+type OptionalTime struct {
+	Set   bool
+	Value *time.Time
+}
+
+// UnmarshalJSON marks the value as sent; null leaves Value nil.
+func (o *OptionalTime) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	return json.Unmarshal(data, &o.Value)
+}
+
 // HintCostInput overrides (Cost) or resets (nil) one hint's cost.
 type HintCostInput struct {
 	HintID uuid.UUID
 	Cost   *int32
-}
-
-type ReorderEventChallengesInput struct {
-	ChallengeIDs []uuid.UUID
-}
-
-type ReorderChallengeGroupsInput struct {
-	GroupIDs []uuid.UUID
-}
-
-// ReorderGroupChallengesInput is the complete order of one group's
-// challenges across the event's sets (GroupID nil = no group).
-type ReorderGroupChallengesInput struct {
-	GroupID      *uuid.UUID
-	ChallengeIDs []uuid.UUID
-}
-
-type CreateChallengeGroupInput struct {
-	Name  string
-	Order int32
-}
-
-type UpdateChallengeGroupInput struct {
-	Name  string
-	Order int32
 }
 
 type SetEventManagerInput struct {
@@ -328,16 +352,19 @@ type SetEventManagerInput struct {
 }
 
 type UpdateEventChallengeRelationsInput struct {
-	GroupID         *uuid.UUID
 	PrerequisiteIDs []uuid.UUID
 }
 
 // SubmitChallengeInput keeps the transport-captured arrival timestamp separate
 // from processing time so rank tie-breaks remain reproducible.
 type SubmitChallengeInput struct {
-	Answer         string
+	Answer string
+	// Choice answers a choice or a matching task, instead of Answer.
+	Choice         eventChallengeModel.Choice
 	IdempotencyKey uuid.UUID
 	ReceivedAt     time.Time
+	// ClientIP is the client's public address (clientip.Public) or ""; kept on the attempt, never shown to staff.
+	ClientIP string
 }
 
 // UpdateLabPolicyInput preserves omitted nested settings. Null clears the active limit.

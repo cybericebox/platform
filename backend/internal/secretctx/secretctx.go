@@ -50,6 +50,14 @@ func ExerciseEnv(variantID uuid.UUID, device, name string) []byte {
 	return []byte("exercise-env:" + variantID.String() + ":" + device + ":" + name)
 }
 
+// ExerciseDefenderCredential binds a secret operator credential of a variant's defender block to the variant it is sealed to,
+// the device, the console port and the user (the identity a save keeps a credential by): a value copied to another credential
+// does not open there. A device name may not hold ':', a port name is console<n> or aux<n> and a user follows the account
+// pattern, so the parts cannot run into one another.
+func ExerciseDefenderCredential(variantID uuid.UUID, device, port, user string) []byte {
+	return []byte("exercise-defender:" + variantID.String() + ":" + device + ":" + port + ":" + user)
+}
+
 // FileKey binds the wrapped key of a stored file to its blob (the content hash): a wrapped key copied to another blob
 // does not open there.
 func FileKey(contentHash string) []byte { return []byte("media-file-key:" + contentHash) }
@@ -74,6 +82,16 @@ func ArchiveImportPassword(jobID uuid.UUID) []byte {
 func ArchiveExportPassword(jobID uuid.UUID) []byte {
 	return []byte("exercise-export:password:" + jobID.String())
 }
+
+// DraftKey binds the stored draft key of a browser to its person and its id: a key copied to another person or row does
+// not open there.
+func DraftKey(userID uuid.UUID, keyID string) []byte {
+	return []byte("draft-key:" + userID.String() + ":" + keyID)
+}
+
+// TOTPSecret binds the sealed secret of the authenticator app of a person to that person: a secret copied to another
+// person's row does not open there.
+func TOTPSecret(userID uuid.UUID) []byte { return []byte("user-totp:" + userID.String()) }
 
 // SessionTicket is the context of the session cookie. A cookie is opened before anyone is signed in, so there is no row to
 // bind it to: the context only keeps a ticket from opening as any other value.

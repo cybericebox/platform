@@ -1,9 +1,9 @@
 -- name: CreateEventChallenge :one
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              hints, hint_costs)
+                              hints, hint_costs, task_type)
 VALUES (sqlc.arg(id), sqlc.arg(event_exercise_id), sqlc.arg(task_id), sqlc.arg(order_index), sqlc.arg(points),
         sqlc.arg(hints_enabled), sqlc.arg(published), sqlc.arg(snapshot), sqlc.arg(created_at),
-        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb), COALESCE(sqlc.narg(hint_costs)::jsonb, '{}'::jsonb))
+        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb), COALESCE(sqlc.narg(hint_costs)::jsonb, '{}'::jsonb), sqlc.arg(task_type))
 RETURNING *;
 
 -- name: ListEventChallenges :many
@@ -32,7 +32,7 @@ SELECT published FROM event_challenges WHERE id = sqlc.arg(id);
 -- Publication and the stage phase of the task's set at the given moment (the request time), for the submission gate.
 SELECT ec.published,
        ee.stage_id,
-       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, sqlc.arg(at)::timestamptz) AS phase
+       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS phase
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id
@@ -43,7 +43,8 @@ UPDATE event_challenges
 SET points = sqlc.arg(points),
     hints_enabled = sqlc.arg(hints_enabled),
     published = sqlc.arg(published),
-    max_flag_attempts = sqlc.narg(max_flag_attempts)
+    max_flag_attempts = sqlc.narg(max_flag_attempts),
+    points_manual     = sqlc.arg(points_manual)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id)
 RETURNING *;
@@ -52,55 +53,36 @@ RETURNING *;
 UPDATE event_challenges
 SET scoring_mode = sqlc.narg(scoring_mode),
     dynamic_algorithm = sqlc.narg(dynamic_algorithm),
-    dynamic_min_points = sqlc.narg(dynamic_min_points),
-    dynamic_max_points = sqlc.narg(dynamic_max_points),
+    dynamic_min_percent = sqlc.narg(dynamic_min_percent),
     dynamic_floor_at_percent = sqlc.narg(dynamic_floor_at_percent)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id)
 RETURNING *;
-
--- name: VacateEventChallengeOrders :exec
-UPDATE event_challenges
-SET order_index = -order_index - 1
-WHERE event_exercise_id = sqlc.arg(event_exercise_id);
-
--- name: SetEventChallengeOrder :execrows
-UPDATE event_challenges
-SET order_index = sqlc.arg(order_index)
-WHERE id = sqlc.arg(id)
-  AND event_exercise_id = sqlc.arg(event_exercise_id);
-
--- name: SetEventChallengeGroup :execrows
--- A move to another group places the challenge after that group's ordered
--- challenges (board_order NULL); staying in the group keeps its position.
-UPDATE event_challenges
-SET board_order = CASE WHEN group_id IS NOT DISTINCT FROM sqlc.narg(group_id)::uuid THEN board_order END,
-    group_id    = sqlc.narg(group_id)::uuid
-WHERE id = sqlc.arg(id)
-  AND event_exercise_id = sqlc.arg(event_exercise_id);
 
 -- name: GetEventContentStatistics :one
 -- Content counters intentionally read accepted solve projections, never raw
 -- attempts. A rejected or later-reversed submission therefore cannot inflate
 -- a landing-page statistic. Only published tasks and visible (admitted, not hidden) teams count, and, while the
 -- results are frozen, only solves before the freeze (cutoff); a hidden or unpublished one is no public news.
--- published_max_points sums each published task's top value: its effective static points when it scores
--- statically, else the max points of its resolved dynamic profile (the event's when forced or not
--- overridden), the same precedence as GetTeamChallengeScoringContext and eventModel.ResolveScoringProfile.
+-- published_max_points sums each published task's top value: its own points (the maximum in every scoring mode) and
+-- the bonus of the first place where the task gives one.
 WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
-           count(*) FILTER (WHERE ec.published)::bigint AS published_challenge_count,
+           count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4)::bigint AS published_challenge_count,
+           -- the tasks the results count: the ones answered by a flag
+           count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4 AND ec.task_type = 0)::bigint AS published_flag_count,
            COALESCE(sum(
-               CASE WHEN (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
-                    THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                                    AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-                               THEN e.static_points ELSE ec.points END)
-                    ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_max_points ELSE ec.dynamic_max_points END)
-               END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
+               ec.points
+               -- plus the bonus of the first place, where the task can give it
+               + CASE WHEN e.scoring_mode IN (0, 1) AND ec.task_type = 0
+                           AND (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) IN (0, 1)
+                      THEN round(ec.points * e.first_solve_bonus_1 / 100.0)::integer
+                      ELSE 0 END) FILTER (WHERE ec.published AND ee.open_mode <> 4), 0)::bigint AS published_max_points
     FROM event_challenges ec
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id
     JOIN events e ON e.id = ee.event_id
     WHERE ee.event_id = sqlc.arg(event_id)
+      AND ec.task_type <> 6
 ), solves AS (
     SELECT count(DISTINCT tc.event_challenge_id)::bigint AS solved_challenge_count,
            count(*)::bigint AS solve_count
@@ -114,6 +96,7 @@ WITH challenges AS (
 )
 SELECT challenges.challenge_count,
        challenges.published_challenge_count,
+       challenges.published_flag_count,
        challenges.published_max_points,
        solves.solved_challenge_count,
        solves.solve_count
@@ -125,7 +108,11 @@ CROSS JOIN solves;
 -- event's overrides (points, publish, order, group, scoring, costs) stay.
 UPDATE event_challenges
 SET snapshot = sqlc.arg(snapshot),
-    hints    = sqlc.arg(hints)
+    hints     = sqlc.arg(hints),
+    task_type = sqlc.arg(task_type),
+    points            = sqlc.arg(points),
+    points_manual     = sqlc.arg(points_manual),
+    max_flag_attempts = sqlc.narg(max_flag_attempts)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id);
 
@@ -175,23 +162,6 @@ SELECT COALESCE(max(order_index), -1)::integer
 FROM event_challenges
 WHERE event_exercise_id = sqlc.arg(event_exercise_id);
 
--- name: ListEventGroupChallengeIDs :many
--- Every challenge of the event's active sets in one group (NULL = no group).
-SELECT ec.id
-FROM event_challenges ec
-JOIN event_exercises ee ON ee.id = ec.event_exercise_id
-WHERE ee.event_id = sqlc.arg(event_id)
-  AND ee.status = 0
-  AND ec.group_id IS NOT DISTINCT FROM sqlc.narg(group_id)::uuid;
-
--- name: SetEventChallengeBoardOrder :execrows
-UPDATE event_challenges ec
-SET board_order = sqlc.arg(board_order)
-FROM event_exercises ee
-WHERE ec.id = sqlc.arg(id)
-  AND ee.id = ec.event_exercise_id
-  AND ee.event_id = sqlc.arg(event_id);
-
 -- name: SetEventExerciseChallengesPublished :exec
 -- A set is shown or hidden as a whole: its tasks share one infrastructure.
 UPDATE event_challenges
@@ -223,11 +193,11 @@ ORDER BY ee.created_at, ec.order_index, ec.id;
 -- A board challenge copied into another event's set: same task, order, points, scoring, hints and attempt limit; the
 -- copy is not published and has no team copies, attempts or solves.
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points,
-                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts)
+                              scoring_mode, dynamic_algorithm, dynamic_min_percent,
+                              dynamic_floor_at_percent, hints, hint_costs, max_flag_attempts, task_type, points_manual)
 SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, sqlc.arg(now),
-       sqlc.narg(new_group_id)::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_points, src.dynamic_max_points,
-       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts
+       src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
+       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
 WHERE src.id = sqlc.arg(source_id);
 
@@ -240,12 +210,18 @@ JOIN event_exercises e ON e.id = c.event_exercise_id
 WHERE e.event_id = sqlc.arg(event_id)
   AND e.status = 0;
 
--- name: ListEventChallengeGroupsOf :many
-SELECT g.id, g.name, g.order_index
-FROM event_challenge_groups g
-WHERE g.event_id = sqlc.arg(event_id)
-ORDER BY g.order_index, g.id;
-
--- name: CreateCopiedEventChallengeGroup :exec
-INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(name), sqlc.arg(order_index), sqlc.arg(now));
+-- name: ApplyEventPointsTable :execrows
+-- Every task whose value was not set by hand takes the value its difficulty has in the event's table.
+UPDATE event_challenges ec
+SET points = (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty'))::integer
+FROM event_exercises ee
+         JOIN events e ON e.id = ee.event_id
+WHERE ec.event_exercise_id = ee.id
+  AND ee.event_id = sqlc.arg(event_id)
+  AND ee.status <> 2
+  AND ec.task_type = 0
+  AND NOT ec.points_manual
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR ec.id = ANY (sqlc.narg(ids)::uuid[]))
+  AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL
+  -- only what moves is written, so the count says whether any value changed
+  AND ec.points IS DISTINCT FROM (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty'))::integer;

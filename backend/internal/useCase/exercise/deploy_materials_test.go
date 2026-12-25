@@ -64,6 +64,7 @@ func materialsFixture(t *testing.T, files *memFiles, deployLab string) (*exercis
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, deployID, exerciseID, versionID, variantID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	flagTask, stateTask := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	fileID := uuid.Must(uuid.NewV7())
@@ -108,7 +109,7 @@ func materialsFixture(t *testing.T, files *memFiles, deployLab string) (*exercis
 		Phase: "Ready", Ready: true, Gateways: []exerciseModel.LabDeployedGateway{{Name: "vpn", Kind: "vpn", CIDR: "10.8.3.0/24", Ready: true}},
 		Access: []exerciseModel.LabAccess{{Device: "web", Port: 80, Protocol: "http", URL: "https://lab.example/s/abc"}},
 	}}
-	deps := exercise.Dependencies{Repo: q, Infra: infra}
+	deps := exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra}
 	uc := exercise.NewExerciseUseCase(deps)
 	if files != nil {
 		uc.SetFileReader(files)

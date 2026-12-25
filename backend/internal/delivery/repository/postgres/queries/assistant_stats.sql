@@ -32,13 +32,18 @@ WHERE event_id = sqlc.arg(event_id);
 
 -- name: ListAssistantStatsEnabledEventTasks :many
 -- The tasks (exercise and pinned version) of the events whose collection is on (final or continuous), whether or not
--- they have anything to send yet. exercise_ids empty: all of them.
-SELECT DISTINCT ee.exercise_id, ee.exercise_version_id
+-- they have anything to send yet, and of the kept facts whose collection was on. exercise_ids empty: all of them.
+SELECT ee.exercise_id, ee.exercise_version_id
 FROM events e
          LEFT JOIN event_assistant_stats m ON m.event_id = e.id
          JOIN event_exercises ee ON ee.event_id = e.id AND ee.status <> 2
 WHERE COALESCE(m.mode, sqlc.arg(default_mode)::smallint) >= 2
-  AND (cardinality(sqlc.arg(exercise_ids)::uuid[]) = 0 OR ee.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]));
+  AND (cardinality(sqlc.arg(exercise_ids)::uuid[]) = 0 OR ee.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]))
+UNION
+SELECT f.exercise_id, f.exercise_version_id
+FROM assistant_task_facts f
+WHERE f.collection_on
+  AND (cardinality(sqlc.arg(exercise_ids)::uuid[]) = 0 OR f.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]));
 
 -- name: ListAssistantStatsTeamFacts :many
 -- What each engaged team did with each task of the events whose collection is on and due: continuous while the event has
@@ -51,15 +56,20 @@ WHERE COALESCE(m.mode, sqlc.arg(default_mode)::smallint) >= 2
 -- restarts: the highest recreate generation; broken: a lab of the team failed); has_lab is false for a task without a lab.
 -- state_checks lists the state-checked subtasks (a state subtask has no flag): their ref and the seconds from the lab being
 -- ready to the pass (NULL when it did not pass).
+-- An event whose facts are kept is left out. keep_event set: that event alone, whatever its mode and whether or not it is
+-- kept (the caller is keeping its facts).
 WITH eligible AS (
     SELECT e.id
     FROM events e
              LEFT JOIN event_assistant_stats m ON m.event_id = e.id
-    WHERE e.start_at <= sqlc.arg(as_of)::timestamptz
-      AND (COALESCE(m.mode, sqlc.arg(default_mode)::smallint) = 3
-        OR (COALESCE(m.mode, sqlc.arg(default_mode)::smallint) = 2
-            AND ((e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
-                OR (e.finish_at IS NOT NULL AND e.finish_at <= sqlc.arg(as_of)::timestamptz))))
+    WHERE event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(as_of)::timestamptz)
+      AND (e.id = sqlc.narg(keep_event)::uuid
+        OR (sqlc.narg(keep_event)::uuid IS NULL
+            AND NOT EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
+            AND (COALESCE(m.mode, sqlc.arg(default_mode)::smallint) = 3
+                OR (COALESCE(m.mode, sqlc.arg(default_mode)::smallint) = 2
+                    AND ((e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
+                        OR (e.finish_at IS NOT NULL AND e.finish_at <= sqlc.arg(as_of)::timestamptz))))))
 ), teams AS (
     SELECT t.id, t.event_id
     FROM event_teams t
@@ -75,7 +85,7 @@ WITH eligible AS (
            count(ec.id) AS subtasks
     FROM event_exercises ee
              JOIN eligible el ON el.id = ee.event_id
-             JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published
+             JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.status <> 2
       AND (cardinality(sqlc.arg(exercise_ids)::uuid[]) = 0 OR ee.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]))
     GROUP BY ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id
@@ -115,7 +125,7 @@ WITH eligible AS (
              JOIN tasks ON tasks.event_exercise_id = ec.event_exercise_id
              JOIN teams ON teams.id = a.event_team_id
              LEFT JOIN solves so ON so.event_exercise_id = ec.event_exercise_id AND so.team_id = a.event_team_id
-    WHERE NOT a.effective_correct
+    WHERE a.judged_wrong
       AND a.received_at < sqlc.arg(as_of)::timestamptz
       AND (so.solved IS NULL OR so.solved < tasks.subtasks OR a.received_at <= so.done_at)
     GROUP BY ec.event_exercise_id, a.event_team_id
@@ -184,6 +194,51 @@ FROM tasks
 WHERE at.attempts IS NOT NULL
    OR so.solved IS NOT NULL
    OR op.opened_at IS NOT NULL;
+
+-- name: ClaimAssistantStatsKeptEvent :execrows
+-- Marks an event's facts as kept; 0 rows: kept already, or no such event. The caller inserts the facts in the same
+-- transaction, so an event is kept exactly once or not at all.
+INSERT INTO assistant_stats_kept_events (event_id)
+SELECT e.id
+FROM events e
+WHERE e.id = sqlc.arg(event_id)
+ON CONFLICT (event_id) DO NOTHING;
+
+-- name: ListAssistantStatsEventsToKeep :many
+-- The events that finished before the cutoff (the same effective finish as the retention purges) and are not kept yet, in
+-- id order after after_id.
+SELECT e.id
+FROM events e
+WHERE e.lifecycle_configured
+  AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
+  AND e.id > sqlc.arg(after_id)::uuid
+  AND NOT EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
+ORDER BY e.id
+LIMIT sqlc.arg(batch_size);
+
+-- name: InsertAssistantTaskFacts :exec
+-- Keeps the per-team facts of tasks. The rows name no event, team or person; their ids are random.
+INSERT INTO assistant_task_facts (exercise_id, exercise_version_id, image, collection_on, subtasks, attempts,
+                                  solved_subtasks, solve_seconds, hints, wrong_submissions, has_lab, lab_ready_seconds,
+                                  lab_restarts, lab_broken, state_checks, egress_used, vpn_bytes, devices_touched,
+                                  console_minutes)
+SELECT x.exercise_id, x.exercise_version_id, x.image, x.collection_on, x.subtasks, x.attempts,
+       x.solved_subtasks, x.solve_seconds, x.hints, x.wrong_submissions, x.has_lab, x.lab_ready_seconds,
+       x.lab_restarts, x.lab_broken, x.state_checks, x.egress_used, x.vpn_bytes, x.devices_touched,
+       x.console_minutes
+FROM jsonb_to_recordset(sqlc.arg(facts)::jsonb) AS x(
+    exercise_id uuid, exercise_version_id uuid, image text, collection_on boolean, subtasks bigint, attempts bigint,
+    solved_subtasks bigint, solve_seconds double precision, hints bigint, wrong_submissions bigint, has_lab boolean,
+    lab_ready_seconds double precision, lab_restarts bigint, lab_broken boolean, state_checks jsonb,
+    egress_used boolean, vpn_bytes double precision, devices_touched double precision,
+    console_minutes double precision);
+
+-- name: ListAssistantTaskFacts :many
+-- The kept facts that may be sent (their collection was on). exercise_ids empty: all of them.
+SELECT *
+FROM assistant_task_facts
+WHERE collection_on
+  AND (cardinality(sqlc.arg(exercise_ids)::uuid[]) = 0 OR exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]));
 
 -- name: ListAssistantStatsTaskVersions :many
 -- The variants (their topologies name the images) of the versions that are about to be reported.

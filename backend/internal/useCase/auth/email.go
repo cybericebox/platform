@@ -10,6 +10,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/draftKeyRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -25,8 +27,8 @@ import (
 // RequestEmailChange issues a one-time code bound to the user + new address and
 // emails a confirmation link to the NEW address (via the notifier override).
 //
-// The account password is required: an email change is the step before a
-// password reset, so a stolen session alone must not be able to take it.
+// An email change is the step before a password reset, so a stolen session alone
+// must not be able to take it: confirmIdentity, and an account that has a password.
 func (u *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID, rawEmail, currentPassword string) error {
 	newEmail, err := parseEmail(rawEmail)
 	if err != nil {
@@ -39,7 +41,7 @@ func (u *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID, 
 	if !current.HasPassword() {
 		return authModel.ErrAuthPasswordRequired.Err()
 	}
-	if err = u.checkCurrentPassword(userID, currentPassword, current.HashedPassword); err != nil {
+	if err = u.confirmIdentity(ctx, userID, currentPassword, confirmAccount); err != nil {
 		return err
 	}
 	// Mail-bombing guard: one account can only trigger so many confirmation
@@ -91,7 +93,7 @@ func (u *AuthUseCase) ConfirmEmailChange(ctx context.Context, bsCode string) err
 	}
 	defer unit.Restore()
 	var revocations []sessionRepo.Revoked
-	bound := &AuthUseCase{users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), sessions: sessionRepo.New(repo), notifier: u.notifier, cfg: u.cfg, pendingRevocations: &revocations}
+	bound := &AuthUseCase{accounts: u.accounts, users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), sessions: sessionRepo.New(repo), draftKeys: draftKeyRepo.New(repo), factors: secondFactorRepo.New(repo), notifier: u.notifier, cfg: u.cfg, pendingRevocations: &revocations}
 	if err = bound.confirmEmailChange(txCtx, bsCode); err != nil {
 		return err
 	}

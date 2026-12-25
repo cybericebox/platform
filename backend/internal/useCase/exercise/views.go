@@ -5,10 +5,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
 
 type ExerciseView struct {
+	// Cover is the generated cover of the module (nil: none).
+	Cover       *coverModel.Cover
 	ID          uuid.UUID
 	Name        string
 	Description string
@@ -41,6 +44,8 @@ type ExerciseView struct {
 }
 
 type ExerciseListItem struct {
+	// Cover is the generated cover of the module (nil: none).
+	Cover        *coverModel.Cover
 	ID           uuid.UUID
 	Name         string
 	Description  string
@@ -53,10 +58,11 @@ type ExerciseListItem struct {
 	ArchivedAt *time.Time
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
-	// AuthorID created the task; AuthorName is their first and last name (page lists only; "" when unknown).
+	// AuthorID is the author of the module: who owns a catalog one now, who created one of an event (nil: none).
+	// AuthorName is their first and last name (page lists only; "" when unknown).
 	AuthorID   *uuid.UUID
 	AuthorName string
-	// AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
+	// AvgDifficulty is the mean level (1 elementary … 5 expert) of the subtasks of the first variant of the
 	// published version, else the working copy; nil without one (page lists only).
 	AvgDifficulty *float64
 	// TaskCount is the number of subtasks of that same first variant; nil without a variant (page lists only).
@@ -79,7 +85,7 @@ type ExerciseScopeView struct {
 	// OwnerEvent is OwnerEventID/OwnerEventName as one reference (nil for
 	// catalog exercises and orphans of a deleted event).
 	OwnerEvent  *EventRef
-	AccessLevel string // all | selected | own | none
+	AccessLevel string // selected | own | none
 	// AccessEventIDs/AccessEvents: the "selected events" of a catalog
 	// exercise, for platform readers only (empty otherwise).
 	AccessEventIDs []uuid.UUID
@@ -92,12 +98,24 @@ type ExerciseScopeView struct {
 	// HasMissingSecrets: the visible version has secret variables with no value yet ("created automatically, these values are
 	// still needed"); the version page lists them.
 	HasMissingSecrets bool
+	// Sources says what sources the working copy keeps; nil without them and for whoever may not edit the module.
+	Sources *SourcesView
 	// Resources is the total of the published version (min and max over its variants); zero without one.
 	// ResourceHeavy: an approved elevation holds a device of the published version above the platform frame.
-	Resources         ResourceRange
-	ResourceHeavy     bool
+	Resources     ResourceRange
+	ResourceHeavy bool
+	// Fit is what the published version fits (competition | mixed | not_for_events, "" without one); WithoutFlag: the
+	// tasks of a mixed one that are not answered by a flag.
+	Fit               string
+	WithoutFlag       int
 	PendingProposalID *uuid.UUID
 	Permissions       ExercisePermissions
+}
+
+// SourcesView is what is shown of the sources: never their names or content.
+type SourcesView struct {
+	Files int
+	Size  int64
 }
 
 type EventRef struct {
@@ -112,13 +130,27 @@ type ExerciseForkSource struct {
 }
 
 type ExercisePermissions struct {
-	CanRead         bool
+	CanRead bool
+	// CanViewDraft: the working copy of the module and its real status are shown (module.open.full).
+	CanViewDraft    bool
 	CanEdit         bool
 	CanPublish      bool
 	CanDelete       bool
 	CanManageAccess bool
 	CanPropose      bool
 	CanExport       bool
+	CanViewFlags    bool
+	// CanCopy: a copy of the module can be made (the right on it, and the right to create where it lives).
+	CanCopy    bool
+	CanArchive bool
+	// CanTest: test labs and checks.
+	CanTest             bool
+	CanViewUsage        bool
+	CanUse              bool
+	CanRequestResources bool
+	CanDownloadFiles    bool
+	// Inactive names the permissions above that are held and wait for a second factor.
+	Inactive []string
 }
 
 // ProposalView is one proposal of an event exercise to the catalog.
@@ -151,18 +183,14 @@ func accessLevelName(l exerciseModel.AccessLevel) string {
 		return "selected"
 	case exerciseModel.AccessOriginEvent:
 		return "own"
-	case exerciseModel.AccessNone:
-		return "none"
 	default:
-		return "all"
+		return "none"
 	}
 }
 
 // ParseAccessLevel maps the API names back; ok is false for unknown ones.
 func ParseAccessLevel(name string) (exerciseModel.AccessLevel, bool) {
 	switch name {
-	case "all":
-		return exerciseModel.AccessAllEvents, true
 	case "selected":
 		return exerciseModel.AccessSelectedEvents, true
 	case "own":
@@ -262,7 +290,7 @@ func toExerciseListItem(e exerciseModel.Exercise, status exerciseModel.CatalogSt
 	return ExerciseListItem{
 		ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
 		HasDraft: e.DraftVersionID.Valid, HasPublished: e.PublishedVersionID.Valid, Status: string(status),
-		ArchivedAt: e.ArchivedAt, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, AuthorID: uuidPtr(e.CreatedBy),
+		ArchivedAt: e.ArchivedAt, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 		ExerciseScopeView: toScopeView(e),
 	}
 }
@@ -278,6 +306,8 @@ func uuidPtr(n uuid.NullUUID) *uuid.UUID {
 // VersionView is one exercise version's content, secrets masked. Consumed by
 // the SaveDraft/PublishDraft/RollbackToVersion/GetVersion handlers (Task 11).
 type VersionView struct {
+	// Cover is the generated cover of the module (nil: none).
+	Cover       *coverModel.Cover
 	ID          uuid.UUID
 	ExerciseID  uuid.UUID
 	Status      string
@@ -286,6 +316,8 @@ type VersionView struct {
 	Tags        []string
 	AdminNote   string
 	Label       string
+	// Narrative is the cover and the story of the version.
+	Narrative exerciseModel.Narrative
 
 	Variants []exerciseModel.Variant // secrets masked
 	// SecretGroups[variant][device][env] groups the stored secrets that hold the same value (1, 2, …; 0 for a plain
@@ -293,10 +325,14 @@ type VersionView struct {
 	// FileHashes is the sha256 hex of each attached file's bytes by file id.
 	SecretGroups [][][]int
 	FileHashes   map[uuid.UUID]string
+	// FileSizes is the size of each file a theory task offers to download.
+	FileSizes map[uuid.UUID]int64
 	// MissingSecrets lists the secret variables that have no value yet (a task made automatically declares them empty);
 	// HasMissingSecrets is whether there are any. Publishing is refused while there are.
 	MissingSecrets    []exerciseModel.MissingSecret
 	HasMissingSecrets bool
+	// Warnings are the content warnings of the version (exerciseModel.ContentWarnings); they never stop a publish.
+	Warnings []exerciseModel.ContentWarning
 
 	VariantCount int
 	CreatedAt    time.Time
@@ -342,6 +378,7 @@ func toVersionView(v exerciseModel.ExerciseVersion) VersionView {
 		Tags:         v.Tags,
 		AdminNote:    v.AdminNote,
 		Label:        v.Label,
+		Narrative:    v.Narrative,
 		Variants:     maskSecrets(v.Variants),
 		VariantCount: len(v.Variants),
 		CreatedAt:    v.CreatedAt,
@@ -353,5 +390,6 @@ func toVersionView(v exerciseModel.ExerciseVersion) VersionView {
 		// Computed from the stored content before it is masked.
 		MissingSecrets:    exerciseModel.MissingSecrets(v.Variants),
 		HasMissingSecrets: len(exerciseModel.MissingSecrets(v.Variants)) > 0,
+		Warnings:          exerciseModel.ContentWarnings(v.Variants),
 	}
 }

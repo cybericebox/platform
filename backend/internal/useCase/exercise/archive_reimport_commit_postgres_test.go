@@ -9,15 +9,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -68,9 +69,9 @@ func TestSourceReimportAtomicallyUpdatesDraftAndCreatesNewFamily(t *testing.T) {
 			db := testhelpers.SetupTestDB(t)
 			ctx := context.Background()
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "atomic-import@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			repo := exerciseRepo.New(db.Queries)
 			entity, err := exerciseModel.NewExercise("Existing public task", "public description", []string{"web"}, user.ID, importJobT0)
 			require.NoError(t, err)
@@ -106,9 +107,9 @@ func TestSourceReimportAtomicallyUpdatesDraftAndCreatesNewFamily(t *testing.T) {
 			if failLast {
 				worker = commitFailureWorker{worker}
 			}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries}, CatalogUoW: worker})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries}, CatalogUoW: worker})
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-			actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+			actor := exercise.Actor{UserID: user.ID}
 			in := exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: "a", Mode: "update", ExerciseID: entity.ID}, {ItemKey: "b", Mode: "new"}}}
 			preview, err := uc.PreviewArchiveImport(ctx, actor, in)
 			require.NoError(t, err)
@@ -120,6 +121,10 @@ func TestSourceReimportAtomicallyUpdatesDraftAndCreatesNewFamily(t *testing.T) {
 				require.Equal(t, 1, result.Created)
 				require.Equal(t, 1, result.Updated)
 				require.Len(t, result.Results, 2)
+				var imported uuid.UUID
+				require.NoError(t, db.Pool.QueryRow(ctx, `SELECT id FROM exercises WHERE id <> $1`, entity.ID).Scan(&imported))
+				requireOneOwner(t, db, imported, user.ID)
+				requireOneOwner(t, db, entity.ID, user.ID)
 			}
 			identity, loadErr := repo.GetByID(ctx, entity.ID)
 			require.NoError(t, loadErr)
@@ -210,13 +215,13 @@ func testAtomicImportOutcome(t *testing.T) {
 			db := testhelpers.SetupTestDB(t)
 			ctx := context.Background()
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "import-outcome@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			sources := newPostgresSources(t, db)
 			sources.stage(archiveUpID, user.ID, mustExerciseArchive(t, `{"name":"Atomic durable import"}`, `[{"status":"draft","variants":[]}]`), mediaModel.UploadPurposeExerciseArchive)
 			worker := outcomeWorker{IUnitOfWorker: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)), failDone: mode == "outcome-write-rolls-back", lostAck: mode == "lost-commit-ack"}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
 			var args jobsModel.ExerciseImportArgs
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources, Images: &fakeImages{}, Queue: func(_ context.Context, in jobsModel.ExerciseImportArgs) error { args = in; return nil }})
 			id, err := uc.QueueArchiveImport(ctx, exercise.QueueImportInput{Source: exerciseModel.ImportSourceUpload, SourceID: archiveUpID, CreatedBy: user.ID})
@@ -264,9 +269,10 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 			ctx := context.Background()
 			repo := exerciseRepo.New(db.Queries)
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "recheck@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
+			user.Status = userModel.UserStatusActive
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			e, err := exerciseModel.NewExercise("Concurrent target", "", nil, user.ID, importJobT0)
 			require.NoError(t, err)
 			e, err = repo.Create(ctx, e)
@@ -302,14 +308,17 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 				case "delete":
 					_, err = repo.Delete(ctx, e.ID)
 				case "role-revoked":
-					_, err = db.Pool.Exec(ctx, `UPDATE users SET role='user' WHERE id=$1`, user.ID)
+					_, err = db.Pool.Exec(ctx, `DELETE FROM access_grants WHERE subject_id=$1`, user.ID)
+					require.NoError(t, err)
+					// The author keeps the module they made; that goes too.
+					_, err = db.Pool.Exec(ctx, `DELETE FROM module_access_grants WHERE subject_id=$1`, user.ID)
 				}
 				require.NoError(t, err)
 				before = state()
 			}}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-			actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+			actor := exercise.Actor{UserID: user.ID}
 			in := exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: e.ID}}}
 			preview, err := uc.PreviewArchiveImport(ctx, actor, in)
 			require.NoError(t, err)
@@ -336,9 +345,9 @@ func TestQueuedReimportRestoresPlanAndRechecksRightsBeforeMutation(t *testing.T)
 			ctx := context.Background()
 			repo := exerciseRepo.New(db.Queries)
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "queued-plan@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			e, err := exerciseModel.NewExercise("Queued target", "", nil, user.ID, importJobT0)
 			require.NoError(t, err)
 			e, err = repo.Create(ctx, e)
@@ -347,11 +356,11 @@ func TestQueuedReimportRestoresPlanAndRechecksRightsBeforeMutation(t *testing.T)
 			require.NoError(t, err)
 			sources := newPostgresSources(t, db)
 			sources.stage(archiveUpID, user.ID, mustExerciseArchive(t, `{"name":"Queued updated name"}`, `[{"status":"draft","admin_note":"queued import content","variants":[]}]`), mediaModel.UploadPurposeExerciseArchive)
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 			var args jobsModel.ExerciseImportArgs
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources, Images: &fakeImages{}, Queue: func(_ context.Context, in jobsModel.ExerciseImportArgs) error { args = in; return nil }})
 			in := exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: e.ID}}}
-			preview, err := uc.PreviewArchiveImport(ctx, exercise.Actor{UserID: user.ID, Role: user.Role}, in)
+			preview, err := uc.PreviewArchiveImport(ctx, exercise.Actor{UserID: user.ID}, in)
 			require.NoError(t, err)
 			id, err := uc.QueueArchiveImport(ctx, exercise.QueueImportInput{Source: exerciseModel.ImportSourceUpload, SourceID: archiveUpID, CreatedBy: user.ID, Options: exercise.ImportOptions{Targets: in.Targets, ConfirmedUpdates: []exercise.ConfirmedImportUpdate{{ItemKey: ".", Revision: preview.Items[0].ConfirmationRevision, ReplaceDraft: true}}}})
 			require.NoError(t, err)
@@ -400,9 +409,9 @@ func TestConcurrentReimportsWithReversedChoicesSerializeWithoutDeadlock(t *testi
 	defer cancel()
 	repo := exerciseRepo.New(db.Queries)
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "lock-order@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	ids := make([]uuid.UUID, 2)
 	for i, name := range []string{"Lock order first", "Lock order second"} {
 		e, err := exerciseModel.NewExercise(name, "", nil, user.ID, importJobT0)
@@ -419,9 +428,9 @@ func TestConcurrentReimportsWithReversedChoicesSerializeWithoutDeadlock(t *testi
 	firstSource, secondSource := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	sources.stage(firstSource, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
 	sources.stage(secondSource, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: user.Role}
+	actor := exercise.Actor{UserID: user.ID}
 	requests := make([]exercise.CommitArchiveInput, 2)
 	for i, id := range []uuid.UUID{firstSource, secondSource} {
 		in := exercise.PreviewArchiveInput{UploadID: id, Targets: []exercise.ImportTarget{{ItemKey: "a", Mode: "update", ExerciseID: ids[0]}, {ItemKey: "b", Mode: "update", ExerciseID: ids[1]}}}

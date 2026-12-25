@@ -3,12 +3,14 @@
 -- subject was decided at or after raised_at (the decision beat the
 -- asynchronous delivery) is created already resolved and read.
 INSERT INTO in_app_notifications
-    (id, user_id, title, body, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions, dismissible, scope_event_id,
+    (id, user_id, title, body, title_en, body_en, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions, dismissible, scope_event_id,
      notification_type, category, action_required, subject_ref, resolved_at, resolution, resolved_by, read_at)
 SELECT sqlc.arg(id),
        sqlc.arg(user_id),
        sqlc.arg(title),
        sqlc.arg(body),
+       sqlc.arg(title_en),
+       sqlc.arg(body_en),
        sqlc.arg(link),
        sqlc.arg(icon),
        sqlc.arg(tone),

@@ -122,24 +122,165 @@ func (f *Fleet) RunnableNodeProfiles(context.Context) map[exerciseModel.NodeProf
 	return out
 }
 
-// requireProfiles refuses a topology that asks for a node profile the lab cannot get: the VM profile is not run yet,
-// and another one needs an agent that reports it runnable. An agent that has not reported yet is not refused here:
-// it answers for itself when the lab is created.
+// servesConsoleLines reports whether the member's last report says it serves console lines. An agent that has not reported
+// does not: a console port or cable sent to an agent older than contract 3.1 would be dropped from the lab, never refused.
+func servesConsoleLines(m *Member) bool {
+	feat := m.Features.Get()
+	return feat != nil && consoleRefusal(*feat, exerciseModel.LabNeeds{ConsoleLines: true}) == nil
+}
+
+// consoleRefusal is the refusal of a lab's console lines by an agent's report: the agent must speak contract 3.1 (the console
+// feature) and report the feature on, and take the lab's cables; for the kernel log on a console port it must speak contract 3.2
+// and report console_cables.kernel_log.
+func consoleRefusal(feat infraModel.AgentFeatures, needs exerciseModel.LabNeeds) error {
+	if needs.ConsoleLines && !contractAtLeast(consoleLinesContract, feat.ContractVersion) {
+		return exerciseModel.ErrConsoleUnavailable.Err()
+	}
+	if err := feat.RequireConsoleLines(needs); err != nil {
+		return err
+	}
+	if needs.KernelLog && !contractAtLeast(kernelLogContract, feat.ContractVersion) {
+		return exerciseModel.ErrKernelLogUnavailable.Err()
+	}
+	return nil
+}
+
+// servesKernelLog reports whether the member's last report says it puts the kernel log on a console port (contract 3.2).
+func servesKernelLog(m *Member) bool {
+	feat := m.Features.Get()
+	return feat != nil && consoleRefusal(*feat, exerciseModel.LabNeeds{ConsoleLines: true, KernelLog: true}) == nil
+}
+
+// KernelLogAvailable reports whether an agent that is used offers the kernel log on a console port (the editor's capability).
+// It reads the cached reports only.
+func (f *Fleet) KernelLogAvailable() bool {
+	return slices.ContainsFunc(f.eligible(), servesKernelLog)
+}
+
+// ConsoleCablesAvailable reports whether an agent that is used offers console ports and console cables (the editor's
+// capability). It reads the cached reports only.
+func (f *Fleet) ConsoleCablesAvailable() bool {
+	return slices.ContainsFunc(f.eligible(), servesConsoleLines)
+}
+
+// RequireConsoleLines refuses a topology with console lines that no agent that is used can run: none reports the feature
+// (ErrConsoleUnavailable), or each that does takes fewer cables (ErrConsoleCableLimit). The event pre-flight asks it for every
+// task, so an event fails when it is prepared, not at each stand; a deploy asks it again of the agent the lab goes to.
+func (f *Fleet) RequireConsoleLines(topo exerciseModel.Topology) error {
+	if !topo.UsesConsoleLines() {
+		return nil
+	}
+	needs := exerciseModel.NeedsOf(topo, nil)
+	var refusal error = exerciseModel.ErrConsoleUnavailable.Err()
+	for _, m := range f.eligible() {
+		feat := m.Features.Get()
+		if feat == nil {
+			continue
+		}
+		err := consoleRefusal(*feat, needs)
+		if err == nil {
+			return nil
+		}
+		if contractAtLeast(consoleLinesContract, feat.ContractVersion) && feat.ServesConsoleCables() {
+			refusal = err // a limit is more telling than the absence
+		}
+	}
+	return refusal
+}
+
+// requireConsoleLines refuses a lab with console lines the member does not serve. Unlike the other options, an agent that has
+// not reported is refused too (see servesConsoleLines); the cached report may be old (the feature can be switched on after the
+// agent started), so it is read again, once per window, before a refusal stands.
+func (f *Fleet) requireConsoleLines(ctx context.Context, m *Member, needs exerciseModel.LabNeeds) error {
+	if !needs.ConsoleLines {
+		return nil
+	}
+	refuse := func(feat *infraModel.AgentFeatures) error {
+		if feat == nil {
+			return exerciseModel.ErrConsoleUnavailable.Err()
+		}
+		return consoleRefusal(*feat, needs)
+	}
+	err := refuse(m.Features.Get())
+	if err == nil {
+		return nil
+	}
+	if fresh := refreshOnRefusal(ctx, m.Features, time.Now(), featuresReader(m)); fresh != nil {
+		return refuse(fresh)
+	}
+	return err
+}
+
+// servesNeeds reports whether the member's last report takes the console lines (and the kernel log) the needs ask for.
+func servesNeeds(m *Member, needs exerciseModel.LabNeeds) bool {
+	feat := m.Features.Get()
+	return feat != nil && consoleRefusal(*feat, needs) == nil
+}
+
+// refreshConsoleReports reads again (once per window each) the report of every member whose cached one refuses the needs (the
+// console lines, their cables, the kernel log): a feature can be switched on after the agent started, so a refusal never stands
+// on a stale report alone.
+func refreshConsoleReports(ctx context.Context, members []*Member, needs exerciseModel.LabNeeds) {
+	for _, m := range members {
+		if !servesNeeds(m, needs) {
+			refreshOnRefusal(ctx, m.Features, time.Now(), featuresReader(m))
+		}
+	}
+}
+
+// requireConsoleLinesFresh is RequireConsoleLines that reads the reports again once before a refusal stands.
+func (f *Fleet) requireConsoleLinesFresh(ctx context.Context, topo exerciseModel.Topology) error {
+	if err := f.RequireConsoleLines(topo); err == nil {
+		return nil
+	}
+	refreshConsoleReports(ctx, f.eligible(), exerciseModel.NeedsOf(topo, nil))
+	return f.RequireConsoleLines(topo)
+}
+
+// consoleRunners keeps the members that take the needs (console lines, and the kernel log when asked), for a new group whose labs
+// have them (the reports are read again once before none is left). None is ErrKernelLogUnavailable when some serve console lines
+// but not the kernel log, else ErrConsoleUnavailable.
+func consoleRunners(ctx context.Context, members []*Member, needs exerciseModel.LabNeeds) ([]*Member, error) {
+	serves := func(m *Member) bool { return servesNeeds(m, needs) }
+	if !slices.ContainsFunc(members, serves) {
+		refreshConsoleReports(ctx, members, needs)
+	}
+	var kept []*Member
+	for _, m := range members {
+		if serves(m) {
+			kept = append(kept, m)
+		}
+	}
+	if len(kept) == 0 {
+		if needs.KernelLog && slices.ContainsFunc(members, servesConsoleLines) {
+			return nil, exerciseModel.ErrKernelLogUnavailable.Err()
+		}
+		return nil, exerciseModel.ErrConsoleUnavailable.Err()
+	}
+	return kept, nil
+}
+
+// offersProfile reports whether the agent may be asked to run the profile. An agent that has not reported yet is not
+// refused: it answers for itself when the lab is created. A vm is the exception, it goes only where it is reported: an
+// agent that says nothing knows nothing of it.
+func offersProfile(m *Member, profile exerciseModel.NodeProfile) bool {
+	if profile == "" || profile == exerciseModel.NodeProfileContainer {
+		return true
+	}
+	capacity, known := m.Profiles.Get(profile)
+	if !known {
+		return profile != exerciseModel.NodeProfileVM
+	}
+	return capacity.Runnable()
+}
+
+// requireProfiles refuses a topology that asks for a node profile the lab cannot get.
 func requireProfiles(m *Member, topo exerciseModel.Topology) error {
 	for _, d := range topo.Devices {
-		profile := d.EffectiveProfile()
-		switch profile { //nolint:exhaustive // the other profiles take the default
-		case "", exerciseModel.NodeProfileContainer:
-		case exerciseModel.NodeProfileVM:
-			return exerciseModel.ErrNodeProfileVMUnsupported.WithPublicContext("device", d.Name).
+		if profile := d.EffectiveProfile(); !offersProfile(m, profile) {
+			return exerciseModel.ErrNodeProfileUnavailable.WithPublicContext("device", d.Name).
 				WithPublicContext("profile", string(profile)).
 				Err()
-		default:
-			if capacity, known := m.Profiles.Get(profile); known && !capacity.Runnable() {
-				return exerciseModel.ErrNodeProfileUnavailable.WithPublicContext("device", d.Name).
-					WithPublicContext("profile", string(profile)).
-					Err()
-			}
 		}
 	}
 	return nil
@@ -159,18 +300,7 @@ func (f *Fleet) requireProfilesSomewhere(topo exerciseModel.Topology) error {
 		if profile == "" || profile == exerciseModel.NodeProfileContainer {
 			continue
 		}
-		if profile == exerciseModel.NodeProfileVM {
-			return exerciseModel.ErrNodeProfileVMUnsupported.WithPublicContext("device", d.Name).
-				WithPublicContext("profile", string(profile)).
-				Err()
-		}
-		runnable := false
-		for _, m := range members {
-			capacity, known := m.Profiles.Get(profile)
-			if !known || capacity.Runnable() {
-				runnable = true
-			}
-		}
+		runnable := slices.ContainsFunc(members, func(m *Member) bool { return offersProfile(m, profile) })
 		if len(members) > 0 && !runnable {
 			return exerciseModel.ErrNodeProfileUnavailable.WithPublicContext("device", d.Name).
 				WithPublicContext("profile", string(profile)).
@@ -193,10 +323,6 @@ func profileRunners(members []*Member, profiles exerciseModel.NodeProfileSet) ([
 		return kept, nil
 	}
 	for _, profile := range profiles.List() {
-		if profile == exerciseModel.NodeProfileVM {
-			return nil, exerciseModel.ErrNodeProfileVMUnsupported.WithPublicContext("profile", string(profile)).
-				Err()
-		}
 		if !slices.ContainsFunc(
 			members,
 			func(m *Member) bool { return canRunAll(m, exerciseModel.NodeProfileSet(0).Add(profile)) },
@@ -212,18 +338,7 @@ func profileRunners(members []*Member, profiles exerciseModel.NodeProfileSet) ([
 }
 
 func canRunAll(m *Member, profiles exerciseModel.NodeProfileSet) bool {
-	for _, profile := range profiles.List() {
-		switch profile { //nolint:exhaustive // the other profiles take the default
-		case exerciseModel.NodeProfileContainer:
-		case exerciseModel.NodeProfileVM:
-			return false
-		default:
-			if capacity, known := m.Profiles.Get(profile); known && !capacity.Runnable() {
-				return false
-			}
-		}
-	}
-	return true
+	return !slices.ContainsFunc(profiles.List(), func(profile exerciseModel.NodeProfile) bool { return !offersProfile(m, profile) })
 }
 
 type storedProfile struct {

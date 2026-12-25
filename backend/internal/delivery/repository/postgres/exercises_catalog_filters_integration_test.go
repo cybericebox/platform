@@ -32,11 +32,11 @@ func TestExerciseVariantsAvgDifficulty(t *testing.T) {
 		{name: "a variant without subtasks", variants: `[{"tasks":[]}]`},
 		{name: "a variant with tasks null", variants: `[{"tasks":null}]`},
 		{name: "no known level", variants: `[{"tasks":[{"difficulty":""},{"name":"x"},{"difficulty":"legendary"}]}]`},
-		{name: "one subtask", variants: `[{"tasks":[{"difficulty":"medium"}]}]`, want: ptrTo(4.0)},
-		{name: "every level", variants: `[{"tasks":[{"difficulty":"elementary"},{"difficulty":"trivial"},{"difficulty":"easy"},{"difficulty":"medium"},{"difficulty":"hard"},{"difficulty":"insane"}]}]`, want: ptrTo(3.5)},
-		{name: "unknown levels are left out", variants: `[{"tasks":[{"difficulty":"hard"},{"difficulty":""},{"difficulty":"insane"}]}]`, want: ptrTo(5.5)},
-		{name: "rounded to two decimals", variants: `[{"tasks":[{"difficulty":"easy"},{"difficulty":"easy"},{"difficulty":"medium"}]}]`, want: ptrTo(3.33)},
-		{name: "only the first variant counts", variants: `[{"tasks":[{"difficulty":"trivial"}]},{"tasks":[{"difficulty":"insane"}]}]`, want: ptrTo(2.0)},
+		{name: "one subtask", variants: `[{"tasks":[{"difficulty":"medium"}]}]`, want: ptrTo(3.0)},
+		{name: "every level", variants: `[{"tasks":[{"difficulty":"elementary"},{"difficulty":"easy"},{"difficulty":"medium"},{"difficulty":"hard"},{"difficulty":"expert"}]}]`, want: ptrTo(3.0)},
+		{name: "unknown levels are left out", variants: `[{"tasks":[{"difficulty":"hard"},{"difficulty":""},{"difficulty":"expert"}]}]`, want: ptrTo(4.5)},
+		{name: "rounded to two decimals", variants: `[{"tasks":[{"difficulty":"easy"},{"difficulty":"easy"},{"difficulty":"medium"}]}]`, want: ptrTo(2.33)},
+		{name: "only the first variant counts", variants: `[{"tasks":[{"difficulty":"easy"}]},{"tasks":[{"difficulty":"expert"}]}]`, want: ptrTo(2.0)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got *float64
@@ -103,9 +103,9 @@ func TestListExercisesPage_TableFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The full reader sees this harder working snapshot; published-only readers retain the earlier snapshot.
-	save(easy.ID, levels(exerciseModel.DifficultyInsane), itNow.Add(2*time.Minute))
+	save(easy.ID, levels(exerciseModel.DifficultyExpert), itNow.Add(2*time.Minute))
 	hard := create("Hard crypto", []string{"crypto"}, bob, itNow.Add(time.Second))
-	save(hard.ID, levels(exerciseModel.DifficultyHard, exerciseModel.DifficultyInsane), itNow) // draft only: 5.5 → 6
+	save(hard.ID, levels(exerciseModel.DifficultyHard, exerciseModel.DifficultyExpert), itNow) // draft only: 4.5 → 5
 	_ = create("Legacy web", []string{"web", "legacy"}, ada, itNow.Add(2*time.Second))
 	_ = create("No content", []string{"web"}, bob, itNow.Add(3*time.Second)) // no version: no difficulty
 	archived := create("Old one", []string{"web"}, bob, itNow.Add(4*time.Second))
@@ -158,10 +158,10 @@ func TestListExercisesPage_TableFilters(t *testing.T) {
 	for _, row := range all {
 		byName[row.Name] = row
 	}
-	if row := byName["Easy web"]; row.AuthorName != "Ada Lovelace" || row.AvgDifficulty == nil || *row.AvgDifficulty != 6 {
+	if row := byName["Easy web"]; row.AuthorName != "Ada Lovelace" || row.AvgDifficulty == nil || *row.AvgDifficulty != 5 {
 		t.Fatalf("working version describes the full-reader task: %+v", row)
 	}
-	if row := byName["Hard crypto"]; row.AuthorName != "" || row.AvgDifficulty == nil || *row.AvgDifficulty != 5.5 {
+	if row := byName["Hard crypto"]; row.AuthorName != "" || row.AvgDifficulty == nil || *row.AvgDifficulty != 4.5 {
 		t.Fatalf("an author without a name, the working copy of a draft-only task: %+v", row)
 	}
 	if row := byName["No content"]; row.AvgDifficulty != nil || row.TaskCount != nil {
@@ -193,10 +193,18 @@ func TestListExercisesPage_TableFilters(t *testing.T) {
 	expect("several statuses", list(exerciseRepo.PageParams{Statuses: []string{"changed", "draft_only"}}), "Easy web", "Hard crypto")
 	expect("archived with others", list(exerciseRepo.PageParams{Statuses: []string{"archived", "none"}, Archived: "any"}), "Legacy web", "No content", "Old one")
 	expect("archived only", list(exerciseRepo.PageParams{Statuses: []string{"archived"}, Archived: "only"}), "Old one")
-	// Working levels: Easy web 6, Hard crypto 5.5 → 6 (insane).
-	expect("easy..hard", list(exerciseRepo.PageParams{DifficultyMin: 3, DifficultyMax: 5}))
-	expect("from insane", list(exerciseRepo.PageParams{DifficultyMin: 6}), "Easy web", "Hard crypto")
-	expect("up to medium", list(exerciseRepo.PageParams{DifficultyMax: 4}))
+	// Working levels: Easy web 5, Hard crypto 4.5 → 5 (expert).
+	expect("easy..hard", list(exerciseRepo.PageParams{DifficultyMin: 2, DifficultyMax: 4}))
+	expect("from expert", list(exerciseRepo.PageParams{DifficultyMin: 5}), "Easy web", "Hard crypto")
+	expect("up to medium", list(exerciseRepo.PageParams{DifficultyMax: 3}))
+	// Levels are alternatives: two of them give the union of each alone.
+	byLevel := func(l ...int32) []string {
+		return names(list(exerciseRepo.PageParams{Difficulties: l, SortBy: "name", SortDir: "asc"}))
+	}
+	four, five, both := byLevel(4), byLevel(5), byLevel(4, 5)
+	if len(both) == 0 || len(both) != len(four)+len(five) {
+		t.Fatalf("two levels give their union: %v, %v, %v", four, five, both)
+	}
 	// Ties (no difficulty) keep the newest first.
 	expect("difficulty ascending, none last", list(exerciseRepo.PageParams{SortBy: "difficulty", SortDir: "asc"}), "Hard crypto", "Easy web", "No content", "Legacy web")
 	desc := list(exerciseRepo.PageParams{SortBy: "difficulty", SortDir: "desc"})
@@ -272,6 +280,7 @@ func TestListAuthors_ViewerSeesOnlyReadable(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: moderator, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, moderator)
 	own, err := exerciseModel.NewEventExercise("Own task", "", nil, event.ID, insider, itNow)
 	if err != nil {
 		t.Fatal(err)
@@ -300,11 +309,9 @@ func TestCatalogSubtaskNames(t *testing.T) {
 	repo := exerciseRepo.New(db.Queries)
 	event := mustSeedEventForParticipants(t, db, "picker")
 	task := mustCreateExerciseFull(t, repo, "Picker task", "", []string{"web"}, itNow)
-	if _, err := db.Pool.Exec(ctx, `UPDATE exercises SET access_level = 0 WHERE id = $1`, task.ID); err != nil {
-		t.Fatal(err)
-	}
-	published := levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyHard) // «Task A», «Task B»: average 4
-	published = append(published, exerciseModel.Variant{Index: 1, Tasks: levels(exerciseModel.DifficultyInsane)[0].Tasks})
+	mustShareWithEvents(t, db, task.ID, event.ID)
+	published := levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyHard) // «Task A», «Task B»: average 3
+	published = append(published, exerciseModel.Variant{Index: 1, Tasks: levels(exerciseModel.DifficultyExpert)[0].Tasks})
 	if _, err := repo.ForceUpsertDraft(ctx, task.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Variants: published}, itNow, uuid.NullUUID{}); err != nil {
 		t.Fatal(err)
 	}
@@ -326,23 +333,25 @@ func TestCatalogSubtaskNames(t *testing.T) {
 	if err != nil || len(rows) != 1 || strings.Join(rows[0].TaskNames, "|") != "Secret draft subtask" || *rows[0].TaskCount != 1 {
 		t.Fatalf("working catalog table names: %+v err=%v", rows, err)
 	}
-	if rows[0].Name != workingIdentity.Name || strings.Join(rows[0].Tags, "|") != "crypto" || *rows[0].AvgDifficulty != 3 {
+	if rows[0].Name != workingIdentity.Name || strings.Join(rows[0].Tags, "|") != "crypto" || *rows[0].AvgDifficulty != 2 {
 		t.Fatalf("all working metadata/statistics use the same snapshot: %+v", rows[0])
 	}
 	reader := mustSeedUser(t, db, "picker-public-reader@test.test")
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: reader, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, reader)
+	mustUseEveryModule(t, db, reader)
 	publicRows, err := repo.ListPage(ctx, exerciseRepo.PageParams{Search: "Picker", Tags: []string{"web"}, Visibility: exerciseRepo.Visibility{ViewerID: uuid.NullUUID{UUID: reader, Valid: true}}, SortBy: "name", SortDir: "asc", Limit: 5})
-	if err != nil || len(publicRows) != 1 || publicRows[0].Name != "Picker task" || strings.Join(publicRows[0].TaskNames, "|") != "Task A|Task B" || *publicRows[0].TaskCount != 2 || *publicRows[0].AvgDifficulty != 4 {
+	if err != nil || len(publicRows) != 1 || publicRows[0].Name != "Picker task" || strings.Join(publicRows[0].TaskNames, "|") != "Task A|Task B" || *publicRows[0].TaskCount != 2 || *publicRows[0].AvgDifficulty != 3 {
 		t.Fatalf("published-only reader retains metadata and stats from the published snapshot: %+v err=%v", publicRows, err)
 	}
-	items, err := eventExerciseRepo.New(db.Queries).Catalog(ctx, event.ID, eventExerciseRepo.CatalogFilter{Search: "Picker"})
+	items, err := eventExerciseRepo.New(db.Queries).Catalog(ctx, event.ID, eventExerciseRepo.CatalogFilter{Search: "Picker", ViewerID: reader})
 	if err != nil || len(items) != 1 {
 		t.Fatalf("event catalog: %+v err=%v", items, err)
 	}
 	got := items[0]
-	if strings.Join(got.TaskNames, "|") != "Task A|Task B" || got.TaskCount == nil || *got.TaskCount != 2 || got.AvgDifficulty == nil || *got.AvgDifficulty != 4 {
+	if strings.Join(got.TaskNames, "|") != "Task A|Task B" || got.TaskCount == nil || *got.TaskCount != 2 || got.AvgDifficulty == nil || *got.AvgDifficulty != 3 {
 		t.Fatalf("event catalog item: names=%v count=%v avg=%v", got.TaskNames, got.TaskCount, got.AvgDifficulty)
 	}
 	if got.MatchedCount != 1 || got.AvailableCount < 1 {
@@ -360,9 +369,7 @@ func TestEventCatalogDifficultyAndAttachedFilters(t *testing.T) {
 	publish := func(name string, variants []exerciseModel.Variant) uuid.UUID {
 		t.Helper()
 		task := mustCreateExerciseFull(t, repo, name, "", []string{"web"}, itNow)
-		if _, err := db.Pool.Exec(ctx, `UPDATE exercises SET access_level = 0 WHERE id = $1`, task.ID); err != nil {
-			t.Fatal(err)
-		}
+		mustShareWithEvents(t, db, task.ID, event.ID)
 		versionID := uuid.Must(uuid.NewV7())
 		if _, err := repo.ForceUpsertDraft(ctx, task.ID, versionID, exerciseModel.ExerciseVersion{Variants: variants}, itNow, uuid.NullUUID{}); err != nil {
 			t.Fatal(err)
@@ -372,25 +379,28 @@ func TestEventCatalogDifficultyAndAttachedFilters(t *testing.T) {
 		}
 		return task.ID
 	}
-	medium := publish("Filter medium", levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyHard)) // 4: medium
-	easy := publish("Filter easy", levels(exerciseModel.DifficultyEasy))                                   // 3: easy
+	medium := publish("Filter medium", levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyHard)) // 3: medium
+	easy := publish("Filter easy", levels(exerciseModel.DifficultyEasy))                                   // 2: easy
 	if _, err := db.Queries.CreateEventExercise(ctx, postgres.CreateEventExerciseParams{ID: uuid.Must(uuid.NewV7()), EventID: event.ID, ExerciseID: easy,
 		ExerciseVersionID: mustPublishedVersion(t, db, easy), Revision: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
 	catalog := eventExerciseRepo.New(db.Queries)
+	organiser := mustSeedUser(t, db, "filters-organiser@test.test")
+	mustUseEveryModule(t, db, organiser)
 	for _, tc := range []struct {
 		name   string
 		filter eventExerciseRepo.CatalogFilter
 		want   []uuid.UUID
 	}{
-		{"medium", eventExerciseRepo.CatalogFilter{Search: "Filter", Difficulties: []int32{4}}, []uuid.UUID{medium}},
-		{"easy or medium", eventExerciseRepo.CatalogFilter{Search: "Filter", Difficulties: []int32{3, 4}}, []uuid.UUID{easy, medium}},
+		{"medium", eventExerciseRepo.CatalogFilter{Search: "Filter", Difficulties: []int32{3}}, []uuid.UUID{medium}},
+		{"easy or medium", eventExerciseRepo.CatalogFilter{Search: "Filter", Difficulties: []int32{2, 3}}, []uuid.UUID{easy, medium}},
 		{"no difficulty", eventExerciseRepo.CatalogFilter{Search: "Filter", Difficulties: []int32{0}}, nil},
 		{"attached", eventExerciseRepo.CatalogFilter{Search: "Filter", Attached: "yes"}, []uuid.UUID{easy}},
 		{"not attached", eventExerciseRepo.CatalogFilter{Search: "Filter", Attached: "no"}, []uuid.UUID{medium}},
-		{"not attached and easy", eventExerciseRepo.CatalogFilter{Search: "Filter", Attached: "no", Difficulties: []int32{3}}, nil},
+		{"not attached and easy", eventExerciseRepo.CatalogFilter{Search: "Filter", Attached: "no", Difficulties: []int32{2}}, nil},
 	} {
+		tc.filter.ViewerID = organiser
 		items, err := catalog.Catalog(ctx, event.ID, tc.filter)
 		if err != nil || len(items) != len(tc.want) {
 			t.Fatalf("%s: %+v err=%v", tc.name, items, err)
@@ -424,7 +434,7 @@ func TestEventExerciseDetailsPinnedStats(t *testing.T) {
 	repo := exerciseRepo.New(db.Queries)
 	event := mustSeedEventForParticipants(t, db, "pinned")
 	task := mustCreateExerciseFull(t, repo, "Pinned task", "", nil, itNow)
-	first := levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyMedium) // «Task A», «Task B»: average 3.5
+	first := levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyMedium) // «Task A», «Task B»: average 2.5
 	second := exerciseModel.Variant{Index: 1, Tasks: []exerciseModel.Task{
 		{ID: first[0].Tasks[0].ID, Name: "Variant two A", Difficulty: exerciseModel.DifficultyEasy},
 		{ID: first[0].Tasks[1].ID, Name: "Variant two B", Difficulty: exerciseModel.DifficultyMedium},
@@ -448,7 +458,7 @@ func TestEventExerciseDetailsPinnedStats(t *testing.T) {
 	}
 	attach(0, 0, 1)
 	// A newer published version with other subtasks must not show for the attachment pinned to the first one.
-	if _, err := repo.ForceUpsertDraft(ctx, task.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Variants: levels(exerciseModel.DifficultyInsane)}, itNow.Add(2*time.Minute), uuid.NullUUID{}); err != nil {
+	if _, err := repo.ForceUpsertDraft(ctx, task.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Variants: levels(exerciseModel.DifficultyExpert)}, itNow.Add(2*time.Minute), uuid.NullUUID{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.Publish(ctx, task.ID, itNow.Add(3*time.Minute)); err != nil {
@@ -465,7 +475,7 @@ func TestEventExerciseDetailsPinnedStats(t *testing.T) {
 	}
 	for i, want := range []string{"Task A|Task B", "Variant two A|Variant two B"} {
 		got := details[i]
-		if strings.Join(got.TaskNames, "|") != want || got.TaskCount == nil || *got.TaskCount != 2 || got.AvgDifficulty == nil || *got.AvgDifficulty != 3.5 {
+		if strings.Join(got.TaskNames, "|") != want || got.TaskCount == nil || *got.TaskCount != 2 || got.AvgDifficulty == nil || *got.AvgDifficulty != 2.5 {
 			t.Fatalf("attachment %d: names=%v count=%v avg=%v", i, got.TaskNames, got.TaskCount, got.AvgDifficulty)
 		}
 	}

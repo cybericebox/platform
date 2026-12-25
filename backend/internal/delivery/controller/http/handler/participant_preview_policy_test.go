@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"strings"
 	"testing"
@@ -15,8 +16,8 @@ func TestParticipantPreviewRoutesKeepEventAndPlatformPermissionsSeparate(t *test
 			if len(route.gates) != 1 || route.gates[0] != rbac.PermSelf {
 				t.Errorf("event preview broad permission: %+v", route)
 			}
-			if !hasLayer(route, "requireManage", "requirePreviewCleanup") {
-				t.Errorf("missing event manager gate: %+v", route)
+			if _, listed := routerights.Of(route.method, route.path); !listed {
+				t.Errorf("no right asked: %+v", route)
 			}
 		}
 		if strings.HasPrefix(route.path, "/api/settings/participant-preview") {
@@ -33,7 +34,7 @@ func TestParticipantPreviewRoutesKeepEventAndPlatformPermissionsSeparate(t *test
 	if global != 3 {
 		t.Fatalf("global routes %d want 3", global)
 	}
-	if count != 15 {
-		t.Fatalf("preview event routes %d want 15", count)
+	if count != 17 {
+		t.Fatalf("preview event routes %d want 17", count)
 	}
 }

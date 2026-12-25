@@ -72,32 +72,6 @@ func TestPlatformTemplateRoutesNeedTheBroadcastPermission(t *testing.T) {
 	}
 }
 
-func TestEventTemplateWritesNeedManageAccess(t *testing.T) {
-	event := uuid.Must(uuid.NewV7())
-	base := "/api/events/" + event.String() + "/manage/notification-templates/custom"
-
-	viewer := &templateUseCase{fakeUseCase: fakeUseCase{role: "viewer"}}
-	if w := doTemplates(t, viewer, http.MethodGet, base, "", ""); w.Code != http.StatusOK {
-		t.Fatalf("a viewer lists the templates: %d", w.Code)
-	}
-	for _, c := range []struct{ method, path string }{{http.MethodPost, base}, {http.MethodPut, base + "/" + uuid.Must(uuid.NewV7()).String()}, {http.MethodDelete, base + "/" + uuid.Must(uuid.NewV7()).String()}} {
-		if w := doTemplates(t, viewer, c.method, c.path, "", templateBody); w.Code != http.StatusForbidden {
-			t.Fatalf("a viewer %s: %d", c.method, w.Code)
-		}
-	}
-	if len(viewer.inputs) != 0 || len(viewer.deleted) != 0 {
-		t.Fatal("a viewer's write reached the use case")
-	}
-
-	owner := &templateUseCase{fakeUseCase: fakeUseCase{role: "owner"}}
-	if w := doTemplates(t, owner, http.MethodPost, base, "", templateBody); w.Code != http.StatusOK {
-		t.Fatalf("the owner creates: %d %s", w.Code, w.Body.String())
-	}
-	if len(owner.scopes) != 1 || owner.scopes[0] == nil || *owner.scopes[0] != event {
-		t.Fatalf("event scope lost: %v", owner.scopes)
-	}
-}
-
 func doTemplates(t *testing.T, uc *templateUseCase, method, path, perms, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)

@@ -13,6 +13,7 @@ import (
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
+	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
 	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	userModel "github.com/cybericebox/backend/internal/model/user"
@@ -72,17 +73,29 @@ func (h *Handler) Handle(
 	}
 	title, err := render.RenderText(tmpl.Title, vars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	body, err := render.RenderHTML(tmpl.Body, vars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	// The server keeps the body to the small in-app format; the browser sanitizes again, but is not the only defence.
 	body = inAppModel.SanitizeBody(body)
+	// The English copy of the same message: the same variables, the platform's own texts among them in English.
+	// A template without English text gives none; the client then shows the Ukrainian one.
+	enVars := inappdefaults.EnglishVars(vars)
+	titleEn, err := render.RenderText(tmpl.TitleEn, enVars)
+	if err != nil {
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
+	}
+	bodyEn, err := render.RenderHTML(tmpl.BodyEn, enVars)
+	if err != nil {
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
+	}
+	bodyEn = inAppModel.SanitizeBody(bodyEn)
 	link, err := render.RenderText(tmpl.Link, vars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	// What the variables turned into is checked again: a value may not become a javascript: link.
 	if !inAppModel.ValidLink(link, false) {
@@ -90,7 +103,8 @@ func (h *Handler) Handle(
 	}
 	return h.inbox.Deliver(ctx, user.ID, inboxRepo.Delivery{
 		// The product name never breaks across lines, whatever the stored template says.
-		Title: mailModel.KeepBrandText(title), Body: mailModel.KeepBrandText(body), Link: link,
+		Title: mailModel.KeepBrandText(title), Body: mailModel.KeepBrandText(body),
+		TitleEn: mailModel.KeepBrandText(titleEn), BodyEn: mailModel.KeepBrandText(bodyEn), Link: link,
 		Icon: tmpl.Icon, Tone: tmpl.Tone, AccentColor: tmpl.AccentColor,
 		Surface: tmpl.Surface, AutoDismissMs: inboxDisplayDuration(tmpl.Surface, tmpl.AutoDismissMs),
 		Actions: inAppModel.SafeActions(tmpl.Actions), Dismissible: tmpl.Dismissible,

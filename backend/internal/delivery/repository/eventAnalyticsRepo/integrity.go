@@ -119,7 +119,7 @@ func (r *Repository) IntegrityFacts(ctx context.Context, eventID uuid.UUID) (eve
 	for _, a := range attempts {
 		facts.Attempts = append(facts.Attempts, eventAnalyticsModel.IntegrityAttempt{
 			TeamChallengeID: a.TeamChallengeID, TeamID: a.TeamID, ChallengeID: a.ChallengeID,
-			Answer: a.Answer, Correct: a.Correct, At: a.ReceivedAt,
+			Answer: a.Answer, Correct: a.Correct, AutomaticCorrect: a.AutomaticCorrect, Choice: a.Choice, At: a.ReceivedAt,
 		})
 	}
 	for _, x := range rejections {

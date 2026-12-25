@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -175,6 +176,10 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			state,
 			meta,
 		)
+		if awaitingSecondStep(ctx, err) {
+			response.TemporaryRedirect(ctx, h.hosts.IDURL(secondStepPage))
+			return
+		}
 		if err != nil {
 			switch {
 			case errors.Is(err, authModel.ErrAuthAccountBlocked.Err()):
@@ -186,6 +191,7 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			case errors.Is(err, authModel.ErrAuthGoogleEmailNotVerified.Err()):
 				h.googleErrorRedirect(ctx, "/sign-up/", "email_not_verified", "")
 			default:
+				logGoogleFailure(intent, err)
 				h.googleErrorRedirect(ctx, "/sign-up/", "failed", "")
 			}
 			return
@@ -219,6 +225,8 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			errCode := "link_failed"
 			if errors.Is(err, authModel.ErrAuthGoogleEmailMismatch.Err()) {
 				errCode = "email_mismatch"
+			} else {
+				logGoogleFailure(intent, err)
 			}
 			response.TemporaryRedirect(ctx, h.setupURL(setupToken, returnTo, errCode))
 			return
@@ -248,6 +256,8 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			target := "/profile/?error=link_failed"
 			if errors.Is(err, authModel.ErrAuthGoogleEmailMismatch.Err()) {
 				target = "/profile/?tab=connections&error=email_mismatch"
+			} else {
+				logGoogleFailure(intent, err)
 			}
 			response.TemporaryRedirect(ctx, h.hosts.IDURL(target))
 			return
@@ -259,6 +269,10 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 
 	default: // sign-in
 		cookie, redirect, err := h.useCase.GoogleAuth(ctx.Request.Context(), code, state, meta)
+		if awaitingSecondStep(ctx, err) {
+			response.TemporaryRedirect(ctx, h.hosts.IDURL(secondStepPage))
+			return
+		}
 		if err != nil {
 			var confirm *authUseCase.GoogleLinkConfirmError
 			if errors.As(err, &confirm) {
@@ -278,6 +292,7 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			case errors.Is(err, authModel.ErrAuthAccountBlocked.Err()):
 				h.googleErrorRedirect(ctx, "/sign-in/", "blocked", redirect)
 			default:
+				logGoogleFailure("sign-in", err)
 				h.googleErrorRedirect(ctx, "/sign-in/", "failed", redirect)
 			}
 			return
@@ -291,7 +306,7 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 // @Summary  Begin linking Google to the authenticated account (the owner is confirmed first)
 // @Tags     auth
 // @Accept   json
-// @Param    body  body  reauthRequest  false  "current password (accounts without a password need a recent sign-in instead)"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Produce  json
 // @Success  200  {object}  response.Response{data=googleLinkResponse}
 // @Failure  400  {object}  response.Response
@@ -332,7 +347,7 @@ type googleLinkResponse struct {
 // @Summary  Unlink Google from the authenticated user's account
 // @Tags     auth
 // @Accept   json
-// @Param    body  body  reauthRequest  true  "current password"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Produce  json
 // @Success  200
 // @Failure  400  {object}  response.Response
@@ -364,6 +379,12 @@ func (h *Handler) setupURL(setupToken, returnTo, errCode string) string {
 		u += "&return_to=" + url.QueryEscape(returnTo)
 	}
 	return u
+}
+
+// logGoogleFailure writes down why a return from Google failed: the page only says that it did, and a wrong client
+// secret or an unreachable Google is for the operator to see.
+func logGoogleFailure(intent string, err error) {
+	log.Warn().Err(err).Str("intent", intent).Msg("Google sign-in failed")
 }
 
 // googleErrorRedirect sends the browser (googleCallback is a top-level navigation)

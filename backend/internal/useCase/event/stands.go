@@ -59,6 +59,10 @@ type standLabLister interface {
 	ListGroupLabs(ctx context.Context, group string) ([]string, error)
 }
 
+// StaticPrepareLead is how long before the start the static tasks of the teams are prepared. Unlike the lead of the
+// Labs it does not depend on the workload, and it is far longer than preparing hundreds of teams takes.
+const StaticPrepareLead = time.Hour
+
 // ReconcileEventStands is the schedule-driven stand engine (River periodic
 // job). Every pass re-derives the complete desired state from the database:
 // the schedule follows lifecycle and setting changes without rescheduling,
@@ -89,6 +93,7 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand event").Err()
 	}
+	u.repairRunReservation(ctx, e)
 	config, err := u.configs.Get(ctx, eventID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand timing").Err()
@@ -123,11 +128,17 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	if err = u.ensureModeratorsTeam(ctx, eventID, now, e.InfrastructureAllowed); err != nil {
 		return err
 	}
+	// Static tasks need no Lab: they have their own lead. A started-by-button event waits for the press, which may
+	// come long before the planned moment, so it prepares them as soon as the engine watches it.
 	if now.Before(schedule.InitialDeployAt) {
+		awaitsPress := e.Lifecycle.StartMode == eventModel.StartByButton && !e.Lifecycle.Pressed()
+		if awaitsPress || !now.Before(e.Lifecycle.DeployAnchor().Add(-StaticPrepareLead)) {
+			return u.prepareMissingAssignments(ctx, e, now, true)
+		}
 		return nil
 	}
 	if u.holdForPrewarm(e, schedule.InitialDeployAt, now) {
-		return nil
+		return u.prepareMissingAssignments(ctx, e, now, true)
 	}
 	var errs []error
 	if e.InfrastructureAllowed && u.laboratoriesUsable(ctx) {
@@ -140,7 +151,7 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 			errs = append(errs, err)
 		}
 	}
-	if err = u.prepareMissingAssignments(ctx, e, now); err != nil {
+	if err = u.prepareMissingAssignments(ctx, e, now, false); err != nil {
 		errs = append(errs, err)
 	}
 	if u.lifecycleControls {
@@ -178,6 +189,9 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 		if err = eventLabRevealRepo.New(u.repo).OpenReady(ctx, eventID, now); err != nil {
 			return err
 		}
+		if err = u.openTimedOutReveals(ctx, e, now); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	published, err := u.teamChallenges.PublishAvailable(ctx, eventID, open && e.InfrastructureAllowed)
 	if err != nil {
@@ -185,6 +199,11 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	}
 	for _, teamID := range published {
 		readyTeams[teamID] = struct{}{}
+	}
+	if u.lifecycleControls {
+		if err = u.raisePendingRevealAlarms(ctx, e, now); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if u.supportsLabAccessPolicy() {
 		for teamID := range readyTeams {
@@ -316,7 +335,9 @@ func (u *EventUseCase) ensureModeratorsTeamInTransaction(ctx context.Context, re
 	return nil
 }
 
-func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventModel.Event, now time.Time) error {
+// prepareMissingAssignments prepares what the listed teams lack. A set with Labs waits for its lead and for the
+// team to form; a static set needs neither, so it is ready before the moment it opens (staticOnly: nothing else).
+func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventModel.Event, now time.Time, staticOnly bool) error {
 	assignments, err := u.stands.ListMissingAssignments(ctx, e.ID, e.InfrastructureAllowed)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list missing team assignments").Err()
@@ -328,24 +349,70 @@ func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventMod
 		}
 	}
 	var errs []error
+	labSets := map[uuid.UUID]bool{}
+	// The static sets of one team (the list is ordered by team) go into one transaction: a commit per task is what
+	// makes preparing hundreds of teams slow. A Lab set keeps its own.
+	var static []eventStandRepo.Assignment
+	flush := func() {
+		errs = append(errs, u.prepareStaticAssignments(ctx, e, static, now))
+		static = static[:0]
+	}
 	for _, assignment := range assignments {
-		if notDue[assignment.EventExerciseID] {
+		hasLab, readErr := u.exerciseHasLab(ctx, e.ID, assignment.EventExerciseID, labSets)
+		if readErr != nil {
+			errs = append(errs, readErr)
 			continue
 		}
-		if err = u.prepareTeamAssignment(ctx, e, assignment, now); err != nil {
+		if hasLab && (staticOnly || !assignment.Formed || notDue[assignment.EventExerciseID]) {
+			continue
+		}
+		if len(static) > 0 && static[0].TeamID != assignment.TeamID {
+			flush()
+		}
+		if !hasLab {
+			static = append(static, assignment)
+			continue
+		}
+		if err = u.prepareTeamAssignments(ctx, e, []eventStandRepo.Assignment{assignment}, now); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	flush()
+	return errors.Join(errs...)
+}
+
+// prepareStaticAssignments prepares one team's static sets together; when that fails, one by one, so that a broken
+// set does not hold the others back.
+func (u *EventUseCase) prepareStaticAssignments(ctx context.Context, e eventModel.Event, assignments []eventStandRepo.Assignment, now time.Time) error {
+	if len(assignments) == 0 || u.prepareTeamAssignments(ctx, e, assignments, now) == nil {
+		return nil
+	}
+	var errs []error
+	for _, assignment := range assignments {
+		errs = append(errs, u.prepareTeamAssignments(ctx, e, []eventStandRepo.Assignment{assignment}, now))
 	}
 	return errors.Join(errs...)
 }
 
-// prepareTeamAssignment pins one team's variant of one active exercise and
-// classifies every challenge in the same transaction: a static challenge is
-// ready at once; an infrastructure one gets its pending Lab binding (only
-// when the event allows infrastructure; otherwise it is never shown). The
-// tasks of the exercise attach to one Lab: every binding carries the same Lab
-// name, derived from the event exercise and the variant.
-func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.Event, assignment eventStandRepo.Assignment, now time.Time) error {
+// exerciseHasLab says whether a variant of the pinned exercise needs a Lab; known keeps the answers of one pass.
+func (u *EventUseCase) exerciseHasLab(ctx context.Context, eventID, eventExerciseID uuid.UUID, known map[uuid.UUID]bool) (bool, error) {
+	if hasLab, ok := known[eventExerciseID]; ok {
+		return hasLab, nil
+	}
+	attachment, err := eventExerciseRepo.New(u.repo).GetByID(ctx, eventID, eventExerciseID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
+	}
+	version, err := exerciseRepo.New(u.repo).GetVersion(ctx, attachment.ExerciseVersionID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get pinned exercise version").Err()
+	}
+	known[eventExerciseID] = exerciseModel.HasInfrastructure(version.Variants)
+	return known[eventExerciseID], nil
+}
+
+// prepareTeamAssignments prepares the assignments in one transaction.
+func (u *EventUseCase) prepareTeamAssignments(ctx context.Context, e eventModel.Event, assignments []eventStandRepo.Assignment, now time.Time) error {
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return err
@@ -355,6 +422,39 @@ func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.E
 		if _, err = txRepo.LockEventForLabSourceChange(txCtx, e.ID); err != nil {
 			return err
 		}
+	}
+	for _, assignment := range assignments {
+		if err = u.prepareTeamAssignment(txCtx, txRepo, e, assignment, now); err != nil {
+			return err
+		}
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to prepare team challenges").Err()
+	}
+	return nil
+}
+
+// prepareTeamAssignment pins one team's variant of one active exercise and
+// classifies every challenge in the caller's transaction: a static challenge is
+// ready at once; an infrastructure one gets its pending Lab binding (only
+// when the event allows infrastructure; otherwise it is never shown). The
+// tasks of the exercise attach to one Lab: every binding carries the same Lab
+// name, derived from the event exercise and the variant.
+func (u *EventUseCase) prepareTeamAssignment(txCtx context.Context, txRepo IRepository, e eventModel.Event, assignment eventStandRepo.Assignment, now time.Time) error {
+	attachment, err := eventExerciseRepo.New(txRepo).GetByID(txCtx, e.ID, assignment.EventExerciseID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
+	}
+	if attachment.Status != eventExerciseModel.StatusActive {
+		return nil
+	}
+	version, err := exerciseRepo.New(txRepo).GetVersion(txCtx, attachment.ExerciseVersionID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get pinned exercise version").Err()
+	}
+	// Only an exercise that can get a lab has a reveal barrier: the barrier opens when every cohort team's lab is
+	// ready, so one for an exercise without labs would never open.
+	if u.lifecycleControls && e.InfrastructureAllowed && exerciseModel.HasInfrastructure(version.Variants) {
 		if _, err = eventLabRevealRepo.New(txRepo).Freeze(txCtx, e.ID, assignment.EventExerciseID, now); err != nil {
 			return err
 		}
@@ -368,17 +468,6 @@ func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.E
 			return nil
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand team").Err()
-	}
-	attachment, err := eventExerciseRepo.New(txRepo).GetByID(txCtx, e.ID, assignment.EventExerciseID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
-	}
-	if attachment.Status != eventExerciseModel.StatusActive {
-		return nil
-	}
-	version, err := exerciseRepo.New(txRepo).GetVersion(txCtx, attachment.ExerciseVersionID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get pinned exercise version").Err()
 	}
 	teamChallenges := teamChallengeRepo.New(txRepo)
 	flags := u.newTeamFlags(txRepo, e.ID, attachment.ID)
@@ -459,9 +548,6 @@ func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.E
 			return err
 		}
 	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to prepare team challenges").Err()
-	}
 	return nil
 }
 
@@ -481,7 +567,7 @@ func (u *EventUseCase) newTeamChallenge(ctx context.Context, repo *teamChallenge
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, model.ErrPlatform.WithError(err).WithMessage("Failed to resolve team challenge flag").Err()
 	}
-	value, err := teamChallengeModel.New(eventID, teamID, challenge.ID, variantIndex, snapshot, expectedFlag, now)
+	value, err := newTeamCopy(eventID, teamID, challenge.ID, variantIndex, task, snapshot, expectedFlag, now)
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
@@ -588,7 +674,7 @@ func (u *EventUseCase) deployAndObserveStandLabs(ctx context.Context, e eventMod
 	if fair {
 		pending = deployGroupOrder(pending)
 	}
-	statuses := u.fetchLabStatuses(ctx, pending)
+	statuses := u.fetchLabStatuses(ctx, pending, now)
 	topologies := map[topologyKey]exerciseModel.Topology{}
 	pulls := map[topologyKey]standImages{}
 	budget := u.standDeployBudget
@@ -611,7 +697,10 @@ func (u *EventUseCase) deployAndObserveStandLabs(ctx context.Context, e eventMod
 			}
 			continue
 		}
-		observed := statuses[binding.ID]
+		observed, known := statuses[binding.ID]
+		if !known {
+			continue // the stream has not reported it and its safety-net poll is not due
+		}
 		status, statusErr := observed.status, observed.err
 		if statusErr != nil {
 			// A transient agent error is retried next pass; a Lab that stays
@@ -619,7 +708,7 @@ func (u *EventUseCase) deployAndObserveStandLabs(ctx context.Context, e eventMod
 			if now.Sub(*binding.DeployedAt) < eventStandModel.DeployTimeout {
 				continue
 			}
-			if _, err = u.failStandLab(ctx, binding, eventStandModel.Reason("Laboratory status unavailable: "+statusErr.Error()), now); err != nil {
+			if _, err = u.failStandLab(ctx, binding, eventStandModel.FailureReason(eventStandModel.ReasonStatusUnavailable, statusErr.Error()), now); err != nil {
 				errs = append(errs, model.ErrPlatform.WithError(err).WithMessage("Failed to fail stand lab").Err())
 			}
 			continue
@@ -735,16 +824,84 @@ type observedLabStatus struct {
 	err    error
 }
 
-// fetchLabStatuses reads the agent status of every pending Lab that was already deployed, in parallel with a
-// bound, keyed by binding id. Lab not deployed yet have no entry.
-func (u *EventUseCase) fetchLabStatuses(ctx context.Context, pending []labBindingRepo.PendingLab) map[uuid.UUID]observedLabStatus {
-	var observe []labBindingRepo.PendingLab
-	for _, lab := range pending {
-		if lab.Binding.DeployedAt != nil {
-			observe = append(observe, lab)
+// streamLabStatuses is the optional capability of the agent port that serves the status of a lab from what the
+// monitoring stream reported, with no call to the agent.
+type streamLabStatuses interface {
+	StreamLabStatus(group, lab string) (exerciseModel.LabDeployStatus, bool)
+	// StreamsAllLive is true when this replica holds a live stream of every agent. The stream is led by one replica
+	// (advisory lock) while the stand pass runs on any replica: without a live stream here, nothing is known from it.
+	StreamsAllLive() bool
+}
+
+// labStatusSafetyPoll is how often the agent is asked for the status of a pending Lab the stream does not report (no stream
+// yet, the stream is down, or this replica does not hold it): readiness normally comes from the stream.
+const labStatusSafetyPoll = time.Minute
+
+// labPollTimes remembers when the agent was last asked about each pending Lab.
+type labPollTimes struct {
+	mu   sync.Mutex
+	last map[uuid.UUID]time.Time
+}
+
+// due reports whether the Lab may be polled at now and, when it may, records the poll. A Lab never polled counts from since.
+func (p *labPollTimes) due(id uuid.UUID, since, now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.last == nil {
+		p.last = map[uuid.UUID]time.Time{}
+	}
+	last, ok := p.last[id]
+	if !ok {
+		last = since
+	}
+	if now.Sub(last) < labStatusSafetyPoll {
+		return false
+	}
+	p.last[id] = now
+	return true
+}
+
+// keep forgets the Labs that are no longer pending.
+func (p *labPollTimes) keep(ids map[uuid.UUID]struct{}) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id := range p.last {
+		if _, ok := ids[id]; !ok {
+			delete(p.last, id)
 		}
 	}
-	out := make(map[uuid.UUID]observedLabStatus, len(observe))
+}
+
+// fetchLabStatuses reads the status of every pending Lab that was already deployed, keyed by binding id. The monitoring
+// stream is the source when the agent port has it; the agent is asked (in parallel with a bound) only for a Lab the stream
+// does not report, and then at most once per labStatusSafetyPoll. A port without the stream is asked on every pass. A Lab
+// that is not deployed yet, or whose answer is not due, has no entry.
+func (u *EventUseCase) fetchLabStatuses(ctx context.Context, pending []labBindingRepo.PendingLab, now time.Time) map[uuid.UUID]observedLabStatus {
+	streams, _ := u.infra.(streamLabStatuses)
+	if u.labPolls == nil {
+		u.labPolls = &labPollTimes{}
+	}
+	out := map[uuid.UUID]observedLabStatus{}
+	var observe []labBindingRepo.PendingLab
+	deployed := map[uuid.UUID]struct{}{}
+	for _, lab := range pending {
+		if lab.Binding.DeployedAt == nil {
+			continue
+		}
+		deployed[lab.Binding.ID] = struct{}{}
+		if streams != nil {
+			if status, ok := streams.StreamLabStatus(lab.Binding.LabGroupName, lab.Binding.LabName); ok {
+				out[lab.Binding.ID] = observedLabStatus{status: status}
+				continue
+			}
+			// The slow safety net only where this replica has the streams; elsewhere every pass asks, as it always did.
+			if streams.StreamsAllLive() && !u.labPolls.due(lab.Binding.ID, *lab.Binding.DeployedAt, now) {
+				continue
+			}
+		}
+		observe = append(observe, lab)
+	}
+	u.labPolls.keep(deployed)
 	if len(observe) == 0 {
 		return out
 	}
@@ -822,7 +979,7 @@ func (u *EventUseCase) tryDeployStandLab(ctx context.Context, e eventModel.Event
 	if !cached {
 		resolved, err := u.topologies.ResolveDeployedTopology(ctx, lab.ExerciseVersionID, lab.VariantIndex)
 		if err != nil {
-			if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.Reason("Topology unavailable: "+err.Error()), now); markErr != nil {
+			if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.FailureReason(eventStandModel.ReasonTopologyUnavailable, err.Error()), now); markErr != nil {
 				return false, "", model.ErrPlatform.WithError(markErr).WithMessage("Failed to fail stand lab").Err()
 			}
 			return false, "", nil
@@ -860,7 +1017,7 @@ func (u *EventUseCase) tryDeployStandLab(ctx context.Context, e eventModel.Event
 		if _, markErr := u.failStandLab(
 			ctx,
 			lab.Binding,
-			eventStandModel.Reason("Bootstrap resolution failed: "+err.Error()),
+			eventStandModel.FailureReason(eventStandModel.ReasonBootstrapFailed, err.Error()),
 			now,
 		); markErr != nil {
 			return false, "", model.ErrPlatform.WithError(markErr).
@@ -970,7 +1127,7 @@ func (u *EventUseCase) handleDeployError(ctx context.Context, lab labBindingRepo
 			return false, eventStandModel.WaitAgentUnavailable, nil
 		}
 	}
-	if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.Reason("Deploy failed: "+err.Error()), now); markErr != nil {
+	if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.FailureReason(eventStandModel.ReasonDeployFailed, err.Error()), now); markErr != nil {
 		return false, "", model.ErrPlatform.WithError(markErr).WithMessage("Failed to fail stand lab").Err()
 	}
 	return false, "", nil

@@ -213,9 +213,13 @@ func (v Variant) substitutionFields() []refField {
 // ValidateSubstitutions checks that every substitution of the variant is well-formed and resolves: a task key must
 // be the key of a task with an answer, a variable name must be a variable of the topology.
 func (v Variant) ValidateSubstitutions() error {
+	return firstFailure(v.substitutionFailures)
+}
+
+func (v Variant) substitutionFailures(f *failures) {
 	answers := make(map[string]struct{}, len(v.Tasks))
 	for _, task := range v.Tasks {
-		if task.Check.Answer != nil && task.Key != "" {
+		if task.Check.Answer != nil && task.Check.Answer.Pinned() && task.Key != "" {
 			answers[task.Key] = struct{}{}
 		}
 	}
@@ -223,20 +227,24 @@ func (v Variant) ValidateSubstitutions() error {
 	for _, variable := range v.Topology.Variables {
 		vars[variable.Name] = struct{}{}
 	}
+	known := map[RefKind]map[string]struct{}{RefTask: answers, RefVar: vars}
 	for _, field := range v.substitutionFields() {
-		refs, err := SubstitutionRefs(field.text)
-		if err != nil {
+		f.add(substitutionFailure(field, known))
+	}
+}
+
+func substitutionFailure(field refField, known map[RefKind]map[string]struct{}) error {
+	refs, err := SubstitutionRefs(field.text)
+	if err != nil {
+		return ErrSubstitutionUnresolved.WithPublicContext("field", field.path).
+			WithPublicContext("reference", err.Error()).
+			Err()
+	}
+	for _, ref := range refs {
+		if _, ok := known[ref.Kind][ref.Name]; !ok {
 			return ErrSubstitutionUnresolved.WithPublicContext("field", field.path).
-				WithPublicContext("reference", err.Error()).
+				WithPublicContext("reference", ref.String()).
 				Err()
-		}
-		for _, ref := range refs {
-			known := map[RefKind]map[string]struct{}{RefTask: answers, RefVar: vars}[ref.Kind]
-			if _, ok := known[ref.Name]; !ok {
-				return ErrSubstitutionUnresolved.WithPublicContext("field", field.path).
-					WithPublicContext("reference", ref.String()).
-					Err()
-			}
 		}
 	}
 	return nil

@@ -1,6 +1,11 @@
 -- Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
 -- migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
 
+-- name: LimitLockWait :exec
+-- Bounds the wait for any lock of this transaction (the calendar lock first): a start that must not hang on another
+-- decision gives up with lock_not_available instead.
+SELECT set_config('lock_timeout', (sqlc.arg(wait_ms)::int)::text || 'ms', true);
+
 -- name: LockResourceCalendar :exec
 -- Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 -- transaction ends: no two admissions see the same free room.
@@ -84,7 +89,7 @@ WHERE id = sqlc.arg(id) AND status = 0;
 SELECT c.*, e.name AS event_name, e.tag AS event_tag
 FROM resource_change_requests c
 JOIN events e ON e.id = c.event_id
-WHERE (sqlc.narg(status)::smallint IS NULL OR c.status = sqlc.narg(status)::smallint)
+WHERE (coalesce(cardinality(sqlc.arg(statuses)::smallint[]), 0) = 0 OR c.status = ANY (sqlc.arg(statuses)::smallint[]))
   AND (sqlc.narg(event_id)::uuid IS NULL OR c.event_id = sqlc.narg(event_id)::uuid)
 ORDER BY c.requested_at DESC, c.id;
 

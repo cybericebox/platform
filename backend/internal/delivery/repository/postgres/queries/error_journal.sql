@@ -33,8 +33,10 @@ WHERE group_id = sqlc.arg(gid)::uuid
 SELECT id, fingerprint, kind, source, title, status, occurrences, first_seen_at, last_seen_at, resolved_at,
        last_notified_at, suppressed_since, notification_enqueued_at
 FROM error_groups
-WHERE (cardinality(sqlc.arg(kinds)::text[]) = 0 OR kind = ANY (sqlc.arg(kinds)::text[]))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+-- Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
+WHERE (kind = ANY (sqlc.arg(kinds)::text[])
+    OR (cardinality(sqlc.arg(kinds)::text[]) = 0 AND (sqlc.arg(request)::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR last_seen_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR last_seen_at <= sqlc.narg(to_at)::timestamptz)
   AND (sqlc.narg(new_since)::timestamptz IS NULL OR first_seen_at >= sqlc.narg(new_since)::timestamptz)
@@ -50,8 +52,10 @@ LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 -- name: CountErrorGroups :one
 SELECT count(*)::bigint
 FROM error_groups
-WHERE (cardinality(sqlc.arg(kinds)::text[]) = 0 OR kind = ANY (sqlc.arg(kinds)::text[]))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+-- Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
+WHERE (kind = ANY (sqlc.arg(kinds)::text[])
+    OR (cardinality(sqlc.arg(kinds)::text[]) = 0 AND (sqlc.arg(request)::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR last_seen_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR last_seen_at <= sqlc.narg(to_at)::timestamptz)
   AND (sqlc.narg(new_since)::timestamptz IS NULL OR first_seen_at >= sqlc.narg(new_since)::timestamptz)
@@ -165,9 +169,19 @@ SET failing       = sqlc.arg(failing)::boolean,
     last_error    = sqlc.arg(reason)::text
 WHERE chat_id = sqlc.arg(chat_id);
 
--- name: ListSuperAdminEmails :many
-SELECT email
-FROM users
-WHERE role = 'super_admin'
-  AND status = 'active'
-ORDER BY email;
+-- name: ListRightHolderEmails :many
+-- The addresses of active accounts that hold the right on everything.
+SELECT DISTINCT u.email
+FROM access_holdings h
+         JOIN users u ON u.id = h.user_id
+WHERE h.event_id IS NULL
+  AND access_role_has(h.role_key, sqlc.arg(right_key))
+ORDER BY u.email;
+
+-- name: UserHoldsRight :one
+-- Whether the person holds the right on everything.
+SELECT EXISTS (SELECT 1
+               FROM access_holdings h
+               WHERE h.user_id = sqlc.arg(user_id)::uuid
+                 AND h.event_id IS NULL
+                 AND access_role_has(h.role_key, sqlc.arg(right_key)))::boolean AS holds;

@@ -19,10 +19,12 @@ type RecipientUser struct {
 	Status         string
 	EmailConfirmed bool
 	Eligible       bool
+	// ManagesErrors: the person holds errors.manage, the right of those the journal writes to.
+	ManagesErrors bool
 }
 
 func recipientEligible(u RecipientUser) bool {
-	return u.Role == "super_admin" && u.Status == "active" && u.EmailConfirmed
+	return u.ManagesErrors && u.Status == "active" && u.EmailConfirmed
 }
 
 func (j *Journal) recipientMetadata(ctx context.Context, emails []string) ([]RecipientUser, error) {
@@ -64,7 +66,7 @@ func (j *Journal) validateRecipientUsers(ctx context.Context, emails []string) e
 func (j *Journal) recipientsEligible(ctx context.Context, s errorJournal.Settings) ([]string, error) {
 	emails := append([]string{}, s.Emails...)
 	if s.EmailToSuperAdmins {
-		admins, err := j.repo.SuperAdminEmails(ctx)
+		admins, err := j.repo.ErrorManagerEmails(ctx)
 		if err != nil {
 			return nil, err
 		}

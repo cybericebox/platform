@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"hash/crc32"
@@ -26,7 +27,6 @@ import (
 	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
@@ -232,11 +232,12 @@ type importFixture struct {
 func newImportFixture(t *testing.T) *importFixture {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.NewFromBytes([]byte("0123456789abcdef0123456789abcdef"))
 	require.NoError(t, err)
 	f := &importFixture{q: q, images: &fakeImages{}, sources: newFakeSources(), jobs: map[uuid.UUID]postgres.ExerciseImportJob{}, cipher: cipher, now: importJobT0}
 	f.media = newFakeMedia()
-	f.uc = newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: f.media})
+	f.uc = newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: f.media})
 	f.uc.SetClock(func() time.Time { return f.now })
 	f.inbox = &fakeImportInbox{}
 	f.uc.SetImportInbox(f.inbox)
@@ -915,6 +916,20 @@ func TestArchiveNamesImages(t *testing.T) {
 	require.ErrorIs(t, err, exerciseModel.ErrArchiveImageFileUnsupported.Err())
 }
 
+// The archive of a task the brain made may carry device images: the checks before its save read it, naming no edited task and no
+// secret value.
+func TestSaveChecksReadAnArchiveWithImageFiles(t *testing.T) {
+	f := newImportFixture(t)
+	archive := zipOf(t, map[string][]byte{"exercise.json": imageTask("I", [2]string{"web", "images/web.tar"}), "images/web.tar": webImageTar})
+	inspected, err := exercise.InspectBytes(f.uc, archive)
+	require.NoError(t, err)
+	require.False(t, inspected.CarriesSecretValue)
+	require.True(t, inspected.HasImages)
+	target, err := exercise.EditTargetOf(f.uc, exercise.Actor{UserID: importer}, archive)
+	require.NoError(t, err)
+	require.Equal(t, uuid.Nil, target.ExerciseID)
+}
+
 // The wait between outcome writes ends with the job's context.
 func TestRunArchiveImportOutcomeRetryStopsWithTheContext(t *testing.T) {
 	exercise.SetImportStateRetryDelay(t, time.Hour)
@@ -1077,8 +1092,35 @@ func TestSourceCommitRetainsThePlanOfAnExistingLegacyNewJob(t *testing.T) {
 	f.sources.stage(archiveUpID, importer, zipOf(t, map[string][]byte{"exercise.json": imageTask("Images", [2]string{"web", "images/web.tar"}), "images/web.tar": webImageTar}), mediaModel.UploadPurposeExerciseArchive)
 	legacy, err := f.uc.ImportUploadedArchive(context.Background(), exercise.ImportUploadInput{UploadID: archiveUpID, CreatedBy: importer})
 	require.NoError(t, err)
-	current, err := f.uc.CommitArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.CommitArchiveInput{PreviewArchiveInput: exercise.PreviewArchiveInput{UploadID: archiveUpID}})
+	current, err := f.uc.CommitArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.CommitArchiveInput{PreviewArchiveInput: exercise.PreviewArchiveInput{UploadID: archiveUpID}})
 	require.NoError(t, err)
 	require.Equal(t, legacy.JobID, current.JobID)
 	require.Len(t, f.queued, 1)
+}
+
+// The save of a brain archive reads it where it lies: the bytes of an image file are never read.
+func TestInspectArchiveLeavesTheImageFilesUnread(t *testing.T) {
+	f := newImportFixture(t)
+	image := make([]byte, 8<<20)
+	_, err := rand.Read(image) // incompressible: the entry is as large in the zip
+	require.NoError(t, err)
+	archive := zipOf(t, map[string][]byte{"exercise.json": imageTask("I", [2]string{"web", "images/web.tar"}), "images/web.tar": image})
+	counted := &countingAt{r: bytes.NewReader(archive)}
+
+	inspected, err := f.uc.InspectArchive(counted, int64(len(archive)), exercise.DefaultLimits())
+
+	require.NoError(t, err)
+	require.True(t, inspected.HasImages)
+	require.Less(t, counted.read, int64(1<<20))
+}
+
+type countingAt struct {
+	r    io.ReaderAt
+	read int64
+}
+
+func (c *countingAt) ReadAt(p []byte, off int64) (int, error) {
+	n, err := c.r.ReadAt(p, off)
+	c.read += int64(n)
+	return n, err
 }

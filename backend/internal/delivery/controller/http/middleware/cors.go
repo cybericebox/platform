@@ -46,6 +46,10 @@ func HandleCORS(policy OriginPolicy) gin.HandlerFunc {
 		if render {
 			renderResponseHeaders(ctx)
 		}
+		// The answer depends on Origin whether or not one came: a cache that keeps the answer to a plain <img> and
+		// gives it to a cross-origin request of the same address would hand it out without the CORS headers. Whoever
+		// sets Vary after this names Origin again.
+		ctx.Writer.Header().Add("Vary", "Origin")
 		origin := ctx.GetHeader("Origin")
 		if origin == "" {
 			ctx.Next()
@@ -101,21 +105,21 @@ func HandleCORS(policy OriginPolicy) gin.HandlerFunc {
 func setCORSHeaders(ctx *gin.Context, origin string) {
 	ctx.Header("Access-Control-Allow-Origin", origin)
 	ctx.Header("Access-Control-Allow-Credentials", "true")
-	ctx.Header("Vary", "Origin")
 	if IsEventRenderRoute(ctx.Request.URL.Path) {
 		renderResponseHeaders(ctx)
 	}
 	// Cross-origin JS may read only the headers listed here: the sign-in
 	// redirect URL, Content-Disposition (export archive filename) and
-	// Retry-After (flag submission rate limit) and X-Request-ID (shown on the error page so an admin can find
-	// the journal entry).
-	ctx.Header("Access-Control-Expose-Headers", protection.SignInURLHeader+", Content-Disposition, Retry-After, "+errjournal.HeaderRequestID)
+	// Retry-After (flag submission rate limit), X-Request-ID (shown on the error page so an admin can find
+	// the journal entry), X-Next-Cursor (the cursor of the next page of a paged list) and ETag (the version a
+	// write sends back in If-Match).
+	ctx.Header("Access-Control-Expose-Headers", protection.SignInURLHeader+", Content-Disposition, Retry-After, "+errjournal.HeaderRequestID+", X-Next-Cursor, ETag")
 }
 
 func setPreflightHeaders(ctx *gin.Context) {
 	ctx.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 	// X-Live-Screen-Token: the live screen sends its link token as a header, not in the URL.
 	// Idempotency-Key: a flag submission carries it, so a retried request is answered once.
-	ctx.Header("Access-Control-Allow-Headers", "Content-Type, X-Live-Screen-Token, Idempotency-Key")
+	ctx.Header("Access-Control-Allow-Headers", "Content-Type, X-Live-Screen-Token, Idempotency-Key, If-Match")
 	ctx.Header("Access-Control-Max-Age", strconv.Itoa(int(preflightMaxAge.Seconds())))
 }

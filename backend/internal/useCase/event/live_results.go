@@ -10,6 +10,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/backend/internal/model"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
 
 const liveResultsReplayLimit int32 = 500
@@ -50,6 +51,19 @@ type LiveResultsStream struct {
 	liveScreen bool
 	viewer     resultsViewer
 	viewerAt   time.Time
+	// refresh is how often the viewer and the scope are read again.
+	refresh time.Duration
+	// scope is what a screen link's layout or a results block reads, taken
+	// with the viewer; needs and scene are its reading in the event state of
+	// the last tick.
+	scope      resultsScope
+	needs      eventContentModel.LiveDataNeeds
+	scene      string
+	scopeKnown bool
+	// parts is the set of parts that counted in the overall rating at the last tick: a part that begins by its schedule moves
+	// no revision, so a change of the set makes the client load its snapshot again.
+	parts      string
+	partsKnown bool
 }
 
 // LiveResultsSubscription replays the changes after a cursor, once per tick.
@@ -60,7 +74,7 @@ type LiveResultsSubscription interface {
 // OpenLiveResults starts a viewer's subscription; nothing is read until the
 // first Replay.
 func (u *EventUseCase) OpenLiveResults(eventID uuid.UUID, access ResultsAccess, liveScreen bool) LiveResultsSubscription {
-	return &LiveResultsStream{u: u, eventID: eventID, access: access, liveScreen: liveScreen}
+	return &LiveResultsStream{u: u, eventID: eventID, access: access, liveScreen: liveScreen, refresh: liveViewerRefresh}
 }
 
 // ReplayLiveResults is a one-off Replay of a new subscription.
@@ -79,19 +93,50 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 	if err != nil {
 		return LiveResultsReplay{}, err
 	}
-	if s.viewerAt.IsZero() || now.Sub(s.viewerAt) >= liveViewerRefresh {
+	refreshed := false
+	if s.viewerAt.IsZero() || now.Sub(s.viewerAt) >= s.refresh {
 		s.viewer, s.viewerAt = s.u.loadResultsViewer(ctx, s.eventID, s.access), now
+		refreshed = true
+	}
+	// A revoked or expired screen link closes the open stream at once: the set of working links is in
+	// memory and refreshes when a link is revoked, so the check costs no query per tick.
+	if s.access.Screen && !s.u.IsActiveLiveScreenToken(ctx, s.access.ScreenToken, now) {
+		return LiveResultsReplay{}, eventContentModel.ErrLiveScreenTokenInvalid.Err()
 	}
 	policy := shared.policy(s.viewer)
 	if err = policy.readErr(now, s.liveScreen); err != nil {
 		return LiveResultsReplay{}, err
+	}
+	if refreshed || !s.scopeKnown {
+		// What the reader may read depends on a screen or a page the organizer may change under an open
+		// stream, and on a link that may be revoked: it is read again with the viewer, and a change
+		// makes the client load its snapshot again.
+		scope, scopeErr := s.u.resultsScope(ctx, s.eventID, s.access, policy)
+		if scopeErr != nil {
+			return LiveResultsReplay{}, scopeErr
+		}
+		s.scope = scope
+	}
+	// The event state changes by the clock: the screen of the new state reads other data, so the client
+	// asks for a snapshot at once and does not wait for the viewer refresh.
+	needs, scene := s.scope.needsAt(policy, now, s.liveScreen)
+	changed := s.scopeKnown && (scene != s.scene || needs != s.needs)
+	s.needs, s.scene, s.scopeKnown = needs, scene, true
+	rated, parts, err := s.readsRating(ctx, shared.revision.Revision)
+	if err != nil {
+		return LiveResultsReplay{}, err
+	}
+	changed = changed || (s.partsKnown && parts != s.parts)
+	s.parts, s.partsKnown = parts, true
+	if changed {
+		return LiveResultsReplay{SnapshotRequired: true}, nil
 	}
 	freeze := policy.freeze(now, s.liveScreen)
 	if afterRevision < 0 {
 		return LiveResultsReplay{SnapshotRequired: true}, nil
 	}
 	if freeze.Applied {
-		view, snapshotErr := s.u.resultsSnapshot(ctx, s.eventID, shared, policy, now, s.liveScreen)
+		view, snapshotErr := s.u.resultsSnapshot(ctx, s.eventID, shared, policy, now, s.liveScreen, false)
 		if snapshotErr != nil {
 			return LiveResultsReplay{}, snapshotErr
 		}
@@ -120,8 +165,19 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		return LiveResultsReplay{}, err
 	}
 	reload := false
+	vis, own := policy.visibility(), policy.ownTeam()
 	for _, change := range changes {
 		replay.LastRevision = change.Revision
+		if rated && movesScore(change.Kind) {
+			// The overall rating moves with every score: this reader reloads instead of applying a delta.
+			reload = true
+			continue
+		}
+		if vis != everything && restrictedSolveChange(vis, own, change) {
+			// The change names a team and a task (or moves the own total): this reader gets a reload instead.
+			reload = true
+			continue
+		}
 		switch shown.verdict(change) {
 		case changeDropped:
 			continue
@@ -138,7 +194,22 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 			Revision: replay.LastRevision, Kind: string(eventResultRepo.ChangeScoreboardRecalculated), Payload: json.RawMessage(`{}`), CreatedAt: now.UTC(),
 		})
 	}
+	if s.scope.cut {
+		replay.Changes = cutChangesForScreen(replay.Changes, s.needs)
+	}
 	return replay, nil
+}
+
+// restrictedSolveChange: a solve or an annulled solve this reader may not be told about as a delta.
+func restrictedSolveChange(vis participantVisibility, own *uuid.UUID, change eventResultRepo.Change) bool {
+	if change.Kind != eventResultRepo.ChangeTeamChallengeSolved && change.Kind != eventResultRepo.ChangeTeamChallengeUnsolved {
+		return false
+	}
+	var payload teamChallengeResultChange
+	if err := json.Unmarshal(change.Payload, &payload); err != nil {
+		return true
+	}
+	return vis.restrictsSolveChange(own, &payload.TeamID)
 }
 
 // shownTeams is who a viewer's board shows: the visible teams, the top RowsLimit of them, and the viewer's own

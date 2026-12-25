@@ -8,7 +8,7 @@ import (
 
 // Error-code convention: see internal/model/exercise/errors.go. Enforced by
 // `mise run lint:errors`. Each var has exactly one non-test call site.
-// EventObjectCode: next free detail code: 60 (55-59: live screens, eventContentModel).
+// EventObjectCode: next free detail code: 65 (55-59: live screens, eventContentModel; 60-61: answer files).
 //
 // EventObjectCode — detail codes 10–13 are reserved by eventContent.
 var (
@@ -48,8 +48,8 @@ var (
 
 	ErrEventScoringProfileInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("Event scoring profile is invalid").WithDetailCode(9)
-	ErrEventStaticPointsInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
-					WithMessage("Static scoring needs points per task from 1 to 999").WithDetailCode(33)
+	ErrEventPointsTableInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The points table needs a value from 1 to 999 for every difficulty").WithDetailCode(99)
 	// multi-site: platform and public names must both be nonempty.
 	ErrEventNameInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 				WithMessage("Event name is required").WithDetailCode(14)
@@ -68,13 +68,13 @@ var (
 	// infrastructure (at creation or before publication) while Laboratory is
 	// not connected.
 	ErrEventInfrastructureUnavailable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-						WithMessage("Infrastructure challenges need a connected laboratory").WithDetailCode(23)
+						WithMessage("Infrastructure tasks need a connected laboratory").WithDetailCode(23)
 	// ErrEventInfrastructureLocked: the flag changes only before publication.
 	ErrEventInfrastructureLocked = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("Infrastructure can be changed only before the event is published").WithDetailCode(40)
 	// ErrEventInfrastructureInUse: sets with infrastructure are still attached.
 	ErrEventInfrastructureInUse = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Detach the exercises that need infrastructure before turning it off").WithDetailCode(41)
+					WithMessage("Detach the tasks that need infrastructure before turning it off").WithDetailCode(41)
 
 	// Files attached to "File" questions of participant and team answers.
 	ErrAnswerFileFieldInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
@@ -89,39 +89,119 @@ var (
 				WithMessage("Answer file not found").WithDetailCode(31)
 	ErrAnswerFileUnavailable = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("The answer references a file that cannot be used").WithDetailCode(32)
+	// ErrAnswerFilePendingLimit: too many uploads of one question wait for an answer; saving the answer (or
+	// waiting for the unused ones to expire) frees them.
+	ErrAnswerFilePendingLimit = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Too many files of this question wait to be saved with an answer").WithDetailCode(60)
+	// ErrAnswerFileQuotaExceeded: the person's files of the event together would exceed the byte budget.
+	ErrAnswerFileQuotaExceeded = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Your files for this event exceed the total size allowed").WithDetailCode(61)
 
 	// Event stages (docs/specs/event-stages.md). EventObjectCode detail codes 43-52.
 	ErrEventStageNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage not found").WithDetailCode(43)
+				WithMessage("Event part not found").WithDetailCode(43)
 	// ErrEventStageInvalid: the name or the times of a stage are not valid.
 	ErrEventStageInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage name or times are invalid").WithDetailCode(44)
+				WithMessage("Event part name or times are invalid").WithDetailCode(44)
 	// ErrEventStageOverlap: the stage would overlap another stage of the event.
 	ErrEventStageOverlap = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage overlaps another stage").WithDetailCode(45)
+				WithMessage("Event part overlaps another part").WithDetailCode(45)
 	ErrEventStageNameExists = err.ErrObjectExists.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage with this name already exists").WithDetailCode(46)
+				WithMessage("Event part with this name already exists").WithDetailCode(46)
 	// ErrEventStageOutsideEvent: a stage must stay inside the configured event bounds.
 	ErrEventStageOutsideEvent = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
-					WithMessage("Stage times must stay within the event schedule and platform availability window").WithDetailCode(47)
+					WithMessage("Part times must stay within the event schedule and platform availability window").WithDetailCode(47)
 	// ErrEventStageClosedLocked: a closed stage accepts only a new name and nothing new in it.
 	ErrEventStageClosedLocked = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("The stage is closed and cannot be changed").WithDetailCode(48)
+					WithMessage("The part is closed and cannot be changed").WithDetailCode(48)
 	// ErrEventStageOpenedLocked: once a stage has opened, its opening time stays and nothing is removed from it.
 	ErrEventStageOpenedLocked = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("The stage has opened: nothing can be removed from it or moved out of it").WithDetailCode(49)
+					WithMessage("The part has opened: nothing can be removed from it or moved out of it").WithDetailCode(49)
 	// ErrEventStageNotDeletable: only an upcoming stage without exercises can be deleted.
 	ErrEventStageNotDeletable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Only an upcoming stage without exercises can be deleted").WithDetailCode(50)
+					WithMessage("Only an upcoming part without tasks can be deleted").WithDetailCode(50)
 	// ErrEventStageNeedsSchedule: stages need a configured event start.
 	ErrEventStageNeedsSchedule = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Stages need a configured event start").WithDetailCode(51)
+					WithMessage("Parts need a configured event start").WithDetailCode(51)
 	// ErrEventStageNotOpen: only an open stage can be closed now.
 	ErrEventStageNotOpen = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-				WithMessage("Only an open stage can be closed now").WithDetailCode(52)
+				WithMessage("Only an open part can be closed now").WithDetailCode(52)
 	ErrEventStageBoundFinishMissing = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Schedule the event finish before binding a stage closing to it").WithDetailCode(54)
+					WithMessage("Schedule the event finish before binding a part closing to it").WithDetailCode(54)
+	// ErrEventDeleteWhilePublished: a published event that has not finished is finished or archived before deletion.
+	ErrEventDeleteWhilePublished = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("A published event that has not finished cannot be deleted: finish or archive it first").WithDetailCode(62)
+	// ErrEventDeleteNameMismatch: the name sent to confirm a deletion is not the event's name.
+	ErrEventDeleteNameMismatch = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The name sent to confirm the deletion does not match the event").WithDetailCode(63)
+	// ErrEventNotArchived: only an archived event is restored.
+	ErrEventNotArchived = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("Only an archived event can be restored").WithDetailCode(64)
+	// ErrEventJournalReasonTooLong: the reason a person gave for an action is longer than the event journal keeps.
+	ErrEventJournalReasonTooLong = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The reason is too long").WithDetailCode(70)
 	// ErrEventArchived: an archived event is read-only for every manage write.
 	ErrEventArchived = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("Event is archived and read-only").WithDetailCode(53)
+
+	// Start by the button (wave 2; detail codes 80-91 are this feature's).
+	// ErrEventRunNotPressable: the start is not by the button, or it has been pressed already.
+	ErrEventRunNotPressable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The start is not by the button or the button has already been pressed").WithDetailCode(80)
+	// ErrEventRunEndBeforeStart: the end would not be after the real start.
+	ErrEventRunEndBeforeStart = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("The end is not after the start: keep the duration or move the end").WithDetailCode(81)
+	// ErrEventRunNotPressed: nothing to take back.
+	ErrEventRunNotPressed = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The button has not been pressed").WithDetailCode(82)
+	// ErrEventRunCancelTooLate: T0 is less than a second away or has passed.
+	ErrEventRunCancelTooLate = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("The start can no longer be taken back").WithDetailCode(83)
+	// ErrEventRunExtendInvalid: the extension is not between 1 and 720 minutes.
+	ErrEventRunExtendInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The extension must be between 1 and 720 minutes").WithDetailCode(84)
+	// ErrEventRunEnded: what is over is not reopened by an extension.
+	ErrEventRunEnded = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The event or part has ended or has no end to move").WithDetailCode(85)
+	// ErrEventRunNotRunning: only a running event is finished by hand.
+	ErrEventRunNotRunning = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The event is not running").WithDetailCode(98)
+	// ErrEventRunNotReady: the machines are not ready; the answer lists what is missing.
+	ErrEventRunNotReady = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("Machines are not ready: start anyway to open the tasks as they are").WithDetailCode(86)
+	// ErrEventRunOverlap: the new window would overlap another part.
+	ErrEventRunOverlap = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The part would overlap another part").WithDetailCode(87)
+	// ErrEventRunNotStartable: the event is not published, is over, or is withdrawn.
+	ErrEventRunNotStartable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The event is not in a state to be started").WithDetailCode(88)
+	// ErrEventStageKindUnsupported: a part of the type Attack-Defense can be stored, but the game does not exist yet.
+	ErrEventStageKindUnsupported = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("This type of part is not available yet").WithDetailCode(89)
+	// ErrEventRunBusy: another decision holds the resource calendar; nothing was written, try again.
+	// ErrEventStageTeamsUnknown: some of the given teams are not teams of the event (or are the moderators' own); the answer
+	// carries how many. Nothing was written.
+	ErrEventStageTeamsUnknown = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Some of the teams are not teams of this event").WithDetailCode(92)
+	// ErrEventStageTeamsConfirm: the change takes the part away from teams in the middle of the game; the answer lists how
+	// many and which (at most 20). Send it again with the confirmation. Nothing was written.
+	ErrEventStageTeamsConfirm = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("Teams would lose the open part: confirm the change").WithDetailCode(93)
+	// ErrEventStageRatingWeight: the weight of a part in the overall rating is a whole number from 0 to 100.
+	ErrEventStageRatingWeight = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The weight of a part is a whole number from 0 to 100").WithDetailCode(94)
+	// ErrEventStageRatingConfirm: the part has begun; a new weight changes the places of the teams, so it is sent again with the confirmation.
+	ErrEventStageRatingConfirm = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("The places will change: confirm the new weight of the part").WithDetailCode(95)
+	// ErrEventStageTeamsReason: the reason code of a list of teams is not one the organizer may give.
+	ErrEventStageTeamsReason = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The reason of the list of teams is not valid").WithDetailCode(96)
+	// ErrEventRatingPreview: the preview needs the first N places or a minimal rating, and a known part as the source.
+	ErrEventRatingPreview = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+				WithMessage("The preview needs the number of places or a minimal rating, and a part of this event").WithDetailCode(97)
+	ErrEventRunBusy = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+			WithMessage("The calendar is busy with another start: try again").WithDetailCode(91)
+	// ErrEventRunNoCapacity: the laboratory cannot hold the machines for the longer window.
+	ErrEventRunNoCapacity = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The laboratory has no room for the longer window: keep the end time").WithDetailCode(90)
 )

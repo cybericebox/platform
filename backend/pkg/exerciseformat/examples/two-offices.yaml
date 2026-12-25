@@ -1,0 +1,54 @@
+# Title: Two offices and a router
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: два офіси"
+  description: "Дві внутрішні мережі та маршрутизатор між ними."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: remote
+            name: "Дістань прапор з другого офісу"
+            description: "Ви за робочим компʼютером першого офісу {{desk}}. Сервер другого офісу має адресу 10.20.0.10."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: desk, kind: external.link, device_name: desk, access: terminal}
+        topology:
+          devices:
+            - name: desk
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              # A browser console for training; do not add it to modules for events.
+              access: [{kind: terminal, command: /bin/sh}]
+              interfaces:
+                - name: eth0
+                  ip:
+                    type: static
+                    addresses: [10.10.0.10/24]
+                    # The way to the other office, and there the way back: a route on both sides.
+                    routes: [{dst: 10.20.0.0/24, via: 10.10.0.1}]
+            # A container device forwards packets in the standard laboratory.
+            - name: router
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              interfaces:
+                - {name: eth0, ip: {type: static, addresses: [10.10.0.1/24]}}
+                - {name: eth1, ip: {type: static, addresses: [10.20.0.1/24]}}
+            - name: branch
+              type: node
+              image: busybox:1.37
+              command: [httpd, -f, -p, "80", -h, /srv]
+              interfaces:
+                - name: eth0
+                  ip:
+                    type: static
+                    addresses: [10.20.0.10/24]
+                    routes: [{dst: 10.10.0.0/24, via: 10.20.0.1}]
+              bootstrap:
+                files: [{path: /srv/index.html, content: "{{task.remote}}"}]
+          connections:
+            - endpoints: [{kind: device, device: desk, interface: eth0}, {kind: device, device: router, interface: eth0}]
+            - endpoints: [{kind: device, device: router, interface: eth1}, {kind: device, device: branch, interface: eth0}]

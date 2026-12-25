@@ -3,6 +3,7 @@ package http
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,13 +11,16 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler"
 	_ "github.com/cybericebox/backend/internal/delivery/controller/http/handler/apidocs"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 )
 
 type (
@@ -40,18 +44,30 @@ type (
 		Inflight config.InflightConfig
 		// ErrorJournal receives 5xx, panics, 403, 429 and the 404 counters; nil captures nothing.
 		ErrorJournal errjournal.Sink
+		// Rights reads the grants the routes ask for.
+		Rights protection.RightsStore
+		// Factors says who has a second factor.
+		Factors rights.Factors
 	}
 )
 
 // hardenRouter sets how the client address is found and what every request and response is held to. No
 // forwarding header is trusted (gin gets no trusted proxy, so ClientIP is the connection's own address). The
-// client address the handlers record is clientaddr.FromRequest: the same peer, except CF-Connecting-IP on a
-// connection with a verified client certificate. A client must not choose its address to dodge the per-address
+// client address the handlers record is clientaddr.FromRequest: the same peer, except where a rule of
+// CLIENT_IP_TRUST trusts a header (default: CF-Connecting-IP on a connection with a verified client certificate). A client must not choose its address to dodge the per-address
 // limits. Every body is capped.
 func hardenRouter(router *gin.Engine, cfg *config.HTTPControllerConfig) error {
 	if err := router.SetTrustedProxies(nil); err != nil {
 		return err
 	}
+	policy, err := clientaddr.Parse(cfg.ClientIPTrust)
+	if err != nil {
+		return fmt.Errorf("CLIENT_IP_TRUST: %w", err)
+	}
+	router.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(clientaddr.NewContext(c.Request.Context(), policy))
+		c.Next()
+	})
 	router.Use(middleware.BodyLimit(cfg.MaxBodyBytes), middleware.SecurityHeaders)
 	return nil
 }
@@ -83,7 +99,7 @@ func NewController(deps Dependencies) *Controller {
 	}
 
 	// add global middleware for error handling
-	router.Use(response.WithErrorHandler)
+	router.Use(response.WithErrorHandler, routerights.NameConfirmation)
 	router.Use(middleware.CaptureRequestReceivedAt())
 
 	// build protection middleware and wire it into the handler aggregator
@@ -92,6 +108,8 @@ func NewController(deps Dependencies) *Controller {
 		UseCase: deps.UseCase,
 		Config:  deps.AuthConfig,
 		Limiter: limiter,
+		Rights:  deps.Rights,
+		Factors: deps.Factors,
 	})
 
 	// This service answers on exactly one host, api.<domain> — every other

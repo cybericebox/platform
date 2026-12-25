@@ -125,6 +125,7 @@ func importExample(t *testing.T, files map[string][]byte) (*fakeMedia, [][]byte,
 	require.NoError(t, err)
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	media := newFakeMedia()
@@ -140,7 +141,7 @@ func importExample(t *testing.T, files map[string][]byte) (*fakeMedia, [][]byte,
 			return postgres.ExerciseVersion{ID: arg.ID, ExerciseID: arg.ExerciseID, Status: arg.Status, Variants: arg.Variants, CreatedAt: arg.CreatedAt}, nil
 		}).AnyTimes()
 	q.EXPECT().SetImportedExercisePointers(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 	_, err = uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{
 		Archive: archive, CreatedBy: uuid.FromStringOrNil("0192f0a0-0000-7000-8000-0000000000aa"),
 	})
@@ -158,8 +159,9 @@ func importExamplePublishable(t *testing.T, files map[string][]byte) error {
 	archive, err := exercise.BuildArchiveNoManifest(files)
 	require.NoError(t, err)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	return uc.ImportedVersionPublishable(context.Background(), archive)
 }
 
@@ -192,7 +194,7 @@ func TestExampleArchive_ContainsOnlyYAMLAndFiles(t *testing.T) {
 func TestExampleArchive_StartsWithSchema(t *testing.T) {
 	root := exampleRoot(t, exampleEntries(t)["exercise.yaml"]).Content[0]
 	require.Equal(t, "schema", root.Content[0].Value)
-	require.Equal(t, "cib-exercise/1.0", root.Content[1].Value)
+	require.Equal(t, "cib-exercise/2.0", root.Content[1].Value)
 }
 
 func TestExampleArchive_ImportsCleanly(t *testing.T) {
@@ -204,12 +206,13 @@ func TestExampleArchive_ImportsCleanly(t *testing.T) {
 
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	media := newFakeMedia()
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.CreateExerciseParams) (postgres.Exercise, error) {
-			require.Equal(t, "Приклад завдання", arg.Name)
+			require.Equal(t, "Приклад модуля", arg.Name)
 			return postgres.Exercise{ID: arg.ID, Name: arg.Name, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
 	var variants []exerciseModel.Variant
@@ -220,18 +223,21 @@ func TestExampleArchive_ImportsCleanly(t *testing.T) {
 			return postgres.ExerciseVersion{ID: arg.ID, ExerciseID: arg.ExerciseID, Status: arg.Status, Variants: arg.Variants, CreatedAt: arg.CreatedAt}, nil
 		})
 	q.EXPECT().SetImportedExercisePointers(gomock.Any(), gomock.Any()).Return(nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 	imported, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{
 		Archive: imports[0].Archive, CreatedBy: uuid.FromStringOrNil("0192f0a0-0000-7000-8000-0000000000aa"),
 	})
 	require.NoError(t, err)
-	require.Equal(t, "Приклад завдання", imported.Name)
+	require.Equal(t, "Приклад модуля", imported.Name)
 
 	require.Len(t, variants, 2)
 	base, linked := variants[0], variants[1]
 	require.Equal(t, 2, base.Weight, "the example's base variant is given out twice as often")
 	require.Equal(t, 1, linked.EffectiveWeight(), "a variant without weight counts as 1")
-	require.Len(t, base.Tasks, 4)
+	require.Len(t, base.Tasks, 7)
+	require.True(t, base.Tasks[4].IsTheory())
+	require.Equal(t, exerciseModel.AnswerTypeMatch, base.Tasks[5].Check.Answer.Type)
+	require.Equal(t, []string{"ARP", "Address Resolution Protocol"}, base.Tasks[6].Check.Answer.Accept)
 	require.Contains(t, string(base.Tasks[0].Description), `"type":"variable"`)
 	require.Contains(t, string(base.Tasks[0].Description), `"varName":"server"`)
 	require.Len(t, base.Topology.Devices, 6)
@@ -247,7 +253,11 @@ func TestExampleArchive_ImportsCleanly(t *testing.T) {
 	require.Equal(t, "1.1.1.1", devices["out"].DNS)
 	require.Equal(t, exerciseModel.SecurityPresetStandard, web.SecurityPreset)
 	require.Equal(t, exerciseModel.SecurityPresetExtended, devices["db"].SecurityPreset)
-	require.Nil(t, base.Topology.VisualRender, "visual_render: null is no layout")
+	webLayout := exerciseModel.DocumentLayout(base.Topology.VisualRender, base.Topology.Devices)
+	require.NotNil(t, webLayout)
+	require.Equal(t, "database", webLayout.Icons["db"], "the picture is written by name and stored by id")
+	require.NotContains(t, string(base.Topology.VisualRender), `"web"`)
+	require.Empty(t, base.Topology.LayoutProblems())
 	require.True(t, web.WaitReadyFile)
 	httpAccess, hasHTTP := web.HTTPAccess()
 	require.True(t, hasHTTP)
@@ -372,12 +382,40 @@ func TestExampleArchive_EveryKeyHasEndOfLineComment(t *testing.T) {
 // the key, its path or the object it belongs to. versions and variants carry the attachments, so without them
 // the first error is the file nothing links to any more.
 var requiredKeyErrors = map[string]string{
-	"versions[1].variants[1].opponents[1].role": "opponent of the variant is invalid",
-	"versions[1].variants[1].opponents[1].band": "opponent of the variant is invalid",
-	"versions[1].variants[1].opponents[1].goal": "opponent of the variant is invalid",
+	"versions[1].variants[1].topology.devices[6].dhcp_ranges[1].end":    "dhcp ranges or the dns address of a gateway are invalid",
+	"versions[1].variants[1].topology.devices[6].dhcp_ranges[1].start":  "dhcp ranges or the dns address of a gateway are invalid",
+	"versions[1].variants[1].tasks[5].name":                             "task name must be 3-50 characters",
+	"versions[1].variants[1].tasks[5].kind":                             "task difficulty is invalid",
+	"versions[1].variants[1].tasks[5].content":                          "content of the theory task is invalid",
+	"versions[1].variants[1].tasks[5].content[1].type":                  "content[1].doc",
+	"versions[1].variants[1].tasks[5].content[1].doc":                   "content[1].doc",
+	"versions[1].variants[1].tasks[5].content[2].type":                  "content[2].title",
+	"versions[1].variants[1].tasks[5].content[2].provider":              "content[2].provider",
+	"versions[1].variants[1].tasks[5].content[2].video_id":              "content[2].video_id",
+	"versions[1].variants[1].tasks[6].name":                             "task name must be 3-50 characters",
+	"versions[1].variants[1].tasks[6].description":                      "task description is required before publication",
+	"versions[1].variants[1].tasks[6].difficulty":                       "task difficulty is invalid",
+	"versions[1].variants[1].tasks[6].check":                            "a task needs exactly one check",
+	"versions[1].variants[1].tasks[6].check.answer":                     "a task needs exactly one check",
+	"versions[1].variants[1].tasks[6].check.answer.type":                "check.answer.type",
+	"versions[1].variants[1].tasks[6].check.answer.pairs":               "check.answer.pairs",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[1].left":       "check.answer.pairs[1]",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[1].right":      "check.answer.pairs[1]",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[2].left":       "check.answer.pairs[2]",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[2].right":      "check.answer.pairs[2]",
+	"versions[1].variants[1].tasks[6].check.answer.distractors[1].text": "check.answer.distractors[1]",
+	"versions[1].variants[1].tasks[7].name":                             "task name must be 3-50 characters",
+	"versions[1].variants[1].tasks[7].description":                      "task description is required before publication",
+	"versions[1].variants[1].tasks[7].difficulty":                       "task difficulty is invalid",
+	"versions[1].variants[1].tasks[7].check":                            "a task needs exactly one check",
+	"versions[1].variants[1].tasks[7].check.answer":                     "a task needs exactly one check",
+	"versions[1].variants[1].tasks[7].check.answer.type":                "check.answer.type",
+	"versions[1].variants[1].opponents[1].role":                         "opponent of the variant is invalid",
+	"versions[1].variants[1].opponents[1].band":                         "opponent of the variant is invalid",
+	"versions[1].variants[1].opponents[1].goal":                         "opponent of the variant is invalid",
 	"schema":                                "schema",
-	"exercise":                              "exercise name",
-	"exercise.name":                         "exercise name",
+	"exercise":                              "module name",
+	"exercise.name":                         "module name",
 	"versions":                              "nothing links to",
 	"versions[1].variants":                  "nothing links to",
 	"versions[1].variants[1].tasks[1].name": "task name must be 3-50 characters",
@@ -385,16 +423,16 @@ var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].tasks[1].difficulty":                                            "task difficulty is invalid",
 	"versions[1].variants[1].tasks[1].check":                                                 "a task needs exactly one check",
 	"versions[1].variants[1].tasks[1].check.answer":                                          "a task needs exactly one check",
-	"versions[1].variants[1].tasks[1].check.answer.type":                                     "check.answer.type: required",
+	"versions[1].variants[1].tasks[1].check.answer.type":                                     "check.answer.type",
 	"versions[1].variants[1].tasks[2].check":                                                 "a substitution names a task or a variable that does not exist",
 	"versions[1].variants[1].tasks[2].check.answer":                                          "a substitution names a task or a variable that does not exist",
-	"versions[1].variants[1].tasks[2].check.answer.type":                                     "check.answer.type: required",
+	"versions[1].variants[1].tasks[2].check.answer.type":                                     "check.answer.type",
 	"versions[1].variants[1].tasks[3].name":                                                  "task name must be 3-50 characters",
 	"versions[1].variants[1].tasks[3].description":                                           "task description is required before publication",
 	"versions[1].variants[1].tasks[3].difficulty":                                            "task difficulty is invalid",
 	"versions[1].variants[1].tasks[3].check":                                                 "a task needs exactly one check",
 	"versions[1].variants[1].tasks[3].check.answer":                                          "a task needs exactly one check",
-	"versions[1].variants[1].tasks[3].check.answer.type":                                     "check.answer.type: required",
+	"versions[1].variants[1].tasks[3].check.answer.type":                                     "check.answer.type",
 	"versions[1].variants[1].tasks[3].check.answer.values":                                   "the answer of the task is invalid",
 	"versions[1].variants[1].tasks[4].name":                                                  "task name must be 3-50 characters",
 	"versions[1].variants[1].tasks[4].description":                                           "task description is required before publication",
@@ -402,29 +440,29 @@ var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].tasks[4].check":                                                 "a task needs exactly one check",
 	"versions[1].variants[1].tasks[4].check.state":                                           "a task needs exactly one check",
 	"versions[1].variants[1].tasks[4].check.state.conditions":                                "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[1].device":                      "conditions[1].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[1].file":                        "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[1].device":                      "check.state.conditions[1].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[1].file":                        "check.state.conditions[1].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[1].file.path":                   "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[2].device":                      "conditions[2].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[2].custom":                      "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[2].device":                      "check.state.conditions[2].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[2].custom":                      "check.state.conditions[2].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[2].custom.run":                  "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[3].device":                      "conditions[3].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[3].directory":                   "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[3].device":                      "check.state.conditions[3].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[3].directory":                   "check.state.conditions[3].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[3].directory.path":              "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[4].device":                      "conditions[4].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[4].process":                     "must hold exactly one observation",
-	"versions[1].variants[1].tasks[4].check.state.conditions[5].device":                      "conditions[5].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[5].port":                        "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[4].device":                      "check.state.conditions[4].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[4].process":                     "check.state.conditions[4].observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[5].device":                      "check.state.conditions[5].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[5].port":                        "check.state.conditions[5].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[5].port.port":                   "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[6].device":                      "conditions[6].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[6].kernel_param":                "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[6].device":                      "check.state.conditions[6].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[6].kernel_param":                "check.state.conditions[6].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[6].kernel_param.name":           "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[7].device":                      "conditions[7].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[7].request":                     "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[7].device":                      "check.state.conditions[7].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[7].request":                     "check.state.conditions[7].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[7].request.protocol":            "the state check of the task is invalid",
 	"versions[1].variants[1].tasks[4].check.state.conditions[7].request.port":                "the state check of the task is invalid",
-	"versions[1].variants[1].tasks[4].check.state.conditions[8].device":                      "conditions[8].device: required",
-	"versions[1].variants[1].tasks[4].check.state.conditions[8].permission":                  "must hold exactly one observation",
+	"versions[1].variants[1].tasks[4].check.state.conditions[8].device":                      "check.state.conditions[8].device",
+	"versions[1].variants[1].tasks[4].check.state.conditions[8].permission":                  "check.state.conditions[8].observation",
 	"versions[1].variants[1].tasks[4].check.state.conditions[8].permission.user":             "the state check of the task is invalid",
 	"versions[1].variants[1].tasks[4].check.state.conditions[8].permission.path":             "the state check of the task is invalid",
 	"versions[1].variants[1].topology.variables[1].name":                                     "a variable of the infrastructure is invalid",
@@ -458,7 +496,7 @@ var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].topology.devices[6].name":                                       "device named \"out\"",
 	"versions[1].variants[1].topology.devices[6].type":                                       "device type is invalid",
 	"versions[1].variants[1].topology.devices[1].name":                                       "device named \"web\"",
-	"versions[1].variants[1].topology.devices[1].type":                                       "the state check of the task is invalid", // a condition looks at a node, and the device is no node without a type
+	"versions[1].variants[1].topology.devices[1].type":                                       "device type is invalid", // a condition looks at a node, and the device is no node without a type
 	"versions[1].variants[1].topology.devices[1].access[1].kind":                             "a runtime setting of the device is invalid",
 	"versions[1].variants[1].topology.devices[1].access[1].port":                             "a runtime setting of the device is invalid",
 	"versions[1].variants[1].topology.devices[1].access[1].protocol":                         "a runtime setting of the device is invalid",
@@ -494,54 +532,56 @@ var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].topology.devices[2].interfaces[3].ip":                           "device interface is invalid",
 	"versions[1].variants[1].topology.devices[2].interfaces[3].ip.type":                      "device interface is invalid",
 	"versions[1].variants[1].topology.devices[3].name":                                       "device named \"sw1\"",
-	// sw1 is the foothold of the example's opponent: without its type it is no segment, which that check names first
-	"versions[1].variants[1].topology.devices[3].type":                       "opponent of the variant is invalid",
-	"versions[1].variants[1].topology.devices[4].name":                       "device named \"hub1\"",
-	"versions[1].variants[1].topology.devices[4].type":                       "device type is invalid",
-	"versions[1].variants[1].topology.connections[1].endpoints":              "connection must have exactly two endpoints",
-	"versions[1].variants[1].topology.connections[1].endpoints[1].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[1].endpoints[1].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[1].endpoints[1].interface": "connection endpoint references a missing device or interface",
-	"versions[1].variants[1].topology.connections[1].endpoints[2].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[1].endpoints[2].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[1].endpoints[2].interface": "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
-	"versions[1].variants[1].topology.connections[2].endpoints":              "connection must have exactly two endpoints",
-	"versions[1].variants[1].topology.connections[2].endpoints[1].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[2].endpoints[1].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[2].endpoints[1].interface": "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
-	"versions[1].variants[1].topology.connections[2].endpoints[2].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[2].endpoints[2].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[2].endpoints[2].interface": "connection endpoint references a missing device or interface",
-	"versions[1].variants[1].topology.connections[3].endpoints":              "connection must have exactly two endpoints",
-	"versions[1].variants[1].topology.connections[3].endpoints[1].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[3].endpoints[1].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[3].endpoints[1].interface": "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
-	"versions[1].variants[1].topology.connections[3].endpoints[2].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[3].endpoints[2].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[3].endpoints[2].interface": "connection endpoint references a missing device or interface",
-	"versions[1].variants[1].topology.connections[4].endpoints":              "connection must have exactly two endpoints",
-	"versions[1].variants[1].topology.connections[4].endpoints[1].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[4].endpoints[1].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[4].endpoints[1].interface": "connection endpoint references a missing device or interface",
-	"versions[1].variants[1].topology.connections[4].endpoints[2].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[4].endpoints[2].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[4].endpoints[2].interface": "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
-	"versions[1].variants[1].topology.connections[5].endpoints":              "connection must have exactly two endpoints",
-	"versions[1].variants[1].topology.connections[5].endpoints[1].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[5].endpoints[1].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[5].endpoints[1].interface": "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
-	"versions[1].variants[1].topology.connections[5].endpoints[2].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[5].endpoints[2].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[5].endpoints[2].interface": "connection endpoint references a missing device or interface",
-	"versions[1].variants[1].topology.connections[6].endpoints":              "connection must have exactly two endpoints",
-	"versions[1].variants[1].topology.connections[6].endpoints[1].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[6].endpoints[1].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[6].endpoints[1].interface": "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
-	"versions[1].variants[1].topology.connections[6].endpoints[2].kind":      "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[6].endpoints[2].device":    "connection must have exactly two valid endpoints",
-	"versions[1].variants[1].topology.connections[6].endpoints[2].interface": "connection endpoint references a missing device or interface",
-	"versions[1].variants[2].linked_to":                                      "device_images is only for a linked variant (with linked_to)",
-	"versions[1].variants[2].tasks[1].attachments[1].file":                   "an archive path is not allowed",
+	"versions[1].variants[1].topology.devices[3].type":                                       "device type is invalid",
+	"versions[1].variants[1].topology.devices[4].name":                                       "device named \"hub1\"",
+	"versions[1].variants[1].topology.devices[4].type":                                       "device type is invalid",
+	"versions[1].variants[1].topology.connections[1].endpoints":                              "connection must have exactly two endpoints",
+	"versions[1].variants[1].topology.connections[1].endpoints[1].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[1].endpoints[1].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[1].endpoints[1].interface":                 "connection endpoint references a missing device or interface",
+	"versions[1].variants[1].topology.connections[1].endpoints[2].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[1].endpoints[2].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[1].endpoints[2].interface":                 "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
+	"versions[1].variants[1].topology.connections[2].endpoints":                              "connection must have exactly two endpoints",
+	"versions[1].variants[1].topology.connections[2].endpoints[1].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[2].endpoints[1].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[2].endpoints[1].interface":                 "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
+	"versions[1].variants[1].topology.connections[2].endpoints[2].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[2].endpoints[2].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[2].endpoints[2].interface":                 "connection endpoint references a missing device or interface",
+	"versions[1].variants[1].topology.connections[3].endpoints":                              "connection must have exactly two endpoints",
+	"versions[1].variants[1].topology.connections[3].endpoints[1].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[3].endpoints[1].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[3].endpoints[1].interface":                 "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
+	"versions[1].variants[1].topology.connections[3].endpoints[2].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[3].endpoints[2].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[3].endpoints[2].interface":                 "connection endpoint references a missing device or interface",
+	"versions[1].variants[1].topology.connections[4].endpoints":                              "connection must have exactly two endpoints",
+	"versions[1].variants[1].topology.connections[4].endpoints[1].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[4].endpoints[1].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[4].endpoints[1].interface":                 "connection endpoint references a missing device or interface",
+	"versions[1].variants[1].topology.connections[4].endpoints[2].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[4].endpoints[2].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[4].endpoints[2].interface":                 "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
+	"versions[1].variants[1].topology.connections[5].endpoints":                              "connection must have exactly two endpoints",
+	"versions[1].variants[1].topology.connections[5].endpoints[1].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[5].endpoints[1].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[5].endpoints[1].interface":                 "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
+	"versions[1].variants[1].topology.connections[5].endpoints[2].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[5].endpoints[2].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[5].endpoints[2].interface":                 "connection endpoint references a missing device or interface",
+	"versions[1].variants[1].topology.connections[6].endpoints":                              "connection must have exactly two endpoints",
+	"versions[1].variants[1].topology.connections[6].endpoints[1].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[6].endpoints[1].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[6].endpoints[1].interface":                 "switch or hub port must be gigabitethernet0/1 through gigabitethernet0/48",
+	"versions[1].variants[1].topology.connections[6].endpoints[2].kind":                      "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[6].endpoints[2].device":                    "connection must have exactly two valid endpoints",
+	"versions[1].variants[1].topology.connections[6].endpoints[2].interface":                 "connection endpoint references a missing device or interface",
+	"versions[1].narrative.placeholders[1].key":                                              "versions[1].narrative.story",
+	"versions[1].narrative.placeholders[1].kind":                                             "description placeholder is malformed",
+	"versions[1].narrative.placeholders[1].ip_reference":                                     "description placeholder is malformed",
+	"versions[1].variants[2].linked_to":                                                      "device_images is only for a linked variant (with linked_to)",
+	"versions[1].variants[2].tasks[1].attachments[1].file":                                   "an archive path is not allowed",
 }
 
 // Every key, at every level: an optional key may go (unless its comment says something here needs it, and then
@@ -579,11 +619,10 @@ func TestExampleArchive_ListsAllEnumValues(t *testing.T) {
 		},
 		"versions.variants.tasks.difficulty": {
 			"elementary",
-			"trivial",
 			"easy",
 			"medium",
 			"hard",
-			"insane",
+			"expert",
 		},
 		"versions.variants.tasks.hints.level": {
 			"nudge",
@@ -591,7 +630,9 @@ func TestExampleArchive_ListsAllEnumValues(t *testing.T) {
 			"steps",
 			"near_solution",
 		},
-		"versions.variants.tasks.check.answer.type":                       {"flag", "text"},
+		"versions.variants.tasks.check.answer.type":                       {"flag", "text", "one", "many", "match"},
+		"versions.variants.tasks.kind":                                    {"practice", "theory"},
+		"versions.variants.tasks.content.type":                            {"text", "image", "video", "embed", "file"},
 		"versions.variants.topology.devices.access.kind":                  {"http", "terminal", "vnc", "rdp"},
 		"versions.variants.topology.devices.access.protocol":              {"http", "https"},
 		"versions.variants.tasks.check.state.conditions.file.type":        {"file", "directory", "symlink"},
@@ -673,7 +714,8 @@ func TestExampleArchive_ImageCommentMentionsComingFileForm(t *testing.T) {
 
 func TestExampleArchive_NoIDs(t *testing.T) {
 	for _, key := range exampleKeys(exampleRoot(t, exampleEntries(t)["exercise.yaml"])) {
-		require.False(t, key.Name == "id" || strings.HasSuffix(key.Name, "_id"), "%s is an id", key.Path)
+		// video_id names a video at its provider, not an object of the platform
+		require.False(t, key.Name == "id" || strings.HasSuffix(key.Name, "_id") && key.Name != "video_id", "%s is an id", key.Path)
 	}
 }
 
@@ -693,7 +735,7 @@ func TestExampleArchive_LinkedVariantMinimal(t *testing.T) {
 	}
 	tasks, ok := linked["tasks"].([]any)
 	require.True(t, ok)
-	require.Len(t, tasks, 4)
+	require.Len(t, tasks, 7)
 	for _, item := range tasks {
 		task, isMap := item.(map[string]any)
 		require.True(t, isMap)

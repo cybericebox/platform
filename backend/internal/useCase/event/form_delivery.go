@@ -30,6 +30,7 @@ type FormDeliveryRepository interface {
 	LatestByFormID(context.Context, uuid.UUID) (eventFormRepo.Version, error)
 	ListRecipientCandidates(context.Context, uuid.UUID) ([]eventFormRepo.RecipientCandidate, error)
 	CreateDelivery(context.Context, eventFormRepo.Delivery) (bool, error)
+	LatestRegistrationAnswers(ctx context.Context, eventID uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error)
 }
 
 type formDeliveryRepositoryStore struct {
@@ -66,6 +67,7 @@ func (s *formDeliveryRepositoryStore) CreateFormDelivery(ctx context.Context, as
 		Dismissible:   assignment.Assignment.Dismissible,
 		Gates:         assignment.Assignment.Gates,
 		CreatedAt:     s.now().UTC(),
+		ForTeam:       assignment.Assignment.Subject.ForTeam(),
 	})
 	return err
 }
@@ -81,16 +83,57 @@ func (s *formDeliveryRepositoryStore) ResolveFormDeliveryRecipients(ctx context.
 	if err != nil {
 		return nil, err
 	}
+	var answers map[uuid.UUID]map[string]any
+	if audience.Kind == eventFormModel.AudienceByAnswer {
+		ids := make([]uuid.UUID, 0, len(candidates))
+		for _, candidate := range candidates {
+			ids = append(ids, candidate.UserID)
+		}
+		if answers, err = s.repo.LatestRegistrationAnswers(ctx, eventID, ids); err != nil {
+			return nil, err
+		}
+	}
 	users := make([]uuid.UUID, 0, len(candidates))
 	for _, candidate := range candidates {
-		if matchesFormAudience(candidate, audience) {
+		if matchesFormAudience(candidate, audience, answers[candidate.UserID]) {
 			users = append(users, candidate.UserID)
 		}
 	}
 	return users, nil
 }
 
-func matchesFormAudience(candidate eventFormRepo.RecipientCandidate, audience eventFormModel.Audience) bool {
+// ExpandFormDeliveryToTeams turns the people a requirement of a team reaches into every member of their teams; a person without
+// a team is not reached (a team has not answered through them).
+func (s *formDeliveryRepositoryStore) ExpandFormDeliveryToTeams(ctx context.Context, eventID uuid.UUID, users []uuid.UUID) ([]uuid.UUID, error) {
+	candidates, err := s.repo.ListRecipientCandidates(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	return expandToTeams(candidates, users), nil
+}
+
+// expandToTeams lists every member of the teams of users, once, in the order of the candidates.
+func expandToTeams(candidates []eventFormRepo.RecipientCandidate, users []uuid.UUID) []uuid.UUID {
+	chosen := make(map[uuid.UUID]struct{}, len(users))
+	for _, user := range users {
+		chosen[user] = struct{}{}
+	}
+	teams := map[uuid.UUID]bool{}
+	for _, candidate := range candidates {
+		if _, ok := chosen[candidate.UserID]; ok && candidate.TeamID != nil {
+			teams[*candidate.TeamID] = true
+		}
+	}
+	out := make([]uuid.UUID, 0, len(users))
+	for _, candidate := range candidates {
+		if candidate.TeamID != nil && teams[*candidate.TeamID] {
+			out = append(out, candidate.UserID)
+		}
+	}
+	return out
+}
+
+func matchesFormAudience(candidate eventFormRepo.RecipientCandidate, audience eventFormModel.Audience, answers map[string]any) bool {
 	switch audience.Kind {
 	case eventFormModel.AudienceAllParticipants:
 		return true
@@ -104,6 +147,8 @@ func matchesFormAudience(candidate eventFormRepo.RecipientCandidate, audience ev
 		return candidate.TeamID == nil
 	case eventFormModel.AudienceTeamsBelowSize:
 		return candidate.TeamID != nil && audience.BelowSize != nil && candidate.TeamMemberCount < *audience.BelowSize
+	case eventFormModel.AudienceByAnswer:
+		return audience.Answer != nil && audience.Answer.Matches(answers)
 	default:
 		return false
 	}
@@ -126,6 +171,8 @@ type FormDeliveryStore interface {
 	ListActiveFutureTimedFormDeliveryAssignments(context.Context, uuid.UUID) ([]FormDeliveryAssignment, error)
 	ResolveFormDeliveryRecipients(context.Context, uuid.UUID, eventFormModel.Audience, *uuid.UUID) ([]uuid.UUID, error)
 	CreateFormDelivery(context.Context, FormDeliveryAssignment, uuid.UUID) error
+	// ExpandFormDeliveryToTeams is used for a requirement of a team: the people reached become every member of their teams.
+	ExpandFormDeliveryToTeams(context.Context, uuid.UUID, []uuid.UUID) ([]uuid.UUID, error)
 }
 
 func (s *formDeliveryRepositoryStore) ListActiveFutureTimedFormDeliveryAssignments(ctx context.Context, eventID uuid.UUID) ([]FormDeliveryAssignment, error) {
@@ -218,6 +265,11 @@ func MaterializeFormDeliveries(ctx context.Context, store FormDeliveryStore, eve
 	if err != nil {
 		return fmt.Errorf("form delivery: resolve recipients: %w", err)
 	}
+	if assignment.Assignment.Subject.ForTeam() {
+		if recipients, err = store.ExpandFormDeliveryToTeams(ctx, eventID, recipients); err != nil {
+			return fmt.Errorf("form delivery: expand to teams: %w", err)
+		}
+	}
 	for _, recipient := range recipients {
 		if err = store.CreateFormDelivery(ctx, assignment, recipient); err != nil {
 			return fmt.Errorf("form delivery: create delivery: %w", err)
@@ -254,6 +306,8 @@ func formTriggerForSignal(typ signalModel.Type) (eventFormModel.Trigger, bool) {
 		return eventFormModel.TriggerRegistrationOpenCompleted, true
 	case signalModel.TypeParticipantApprovalRegistrationSubmitted:
 		return eventFormModel.TriggerRegistrationApprovalSubmitted, true
+	case signalModel.TypeParticipantApprovalRegistrationApproved:
+		return eventFormModel.TriggerAfterApproval, true
 	default:
 		return "", false
 	}

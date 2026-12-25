@@ -25,6 +25,12 @@ type ResultsAccess struct {
 	// Screen: a live screen opened with this event's screen link — the
 	// read-only staff view of this event's results and nothing else.
 	Screen bool
+	// ScreenToken is that link's token: the results a screen gets are cut to
+	// the blocks of its own layout.
+	ScreenToken string
+	// Block is the results block a page reader reads through; without it a
+	// reader who is not staff reads no results.
+	Block *ResultsBlockRef
 }
 
 // GetResultsSnapshot is the public results read. liveScreen marks the live
@@ -42,12 +48,46 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if err = policy.readErr(now, liveScreen); err != nil {
 		return ResultsSnapshotView{}, err
 	}
-	return u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
+	scope, err := u.resultsScope(ctx, eventID, access, policy)
+	if err != nil {
+		return ResultsSnapshotView{}, err
+	}
+	needs, scene := scope.needsAt(policy, now, liveScreen)
+	// The progress columns are read only for a screen whose table asks for them (the editor draws its own sample).
+	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen, needs.BigTasks)
+	if err != nil || !scope.cut {
+		return hideTaskFacts(view, policy, access, now, false), err
+	}
+	full, fullTasks := view.Scoreboard, view.BigTasks
+	view = cutResultsForScreen(view, needs)
+	// A participant reading a page's table sees their own team even below the table's last place; a screen link has no viewer.
+	if own := policy.ownTeam(); own != nil && !access.Screen && needs.Scoreboard {
+		view.Scoreboard = withOwnRow(view.Scoreboard, full, *own, needs.ScoreboardRows)
+		view.BigTasks = keepOwnFirstFinish(view.BigTasks, fullTasks, *own)
+	}
+	view.Scene = scene
+	if needs.Tasks && view.Tasks == nil {
+		u.attachTaskFacts(ctx, eventID, &view)
+	}
+	return hideTaskFacts(view, policy, access, now, needs.TaskCountShown), nil
+}
+
+// hideTaskFacts keeps the number of tasks and their points from being read before the start along with the rest: the
+// number goes only to a screen with a widget that draws it, the points to none (no widget draws them before anyone
+// scores). Staff read both; a hall screen opened by its link is for the audience.
+func hideTaskFacts(view ResultsSnapshotView, policy resultsPolicy, access ResultsAccess, now time.Time, countShown bool) ResultsSnapshotView {
+	if (!policy.manager || access.Screen) && !policy.event.Lifecycle.HasStarted(now) {
+		view.MaxPoints = nil
+		if !countShown {
+			view.Tasks = nil
+		}
+	}
+	return view
 }
 
 // resultsSnapshot uses the already-authorized policy for both snapshots and
 // frozen subscriptions, without repeating the subscription's viewer lookup.
-func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, shared *sharedResults, policy resultsPolicy, now time.Time, liveScreen bool) (ResultsSnapshotView, error) {
+func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, shared *sharedResults, policy resultsPolicy, now time.Time, liveScreen, withTasks bool) (ResultsSnapshotView, error) {
 	// The cursor was read before the projections below. A result transaction
 	// cannot expose a changed projection without committing its matching
 	// revision/change record. If a new commit races the following reads, SSE
@@ -90,12 +130,30 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 		if statErr != nil {
 			log.Warn().Err(statErr).Stringer("event_id", eventID).Msg("live results: task count failed")
 		} else {
-			view.Tasks = &statistics.PublishedChallengeCount
+			view.Tasks = &statistics.PublishedFlagCount
 			view.MaxPoints = &statistics.PublishedMaxPoints
 		}
 	}
+	// The organizer's participant visibility settings (staff and the live screen see everything).
+	vis := policy.visibility()
+	view.Display.SolvesVisibility, view.Display.ResultsDetail, view.Display.OwnPointsHidden = vis.solves, vis.detail, !vis.ownPoints
+	view.Scoreboard, view.Timeline = vis.presentSnapshot(view.Scoreboard, view.Timeline, own)
+	if withTasks && vis.showsTaskProgress() {
+		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now), policy.event.Lifecycle.HasStarted(now))
+	}
+	// The overall rating of the event (the cumulative rating): one read per revision, cut to the same visibility.
+	if view.Rating, err = u.ratingSnapshot(ctx, scores, eventID, cutoff, entries, settings, vis, own, !liveScreen); err != nil {
+		return ResultsSnapshotView{}, err
+	}
 	if !showRealNames {
 		maskRealNames(view.Scoreboard, own)
+		if view.Rating != nil {
+			for i := range view.Rating.Entries {
+				if row := &view.Rating.Entries[i]; row.NameIsReal && (own == nil || *own != row.TeamID) {
+					row.TeamName, row.NameHidden = "", true
+				}
+			}
+		}
 	}
 	if freeze.Applied {
 		view.Revision = frozenResultsVersion(view)
@@ -283,18 +341,38 @@ func (u *EventUseCase) ListOwnScoreTimeline(ctx context.Context, eventID, userID
 }
 
 func (u *EventUseCase) GetOwnResults(ctx context.Context, eventID, userID uuid.UUID) (OwnResultsView, error) {
+	view, _, err := u.ownResults(ctx, eventID, userID)
+	return view, err
+}
+
+// ownResults is GetOwnResults with the reader's policy. The place is told only while the results are visible to the
+// reader (not hidden, not participants-only for a guest, started) and the own total is shown; the points follow the
+// own-points setting alone.
+func (u *EventUseCase) ownResults(ctx context.Context, eventID, userID uuid.UUID) (OwnResultsView, resultsPolicy, error) {
 	p, err := u.participants.Get(ctx, eventID, userID)
 	if err != nil {
-		return OwnResultsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
+		return OwnResultsView{}, resultsPolicy{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
 	}
 	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-		return OwnResultsView{}, participantModel.ErrParticipantNotApproved.Err()
+		return OwnResultsView{}, resultsPolicy{}, participantModel.ErrParticipantNotApproved.Err()
 	}
 	// Under an applied freeze the own rank stays frozen (points stay live).
-	cutoff, err := u.ownResultsCutoff(ctx, eventID, userID)
+	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
 	if err != nil {
-		return OwnResultsView{}, err
+		return OwnResultsView{}, policy, err
 	}
+	view, err := u.ownResultsView(ctx, eventID, userID, p, policy)
+	if err != nil {
+		return OwnResultsView{}, policy, err
+	}
+	if policy.availability(time.Now()) != ResultsAvailable {
+		view.Entry.Rank = 0
+	}
+	return view, policy, nil
+}
+
+func (u *EventUseCase) ownResultsView(ctx context.Context, eventID, userID uuid.UUID, p participantModel.Participant, policy resultsPolicy) (OwnResultsView, error) {
+	cutoff := policy.freeze(time.Now(), false).cutoff()
 	entries, err := u.rankedScoreboard(ctx, u.scoreboard, eventID, cutoff, p.TeamID)
 	if err != nil {
 		return OwnResultsView{}, err
@@ -307,11 +385,16 @@ func (u *EventUseCase) GetOwnResults(ctx context.Context, eventID, userID uuid.U
 		if timelineErr != nil {
 			return OwnResultsView{}, timelineErr
 		}
-		return OwnResultsView{Entry: entry, Timeline: timeline}, nil
+		return OwnResultsView{Entry: policy.visibility().maskOwnEntry(entry), Timeline: timeline}, nil
 	}
 	// Hidden or not admitted teams are absent from the public ranking but
 	// still see their own results, without a rank.
-	return u.unrankedOwnResults(ctx, eventID, userID, *p.TeamID)
+	view, err := u.unrankedOwnResults(ctx, eventID, userID, *p.TeamID)
+	if err != nil {
+		return OwnResultsView{}, err
+	}
+	view.Entry = policy.visibility().maskOwnEntry(view.Entry)
+	return view, nil
 }
 
 func (u *EventUseCase) unrankedOwnResults(ctx context.Context, eventID, userID, teamID uuid.UUID) (OwnResultsView, error) {
@@ -333,9 +416,14 @@ func (u *EventUseCase) unrankedOwnResults(ctx context.Context, eventID, userID, 
 	entry := ScoreboardEntryView{TeamID: team.ID, TeamName: name}
 	for _, item := range timeline {
 		entry.Points += int64(item.Points)
-		entry.Solved++
-		solvedAt := item.SolvedAt
-		entry.LastSolveAt = &solvedAt
+		if item.IsSolve() {
+			entry.Solved++
+		}
+		// The tie-break moment of the public table: the last time points were gained.
+		if item.IsSolve() || item.Points > 0 {
+			solvedAt := item.SolvedAt
+			entry.LastSolveAt = &solvedAt
+		}
 	}
 	return OwnResultsView{Entry: entry, Timeline: timeline}, nil
 }
@@ -358,17 +446,22 @@ func (u *EventUseCase) GetOwnTeamResults(ctx context.Context, eventID, userID uu
 	if err != nil || p.Status != participantModel.StatusApproved || p.TeamID == nil {
 		return OwnTeamResultsView{}, participantModel.ErrParticipantNotApproved.Err()
 	}
-	legacy, err := u.GetOwnResults(ctx, eventID, userID)
+	legacy, policy, err := u.ownResults(ctx, eventID, userID)
 	if err != nil {
 		return OwnTeamResultsView{}, err
+	}
+	view := OwnTeamResultsView{Entry: legacy.Entry, Timeline: legacy.Timeline, Attempts: []TeamResultAttemptView{}}
+	// The log of the team's answers belongs to the full team detail alone.
+	if !policy.visibility().team.ShowsHistory() {
+		return view, nil
 	}
 	attempts, err := u.attempts.ListTeamResults(ctx, eventID, *p.TeamID)
 	if err != nil {
 		return OwnTeamResultsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list team result attempts").Err()
 	}
-	view := OwnTeamResultsView{Entry: legacy.Entry, Timeline: legacy.Timeline, Attempts: make([]TeamResultAttemptView, 0, len(attempts))}
+	view.Attempts = make([]TeamResultAttemptView, 0, len(attempts))
 	for _, a := range attempts {
-		view.Attempts = append(view.Attempts, TeamResultAttemptView{ID: a.ID, EventTeamID: a.EventTeamID, UserID: a.UserID, ParticipantName: a.ParticipantName, TeamChallengeID: a.TeamChallengeID, EventChallengeID: a.EventChallengeID, Answer: a.Answer, AutomaticCorrect: a.AutomaticCorrect, Correct: a.Correct, Decision: a.Decision, ReceivedAt: a.ReceivedAt, Practice: a.Practice})
+		view.Attempts = append(view.Attempts, TeamResultAttemptView{ID: a.ID, EventTeamID: a.EventTeamID, UserID: a.UserID, ParticipantName: a.ParticipantName, TeamChallengeID: a.TeamChallengeID, EventChallengeID: a.EventChallengeID, Answer: a.Answer, AutomaticCorrect: a.AutomaticCorrect, Correct: a.Correct, Decision: a.Decision, ReceivedAt: a.ReceivedAt})
 	}
 	return view, nil
 }

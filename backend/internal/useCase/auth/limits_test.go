@@ -209,6 +209,7 @@ func TestInviteUser_IsNotRateLimited(t *testing.T) {
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "new@b.test").Return(incomplete, nil).AnyTimes()
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 	repo.EXPECT().GetUserByID(gomock.Any(), incomplete.ID).Return(incomplete, nil).AnyTimes()
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	for i := 0; i < 10; i++ {
 		if e := uc.InviteUser(inviteCtx(rbac.RoleAdmin), "NEW@b.test", rbac.RoleUser, "", ""); e != nil {
@@ -225,6 +226,7 @@ func TestSignIn_EvictsTheOldestSessionsOverTheCap(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
 	pw := password.New(password.Config{HashCost: 4})
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo: repo, Token: token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}), Password: pw,
 		Config: config.AuthConfig{SessionIdleTTL: time.Hour, SessionMaxPerUser: 2, Hosts: testHosts("test")},
@@ -232,6 +234,7 @@ func TestSignIn_EvictsTheOldestSessionsOverTheCap(t *testing.T) {
 	hashed, _ := pw.Hash("Secret!1")
 	uid := uuid.Must(uuid.NewV7())
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(postgres.User{ID: uid, Role: "user", HashedPassword: pgtype.Text{String: hashed, Valid: true}}, nil)
+	repo.EXPECT().CreateSignInAttempt(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	now := time.Now()
 	fresh, mid, old1, old2 := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(postgres.Session{ID: fresh, UserID: uid, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}, nil)

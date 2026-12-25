@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,8 +60,7 @@ type NodeProfile string
 const (
 	NodeProfileContainer NodeProfile = "container"
 	NodeProfileMicroVM   NodeProfile = "microvm"
-	// NodeProfileVM is reserved in the model: it is refused where a lab would be deployed.
-	NodeProfileVM NodeProfile = "vm"
+	NodeProfileVM        NodeProfile = "vm"
 )
 
 // NodeProfiles lists every profile of the model in display order.
@@ -172,6 +172,8 @@ type (
 		// System and Hardware are reserved for the vm profile (default linux / fast).
 		System   SystemKind   `json:"system,omitempty"`
 		Hardware HardwareKind `json:"hardware,omitempty"`
+		// VM holds the settings of a vm device.
+		VM VMSettings `json:"vm,omitzero"`
 		// Bootstrap is what happens to a clean device before its service starts; its Env are the variables of the
 		// service process.
 		Bootstrap Bootstrap `json:"bootstrap,omitzero"`
@@ -196,6 +198,15 @@ type (
 		// Internet is the device's reach to the public internet: "" or InternetAllow (the default) or InternetDeny. It is the
 		// platform's, set for the tools device of a run; an author has no field for it (documents and the editor never carry it).
 		Internet string `json:"internet,omitempty"`
+		// ConsolePorts (management lines with a program) and SerialPorts (terminal lines inside the device) are the device's
+		// console ports, a node only. A console cable joins one of each.
+		ConsolePorts []ConsolePort `json:"console_ports,omitempty"`
+		SerialPorts  []SerialPort  `json:"serial_ports,omitempty"`
+		// KernelLog (a microvm node only, default off) puts the guest kernel's log on the first console port that is not
+		// native, in declared order (see KernelLogPort); the device must have such a port. The laboratory needs contract 3.2.
+		KernelLog bool `json:"kernel_log,omitempty"`
+		// StartAfter (a node only) are the nodes the laboratory starts this one after: it waits until each of them is ready.
+		StartAfter []uuid.UUID `json:"start_after,omitempty"`
 	}
 
 	// DevicePersistence is the state-persistence policy of a device, set at creation and
@@ -258,8 +269,11 @@ type (
 		Origin string `json:"origin,omitempty"`
 	}
 
+	// Connection is a network connection (Kind empty) or a console cable (Kind console); on a cable an endpoint's Interface
+	// names a port.
 	Connection struct {
-		Endpoints []Endpoint `json:"endpoints"`
+		Kind      ConnectionKind `json:"kind,omitempty"`
+		Endpoints []Endpoint     `json:"endpoints"`
 	}
 
 	Endpoint struct {
@@ -278,44 +292,51 @@ const MaxDeviceNameLen = 35
 
 var dnsLabelRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
-// validateGateways checks the gateway devices one by one and their number: DHCP needs ranges, DNS is one IPv4 address of an
+// gatewayFailures checks the gateway devices one by one and their number: DHCP needs ranges, DNS is one IPv4 address of an
 // Internet gateway, reverse connections belong to a VPN gateway, and a gateway carries nothing of a node. Gateway settings
 // on any other device are refused.
-func (t Topology) validateGateways() error {
+func (t Topology) gatewayFailures(f *failures) {
 	gateways := 0
 	for _, d := range t.Devices {
-		if !d.Type.IsGateway() {
-			if d.DHCP || len(d.DHCPRanges) > 0 || d.DNS != "" || d.ReverseConnections {
-				return ErrDeviceTypeInvalid.WithContext("device", d.Name).Err()
+		if d.Type.IsGateway() {
+			gateways++
+			if gateways == MaxLabGateways+1 {
+				f.add(ErrGatewayLimit.WithPublicContext("device", d.Name).
+					WithPublicContext("field", "devices").
+					WithPublicContext("limit", MaxLabGateways).
+					Err())
 			}
-			continue
 		}
-		gateways++
-		if gateways > MaxLabGateways {
-			return ErrGatewayLimit.WithPublicContext("device", d.Name).
-				WithPublicContext("field", "devices").
-				WithPublicContext("limit", MaxLabGateways).
-				Err()
+		f.add(gatewayFailure(d))
+	}
+}
+
+// gatewayFailure is what is wrong with the gateway settings of one device.
+func gatewayFailure(d Device) error {
+	if !d.Type.IsGateway() {
+		if d.DHCP || len(d.DHCPRanges) > 0 || d.DNS != "" || d.ReverseConnections {
+			return ErrDeviceTypeInvalid.WithPublicContext("device", d.Name).Err()
 		}
-		if d.Profile != "" || d.Image != "" || len(d.Interfaces) > 0 || len(d.Access) > 0 || len(d.Command) > 0 ||
-			len(d.Args) > 0 || d.System != "" || d.Hardware != "" || d.SecurityPreset != "" || d.ResourcePreset != "" ||
-			d.Resources != nil || d.Persistence != nil || d.WaitReadyFile || !d.Bootstrap.IsZero() {
-			return ErrGatewayDeviceInvalid.WithPublicContext("device", d.Name).Err()
-		}
-		if !validDNSLabelName(d.Name) {
-			return ErrDeviceNameInvalid.WithContext("device", d.Name).Err()
-		}
-		if d.DHCP && len(d.DHCPRanges) == 0 || !validDHCPRanges(d.DHCPRanges) {
-			return ErrNetworkDHCPInvalid.WithPublicContext("device", d.Name).Err()
-		}
-		if d.DNS != "" && (d.Type != DeviceTypeInternetGateway || !validIPv4(d.DNS)) {
-			return ErrNetworkDHCPInvalid.WithPublicContext("device", d.Name).Err()
-		}
-		if d.ReverseConnections && d.Type != DeviceTypeVPNGateway {
-			return ErrVPNOptionInvalid.WithPublicContext("device", d.Name).
-				WithPublicContext("field", "reverse_connections").
-				Err()
-		}
+		return nil
+	}
+	if d.Profile != "" || d.Image != "" || len(d.Interfaces) > 0 || len(d.Access) > 0 || len(d.Command) > 0 ||
+		len(d.Args) > 0 || d.System != "" || d.Hardware != "" || d.SecurityPreset != "" || d.ResourcePreset != "" ||
+		d.Resources != nil || d.Persistence != nil || d.WaitReadyFile || !d.Bootstrap.IsZero() {
+		return ErrGatewayDeviceInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if !validDNSLabelName(d.Name) {
+		return ErrDeviceNameInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if d.DHCP && len(d.DHCPRanges) == 0 || !validDHCPRanges(d.DHCPRanges) {
+		return ErrNetworkDHCPInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if d.DNS != "" && (d.Type != DeviceTypeInternetGateway || !validIPv4(d.DNS)) {
+		return ErrNetworkDHCPInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if d.ReverseConnections && d.Type != DeviceTypeVPNGateway {
+		return ErrVPNOptionInvalid.WithPublicContext("device", d.Name).
+			WithPublicContext("field", "reverse_connections").
+			Err()
 	}
 	return nil
 }
@@ -329,75 +350,114 @@ func validDNSLabelName(name string) bool {
 // Cross-item graph rules (uniqueness, resolution, port occupancy) run at
 // publish time — validateGraph, Task 4.
 func (t Topology) validateStructure() error {
-	if err := t.validateGateways(); err != nil {
-		return err
-	}
+	return firstFailure(t.structureFailures)
+}
+
+func (t Topology) structureFailures(f *failures) {
+	t.gatewayFailures(f)
 	usedAddressRefs := make(map[NetworkIPRef]bool)
 	for _, d := range t.Devices {
-		if d.Type.IsNode() {
-			if !dnsLabelRe.MatchString(d.Name) {
-				return ErrDeviceNameInvalid.WithContext("device", d.Name).Err()
-			}
-			if len(d.Name) > MaxDeviceNameLen {
-				return ErrDeviceNameTooLong.WithContext("device", d.Name).Err()
-			}
+		if d.Type.IsGateway() && gatewayFailure(d) != nil {
+			continue // reported: what it carries is refused as a whole
 		}
-		if d.Type.IsForwarding() && strings.TrimSpace(d.Name) == "" {
-			return ErrDeviceDisplayNameInvalid.WithContext("device", d.Name).Err()
-		}
-		if d.Internet != "" && (d.Internet != InternetAllow && d.Internet != InternetDeny || d.Type.IsForwarding()) {
-			return ErrDeviceTypeInvalid.WithContext("device", d.Name).Err()
-		}
-		if !d.Type.Valid() ||
-			(d.Type.IsForwarding() && (len(d.Interfaces) > 0 || d.Image != "" || len(d.Access) > 0 || d.WaitReadyFile || d.SecurityPreset != "" || d.Resources != nil || d.ResourcePreset != "")) {
-			return ErrDeviceTypeInvalid.WithContext("device", d.Name).Err()
-		}
-		if d.Profile != "" && (!d.Type.IsNode() || !d.Profile.Valid()) {
-			return ErrNodeProfileInvalid.WithPublicContext("device", d.Name).
-				WithPublicContext("profile", string(d.Profile)).
-				Err()
-		}
-		if d.Persistence != nil && d.Persistence.Enabled && d.EffectiveProfile() != "" && d.EffectiveProfile() != NodeProfileContainer {
-			return ErrNodeProfilePersistence.WithPublicContext("device", d.Name).
-				WithPublicContext("profile", string(d.Profile)).
-				WithPublicContext("field", "persistence").
-				Err()
-		}
-		if reason := invalidPersistence(d); reason != "" {
-			return ErrDevicePersistenceInvalid.WithContext("device", d.Name).WithContext("reason", reason).Err()
-		}
-		if d.Resources != nil {
-			return ErrDeviceCustomResources.WithPublicContext("device", d.Name).Err()
-		}
-		if d.SecurityPreset != "" && !d.SecurityPreset.Valid() {
-			return ErrDeviceSecurityPresetInvalid.WithContext("device", d.Name).Err()
+		if err := deviceShapeFailure(d); err != nil {
+			f.add(err)
+			continue
 		}
 		for _, iface := range d.Interfaces {
-			if reason := t.addressReferencesInvalid(iface.IP, usedAddressRefs); reason != "" {
-				return ErrDeviceAddressRefInvalid.WithContext("device", d.Name).WithContext("interface", iface.Name).WithContext("reason", reason).Err()
-			}
-			if iface.IP.Type == IPConfigTypeStatic && iface.IP.AddressRef == nil && len(iface.IP.Addresses) != 1 {
-				return ErrDeviceStaticAddressCountInvalid.WithContext("device", d.Name).WithContext("interface", iface.Name).Err()
-			}
-			if routesInvalid(iface.IP) {
-				return ErrDeviceRouteInvalid.WithContext("device", d.Name).WithContext("interface", iface.Name).Err()
-			}
-			if interfaceInvalid(iface) {
-				return ErrDeviceInterfaceInvalid.WithContext("device", d.Name).Err()
-			}
+			f.add(t.interfaceFailure(d, iface, usedAddressRefs))
 		}
-		if err := validateDeviceRuntime(d); err != nil {
-			return err
-		}
+		f.add(validateDeviceRuntime(d))
 	}
 	for _, c := range t.Connections {
-		if len(c.Endpoints) != 2 {
-			return ErrConnectionArityInvalid.Err()
+		f.add(connectionShapeFailure(c))
+	}
+	t.consoleLineFailures(f)
+}
+
+// deviceShapeFailure is what is wrong with the device itself, its interfaces and runtime keys aside.
+func deviceShapeFailure(d Device) error {
+	if d.Type.IsNode() {
+		if !dnsLabelRe.MatchString(d.Name) {
+			return ErrDeviceNameInvalid.WithPublicContext("device", d.Name).Err()
 		}
-		for _, ep := range c.Endpoints {
-			if !ep.Kind.Valid() || ep.DeviceID == uuid.Nil {
-				return ErrConnectionEndpointsInvalid.Err()
-			}
+		if len(d.Name) > MaxDeviceNameLen {
+			return ErrDeviceNameTooLong.WithPublicContext("device", d.Name).Err()
+		}
+	}
+	if d.Type.IsForwarding() && strings.TrimSpace(d.Name) == "" {
+		return ErrDeviceDisplayNameInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if d.Internet != "" && (d.Internet != InternetAllow && d.Internet != InternetDeny || d.Type.IsForwarding()) {
+		return ErrDeviceTypeInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if !d.Type.Valid() ||
+		(d.Type.IsForwarding() && (len(d.Interfaces) > 0 || d.Image != "" || len(d.Access) > 0 || d.WaitReadyFile || d.SecurityPreset != "" || d.Resources != nil || d.ResourcePreset != "")) {
+		return ErrDeviceTypeInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	if err := validateDevicePorts(d); err != nil {
+		return err
+	}
+	if d.Profile != "" && (!d.Type.IsNode() || !d.Profile.Valid()) {
+		return ErrNodeProfileInvalid.WithPublicContext("device", d.Name).
+			WithPublicContext("profile", string(d.Profile)).
+			Err()
+	}
+	if d.Persistence != nil && d.Persistence.Enabled && d.EffectiveProfile() != "" && d.EffectiveProfile() != NodeProfileContainer {
+		return ErrNodeProfilePersistence.WithPublicContext("device", d.Name).
+			WithPublicContext("profile", string(d.Profile)).
+			WithPublicContext("field", "persistence").
+			Err()
+	}
+	if reason := invalidPersistence(d); reason != "" {
+		return ErrDevicePersistenceInvalid.WithPublicContext("device", d.Name).
+			WithPublicContext("field", "persistence").
+			WithContext("reason", reason).
+			Err()
+	}
+	if d.Resources != nil {
+		return ErrDeviceCustomResources.WithPublicContext("device", d.Name).Err()
+	}
+	if d.SecurityPreset != "" && !d.SecurityPreset.Valid() {
+		return ErrDeviceSecurityPresetInvalid.WithPublicContext("device", d.Name).Err()
+	}
+	return nil
+}
+
+// interfaceFailure is what is wrong with one interface of a device; used collects the address references taken.
+func (t Topology) interfaceFailure(d Device, iface Interface, used map[NetworkIPRef]bool) error {
+	if field, reason := t.addressReferencesInvalid(iface.IP, used); reason != "" {
+		return ErrDeviceAddressRefInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name).
+			WithPublicContext("field", field).
+			WithContext("reason", reason).
+			Err()
+	}
+	if iface.IP.Type == IPConfigTypeStatic && iface.IP.AddressRef == nil && len(iface.IP.Addresses) != 1 {
+		return ErrDeviceStaticAddressCountInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name).Err()
+	}
+	if routesInvalid(iface.IP) {
+		return ErrDeviceRouteInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name).Err()
+	}
+	failure := ErrDeviceInterfaceInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name)
+	if !validInterfaceName(iface.Name) {
+		return failure.WithPublicContext("field", "name").Err()
+	}
+	if !validMAC(iface.MAC) {
+		return failure.WithPublicContext("field", "mac").Err()
+	}
+	if interfaceInvalid(iface) {
+		return failure.Err()
+	}
+	return nil
+}
+
+func connectionShapeFailure(c Connection) error {
+	if len(c.Endpoints) != 2 {
+		return ErrConnectionArityInvalid.Err()
+	}
+	for _, ep := range c.Endpoints {
+		if !ep.Kind.Valid() || ep.DeviceID == uuid.Nil {
+			return ErrConnectionEndpointsInvalid.Err()
 		}
 	}
 	return nil
@@ -409,62 +469,92 @@ func (t Topology) validateStructure() error {
 // switches/hubs can be cabled to real hardware outside the declared topology,
 // so a static check would be meaningless — the editor UI warns instead.
 func (t Topology) validateGraph() error {
+	return firstFailure(t.graphFailures)
+}
+
+type portKey struct {
+	dev   uuid.UUID
+	iface string
+}
+
+func (t Topology) graphFailures(f *failures) {
 	// 1. Unique device names + index by id.
 	byID := make(map[uuid.UUID]Device, len(t.Devices))
 	names := make(map[string]bool, len(t.Devices))
 	for _, d := range t.Devices {
 		if names[d.Name] {
-			return ErrDeviceNameDuplicate.WithContext("device", d.Name).Err()
+			f.add(ErrDeviceNameDuplicate.WithPublicContext("device", d.Name).Err())
 		}
 		names[d.Name] = true
 		byID[d.ID] = d
 	}
 
-	type portKey struct {
-		dev   uuid.UUID
-		iface string
-	}
-	usedPorts := make(map[portKey]bool)
+	// usedPorts is the number of the connection that has each port.
+	t.startOrderFailures(f, byID)
 
+	usedPorts := make(map[portKey]int)
+	// joined stays true while every network connection resolves: what a broken one should have joined is unknown.
+	joined := true
 	for ci, c := range t.Connections {
-		for _, ep := range c.Endpoints {
-			switch ep.Kind {
-			case EndpointDevice:
-				d, ok := byID[ep.DeviceID]
-				if !ok {
-					return ErrEndpointUnresolved.WithContext("connection", ci).Err()
-				}
-				if d.Type.IsForwarding() {
-					if !validForwardingPort(ep.Interface) {
-						return ErrForwardingPortInvalid.WithContext("device", d.Name).WithContext("interface", ep.Interface).Err()
-					}
-				} else if d.Type.IsGateway() {
-					if ep.Interface != GatewayPort {
-						return ErrEndpointUnresolved.WithContext("connection", ci).Err()
-					}
-				} else if !hasInterface(d, ep.Interface) {
-					return ErrEndpointUnresolved.WithContext("connection", ci).Err()
-				}
-				key := portKey{dev: d.ID, iface: ep.Interface}
-				if usedPorts[key] {
-					return ErrPortInUse.WithContext("device", d.Name).WithContext("interface", ep.Interface).Err()
-				}
-				usedPorts[key] = true
-			}
+		if len(c.Endpoints) != 2 {
+			joined = false
+		}
+		if c.IsConsole() {
+			continue // consoleCableFailures
+		}
+		if err := networkConnectionFailure(ci, c, byID, usedPorts); err != nil {
+			joined = false
+			f.add(err)
 		}
 	}
-	if err := t.validateGatewayNetworks(byID); err != nil {
-		return err
+	t.consoleCableFailures(f, byID)
+	t.gatewayNetworkFailures(f, byID)
+	if joined {
+		t.addressRefReachabilityFailures(f, byID)
 	}
-	if err := t.validateAddressRefReachability(byID); err != nil {
-		return err
-	}
+}
 
+// networkConnectionFailure resolves the ends of the network connection at that position and takes their ports.
+func networkConnectionFailure(ci int, c Connection, byID map[uuid.UUID]Device, usedPorts map[portKey]int) error {
+	for _, ep := range c.Endpoints {
+		switch ep.Kind {
+		case EndpointDevice:
+			d, ok := byID[ep.DeviceID]
+			if !ok {
+				return ErrEndpointUnresolved.WithPublicContext("connection", ci+1).Err()
+			}
+			if d.Type.IsForwarding() {
+				if !validForwardingPort(ep.Interface) {
+					return ErrForwardingPortInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", ep.Interface).Err()
+				}
+			} else if d.Type.IsGateway() {
+				if ep.Interface != GatewayPort {
+					return ErrEndpointUnresolved.WithPublicContext("connection", ci+1).
+						WithPublicContext("device", d.Name).
+						WithPublicContext("interface", ep.Interface).
+						Err()
+				}
+			} else if !hasInterface(d, ep.Interface) {
+				return ErrEndpointUnresolved.WithPublicContext("connection", ci+1).
+					WithPublicContext("device", d.Name).
+					WithPublicContext("interface", ep.Interface).
+					Err()
+			}
+			key := portKey{dev: d.ID, iface: ep.Interface}
+			if other := usedPorts[key]; other != 0 {
+				return ErrPortInUse.WithPublicContext("device", d.Name).WithPublicContext("interface", ep.Interface).
+					WithPublicContext("connection", ci+1).
+					WithPublicContext("other_connection", other).
+					Err()
+			}
+			usedPorts[key] = ci + 1
+		}
+	}
 	return nil
 }
 
 // l2Links is the graph of L2 vertices: each node (or gateway) interface is its own vertex, a switch or hub has one shared
-// vertex for all ports, since either forwards between them.
+// vertex for all ports, since either forwards between them. A console cable is not part of it: it never joins networks.
 func (t Topology) l2Links(byID map[uuid.UUID]Device) (links map[string][]string, vertex func(Endpoint) string) {
 	vertex = func(ep Endpoint) string {
 		key := "device:" + ep.DeviceID.String()
@@ -475,6 +565,9 @@ func (t Topology) l2Links(byID map[uuid.UUID]Device) (links map[string][]string,
 	}
 	links = make(map[string][]string)
 	for _, connection := range t.Connections {
+		if connection.IsConsole() || len(connection.Endpoints) != 2 {
+			continue // a console cable is not L2; a connection of the wrong arity is refused by the structure rules
+		}
 		left := vertex(connection.Endpoints[0])
 		right := vertex(connection.Endpoints[1])
 		links[left] = append(links[left], right)
@@ -500,9 +593,9 @@ func reachable(links map[string][]string, start string) map[string]bool {
 	return seen
 }
 
-// validateGatewayNetworks refuses two gateways in one network (one broadcast domain: joined directly or through switches
+// gatewayNetworkFailures refuses two gateways in one network (one broadcast domain: joined directly or through switches
 // and hubs).
-func (t Topology) validateGatewayNetworks(byID map[uuid.UUID]Device) error {
+func (t Topology) gatewayNetworkFailures(f *failures, byID map[uuid.UUID]Device) {
 	links, vertex := t.l2Links(byID)
 	var gateways []Device
 	for _, d := range t.Devices {
@@ -514,17 +607,16 @@ func (t Topology) validateGatewayNetworks(byID map[uuid.UUID]Device) error {
 		seen := reachable(links, vertex(Endpoint{Kind: EndpointDevice, DeviceID: g.ID, Interface: GatewayPort}))
 		for _, other := range gateways[i+1:] {
 			if seen[vertex(Endpoint{Kind: EndpointDevice, DeviceID: other.ID, Interface: GatewayPort})] {
-				return ErrGatewayOneNetwork.WithPublicContext("device", other.Name).
+				f.add(ErrGatewayOneNetwork.WithPublicContext("device", other.Name).
 					WithPublicContext("other_device", g.Name).
-					Err()
+					Err())
 			}
 		}
 	}
-	return nil
 }
 
 // Each address reference must be connected to the gateway it names.
-func (t Topology) validateAddressRefReachability(byID map[uuid.UUID]Device) error {
+func (t Topology) addressRefReachabilityFailures(f *failures, byID map[uuid.UUID]Device) {
 	links, vertex := t.l2Links(byID)
 	for _, device := range t.Devices {
 		for _, iface := range device.Interfaces {
@@ -538,11 +630,10 @@ func (t Topology) validateAddressRefReachability(byID map[uuid.UUID]Device) erro
 			start := vertex(Endpoint{Kind: EndpointDevice, DeviceID: device.ID, Interface: iface.Name})
 			goal := vertex(Endpoint{Kind: EndpointDevice, DeviceID: gateway.ID, Interface: GatewayPort})
 			if !reachable(links, start)[goal] {
-				return ErrDeviceAddressRefUnreachable.WithContext("device", device.Name).WithContext("interface", iface.Name).WithContext("gateway", gateway.Name).Err()
+				f.add(ErrDeviceAddressRefUnreachable.WithPublicContext("device", device.Name).WithPublicContext("interface", iface.Name).WithPublicContext("gateway", gateway.Name).Err())
 			}
 		}
 	}
-	return nil
 }
 
 func validForwardingPort(name string) bool {
@@ -563,27 +654,36 @@ func hasInterface(d Device, name string) bool {
 	return false
 }
 
-// interfaceInvalid reports whether an interface's shape violates any of its
-// rules, classify-style (mirrors classifyPlaceholder in placeholder.go) so
-// every rule shares the ONE ErrDeviceInterfaceInvalid call site in
-// validateStructure:
-//   - Name non-empty.
-//   - MAC optional; when set, must parse as a 48-bit (6-octet) MAC address.
+// The interface name and hardware address the laboratory accepts (netattach in the laboratory repository).
+var interfaceNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,14}$`)
+
+// reservedInterfaces belong to the platform (eda, and accessport, its former name) or to the kernel.
+var reservedInterfaces = map[string]bool{"lo": true, "eda": true, "accessport": true}
+
+// groupLegMACPrefix is the first byte of the addresses of the laboratory's own gateway and VPN legs.
+const groupLegMACPrefix = 0x0a
+
+func validInterfaceName(name string) bool {
+	return interfaceNameRe.MatchString(name) && !reservedInterfaces[name]
+}
+
+// validMAC: empty, or a unicast 6-byte address that is not all zeros and not in the range of the legs.
+func validMAC(value string) bool {
+	if value == "" {
+		return true
+	}
+	mac, err := net.ParseMAC(value)
+	return err == nil && len(mac) == 6 && mac[0]&1 == 0 && mac[0] != groupLegMACPrefix && mac.String() != "00:00:00:00:00:00"
+}
+
+// interfaceInvalid reports whether the addressing of an interface violates any of its rules (its name and hardware
+// address are judged apart, see validInterfaceName and validMAC):
 //   - IP.Type must be one of static/dhcp/dhcp-preset/none.
 //   - static requires exactly one Addresses entry, a valid CIDR;
 //     non-static must have no Addresses.
 //   - Gateway optional; when set, must parse as an IP and is only allowed
 //     when IP.Type is static.
 func interfaceInvalid(iface Interface) bool {
-	if iface.Name == "" {
-		return true
-	}
-	if iface.MAC != "" {
-		mac, err := net.ParseMAC(iface.MAC)
-		if err != nil || len(mac) != 6 {
-			return true
-		}
-	}
 	if !iface.IP.Type.Valid() {
 		return true
 	}
@@ -611,73 +711,73 @@ func interfaceInvalid(iface Interface) bool {
 }
 
 // addressReferencesInvalid validates the typed address choices. Literal-only
-// configurations keep their existing error classification and behavior.
-func (t Topology) addressReferencesInvalid(ip IPConfig, used map[NetworkIPRef]bool) string {
+// configurations keep their existing error classification and behavior. It names the field that is wrong and why ("" when nothing is).
+func (t Topology) addressReferencesInvalid(ip IPConfig, used map[NetworkIPRef]bool) (field, reason string) {
 	hasRef := ip.AddressRef != nil || ip.GatewayRef != nil
 	for _, route := range ip.Routes {
 		hasRef = hasRef || route.DstRef != nil || route.ViaRef != nil
 	}
 	if !hasRef {
-		return ""
+		return "", ""
 	}
 	if ip.Type != IPConfigTypeStatic {
-		return "references require static mode"
+		return "ip.type", "references require static mode"
 	}
 	if ip.AddressRef != nil {
 		if len(ip.Addresses) != 0 || !t.networkIPRefValid(*ip.AddressRef, 2) {
-			return "invalid interface address reference"
+			return "ip.address_ref", "invalid interface address reference"
 		}
 		if used[*ip.AddressRef] {
-			return "duplicate interface address reference"
+			return "ip.address_ref", "duplicate interface address reference"
 		}
 		used[*ip.AddressRef] = true
 	}
 	if ip.GatewayRef != nil {
 		if ip.Gateway != "" || !t.networkIPRefValid(*ip.GatewayRef, 1) {
-			return "invalid gateway reference"
+			return "ip.gateway_ref", "invalid gateway reference"
 		}
 		if len(ip.Addresses) == 1 {
 			address, err := netip.ParsePrefix(ip.Addresses[0])
 			if err == nil && !address.Addr().Is4() {
-				return "gateway reference requires an IPv4 interface"
+				return "ip.gateway_ref", "gateway reference requires an IPv4 interface"
 			}
 		}
 	}
 	if ip.AddressRef != nil && ip.Gateway != "" {
 		gateway, err := netip.ParseAddr(ip.Gateway)
 		if err == nil && !gateway.Is4() {
-			return "IPv4 address reference cannot use an IPv6 gateway"
+			return "ip.gateway", "IPv4 address reference cannot use an IPv6 gateway"
 		}
 	}
 	for _, route := range ip.Routes {
 		if route.DstRef != nil {
 			if route.Dst != "" || !t.gatewayRefValid(route.DstRef.Gateway) {
-				return "invalid route destination reference"
+				return "ip.routes", "invalid route destination reference"
 			}
 		}
 		if route.ViaRef != nil {
 			if route.Via != "" || !t.networkIPRefValid(*route.ViaRef, 1) {
-				return "invalid route next-hop reference"
+				return "ip.routes", "invalid route next-hop reference"
 			}
 		}
 		if route.DstRef != nil && route.Via == "" && route.ViaRef == nil ||
 			route.ViaRef != nil && route.Dst == "" && route.DstRef == nil {
-			return "route requires a destination and next hop"
+			return "ip.routes", "route requires a destination and next hop"
 		}
 		if route.DstRef != nil && route.Via != "" {
 			via, err := netip.ParseAddr(route.Via)
 			if err != nil || !via.Is4() {
-				return "route destination and next hop must use IPv4"
+				return "ip.routes", "route destination and next hop must use IPv4"
 			}
 		}
 		if route.ViaRef != nil && route.Dst != "" {
 			dst, err := netip.ParsePrefix(route.Dst)
 			if err != nil || !dst.Addr().Is4() {
-				return "route destination and next hop must use IPv4"
+				return "ip.routes", "route destination and next hop must use IPv4"
 			}
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // HasLab reports whether the topology runs a lab: it has a device other than a gateway. Gateways alone are settings of a
@@ -804,6 +904,13 @@ func (d *Device) Normalize() {
 	}
 	if d.Type == DeviceTypeNode && d.Profile == "" {
 		d.Profile = NodeProfileContainer
+	}
+	// The screen is the virtual machine's own, not a port of the guest: a port once stored for it is dropped.
+	for i, a := range d.Access {
+		if a.Kind == AccessVNC && a.Port != 0 {
+			d.Access = slices.Clone(d.Access)
+			d.Access[i].Port = 0
+		}
 	}
 }
 

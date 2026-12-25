@@ -13,9 +13,17 @@ import (
 )
 
 const createEventManager = `-- name: CreateEventManager :one
-INSERT INTO event_managers (event_id, user_id, role, created_at)
-VALUES ($1, $2, $3, $4)
-RETURNING event_id, user_id, role, created_at
+
+WITH stored AS (
+    INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at, reason)
+        VALUES ($1, $2,
+                CASE $3::smallint WHEN 0 THEN 'event_owner' WHEN 1 THEN 'event_moderator' ELSE 'event_observer' END,
+                $4, 'staff')
+        RETURNING id, event_id, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason),
+     logged AS (INSERT INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+         SELECT 'grant', 'event', event_id, subject_id, role_key, reason FROM stored)
+SELECT event_id, subject_id AS user_id, (CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 ELSE 2 END)::smallint AS role, granted_at AS created_at
+FROM stored
 `
 
 type CreateEventManagerParams struct {
@@ -25,14 +33,23 @@ type CreateEventManagerParams struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func (q *Queries) CreateEventManager(ctx context.Context, arg CreateEventManagerParams) (EventManager, error) {
+type CreateEventManagerRow struct {
+	EventID   uuid.UUID `json:"event_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Role      int16     `json:"role"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// The staff of an event as the staff page knows it: the person's own grant of the owner (0), moderator (1) or observer (2)
+// role in event_access_grants. A grant that ran out is none.
+func (q *Queries) CreateEventManager(ctx context.Context, arg CreateEventManagerParams) (CreateEventManagerRow, error) {
 	row := q.db.QueryRow(ctx, createEventManager,
 		arg.EventID,
 		arg.UserID,
 		arg.Role,
 		arg.CreatedAt,
 	)
-	var i EventManager
+	var i CreateEventManagerRow
 	err := row.Scan(
 		&i.EventID,
 		&i.UserID,
@@ -42,11 +59,18 @@ func (q *Queries) CreateEventManager(ctx context.Context, arg CreateEventManager
 	return i, err
 }
 
-const deleteNonOwnerEventManager = `-- name: DeleteNonOwnerEventManager :execrows
-DELETE FROM event_managers
-WHERE event_id = $1
-  AND user_id = $2
-  AND role <> 0
+const deleteNonOwnerEventManager = `-- name: DeleteNonOwnerEventManager :one
+WITH gone AS (
+    DELETE FROM event_access_grants
+        WHERE event_access_grants.event_id = $1
+            AND event_access_grants.subject_type = 'user'
+            AND event_access_grants.subject_id = $2
+            AND event_access_grants.role_key IN ('event_moderator', 'event_observer')
+        RETURNING event_id, subject_id, role_key),
+     logged AS (INSERT INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+         SELECT 'revoke', 'event', gone.event_id, gone.subject_id, gone.role_key, 'staff' FROM gone)
+SELECT count(*)::bigint AS removed
+FROM gone
 `
 
 type DeleteNonOwnerEventManagerParams struct {
@@ -55,18 +79,22 @@ type DeleteNonOwnerEventManagerParams struct {
 }
 
 func (q *Queries) DeleteNonOwnerEventManager(ctx context.Context, arg DeleteNonOwnerEventManagerParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteNonOwnerEventManager, arg.EventID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	row := q.db.QueryRow(ctx, deleteNonOwnerEventManager, arg.EventID, arg.UserID)
+	var removed int64
+	err := row.Scan(&removed)
+	return removed, err
 }
 
 const getEventManager = `-- name: GetEventManager :one
-SELECT event_id, user_id, role, created_at
-FROM event_managers
+SELECT event_id, subject_id AS user_id, (CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 ELSE 2 END)::smallint AS role, granted_at AS created_at
+FROM event_access_grants
 WHERE event_id = $1
-  AND user_id = $2
+  AND subject_type = 'user'
+  AND subject_id = $2
+  AND role_key IN ('event_owner', 'event_moderator', 'event_observer')
+  AND (expires_at IS NULL OR expires_at > now())
+ORDER BY role
+LIMIT 1
 `
 
 type GetEventManagerParams struct {
@@ -74,9 +102,16 @@ type GetEventManagerParams struct {
 	UserID  uuid.UUID `json:"user_id"`
 }
 
-func (q *Queries) GetEventManager(ctx context.Context, arg GetEventManagerParams) (EventManager, error) {
+type GetEventManagerRow struct {
+	EventID   uuid.UUID `json:"event_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Role      int16     `json:"role"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) GetEventManager(ctx context.Context, arg GetEventManagerParams) (GetEventManagerRow, error) {
 	row := q.db.QueryRow(ctx, getEventManager, arg.EventID, arg.UserID)
-	var i EventManager
+	var i GetEventManagerRow
 	err := row.Scan(
 		&i.EventID,
 		&i.UserID,
@@ -87,21 +122,33 @@ func (q *Queries) GetEventManager(ctx context.Context, arg GetEventManagerParams
 }
 
 const listEventManagers = `-- name: ListEventManagers :many
-SELECT event_id, user_id, role, created_at
-FROM event_managers
-WHERE event_id = $1
-ORDER BY role, created_at, user_id
+SELECT held.event_id, held.user_id, held.role, held.created_at
+FROM (SELECT DISTINCT ON (subject_id) event_id, subject_id AS user_id, (CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 ELSE 2 END)::smallint AS role, granted_at AS created_at
+      FROM event_access_grants
+      WHERE event_id = $1
+        AND subject_type = 'user'
+        AND role_key IN ('event_owner', 'event_moderator', 'event_observer')
+        AND (expires_at IS NULL OR expires_at > now())
+      ORDER BY subject_id, role) held
+ORDER BY held.role, held.created_at, held.user_id
 `
 
-func (q *Queries) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]EventManager, error) {
+type ListEventManagersRow struct {
+	EventID   uuid.UUID `json:"event_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Role      int16     `json:"role"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]ListEventManagersRow, error) {
 	rows, err := q.db.Query(ctx, listEventManagers, eventID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []EventManager{}
+	items := []ListEventManagersRow{}
 	for rows.Next() {
-		var i EventManager
+		var i ListEventManagersRow
 		if err := rows.Scan(
 			&i.EventID,
 			&i.UserID,
@@ -119,29 +166,65 @@ func (q *Queries) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]E
 }
 
 const upsertEventManager = `-- name: UpsertEventManager :one
-INSERT INTO event_managers (event_id, user_id, role, created_at)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (event_id, user_id) DO UPDATE
-    SET role = EXCLUDED.role
-    WHERE event_managers.role <> 0
-RETURNING event_id, user_id, role, created_at
+WITH wanted AS (
+    SELECT CASE
+               WHEN $1::smallint = 0 AND NOT EXISTS (SELECT 1
+                                                                 FROM event_access_grants o
+                                                                 WHERE o.event_id = $2
+                                                                   AND o.role_key = 'event_owner') THEN 'event_owner'
+               WHEN $1::smallint IN (0, 1) THEN 'event_moderator'
+               ELSE 'event_observer' END AS role_key
+    WHERE NOT EXISTS (SELECT 1
+                      FROM event_access_grants o
+                      WHERE o.event_id = $2
+                        AND o.subject_type = 'user'
+                        AND o.subject_id = $3
+                        AND o.role_key = 'event_owner')),
+     gone AS (DELETE FROM event_access_grants g USING wanted w
+         WHERE g.event_id = $2
+             AND g.subject_type = 'user'
+             AND g.subject_id = $3
+             AND g.role_key IN ('event_moderator', 'event_observer')
+             AND g.role_key <> w.role_key
+         RETURNING g.event_id, g.subject_id, g.role_key),
+     stored AS (INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at, reason)
+         SELECT $2, $3, w.role_key, $4, 'staff'
+         FROM wanted w
+         ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE
+             SET expires_at = CASE WHEN event_access_grants.expires_at <= now() THEN NULL ELSE event_access_grants.expires_at END
+         RETURNING event_id, subject_id, role_key, granted_at, (xmax = 0) AS inserted),
+     logged AS (INSERT INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+         SELECT 'revoke', 'event', gone.event_id, gone.subject_id, gone.role_key, 'staff' FROM gone
+         UNION ALL
+         SELECT 'grant', 'event', stored.event_id, stored.subject_id, stored.role_key, 'staff' FROM stored WHERE inserted)
+SELECT event_id, subject_id AS user_id, (CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 ELSE 2 END)::smallint AS role, granted_at AS created_at
+FROM stored
 `
 
 type UpsertEventManagerParams struct {
+	Role      int16     `json:"role"`
+	EventID   uuid.UUID `json:"event_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type UpsertEventManagerRow struct {
 	EventID   uuid.UUID `json:"event_id"`
 	UserID    uuid.UUID `json:"user_id"`
 	Role      int16     `json:"role"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func (q *Queries) UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (EventManager, error) {
+// Makes the person a moderator or an observer, one of the two. Nothing is stored (no row) for the owner of the event; role
+// 0 takes the owner grant when nobody else has it and is a moderator otherwise.
+func (q *Queries) UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (UpsertEventManagerRow, error) {
 	row := q.db.QueryRow(ctx, upsertEventManager,
+		arg.Role,
 		arg.EventID,
 		arg.UserID,
-		arg.Role,
 		arg.CreatedAt,
 	)
-	var i EventManager
+	var i UpsertEventManagerRow
 	err := row.Scan(
 		&i.EventID,
 		&i.UserID,

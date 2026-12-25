@@ -14,8 +14,9 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	"github.com/cybericebox/backend/internal/model/usertext"
 )
 
 type Queries interface {
@@ -31,6 +32,7 @@ type Queries interface {
 	ListEventChallengeAvailability(context.Context, uuid.UUID) ([]postgres.ListEventChallengeAvailabilityRow, error)
 	UpdateTeamChallengeReadiness(context.Context, postgres.UpdateTeamChallengeReadinessParams) (int64, error)
 	PublishAvailableTeamChallenges(context.Context, postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error)
+	PublishStartedStaticTeamChallenges(context.Context, postgres.PublishStartedStaticTeamChallengesParams) (int64, error)
 	ListTeamChallengesForRefresh(context.Context, []uuid.UUID) ([]postgres.ListTeamChallengesForRefreshRow, error)
 	ListTeamChallengeCopies(context.Context, uuid.UUID) ([]postgres.ListTeamChallengeCopiesRow, error)
 	UpdateTeamChallengeContent(context.Context, postgres.UpdateTeamChallengeContentParams) (int64, error)
@@ -41,6 +43,114 @@ type Queries interface {
 	LockEventExerciseVariantPick(context.Context, uuid.UUID) error
 	CountEventExerciseVariantTeams(context.Context, uuid.UUID) ([]postgres.CountEventExerciseVariantTeamsRow, error)
 	GetTeamEventExerciseVariant(context.Context, postgres.GetTeamEventExerciseVariantParams) (int32, error)
+	GetTeamTaskAccessFacts(context.Context, postgres.GetTeamTaskAccessFactsParams) (postgres.GetTeamTaskAccessFactsRow, error)
+	ListTeamBigTasks(context.Context, postgres.ListTeamBigTasksParams) ([]postgres.ListTeamBigTasksRow, error)
+	ListTeamBigTaskAfter(context.Context, postgres.ListTeamBigTaskAfterParams) ([]postgres.ListTeamBigTaskAfterRow, error)
+}
+
+// Place is where a big task stands in the event, as the access rule reads it.
+type Place struct {
+	OpenMode  eventExerciseModel.OpenMode
+	OpenAt    *time.Time
+	CloseAt   *time.Time
+	OpenedAt  *time.Time
+	AfterDone bool
+}
+
+// knownTime reads a moment a query answers with the epoch when it is not known.
+func knownTime(value time.Time) *time.Time {
+	if value.Unix() <= 0 {
+		return nil
+	}
+	return &value
+}
+
+func timePtr(v pgtype.Timestamptz) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
+}
+
+// BigTaskOfTeam is a big task on a team's board: its place, narrative and the team's count of questions.
+type BigTaskOfTeam struct {
+	ID        uuid.UUID
+	Name      string
+	SortOrder int32
+	Place     Place
+	Stage     eventModel.StagePhase
+	Narrative exerciseModel.Narrative
+	// ModuleID, Tags and Description are what the cover is chosen from. Nothing of them is sent to a participant.
+	ModuleID    uuid.UUID
+	Tags        []string
+	Description string
+	Total       int32
+	Solved      int32
+	After       []BigTaskAfter
+}
+
+// BigTaskAfter is a big task another one comes after, and whether the team finished it.
+type BigTaskAfter struct {
+	ID       uuid.UUID
+	Name     string
+	Finished bool
+}
+
+// BigTasks lists the big tasks of the team's board in the order of the event, each with the big tasks it comes after.
+func (r *Repository) BigTasks(ctx context.Context, eventID, teamID uuid.UUID, at time.Time) ([]BigTaskOfTeam, error) {
+	rows, err := r.q.ListTeamBigTasks(ctx, postgres.ListTeamBigTasksParams{EventID: eventID, EventTeamID: teamID, At: at})
+	if err != nil {
+		return nil, err
+	}
+	afterRows, err := r.q.ListTeamBigTaskAfter(ctx, postgres.ListTeamBigTaskAfterParams{EventID: eventID, EventTeamID: teamID})
+	if err != nil {
+		return nil, err
+	}
+	after := map[uuid.UUID][]BigTaskAfter{}
+	for _, row := range afterRows {
+		after[row.EventExerciseID] = append(after[row.EventExerciseID], BigTaskAfter{ID: row.AfterID, Name: row.AfterName, Finished: row.Finished})
+	}
+	out := make([]BigTaskOfTeam, 0, len(rows))
+	for _, row := range rows {
+		narrative, narrativeErr := exerciseModel.UnmarshalNarrative(row.Narrative)
+		if narrativeErr != nil {
+			narrative = exerciseModel.Narrative{}
+		}
+		out = append(out, BigTaskOfTeam{ID: row.ID, Name: row.Name, SortOrder: row.SortOrder, Stage: eventModel.StagePhase(row.StagePhase), Narrative: narrative,
+			ModuleID: row.ModuleID, Tags: row.Tags, Description: row.Description,
+			Total: row.Total, Solved: row.Solved, After: after[row.ID],
+			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}})
+	}
+	return out, nil
+}
+
+// AccessFacts are the facts of one task of one team the rule of task access decides on (model/taskAccess).
+type AccessFacts struct {
+	TeamChallengeID     uuid.UUID
+	EventID             uuid.UUID
+	TeamPublished       bool
+	Published           bool
+	Detached            bool
+	Withdrawn           bool
+	Stage               eventModel.StagePhase
+	PrerequisitesSolved bool
+	EventExerciseID     uuid.UUID
+	Place               Place
+	// Snapshot is the team's own copy of the task, as it is stored: the caller shows nothing of it before the decision.
+	Snapshot []byte
+}
+
+// AccessFacts reads them in one query, without a lock; the stage phase is the one at the given moment.
+func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.UUID, at time.Time) (AccessFacts, error) {
+	row, err := r.q.GetTeamTaskAccessFacts(ctx, postgres.GetTeamTaskAccessFactsParams{EventTeamID: teamID, EventChallengeID: challengeID, At: at})
+	if err != nil {
+		return AccessFacts{}, err
+	}
+	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
+		Published: row.Published, Detached: row.Detached, Withdrawn: row.Withdrawn, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
+		EventExerciseID: row.EventExerciseID, Snapshot: row.Snapshot,
+		Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
 }
 
 type Availability struct {
@@ -55,10 +165,8 @@ type PublishedChallenge struct {
 	LabID           uuid.NullUUID
 	Challenge       teamChallengeModel.TeamChallenge
 	Points          int32
-	Order           int32 // the place inside the group (the manage page's group order)
-	GroupID         *uuid.UUID
-	GroupName       string
-	GroupOrder      int32
+	Order           int32 // the place inside the module (the order of its author)
+	ModuleName      string
 	// ContentUpdatedAt marks a content replacement (W4); nil when never replaced.
 	ContentUpdatedAt *time.Time
 	HintsEnabled     bool
@@ -67,10 +175,9 @@ type PublishedChallenge struct {
 	// Infrastructure: the assignment has a Lab binding.
 	Infrastructure bool
 	// StageID/StagePhase: the stage of the task's set and its phase at the time the board was read (open without a
-	// stage). PracticeSolved: a correct answer given after a returnable stage closed (never rated).
-	StageID        *uuid.UUID
-	StagePhase     eventModel.StagePhase
-	PracticeSolved bool
+	// stage).
+	StageID    *uuid.UUID
+	StagePhase eventModel.StagePhase
 	// BoardHints/HintCosts: the event challenge's hints and cost overrides;
 	// the team's own texts are in Challenge.Hints.
 	BoardHints []eventChallengeModel.Hint
@@ -107,12 +214,13 @@ func (r *Repository) Create(ctx context.Context, v teamChallengeModel.TeamChalle
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
-	row, err := r.q.CreateTeamChallenge(ctx, postgres.CreateTeamChallengeParams{ID: v.ID, EventID: v.EventID, EventTeamID: v.EventTeamID, EventChallengeID: v.EventChallengeID, VariantIndex: v.VariantIndex, Snapshot: v.Snapshot, ExpectedFlag: v.ExpectedFlag, Readiness: int16(v.Readiness), CreatedAt: v.CreatedAt, Hints: hints})
+	row, err := r.q.CreateTeamChallenge(ctx, postgres.CreateTeamChallengeParams{ID: v.ID, EventID: v.EventID, EventTeamID: v.EventTeamID, EventChallengeID: v.EventChallengeID, VariantIndex: v.VariantIndex, Snapshot: v.Snapshot, ExpectedFlag: v.ExpectedFlag, Readiness: int16(v.Readiness), CreatedAt: v.CreatedAt, Hints: hints, AnswerKey: v.AnswerKey})
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
 	created := toDomain(row.ID, row.EventID, row.EventTeamID, row.EventChallengeID, row.VariantIndex, row.Snapshot, row.ExpectedFlag, row.Readiness, pgtype.Timestamptz{}, row.CreatedAt)
 	created.Hints = UnmarshalHints(row.Hints)
+	created.AnswerKey = row.AnswerKey
 	return created, nil
 }
 func (r *Repository) Get(ctx context.Context, teamID, challengeID uuid.UUID) (teamChallengeModel.TeamChallenge, error) {
@@ -120,7 +228,9 @@ func (r *Repository) Get(ctx context.Context, teamID, challengeID uuid.UUID) (te
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
-	return toDomain(row.ID, row.EventID, row.EventTeamID, row.EventChallengeID, row.VariantIndex, row.Snapshot, row.ExpectedFlag, row.Readiness, row.SolvedAt, row.CreatedAt), nil
+	value := toDomain(row.ID, row.EventID, row.EventTeamID, row.EventChallengeID, row.VariantIndex, row.Snapshot, row.ExpectedFlag, row.Readiness, row.SolvedAt, row.CreatedAt)
+	value.AnswerKey = row.AnswerKey
+	return value, nil
 }
 
 func (r *Repository) List(ctx context.Context, teamID uuid.UUID) ([]teamChallengeModel.TeamChallenge, error) {
@@ -147,17 +257,12 @@ func (r *Repository) ListBoard(ctx context.Context, teamID uuid.UUID, at time.Ti
 }
 
 func (r *Repository) listBoard(ctx context.Context, teamID uuid.UUID, publishedOnly bool, at time.Time) ([]PublishedChallenge, error) {
-	rows, err := r.q.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: teamID, PublishedOnly: publishedOnly, At: at, OtherGroupName: usertext.UngroupedChallenges})
+	rows, err := r.q.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: teamID, PublishedOnly: publishedOnly, At: at})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]PublishedChallenge, 0, len(rows))
 	for _, row := range rows {
-		var groupID *uuid.UUID
-		if row.GroupID.Valid {
-			id := row.GroupID.UUID
-			groupID = &id
-		}
 		var contentUpdatedAt *time.Time
 		if row.ContentUpdatedAt.Valid {
 			at := row.ContentUpdatedAt.Time
@@ -172,9 +277,9 @@ func (r *Repository) listBoard(ctx context.Context, teamID uuid.UUID, publishedO
 			stageID = &id
 		}
 		out = append(out, PublishedChallenge{
-			EventExerciseID: row.EventExerciseID, LabID: row.LabID, StageID: stageID, StagePhase: eventModel.StagePhase(row.StagePhase), PracticeSolved: row.PracticeSolved,
+			EventExerciseID: row.EventExerciseID, LabID: row.LabID, StageID: stageID, StagePhase: eventModel.StagePhase(row.StagePhase),
 			Challenge: challenge, BoardHints: boardHints, HintCosts: costs,
-			Points: row.Points, Order: row.BoardPosition, GroupID: groupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
+			Points: row.Points, Order: row.OrderIndex, ModuleName: row.ModuleName,
 			ContentUpdatedAt: contentUpdatedAt, HintsEnabled: row.HintsEnabled, Published: row.Published, Infrastructure: row.Infrastructure,
 		})
 	}
@@ -195,12 +300,14 @@ func (r *Repository) Prerequisites(ctx context.Context, teamID uuid.UUID) (map[u
 	return out, nil
 }
 
-// SolveAward is what a team holds for one solved task: the points awarded now (0 for a practice solve), the hint
+// SolveAward is what a team holds for one solved task: the points awarded now, the hint
 // cost charged to the solve and the member who submitted the first accepted answer.
 type SolveAward struct {
 	AwardedPoints, HintPenalty int32
-	SolverID                   uuid.UUID
-	SolverName                 string
+	// FirstSolveBonus is the part of AwardedPoints given for being among the first three solves.
+	FirstSolveBonus int32
+	SolverID        uuid.UUID
+	SolverName      string
 }
 
 // SolveAwards returns the awards of the team's solved tasks, keyed by team challenge.
@@ -211,7 +318,7 @@ func (r *Repository) SolveAwards(ctx context.Context, teamID uuid.UUID) (map[uui
 	}
 	out := make(map[uuid.UUID]SolveAward, len(rows))
 	for _, row := range rows {
-		out[row.TeamChallengeID] = SolveAward{AwardedPoints: row.AwardedPoints, HintPenalty: row.HintPenalty, SolverID: row.SolverID, SolverName: row.SolverName}
+		out[row.TeamChallengeID] = SolveAward{AwardedPoints: row.AwardedPoints, HintPenalty: row.HintPenalty, FirstSolveBonus: row.FirstSolveBonus, SolverID: row.SolverID, SolverName: row.SolverName}
 	}
 	return out, nil
 }
@@ -282,6 +389,12 @@ func (r *Repository) UpdateReadiness(ctx context.Context, id uuid.UUID, expected
 	return r.q.UpdateTeamChallengeReadiness(ctx, postgres.UpdateTeamChallengeReadinessParams{ID: id, ExpectedReadiness: int16(expected), Readiness: int16(next)})
 }
 
+// PublishStartedStatic publishes one team's ready static tasks when the event has started at `at`; it returns how
+// many it published.
+func (r *Repository) PublishStartedStatic(ctx context.Context, teamID uuid.UUID, at time.Time) (int64, error) {
+	return r.q.PublishStartedStaticTeamChallenges(ctx, postgres.PublishStartedStaticTeamChallengesParams{EventTeamID: teamID, At: at})
+}
+
 // PublishAvailable moves ready assignments of board-published challenges to
 // published: static ones always, infrastructure ones only when labsOpen (the
 // event's strict barrier). It returns the distinct affected teams.
@@ -343,6 +456,7 @@ type RefreshRow struct {
 	Snapshot         json.RawMessage
 	Hints            []teamChallengeModel.Hint
 	ExpectedFlag     string
+	AnswerKey        json.RawMessage
 	Solved           bool
 	Moderators       bool // the hidden moderators team takes no variant slot
 }
@@ -397,7 +511,7 @@ func (r *Repository) ForRefresh(ctx context.Context, challengeIDs []uuid.UUID) (
 	out := make([]RefreshRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, RefreshRow{ID: row.ID, EventTeamID: row.EventTeamID, EventChallengeID: row.EventChallengeID, VariantIndex: row.VariantIndex,
-			Snapshot: row.Snapshot, Hints: UnmarshalHints(row.Hints), ExpectedFlag: row.ExpectedFlag, Solved: row.Solved, Moderators: row.Moderators})
+			Snapshot: row.Snapshot, Hints: UnmarshalHints(row.Hints), ExpectedFlag: row.ExpectedFlag, AnswerKey: row.AnswerKey, Solved: row.Solved, Moderators: row.Moderators})
 	}
 	return out, nil
 }
@@ -442,7 +556,7 @@ func (r *Repository) UpdateContent(ctx context.Context, row RefreshRow, changed 
 		return 0, err
 	}
 	return r.q.UpdateTeamChallengeContent(ctx, postgres.UpdateTeamChallengeContentParams{ID: row.ID, VariantIndex: row.VariantIndex, Snapshot: row.Snapshot,
-		Hints: hints, ExpectedFlag: row.ExpectedFlag, ContentChanged: changed, Now: now})
+		Hints: hints, ExpectedFlag: row.ExpectedFlag, AnswerKey: row.AnswerKey, ContentChanged: changed, Now: now})
 }
 
 // HintState is one assignment with what an unlock needs, locked for update.

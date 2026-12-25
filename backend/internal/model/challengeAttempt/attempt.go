@@ -13,17 +13,28 @@ type Attempt struct {
 	Answer                                            string
 	Correct                                           bool
 	ReceivedAt, CreatedAt                             time.Time
-	// Practice marks a submission made after a returnable stage closed: verified and shown to the team, but kept
-	// out of every rating read.
-	Practice bool
+	// IP is the client's public address (clientip.Public), or "". Never shown to event staff.
+	IP string
 }
 
-// MaxAnswerBytes is the longest answer accepted (FLAG_ANSWER_MAX_BYTES, set once at start).
+// MaxAnswerBytes is the longest answer to a question whose answer is a flag (FLAG_ANSWER_MAX_BYTES, set once at start).
 var MaxAnswerBytes = 512
 
-// CheckAnswerLength refuses an answer longer than MaxAnswerBytes.
-func CheckAnswerLength(answer string) error {
-	if len(answer) > MaxAnswerBytes {
+// MaxTextAnswerBytes is the longest answer to a question whose answer is a text, checked by value or by a person
+// (TEXT_ANSWER_MAX_BYTES, set once at start). It is never below MaxAnswerBytes.
+var MaxTextAnswerBytes = 8192
+
+// AnswerLimit is the longest answer in bytes the kind of the question takes: the page shows it and CheckAnswerLength holds it.
+func AnswerLimit(text bool) int {
+	if text {
+		return max(MaxTextAnswerBytes, MaxAnswerBytes)
+	}
+	return MaxAnswerBytes
+}
+
+// CheckAnswerLength refuses an answer longer than its kind of question takes.
+func CheckAnswerLength(answer string, text bool) error {
+	if len(answer) > AnswerLimit(text) {
 		return ErrAnswerTooLong.Err()
 	}
 	return nil
@@ -33,7 +44,8 @@ func CheckAnswerLength(answer string) error {
 // it must not be replaced by a later database or worker timestamp.
 func New(eventID, teamID, teamChallengeID, userID uuid.UUID, answer string, correct bool, receivedAt time.Time) (Attempt, error) {
 	answer = strings.TrimSpace(answer)
-	if err := CheckAnswerLength(answer); err != nil {
+	// What the kind of the question takes is checked where the question is known; here nothing longer than the longest limit is stored.
+	if err := CheckAnswerLength(answer, true); err != nil {
 		return Attempt{}, err
 	}
 	if eventID == uuid.Nil || teamID == uuid.Nil || teamChallengeID == uuid.Nil || userID == uuid.Nil || answer == "" || receivedAt.IsZero() {

@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
@@ -48,6 +49,15 @@ type meResponse struct {
 	Picture     string            `json:"Picture"`
 	Role        rbac.Role         `json:"Role"`
 	Permissions []rbac.Permission `json:"Permissions"`
+	// Rights and Inactive are the rights held on everything: those that act and those that wait for a second factor.
+	// Role and Permissions above are the old names of the screens that are not moved yet.
+	Rights   []rights.Right `json:"Rights"`
+	Inactive []rights.Right `json:"Inactive"`
+	// EventOnly is the event the session is limited to (sign-in with an entry code). Such an answer carries no
+	// address.
+	EventOnly *uuid.UUID `json:"EventOnly,omitempty"`
+	// ProfileUnfinished: with EventOnly, the account set-up is not finished ("finish your profile later").
+	ProfileUnfinished bool `json:"ProfileUnfinished,omitempty"`
 }
 
 // getAccount godoc
@@ -96,15 +106,29 @@ func (h *Handler) getSelfProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, meResponse{
+	out := meResponse{
 		ID:          p.ID,
 		FirstName:   p.FirstName,
 		LastName:    p.LastName,
 		Email:       p.Email,
 		Picture:     p.Picture,
 		Role:        p.Role,
-		Permissions: p.Role.Permissions(),
-	})
+		Permissions: p.Permissions,
+		Rights:      []rights.Right{},
+		Inactive:    []rights.Right{},
+	}
+	if checker, found := rights.From(ctx.Request.Context()); found && claims.EventID == uuid.Nil {
+		held, err := checker.Access(ctx.Request.Context(), userID, rights.All())
+		if err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
+		out.Rights, out.Inactive = held.Active.List(), held.Inactive.List()
+	}
+	if claims.EventID != uuid.Nil {
+		out.Email, out.EventOnly, out.ProfileUnfinished = "", &claims.EventID, claims.ProfileUnfinished
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // updateProfile godoc
@@ -140,6 +164,7 @@ func (h *Handler) updateProfile(ctx *gin.Context) {
 
 // requestEmailChange godoc
 // @Summary  Request an email address change (sends confirmation to the new address)
+// @Description  Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.
 // @Tags     auth
 // @Accept   json
 // @Produce  json
@@ -186,8 +211,8 @@ func (h *Handler) confirmEmailChange(ctx *gin.Context) {
 	response.AbortWithSuccess(ctx)
 }
 
-// reauthRequest re-confirms the owner before an action that cannot be undone: the account password
-// (an account without one, Google only, needs a sign-in from the last minutes instead and sends none).
+// reauthRequest is the optional password of an action of the account. A client confirms with a step-up instead;
+// the password still confirms for an account without a second factor.
 type reauthRequest struct {
 	CurrentPassword string `json:"CurrentPassword"`
 }
@@ -204,9 +229,10 @@ func bindReauth(ctx *gin.Context) (reauthRequest, bool) {
 
 // deleteAccount godoc
 // @Summary  Delete (soft-delete) the authenticated user's account
+// @Description  Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.
 // @Tags     auth
 // @Accept   json
-// @Param    body  body  reauthRequest  false  "current password (accounts without a password need a recent sign-in instead)"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Produce  json
 // @Success  200
 // @Failure  401  {object}  response.Response

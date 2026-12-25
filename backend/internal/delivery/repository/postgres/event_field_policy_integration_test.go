@@ -69,7 +69,7 @@ func TestFieldPolicyIsStoredPerVersionAndFiltersParticipants(t *testing.T) {
 		{"who is complete", `[{"key":"@missing","op":"bool","value":false}]`, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			query := participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, Filters: []byte(tc.filters), SortKey: "@email", Limit: 10}
+			query := participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, Filters: []byte(tc.filters), SortKey: "@email", Limit: 10}
 			rows, listErr := participants.ListTable(ctx, query)
 			if listErr != nil || len(rows) != tc.want {
 				t.Fatalf("rows = %d err=%v, want %d", len(rows), listErr, tc.want)
@@ -79,7 +79,7 @@ func TestFieldPolicyIsStoredPerVersionAndFiltersParticipants(t *testing.T) {
 			}
 		})
 	}
-	rows, err := participants.ListTable(ctx, participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, SortKey: "@email", Limit: 10})
+	rows, err := participants.ListTable(ctx, participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, SortKey: "@email", Limit: 10})
 	if err != nil || len(rows) != 3 || rows[1].FieldsMissing != 2 || rows[2].FieldsMissing != 1 {
 		t.Fatalf("listed rows carry the number: %+v err=%v", rows, err)
 	}

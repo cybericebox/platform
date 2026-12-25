@@ -15,10 +15,10 @@ import (
 const countDispatches = `-- name: CountDispatches :one
 SELECT count(*)
 FROM notification_dispatches d
-WHERE ($1::text = '' OR d.notification_type = $1::text)
-  AND ($2::text = '' OR d.status = $2::text)
+WHERE (coalesce(cardinality($1::text[]), 0) = 0 OR d.notification_type = ANY ($1::text[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR d.status = ANY ($2::text[]))
   AND ($3::text = '' OR d.recipient_user_id = $3::uuid)
-  AND ($4::text = '' OR d.scope_event_id = NULLIF($4::text, '')::uuid)
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0 OR d.scope_event_id = ANY ($4::uuid[]))
   AND ($5::text = '' OR d.created_at >= NULLIF($5::text, '')::timestamptz)
   AND ($6::text = '' OR d.created_at < NULLIF($6::text, '')::timestamptz)
   AND ($7::text = '' OR EXISTS (
@@ -26,39 +26,39 @@ WHERE ($1::text = '' OR d.notification_type = $1::text)
     WHERE ru.id = d.recipient_user_id
       AND (strpos(lower(ru.email), lower($7::text)) > 0
            OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower($7::text)) > 0)))
-  AND ($8::text = '' AND $9::text = '' AND $10::text = ''
+  AND (coalesce(cardinality($8::text[]), 0) = 0 AND coalesce(cardinality($9::text[]), 0) = 0 AND coalesce(cardinality($10::text[]), 0) = 0
        OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
                   WHERE t.dispatch_id = d.id
-                    AND ($8::text = '' OR t.channel = $8::text)
-                    AND ($9::text = '' OR t.status = $9::text)
-                    AND ($10::text = '' OR t.transport = ANY(string_to_array($10::text, ',')))))
+                    AND (coalesce(cardinality($8::text[]), 0) = 0 OR t.channel = ANY ($8::text[]))
+                    AND (coalesce(cardinality($9::text[]), 0) = 0 OR t.status = ANY ($9::text[]))
+                    AND (coalesce(cardinality($10::text[]), 0) = 0 OR t.transport = ANY ($10::text[]))))
 `
 
 type CountDispatchesParams struct {
-	TypeFilter      string `json:"type_filter"`
-	StatusFilter    string `json:"status_filter"`
-	UserFilter      string `json:"user_filter"`
-	EventFilter     string `json:"event_filter"`
-	FromFilter      string `json:"from_filter"`
-	ToFilter        string `json:"to_filter"`
-	RecipientFilter string `json:"recipient_filter"`
-	ChannelFilter   string `json:"channel_filter"`
-	ResultFilter    string `json:"result_filter"`
-	TransportFilter string `json:"transport_filter"`
+	TypeFilters      []string    `json:"type_filters"`
+	StatusFilters    []string    `json:"status_filters"`
+	UserFilter       string      `json:"user_filter"`
+	EventFilters     []uuid.UUID `json:"event_filters"`
+	FromFilter       string      `json:"from_filter"`
+	ToFilter         string      `json:"to_filter"`
+	RecipientFilter  string      `json:"recipient_filter"`
+	ChannelFilters   []string    `json:"channel_filters"`
+	ResultFilters    []string    `json:"result_filters"`
+	TransportFilters []string    `json:"transport_filters"`
 }
 
 func (q *Queries) CountDispatches(ctx context.Context, arg CountDispatchesParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countDispatches,
-		arg.TypeFilter,
-		arg.StatusFilter,
+		arg.TypeFilters,
+		arg.StatusFilters,
 		arg.UserFilter,
-		arg.EventFilter,
+		arg.EventFilters,
 		arg.FromFilter,
 		arg.ToFilter,
 		arg.RecipientFilter,
-		arg.ChannelFilter,
-		arg.ResultFilter,
-		arg.TransportFilter,
+		arg.ChannelFilters,
+		arg.ResultFilters,
+		arg.TransportFilters,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -245,13 +245,13 @@ FROM (SELECT d.id,
                LEFT JOIN users u ON u.id = d.recipient_user_id
                LEFT JOIN notification_dispatch_targets t
                          ON t.dispatch_id = d.id
-                             AND ($1::text = 'channel' OR $2::text = '' OR t.channel = $2::text)
-                             AND ($1::text = 'result' OR $3::text = '' OR t.status = $3::text)
-                             AND ($1::text = 'transport' OR $4::text = '' OR t.transport = ANY(string_to_array($4::text, ',')))
-      WHERE ($1::text = 'type' OR $5::text = '' OR d.notification_type = $5::text)
-        AND ($1::text = 'status' OR $6::text = '' OR d.status = $6::text)
+                             AND ($1::text = 'channel' OR coalesce(cardinality($2::text[]), 0) = 0 OR t.channel = ANY ($2::text[]))
+                             AND ($1::text = 'result' OR coalesce(cardinality($3::text[]), 0) = 0 OR t.status = ANY ($3::text[]))
+                             AND ($1::text = 'transport' OR coalesce(cardinality($4::text[]), 0) = 0 OR t.transport = ANY ($4::text[]))
+      WHERE ($1::text = 'type' OR coalesce(cardinality($5::text[]), 0) = 0 OR d.notification_type = ANY ($5::text[]))
+        AND ($1::text = 'status' OR coalesce(cardinality($6::text[]), 0) = 0 OR d.status = ANY ($6::text[]))
   AND ($7::text = '' OR d.recipient_user_id = $7::uuid)
-  AND ($1::text = 'event' OR $8::text = '' OR d.scope_event_id = NULLIF($8::text, '')::uuid)
+  AND ($1::text = 'event' OR coalesce(cardinality($8::uuid[]), 0) = 0 OR d.scope_event_id = ANY ($8::uuid[]))
         AND ($9::text = '' OR d.created_at >= NULLIF($9::text, '')::timestamptz)
         AND ($10::text = '' OR d.created_at < NULLIF($10::text, '')::timestamptz)
         AND ($11::text = '' OR EXISTS (
@@ -260,26 +260,26 @@ FROM (SELECT d.id,
             AND (strpos(lower(ru.email), lower($11::text)) > 0
                  OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower($11::text)) > 0)))
         -- A target filter that is on needs a target that meets it (the join already narrowed the targets).
-        AND (($1::text = 'channel' OR $2::text = '')
-             AND ($1::text = 'result' OR $3::text = '')
-             AND ($1::text = 'transport' OR $4::text = '')
+        AND (($1::text = 'channel' OR coalesce(cardinality($2::text[]), 0) = 0)
+             AND ($1::text = 'result' OR coalesce(cardinality($3::text[]), 0) = 0)
+             AND ($1::text = 'transport' OR coalesce(cardinality($4::text[]), 0) = 0)
              OR t.dispatch_id IS NOT NULL)) x
 WHERE x.key IS NOT NULL
 GROUP BY x.key
 `
 
 type FacetDispatchesParams struct {
-	Field           string `json:"field"`
-	ChannelFilter   string `json:"channel_filter"`
-	ResultFilter    string `json:"result_filter"`
-	TransportFilter string `json:"transport_filter"`
-	TypeFilter      string `json:"type_filter"`
-	StatusFilter    string `json:"status_filter"`
-	UserFilter      string `json:"user_filter"`
-	EventFilter     string `json:"event_filter"`
-	FromFilter      string `json:"from_filter"`
-	ToFilter        string `json:"to_filter"`
-	RecipientFilter string `json:"recipient_filter"`
+	Field            string      `json:"field"`
+	ChannelFilters   []string    `json:"channel_filters"`
+	ResultFilters    []string    `json:"result_filters"`
+	TransportFilters []string    `json:"transport_filters"`
+	TypeFilters      []string    `json:"type_filters"`
+	StatusFilters    []string    `json:"status_filters"`
+	UserFilter       string      `json:"user_filter"`
+	EventFilters     []uuid.UUID `json:"event_filters"`
+	FromFilter       string      `json:"from_filter"`
+	ToFilter         string      `json:"to_filter"`
+	RecipientFilter  string      `json:"recipient_filter"`
 }
 
 type FacetDispatchesRow struct {
@@ -293,13 +293,13 @@ type FacetDispatchesRow struct {
 func (q *Queries) FacetDispatches(ctx context.Context, arg FacetDispatchesParams) ([]FacetDispatchesRow, error) {
 	rows, err := q.db.Query(ctx, facetDispatches,
 		arg.Field,
-		arg.ChannelFilter,
-		arg.ResultFilter,
-		arg.TransportFilter,
-		arg.TypeFilter,
-		arg.StatusFilter,
+		arg.ChannelFilters,
+		arg.ResultFilters,
+		arg.TransportFilters,
+		arg.TypeFilters,
+		arg.StatusFilters,
 		arg.UserFilter,
-		arg.EventFilter,
+		arg.EventFilters,
 		arg.FromFilter,
 		arg.ToFilter,
 		arg.RecipientFilter,
@@ -365,8 +365,121 @@ func (q *Queries) GetDispatch(ctx context.Context, id uuid.UUID) (GetDispatchRow
 	return i, err
 }
 
+const listDispatchSortKeys = `-- name: ListDispatchSortKeys :many
+SELECT page.id, page.sort_key
+FROM (
+    SELECT d.id,
+           (CASE $1::text
+                WHEN 'time' THEN to_char(COALESCE(shown.updated_at, d.created_at) AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'recipient' THEN lower(btrim(COALESCE(u.first_name || ' ' || u.last_name, '')))
+                    || CASE WHEN $2::bool THEN ' ' || lower(COALESCE(u.email, '')) ELSE '' END
+                WHEN 'type' THEN d.notification_type
+                WHEN 'status' THEN COALESCE(shown.status, '')
+                WHEN 'attempts' THEN lpad(COALESCE(shown.attempts, 0)::text, 12, '0')
+                WHEN 'transport' THEN CASE WHEN shown.transport = 'env' THEN 'platform' ELSE COALESCE(shown.transport, '') END
+                ELSE '' END)::text AS sort_key
+    FROM notification_dispatches d
+    LEFT JOIN users u ON u.id = d.recipient_user_id
+    LEFT JOIN notification_dispatch_targets shown ON shown.dispatch_id = d.id AND shown.channel = $3::text
+    WHERE d.scope_event_id = $4::uuid
+      AND (coalesce(cardinality($5::text[]), 0) = 0 OR d.notification_type = ANY ($5::text[]))
+      AND (coalesce(cardinality($6::text[]), 0) = 0 OR d.status = ANY ($6::text[]))
+      AND ($7::text = '' OR d.recipient_user_id = $7::uuid)
+      AND ($8::text = '' OR d.created_at >= NULLIF($8::text, '')::timestamptz)
+      AND ($9::text = '' OR d.created_at < NULLIF($9::text, '')::timestamptz)
+      AND ($10::text = '' OR EXISTS (
+        SELECT 1 FROM users ru
+        WHERE ru.id = d.recipient_user_id
+          AND (strpos(lower(ru.email), lower($10::text)) > 0
+               OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower($10::text)) > 0)))
+      AND (coalesce(cardinality($11::text[]), 0) = 0 AND coalesce(cardinality($12::text[]), 0) = 0 AND coalesce(cardinality($13::text[]), 0) = 0
+           OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                      WHERE t.dispatch_id = d.id
+                        AND (coalesce(cardinality($11::text[]), 0) = 0 OR t.channel = ANY ($11::text[]))
+                        AND (coalesce(cardinality($12::text[]), 0) = 0 OR t.status = ANY ($12::text[]))
+                        AND (coalesce(cardinality($13::text[]), 0) = 0 OR t.transport = ANY ($13::text[]))))
+) page
+WHERE $14::bool
+   OR ($15::bool AND (page.sort_key, page.id) < ($16::text, $17::uuid))
+   OR (NOT $15::bool AND (page.sort_key, page.id) > ($16::text, $17::uuid))
+ORDER BY CASE WHEN $15::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT $15::bool THEN page.sort_key END ASC,
+         CASE WHEN $15::bool THEN page.id END DESC,
+         CASE WHEN NOT $15::bool THEN page.id END ASC
+LIMIT $18
+`
+
+type ListDispatchSortKeysParams struct {
+	SortBy           string    `json:"sort_by"`
+	WithAddress      bool      `json:"with_address"`
+	ShownChannel     string    `json:"shown_channel"`
+	EventID          uuid.UUID `json:"event_id"`
+	TypeFilters      []string  `json:"type_filters"`
+	StatusFilters    []string  `json:"status_filters"`
+	UserFilter       string    `json:"user_filter"`
+	FromFilter       string    `json:"from_filter"`
+	ToFilter         string    `json:"to_filter"`
+	RecipientFilter  string    `json:"recipient_filter"`
+	ChannelFilters   []string  `json:"channel_filters"`
+	ResultFilters    []string  `json:"result_filters"`
+	TransportFilters []string  `json:"transport_filters"`
+	FirstPage        bool      `json:"first_page"`
+	Descending       bool      `json:"descending"`
+	AfterKey         string    `json:"after_key"`
+	AfterID          uuid.UUID `json:"after_id"`
+	LimitVal         int32     `json:"limit_val"`
+}
+
+type ListDispatchSortKeysRow struct {
+	ID      uuid.UUID `json:"id"`
+	SortKey string    `json:"sort_key"`
+}
+
+// One page of an event's sending log sorted by a chosen column: the ids in order with their sort keys (text for every
+// column, so one keyset (key, id) pages all of them). Time, status, attempts and transport are those of the target of
+// the shown channel, as the log shows them; the recipient sorts by the address only for a reader who sees it. The
+// filters are those of ListDispatches; event_filter is always set.
+func (q *Queries) ListDispatchSortKeys(ctx context.Context, arg ListDispatchSortKeysParams) ([]ListDispatchSortKeysRow, error) {
+	rows, err := q.db.Query(ctx, listDispatchSortKeys,
+		arg.SortBy,
+		arg.WithAddress,
+		arg.ShownChannel,
+		arg.EventID,
+		arg.TypeFilters,
+		arg.StatusFilters,
+		arg.UserFilter,
+		arg.FromFilter,
+		arg.ToFilter,
+		arg.RecipientFilter,
+		arg.ChannelFilters,
+		arg.ResultFilters,
+		arg.TransportFilters,
+		arg.FirstPage,
+		arg.Descending,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDispatchSortKeysRow{}
+	for rows.Next() {
+		var i ListDispatchSortKeysRow
+		if err := rows.Scan(&i.ID, &i.SortKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDispatchTargets = `-- name: ListDispatchTargets :many
-SELECT dispatch_id, channel, status, error, attempts, updated_at, transport, recipient, fallback_error, smtp_connection_key, smtp_provider_id
+SELECT dispatch_id, channel, status, error, attempts, updated_at, transport, recipient, fallback_error, smtp_connection_key, smtp_provider_id, reason_code, fallback_reason_code
 FROM notification_dispatch_targets
 WHERE dispatch_id = $1
 ORDER BY channel
@@ -393,6 +506,8 @@ func (q *Queries) ListDispatchTargets(ctx context.Context, dispatchID uuid.UUID)
 			&i.FallbackError,
 			&i.SmtpConnectionKey,
 			&i.SmtpProviderID,
+			&i.ReasonCode,
+			&i.FallbackReasonCode,
 		); err != nil {
 			return nil, err
 		}
@@ -405,7 +520,7 @@ func (q *Queries) ListDispatchTargets(ctx context.Context, dispatchID uuid.UUID)
 }
 
 const listDispatchTargetsByDispatches = `-- name: ListDispatchTargetsByDispatches :many
-SELECT dispatch_id, channel, status, error, attempts, updated_at, transport, recipient, fallback_error, smtp_connection_key, smtp_provider_id
+SELECT dispatch_id, channel, status, error, attempts, updated_at, transport, recipient, fallback_error, smtp_connection_key, smtp_provider_id, reason_code, fallback_reason_code
 FROM notification_dispatch_targets
 WHERE dispatch_id = ANY($1::uuid[])
 ORDER BY dispatch_id, channel
@@ -432,6 +547,8 @@ func (q *Queries) ListDispatchTargetsByDispatches(ctx context.Context, dispatchI
 			&i.FallbackError,
 			&i.SmtpConnectionKey,
 			&i.SmtpProviderID,
+			&i.ReasonCode,
+			&i.FallbackReasonCode,
 		); err != nil {
 			return nil, err
 		}
@@ -450,10 +567,10 @@ SELECT d.id, d.notification_type, d.recipient_user_id, d.status, d.created_at, d
 FROM notification_dispatches d
 LEFT JOIN users u ON u.id = d.recipient_user_id
 LEFT JOIN events e ON e.id = d.scope_event_id
-WHERE ($1::text = '' OR d.notification_type = $1::text)
-  AND ($2::text = '' OR d.status = $2::text)
+WHERE (coalesce(cardinality($1::text[]), 0) = 0 OR d.notification_type = ANY ($1::text[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR d.status = ANY ($2::text[]))
   AND ($3::text = '' OR d.recipient_user_id = $3::uuid)
-  AND ($4::text = '' OR d.scope_event_id = NULLIF($4::text, '')::uuid)
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0 OR d.scope_event_id = ANY ($4::uuid[]))
   AND ($5::text = '' OR d.created_at >= NULLIF($5::text, '')::timestamptz)
   AND ($6::text = '' OR d.created_at < NULLIF($6::text, '')::timestamptz)
   AND ($7::text = '' OR EXISTS (
@@ -461,45 +578,48 @@ WHERE ($1::text = '' OR d.notification_type = $1::text)
     WHERE ru.id = d.recipient_user_id
       AND (strpos(lower(ru.email), lower($7::text)) > 0
            OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower($7::text)) > 0)))
-  AND ($8::text = '' AND $9::text = '' AND $10::text = ''
+  AND (coalesce(cardinality($8::text[]), 0) = 0 AND coalesce(cardinality($9::text[]), 0) = 0 AND coalesce(cardinality($10::text[]), 0) = 0
        OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
                   WHERE t.dispatch_id = d.id
-                    AND ($8::text = '' OR t.channel = $8::text)
-                    AND ($9::text = '' OR t.status = $9::text)
-                    AND ($10::text = '' OR t.transport = ANY(string_to_array($10::text, ',')))))
+                    AND (coalesce(cardinality($8::text[]), 0) = 0 OR t.channel = ANY ($8::text[]))
+                    AND (coalesce(cardinality($9::text[]), 0) = 0 OR t.status = ANY ($9::text[]))
+                    AND (coalesce(cardinality($10::text[]), 0) = 0 OR t.transport = ANY ($10::text[]))))
   AND ($11::text = '' OR (d.created_at, d.id) < (
     SELECT created_at, id FROM notification_dispatches WHERE id = NULLIF($11::text, '')::uuid
   ))
+  -- the rows of one sorted page of an event journal (ListDispatchSortKeys chose them)
+  AND ($12::uuid[] IS NULL OR d.id = ANY($12::uuid[]))
 ORDER BY
-  CASE WHEN $12::text = 'type' AND $13::text = 'asc' THEN d.notification_type END ASC,
-  CASE WHEN $12::text = 'type' AND $13::text = 'desc' THEN d.notification_type END DESC,
-  CASE WHEN $12::text = 'recipient' AND $13::text = 'asc' THEN lower(COALESCE(u.email, '')) END ASC,
-  CASE WHEN $12::text = 'recipient' AND $13::text = 'desc' THEN lower(COALESCE(u.email, '')) END DESC,
-  CASE WHEN $12::text = 'event' AND $13::text = 'asc' THEN lower(COALESCE(e.name, '')) END ASC,
-  CASE WHEN $12::text = 'event' AND $13::text = 'desc' THEN lower(COALESCE(e.name, '')) END DESC,
-  CASE WHEN $12::text = 'status' AND $13::text = 'asc' THEN d.status END ASC,
-  CASE WHEN $12::text = 'status' AND $13::text = 'desc' THEN d.status END DESC,
-  CASE WHEN $12::text = 'created' AND $13::text = 'asc' THEN d.created_at END ASC,
+  CASE WHEN $13::text = 'type' AND $14::text = 'asc' THEN d.notification_type END ASC,
+  CASE WHEN $13::text = 'type' AND $14::text = 'desc' THEN d.notification_type END DESC,
+  CASE WHEN $13::text = 'recipient' AND $14::text = 'asc' THEN lower(COALESCE(u.email, '')) END ASC,
+  CASE WHEN $13::text = 'recipient' AND $14::text = 'desc' THEN lower(COALESCE(u.email, '')) END DESC,
+  CASE WHEN $13::text = 'event' AND $14::text = 'asc' THEN lower(COALESCE(e.name, '')) END ASC,
+  CASE WHEN $13::text = 'event' AND $14::text = 'desc' THEN lower(COALESCE(e.name, '')) END DESC,
+  CASE WHEN $13::text = 'status' AND $14::text = 'asc' THEN d.status END ASC,
+  CASE WHEN $13::text = 'status' AND $14::text = 'desc' THEN d.status END DESC,
+  CASE WHEN $13::text = 'created' AND $14::text = 'asc' THEN d.created_at END ASC,
   d.created_at DESC, d.id DESC
-LIMIT $15 OFFSET $14
+LIMIT $16 OFFSET $15
 `
 
 type ListDispatchesParams struct {
-	TypeFilter      string `json:"type_filter"`
-	StatusFilter    string `json:"status_filter"`
-	UserFilter      string `json:"user_filter"`
-	EventFilter     string `json:"event_filter"`
-	FromFilter      string `json:"from_filter"`
-	ToFilter        string `json:"to_filter"`
-	RecipientFilter string `json:"recipient_filter"`
-	ChannelFilter   string `json:"channel_filter"`
-	ResultFilter    string `json:"result_filter"`
-	TransportFilter string `json:"transport_filter"`
-	CursorFilter    string `json:"cursor_filter"`
-	SortBy          string `json:"sort_by"`
-	SortDir         string `json:"sort_dir"`
-	OffsetVal       int32  `json:"offset_val"`
-	LimitVal        int32  `json:"limit_val"`
+	TypeFilters      []string    `json:"type_filters"`
+	StatusFilters    []string    `json:"status_filters"`
+	UserFilter       string      `json:"user_filter"`
+	EventFilters     []uuid.UUID `json:"event_filters"`
+	FromFilter       string      `json:"from_filter"`
+	ToFilter         string      `json:"to_filter"`
+	RecipientFilter  string      `json:"recipient_filter"`
+	ChannelFilters   []string    `json:"channel_filters"`
+	ResultFilters    []string    `json:"result_filters"`
+	TransportFilters []string    `json:"transport_filters"`
+	CursorFilter     string      `json:"cursor_filter"`
+	Ids              []uuid.UUID `json:"ids"`
+	SortBy           string      `json:"sort_by"`
+	SortDir          string      `json:"sort_dir"`
+	OffsetVal        int32       `json:"offset_val"`
+	LimitVal         int32       `json:"limit_val"`
 }
 
 type ListDispatchesRow struct {
@@ -517,21 +637,22 @@ type ListDispatchesRow struct {
 }
 
 // Journal page. channel/result/transport filter on the per-channel targets:
-// a dispatch matches when one of its targets matches all of them. The
-// transport filter is one value or a comma-separated list.
+// a dispatch matches when one of its targets matches all of them. Several
+// values of one filter are alternatives.
 func (q *Queries) ListDispatches(ctx context.Context, arg ListDispatchesParams) ([]ListDispatchesRow, error) {
 	rows, err := q.db.Query(ctx, listDispatches,
-		arg.TypeFilter,
-		arg.StatusFilter,
+		arg.TypeFilters,
+		arg.StatusFilters,
 		arg.UserFilter,
-		arg.EventFilter,
+		arg.EventFilters,
 		arg.FromFilter,
 		arg.ToFilter,
 		arg.RecipientFilter,
-		arg.ChannelFilter,
-		arg.ResultFilter,
-		arg.TransportFilter,
+		arg.ChannelFilters,
+		arg.ResultFilters,
+		arg.TransportFilters,
 		arg.CursorFilter,
+		arg.Ids,
 		arg.SortBy,
 		arg.SortDir,
 		arg.OffsetVal,
@@ -585,8 +706,8 @@ func (q *Queries) SetDispatchStatus(ctx context.Context, arg SetDispatchStatusPa
 }
 
 const upsertDispatchTarget = `-- name: UpsertDispatchTarget :exec
-INSERT INTO notification_dispatch_targets (dispatch_id, channel, status, error, attempts, transport, recipient, fallback_error, smtp_connection_key, smtp_provider_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (dispatch_id, channel) DO
+INSERT INTO notification_dispatch_targets (dispatch_id, channel, status, error, attempts, transport, recipient, fallback_error, smtp_connection_key, smtp_provider_id, reason_code, fallback_reason_code)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (dispatch_id, channel) DO
 UPDATE
     SET status = EXCLUDED.status,
     error = EXCLUDED.error,
@@ -594,22 +715,26 @@ UPDATE
     transport = EXCLUDED.transport,
     recipient = EXCLUDED.recipient,
     fallback_error = EXCLUDED.fallback_error,
+    reason_code = EXCLUDED.reason_code,
+    fallback_reason_code = EXCLUDED.fallback_reason_code,
     smtp_connection_key = EXCLUDED.smtp_connection_key,
     smtp_provider_id = EXCLUDED.smtp_provider_id,
     updated_at = now()
 `
 
 type UpsertDispatchTargetParams struct {
-	DispatchID        uuid.UUID     `json:"dispatch_id"`
-	Channel           string        `json:"channel"`
-	Status            string        `json:"status"`
-	Error             string        `json:"error"`
-	Attempts          int32         `json:"attempts"`
-	Transport         string        `json:"transport"`
-	Recipient         string        `json:"recipient"`
-	FallbackError     string        `json:"fallback_error"`
-	SmtpConnectionKey string        `json:"smtp_connection_key"`
-	SmtpProviderID    uuid.NullUUID `json:"smtp_provider_id"`
+	DispatchID         uuid.UUID     `json:"dispatch_id"`
+	Channel            string        `json:"channel"`
+	Status             string        `json:"status"`
+	Error              string        `json:"error"`
+	Attempts           int32         `json:"attempts"`
+	Transport          string        `json:"transport"`
+	Recipient          string        `json:"recipient"`
+	FallbackError      string        `json:"fallback_error"`
+	SmtpConnectionKey  string        `json:"smtp_connection_key"`
+	SmtpProviderID     uuid.NullUUID `json:"smtp_provider_id"`
+	ReasonCode         string        `json:"reason_code"`
+	FallbackReasonCode string        `json:"fallback_reason_code"`
 }
 
 // attempts is the real number of delivery attempts of this run (dispatcher
@@ -626,6 +751,8 @@ func (q *Queries) UpsertDispatchTarget(ctx context.Context, arg UpsertDispatchTa
 		arg.FallbackError,
 		arg.SmtpConnectionKey,
 		arg.SmtpProviderID,
+		arg.ReasonCode,
+		arg.FallbackReasonCode,
 	)
 	return err
 }

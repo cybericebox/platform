@@ -112,7 +112,8 @@ func TestSpikeOfAKnownFingerprintNotifies(t *testing.T) {
 	assert.Equal(t, 2, h.tg.count("100"), "the burst is told once")
 }
 
-func TestRefusalsNotifyOnlyForANewFingerprintAndRateLimitsOnlyOnASpike(t *testing.T) {
+// A refusal (403, 429) is routine: it is told only when a burst of it looks like probing.
+func TestRefusalsAreToldOnlyOnASpike(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.SpikeThreshold, cfg.NotifyCooldown = 3, time.Second
 	h := newHarness(cfg)
@@ -120,17 +121,18 @@ func TestRefusalsNotifyOnlyForANewFingerprintAndRateLimitsOnlyOnASpike(t *testin
 	_, _ = h.j.Record(ctx, forbidden)
 	h.now = h.now.Add(time.Hour)
 	_, _ = h.j.Record(ctx, forbidden)
-	assert.Equal(t, 1, h.tg.count("100"))
-	forbidden.Permission = "users.delete" // another permission is another fingerprint
+	assert.Zero(t, h.tg.count("100"), "rare refusals are silent")
 	_, _ = h.j.Record(ctx, forbidden)
-	assert.Equal(t, 2, h.tg.count("100"))
+	_, _ = h.j.Record(ctx, forbidden)
+	assert.Equal(t, 1, h.tg.count("100"), "a burst of 403 is told")
 
+	h.now = h.now.Add(time.Hour)
 	limited := errorJournal.Event{Kind: errorJournal.KindHTTP429, Route: "/api/b", Method: "POST", Limiter: "per-user", HTTPStatus: 429}
 	_, _ = h.j.Record(ctx, limited)
 	_, _ = h.j.Record(ctx, limited)
-	assert.Equal(t, 2, h.tg.count("100"), "a rare 429 is silent")
+	assert.Equal(t, 1, h.tg.count("100"), "a rare 429 is silent")
 	_, _ = h.j.Record(ctx, limited)
-	assert.Equal(t, 3, h.tg.count("100"), "a burst of 429 is told")
+	assert.Equal(t, 2, h.tg.count("100"), "a burst of 429 is told")
 }
 
 func TestIgnoredGroupsAreRecordedButSilent(t *testing.T) {
@@ -277,7 +279,8 @@ func TestStreamPublishesRecordedErrors(t *testing.T) {
 	}
 }
 
-// M8: a 403 flood costs one write per fingerprint per window and one message per cooldown for the kind.
+// M8: a 403 flood costs one write per fingerprint per window and one message per cooldown for the kind. A refusal
+// is routine: only a burst is told.
 func TestARefusalFloodIsFoldedAndMessagedOnce(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.NotifyCooldown = 15 * time.Minute
@@ -295,18 +298,20 @@ func TestARefusalFloodIsFoldedAndMessagedOnce(t *testing.T) {
 	for len(h.j.queue) > 0 {
 		h.j.handle(ctx, <-h.j.queue)
 	}
-	assert.Equal(t, 1, h.tg.count("100"), "twenty new 403 groups are one message inside the cooldown")
+	assert.Zero(t, h.tg.count("100"), "a first refusal is not told")
 
 	h.now = h.now.Add(10 * time.Second)
 	h.j.flushRefusals(ctx)
 	for _, g := range h.repo.groups {
 		assert.EqualValues(t, 100, g.Occurrences, "the repeats are written once, with their count")
 	}
-	assert.Equal(t, 1, h.tg.count("100"))
+	assert.Equal(t, 1, h.tg.count("100"), "twenty bursts are one message inside the cooldown")
 
 	// After the cooldown a new group is told again.
 	h.now = h.now.Add(20 * time.Minute)
-	_, _ = h.j.Record(ctx, reported("/api/other"))
+	burst := reported("/api/other")
+	burst.Count = cfg.SpikeThreshold
+	_, _ = h.j.Record(ctx, burst)
 	assert.Equal(t, 2, h.tg.count("100"))
 }
 

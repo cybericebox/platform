@@ -14,6 +14,7 @@ import (
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/backend/pkg/labaccess"
 )
 
 // Before, at and after the finish: a grant is issued strictly before it and refused from the finish on. An event with no
@@ -74,13 +75,14 @@ func TestIssueLabLinkRefusesAfterTheEventFinish(t *testing.T) {
 	} {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		allowJournal(q)
 		q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(eventFinishingAt(c.finish, c.manual), nil).AnyTimes()
 		issuer := &linkIssuer{}
 		uc := NewEventUseCase(Dependencies{Repo: q, Infra: &clientInfra{}, LabSessions: issuer})
 		eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		binding := labBindingModel.Binding{LabGroupName: "e-x-t-y", LabName: "c-1"}
 
-		link, err := uc.issueLabLink(context.Background(), eventID, userID, binding, "web", 80)
+		link, err := uc.issueLabLink(context.Background(), eventID, userID, binding, labaccess.KindWeb, "web", 80)
 		if c.refused {
 			if !errors.Is(err, eventModel.ErrEventRuntimeNotOpen.Err()) || len(issuer.got) != 0 {
 				t.Errorf("%s: err=%v signed=%d, want refused and nothing signed", name, err, len(issuer.got))

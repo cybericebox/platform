@@ -2,6 +2,7 @@ package platformAnalytics
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,37 +21,38 @@ const (
 	ChannelInApp = "in_app"
 	// mailFilterMax bounds a filter value (it lands in the cache key).
 	mailFilterMax = 64
+	// mailFilterValues bounds how many values one filter takes.
+	mailFilterValues = 50
 )
 
 // MailStore is the read port of the mail section.
 type MailStore interface {
 	MailSummary(ctx context.Context, from, to time.Time, f platformAnalyticsRepo.MailFilter) (platformAnalyticsRepo.MailSummary, error)
 	MailErrors(ctx context.Context, from, to time.Time, f platformAnalyticsRepo.MailFilter, limit int32) ([]platformAnalyticsRepo.MailError, error)
-	MailOptions(ctx context.Context, from, to time.Time, channel string, includeTests bool) (platformAnalyticsRepo.MailOptions, error)
+	MailOptions(ctx context.Context, from, to time.Time, channels []string, includeTests bool) (platformAnalyticsRepo.MailOptions, error)
 	MailFunnels(ctx context.Context, from, to time.Time) (dispatchModel.MailFunnels, error)
 }
 
 // GetMail builds the delivery-health report of the notification channels: sent
 // and failed deliveries per day, per channel, per transport (email) and per
 // notification type, the failure rate and the top email failure reasons.
-// channel (email | in_app; anything else reads as all), transport (email only)
-// and notificationType narrow it (empty: all); SMTP test sends count only with
-// includeTests.
-func (u *PlatformAnalyticsUseCase) GetMail(ctx context.Context, from, to *time.Time, channel, transport, notificationType string, includeTests bool) (MailView, error) {
-	if channel != ChannelEmail && channel != ChannelInApp {
-		channel = ""
-	}
+// channels (email | in_app; anything else is left out), transports (email only)
+// and notificationTypes narrow it to any of their values (empty: all); SMTP test
+// sends count only with includeTests.
+func (u *PlatformAnalyticsUseCase) GetMail(ctx context.Context, from, to *time.Time, channels, transports, notificationTypes []string, includeTests bool) (MailView, error) {
 	period, err := u.period(from, to)
 	if err != nil {
 		return MailView{}, err
 	}
 	filter := platformAnalyticsRepo.MailFilter{
-		Channel:      channel,
-		Transport:    clip(strings.TrimSpace(transport), mailFilterMax),
-		Type:         clip(strings.TrimSpace(notificationType), mailFilterMax),
+		Channels: mailValues(slices.DeleteFunc(slices.Clone(channels), func(c string) bool {
+			return c != ChannelEmail && c != ChannelInApp
+		})),
+		Transports:   mailValues(transports),
+		Types:        mailValues(notificationTypes),
 		IncludeTests: includeTests,
 	}
-	key := "mail|" + period.Key() + "|" + filter.Channel + "|" + filter.Transport + "|" + filter.Type + "|" + strconv.FormatBool(includeTests)
+	key := "mail|" + period.Key() + "|" + strings.Join(filter.Channels, ",") + "|" + strings.Join(filter.Transports, ",") + "|" + strings.Join(filter.Types, ",") + "|" + strconv.FormatBool(includeTests)
 	return cached(ctx, u, key, func(ctx context.Context) (MailView, error) {
 		summary, err := u.store.MailSummary(ctx, period.From, period.To, filter)
 		if err != nil {
@@ -58,12 +60,12 @@ func (u *PlatformAnalyticsUseCase) GetMail(ctx context.Context, from, to *time.T
 		}
 		// SMTP failure reasons exist for the email channel only.
 		var errs []platformAnalyticsRepo.MailError
-		if filter.Channel != ChannelInApp {
+		if len(filter.Channels) == 0 || slices.Contains(filter.Channels, ChannelEmail) {
 			if errs, err = u.store.MailErrors(ctx, period.From, period.To, filter, mailErrorsTop); err != nil {
 				return MailView{}, fail(err, "Failed to read mail errors")
 			}
 		}
-		options, err := u.store.MailOptions(ctx, period.From, period.To, filter.Channel, includeTests)
+		options, err := u.store.MailOptions(ctx, period.From, period.To, filter.Channels, includeTests)
 		if err != nil {
 			return MailView{}, fail(err, "Failed to read mail filter options")
 		}
@@ -79,10 +81,10 @@ func (u *PlatformAnalyticsUseCase) GetMail(ctx context.Context, from, to *time.T
 
 func buildMailView(period platformAnalyticsModel.Period, filter platformAnalyticsRepo.MailFilter, s platformAnalyticsRepo.MailSummary, errs []platformAnalyticsRepo.MailError, options platformAnalyticsRepo.MailOptions) MailView {
 	view := MailView{
-		Period: period, Channel: filter.Channel, Transport: filter.Transport, Type: filter.Type, IncludeTests: filter.IncludeTests,
+		Period: period, Channel: strings.Join(filter.Channels, ","), Transport: strings.Join(filter.Transports, ","), Type: strings.Join(filter.Types, ","), IncludeTests: filter.IncludeTests,
 		Daily:   denseMailDays(s.Days, period),
 		Errors:  make([]MailErrorView, 0, len(errs)),
-		Options: MailOptionsView{Transports: withSelected(options.Transports, filter.Transport), Types: withSelected(options.Types, filter.Type)},
+		Options: MailOptionsView{Transports: withSelected(options.Transports, filter.Transports), Types: withSelected(options.Types, filter.Types)},
 	}
 	for _, d := range view.Daily {
 		view.Sent += d.Sent
@@ -138,23 +140,32 @@ func rate(part, total int64) float64 {
 	return float64(part) / float64(total)
 }
 
-// withSelected keeps a selected filter value in its option list even when the
-// period has no sends of it, so the select never shows a blank.
-func withSelected(values []string, selected string) []string {
+// withSelected keeps the chosen values among the offered ones even when the period has none of them.
+func withSelected(values, selected []string) []string {
 	if values == nil {
 		values = []string{}
 	}
-	if selected == "" {
-		return values
-	}
-	for _, v := range values {
-		if v == selected {
-			return values
+	for _, v := range selected {
+		if !slices.Contains(values, v) {
+			values = append(values, v)
+			sort.Strings(values)
 		}
 	}
-	values = append(values, selected)
-	sort.Strings(values)
 	return values
+}
+
+// mailValues cleans the values of one filter: trimmed, clipped (they land in the cache key), sorted, without
+// empty ones and repeats, at most mailFilterValues of them.
+func mailValues(values []string) []string {
+	var out []string
+	for _, v := range values {
+		if v = clip(strings.TrimSpace(v), mailFilterMax); v != "" {
+			out = append(out, v)
+		}
+	}
+	slices.Sort(out)
+	out = slices.Compact(out)
+	return out[:min(len(out), mailFilterValues)]
 }
 
 func clip(value string, limit int) string {

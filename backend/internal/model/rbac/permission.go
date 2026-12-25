@@ -1,10 +1,10 @@
 package rbac
 
-import "strings"
+import "slices"
 
-// Permission is a dotted-namespace capability string. A held permission covers
-// a required one when they are equal, the held one is "*", or the required one
-// lives beneath the held one in the dotted hierarchy (held + "." prefix).
+// Permission names the gate of a route: whether an anonymous caller may pass and what the audit of an action is
+// called. Who may do what is decided by the rights of the roles (internal/authz/rights); the names are also what
+// GET /auth/me still shows to the sites.
 type Permission string
 
 const (
@@ -139,120 +139,9 @@ func (p *Permission) String() string {
 	return string(*p)
 }
 
-func (p *Permission) RequireAuthentication() bool {
-	return RolePublic.HasPermission(*p) == false
-}
+// publicPermissions gate the routes an anonymous caller may pass: what is visible there is decided by the event and
+// its pages.
+var publicPermissions = []Permission{PermEventResultsRead, PermEventContentRead, PermBannersView}
 
-// rolePermissions is the static role → held-permission map. admin manages
-// users, events, and exercises; admin_viewer can read them. Platform settings
-// and notification management are super_admin-only (reachable only via "*").
-var rolePermissionsSet = map[Role]permissionSet{
-	RoleSuperAdmin:  newRolePerms(PermAll),
-	RoleAdmin:       newRolePerms(PermUsers, PermEventsRead, PermEventsWrite, PermExercisesRead, PermExercisesWrite, PermExercisesPublish, PermExercisesDelete, PermExercisesExport, PermPlatformAuditRead, PermEventsSolutionAttemptsRead, PermEventsSolutionAttemptsWrite).InheritRoles(RoleUser),
-	RoleAdminViewer: newRolePerms(PermUsersRead, PermEventsRead, PermExercisesRead, PermEventsSolutionAttemptsRead).InheritRoles(RoleUser),
-	RoleUser:        newRolePerms(PermNotificationsSelf, PermSelf).InheritRoles(RolePublic),
-	RolePublic:      newRolePerms(PermEventResultsRead, PermEventContentRead, PermBannersView),
-}
-
-var rolePermissions = map[Role][]Permission{}
-
-// init resolves InheritRoles chains recursively (with memoization) into the
-// flat rolePermissions map that Role.Permissions reads.
-func init() {
-	var resolve func(r Role, seen map[Role]bool) []Permission
-	resolve = func(r Role, seen map[Role]bool) []Permission {
-		if perms, done := rolePermissions[r]; done {
-			return perms
-		}
-		if seen[r] {
-			panic("rbac: inheritance cycle at role " + string(r))
-		}
-		seen[r] = true
-		set := rolePermissionsSet[r]
-		perms := append([]Permission{}, set.permissions...)
-		for _, parent := range set.inherits {
-			perms = append(perms, resolve(parent, seen)...)
-		}
-		rolePermissions[r] = perms
-		return perms
-	}
-	for role := range rolePermissionsSet {
-		resolve(role, map[Role]bool{})
-	}
-}
-
-// covers reports whether a held permission grants a required one.
-func covers(held, required Permission) bool {
-	if held == PermAll || held == required || strings.HasPrefix(string(required), string(held)+".") {
-		return true
-	}
-	// A write capability includes reading the exact same resource. Keep this
-	// deliberately symmetric only by resource stem: e.g. events.x.write
-	// covers events.x.read, but events.write does not open events.x.read.
-	heldName, requiredName := string(held), string(required)
-	return strings.HasSuffix(heldName, ".write") &&
-		strings.HasSuffix(requiredName, ".read") &&
-		strings.TrimSuffix(heldName, ".write") == strings.TrimSuffix(requiredName, ".read")
-}
-
-// HasPermission reports whether the role holds a permission that covers
-// required. Unknown roles hold nothing (fail-closed).
-func HasPermission(role Role, required Permission) bool {
-	return role.HasPermission(required)
-}
-
-// CanAssignRole reports whether caller may assign target: every permission the
-// target role grants must be covered by the caller's held set. Consequence:
-// super_admin ("*") is assignable only by super_admin.
-func CanAssignRole(caller, target Role) bool {
-	for _, p := range target.Permissions() {
-		if !caller.HasPermission(p) {
-			return false
-		}
-	}
-	return true
-}
-
-// roleLevel orders the stored roles for account management: admin and admin_viewer are one level (neither manages the
-// other), a super_admin is above both. Unknown roles have no level (fail-closed).
-var roleLevel = map[Role]int{RoleUser: 0, RoleAdminViewer: 1, RoleAdmin: 1, RoleSuperAdmin: 2}
-
-// CanManageAccount reports whether caller may change the role of, block or delete an account whose role is target:
-// only a HIGHER role manages a role. A super_admin manages every account (the last-super-admin guard is the use
-// case's); an admin manages only regular users, never another admin, admin_viewer or super_admin.
-func CanManageAccount(caller, target Role) bool {
-	if caller == RoleSuperAdmin {
-		return true
-	}
-	callerLevel, ok := roleLevel[caller]
-	targetLevel, known := roleLevel[target]
-	return ok && known && callerLevel > targetLevel && CanAssignRole(caller, target)
-}
-
-// CanSetRole reports whether caller may give target to an account whose role is current ("" for a new account):
-// CanAssignRole, and below super_admin the account must be one the caller manages and the new role must stay below the
-// caller's own level. So only a super_admin invites or promotes anyone to admin_viewer, admin or super_admin; an admin
-// gives only the user role.
-func CanSetRole(caller, current, target Role) bool {
-	if !CanAssignRole(caller, target) {
-		return false
-	}
-	if caller == RoleSuperAdmin {
-		return true
-	}
-	if current != "" && !CanManageAccount(caller, current) {
-		return false
-	}
-	return CanManageAccount(caller, target)
-}
-
-// PermissionStrings returns the held permission set for a role as plain
-// strings, for the API to expose to clients. Mirrors Permissions.
-func PermissionStrings(role Role) []string {
-	held := role.Permissions()
-	out := make([]string, 0, len(held))
-	for _, p := range held {
-		out = append(out, string(p))
-	}
-	return out
-}
+// RequireAuthentication reports whether a route behind the permission needs a session.
+func (p *Permission) RequireAuthentication() bool { return !slices.Contains(publicPermissions, *p) }

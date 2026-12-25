@@ -30,12 +30,12 @@ type notificationSubscriptionQueries interface {
 	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
 	ListEventFormRecipientCandidates(context.Context, uuid.UUID) ([]postgres.ListEventFormRecipientCandidatesRow, error)
 	GetUserByID(context.Context, uuid.UUID) (postgres.User, error)
-	ListEventManagerUserIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListEventRightHolderUserIDs(context.Context, postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
 }
 
 // managerActivitySignals are Event-wide notices whose in-app copy also goes to
-// the Event's managers (Activity tab), in addition to the participant
-// audience. Managers who are also recipients get one copy.
+// the organisers who hold the right the notice is about (Activity tab), in
+// addition to the participant audience. One who is also a recipient gets one copy.
 var managerActivitySignals = map[signalModel.Type]bool{
 	signalModel.TypeParticipantEventStartReminder:    true,
 	signalModel.TypeParticipantEventFinished:         true,
@@ -71,61 +71,14 @@ func (p *NotificationPlanner) Handle(ctx context.Context, signal signalModel.Sig
 		return nil
 	}
 
-	subscriptions, err := p.queries.ListEffectiveEnabledSignalNotificationSubscriptions(ctx, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams{
-		ScopeEventID: routing.ScopeEventID,
-		SignalType:   string(signal.Type),
-	})
+	recipients, err := recipientsOf(ctx, p.queries, routing, signal.Type)
 	if err != nil {
-		return fmt.Errorf("notification planner: list subscriptions: %w", err)
-	}
-	if len(subscriptions) == 0 {
-		return nil
-	}
-
-	channelsByRecipient := make(map[uuid.UUID][]notificationTypes.NotificationChannel)
-	roleByRecipient := make(map[uuid.UUID]inboxModel.RecipientRole)
-	recipientOrder := make([]uuid.UUID, 0)
-	inAppEnabled := false
-	for _, subscription := range subscriptions {
-		var audience eventFormModel.Audience
-		if err = json.Unmarshal(subscription.Audience, &audience); err != nil {
-			return fmt.Errorf("notification planner: decode audience: %w", err)
-		}
-		if err = audience.Validate(); err != nil {
-			return fmt.Errorf("notification planner: invalid audience: %w", err)
-		}
-		recipients, err := p.resolveRecipients(ctx, routing.ScopeEventID, audience, routing.SubjectUserID)
-		if err != nil {
-			return err
-		}
-		channel := notificationTypes.NotificationChannel(subscription.Channel)
-		inAppEnabled = inAppEnabled || channel == notificationTypes.NotificationChannelInApp
-		for _, recipient := range recipients {
-			if _, exists := channelsByRecipient[recipient]; !exists {
-				recipientOrder = append(recipientOrder, recipient)
-				roleByRecipient[recipient] = audienceRole(audience)
-			}
-			channelsByRecipient[recipient] = append(channelsByRecipient[recipient], channel)
-		}
-	}
-	if managerActivitySignals[signal.Type] && inAppEnabled {
-		managers, err := p.queries.ListEventManagerUserIDs(ctx, routing.ScopeEventID)
-		if err != nil {
-			return fmt.Errorf("notification planner: list event managers: %w", err)
-		}
-		for _, manager := range managers {
-			if _, exists := channelsByRecipient[manager]; exists {
-				continue
-			}
-			recipientOrder = append(recipientOrder, manager)
-			roleByRecipient[manager] = inboxModel.RoleManager
-			channelsByRecipient[manager] = []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelInApp}
-		}
+		return err
 	}
 	subjectRef := inboxSubjectRef(payload)
 
-	for _, recipient := range recipientOrder {
-		channels := channelsByRecipient[recipient]
+	for _, recipient := range recipients.order {
+		channels := recipients.channels[recipient]
 		user, profileErr := p.queries.GetUserByID(ctx, recipient)
 		if profileErr != nil {
 			return fmt.Errorf("notification planner: load recipient profile: %w", profileErr)
@@ -140,11 +93,82 @@ func (p *NotificationPlanner) Handle(ctx context.Context, signal signalModel.Sig
 		if err = p.dispatch.Notify(ctx, recipient, ready,
 			dispatchModel.WithDispatchID(uuid.NewV5(signal.ID, "notification-planner/"+recipient.String())),
 			dispatchModel.WithOverrideChannels(channels...), dispatchModel.WithEventScope(routing.ScopeEventID),
-			dispatchModel.WithInbox(inboxModel.NewMeta(string(signal.Type), roleByRecipient[recipient], subjectRef).Raised(signal.OccurredAt))); err != nil {
+			dispatchModel.WithInbox(inboxModel.NewMeta(string(signal.Type), recipients.roles[recipient], subjectRef).Raised(signal.OccurredAt))); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// noticeRecipients are the people one Event signal reaches: who, by which channels and in which inbox role.
+type noticeRecipients struct {
+	order    []uuid.UUID
+	channels map[uuid.UUID][]notificationTypes.NotificationChannel
+	roles    map[uuid.UUID]inboxModel.RecipientRole
+}
+
+func recipientsOf(ctx context.Context, q notificationSubscriptionQueries, routing signalModel.Routing, typ signalModel.Type) (noticeRecipients, error) {
+	var planned noticeRecipients
+	subscriptions, err := q.ListEffectiveEnabledSignalNotificationSubscriptions(ctx, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams{
+		ScopeEventID: routing.ScopeEventID,
+		SignalType:   string(typ),
+	})
+	if err != nil {
+		return planned, fmt.Errorf("notification planner: list subscriptions: %w", err)
+	}
+	if len(subscriptions) == 0 {
+		return planned, nil
+	}
+
+	channelsByRecipient := make(map[uuid.UUID][]notificationTypes.NotificationChannel)
+	roleByRecipient := make(map[uuid.UUID]inboxModel.RecipientRole)
+	recipientOrder := make([]uuid.UUID, 0)
+	inAppEnabled := false
+	for _, subscription := range subscriptions {
+		var audience eventFormModel.Audience
+		if err = json.Unmarshal(subscription.Audience, &audience); err != nil {
+			return planned, fmt.Errorf("notification planner: decode audience: %w", err)
+		}
+		if err = audience.Validate(); err != nil {
+			return planned, fmt.Errorf("notification planner: invalid audience: %w", err)
+		}
+		recipients, err := resolveRecipients(ctx, q, routing.ScopeEventID, audience, routing.SubjectUserID)
+		if err != nil {
+			return planned, err
+		}
+		channel := notificationTypes.NotificationChannel(subscription.Channel)
+		inAppEnabled = inAppEnabled || channel == notificationTypes.NotificationChannelInApp
+		for _, recipient := range recipients {
+			if _, exists := channelsByRecipient[recipient]; !exists {
+				recipientOrder = append(recipientOrder, recipient)
+				roleByRecipient[recipient] = audienceRole(audience)
+			}
+			channelsByRecipient[recipient] = append(channelsByRecipient[recipient], channel)
+		}
+	}
+	if managerActivitySignals[typ] && inAppEnabled {
+		managers, err := q.ListEventRightHolderUserIDs(ctx, postgres.ListEventRightHolderUserIDsParams{
+			EventID: routing.ScopeEventID, RightKey: string(inboxModel.EventStaffRight(string(typ))),
+		})
+		if err != nil {
+			return planned, fmt.Errorf("notification planner: list event managers: %w", err)
+		}
+		for _, manager := range managers {
+			if _, exists := channelsByRecipient[manager]; exists {
+				continue
+			}
+			recipientOrder = append(recipientOrder, manager)
+			roleByRecipient[manager] = inboxModel.RoleManager
+			channelsByRecipient[manager] = []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelInApp}
+		}
+	}
+	return noticeRecipients{order: recipientOrder, channels: channelsByRecipient, roles: roleByRecipient}, nil
+}
+
+// CountNoticeRecipients is how many people an Event-wide signal would reach now, by the same rules as its delivery.
+func CountNoticeRecipients(ctx context.Context, q notificationSubscriptionQueries, eventID uuid.UUID, typ signalModel.Type) (int, error) {
+	planned, err := recipientsOf(ctx, q, signalModel.Routing{ScopeEventID: eventID}, typ)
+	return len(planned.order), err
 }
 
 // audienceRole is the inbox role of an audience's recipients: the signal
@@ -165,14 +189,14 @@ func inboxSubjectRef(payload signalModel.Payload) string {
 	return ""
 }
 
-func (p *NotificationPlanner) resolveRecipients(ctx context.Context, eventID uuid.UUID, audience eventFormModel.Audience, subject *uuid.UUID) ([]uuid.UUID, error) {
+func resolveRecipients(ctx context.Context, q notificationSubscriptionQueries, eventID uuid.UUID, audience eventFormModel.Audience, subject *uuid.UUID) ([]uuid.UUID, error) {
 	if audience.Kind == eventFormModel.AudienceSignalSubject {
 		if subject == nil || *subject == uuid.Nil {
 			return nil, nil
 		}
 		return []uuid.UUID{*subject}, nil
 	}
-	candidates, err := p.queries.ListEventFormRecipientCandidates(ctx, eventID)
+	candidates, err := q.ListEventFormRecipientCandidates(ctx, eventID)
 	if err != nil {
 		return nil, fmt.Errorf("notification planner: list audience recipients: %w", err)
 	}
@@ -226,6 +250,10 @@ func init() {
 	for _, typ := range []signalModel.Type{
 		signalModel.TypeEventManagerAssigned,
 		signalModel.TypeEventLabFailed,
+		signalModel.TypeEventHeadAssigned,
+		signalModel.TypeEventHeadRemoved,
+		signalModel.TypeEventModulesUnscheduled,
+		signalModel.TypeEventModulesNoneVisible,
 		signalModel.TypeParticipantApprovalRegistrationSubmitted,
 		signalModel.TypeParticipantApprovalRegistrationApproved,
 		signalModel.TypeParticipantApprovalRegistrationRejected,
@@ -239,6 +267,11 @@ func init() {
 		signalModel.TypeParticipantEventStartReminder,
 		signalModel.TypeParticipantEventFinished,
 		signalModel.TypeParticipantEventResultsPublished,
+		signalModel.TypeParticipantFairPlayDecision,
+		signalModel.TypeParticipantFairPlayAnswer,
+		signalModel.TypeParticipantRequirementReminder,
+		signalModel.TypeParticipantRequirementDeadlineNear,
+		signalModel.TypeParticipantRequirementOverdue,
 	} {
 		notificationTypes.RegisterSignalPayloadFiller(notificationTypes.NotificationType(typ), func(raw json.RawMessage, recipient userModel.NotificationProfile) (notificationTypes.NotificationPayload, error) {
 			vars := map[string]any{}

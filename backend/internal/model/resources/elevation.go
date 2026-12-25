@@ -110,7 +110,7 @@ func (e *Elevation) validApproval(values []Approval, policy Policy) bool {
 	seen := map[uuid.UUID]bool{}
 	for _, v := range values {
 		asked, ok := requested[v.DeviceID]
-		if !ok || seen[v.DeviceID] || !v.Amount.Within(asked) || !v.Amount.Within(policy.Ceiling) {
+		if !ok || seen[v.DeviceID] || !v.Amount.Within(asked) || !v.Amount.Within(policy.Ceiling.Max(policy.VM.Ceiling)) {
 			return false
 		}
 		if !policy.offers(v.Amount) {
@@ -157,7 +157,7 @@ type ElevationListed struct {
 
 // ElevationFilter narrows a list of elevation requests; a zero field does not filter.
 type ElevationFilter struct {
-	Status      *ElevationStatus
+	Statuses    []ElevationStatus
 	ExerciseID  uuid.NullUUID
-	RequestedBy uuid.NullUUID
+	RequestedBy []uuid.UUID
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
@@ -35,11 +34,12 @@ func TestAuthorizeTestDeploy_EventWithoutInfrastructure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 			q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Scope: 1, OwnerEventID: uuid.NullUUID{UUID: eventID, Valid: true}}, nil).AnyTimes()
 			q.EXPECT().GetEventInfrastructureAllowed(gomock.Any(), eventID).Return(false, nil).AnyTimes()
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
-			err := uc.AuthorizeTestDeploy(context.Background(), exercise.Actor{UserID: userID, Role: rbac.RoleSuperAdmin}, exerciseID, versionID, tc.variant)
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
+			err := uc.AuthorizeTestDeploy(context.Background(), exercise.Actor{UserID: userID}, exerciseID, versionID, tc.variant)
 			if !errors.Is(err, tc.wantErr) && (tc.wantErr != nil || err != nil) {
 				t.Fatalf("want %v, got %v", tc.wantErr, err)
 			}
@@ -57,13 +57,14 @@ func TestAuthorizeTestDeploy_IdsMustBeBoundTogether(t *testing.T) {
 	variantsA, _ := json.Marshal([]exerciseModel.Variant{{ID: variantA, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "web"}}}}})
 	variantsB, _ := json.Marshal([]exerciseModel.Variant{{ID: variantB, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "web"}}}}})
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionA).Return(postgres.ExerciseVersion{ID: versionA, ExerciseID: exerciseA, Variants: variantsA}, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionB).Return(postgres.ExerciseVersion{ID: versionB, ExerciseID: exerciseB, Variants: variantsB}, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.Exercise, error) {
 		return postgres.Exercise{ID: id}, nil
 	}).AnyTimes()
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
-	admin := exercise.Actor{UserID: userID, Role: rbac.RoleSuperAdmin}
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
+	admin := exercise.Actor{UserID: userID}
 	notFound := exerciseModel.ErrExerciseVersionNotFound.Err()
 
 	if err := uc.AuthorizeTestDeploy(context.Background(), admin, exerciseA, versionA, variantA); err != nil {

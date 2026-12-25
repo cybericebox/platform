@@ -150,6 +150,15 @@ func TestFactsMapAndEmptyListsAreEmptyArraysNotNull(t *testing.T) {
 	}
 }
 
+func (f *fake) ClaimAssistantStatsKeptEvent(context.Context, uuid.UUID) (int64, error) { return 1, nil }
+func (f *fake) ListAssistantStatsEventsToKeep(context.Context, postgres.ListAssistantStatsEventsToKeepParams) ([]uuid.UUID, error) {
+	return nil, nil
+}
+func (f *fake) InsertAssistantTaskFacts(context.Context, []byte) error { return nil }
+func (f *fake) ListAssistantTaskFacts(context.Context, []uuid.UUID) ([]postgres.AssistantTaskFact, error) {
+	return nil, nil
+}
+
 // A grader's run is never a participant: the statistics read event teams only. The queries must not touch the tables of
 // the runs or of the test labs, which is how a run could slip into the figures.
 func TestTheStatisticsQueriesNeverReadRunsOrTestLabs(t *testing.T) {

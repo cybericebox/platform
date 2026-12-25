@@ -168,14 +168,19 @@ func TestEventsPage_SortsAcrossPagesAndFiltersLifecycle(t *testing.T) {
 		t.Fatalf("name sort across pages: first=%+v second=%+v", first, second)
 	}
 	params.OffsetVal = 0
-	params.Status = "not_available"
+	params.Statuses = []string{"not_available"}
 	pending, err := db.Queries.ListEventsPage(ctx, params)
 	if err != nil || len(pending) != 1 || pending[0].Tag != "pagebob" {
 		t.Fatalf("pending filter=%+v err=%v", pending, err)
 	}
-	total, err := db.Queries.CountEventsPage(ctx, postgres.CountEventsPageParams{Search: "page", Status: "not_available", Now: now})
+	total, err := db.Queries.CountEventsPage(ctx, postgres.CountEventsPageParams{Search: "page", Statuses: []string{"not_available"}, Now: now})
 	if err != nil || total != 1 {
 		t.Fatalf("pending total=%d err=%v", total, err)
+	}
+	params.Statuses = []string{"not_available", "published"}
+	both, err := db.Queries.ListEventsPage(ctx, params)
+	if err != nil || len(both) < len(pending) {
+		t.Fatalf("two statuses=%+v err=%v", both, err)
 	}
 }
 
@@ -223,7 +228,7 @@ func TestListEventsCursor_KeysetAndCount(t *testing.T) {
 		t.Fatalf("page3 (cursored past a) must be empty, got %v err=%v", idsOfEvents(page3), err)
 	}
 
-	total, err := db.Queries.CountEvents(ctx, "")
+	total, err := db.Queries.CountEvents(ctx, postgres.CountEventsParams{})
 	if err != nil || total != 3 {
 		t.Fatalf("CountEvents: count=%d err=%v", total, err)
 	}

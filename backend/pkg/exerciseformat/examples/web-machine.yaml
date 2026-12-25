@@ -1,0 +1,28 @@
+# Title: One web machine
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: один вебсервер"
+  description: "Один пристрій із вебдоступом."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: page
+            name: "Знайди сторінку"
+            description: "Відкрий {{site}} і знайди прапор."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: site, kind: external.link, device_name: web, access: http}
+        topology:
+          devices:
+            - name: web
+              type: node
+              image: nginx:1.27
+              # Files are placed at the start, so the platform must be told what to run afterwards.
+              command: [nginx, -g, "daemon off;"]
+              # The participant's way in: the browser. No gateway and no VPN are needed for it.
+              access: [{kind: http, port: 80, protocol: http}]
+              bootstrap:
+                files:
+                  - {path: /usr/share/nginx/html/index.html, content: "<p>Flag: {{task.page}}</p>"}

@@ -40,6 +40,8 @@ type Queries interface {
 	GetExerciseByID(ctx context.Context, id uuid.UUID) (postgres.Exercise, error)
 	UpdateExercise(ctx context.Context, arg postgres.UpdateExerciseParams) (int64, error)
 	DeleteExercise(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteLablessExerciseTestDeploys(context.Context, postgres.DeleteLablessExerciseTestDeploysParams) error
+	CountExerciseTestLabs(context.Context, postgres.CountExerciseTestLabsParams) (int64, error)
 	GetDraftVersion(ctx context.Context, exerciseID uuid.UUID) (postgres.ExerciseVersion, error)
 	GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (postgres.ExerciseVersion, error)
 	ListExerciseVersions(ctx context.Context, exerciseID uuid.UUID) ([]postgres.ExerciseVersion, error)
@@ -79,7 +81,10 @@ type Queries interface {
 	DeleteExerciseEventAccess(ctx context.Context, exerciseID uuid.UUID) error
 	InsertExerciseEventAccess(ctx context.Context, arg postgres.InsertExerciseEventAccessParams) error
 	IsExerciseReadableBy(ctx context.Context, arg postgres.IsExerciseReadableByParams) (bool, error)
-	IsExerciseAvailableToEvent(ctx context.Context, arg postgres.IsExerciseAvailableToEventParams) (bool, error)
+	IsExerciseUsableBy(ctx context.Context, arg postgres.IsExerciseUsableByParams) (bool, error)
+	AnyCatalogModule(ctx context.Context, exerciseIds []uuid.UUID) (bool, error)
+	ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]postgres.ListModuleAuthorsRow, error)
+	IsModuleAuthor(ctx context.Context, arg postgres.IsModuleAuthorParams) (bool, error)
 	GetExerciseInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
 	FindEventFork(ctx context.Context, arg postgres.FindEventForkParams) (postgres.Exercise, error)
@@ -97,13 +102,14 @@ type Queries interface {
 	ListVersionVariantDevices(ctx context.Context, ids []uuid.UUID) ([]postgres.ListVersionVariantDevicesRow, error)
 	ListFileExerciseIDs(ctx context.Context, arg postgres.ListFileExerciseIDsParams) ([]uuid.UUID, error)
 	ListFileOwners(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileOwnersRow, error)
+	ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileContentTypesRow, error)
 	GetExerciseFileByHash(ctx context.Context, arg postgres.GetExerciseFileByHashParams) (postgres.GetExerciseFileByHashRow, error)
 	ClaimExerciseFile(ctx context.Context, arg postgres.ClaimExerciseFileParams) (uuid.UUID, error)
 	ListFileHashes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileHashesRow, error)
+	ListFileSizes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileSizesRow, error)
 	ListExerciseHeldFiles(ctx context.Context, arg postgres.ListExerciseHeldFilesParams) ([]uuid.UUID, error)
 	ListUserNames(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserNamesRow, error)
-	ListUserEventMemberships(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserEventMembershipsRow, error)
-	ListManagedExerciseAttachments(ctx context.Context, arg postgres.ListManagedExerciseAttachmentsParams) ([]postgres.ListManagedExerciseAttachmentsRow, error)
+	ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]postgres.ListExerciseEventsByIDsRow, error)
 	ArchiveEventExercises(ctx context.Context, arg postgres.ArchiveEventExercisesParams) error
 	CreateExerciseProposal(ctx context.Context, arg postgres.CreateExerciseProposalParams) (postgres.ExerciseProposal, error)
 	GetExerciseProposal(ctx context.Context, id uuid.UUID) (postgres.ExerciseProposal, error)
@@ -134,7 +140,9 @@ type Visibility struct {
 	Scope          string
 	EventIDs       []uuid.UUID
 	Infrastructure string
-	ViewerID       uuid.NullUUID
+	// Fits: any of them; empty does not filter.
+	Fits     []string
+	ViewerID uuid.NullUUID
 }
 
 // Listed is one catalog list row: the entity plus its derived catalog status
@@ -144,6 +152,7 @@ type Listed struct {
 	exerciseModel.Exercise
 	Status        exerciseModel.CatalogStatus
 	AuthorName    string
+	AuthorID      uuid.NullUUID
 	AvgDifficulty *float64
 	// TaskCount is the number of subtasks of the first variant (nil: no variant); TaskNames are their names in order.
 	TaskCount *int
@@ -166,11 +175,13 @@ type PageParams struct {
 	Archived      string // "only", "any" or "exclude"
 	DifficultyMin int32
 	DifficultyMax int32
-	Visibility    Visibility
-	SortBy        string
-	SortDir       string
-	Limit         int32
-	Offset        int32
+	// Difficulties: the rounded average level is any of them.
+	Difficulties []int32
+	Visibility   Visibility
+	SortBy       string
+	SortDir      string
+	Limit        int32
+	Offset       int32
 }
 
 // statuses is Statuses plus the single Status.
@@ -207,6 +218,7 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]Listed, er
 		Scope:           p.Visibility.Scope,
 		EventIds:        p.Visibility.EventIDs,
 		Infrastructure:  p.Visibility.Infrastructure,
+		Fits:            p.Visibility.Fits,
 		ViewerID:        p.Visibility.ViewerID,
 		CursorCreatedAt: p.CursorCreatedAt,
 		CursorID:        p.CursorID,
@@ -229,16 +241,16 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]Listed, er
 func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]Listed, error) {
 	rows, err := r.q.ListExercisesPage(ctx, postgres.ListExercisesPageParams{
 		Search: p.Search, Tags: orEmpty(p.Tags), TagsAll: orEmpty(p.TagsAll), TagsNone: orEmpty(p.TagsNone), AuthorIds: orEmpty(p.AuthorIDs),
-		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax,
+		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax, Difficulties: p.Difficulties,
 		SortBy: p.SortBy, SortDir: p.SortDir, LimitVal: p.Limit, OffsetVal: p.Offset,
-		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, ViewerID: p.Visibility.ViewerID,
+		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fits: p.Visibility.Fits, ViewerID: p.Visibility.ViewerID,
 	})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Listed, 0, len(rows))
 	for _, row := range rows {
-		item := Listed{Exercise: ToDomain(row.Exercise), Status: exerciseModel.CatalogStatus(row.Status), AuthorName: row.AuthorName}
+		item := Listed{Exercise: ToDomain(row.Exercise), Status: exerciseModel.CatalogStatus(row.Status), AuthorName: row.AuthorName, AuthorID: row.AuthorID}
 		if row.VisibleName != "" {
 			item.Name, item.Description, item.Tags = row.VisibleName, row.VisibleDescription, row.VisibleTags
 		}
@@ -267,8 +279,8 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]Listed, erro
 func (r *Repository) CountPage(ctx context.Context, p PageParams) (int64, error) {
 	return r.q.CountExercisesPage(ctx, postgres.CountExercisesPageParams{
 		Search: p.Search, Tags: orEmpty(p.Tags), TagsAll: orEmpty(p.TagsAll), TagsNone: orEmpty(p.TagsNone), AuthorIds: orEmpty(p.AuthorIDs),
-		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax,
-		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, ViewerID: p.Visibility.ViewerID,
+		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax, Difficulties: p.Difficulties,
+		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fits: p.Visibility.Fits, ViewerID: p.Visibility.ViewerID,
 	})
 }
 
@@ -445,6 +457,16 @@ func (r *Repository) Delete(ctx context.Context, id uuid.UUID) (int64, error) {
 	return r.q.DeleteExercise(ctx, id)
 }
 
+// DeleteLablessTestRuns removes the test runs without a laboratory of the module's versions (draftsOnly: of its draft).
+func (r *Repository) DeleteLablessTestRuns(ctx context.Context, exerciseID uuid.UUID, draftsOnly bool) error {
+	return r.q.DeleteLablessExerciseTestDeploys(ctx, postgres.DeleteLablessExerciseTestDeploysParams{ExerciseID: exerciseID, DraftsOnly: draftsOnly})
+}
+
+// CountTestLabs counts the test runs that hold a laboratory on the module's versions (draftsOnly: on its draft).
+func (r *Repository) CountTestLabs(ctx context.Context, exerciseID uuid.UUID, draftsOnly bool) (int64, error) {
+	return r.q.CountExerciseTestLabs(ctx, postgres.CountExerciseTestLabsParams{ExerciseID: exerciseID, DraftsOnly: draftsOnly})
+}
+
 func (r *Repository) GetDraft(ctx context.Context, exerciseID uuid.UUID) (exerciseModel.ExerciseVersion, error) {
 	row, err := r.q.GetDraftVersion(ctx, exerciseID)
 	if err != nil {
@@ -478,11 +500,19 @@ func (r *Repository) ListVersions(ctx context.Context, exerciseID uuid.UUID) ([]
 }
 
 func (r *Repository) InsertImportedVersion(ctx context.Context, v exerciseModel.ExerciseVersion) (exerciseModel.ExerciseVersion, error) {
+	sources, err := marshalSources(v.Sources)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, err
+	}
 	variants, err := marshalVariants(v.Variants)
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
-	row, err := r.q.InsertImportedExerciseVersion(ctx, postgres.InsertImportedExerciseVersionParams{ID: v.ID, ExerciseID: v.ExerciseID, Status: string(v.Status), Name: v.Name, Description: v.Description, Tags: nonNilTags(v.Tags), AdminNote: v.AdminNote, Label: v.Label, Variants: variants, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, PublishedAt: timestamptzFromPtr(v.PublishedAt)})
+	narrative, err := exerciseModel.MarshalNarrative(v.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
+	}
+	row, err := r.q.InsertImportedExerciseVersion(ctx, postgres.InsertImportedExerciseVersionParams{Narrative: narrative, ID: v.ID, ExerciseID: v.ExerciseID, Status: string(v.Status), Name: v.Name, Description: v.Description, Tags: nonNilTags(v.Tags), AdminNote: v.AdminNote, Label: v.Label, Variants: variants, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, PublishedAt: timestamptzFromPtr(v.PublishedAt), Sources: sources})
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
@@ -532,7 +562,17 @@ func (r *Repository) upsertDraft(ctx context.Context, exerciseID, newID uuid.UUI
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
+	narrative, err := exerciseModel.MarshalNarrative(v.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
+	}
+	sources, err := marshalSources(v.Sources)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, err
+	}
 	row, err := r.q.UpsertExerciseDraft(ctx, postgres.UpsertExerciseDraftParams{
+		Sources:           sources,
+		Narrative:         narrative,
 		ExerciseID:        exerciseID,
 		NewID:             newID,
 		AdminNote:         v.AdminNote,
@@ -571,7 +611,11 @@ func (r *Repository) PublishValidated(ctx context.Context, v exerciseModel.Exerc
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
-	row, err := r.q.PublishValidatedExerciseDraft(ctx, postgres.PublishValidatedExerciseDraftParams{ExerciseID: v.ExerciseID, PublishedAt: timestamptzFromTime(at), ExpectedID: v.ID, ExpectedName: v.Name, ExpectedDescription: v.Description, ExpectedTags: v.Tags, ExpectedAdminNote: v.AdminNote, ExpectedVariants: variants})
+	narrative, err := exerciseModel.MarshalNarrative(v.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
+	}
+	row, err := r.q.PublishValidatedExerciseDraft(ctx, postgres.PublishValidatedExerciseDraftParams{ExpectedNarrative: narrative, ExerciseID: v.ExerciseID, PublishedAt: timestamptzFromTime(at), ExpectedID: v.ID, ExpectedName: v.Name, ExpectedDescription: v.Description, ExpectedTags: v.Tags, ExpectedAdminNote: v.AdminNote, ExpectedVariants: variants})
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
@@ -687,12 +731,22 @@ func VersionToDomain(row postgres.ExerciseVersion) (exerciseModel.ExerciseVersio
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
+	narrative, err := exerciseModel.UnmarshalNarrative(row.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the narrative").Err()
+	}
+	sources, err := exerciseModel.UnmarshalSources(row.Sources)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sources").Err()
+	}
 	var publishedAt *time.Time
 	if row.PublishedAt.Valid {
 		t := row.PublishedAt.Time
 		publishedAt = &t
 	}
 	return exerciseModel.ExerciseVersion{
+		Sources:     sources,
+		Narrative:   narrative,
 		ID:          row.ID,
 		ExerciseID:  row.ExerciseID,
 		Status:      exerciseModel.VersionStatus(row.Status),
@@ -708,6 +762,14 @@ func VersionToDomain(row postgres.ExerciseVersion) (exerciseModel.ExerciseVersio
 		UpdatedAt:   row.UpdatedAt,
 		UpdatedBy:   row.UpdatedBy,
 	}, nil
+}
+
+func marshalSources(s *exerciseModel.Sources) ([]byte, error) {
+	b, err := exerciseModel.MarshalSources(s)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the sources").Err()
+	}
+	return b, nil
 }
 
 func marshalVariants(vs []exerciseModel.Variant) ([]byte, error) {
@@ -795,8 +857,32 @@ func (r *Repository) ReadableBy(ctx context.Context, exerciseID, viewerID uuid.U
 	return r.q.IsExerciseReadableBy(ctx, postgres.IsExerciseReadableByParams{ExerciseID: exerciseID, ViewerID: viewerID})
 }
 
-func (r *Repository) AvailableToEvent(ctx context.Context, exerciseID, eventID uuid.UUID) (bool, error) {
-	return r.q.IsExerciseAvailableToEvent(ctx, postgres.IsExerciseAvailableToEventParams{ExerciseID: exerciseID, EventID: eventID})
+// UsableBy reports whether the person may connect the module to the event.
+func (r *Repository) UsableBy(ctx context.Context, exerciseID, userID, eventID uuid.UUID) (bool, error) {
+	return r.q.IsExerciseUsableBy(ctx, postgres.IsExerciseUsableByParams{ExerciseID: exerciseID, UserID: userID, EventID: eventID})
+}
+
+// AnyCatalog reports whether any of the modules is a catalog one.
+func (r *Repository) AnyCatalog(ctx context.Context, ids []uuid.UUID) (bool, error) {
+	return r.q.AnyCatalogModule(ctx, ids)
+}
+
+// AuthorsOf maps each catalog module of the list to who owns it now; one without an author is not in the map.
+func (r *Repository) AuthorsOf(ctx context.Context, exerciseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	rows, err := r.q.ListModuleAuthors(ctx, exerciseIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]uuid.UUID, len(rows))
+	for _, row := range rows {
+		out[row.ExerciseID] = row.UserID
+	}
+	return out, nil
+}
+
+// IsAuthor reports whether the person is the author of the module.
+func (r *Repository) IsAuthor(ctx context.Context, exerciseID, userID uuid.UUID) (bool, error) {
+	return r.q.IsModuleAuthor(ctx, postgres.IsModuleAuthorParams{ModuleID: exerciseID, UserID: userID})
 }
 
 func (r *Repository) HasInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error) {
@@ -873,7 +959,11 @@ type CardExtras struct {
 	OwnerEventName    string
 	ForkedFromName    string
 	Infrastructure    bool
+	Fit               string
+	WithoutFlag       int
 	PendingProposalID uuid.NullUUID
+	// Sources are those of the working copy (nil: none); shown only to whoever may edit the module.
+	Sources *exerciseModel.Sources
 }
 
 func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CardExtras, error) {
@@ -886,7 +976,11 @@ func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.
 		return nil, err
 	}
 	for _, row := range rows {
-		out[row.ID] = CardExtras{OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, PendingProposalID: row.PendingProposalID}
+		sources, err := exerciseModel.UnmarshalSources(row.Sources)
+		if err != nil {
+			return nil, err
+		}
+		out[row.ID] = CardExtras{Sources: sources, OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), PendingProposalID: row.PendingProposalID}
 	}
 	return out, nil
 }
@@ -910,6 +1004,19 @@ func (r *Repository) FileOwners(ctx context.Context, ids []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
+// FileContentTypes maps each stored file to its content type; a file that does not exist is absent.
+func (r *Repository) FileContentTypes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := r.q.ListFileContentTypes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.ContentType
+	}
+	return out, nil
+}
+
 // UserNames maps each user id to "First Last" (never the email); a user that does not exist, or has no name,
 // is absent from the map.
 func (r *Repository) UserNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
@@ -926,45 +1033,26 @@ func (r *Repository) UserNames(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 	return out, nil
 }
 
-// Membership is one event the user is a member of (role: 0 owner, 1 manager,
-// 2 viewer).
-type Membership struct {
-	EventID               uuid.UUID
-	Role                  int16
+// Event is one event of the exercises app rights summary.
+type Event struct {
+	ID                    uuid.UUID
 	Name                  string
 	Tag                   string
 	InfrastructureAllowed bool
 }
 
-func (r *Repository) Memberships(ctx context.Context, userID uuid.UUID) ([]Membership, error) {
-	rows, err := r.q.ListUserEventMemberships(ctx, userID)
+// EventsByIDs returns the events with these ids, by name.
+func (r *Repository) EventsByIDs(ctx context.Context, ids []uuid.UUID) ([]Event, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := r.q.ListExerciseEventsByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Membership, 0, len(rows))
+	out := make([]Event, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Membership{EventID: row.EventID, Role: row.Role, Name: row.Name, Tag: row.Tag, InfrastructureAllowed: row.InfrastructureAllowed})
-	}
-	return out, nil
-}
-
-// Attachment is one active attachment of an exercise in an event the user belongs to.
-type Attachment struct {
-	VersionID         uuid.UUID
-	Fixed             bool
-	FixedVariantIndex int32
-	Role              int16
-}
-
-// Attachments lists the active attachments of the exercise in the user's events.
-func (r *Repository) Attachments(ctx context.Context, exerciseID, userID uuid.UUID) ([]Attachment, error) {
-	rows, err := r.q.ListManagedExerciseAttachments(ctx, postgres.ListManagedExerciseAttachmentsParams{ExerciseID: exerciseID, UserID: userID})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Attachment, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, Attachment{VersionID: row.ExerciseVersionID, Fixed: row.VariantMode == 1, FixedVariantIndex: row.FixedVariantIndex.Int32, Role: row.Role})
+		out = append(out, Event{ID: row.ID, Name: row.Name, Tag: row.Tag, InfrastructureAllowed: row.InfrastructureAllowed})
 	}
 	return out, nil
 }

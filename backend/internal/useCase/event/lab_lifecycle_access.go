@@ -14,6 +14,7 @@ import (
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	"github.com/gofrs/uuid"
 )
 
@@ -125,9 +126,19 @@ func requireLabOpen(lab eventLabModel.Lab) error {
 }
 
 func (u *EventUseCase) GetOwnChallengeRuntime(ctx context.Context, eventID, userID, challengeID uuid.UUID) (ChallengeRuntimeView, error) {
-	// Status uses all existing publication/prerequisite/stage gates.
-	p, err := u.requireOwnAvailableChallenge(ctx, eventID, userID, challengeID)
+	// Status asks the one rule of task access: publication, the part, prerequisites, what is still to confirm and the
+	// window of the event.
+	access, decision, err := u.ownTask(ctx, eventID, userID, challengeID)
 	if err != nil {
+		return ChallengeRuntimeView{}, err
+	}
+	p := access.Participant
+	// After the end the machines are not reachable any more: the status says so instead of failing, so a page that
+	// keeps polling shows "closed" and no address.
+	if decision.Cause == taskAccessModel.CauseEventFinished {
+		return ChallengeRuntimeView{Status: exerciseModel.LabDeployStatus{Phase: "Closed", Access: []exerciseModel.LabAccess{}}, State: StandStateClosed}, nil
+	}
+	if err = refusal(decision, actionMachine); err != nil {
 		return ChallengeRuntimeView{}, err
 	}
 	lab, err := u.labs.GetForChallenge(ctx, *p.TeamID, challengeID)

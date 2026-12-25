@@ -38,12 +38,14 @@ func TestModeratorsBoardShowsPreparedChallengesUnlocked(t *testing.T) {
 		{TeamChallengeID: solvedID, AwardedPoints: 90, HintPenalty: 10, SolverID: solverID, SolverName: "Ada"},
 	}, nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ShowDifficulty: true}, nil)
+	q.EXPECT().ListTeamLastAnswers(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().CountEventChallengeSolves(gomock.Any(), gomock.Any()).Return(nil, nil)
 	board, err := uc.ListModeratorsBoard(context.Background(), eventID)
 	if err != nil || len(board) != 2 {
 		t.Fatalf("board = %+v, %v", board, err)
 	}
 	if board[0].EventChallengeID != ready || board[0].BoardPublished || board[0].Locked || len(board[0].Prerequisites) != 1 ||
-		!strings.Contains(string(board[0].Snapshot), "description") || board[0].SolveCount != nil {
+		!strings.Contains(string(board[0].Snapshot), "description") || board[0].SolveCount == nil || *board[0].SolveCount != 0 {
 		t.Fatalf("unpublished ready challenge = %+v", board[0])
 	}
 	if !board[1].BoardPublished {
@@ -100,8 +102,8 @@ func TestSubmitModeratorsChallenge_RecordsSolveOfHiddenTeam(t *testing.T) {
 	q.EXPECT().GetEffectiveTeamChallengeSolvedAt(gomock.Any(), teamChallengeID).Return(postgres.GetEffectiveTeamChallengeSolvedAtRow{Solved: false}, nil)
 	q.EXPECT().DeleteTeamChallengeSolve(gomock.Any(), teamChallengeID).Return(nil)
 	q.EXPECT().GetEffectiveTeamChallengeSolvedAt(gomock.Any(), teamChallengeID).Return(postgres.GetEffectiveTeamChallengeSolvedAtRow{Solved: true, SolvedAt: now}, nil)
-	q.EXPECT().GetTeamChallengeScoringContext(gomock.Any(), teamChallengeID).Return(postgres.GetTeamChallengeScoringContextRow{EventID: eventID, EventChallengeID: challengeID, StaticPoints: 100, EventScoringMode: 0, StartAt: now}, nil)
-	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: now, AwardedPoints: pgtype.Int4{Int32: 100, Valid: true}}).Return(nil)
+	q.EXPECT().GetTeamChallengeScoringContext(gomock.Any(), teamChallengeID).Return(postgres.GetTeamChallengeScoringContextRow{EventID: eventID, EventChallengeID: challengeID, TaskPoints: 100, FlagAnswer: true, EventScoringMode: 0, StartAt: now}, nil)
+	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: now}).Return(nil)
 	q.EXPECT().GetEventTeamVisible(gomock.Any(), postgres.GetEventTeamVisibleParams{ID: teamID, EventID: eventID}).Return(false, nil)
 	q.EXPECT().CompleteRequestIdempotency(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	r, err := uc.SubmitModeratorsChallenge(context.Background(), eventID, userID, challengeID, event.SubmitChallengeInput{Answer: " ICE{ok} ", IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: now})
@@ -133,7 +135,7 @@ func TestGetModeratorsTeamListsManagersByName(t *testing.T) {
 	eventID, teamID, owner, viewer := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, CreatedAt: time.Now()}, nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil).Times(2)
-	q.EXPECT().ListEventManagers(gomock.Any(), eventID).Return([]postgres.EventManager{{EventID: eventID, UserID: owner, Role: 0}, {EventID: eventID, UserID: viewer, Role: 2}}, nil)
+	q.EXPECT().ListEventManagers(gomock.Any(), eventID).Return([]postgres.ListEventManagersRow{{EventID: eventID, UserID: owner, Role: 0}, {EventID: eventID, UserID: viewer, Role: 2}}, nil)
 	q.EXPECT().GetUserByID(gomock.Any(), owner).Return(postgres.User{ID: owner, FirstName: "Olena", LastName: "Koval", Email: "o@example.com"}, nil)
 	q.EXPECT().GetUserByID(gomock.Any(), viewer).Return(postgres.User{ID: viewer, Email: "v@example.com"}, nil)
 	view, err := newUC(q).GetModeratorsTeam(context.Background(), eventID)

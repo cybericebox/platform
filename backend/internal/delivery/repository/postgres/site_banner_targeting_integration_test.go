@@ -94,8 +94,9 @@ func TestSiteBannerOrderingAndTargetingRespectWindowAndAudience(t *testing.T) {
 	participant := mustSeedUser(t, db, "target-participant@test.test")
 	manager := mustSeedUser(t, db, "target-manager@test.test")
 	outsider := mustSeedUser(t, db, "target-outsider@test.test")
+	agExec(t, db, `UPDATE users SET status = 'active'`)
 	rtExec(t, db, `INSERT INTO event_participants(event_id,user_id,status,created_at) VALUES($1,$2,2,$3)`, event.ID, participant, rtNow)
-	rtExec(t, db, `INSERT INTO event_managers(event_id,user_id,role,created_at) VALUES($1,$2,1,$3)`, event.ID, manager, rtNow)
+	rtExec(t, db, `INSERT INTO event_access_grants(event_id,subject_id,role_key,granted_at) VALUES($1,$2,'event_moderator',$3)`, event.ID, manager, rtNow)
 	add := func(text, level, audience string, scope *uuid.UUID, offset int) {
 		t.Helper()
 		rtExec(t, db, `INSERT INTO site_banners(id,scope_event_id,text,level,audience,is_active,created_at,target_mode,target_sites) VALUES($1,$2,$3,$4,$5,true,$6,$7,$8)`, uuid.Must(uuid.NewV7()), scope, text, level, audience, rtNow.Add(time.Duration(offset)*time.Minute), map[bool]string{true: "selected", false: "all"}[scope == nil], map[bool][]string{true: {"event"}, false: {}}[scope == nil])

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +16,8 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
@@ -22,6 +26,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/overload"
@@ -31,13 +36,15 @@ import (
 // expired or revoked cookie), otherwise LoadCaller answers with loadErr or the claims of sessionResult. calls
 // records the order of the steps.
 type fakeUseCase struct {
-	sessionResult *authUseCase.SessionAuthResult
-	sessionErr    error
-	loadErr       error
-	reissue       string
-	calls         []string
-	auditEntries  []adminAuditUseCase.Entry
-	auditCtxErr   error
+	sessionResult     *authUseCase.SessionAuthResult
+	sessionErr        error
+	loadErr           error
+	reissue           string
+	calls             []string
+	auditEntries      []adminAuditUseCase.Entry
+	auditCtxErr       error
+	enrolmentRequired bool
+	dead              atomic.Pointer[error]
 }
 
 func (f *fakeUseCase) OpenSession(_ string) (authUseCase.SessionPass, error) {
@@ -52,7 +59,13 @@ func (f *fakeUseCase) OpenSession(_ string) (authUseCase.SessionPass, error) {
 	return pass, nil
 }
 
+// die makes every later load of the session fail with err (read by the stream recheck of another goroutine).
+func (f *fakeUseCase) die(err error) { f.dead.Store(&err) }
+
 func (f *fakeUseCase) LoadCaller(_ context.Context, _ authUseCase.SessionPass) (authModel.AuthClaims, error) {
+	if err := f.dead.Load(); err != nil {
+		return authModel.AuthClaims{}, *err
+	}
 	f.calls = append(f.calls, "load")
 	if f.loadErr != nil {
 		return authModel.AuthClaims{}, f.loadErr
@@ -65,16 +78,34 @@ func (f *fakeUseCase) ReissueCookie(_ authUseCase.SessionPass) (string, bool) {
 }
 
 func (f *fakeUseCase) SignOut(_ context.Context, _ uuid.UUID) error { return nil }
+func (f *fakeUseCase) StepUpState(context.Context, uuid.UUID) (secondFactorModel.StepUp, error) {
+	return secondFactorModel.StepUp{}, nil
+}
 func (f *fakeUseCase) RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error {
 	f.auditCtxErr = ctx.Err()
 	f.auditEntries = append(f.auditEntries, entry)
 	return nil
 }
 
+// roleStore gives full access to the fake caller when their role is an administrator's.
+type roleStore struct{ uc protection.IUseCase }
+
+func (s roleStore) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	f, ok := s.uc.(*fakeUseCase)
+	if !ok || f.sessionResult == nil || f.sessionResult.Claims.Role == rbac.RoleUser {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
+}
+func (roleStore) ModuleOwner(context.Context, uuid.UUID) (uuid.UUID, error)   { return uuid.Nil, nil }
+func (roleStore) FileModules(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 func newProt(uc protection.IUseCase) *protection.Protection {
 	return protection.New(
 		protection.Dependencies{
 			UseCase: uc,
+			Rights:  roleStore{uc},
+			Factors: rights.FactorsOff,
 			Config:  config.AuthConfig{Hosts: config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}},
 		},
 	)
@@ -312,9 +343,10 @@ func TestRequirePermission(t *testing.T) {
 		)
 		r := gin.New()
 		r.Use(response.WithErrorHandler)
-		r.GET("/x", p.RequirePermission(rbac.PermUsersRead), func(c *gin.Context) { c.Status(http.StatusOK) })
+		r.GET("/users", p.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), p.RequirePermission(rbac.PermUsersRead)),
+			func(c *gin.Context) { c.Status(http.StatusOK) })
 
-		req := httptest.NewRequest(http.MethodGet, "/x", nil)
+		req := httptest.NewRequest(http.MethodGet, "/users", nil)
 		req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "whatever"})
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
@@ -387,6 +419,41 @@ func TestRequirePermission_RecordsTheAuditTargetSetByTheHandler(t *testing.T) {
 	r.ServeHTTP(httptest.NewRecorder(), req)
 	if len(uc.auditEntries) != 1 || uc.auditEntries[0].Target != "event:abc" {
 		t.Fatalf("audit entries = %+v, want the handler target", uc.auditEntries)
+	}
+}
+
+// The names are read before the handler runs, a created object joins the target of the route, and a request the
+// handler marks as changing nothing leaves no entry.
+func TestAudit_SnapshotsBeforeTheHandlerAndAddsWhatWasCreated(t *testing.T) {
+	id, created := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	gin.SetMode(gin.TestMode)
+	uc := &fakeUseCase{sessionResult: &authUseCase.SessionAuthResult{Claims: authModel.AuthClaims{
+		SessionID: uuid.Must(uuid.NewV7()), UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleSuperAdmin,
+	}}}
+	p := newProt(uc)
+	r := gin.New()
+	var readBefore bool
+	r.POST("/events/:id/teams", p.RequirePermission(rbac.PermEventsWrite), func(c *gin.Context) {
+		readBefore = slices.Contains(uc.calls, "snapshot id:"+id)
+		if c.Query("dry") != "" {
+			audit.Skip(c)
+			return
+		}
+		audit.AddCreated(c, "team", created)
+	})
+	for _, query := range []string{"", "?dry=1"} {
+		req := httptest.NewRequest(http.MethodPost, "/events/"+id+"/teams"+query, nil)
+		req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
+		r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if !readBefore {
+		t.Fatalf("the names were not read before the handler: %v", uc.calls)
+	}
+	if len(uc.auditEntries) != 1 {
+		t.Fatalf("want one entry, got %+v", uc.auditEntries)
+	}
+	if got := uc.auditEntries[0]; got.Target != "id:"+id+" team:"+created || len(got.Known) != 1 {
+		t.Fatalf("entry %+v", got)
 	}
 }
 
@@ -482,7 +549,7 @@ func auditRun(t *testing.T, role rbac.Role, perm rbac.Permission, method, route,
 	p := newProt(uc)
 	r := gin.New()
 	r.Use(response.WithErrorHandler)
-	r.Handle(method, route, p.RequirePermission(perm), handler)
+	r.Handle(method, route, p.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), p.RequirePermission(perm)), handler)
 	req := httptest.NewRequest(method, url, nil)
 	req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
 	w := httptest.NewRecorder()
@@ -1042,4 +1109,13 @@ func TestSignedInHint_NeedsFunctionalConsent(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f *fakeUseCase) SnapshotTargets(_ context.Context, _, target string) []adminAuditUseCase.StoredTarget {
+	f.calls = append(f.calls, "snapshot "+target)
+	return []adminAuditUseCase.StoredTarget{{Ref: target}}
+}
+
+func (authNoDB) SnapshotTargets(context.Context, string, string) []adminAuditUseCase.StoredTarget {
+	return nil
 }

@@ -277,7 +277,10 @@ SELECT md5(jsonb_build_array(
                  )), ''))::text AS revision,
     coalesce(p.slug, '')::text AS slug,
     CASE WHEN $1::text = '' THEN e.name ELSE coalesce(p.title, '') END::text AS title,
-    ($1::text = '' OR (p.published_at IS NOT NULL AND p.visibility = 0))::boolean AS allowed
+    ($1::text = '' OR (p.published_at IS NOT NULL AND p.visibility = 0))::boolean AS allowed,
+    -- The moments blocks of the document are set to appear at: each one passed is another content.
+    jsonb_path_query_array(coalesce(CASE WHEN $1::text = '' THEN e.landing_document ELSE p.document END, 'null'::jsonb),
+                           '$.blocks[*].showFromDate')::jsonb AS show_dates
 FROM events e
 LEFT JOIN event_configs c ON c.event_id = e.id
 LEFT JOIN event_pages p ON p.event_id = e.id AND p.slug = $1
@@ -290,10 +293,11 @@ type GetEventRenderMetadataParams struct {
 }
 
 type GetEventRenderMetadataRow struct {
-	Revision string `json:"revision"`
-	Slug     string `json:"slug"`
-	Title    string `json:"title"`
-	Allowed  bool   `json:"allowed"`
+	Revision  string `json:"revision"`
+	Slug      string `json:"slug"`
+	Title     string `json:"title"`
+	Allowed   bool   `json:"allowed"`
+	ShowDates []byte `json:"show_dates"`
 }
 
 // Read-side source identity: hash only the common renderer's published input
@@ -310,6 +314,7 @@ func (q *Queries) GetEventRenderMetadata(ctx context.Context, arg GetEventRender
 		&i.Slug,
 		&i.Title,
 		&i.Allowed,
+		&i.ShowDates,
 	)
 	return i, err
 }

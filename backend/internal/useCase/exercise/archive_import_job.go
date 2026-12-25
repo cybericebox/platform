@@ -158,7 +158,7 @@ func (u *ExerciseUseCase) ImportUploadedArchive(ctx context.Context, in ImportUp
 		return ArchiveImportStart{JobID: jobID}, nil
 	}
 	// Without image files the archive limits are the synchronous import's.
-	if err = checkArchiveSize(upload.SizeBytes, lim.ArchiveBytes); err != nil {
+	if err = CheckArchiveSize(upload.SizeBytes, lim.ArchiveBytes); err != nil {
 		return ArchiveImportStart{}, err
 	}
 	contents, err := ReadArchiveBytes(io.NewSectionReader(reader, 0, upload.SizeBytes), lim.ArchiveBytes)
@@ -535,7 +535,7 @@ func (u *ExerciseUseCase) runArchiveImport(ctx context.Context, job exerciseMode
 			return ArchiveImportStart{}, err
 		}
 	}
-	in := CommitArchiveInput{PreviewArchiveInput: PreviewArchiveInput{Password: password, OwnerEventID: uuidPtr(job.OwnerEventID), Targets: options.Targets, FixedExerciseID: options.FixedExerciseID}, ConfirmedUpdates: options.ConfirmedUpdates}
+	in := CommitArchiveInput{PreviewArchiveInput: PreviewArchiveInput{Password: password, OwnerEventID: uuidPtr(job.OwnerEventID), Targets: options.Targets, FixedExerciseID: options.FixedExerciseID}, ConfirmedUpdates: options.ConfirmedUpdates, RestoreKeptSecrets: options.RestoreKeptSecrets}
 	switch job.Source {
 	case exerciseModel.ImportSourceUpload:
 		in.UploadID = job.SourceID
@@ -550,7 +550,7 @@ func (u *ExerciseUseCase) runArchiveImport(ctx context.Context, job exerciseMode
 	}
 	// One set of limits for the whole import.
 	lim := u.ArchiveLimits(ctx)
-	if err = checkArchiveSize(size, lim.WithImagesBytes()); err != nil {
+	if err = CheckArchiveSize(size, lim.WithImagesBytes()); err != nil {
 		return ArchiveImportStart{}, err
 	}
 	entries, protected, err := openZipAt(reader, size, password, lim)

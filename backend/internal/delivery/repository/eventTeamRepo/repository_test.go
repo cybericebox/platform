@@ -28,6 +28,22 @@ func (q *fakeQueries) CountEventTeamsTable(context.Context, postgres.CountEventT
 	return 1, nil
 }
 
+func (q *fakeQueries) CountEventTeamsAnsweredAny(context.Context, postgres.CountEventTeamsAnsweredAnyParams) (int64, error) {
+	return 0, nil
+}
+
+func (q *fakeQueries) RemoveEventTeamAnswers(context.Context, postgres.RemoveEventTeamAnswersParams) (int64, error) {
+	return 0, nil
+}
+
+func (q *fakeQueries) ReleaseEventTeamAnswerFiles(context.Context, postgres.ReleaseEventTeamAnswerFilesParams) (int64, error) {
+	return 0, nil
+}
+
+func (q *fakeQueries) ListEventTeamErasedKeys(context.Context, uuid.UUID) ([]postgres.ListEventTeamErasedKeysRow, error) {
+	return nil, nil
+}
+
 func (q *fakeQueries) CreateEventTeam(_ context.Context, arg postgres.CreateEventTeamParams) (postgres.EventTeam, error) {
 	q.created = arg
 	return postgres.EventTeam{ID: arg.ID, EventID: arg.EventID, Name: arg.Name, JoinCode: arg.JoinCode,
@@ -72,6 +88,17 @@ func (q *fakeQueries) GetEventTeamVisible(context.Context, postgres.GetEventTeam
 	return true, nil
 }
 func (q *fakeQueries) SetEventTeamHidden(context.Context, postgres.SetEventTeamHiddenParams) (int64, error) {
+	return 1, nil
+}
+func (q *fakeQueries) GetEventTeamStanding(context.Context, postgres.GetEventTeamStandingParams) (postgres.GetEventTeamStandingRow, error) {
+	return postgres.GetEventTeamStandingRow{}, nil
+}
+
+func (q *fakeQueries) GetEventTeamStandingForShare(context.Context, postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error) {
+	return postgres.GetEventTeamStandingForShareRow{}, nil
+}
+
+func (q *fakeQueries) SetEventTeamStanding(context.Context, postgres.SetEventTeamStandingParams) (int64, error) {
 	return 1, nil
 }
 func (q *fakeQueries) GetEventMinTeamSize(context.Context, uuid.UUID) (int32, error) { return 1, nil }

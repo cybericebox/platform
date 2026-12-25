@@ -147,7 +147,9 @@ SELECT a.id,
        a.user_id,
        left(a.answer, 200)::text                                                    AS answer,
        a.effective_correct                                                          AS correct,
-       a.received_at
+       a.automatic_correct                                                          AS automatic_correct,
+       a.received_at,
+       COALESCE(c.task_type IN (3, 4, 5), false)::boolean                           AS choice
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id
     AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
@@ -158,16 +160,18 @@ ORDER BY a.received_at, a.id
 `
 
 type ListEventIntegrityAttemptsRow struct {
-	ID              uuid.UUID `json:"id"`
-	TeamID          uuid.UUID `json:"team_id"`
-	TeamName        string    `json:"team_name"`
-	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
-	ChallengeID     uuid.UUID `json:"challenge_id"`
-	ChallengeName   string    `json:"challenge_name"`
-	UserID          uuid.UUID `json:"user_id"`
-	Answer          string    `json:"answer"`
-	Correct         bool      `json:"correct"`
-	ReceivedAt      time.Time `json:"received_at"`
+	ID               uuid.UUID `json:"id"`
+	TeamID           uuid.UUID `json:"team_id"`
+	TeamName         string    `json:"team_name"`
+	TeamChallengeID  uuid.UUID `json:"team_challenge_id"`
+	ChallengeID      uuid.UUID `json:"challenge_id"`
+	ChallengeName    string    `json:"challenge_name"`
+	UserID           uuid.UUID `json:"user_id"`
+	Answer           string    `json:"answer"`
+	Correct          bool      `json:"correct"`
+	AutomaticCorrect bool      `json:"automatic_correct"`
+	ReceivedAt       time.Time `json:"received_at"`
+	Choice           bool      `json:"choice"`
 }
 
 // Event analytics, "Integrity" (docs/EVENT-ANALYTICS.md §6.6, docs/ANTI-CHEAT.md).
@@ -194,7 +198,9 @@ func (q *Queries) ListEventIntegrityAttempts(ctx context.Context, eventID uuid.U
 			&i.UserID,
 			&i.Answer,
 			&i.Correct,
+			&i.AutomaticCorrect,
 			&i.ReceivedAt,
+			&i.Choice,
 		); err != nil {
 			return nil, err
 		}
@@ -356,7 +362,8 @@ const listEventIntegritySolves = `-- name: ListEventIntegritySolves :many
 WITH flags AS (
     SELECT f.id,
            count(*) OVER (PARTITION BY f.event_challenge_id, f.expected_flag) AS same_flag,
-           count(*) OVER (PARTITION BY f.event_challenge_id)                  AS materialized
+           count(*) OVER (PARTITION BY f.event_challenge_id)                  AS materialized,
+           f.expected_flag = ''                                               AS unpinned
     FROM team_challenges f
     WHERE f.event_id = $1
 )
@@ -378,7 +385,7 @@ SELECT tc.id                                                                    
        -- the access paths the task text offers: VPN addresses, a proxy link
        task_offers_vpn_access(c.snapshot, ev.variants, c.task_id)::boolean                                                                AS vpn_access,
        jsonb_path_exists(c.snapshot, '$.placeholders[*] ? (@.kind == "external.link")')::boolean                                         AS proxy_access,
-       (CASE WHEN fl.materialized < 2 THEN -1 WHEN fl.same_flag > 1 THEN 1 ELSE 0 END)::int AS static_flag,
+       (CASE WHEN fl.materialized < 2 OR fl.unpinned THEN -1 WHEN fl.same_flag > 1 THEN 1 ELSE 0 END)::int AS static_flag,
        COALESCE((SELECT min(o.at)
                  FROM event_activity o
                  WHERE o.event_id = tc.event_id AND o.kind = 'task_opened'

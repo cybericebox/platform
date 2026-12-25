@@ -1,6 +1,7 @@
 package exerciseModel
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -69,6 +70,9 @@ type DeployHandle struct {
 	Flags []DeployFlag
 	// Static is true for a test without devices: there is no lab behind the handle.
 	Static bool
+	// Tools are the names of the platform tools devices of a lab deployed with them, in the order of their placements: the one
+	// at position i has the index i (its control gateway is ControlGatewayOf(i)).
+	Tools []string
 }
 
 // DeployFlag is the value pinned for one answer task of a test deploy, with the options the author's answer is
@@ -81,7 +85,15 @@ type DeployFlag struct {
 	Type       AnswerType `json:"type,omitempty"`
 	IgnoreCase bool       `json:"ignore_case,omitempty"`
 	NoTrim     bool       `json:"no_trim,omitempty"`
+	// Key and Answer are set for a task judged by what it lists (options, pairs, accepted spellings or a pattern), which
+	// pins no value: the key that judges it and the items the author chooses from, as the event stores them. The key
+	// never leaves the server.
+	Key    json.RawMessage `json:"key,omitempty"`
+	Answer json.RawMessage `json:"answer,omitempty"`
 }
+
+// Keyed reports a task judged by its key, not by a pinned value.
+func (f DeployFlag) Keyed() bool { return len(f.Key) > 0 }
 
 // NewDeployFlag pins a value for a task's answer.
 func NewDeployFlag(task Task, value string) DeployFlag {
@@ -107,6 +119,8 @@ type LabDeployStatus struct {
 	Gateways []LabDeployedGateway
 	Devices  []LabDeployedDevice
 	Access   []LabAccess
+	// ConsoleCables are the console lines of the lab (the laboratory's status.console_cables, contract 3.1), one per cable it made.
+	ConsoleCables []LabConsoleCable
 	// VPNConfig is the author's WireGuard config, present once a VPN-enabled lab
 	// has provisioned its client. Empty for labs without VPN or before it is ready.
 	VPNConfig string
@@ -141,6 +155,24 @@ type LabDeployStatus struct {
 	EndingAt *time.Time
 }
 
+// LabConsoleCable is the state of one console line of a lab: its ends by device and port name as in the lab, whether the line is
+// up and, while it is down, why (ConsoleCable* reasons).
+type LabConsoleCable struct {
+	SerialDevice, SerialPort   string
+	ConsoleDevice, ConsolePort string
+	LineUp                     bool
+	Reason                     string
+}
+
+// Reasons a console line is down, as the laboratory reports them; ConsoleCableUnknown stands for any other text.
+const (
+	ConsoleCableWaitingForDevice = "WaitingForDevice"
+	ConsoleCablePortDown         = "PortDown"
+	ConsoleCablePeerUnreachable  = "PeerUnreachable"
+	ConsoleCableNodeLineLimit    = "NodeLineLimit"
+	ConsoleCableUnknown          = "Unknown"
+)
+
 // LabDeployedDevice is one materialised device's readiness. Reason is the
 // container waiting/termination reason reported by the agent (for example
 // ImagePullBackOff); empty while the device is healthy or unknown.
@@ -156,6 +188,20 @@ type LabDeployedDevice struct {
 	Scheduling *PodScheduling
 	// Bootstrap is where the device's bootstrap is; nil for a device without one. For staff and the task author only.
 	Bootstrap *DeviceBootstrapStatus
+	// Stopped: the device was switched off by StopDevices and keeps no pod (contract 3.6). It is not ready then, and the lab does not wait for it.
+	Stopped bool
+	// Guest is which agents run in the guest of a vm device (contract 3.6); nil for a device that is not a vm and until the launcher has said.
+	// It is for people to read, not a decision.
+	Guest *DeviceGuestAgents
+	// WaitingFor are the names of the devices this one still waits for before it starts (contract 3.8).
+	WaitingFor []string
+}
+
+// DeviceGuestAgents is what the launcher sees of the agents in a vm guest.
+type DeviceGuestAgents struct {
+	// ClipboardAgent: the SPICE guest agent (spice-vdagent), which shares the clipboard with the VNC viewer. GuestAgent: our own guest agent.
+	ClipboardAgent, GuestAgent bool
+	ObservedAt                 time.Time
 }
 
 // TaskCheckState is the state of one task checked by the lab. Solved follows its mode: once: every check has passed once and
@@ -263,6 +309,8 @@ type PodFailure struct {
 	Reason       string
 	Message      string
 	RestartCount int32
+	// Dependency (Reason DependencyFailed) is the name of the device that did not start and so kept this one from starting.
+	Dependency string
 	At           time.Time
 }
 

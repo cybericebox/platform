@@ -43,7 +43,7 @@ func TestTagListener_CreateUpdateDeleteInvalidate(t *testing.T) {
 
 	adminID := uuid.Must(uuid.NewV7())
 	from := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	to := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2126, 9, 1, 0, 0, 0, 0, time.UTC)
 
 	q.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil).Times(2)
 	q.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -52,7 +52,6 @@ func TestTagListener_CreateUpdateDeleteInvalidate(t *testing.T) {
 				ArchiveAt: arg.ArchiveAt, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
 	q.EXPECT().CreateEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil)
-	q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 
 	created, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "myevent", Name: "My Event", AvailableFrom: from, ArchiveAt: to, CreatedBy: adminID,
@@ -83,7 +82,8 @@ func TestTagListener_CreateUpdateDeleteInvalidate(t *testing.T) {
 	q.EXPECT().ArchiveEventExercises(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), created.ID).Return(int64(1), nil)
-	if err = uc.DeleteEvent(context.Background(), created.ID); err != nil {
+	q.EXPECT().GetEventByID(gomock.Any(), created.ID).Return(eventRow(created.ID, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err = uc.DeleteEvent(context.Background(), created.ID, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 	if l.n != 3 {
@@ -102,7 +102,8 @@ func TestTagListener_FailedWritesDoNotInvalidate(t *testing.T) {
 	q.EXPECT().ArchiveEventExercises(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
-	if err := uc.DeleteEvent(context.Background(), id); err == nil {
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err == nil {
 		t.Fatal("want not found")
 	}
 	if l.n != 0 {

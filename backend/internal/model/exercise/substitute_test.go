@@ -247,7 +247,7 @@ func TestRequireLabSupportedRefusesWhatNeedsAGuestAgent(t *testing.T) {
 	require.NoError(t, variant.RequireLabSupported())
 	require.Empty(t, variant.UnsupportedByLab())
 
-	// The vm profile has no guest agent yet: its bootstrap list, command, args and terminal are not applied.
+	// A linux vm takes variables, files and a script; it runs no service of the platform's and has no terminal.
 	plain := exerciseModel.Variant{
 		Tasks: []exerciseModel.Task{validTask()},
 		Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{
@@ -256,20 +256,19 @@ func TestRequireLabSupportedRefusesWhatNeedsAGuestAgent(t *testing.T) {
 				Type:    exerciseModel.DeviceTypeNode,
 				Profile: exerciseModel.NodeProfileVM,
 				Bootstrap: exerciseModel.Bootstrap{
-					Env: []exerciseModel.EnvVar{{Name: "A", Value: "b"}},
+					Env:    []exerciseModel.EnvVar{{Name: "A", Value: "b"}},
+					Files:  []exerciseModel.BootstrapFile{{Path: "/a", Content: "x"}},
+					Script: "true",
 				},
 			},
 		}},
 	}
-	require.NoError(t, plain.RequireLabSupported(), "env alone is applied")
+	require.NoError(t, plain.RequireLabSupported())
 	for key, mutate := range map[string]func(*exerciseModel.Device){
-		"command":         func(d *exerciseModel.Device) { d.Command = []string{"nginx"} },
-		"args":            func(d *exerciseModel.Device) { d.Args = []string{"-q"} },
-		"access.terminal": func(d *exerciseModel.Device) { d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessTerminal}} },
-		"bootstrap.files": func(d *exerciseModel.Device) {
-			d.Bootstrap.Files = []exerciseModel.BootstrapFile{{Path: "/a", Content: "x"}}
-		},
-		"bootstrap.script": func(d *exerciseModel.Device) { d.Bootstrap.Script = "true" },
+		"command":        func(d *exerciseModel.Device) { d.Command = []string{"nginx"} },
+		"args":           func(d *exerciseModel.Device) { d.Args = []string{"-q"} },
+		"access[1].kind": func(d *exerciseModel.Device) { d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessTerminal}} },
+		"bootstrap":      func(d *exerciseModel.Device) { d.System = exerciseModel.SystemWindows },
 	} {
 		v := plain
 		v.Topology.Devices = []exerciseModel.Device{plain.Topology.Devices[0]}
@@ -279,9 +278,9 @@ func TestRequireLabSupportedRefusesWhatNeedsAGuestAgent(t *testing.T) {
 	}
 }
 
-// vnc and rdp are accepted and stored, but no lab serves them on any profile: a lab that needs them is refused, by key.
+// rdp is accepted and stored, but no lab serves it: a lab that needs it is refused, by key.
 func TestRequireLabSupportedRefusesTheReservedAccessKinds(t *testing.T) {
-	for _, kind := range []exerciseModel.AccessKind{exerciseModel.AccessVNC, exerciseModel.AccessRDP} {
+	for _, kind := range []exerciseModel.AccessKind{exerciseModel.AccessRDP} {
 		device := exerciseModel.Device{
 			Name: "web", Type: exerciseModel.DeviceTypeNode, Profile: exerciseModel.NodeProfileContainer,
 			Access: []exerciseModel.Access{{Kind: exerciseModel.AccessHTTP, Port: 80}, {Kind: kind, Port: 5900}},

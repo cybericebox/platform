@@ -58,13 +58,22 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 		sourceHashes[id] = hex.EncodeToString(sum[:])
 	}
 	targetHashes := map[uuid.UUID]string{}
-	if ids := exerciseModel.CollectFileIDs(targetCopy.Variants); len(ids) > 0 {
+	if ids := targetCopy.FileIDs(); len(ids) > 0 {
 		targetHashes, err = u.exercises.FileHashes(ctx, ids)
 		if err != nil {
 			return summary, model.ErrPlatform.WithError(err).WithMessage("Failed to compare import attachments").Err()
 		}
 	}
-	oldFiles, newFiles := importFiles(targetCopy.Variants, targetHashes), importFiles(sourceCopy.Variants, sourceHashes)
+	// Sources are replaced with the content. An edit export never carries them, so it cannot change them by leaving
+	// them out.
+	if (len(parsed.Sources) > 0 || parsed.EditBase.VersionID == uuid.Nil) && sourcesFingerprint(parsed.Sources) != target.SourcesHash() {
+		summary.MetadataChanged = true
+	}
+	if narrativeChanged(source.Narrative, target.Narrative, sourceHashes, targetHashes) {
+		summary.MetadataChanged = true
+	}
+	oldFiles := importFiles(exerciseModel.WithNarrativeFiles(targetCopy.Variants, target.Narrative), targetHashes)
+	newFiles := importFiles(exerciseModel.WithNarrativeFiles(sourceCopy.Variants, source.Narrative), sourceHashes)
 	for file := range newFiles {
 		if !oldFiles[file] {
 			summary.Files.Added++
@@ -101,14 +110,53 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 		}
 		for ti := 0; ti < min(len(sourceCopy.Variants[vi].Tasks), len(targetCopy.Variants[vi].Tasks)); ti++ {
 			if !slices.Equal(
-				sourceCopy.Variants[vi].Tasks[ti].Check.AnswerValues(),
-				targetCopy.Variants[vi].Tasks[ti].Check.AnswerValues(),
+				sourceCopy.Variants[vi].Tasks[ti].Check.AnswerKey(),
+				targetCopy.Variants[vi].Tasks[ti].Check.AnswerKey(),
 			) {
 				summary.FlagsChanged++
 			}
 		}
 	}
 	return summary, nil
+}
+
+// sameStory compares the stories by what their placeholders are, not by the keys, which each catalog names on its own.
+func sameStory(source, target exerciseModel.Narrative) bool {
+	canonical := func(n exerciseModel.Narrative) []byte {
+		placeholders := slices.Clone(n.Placeholders)
+		keys := make(map[string]string, len(placeholders))
+		for i := range placeholders {
+			key := fmt.Sprintf("placeholder:%d", i)
+			keys[placeholders[i].Key], placeholders[i].Key = key, key
+		}
+		story, err := canonicalRichDocument(n.Story, keys)
+		if err != nil {
+			story = n.Story
+		}
+		raw, _ := json.Marshal(exerciseModel.Narrative{Story: story, Placeholders: placeholders})
+		return raw
+	}
+	return bytes.Equal(canonical(source), canonical(target))
+}
+
+// narrativeChanged compares the story, the cover and the files (by the hash of their bytes) of two versions.
+func narrativeChanged(source, target exerciseModel.Narrative, sourceHashes, targetHashes map[uuid.UUID]string) bool {
+	source, target = source.Normalize(), target.Normalize()
+	if !sameStory(source, target) || len(source.Files) != len(target.Files) {
+		return true
+	}
+	for i, file := range source.Files {
+		if importFileIdentity(file.FileID, file.Name, sourceHashes) != importFileIdentity(target.Files[i].FileID, target.Files[i].Name, targetHashes) {
+			return true
+		}
+	}
+	switch {
+	case source.CoverFileID == nil && target.CoverFileID == nil:
+		return false
+	case source.CoverFileID == nil || target.CoverFileID == nil:
+		return true
+	}
+	return sourceHashes[*source.CoverFileID] != targetHashes[*target.CoverFileID]
 }
 
 // alignUnpinnedImages makes a stored image that was fixed by digest at import (name:tag@sha256) equal to the archive's
@@ -204,6 +252,14 @@ func canonicalImportVariants(variants []exerciseModel.Variant, hashes map[uuid.U
 				device.Image = info.Digest
 			} else if ref, ok := imageRegistryModel.ParsePlatformRef(device.Image); ok {
 				device.Image = ref.Digest
+			}
+		}
+		for di := range variant.Topology.Devices {
+			after := variant.Topology.Devices[di].StartAfter
+			for i := range after {
+				if id, ok := ids[after[i].String()]; ok {
+					after[i] = uuid.FromStringOrNil(id)
+				}
 			}
 		}
 		for oi := range variant.ImageOverrides {

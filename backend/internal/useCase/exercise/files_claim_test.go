@@ -32,6 +32,7 @@ func TestSaveDraftRefusesAFileThatIsNotTheCallersAndNotTheExercises(t *testing.T
 
 	setup := func(t *testing.T) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		expectUserNames(q)
 		q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes().AnyTimes()
 		q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID}, nil).AnyTimes().AnyTimes()
@@ -80,6 +81,7 @@ func TestSaveDraftRefusesAFileThatIsNotTheCallersAndNotTheExercises(t *testing.T
 	})
 	t.Run("nothing attached needs no lookup", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes()
 		q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID}, nil).AnyTimes()
 		expectUserNames(q)

@@ -71,14 +71,14 @@ VALUES ($1, $2, $3, $4, 'c', $5, $6, 0, 1, 0, 1)`, uuid.Must(uuid.NewV7()), f.ev
 	}
 
 	// The manage list, the team members and the detail carry both times.
-	rows, err := repo.ListTable(ctx, participantRepo.TableQuery{EventID: f.event, StatusFilter: -1, SortKey: "@lastLab", SortDesc: true, Limit: 10})
+	rows, err := repo.ListTable(ctx, participantRepo.TableQuery{EventID: f.event, SortKey: "@lastLab", SortDesc: true, Limit: 10})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("table: %+v err=%v", rows, err)
 	}
 	if rows[0].LastSeenAt == nil || !rows[0].LastSeenAt.Equal(anStart.Add(5*time.Minute)) || rows[0].LastLabAt == nil || !rows[0].LastLabAt.Equal(anStart.Add(25*time.Minute)) {
 		t.Fatalf("table row: %+v", rows[0])
 	}
-	if _, err = repo.ListTable(ctx, participantRepo.TableQuery{EventID: f.event, StatusFilter: -1, SortKey: "@lastSeen", Limit: 10}); err != nil {
+	if _, err = repo.ListTable(ctx, participantRepo.TableQuery{EventID: f.event, SortKey: "@lastSeen", Limit: 10}); err != nil {
 		t.Fatalf("sort by last seen: %v", err)
 	}
 	members, err := repo.TeamMembers(ctx, f.event, []uuid.UUID{f.team})

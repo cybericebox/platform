@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
@@ -28,6 +29,7 @@ import (
 type Queries interface {
 	ListPlatformSMTPProviders(context.Context) ([]postgres.MailSmtpConfig, error)
 	GetUserByEmail(context.Context, string) (postgres.User, error)
+	ListUserRolesOf(context.Context, []uuid.UUID) ([]postgres.ListUserRolesOfRow, error)
 	GetErrorNotification(context.Context, uuid.UUID) (postgres.ErrorNotificationDelivery, error)
 	StartErrorNotification(context.Context, postgres.StartErrorNotificationParams) error
 	FinishErrorNotification(context.Context, postgres.FinishErrorNotificationParams) (int64, error)
@@ -54,7 +56,8 @@ type Queries interface {
 	DeleteErrorTelegramChatsNotIn(ctx context.Context, keep []string) error
 	UpsertErrorTelegramChat(ctx context.Context, arg postgres.UpsertErrorTelegramChatParams) error
 	SetErrorTelegramChatFailing(ctx context.Context, arg postgres.SetErrorTelegramChatFailingParams) error
-	ListSuperAdminEmails(ctx context.Context) ([]string, error)
+	ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error)
+	UserHoldsRight(ctx context.Context, arg postgres.UserHoldsRightParams) (bool, error)
 }
 
 // Pool is the part of the connection pool the queue statistics use.
@@ -195,17 +198,21 @@ func (r *Repository) ListGroups(ctx context.Context, f errorJournalUseCase.Group
 	for _, k := range f.Kinds {
 		kinds = append(kinds, string(k))
 	}
+	statuses := make([]string, 0, len(f.Statuses))
+	for _, s := range f.Statuses {
+		statuses = append(statuses, string(s))
+	}
 	query := likeEscape(f.Query)
 	from, to, newSince := tsPtr(f.From), tsPtr(f.To), tsPtr(f.NewSince)
 	rows, err := r.q.ListErrorGroups(ctx, postgres.ListErrorGroupsParams{
-		Kinds: kinds, Status: string(f.Status), FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
+		Kinds: kinds, Statuses: statuses, FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
 		LimitVal: safeconv.Int32(f.Limit), OffsetVal: safeconv.Int32(f.Offset),
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := r.q.CountErrorGroups(ctx, postgres.CountErrorGroupsParams{
-		Kinds: kinds, Status: string(f.Status), FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
+		Kinds: kinds, Statuses: statuses, FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -379,8 +386,8 @@ func (r *Repository) SetChatFailing(ctx context.Context, chatID string, failing 
 	return r.q.SetErrorTelegramChatFailing(ctx, postgres.SetErrorTelegramChatFailingParams{ChatID: chatID, Failing: failing, Reason: reason, Now: now})
 }
 
-func (r *Repository) SuperAdminEmails(ctx context.Context) ([]string, error) {
-	return r.q.ListSuperAdminEmails(ctx)
+func (r *Repository) ErrorManagerEmails(ctx context.Context) ([]string, error) {
+	return r.q.ListRightHolderEmails(ctx, string(rights.ErrorsManage))
 }
 
 // queueStatsSQL: jobs that are ready to run (or whose retry time has come) and have not started, and how long the

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/limits"
@@ -24,10 +25,10 @@ func (h *Handler) initLiveScreen(router *gin.RouterGroup, resolveTenant gin.Hand
 		return h.useCase.IsActiveLiveScreenToken(ctx, token, now)
 	}
 	screen := router.Group("events/self/live-screen", h.prot.RequirePermission(rbac.PermEventContentRead), liveScreenNoStore, newLiveScreenLimiter(known).middleware, h.liveScreenGate, resolveTenant)
-	screen.GET("", h.liveScreen)
-	screen.GET("version", h.liveScreenVersion)
-	screen.GET("results", h.liveScreenAccess, h.resultsSnapshot)
-	screen.GET("results/live", h.liveScreenAccess, h.liveResults)
+	screen.GET("", h.prot.Route(authz.BearerRoute(authz.BearerLiveScreen), nil), h.liveScreen)
+	screen.GET("version", h.prot.Route(authz.BearerRoute(authz.BearerLiveScreen), nil), h.liveScreenVersion)
+	screen.GET("results", h.prot.Route(authz.BearerRoute(authz.BearerLiveScreen), nil), h.liveScreenAccess, h.resultsSnapshot)
+	screen.GET("results/live", h.prot.Route(authz.BearerRoute(authz.BearerLiveScreen), nil), h.liveScreenAccess, h.liveResults)
 }
 
 // LiveScreenTokenHeader carries the screen link token: the event site's
@@ -59,7 +60,11 @@ func liveScreenNoStore(ctx *gin.Context) {
 func (h *Handler) liveScreenGate(ctx *gin.Context) {
 	token := liveScreenToken(ctx)
 	gate := func(c context.Context, eventID uuid.UUID) bool {
-		return token != "" && h.useCase.ResolveLiveScreenToken(c, eventID, token) == nil
+		if token == "" || h.useCase.ResolveLiveScreenToken(c, eventID, token) != nil {
+			return false
+		}
+		middleware.MarkCredentialChecked(ctx, liveScreenCredential)
+		return true
 	}
 	ctx.Request = ctx.Request.WithContext(middleware.ContextWithPrivateEventGate(ctx.Request.Context(), gate))
 	ctx.Next()
@@ -73,6 +78,9 @@ type liveScreenResponse struct {
 	// Stages in the event order; the screen timer counts to the current
 	// stage end or the next stage start. Empty for an event without stages.
 	Stages []liveScreenStageResponse `json:"Stages"`
+	// ServerNow is the server's clock; NextChangeAt the moment the next withheld part name is due (null when none).
+	ServerNow    time.Time  `json:"ServerNow"`
+	NextChangeAt *time.Time `json:"NextChangeAt"`
 }
 
 type liveScreenIdentityResponse struct {
@@ -86,6 +94,8 @@ type liveScreenVersionResponse struct {
 }
 
 type liveScreenStageResponse struct {
+	// Number is the place of the part in time order; Name is empty until the part opens, unless the organizer shows it.
+	Number   int       `json:"Number"`
 	Name     string    `json:"Name"`
 	OpensAt  time.Time `json:"OpensAt"`
 	ClosesAt time.Time `json:"ClosesAt"`
@@ -97,6 +107,7 @@ type liveScreenStageResponse struct {
 // @Produce json
 // @Param X-Live-Screen-Token header string false "screen link token (or ?token=)"
 // @Param token query string false "screen link token, for clients that cannot send the header"
+// @Param at query string false "NextChangeAt of an earlier answer: the read is held until that moment"
 // @Success 200 {object} response.Response{data=liveScreenResponse}
 // @Router /events/self/live-screen [get]
 func (h *Handler) liveScreen(ctx *gin.Context) {
@@ -105,21 +116,40 @@ func (h *Handler) liveScreen(ctx *gin.Context) {
 		response.AbortWithNotFound(ctx)
 		return
 	}
+	// The read checks the link; the one after a wait checks it again.
 	v, err := h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
+	if at := ctx.Query("at"); err == nil && at != "" {
+		waited, alive := holdUntil(ctx, at, v.NextChangeAt)
+		if !alive {
+			return
+		}
+		if waited {
+			v, err = h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
+		}
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	layout, err := json.Marshal(v.Layout)
+	out, err := toLiveScreenResponse(v)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
+	}
+	response.AbortWithData(ctx, out)
+}
+
+// toLiveScreenResponse is the answer that draws a screen: its identity, layout and stages.
+func toLiveScreenResponse(v eventUseCase.LiveScreenView) (liveScreenResponse, error) {
+	layout, err := json.Marshal(v.Layout)
+	if err != nil {
+		return liveScreenResponse{}, err
 	}
 	stages := make([]liveScreenStageResponse, 0, len(v.Stages))
 	for _, stage := range v.Stages {
-		stages = append(stages, liveScreenStageResponse{Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})
+		stages = append(stages, liveScreenStageResponse{Number: stage.Number, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})
 	}
-	response.AbortWithData(ctx, liveScreenResponse{Event: toPublicEventInfoResponse(v.Event), Screen: liveScreenIdentityResponse{ID: v.ScreenID, Name: v.ScreenName}, Layout: layout, Stages: stages})
+	return liveScreenResponse{Event: toPublicEventInfoResponse(v.Event), Screen: liveScreenIdentityResponse{ID: v.ScreenID, Name: v.ScreenName}, Layout: layout, Stages: stages, ServerNow: v.ServerNow, NextChangeAt: v.NextChangeAt}, nil
 }
 
 // liveScreenVersion godoc
@@ -161,6 +191,7 @@ func (h *Handler) liveScreenAccess(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	middleware.MarkCredentialChecked(ctx, liveScreenCredential)
 	ctx.Params = append(ctx.Params, gin.Param{Key: "id", Value: tenant.EventID.String()})
 	query.Del("token")
 	query.Set("view", "live")
@@ -173,6 +204,10 @@ func (h *Handler) liveScreenAccess(ctx *gin.Context) {
 	ctx.Next()
 }
 
+// liveScreenCredential is the scope source the live-screen token stands for (authz.BearerRoute): a layer marks it once
+// the token resolved to the event (middleware.MarkCredentialChecked).
+var liveScreenCredential = string(authz.SourceBearer(authz.BearerLiveScreen))
+
 type (
 	liveScreenEventKey struct{}
 	liveScreenTokenKey struct{}
@@ -182,11 +217,18 @@ type (
 // for this very event, or the optional session.
 func resultsAccess(ctx *gin.Context, eventID uuid.UUID) eventUseCase.ResultsAccess {
 	if screenEvent, ok := ctx.Request.Context().Value(liveScreenEventKey{}).(uuid.UUID); ok && screenEvent == eventID {
-		return eventUseCase.LiveScreenResultsAccess
+		access := eventUseCase.LiveScreenResultsAccess
+		// The results a screen link reads are cut to the blocks of its own layout.
+		access.ScreenToken, _ = ctx.Request.Context().Value(liveScreenTokenKey{}).(string)
+		return access
 	}
 	access := eventUseCase.ResultsAccess{Role: rbac.RolePublic}
 	if claims, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context()); found {
 		access.UserID, access.Role = &claims.UserID, claims.Role
+	}
+	// A reader who is not staff reads results only through a results block of a page they may see.
+	if slug, blockID := ctx.Query("page"), ctx.Query("block"); slug != "" && blockID != "" {
+		access.Block = &eventUseCase.ResultsBlockRef{Slug: slug, BlockID: blockID}
 	}
 	return access
 }

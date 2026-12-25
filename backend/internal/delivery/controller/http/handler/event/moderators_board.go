@@ -9,10 +9,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
+	"github.com/cybericebox/backend/internal/model/clientip"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -20,31 +23,41 @@ import (
 
 // moderatorsBoardItemResponse is the participant board item shape
 // (teams/challenges/mine) plus BoardPublished. On this board Locked is always
-// false and SolveCount always null.
+// false. SolveCount and LastAnswer follow the participant visibility settings of the event (the board is the organizers' preview).
 type moderatorsBoardItemResponse struct {
-	ID               uuid.UUID                   `json:"ID"`
-	EventChallengeID uuid.UUID                   `json:"EventChallengeID"`
-	Snapshot         json.RawMessage             `json:"Snapshot" swaggertype:"object"`
-	Readiness        int16                       `json:"Readiness"`
-	SolvedAt         *time.Time                  `json:"SolvedAt"`
-	Points           int32                       `json:"Points"`
-	Order            int32                       `json:"Order"`
-	GroupID          *uuid.UUID                  `json:"GroupID"`
-	GroupName        string                      `json:"GroupName"`
-	GroupOrder       int32                       `json:"GroupOrder"`
-	Infrastructure   bool                        `json:"Infrastructure"`
-	HintsEnabled     bool                        `json:"HintsEnabled"`
-	Locked           bool                        `json:"Locked"`
-	Prerequisites    []boardPrerequisiteResponse `json:"Prerequisites"`
-	Files            []boardFileResponse         `json:"Files"`
-	SolveCount       *int64                      `json:"SolveCount"`
-	BoardPublished   bool                        `json:"BoardPublished"`
+	ID               uuid.UUID `json:"ID"`
+	EventChallengeID uuid.UUID `json:"EventChallengeID"`
+	// EventExerciseID is the module of the task: the board groups the tasks by it.
+	EventExerciseID uuid.UUID       `json:"EventExerciseID"`
+	Snapshot        json.RawMessage `json:"Snapshot" swaggertype:"object"`
+	// AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).
+	AnswerMaxBytes int                           `json:"AnswerMaxBytes"`
+	Readiness      int16                         `json:"Readiness"`
+	SolvedAt       *time.Time                    `json:"SolvedAt"`
+	Points         int32                         `json:"Points"`
+	Order          int32                         `json:"Order"`
+	ModuleName     string                        `json:"ModuleName"`
+	Infrastructure bool                          `json:"Infrastructure"`
+	HintsEnabled   bool                          `json:"HintsEnabled"`
+	Locked         bool                          `json:"Locked"`
+	Prerequisites  []boardPrerequisiteResponse   `json:"Prerequisites"`
+	Files          []boardFileResponse           `json:"Files"`
+	SolveCount     *int64                        `json:"SolveCount"`
+	LastAnswer     *moderatorsLastAnswerResponse `json:"LastAnswer"`
+	BoardPublished bool                          `json:"BoardPublished"`
 	// Hints: every text is revealed on the moderators board.
 	Hints []boardHintResponse `json:"Hints"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).
 	AwardedPoints *int32               `json:"AwardedPoints"`
 	HintPenalty   *int32               `json:"HintPenalty"`
 	SolvedBy      *boardSolverResponse `json:"SolvedBy"`
+}
+
+type moderatorsLastAnswerResponse struct {
+	Answer  string    `json:"Answer"`
+	Correct bool      `json:"Correct"`
+	At      time.Time `json:"At"`
+	ByName  string    `json:"ByName"`
 }
 
 type boardSolverResponse struct {
@@ -76,6 +89,22 @@ type boardFileResponse struct {
 
 type moderatorsSubmitRequest struct {
 	Answer string `json:"Answer"`
+	// Options and Matches answer a choice or a matching task, as on the participant board.
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
+}
+
+type matchRequest struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
+}
+
+func toChoice(options []uuid.UUID, matches []matchRequest) eventChallengeModel.Choice {
+	choice := eventChallengeModel.Choice{Options: options}
+	for _, match := range matches {
+		choice.Matches = append(choice.Matches, eventChallengeModel.Match{Left: match.Left, Right: match.Right})
+	}
+	return choice
 }
 
 type moderatorsSubmitResponse struct {
@@ -93,14 +122,19 @@ type moderatorsSolveResponse struct {
 type moderatorsSolvesPageResponse struct {
 	pagination.CursorPage[moderatorsSolveResponse]
 	Frozen bool `json:"Frozen"`
+	// Visibility: names | count (Items empty) | hidden (Items empty, Total 0), as the participants get it.
+	Visibility string `json:"Visibility" enums:"names,count,hidden"`
 }
 
 func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBoardItemResponse {
-	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
-		Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
+	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, EventExerciseID: v.EventExerciseID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
+		Points: v.Points, Order: v.Order, ModuleName: v.ModuleName,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, Locked: v.Locked, SolveCount: v.SolveCount, BoardPublished: v.BoardPublished,
 		Prerequisites: make([]boardPrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]boardFileResponse, 0, len(v.Files)),
 		Hints: make([]boardHintResponse, 0, len(v.Hints)), AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
+	if v.LastAnswer != nil {
+		out.LastAnswer = &moderatorsLastAnswerResponse{Answer: v.LastAnswer.Answer, Correct: v.LastAnswer.Correct, At: v.LastAnswer.At, ByName: v.LastAnswer.ByName}
+	}
 	if v.SolvedBy != nil {
 		out.SolvedBy = &boardSolverResponse{UserID: v.SolvedBy.UserID, Name: v.SolvedBy.Name}
 	}
@@ -178,7 +212,8 @@ func (h *Handler) moderatorsSubmit(ctx *gin.Context) {
 		idempotencyKey = uuid.Must(uuid.NewV7())
 	}
 	v, err := h.useCase.SubmitModeratorsChallenge(ctx, eventID, claims.UserID, challengeID, eventUseCase.SubmitChallengeInput{
-		Answer: req.Answer, IdempotencyKey: idempotencyKey, ReceivedAt: middleware.RequestReceivedAt(ctx.Request.Context())})
+		Answer: req.Answer, Choice: toChoice(req.Options, req.Matches), IdempotencyKey: idempotencyKey, ReceivedAt: middleware.RequestReceivedAt(ctx.Request.Context()),
+		ClientIP: clientip.Public(clientaddr.FromRequest(ctx.Request))})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -221,7 +256,7 @@ func (h *Handler) moderatorsSolves(ctx *gin.Context) {
 	for _, item := range page.Items {
 		items = append(items, moderatorsSolveResponse{TeamName: item.TeamName, SolvedAt: item.SolvedAt, Own: item.Own, FirstBlood: item.FirstBlood})
 	}
-	response.AbortWithData(ctx, moderatorsSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen})
+	response.AbortWithData(ctx, moderatorsSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen, Visibility: string(page.Visibility.OrDefault())})
 }
 
 // moderatorsChallengeFile godoc
@@ -254,6 +289,9 @@ func (h *Handler) moderatorsChallengeFile(ctx *gin.Context) {
 		return
 	}
 	defer func() { _ = reader.Close() }()
+	if showInPage(ctx, reader, file) {
+		return
+	}
 	download.ExtendDeadline(ctx)
 	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
 	ctx.Header("X-Content-Type-Options", "nosniff")

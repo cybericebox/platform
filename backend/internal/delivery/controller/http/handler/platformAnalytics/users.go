@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -77,12 +78,18 @@ type (
 )
 
 func (h *Handler) initUsers(router *gin.RouterGroup) {
-	group := router.Group("analytics", h.prot.RequirePermission(rbac.PermAnalyticsRead))
+	group := router.Group("analytics", h.prot.Route(
+		authz.AnyOf(authz.SourcePlatform, authz.AnalyticsRead), // Appendix A.3.4 of the access spec
+		h.prot.RequirePermission(rbac.PermAnalyticsRead),
+	))
 	group.GET("users", h.users)
 	group.GET("users/export.csv", h.exportUsers)
 
 	// Per-user rows: super_admin only (analytics.users.read).
-	people := router.Group("analytics/users/people", h.prot.RequirePermission(rbac.PermAnalyticsUsersRead))
+	people := router.Group("analytics/users/people", h.prot.Route(
+		authz.AnyOf(authz.SourcePlatform, authz.AnalyticsUsersRead), // A.3.4 #80
+		h.prot.RequirePermission(rbac.PermAnalyticsUsersRead),
+	))
 	people.GET("", h.usersPeople)
 }
 
@@ -167,6 +174,7 @@ func (h *Handler) usersPeople(ctx *gin.Context) {
 // @Param table query string true "registrations | activity | methods | retention | people"
 // @Param from query string false "period start (RFC 3339); absent = all time"
 // @Param to query string false "period end, exclusive (RFC 3339); absent = now"
+// @Param role query []string false "table=people: platform role key, repeated; user = none" collectionFormat(multi)
 // @Success 200 {string} string "CSV"
 // @Router /analytics/users/export.csv [get]
 func (h *Handler) exportUsers(ctx *gin.Context) {
@@ -184,6 +192,7 @@ func (h *Handler) exportUsers(ctx *gin.Context) {
 		if !valid {
 			return
 		}
+		q.Roles = ctx.QueryArray("role")
 		all, err := h.useCase.GetUsersPeoplePage(ctx, q)
 		if err != nil {
 			response.AbortWithError(ctx, err)

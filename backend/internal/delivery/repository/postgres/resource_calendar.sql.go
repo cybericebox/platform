@@ -454,6 +454,20 @@ func (q *Queries) GetResourceReservation(ctx context.Context, id uuid.UUID) (Res
 	return i, err
 }
 
+const limitLockWait = `-- name: LimitLockWait :exec
+
+SELECT set_config('lock_timeout', ($1::int)::text || 'ms', true)
+`
+
+// Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
+// migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
+// Bounds the wait for any lock of this transaction (the calendar lock first): a start that must not hang on another
+// decision gives up with lock_not_available instead.
+func (q *Queries) LimitLockWait(ctx context.Context, waitMs int32) error {
+	_, err := q.db.Exec(ctx, limitLockWait, waitMs)
+	return err
+}
+
 const listActiveResourceTestLabHolds = `-- name: ListActiveResourceTestLabHolds :many
 SELECT id, owner_id, via, reservation_id, cpu_millicores, memory_bytes, starts_at, expires_at, snapshot_quota_bytes, event_id, group_name FROM resource_test_lab_holds WHERE expires_at > $1 OR event_id IS NOT NULL ORDER BY starts_at, id
 `
@@ -699,14 +713,14 @@ const listResourceChangeRequests = `-- name: ListResourceChangeRequests :many
 SELECT c.id, c.reservation_id, c.event_id, c.requested_by, c.requested_at, c.size_cpu_millicores, c.size_memory_bytes, c.dynamic_cpu_millicores, c.dynamic_memory_bytes, c.window_start, c.window_end, c.reason, c.status, c.decided_by, c.decided_at, c.decision_note, c.size_snapshot_quota_bytes, c.dynamic_snapshot_quota_bytes, e.name AS event_name, e.tag AS event_tag
 FROM resource_change_requests c
 JOIN events e ON e.id = c.event_id
-WHERE ($1::smallint IS NULL OR c.status = $1::smallint)
+WHERE (coalesce(cardinality($1::smallint[]), 0) = 0 OR c.status = ANY ($1::smallint[]))
   AND ($2::uuid IS NULL OR c.event_id = $2::uuid)
 ORDER BY c.requested_at DESC, c.id
 `
 
 type ListResourceChangeRequestsParams struct {
-	Status  pgtype.Int2   `json:"status"`
-	EventID uuid.NullUUID `json:"event_id"`
+	Statuses []int16       `json:"statuses"`
+	EventID  uuid.NullUUID `json:"event_id"`
 }
 
 type ListResourceChangeRequestsRow struct {
@@ -734,7 +748,7 @@ type ListResourceChangeRequestsRow struct {
 
 // Newest first; status and event narrow it (a null argument matches everything).
 func (q *Queries) ListResourceChangeRequests(ctx context.Context, arg ListResourceChangeRequestsParams) ([]ListResourceChangeRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listResourceChangeRequests, arg.Status, arg.EventID)
+	rows, err := q.db.Query(ctx, listResourceChangeRequests, arg.Statuses, arg.EventID)
 	if err != nil {
 		return nil, err
 	}
@@ -922,12 +936,9 @@ func (q *Queries) ListResourceReservationsInWindow(ctx context.Context, arg List
 }
 
 const lockResourceCalendar = `-- name: LockResourceCalendar :exec
-
 SELECT pg_advisory_xact_lock(hashtextextended('resource-calendar', 0))
 `
 
-// Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
-// migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
 // Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 // transaction ends: no two admissions see the same free room.
 func (q *Queries) LockResourceCalendar(ctx context.Context) error {

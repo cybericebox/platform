@@ -10,6 +10,9 @@ shellcheck = "0.11.0"   # actionlint checks the run: scripts with it; lint:ci ch
 python = "3.14.10"   # the release helpers of .github/scripts (standard library only; mise run test-scripts)
 go = "1.27.4"      # the same as the toolchain line of go.mod and the builder image of the Dockerfile
 sqlc = "1.31.1"
+protoc = "35.0"                # gen-brainapi: the same versions as laboratory; the well-known types (empty, timestamp) come from its include/
+protoc-gen-go = "1.36.12"
+protoc-gen-go-grpc = "1.6.2"
 gh = "2.104.0"     # dev-push
 "github:mokevnin/heavy" = "0.1.2"   # a machine-wide semaphore: heavy commands of every checkout and agent take turns (heavy --status)
 
@@ -25,15 +28,15 @@ run = "heavy -- go build ./..."
 
 [tasks."lint:ci"]
 description = "shellcheck: the release helpers (.github/scripts), dev.sh and its test, the file tasks (actionlint runs in lint:leaks)"
-run = "shellcheck -x -P SCRIPTDIR .github/scripts/*.sh scripts/dev.sh scripts/dev.test.sh scripts/dev-pre-push.sh mise-tasks/test-scripts"
+run = "shellcheck -x -P SCRIPTDIR .github/scripts/*.sh scripts/dev.sh scripts/dev.test.sh scripts/dev-pre-push.sh mise-tasks/test-scripts mise-tasks/test-stack mise-tasks/lint/generated"
 
 [tasks."lint:leaks"]
 description = "gitleaks over the whole history (.gitleaks.toml) and actionlint over the workflows"
 run = ["gitleaks git --redact --no-banner --log-level warn", "actionlint"]
 
 [tasks.lint]
-description = "go vet plus the project lints (error codes, layer imports, route gates, secret contexts, Cyrillic outside the text modules)"
-depends = ["lint:leaks", "lint:ci", "cache-guard"]
+description = "go vet, the generated code is current, plus the project lints (error codes, layer imports, route gates, secret contexts, Cyrillic outside the text modules)"
+depends = ["lint:leaks", "lint:ci", "lint:brainapi", "lint:generated", "cache-guard"]
 run = [
   "heavy -- go vet ./...",
   "go run ./tools/checkerrorcodes internal pkg",
@@ -42,6 +45,24 @@ run = [
   "go run ./tools/checksecretctx",
   "go run ./tools/checkcyrillic",
 ]
+
+[tasks.gen-brainapi]
+description = "Regenerate the Go code of the Brain gRPC contract (pkg/brainapi/v1/brain.proto)"
+run = "protoc --proto_path=pkg/brainapi/v1 --go_out=pkg/brainapi/v1 --go_opt=paths=source_relative --go-grpc_out=pkg/brainapi/v1 --go-grpc_opt=paths=source_relative brain.proto"
+
+[tasks."lint:brainapi"]
+description = "Fail when the committed Go code of pkg/brainapi/v1 differs from a fresh generation (fix: mise run gen-brainapi)"
+run = '''
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+protoc --proto_path=pkg/brainapi/v1 --go_out="$tmp" --go_opt=paths=source_relative --go-grpc_out="$tmp" --go-grpc_opt=paths=source_relative brain.proto
+for f in brain.pb.go brain_grpc.pb.go; do
+  if ! diff -u "pkg/brainapi/v1/$f" "$tmp/$f"; then
+    echo "pkg/brainapi/v1/$f is stale: run 'mise run gen-brainapi' and commit the result" >&2
+    exit 1
+  fi
+done
+'''
 
 [tasks."lint:errors"]
 description = "Fail on duplicate error DetailCodes within one object code"
@@ -52,8 +73,22 @@ description = "Fail when internal/model imports application or delivery packages
 run = "go run ./tools/checklayers internal/model"
 
 [tasks."lint:routes"]
-description = "Fail on handler routes lacking a RequirePermission gate"
+description = "Fail on handler routes lacking a RequirePermission gate, and on route declarations (keys @ scope) that break the access rules"
 run = "go run ./tools/checkroutes"
+
+[tasks.routekeys]
+description = "Regenerate testdata/routes.expected-keys from Appendix A.3 of the access spec (docs/internal-docs; -- -spec <path> to point elsewhere)"
+run = "go run ./tools/routekeys"
+
+[tasks."check:routekeys"]
+description = "Fail when testdata/routes.expected-keys differs from a fresh generation from the local internal-docs spec (SPEC=<path> to point elsewhere; CI holds no credential for internal-docs)"
+run = '''
+spec="${SPEC:-../../docs/internal-docs/platform/specs/access-control-design.md}"
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+go run ./tools/routekeys -spec "$spec" -out "$tmp"
+diff -u internal/delivery/controller/http/handler/testdata/routes.expected-keys "$tmp"
+'''
 
 [tasks."lint:secretctx"]
 description = "Fail when a secret context is built outside internal/secretctx or a seal has none"
@@ -66,7 +101,7 @@ run = "go run ./tools/checkcyrillic"
 [tasks.test]
 description = "Run the full test suite (the database tests need Docker and skip themselves without it). Usage: mise run test [-- <go test args>]"
 depends = ["cache-guard"]
-run = "heavy -- go test ./..."
+run = "heavy -- go test -timeout 25m ./..."
 
 [tasks.check]
 description = "Everything the CI check runs: build, lint, test, test-scripts"

@@ -11,6 +11,26 @@ import (
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
+// BrainConnection is the connection to cyber-brain with the answer of its last check.
+func (u *UseCase) BrainConnection(ctx context.Context, force bool) (assistantUseCase.ConnectionView, error) {
+	return u.Assistant.BrainConnection(ctx, force)
+}
+
+// ConnectBrain enrolls the platform at cyber-brain and replaces the stored connection.
+func (u *UseCase) ConnectBrain(ctx context.Context, in assistantUseCase.ConnectInput) (assistantUseCase.ConnectionView, error) {
+	return u.Assistant.ConnectBrain(ctx, in)
+}
+
+// DisconnectBrain removes the connection to cyber-brain.
+func (u *UseCase) DisconnectBrain(ctx context.Context) error {
+	return u.Assistant.DisconnectBrain(ctx)
+}
+
+// AssistantConnected says whether cyber-brain is connected (the HTTP handler's port).
+func (u *UseCase) AssistantConnected(ctx context.Context) (bool, error) {
+	return u.Assistant.Connected(ctx)
+}
+
 // AssistantProxy passes one call of the authoring chat to cyber-brain as the user (the HTTP handler's port).
 func (u *UseCase) AssistantProxy(ctx context.Context, user uuid.UUID, call assistantUseCase.Call) (*http.Response, error) {
 	return u.Assistant.Proxy(ctx, user, call)
@@ -20,6 +40,11 @@ func (u *UseCase) AssistantProxy(ctx context.Context, user uuid.UUID, call assis
 // queues the background import of a task with device images (not done yet).
 func (u *UseCase) AssistantSaveSession(ctx context.Context, actor exerciseUseCase.Actor, sessionID string) (bool, error) {
 	return u.Assistant.SaveSession(ctx, actor, sessionID)
+}
+
+// AssistantSaveStatus is where the save of the author's session stands (the HTTP handler's port).
+func (u *UseCase) AssistantSaveStatus(ctx context.Context, user uuid.UUID, sessionID string) (assistantUseCase.SaveStatus, error) {
+	return u.Assistant.SaveStatus(ctx, user, sessionID)
 }
 
 // The statistics collection settings (platform admins; the HTTP handler's port).
@@ -66,6 +91,10 @@ func (u *UseCase) GraderRunEvents(ctx context.Context, actor exerciseUseCase.Act
 
 func (u *UseCase) StartOpponentRun(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID, index int) (assistantModel.Run, error) {
 	return u.Assistant.StartOpponentRun(ctx, actor, exerciseID, versionID, variantID, index)
+}
+
+func (u *UseCase) StartOpponentRuns(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID, indexes []int) ([]assistantModel.Run, error) {
+	return u.Assistant.StartOpponentRuns(ctx, actor, exerciseID, versionID, variantID, indexes)
 }
 
 func (u *UseCase) OpponentRuns(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID, index int) ([]assistantModel.Run, error) {

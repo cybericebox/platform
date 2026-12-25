@@ -68,5 +68,5 @@ func TestParseExerciseArchive_WindowsArchive(t *testing.T) {
 	require.Len(t, imports, 1)
 	parsed, err := ParseExerciseArchive(imports[0].Archive, "", DefaultLimits())
 	require.NoError(t, err)
-	require.Equal(t, "Приклад завдання", parsed.Exercise.Name)
+	require.Equal(t, "Приклад модуля", parsed.Exercise.Name)
 }

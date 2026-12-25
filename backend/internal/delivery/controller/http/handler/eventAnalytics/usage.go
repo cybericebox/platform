@@ -2,14 +2,17 @@ package eventAnalytics
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
+	labTrafficModel "github.com/cybericebox/backend/internal/model/labTraffic"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/model/usertext"
 	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
@@ -23,8 +26,8 @@ type UsageUseCase interface {
 // initUsage registers the Usage routes on the analytics group.
 func (h *Handler) initUsage(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
-	analytics.GET("usage", h.requireSections, h.usage)
-	analytics.GET("usage/export.csv", h.requireExport, h.exportUsage)
+	analytics.GET("usage", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead).WithData(authz.EventStatsPeopleRead), nil), h.usage)
+	analytics.GET("usage/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportUsage)
 }
 
 type (
@@ -48,10 +51,11 @@ type (
 		ProxyUsers    int64 `json:"ProxyUsers"`
 		Sessions      int64 `json:"Sessions"`
 		OnlineSeconds int64 `json:"OnlineSeconds"`
-		RxBytes       int64 `json:"RxBytes"`
-		TxBytes       int64 `json:"TxBytes"`
-		ProxyRequests int64 `json:"ProxyRequests"`
-		ProxyBytes    int64 `json:"ProxyBytes"`
+		// The traffic figures here and below are absent without Access.Traffic.
+		RxBytes       *int64 `json:"RxBytes,omitempty"`
+		TxBytes       *int64 `json:"TxBytes,omitempty"`
+		ProxyRequests *int64 `json:"ProxyRequests,omitempty"`
+		ProxyBytes    *int64 `json:"ProxyBytes,omitempty"`
 	}
 
 	usageUserResponse struct {
@@ -76,8 +80,8 @@ type (
 		FirstAt         *time.Time             `json:"FirstAt"`
 		Sessions        int64                  `json:"Sessions"`
 		Seconds         int64                  `json:"Seconds"`
-		RxBytes         int64                  `json:"RxBytes"`
-		TxBytes         int64                  `json:"TxBytes"`
+		RxBytes         *int64                 `json:"RxBytes,omitempty"`
+		TxBytes         *int64                 `json:"TxBytes,omitempty"`
 		Recent          []usageSessionResponse `json:"Recent"`
 	}
 
@@ -85,15 +89,15 @@ type (
 		StartedAt time.Time `json:"StartedAt"`
 		EndedAt   time.Time `json:"EndedAt"`
 		Seconds   int64     `json:"Seconds"`
-		RxBytes   int64     `json:"RxBytes"`
-		TxBytes   int64     `json:"TxBytes"`
+		RxBytes   *int64    `json:"RxBytes,omitempty"`
+		TxBytes   *int64    `json:"TxBytes,omitempty"`
 	}
 
 	// usageProxyResponse sums the web proxy use over the whole event.
 	usageProxyResponse struct {
-		Requests int64      `json:"Requests"`
-		BytesIn  int64      `json:"BytesIn"`
-		BytesOut int64      `json:"BytesOut"`
+		Requests *int64     `json:"Requests,omitempty"`
+		BytesIn  *int64     `json:"BytesIn,omitempty"`
+		BytesOut *int64     `json:"BytesOut,omitempty"`
 		FirstAt  *time.Time `json:"FirstAt"`
 		LastAt   *time.Time `json:"LastAt"`
 	}
@@ -106,12 +110,13 @@ type (
 		ChallengeID uuid.UUID `json:"ChallengeID"`
 		Task        string    `json:"Task"`
 		Surface     string    `json:"Surface"`
-		Attempts    int64     `json:"Attempts"`
+		// Absent on a proxy row without Access.Traffic: there it counts requests.
+		Attempts *int64 `json:"Attempts,omitempty"`
 		// New permitted VPN flows started by the laboratory, separate from
 		// participant Attempts. Zero for a proxy-only row or an older sender.
 		LabInitiatedAttempts int64      `json:"LabInitiatedAttempts"`
-		BytesIn              int64      `json:"BytesIn"`
-		BytesOut             int64      `json:"BytesOut"`
+		BytesIn              *int64     `json:"BytesIn,omitempty"`
+		BytesOut             *int64     `json:"BytesOut,omitempty"`
 		FirstAt              *time.Time `json:"FirstAt" extensions:"x-nullable"`
 		LastAt               *time.Time `json:"LastAt" extensions:"x-nullable"`
 	}
@@ -129,10 +134,11 @@ type (
 // @Success 200 {object} response.Response{data=usageResponse}
 // @Router /events/{id}/manage/analytics/usage [get]
 func (h *Handler) usage(ctx *gin.Context) {
-	people, ok := h.seesPeople(ctx)
+	access, ok := h.viewerAccess(ctx)
 	if !ok {
 		return
 	}
+	people := access.People
 	v, ok := h.loadUsage(ctx, !people)
 	if !ok {
 		return
@@ -142,26 +148,56 @@ func (h *Handler) usage(ctx *gin.Context) {
 	}
 	out := toUsageResponse(v)
 	out.PeopleHidden = !people
+	if !access.Traffic {
+		out.withoutTraffic()
+	}
 	response.AbortWithData(ctx, out)
 }
 
-// seesPeople tells whether the caller may see the per-person rows of Usage (Access.People).
+// seesPeople tells whether the caller may see the per-person rows (Access.People).
 func (h *Handler) seesPeople(ctx *gin.Context) (bool, bool) {
+	access, ok := h.viewerAccess(ctx)
+	return access.People, ok
+}
+
+// viewerAccess is what the caller may see in this event: the handlers cut their answers by it.
+func (h *Handler) viewerAccess(ctx *gin.Context) (eventAnalyticsModel.Access, bool) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
-		return false, false
+		return eventAnalyticsModel.Access{}, false
 	}
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 	if !ok {
 		response.AbortWithUnauthenticated(ctx)
-		return false, false
+		return eventAnalyticsModel.Access{}, false
 	}
 	access, err := h.useCase.EventAnalyticsAccess(ctx, eventID, claims)
 	if err != nil {
 		response.AbortWithError(ctx, err)
-		return false, false
+		return eventAnalyticsModel.Access{}, false
 	}
-	return access.People, true
+	return access, true
+}
+
+// withoutTraffic takes the byte and proxy request figures out of the answer: absent, not zero.
+func (r *usageResponse) withoutTraffic() {
+	s := &r.Summary
+	s.RxBytes, s.TxBytes, s.ProxyRequests, s.ProxyBytes = nil, nil, nil, nil
+	for i := range r.Users {
+		u := &r.Users[i]
+		u.VPN.RxBytes, u.VPN.TxBytes = nil, nil
+		for j := range u.VPN.Recent {
+			u.VPN.Recent[j].RxBytes, u.VPN.Recent[j].TxBytes = nil, nil
+		}
+		u.Proxy.Requests, u.Proxy.BytesIn, u.Proxy.BytesOut = nil, nil, nil
+		for j := range u.Labs {
+			l := &u.Labs[j]
+			l.BytesIn, l.BytesOut = nil, nil
+			if l.Surface == string(labTrafficModel.SurfaceProxy) {
+				l.Attempts = nil
+			}
+		}
+	}
 }
 
 // loadUsage reads the usage of the event. eventWide ignores the team and period filters: a viewer who sees the
@@ -201,20 +237,20 @@ func toUsageResponse(v eventAnalyticsUseCase.UsageView) usageResponse {
 		Available: v.Available, At: v.At, Period: periodResponse{From: v.Period.From, To: v.Period.To},
 		Summary: usageSummaryResponse{
 			Users: s.Users, OnlineNow: s.OnlineNow, VPNUsers: s.VPNUsers, ProxyUsers: s.ProxyUsers, Sessions: s.Sessions,
-			OnlineSeconds: s.OnlineSeconds, RxBytes: s.RxBytes, TxBytes: s.TxBytes, ProxyRequests: s.ProxyRequests, ProxyBytes: s.ProxyBytes,
+			OnlineSeconds: s.OnlineSeconds, RxBytes: &s.RxBytes, TxBytes: &s.TxBytes, ProxyRequests: &s.ProxyRequests, ProxyBytes: &s.ProxyBytes,
 		},
 		Users: make([]usageUserResponse, 0, len(v.Users)),
 	}
 	for _, u := range v.Users {
 		recent := make([]usageSessionResponse, 0, len(u.VPN.Recent))
 		for _, r := range u.VPN.Recent {
-			recent = append(recent, usageSessionResponse{StartedAt: r.StartedAt, EndedAt: r.EndedAt, Seconds: r.Seconds, RxBytes: r.RxBytes, TxBytes: r.TxBytes})
+			recent = append(recent, usageSessionResponse{StartedAt: r.StartedAt, EndedAt: r.EndedAt, Seconds: r.Seconds, RxBytes: &r.RxBytes, TxBytes: &r.TxBytes})
 		}
 		labs := make([]usageLabResponse, 0, len(u.Labs))
 		for _, l := range u.Labs {
 			labs = append(labs, usageLabResponse{
-				ChallengeID: l.ChallengeID, Task: l.Task, Surface: l.Surface, Attempts: l.Attempts, LabInitiatedAttempts: l.LabInitiatedAttempts,
-				BytesIn: l.BytesIn, BytesOut: l.BytesOut, FirstAt: l.FirstAt, LastAt: l.LastAt,
+				ChallengeID: l.ChallengeID, Task: l.Task, Surface: l.Surface, Attempts: &l.Attempts, LabInitiatedAttempts: l.LabInitiatedAttempts,
+				BytesIn: &l.BytesIn, BytesOut: &l.BytesOut, FirstAt: l.FirstAt, LastAt: l.LastAt,
 			})
 		}
 		out.Users = append(out.Users, usageUserResponse{
@@ -222,10 +258,10 @@ func toUsageResponse(v eventAnalyticsUseCase.UsageView) usageResponse {
 			LastSeenAt: u.LastSeenAt, LastLabAt: u.LastLabAt,
 			VPN: usageVPNResponse{
 				Online: u.VPN.Online, LastHandshakeAt: u.VPN.LastHandshakeAt, FirstAt: u.VPN.FirstAt, Sessions: u.VPN.Sessions,
-				Seconds: u.VPN.Seconds, RxBytes: u.VPN.RxBytes, TxBytes: u.VPN.TxBytes, Recent: recent,
+				Seconds: u.VPN.Seconds, RxBytes: &u.VPN.RxBytes, TxBytes: &u.VPN.TxBytes, Recent: recent,
 			},
 			Proxy: usageProxyResponse{
-				Requests: u.Proxy.Requests, BytesIn: u.Proxy.BytesIn, BytesOut: u.Proxy.BytesOut, FirstAt: u.Proxy.FirstAt, LastAt: u.Proxy.LastAt,
+				Requests: &u.Proxy.Requests, BytesIn: &u.Proxy.BytesIn, BytesOut: &u.Proxy.BytesOut, FirstAt: u.Proxy.FirstAt, LastAt: u.Proxy.LastAt,
 			},
 			Labs: labs,
 		})
@@ -244,11 +280,11 @@ func toUsageResponse(v eventAnalyticsUseCase.UsageView) usageResponse {
 // @Success 200 {string} string "CSV"
 // @Router /events/{id}/manage/analytics/usage/export.csv [get]
 func (h *Handler) exportUsage(ctx *gin.Context) {
-	people, ok := h.seesPeople(ctx)
+	access, ok := h.viewerAccess(ctx)
 	if !ok {
 		return
 	}
-	if !people {
+	if !access.People {
 		response.AbortWithError(ctx, eventAnalyticsModel.ErrEventAnalyticsSensitiveForbidden.Err())
 		return
 	}
@@ -257,15 +293,37 @@ func (h *Handler) exportUsage(ctx *gin.Context) {
 		return
 	}
 	w := startAnalyticsCSV(ctx, "usage")
-	_ = w.Write(usageCSVHeader)
+	hidden := trafficColumns(access, usageCSVHeader, usageTrafficColumns)
+	_ = w.Write(withoutColumns(usageCSVHeader, hidden))
 	for _, u := range v.Users {
-		_ = w.Write(usageCSVRow(u))
+		_ = w.Write(withoutColumns(usageCSVRow(u), hidden))
 	}
 	w.Flush()
 }
 
 var usageCSVHeader = []string{usertext.ColParticipant, usertext.ColTeam, usertext.ColVPNOnlineNow, usertext.ColLastVPNConnectUTC, usertext.ColFirstVPNConnectUTC, usertext.ColVPNSessions, usertext.ColVPNOnlineSeconds,
 	usertext.ColVPNReceivedBytes, usertext.ColVPNSentBytes, usertext.ColProxyRequests, usertext.ColProxyReceivedBytes, usertext.ColProxySentBytes, usertext.ColFirstProxyRequestUTC, usertext.ColLastProxyRequestUTC}
+
+var usageTrafficColumns = []string{usertext.ColVPNReceivedBytes, usertext.ColVPNSentBytes, usertext.ColProxyRequests, usertext.ColProxyReceivedBytes, usertext.ColProxySentBytes}
+
+// trafficColumns marks the CSV columns this viewer does not get.
+func trafficColumns(access eventAnalyticsModel.Access, header, traffic []string) []bool {
+	hidden := make([]bool, len(header))
+	for i, name := range header {
+		hidden[i] = !access.Traffic && slices.Contains(traffic, name)
+	}
+	return hidden
+}
+
+func withoutColumns(row []string, hidden []bool) []string {
+	out := make([]string, 0, len(row))
+	for i, cell := range row {
+		if !hidden[i] {
+			out = append(out, cell)
+		}
+	}
+	return out
+}
 
 func usageCSVRow(u eventAnalyticsUseCase.UsageUserView) []string {
 	n := func(v int64) string { return strconv.FormatInt(v, 10) }

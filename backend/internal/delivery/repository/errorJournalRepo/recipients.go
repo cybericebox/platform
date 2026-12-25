@@ -5,8 +5,11 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
+	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -22,10 +25,21 @@ func (r *Repository) RecipientUsers(ctx context.Context, emails []string) ([]err
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, recipientOf(u))
+		roles, err := r.q.ListUserRolesOf(ctx, []uuid.UUID{u.ID})
+		if err != nil {
+			return nil, err
+		}
+		recipient := recipientOf(u)
+		if len(roles) == 1 {
+			recipient.Role = string(userRepo.PrimaryRole(roles[0].Roles))
+		}
+		if recipient.ManagesErrors, err = r.q.UserHoldsRight(ctx, postgres.UserHoldsRightParams{UserID: u.ID, RightKey: string(rights.ErrorsManage)}); err != nil {
+			return nil, err
+		}
+		out = append(out, recipient)
 	}
 	return out, nil
 }
 func recipientOf(u postgres.User) errorJournalUseCase.RecipientUser {
-	return errorJournalUseCase.RecipientUser{Email: u.Email, UserID: u.ID, FirstName: u.FirstName, LastName: u.LastName, Role: u.Role, Status: u.Status, EmailConfirmed: u.EmailConfirmed}
+	return errorJournalUseCase.RecipientUser{Email: u.Email, UserID: u.ID, FirstName: u.FirstName, LastName: u.LastName, Status: u.Status, EmailConfirmed: u.EmailConfirmed}
 }

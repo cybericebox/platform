@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
@@ -19,6 +20,14 @@ import (
 
 type Queries interface {
 	PurgeExpiredSessions(context.Context, postgres.PurgeExpiredSessionsParams) (int64, error)
+	EraseAdminAuditAddresses(context.Context, postgres.EraseAdminAuditAddressesParams) (int64, error)
+	EraseChallengeAttemptAddresses(context.Context, postgres.EraseChallengeAttemptAddressesParams) (int64, error)
+	PurgeSignInAttempts(context.Context, postgres.PurgeSignInAttemptsParams) (int64, error)
+	PurgeLabClientAddresses(context.Context, postgres.PurgeLabClientAddressesParams) (int64, error)
+	PurgeFairplayEvidence(context.Context, postgres.PurgeFairplayEvidenceParams) (int64, error)
+	PurgeFairplayFootprints(context.Context, postgres.PurgeFairplayFootprintsParams) (int64, error)
+	PurgeFairplayFindings(context.Context, postgres.PurgeFairplayFindingsParams) (int64, error)
+	PurgeFairplayVenueNetworks(context.Context, postgres.PurgeFairplayVenueNetworksParams) (int64, error)
 	PurgeEventLabObservations(context.Context, postgres.PurgeEventLabObservationsParams) (int64, error)
 	PurgeRolledUpEventLabObservations(context.Context, postgres.PurgeRolledUpEventLabObservationsParams) (int64, error)
 	PurgePlatformLabCapacityObservations(context.Context, postgres.PurgePlatformLabCapacityObservationsParams) (int64, error)
@@ -53,6 +62,9 @@ type Queries interface {
 	PurgeEventLabTouches(context.Context, postgres.PurgeEventLabTouchesParams) (int64, error)
 	PurgeEventLabTrafficCoverage(context.Context, postgres.PurgeEventLabTrafficCoverageParams) (int64, error)
 	PurgeEventFormAnswers(context.Context, postgres.PurgeEventFormAnswersParams) (int64, error)
+	PurgeSensitiveFormAnswers(context.Context, postgres.PurgeSensitiveFormAnswersParams) (int64, error)
+	PurgeSensitiveTeamFields(context.Context, postgres.PurgeSensitiveTeamFieldsParams) (int64, error)
+	PurgeSensitiveAnswerFiles(context.Context, postgres.PurgeSensitiveAnswerFilesParams) (int64, error)
 	PurgeEventAnswerFiles(context.Context, postgres.PurgeEventAnswerFilesParams) (int64, error)
 	PurgeDeletedAccountsPersonalData(context.Context, postgres.PurgeDeletedAccountsPersonalDataParams) (int64, error)
 	ClearReturnedInactivityWarnings(context.Context) (int64, error)
@@ -60,7 +72,21 @@ type Queries interface {
 	MarkInactivityWarned(context.Context, postgres.MarkInactivityWarnedParams) (int64, error)
 	ListInactiveAccountsToDelete(context.Context, postgres.ListInactiveAccountsToDeleteParams) ([]postgres.ListInactiveAccountsToDeleteRow, error)
 	PurgeExpiredEventInvitations(context.Context, postgres.PurgeExpiredEventInvitationsParams) (int64, error)
+	PurgeExpiredEventSignInCodes(context.Context, postgres.PurgeExpiredEventSignInCodesParams) (int64, error)
+	PurgeEventSignInFailures(context.Context, postgres.PurgeEventSignInFailuresParams) (int64, error)
+	EraseFairPlayCaseTexts(context.Context, postgres.EraseFairPlayCaseTextsParams) (int64, error)
+	EraseFairPlayReportTexts(context.Context, postgres.EraseFairPlayReportTextsParams) (int64, error)
+	EraseDeletedAuthorsReportBodies(context.Context, int32) (int64, error)
+	DeleteOldFairPlayNotifications(context.Context, postgres.DeleteOldFairPlayNotificationsParams) (int64, error)
+	EraseFairPlaySignalMessages(context.Context, postgres.EraseFairPlaySignalMessagesParams) (int64, error)
+	EraseSolveReviewNotes(context.Context, postgres.EraseSolveReviewNotesParams) (int64, error)
+	EraseDismissalNotes(context.Context, postgres.EraseDismissalNotesParams) (int64, error)
+	PurgeFairplayScanState(context.Context, postgres.PurgeFairplayScanStateParams) (int64, error)
+	PurgeStaffLetterAttempts(context.Context, postgres.PurgeStaffLetterAttemptsParams) (int64, error)
+	PurgeStaffInvitations(context.Context, postgres.PurgeStaffInvitationsParams) (int64, error)
 	PurgeExpiredTemporalCodes(context.Context, postgres.PurgeExpiredTemporalCodesParams) (int64, error)
+	PurgeSecondFactorPending(context.Context, postgres.PurgeSecondFactorPendingParams) (int64, error)
+	PurgeSecondFactorStarts(context.Context, postgres.PurgeSecondFactorStartsParams) (int64, error)
 	PurgeUnconfirmedAccounts(context.Context, postgres.PurgeUnconfirmedAccountsParams) (int64, error)
 }
 
@@ -70,6 +96,112 @@ func New(q Queries) *Repository { return &Repository{q: q} }
 
 func (r *Repository) PurgeExpiredSessions(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error) {
 	return r.q.PurgeExpiredSessions(ctx, postgres.PurgeExpiredSessionsParams{ExpiredBefore: expiredBefore, BatchSize: batchSize})
+}
+
+// EraseAdminAuditAddresses clears the client address of admin journal entries made before createdBefore.
+func (r *Repository) EraseAdminAuditAddresses(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.EraseAdminAuditAddresses(ctx, postgres.EraseAdminAuditAddressesParams{CreatedBefore: createdBefore, BatchSize: batchSize})
+}
+
+// EraseChallengeAttemptAddresses clears the client address of flag attempts made before createdBefore.
+func (r *Repository) EraseChallengeAttemptAddresses(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.EraseChallengeAttemptAddresses(ctx, postgres.EraseChallengeAttemptAddressesParams{CreatedBefore: createdBefore, BatchSize: batchSize})
+}
+
+// PurgeSignInAttempts deletes the sign-in attempts made before createdBefore.
+func (r *Repository) PurgeSignInAttempts(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSignInAttempts(ctx, postgres.PurgeSignInAttemptsParams{CreatedBefore: createdBefore, BatchSize: batchSize})
+}
+
+// PurgeLabClientAddresses deletes the lab client addresses last seen before seenBefore.
+func (r *Repository) PurgeLabClientAddresses(ctx context.Context, seenBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeLabClientAddresses(ctx, postgres.PurgeLabClientAddressesParams{SeenBefore: seenBefore, BatchSize: batchSize})
+}
+
+// PurgeFairplayAddresses deletes the fair play address evidence and footprints last seen before seenBefore and the findings
+// last updated before it (a finding never outlives the data it was derived from). The count is the largest of the three
+// batches, so the caller keeps going while any of them is full.
+func (r *Repository) PurgeFairplayAddresses(ctx context.Context, seenBefore time.Time, batchSize int32) (int64, error) {
+	evidence, err := r.q.PurgeFairplayEvidence(ctx, postgres.PurgeFairplayEvidenceParams{SeenBefore: seenBefore, BatchSize: batchSize})
+	if err != nil {
+		return 0, err
+	}
+	footprints, err := r.q.PurgeFairplayFootprints(ctx, postgres.PurgeFairplayFootprintsParams{SeenBefore: seenBefore, BatchSize: batchSize})
+	if err != nil {
+		return evidence, err
+	}
+	findings, err := r.q.PurgeFairplayFindings(ctx, postgres.PurgeFairplayFindingsParams{UpdatedBefore: seenBefore, BatchSize: batchSize})
+	if err != nil {
+		return max(evidence, footprints), err
+	}
+	venues, err := r.q.PurgeFairplayVenueNetworks(ctx, postgres.PurgeFairplayVenueNetworksParams{FoundBefore: seenBefore, BatchSize: batchSize})
+	return max(evidence, footprints, findings, venues), err
+}
+
+// PurgeExpiredEventSignInCodes deletes the entry codes that expired unused.
+func (r *Repository) PurgeExpiredEventSignInCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeExpiredEventSignInCodes(ctx, postgres.PurgeExpiredEventSignInCodesParams{ExpiredBefore: expiredBefore, BatchSize: batchSize})
+}
+
+// PurgeEventSignInFailures deletes the wrong entry code tries made before createdBefore.
+func (r *Repository) PurgeEventSignInFailures(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeEventSignInFailures(ctx, postgres.PurgeEventSignInFailuresParams{CreatedBefore: createdBefore, BatchSize: batchSize})
+}
+
+// afterEnd is how long after the end of an event the texts of fair play are due.
+var afterEnd = int64(retentionModel.SensitiveAfterEventEnd / time.Second)
+
+// EraseFairPlayCaseTexts erases the texts and facts of due cases, and their copies in the journal and the attempt decisions.
+func (r *Repository) EraseFairPlayCaseTexts(ctx context.Context, cut retentionModel.Cutoffs, now time.Time, batchSize int32) (int64, error) {
+	return r.q.EraseFairPlayCaseTexts(ctx, postgres.EraseFairPlayCaseTextsParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+		Now: pgtype.Timestamptz{Time: now, Valid: true},
+	})
+}
+
+// EraseFairPlayReportTexts erases the texts of due reports, and their copies in the journal.
+func (r *Repository) EraseFairPlayReportTexts(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseFairPlayReportTexts(ctx, postgres.EraseFairPlayReportTextsParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseDeletedAuthorsReportBodies erases what people with deleted accounts wrote in closed reports.
+func (r *Repository) EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error) {
+	return r.q.EraseDeletedAuthorsReportBodies(ctx, batchSize)
+}
+
+// DeleteOldFairPlayNotifications deletes the due inbox copies of fair play messages.
+func (r *Repository) DeleteOldFairPlayNotifications(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.DeleteOldFairPlayNotifications(ctx, postgres.DeleteOldFairPlayNotificationsParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseFairPlaySignalMessages erases the message from the due queued copies.
+func (r *Repository) EraseFairPlaySignalMessages(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseFairPlaySignalMessages(ctx, postgres.EraseFairPlaySignalMessagesParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseSolveReviewNotes erases the due notes of reviewed solves.
+func (r *Repository) EraseSolveReviewNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseSolveReviewNotes(ctx, postgres.EraseSolveReviewNotesParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseDismissalNotes erases the due notes of integrity dismissals.
+func (r *Repository) EraseDismissalNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseDismissalNotes(ctx, postgres.EraseDismissalNotesParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// PurgeFairplayScanState deletes the scan state of events that finished before finishedBefore.
+func (r *Repository) PurgeFairplayScanState(ctx context.Context, finishedBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeFairplayScanState(ctx, postgres.PurgeFairplayScanStateParams{FinishedBefore: finishedBefore, BatchSize: batchSize})
 }
 
 func (r *Repository) PurgeEventLabObservations(ctx context.Context, observedBefore time.Time, batchSize int32) (int64, error) {
@@ -178,6 +310,22 @@ func (r *Repository) PurgeEventFormAnswers(ctx context.Context, endedBefore time
 	return r.q.PurgeEventFormAnswers(ctx, postgres.PurgeEventFormAnswersParams{EndedBefore: endedBefore, BatchSize: batchSize})
 }
 
+// PurgeSensitiveFormAnswers removes the answers to sensitive questions of events that ended, and of applications rejected,
+// before the cutoff; the rest of the answer stays.
+func (r *Repository) PurgeSensitiveFormAnswers(ctx context.Context, before time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSensitiveFormAnswers(ctx, postgres.PurgeSensitiveFormAnswersParams{Before: before, BatchSize: batchSize})
+}
+
+// PurgeSensitiveTeamFields does the same for the answers of the team fields.
+func (r *Repository) PurgeSensitiveTeamFields(ctx context.Context, before time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSensitiveTeamFields(ctx, postgres.PurgeSensitiveTeamFieldsParams{Before: before, BatchSize: batchSize})
+}
+
+// PurgeSensitiveAnswerFiles releases the files uploaded to sensitive questions on the same terms.
+func (r *Repository) PurgeSensitiveAnswerFiles(ctx context.Context, before time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSensitiveAnswerFiles(ctx, postgres.PurgeSensitiveAnswerFilesParams{Before: before, BatchSize: batchSize})
+}
+
 // PurgeEventAnswerFiles releases the answer files of events that ended
 // before endedBefore and the uploads never used in an answer.
 func (r *Repository) PurgeEventAnswerFiles(ctx context.Context, endedBefore, unusedBefore time.Time, batchSize int32) (int64, error) {
@@ -223,6 +371,16 @@ func (r *Repository) ListInactiveAccountsToDelete(ctx context.Context, warnedBef
 		out = append(out, retentionModel.WarnedAccount{UserID: row.ID, WarnedAt: row.WarnedAt})
 	}
 	return out, nil
+}
+
+// PurgeStaffLetterAttempts removes the attempts to write to an address made before attemptedBefore.
+func (r *Repository) PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeStaffLetterAttempts(ctx, postgres.PurgeStaffLetterAttemptsParams{AttemptedBefore: attemptedBefore, BatchSize: batchSize})
+}
+
+// PurgeStaffInvitations removes the staff invitations closed, or run out unclaimed, before endedBefore.
+func (r *Repository) PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeStaffInvitations(ctx, postgres.PurgeStaffInvitationsParams{EndedBefore: endedBefore, BatchSize: batchSize})
 }
 
 // PurgeExpiredEventInvitations removes pending invitations that can no longer
@@ -473,4 +631,15 @@ func (r *Repository) StaleLabObservations(ctx context.Context, before time.Time)
 // DeleteLabArchiveChunk drops a chunk that cannot be read.
 func (r *Repository) DeleteLabArchiveChunk(ctx context.Context, id uuid.UUID) error {
 	return r.q.DeleteLabArchiveChunk(ctx, id)
+}
+
+// PurgeSecondFactorPending removes up to batchSize first factors that wait for the mailbox confirmation and whose link
+// expired before expiredBefore, or whose session is gone.
+func (r *Repository) PurgeSecondFactorPending(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSecondFactorPending(ctx, postgres.PurgeSecondFactorPendingParams{ExpiredBefore: expiredBefore, BatchSize: batchSize})
+}
+
+// PurgeSecondFactorStarts removes up to batchSize counts of enrolment starts whose window opened before windowBefore.
+func (r *Repository) PurgeSecondFactorStarts(ctx context.Context, windowBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSecondFactorStarts(ctx, postgres.PurgeSecondFactorStartsParams{WindowBefore: windowBefore, BatchSize: batchSize})
 }

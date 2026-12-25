@@ -10,9 +10,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
+
+// boardModule is the module of the task on the test board: the board groups its tasks by it.
+var boardModule = uuid.Must(uuid.NewV7())
 
 type moderatorsBoardUC struct {
 	accessContractUC
@@ -24,7 +26,7 @@ type moderatorsBoardUC struct {
 }
 
 func (u *moderatorsBoardUC) ListModeratorsBoard(context.Context, uuid.UUID) ([]eventUseCase.OwnChallengeView, error) {
-	return []eventUseCase.OwnChallengeView{{Snapshot: json.RawMessage(`{"name":"Web"}`), BoardPublished: false,
+	return []eventUseCase.OwnChallengeView{{EventExerciseID: boardModule, Snapshot: json.RawMessage(`{"name":"Web"}`), BoardPublished: false,
 		Prerequisites: []eventUseCase.ChallengePrerequisiteView{}, Files: []eventUseCase.ChallengeFileView{}}}, nil
 }
 
@@ -42,7 +44,7 @@ func (u *moderatorsBoardUC) ListModeratorsChallengeSolves(_ context.Context, _, 
 	return eventUseCase.ChallengeSolvesPage{Items: []eventUseCase.ChallengeSolveView{{TeamName: "Alpha", Own: true}}, HasMore: true, Next: u.next, Total: 7}, nil
 }
 
-func (u *moderatorsBoardUC) SetTeamHidden(_ context.Context, _, teamID uuid.UUID, hidden bool) (eventUseCase.TeamView, error) {
+func (u *moderatorsBoardUC) SetTeamHidden(_ context.Context, _, teamID uuid.UUID, hidden bool, _ string) (eventUseCase.TeamView, error) {
 	return eventUseCase.TeamView{ID: teamID, Hidden: hidden}, nil
 }
 
@@ -53,7 +55,7 @@ func TestModeratorsBoardRoutes(t *testing.T) {
 	router := testEventCRUDRouter(&eventCRUDContractUC{IUseCase: u}, actor)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, base+"board", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"BoardPublished":false`) || !strings.Contains(w.Body.String(), `"Locked":false`) || !strings.Contains(w.Body.String(), `"SolveCount":null`) {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"BoardPublished":false`) || !strings.Contains(w.Body.String(), `"EventExerciseID":"`+boardModule.String()+`"`) || !strings.Contains(w.Body.String(), `"Locked":false`) || !strings.Contains(w.Body.String(), `"SolveCount":null`) {
 		t.Fatalf("board: %d %s", w.Code, w.Body.String())
 	}
 	w = httptest.NewRecorder()
@@ -81,22 +83,5 @@ func TestModeratorsBoardRoutes(t *testing.T) {
 	router.ServeHTTP(w, request)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"Hidden":true`) {
 		t.Fatalf("hidden: %d %s", w.Code, w.Body.String())
-	}
-
-	observer := &moderatorsBoardUC{accessContractUC: accessContractUC{manageErr: eventManagerModel.ErrEventManagementForbidden.Err()}}
-	router = testEventCRUDRouter(&eventCRUDContractUC{IUseCase: observer}, actor)
-	for _, request := range []*http.Request{
-		httptest.NewRequest(http.MethodGet, base+"board", nil),
-		httptest.NewRequest(http.MethodGet, base+"team", nil),
-		httptest.NewRequest(http.MethodGet, base+"challenges/"+challengeID.String()+"/solves", nil),
-		httptest.NewRequest(http.MethodPut, "/api/events/"+eventID.String()+"/manage/teams/"+uuid.Must(uuid.NewV7()).String()+"/hidden", strings.NewReader(`{"Hidden":true}`)),
-		httptest.NewRequest(http.MethodPost, base+"challenges/"+challengeID.String()+"/submit", strings.NewReader(`{"Answer":"x"}`)),
-		httptest.NewRequest(http.MethodGet, base+"challenges/"+challengeID.String()+"/files/"+uuid.Must(uuid.NewV7()).String(), nil),
-	} {
-		w = httptest.NewRecorder()
-		router.ServeHTTP(w, request)
-		if w.Code != http.StatusForbidden {
-			t.Fatalf("observer %s %s: %d", request.Method, request.URL.Path, w.Code)
-		}
 	}
 }

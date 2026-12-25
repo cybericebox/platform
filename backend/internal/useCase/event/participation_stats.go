@@ -118,7 +118,52 @@ func (u *EventUseCase) GetParticipationStats(ctx context.Context, eventID, userI
 	if p.TeamRole == nil || *p.TeamRole != participantModel.TeamRoleCaptain {
 		view.Team = withoutOthersIDs(view.Team, userID)
 	}
-	return view, nil
+	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
+	if err != nil {
+		return ParticipationStatsView{}, err
+	}
+	return applyParticipationVisibility(view, policy.visibility(), userID), nil
+}
+
+// applyParticipationVisibility cuts the own team's page to the visibility settings: no first-blood facts (they tell
+// about other teams) unless solves are shown with names, and no points shares when the own total is hidden. It copies
+// what the per-team cache shares.
+func applyParticipationVisibility(view ParticipationStatsView, vis participantVisibility, userID uuid.UUID) ParticipationStatsView {
+	if vis == everything {
+		return view
+	}
+	members := make([]ParticipationMemberView, len(view.Team.Members))
+	copy(members, view.Team.Members)
+	solves := make([]ParticipationSolveView, len(view.Team.Solves))
+	copy(solves, view.Team.Solves)
+	hideFirst, hidePoints := !vis.solves.ShowsNames(), !vis.ownPoints
+	for i := range members {
+		if hideFirst {
+			members[i].FirstBloods = 0
+		}
+		if hidePoints {
+			members[i].Points = 0
+		}
+	}
+	for i := range solves {
+		if hideFirst {
+			solves[i].FirstBlood = false
+		}
+	}
+	if hideFirst {
+		view.Team.FirstBloods = 0
+	}
+	view.Team.Members, view.Team.Solves = members, solves
+	view.Me = ParticipationMemberView{UserID: userID}
+	for _, member := range members {
+		if member.UserID == userID {
+			view.Me = member
+		}
+	}
+	if hidePoints {
+		view.Points, view.Rank = 0, 0
+	}
+	return view
 }
 
 // withoutOthersIDs blanks the account ids of the other members (roster and solves): only the captain's
@@ -185,7 +230,12 @@ func (u *EventUseCase) GetModeratorsParticipationStats(ctx context.Context, even
 			view.Me = member
 		}
 	}
-	return view, nil
+	// The organizers' preview follows the participant visibility settings.
+	config, err := u.configs.Get(ctx, eventID)
+	if err != nil {
+		return ParticipationStatsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+	}
+	return applyParticipationVisibility(view, visibilityOf(config.Results), userID), nil
 }
 
 func revisionKey(revision int64, cutoff *time.Time) string {

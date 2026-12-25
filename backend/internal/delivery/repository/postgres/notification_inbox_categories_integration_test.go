@@ -8,6 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
@@ -45,14 +46,20 @@ func seedInbox(t *testing.T, q *postgres.Queries, s inboxSeed) uuid.UUID {
 	return id
 }
 
+// newInboxUser makes a person; a role other than the user role is given as a grant.
 func newInboxUser(t *testing.T, q *postgres.Queries, first, last string, role rbac.Role) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	if _, err := q.CreateUser(context.Background(), postgres.CreateUserParams{
 		ID: id, Email: id.String() + "@inbox.test", FirstName: first, LastName: last,
-		Role: string(role), Status: string(userModel.UserStatusActive), CreatedAt: time.Now(),
+		Status: string(userModel.UserStatusActive), CreatedAt: time.Now(),
 	}); err != nil {
 		t.Fatalf("CreateUser: %v", err)
+	}
+	if role != rbac.RoleUser {
+		if err := q.SetUserPlatformRole(context.Background(), postgres.SetUserPlatformRoleParams{UserID: id, Role: string(role)}); err != nil {
+			t.Fatalf("SetUserPlatformRole: %v", err)
+		}
 	}
 	return id
 }
@@ -174,39 +181,48 @@ func TestInbox_ActionRequiredOnlyForRequests(t *testing.T) {
 	}
 }
 
-func TestInbox_PlatformAdminRecipients(t *testing.T) {
+func TestInbox_RecipientsAreHoldersOfTheRight(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	q := db.Queries
 	admin := newInboxUser(t, q, "A", "", rbac.RoleAdmin)
 	super := newInboxUser(t, q, "S", "", rbac.RoleSuperAdmin)
-	newInboxUser(t, q, "V", "", rbac.RoleAdminViewer)
-	newInboxUser(t, q, "U", "", rbac.RoleUser)
+	viewer := newInboxUser(t, q, "V", "", rbac.RoleAdminViewer)
+	operator := newInboxUser(t, q, "I", "", rbac.RoleUser)
+	blocked := newInboxUser(t, q, "B", "", rbac.RoleSuperAdmin)
+	agExec(t, db, `UPDATE users SET status = 'blocked' WHERE id = $1`, blocked)
+	// A right held through a group counts; an expired grant does not.
+	agExec(t, db, `INSERT INTO access_groups (id, name) VALUES ('00000000-0000-7000-8000-00000000f003', 'Operators')`)
+	agExec(t, db, `INSERT INTO access_group_members (group_id, user_id) VALUES ('00000000-0000-7000-8000-00000000f003', $1)`, operator)
+	agExec(t, db, `INSERT INTO access_grants (subject_type, subject_id, role_key) VALUES ('group', '00000000-0000-7000-8000-00000000f003', 'sysadmin')`)
+	expired := newInboxUser(t, q, "E", "", rbac.RoleUser)
+	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key, expires_at) VALUES ($1, 'sysadmin', now() - interval '1 hour')`, expired)
 
-	ids, err := q.ListPlatformAdminUserIDs(context.Background())
-	if err != nil {
-		t.Fatalf("ListPlatformAdminUserIDs: %v", err)
+	for right, want := range map[rights.Right][]uuid.UUID{
+		rights.ModuleProposalsDecide: {admin, super},
+		rights.ModuleElevationDecide: {super, operator},
+		rights.InfraOperate:          {super, operator},
+		rights.UsersView:             {admin, super, viewer},
+	} {
+		got, err := q.ListRightHolderUserIDs(context.Background(), string(right))
+		if err != nil {
+			t.Fatalf("ListRightHolderUserIDs: %v", err)
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: holders = %v, want %v", right, got, want)
+		}
+		for _, id := range want {
+			if !containsID(got, id) {
+				t.Errorf("%s: %v is not listed", right, id)
+			}
+		}
 	}
-	got := map[uuid.UUID]bool{}
-	for _, id := range ids {
-		got[id] = true
-	}
-	if !got[admin] || !got[super] || len(ids) != 2 {
-		t.Fatalf("admins = %v, want exactly the admin and the super admin", ids)
-	}
-	// Infrastructure requests and alarms go to super admins alone.
-	supers, err := q.ListSuperAdminUserIDs(context.Background())
-	if err != nil {
-		t.Fatalf("ListSuperAdminUserIDs: %v", err)
-	}
-	if len(supers) != 1 || supers[0] != super {
-		t.Fatalf("super admins = %v, want only %v", supers, super)
-	}
-	recipients, err := q.ListEventStandRecipients(context.Background(), uuid.Must(uuid.NewV7()))
+	recipients, err := q.ListEventStandRecipients(context.Background(), standRecipients(uuid.Must(uuid.NewV7())))
 	if err != nil {
 		t.Fatalf("ListEventStandRecipients: %v", err)
 	}
-	if len(recipients) != 2 {
-		t.Fatalf("stand recipients without managers = %v, want the two admins", recipients)
+	if len(recipients) != 2 || !containsID(recipients, super) || !containsID(recipients, operator) {
+		t.Fatalf("stand recipients without event roles = %v, want those who operate the infrastructure", recipients)
 	}
 }
 
@@ -309,20 +325,24 @@ func TestInbox_ApplicationRecipientsAreWriteManagers(t *testing.T) {
 			t.Fatalf("CreateEventManager: %v", err)
 		}
 	}
-	write, err := q.ListEventWriteManagerUserIDs(ctx, eventID)
+	write, err := q.ListEventRightHolderUserIDs(ctx, postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventParticipantsEdit)})
 	if err != nil {
-		t.Fatalf("ListEventWriteManagerUserIDs: %v", err)
+		t.Fatalf("ListEventRightHolderUserIDs: %v", err)
 	}
 	if len(write) != 2 || !containsID(write, owner) || !containsID(write, moderator) {
 		t.Fatalf("application recipients = %v, want owner and moderator", write)
 	}
-	stand, err := q.ListEventStandRecipients(ctx, eventID)
+	stand, err := q.ListEventStandRecipients(ctx, standRecipients(eventID))
 	if err != nil {
 		t.Fatalf("ListEventStandRecipients: %v", err)
 	}
 	if len(stand) != 3 || !containsID(stand, viewer) {
 		t.Fatalf("lab failure recipients = %v, want every manager incl. the viewer", stand)
 	}
+}
+
+func standRecipients(eventID uuid.UUID) postgres.ListEventStandRecipientsParams {
+	return postgres.ListEventStandRecipientsParams{EventID: eventID, EventRight: string(rights.EventLabsView)}
 }
 
 func containsID(ids []uuid.UUID, id uuid.UUID) bool {

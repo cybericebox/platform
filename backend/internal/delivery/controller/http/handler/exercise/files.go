@@ -2,11 +2,12 @@ package exercise
 
 import (
 	"errors"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
+
+	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -103,7 +104,7 @@ func (h *Handler) uploadFile(ctx *gin.Context) {
 	// before the use case's own LimitReader ever runs. http.MaxBytesReader
 	// makes the underlying Read calls fail past the cap, and ALSO closes the
 	// connection so the client can't keep streaming.
-	if err := h.useCase.AuthorizeFileUpload(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}); err != nil {
+	if err := h.useCase.AuthorizeFileUpload(ctx, exerciseUseCase.Actor{UserID: claims.UserID}); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
@@ -207,6 +208,28 @@ type fileMetaResponse struct {
 }
 
 // authorizedFile reads the file's metadata and checks the caller may download it; a stranger reads a missing file.
+// showFile godoc
+// @Summary Show a stored picture or film inside a page (byte ranges; png, jpeg, gif, webp, mp4, webm only)
+// @Tags exercises
+// @Produce image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm
+// @Param fileID path string true "file ID"
+// @Success 200 {file} file
+// @Success 206 {file} file
+// @Router /exercises/files/{fileID}/inline [get]
+func (h *Handler) showFile(ctx *gin.Context) {
+	meta, ok := h.authorizedFile(ctx)
+	if !ok {
+		return
+	}
+	content, file, err := h.useCase.OpenExerciseFileSeek(ctx, meta.ID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	defer func() { _ = content.Close() }()
+	download.ShowInline(ctx, content, file.ContentHash)
+}
+
 func (h *Handler) authorizedFile(ctx *gin.Context) (mediaModel.File, bool) {
 	fileID, err := uuid.FromString(ctx.Param("fileID"))
 	if err != nil {

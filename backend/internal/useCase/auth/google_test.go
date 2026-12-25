@@ -44,7 +44,9 @@ func newGoogleUC(t *testing.T, gu *oauth.GoogleUser) (*auth.AuthUseCase, *postgr
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	allowSetupLinkIssue(repo)
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
@@ -61,7 +63,9 @@ func newGoogleUCRedirect(t *testing.T, gu *oauth.GoogleUser, redirect string) (*
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	allowSetupLinkIssue(repo)
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
@@ -317,6 +321,7 @@ func TestGetGoogleLoginURL_Unconfigured(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
 	var nilClient *oauth.Client // typed nil — wraps nil in the interface
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
@@ -414,6 +419,7 @@ func TestLinkGoogleToSetup_EmailMatchIsCaseInsensitive(t *testing.T) {
 func TestBeginGoogleRegistration_UnverifiedEmailRefused(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
@@ -460,7 +466,9 @@ func newPrefillUC(
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	allowSetupLinkIssue(repo)
 	fo := &fakeOAuth{user: gu}
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
+		Accounts: testAccounts(),
 		Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: prefillSigningKey}),

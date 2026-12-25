@@ -57,7 +57,8 @@ type startedServer struct {
 func startSharedServer() (out startedServer) {
 	ctx := context.Background()
 	container, err := tcpostgres.Run(ctx,
-		"mirror.gcr.io/library/postgres:17-alpine",
+		// The major of production (infrastructure/versions.env PLATFORM_POSTGRES_IMAGE, PostgreSQL 18).
+		"mirror.gcr.io/library/postgres:18-alpine",
 		tcpostgres.WithDatabase("testdb"),
 		tcpostgres.WithUsername("testuser"),
 		tcpostgres.WithPassword("testpass"),
@@ -91,7 +92,7 @@ func startSharedServer() (out startedServer) {
 		out.err = err
 		return
 	}
-	pool, err := versionedTestPool(ctx, dsnForDatabase(dsn, templateDB))
+	pool, err := versionedTestPool(ctx, dsnForDatabase(dsn, templateDB), nil)
 	if err != nil {
 		out.err = err
 		return
@@ -162,11 +163,14 @@ func SetupTestDB(t *testing.T) *TestDB {
 		t.Fatalf("create test database: %v", err)
 	}
 
-	pool, err := versionedTestPool(ctx, dsnForDatabase(sharedServer.baseDSN, name))
+	guard := &txGuard{}
+	pool, err := versionedTestPool(ctx, dsnForDatabase(sharedServer.baseDSN, name), guard)
 	if err != nil {
 		t.Fatalf("connect to test database: %v", err)
 	}
+	// A test may swap db.Pool (Limit); this one is closed here all the same.
 	t.Cleanup(func() {
+		guard.report(t)
 		pool.Close()
 		cleanup, cerr := pgxpool.New(ctx, sharedServer.baseDSN)
 		if cerr != nil {
@@ -183,12 +187,15 @@ func SetupTestDB(t *testing.T) *TestDB {
 
 // Use the same capability setup as both production repository pools. Tests
 // exercising old writers deliberately open a separate unmarked connection.
-func versionedTestPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+func versionedTestPool(ctx context.Context, dsn string, guard *txGuard) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}
 	postgres.ConfigureCatalogWriterConnection(cfg.ConnConfig)
+	if guard != nil {
+		cfg.ConnConfig.Tracer = guard
+	}
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 

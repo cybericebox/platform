@@ -120,7 +120,7 @@ func TestHandle_Preflight(t *testing.T) {
 // the browser must be allowed, or the browser blocks the request before it reaches the API (khctf 2026-10-26:
 // flag submissions carry Idempotency-Key and every one of them was blocked).
 func TestHandle_PreflightAllowsFrontendRequestHeaders(t *testing.T) {
-	for _, header := range []string{"Content-Type", "Idempotency-Key", "X-Live-Screen-Token"} {
+	for _, header := range []string{"Content-Type", "Idempotency-Key", "X-Live-Screen-Token", "If-Match"} {
 		r := newRouter("example.test")
 		req := httptest.NewRequest(http.MethodOptions, "/api/auth/sign-out", nil)
 		req.Header.Set("Origin", "https://event-tag-1.example.test")
@@ -152,8 +152,8 @@ func TestHandle_ExposesSignInURLAndContentDisposition(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
-	if got := w.Header().Get("Access-Control-Expose-Headers"); got != "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID" {
-		t.Fatalf("Access-Control-Expose-Headers = %q, want %q", got, "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID")
+	if got := w.Header().Get("Access-Control-Expose-Headers"); got != "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID, X-Next-Cursor, ETag" {
+		t.Fatalf("Access-Control-Expose-Headers = %q, want %q", got, "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID, X-Next-Cursor, ETag")
 	}
 }
 

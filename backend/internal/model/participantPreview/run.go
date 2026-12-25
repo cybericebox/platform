@@ -19,6 +19,9 @@ type Run struct {
 	ID, EventID, UserID, SelectionID uuid.UUID
 	DeployID                         uuid.NullUUID
 	CreatedAt, ExpiresAt             time.Time
+	// Starting marks the claim of a laboratory that is being deployed: the row holds the place while no transaction
+	// does. ExpiresAt is then the end of the claim, so a start that never came back frees the place by itself.
+	Starting                         bool                            `json:"starting,omitempty"`
 	Attempts                         map[string]int                  `json:"attempts"`
 	CorrectAttempts                  map[string]int                  `json:"correct_attempts"`
 	Flags                            map[string]string               `json:"flags"`
@@ -87,9 +90,7 @@ func (r *Run) RecordAttempt(task uuid.UUID, correct bool) {
 type Settings struct {
 	Selections []Selection
 	Inherit    bool
-	GroupName  *string
 }
 type Defaults struct {
-	GroupName  string
 	Selections []Selection
 }

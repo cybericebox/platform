@@ -26,12 +26,18 @@ const (
 	KindLabComponent    Kind = "lab_component"
 	// KindLabReadiness is a readiness alarm of the resource calendar: a reservation that cannot be served as promised.
 	KindLabReadiness Kind = "lab_readiness"
+	// KindSecurity is a sign of an attack or a stolen credential, not a fault and not a routine refusal.
+	KindSecurity Kind = "security"
 )
+
+// Refusals are the kinds that are not failures: the platform did what it should and refused. They are kept as a
+// signal and are not counted with the errors.
+var Refusals = []Kind{KindHTTP403, KindHTTP429}
 
 // Kinds lists every kind, in the order the admin page shows them.
 var Kinds = []Kind{
 	KindHTTP5xx, KindPanic, KindHTTP403, KindHTTP429, KindJob, KindQueue, KindMail,
-	KindLabAgentOffline, KindLabDeploy, KindLabCertExpiry, KindLabComponent, KindLabReadiness,
+	KindLabAgentOffline, KindLabDeploy, KindLabCertExpiry, KindLabComponent, KindLabReadiness, KindSecurity,
 }
 
 // Valid reports whether k is a known kind.
@@ -83,9 +89,10 @@ func DefaultRule(k Kind) NotifyRule {
 		return NotifyNewOrSpike
 	case KindPanic, KindJob, KindQueue, KindLabAgentOffline, KindLabDeploy, KindLabCertExpiry, KindLabReadiness:
 		return NotifyAlways
-	case KindHTTP403, KindMail, KindLabComponent:
+	case KindMail, KindLabComponent, KindSecurity:
 		return NotifyNew
-	case KindHTTP429:
+	case KindHTTP403, KindHTTP429:
+		// A refusal is routine; a burst of them is probing.
 		return NotifySpike
 	}
 	return NotifyNever

@@ -7,6 +7,7 @@ import (
 	"context"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -90,7 +91,7 @@ type Repository interface {
 	SaveEmails(ctx context.Context, emails []string, toSuperAdmins bool, now time.Time) error
 	ReplaceChats(ctx context.Context, chats []errorJournal.TelegramChat) error
 	SetChatFailing(ctx context.Context, chatID string, failing bool, reason string, now time.Time) error
-	SuperAdminEmails(ctx context.Context) ([]string, error)
+	ErrorManagerEmails(ctx context.Context) ([]string, error)
 	RecipientUsers(ctx context.Context, emails []string) ([]RecipientUser, error)
 	// LatestChange is the newest seq of the change log (0: empty); a new stream starts after it.
 	LatestChange(ctx context.Context) (int64, error)
@@ -141,10 +142,10 @@ type (
 		Reopened bool
 	}
 	GroupFilter struct {
-		Kinds  []errorJournal.Kind
-		Status errorJournal.Status
-		From   *time.Time
-		To     *time.Time
+		Kinds    []errorJournal.Kind
+		Statuses []errorJournal.Status
+		From     *time.Time
+		To       *time.Time
 		// NewSince keeps the groups first seen at or after it (the "new items" counter of the page).
 		NewSince *time.Time
 		Query    string
@@ -451,7 +452,7 @@ func (j *Journal) ListErrorGroups(ctx context.Context, f GroupFilter) ([]errorJo
 	if f.Limit < 1 || f.Limit > 200 {
 		f.Limit = 50
 	}
-	if f.Offset < 0 || f.Offset > math.MaxInt32 || (f.Status != "" && !f.Status.Valid()) {
+	if f.Offset < 0 || f.Offset > math.MaxInt32 || slices.ContainsFunc(f.Statuses, func(s errorJournal.Status) bool { return !s.Valid() }) {
 		return nil, 0, errorJournal.ErrFilterInvalid.Err()
 	}
 	for _, k := range f.Kinds {

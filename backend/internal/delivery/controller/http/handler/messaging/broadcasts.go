@@ -6,15 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -111,6 +114,7 @@ func (h *Handler) send(scope scopeFn) gin.HandlerFunc {
 			response.AbortWithError(ctx, err)
 			return
 		}
+		audit.AddCreated(ctx, "broadcast", b.ID.String())
 		response.AbortWithData(ctx, toBroadcastResponse(b))
 	}
 }
@@ -124,7 +128,7 @@ func (h *Handler) send(scope scopeFn) gin.HandlerFunc {
 // @Param    page      query  int     false  "page number: switches to the page-number mode (OffsetPage answer)"
 // @Param    pageSize  query  int     false  "page size of the page-number mode (default 50)"
 // @Param    search    query  string  false  "subject, in-app title or event name (page-number mode)"
-// @Param    status    query  string  false  "sending | done | failed | canceled (page-number mode)"
+// @Param    status    query  []string  false  "sending | done | failed | canceled (page-number mode) (repeat: any of them)"  collectionFormat(multi)
 // @Param    sortBy    query  string  false  "subject | channels | audience | recipients | delivered | failed | status | author | created (page-number mode)"
 // @Param    sortDir   query  string  false  "asc | desc (page-number mode)"
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[broadcastResponse]}
@@ -206,7 +210,7 @@ func (h *Handler) getBroadcast(scope scopeFn) gin.HandlerFunc {
 // @Tags     notification-broadcasts
 // @Produce  json
 // @Param    broadcastID  path   string  true   "broadcast ID"
-// @Param    status       query  string  false  "error | done | waiting"
+// @Param    status       query  []string  false  "error | done | waiting (repeat: any of them)"  collectionFormat(multi)
 // @Param    page         query  int     false  "page number (default 1)"
 // @Param    pageSize     query  int     false  "page size (default 50)"
 // @Success  200  {object}  response.Response{data=pagination.OffsetPage[deliveryResponse]}
@@ -234,7 +238,7 @@ func (h *Handler) listDeliveries(scope scopeFn) gin.HandlerFunc {
 		items, total, err := h.useCase.ListBroadcastDeliveries(
 			ctx.Request.Context(),
 			id,
-			ctx.Query("status"),
+			utils.QueryValues(ctx, "status"),
 			int32(page.PageSize), //nolint:gosec // validated: at most pagination.MaxPageSize
 			int32(page.Offset()), //nolint:gosec // page and page size are bounded by Validate
 		)
@@ -260,7 +264,7 @@ func (h *Handler) listDeliveries(scope scopeFn) gin.HandlerFunc {
 // @Tags     notification-broadcasts
 // @Produce  text/csv
 // @Param    broadcastID  path   string  true   "broadcast ID"
-// @Param    status       query  string  false  "error | done | waiting"
+// @Param    status       query  []string  false  "error | done | waiting (repeat: any of them)"  collectionFormat(multi)
 // @Success  200  {file}  file
 // @Router   /notifications/broadcasts/{broadcastID}/deliveries/export [get]
 // @Router   /events/{id}/manage/broadcasts/{broadcastID}/deliveries/export [get]
@@ -270,8 +274,8 @@ func (h *Handler) exportDeliveries(scope scopeFn) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		status := ctx.Query("status")
-		if !broadcastModel.ValidDeliveryStatus(status) {
+		statuses := utils.QueryValues(ctx, "status")
+		if slices.ContainsFunc(statuses, func(s string) bool { return !broadcastModel.ValidDeliveryStatus(s) }) {
 			response.AbortWithBadRequest(ctx, errors.New("invalid status"))
 			return
 		}
@@ -308,7 +312,7 @@ func (h *Handler) exportDeliveries(scope scopeFn) gin.HandlerFunc {
 		err = h.useCase.ExportBroadcastDeliveries(
 			ctx.Request.Context(),
 			id,
-			status,
+			statuses,
 			func(d broadcastModel.Delivery) error {
 				row := maskDelivery(deliveryResponse(d), masked)
 				return w.Write([]string{
@@ -364,7 +368,7 @@ func (h *Handler) deliveriesMasked(ctx *gin.Context, eventID *uuid.UUID) (bool, 
 	if eventID == nil {
 		return false, nil
 	}
-	private, err := middleware.SeesEventPersonalData(ctx, *eventID, h.useCase.RequireManageEvent)
+	private, err := middleware.SeesEventPersonalData(ctx, *eventID)
 	if err != nil {
 		return false, err
 	}
@@ -418,23 +422,25 @@ func (h *Handler) listBroadcastsPage(ctx *gin.Context, eventID *uuid.UUID) {
 		return
 	}
 	filter := broadcastModel.ListFilter{
-		Scope:   "platform",
-		Search:  strings.TrimSpace(ctx.Query("search")),
-		Status:  ctx.Query("status"),
-		SortBy:  ctx.Query("sortBy"),
-		SortDir: ctx.Query("sortDir"),
-		Limit:   int32(page.PageSize), //nolint:gosec // bounded by Validate
-		Offset:  int32(page.Offset()), //nolint:gosec // page and page size are bounded by Validate
+		Scope:    "platform",
+		Search:   strings.TrimSpace(ctx.Query("search")),
+		Statuses: utils.QueryValues(ctx, "status"),
+		SortBy:   ctx.Query("sortBy"),
+		SortDir:  ctx.Query("sortDir"),
+		Limit:    int32(page.PageSize), //nolint:gosec // bounded by Validate
+		Offset:   int32(page.Offset()), //nolint:gosec // page and page size are bounded by Validate
 	}
 	if eventID != nil {
 		filter.Scope = eventID.String()
 	}
-	validStatus := filter.Status == "" || filter.Status == string(broadcastModel.StatusSending) ||
-		filter.Status == string(
-			broadcastModel.StatusDone,
-		) || filter.Status == string(broadcastModel.StatusFailed) ||
-		filter.Status == string(broadcastModel.StatusCanceled)
-	if !validStatus || filter.SortBy != "" && !broadcastSortColumns[filter.SortBy] ||
+	badStatus := slices.ContainsFunc(filter.Statuses, func(s string) bool {
+		switch broadcastModel.Status(s) {
+		case broadcastModel.StatusSending, broadcastModel.StatusDone, broadcastModel.StatusFailed, broadcastModel.StatusCanceled:
+			return false
+		}
+		return true
+	})
+	if badStatus || filter.SortBy != "" && !broadcastSortColumns[filter.SortBy] ||
 		filter.SortDir != "" && filter.SortDir != "asc" && filter.SortDir != "desc" {
 		response.AbortWithBadRequest(ctx, errors.New("status, sortBy or sortDir is not valid"))
 		return

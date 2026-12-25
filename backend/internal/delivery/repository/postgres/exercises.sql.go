@@ -13,6 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anyCatalogModule = `-- name: AnyCatalogModule :one
+SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ANY ($1::uuid[]) AND scope = 0)
+`
+
+// Whether any of the modules is a catalog one.
+func (q *Queries) AnyCatalogModule(ctx context.Context, exerciseIds []uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, anyCatalogModule, exerciseIds)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const archiveEventExercises = `-- name: ArchiveEventExercises :exec
 UPDATE exercises
 SET archived_at = COALESCE(archived_at, $1::timestamptz),
@@ -37,6 +49,7 @@ SELECT count(*)
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN $1::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_draft_open_to(exercises.id, $1::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::text || '%'
@@ -47,10 +60,12 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
     OR ($5::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality($6::uuid[]), 0) = 0 OR owner_event_id = ANY ($6::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest($6::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY ($8::text[]))
   AND ($1::uuid IS NULL OR exercise_readable_by(exercises.id, $1::uuid))
 `
 
@@ -62,6 +77,7 @@ type CountExercisesParams struct {
 	Scope          string        `json:"scope"`
 	EventIds       []uuid.UUID   `json:"event_ids"`
 	Infrastructure string        `json:"infrastructure"`
+	Fits           []string      `json:"fits"`
 }
 
 func (q *Queries) CountExercises(ctx context.Context, arg CountExercisesParams) (int64, error) {
@@ -73,6 +89,7 @@ func (q *Queries) CountExercises(ctx context.Context, arg CountExercisesParams) 
 		arg.Scope,
 		arg.EventIds,
 		arg.Infrastructure,
+		arg.Fits,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -85,7 +102,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       $2::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       $2::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $2::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -106,14 +124,22 @@ WITH listed AS (SELECT e.id,
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $2::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $2::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE ($3::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || $3::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || $3::text || '%')
                   AND (coalesce(cardinality($4::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && $4::text[])
                   AND (coalesce(cardinality($5::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> $5::text[])
                   AND (coalesce(cardinality($6::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && $6::text[])
-                  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR e.created_by = ANY ($7::uuid[]))
+                  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR author.id = ANY ($7::uuid[]))
                   AND (CASE $8::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -122,13 +148,16 @@ WITH listed AS (SELECT e.id,
                     OR ($9::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality($10::uuid[]), 0) = 0 OR e.owner_event_id = ANY ($10::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest($10::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY ($10::uuid[]))))
                   AND ($11::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = ($11::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND ($12::int = 0 OR round(version.avg_difficulty) >= $12::int)
                   AND ($13::int = 0 OR round(version.avg_difficulty) <= $13::int)
+                  AND (coalesce(cardinality($14::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY ($14::int[]))
+                  AND (coalesce(cardinality($15::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY ($15::text[]))
                   AND ($2::uuid IS NULL OR exercise_readable_by(e.id, $2::uuid)))
 SELECT count(*)
 FROM listed
@@ -149,6 +178,8 @@ type CountExercisesPageParams struct {
 	Infrastructure string        `json:"infrastructure"`
 	DifficultyMin  int32         `json:"difficulty_min"`
 	DifficultyMax  int32         `json:"difficulty_max"`
+	Difficulties   []int32       `json:"difficulties"`
+	Fits           []string      `json:"fits"`
 }
 
 func (q *Queries) CountExercisesPage(ctx context.Context, arg CountExercisesPageParams) (int64, error) {
@@ -166,6 +197,8 @@ func (q *Queries) CountExercisesPage(ctx context.Context, arg CountExercisesPage
 		arg.Infrastructure,
 		arg.DifficultyMin,
 		arg.DifficultyMax,
+		arg.Difficulties,
+		arg.Fits,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -342,7 +375,8 @@ func (q *Queries) DeleteExerciseEventAccess(ctx context.Context, exerciseID uuid
 
 const exerciseDraftDiffersFromPublished = `-- name: ExerciseDraftDiffersFromPublished :one
 SELECT (d.variants <> p.variants OR d.admin_note <> p.admin_note
-    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags)::boolean AS differs
+    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags OR d.narrative <> p.narrative
+    OR d.sources->>'hash' IS DISTINCT FROM p.sources->>'hash')::boolean AS differs
 FROM exercises e
 JOIN exercise_versions d ON d.id = e.draft_version_id
 JOIN exercise_versions p ON p.id = e.published_version_id
@@ -457,22 +491,6 @@ func (q *Queries) InsertExerciseEventAccess(ctx context.Context, arg InsertExerc
 	return err
 }
 
-const isExerciseAvailableToEvent = `-- name: IsExerciseAvailableToEvent :one
-SELECT exercise_available_to_event($1, $2)::boolean
-`
-
-type IsExerciseAvailableToEventParams struct {
-	ExerciseID uuid.UUID `json:"exercise_id"`
-	EventID    uuid.UUID `json:"event_id"`
-}
-
-func (q *Queries) IsExerciseAvailableToEvent(ctx context.Context, arg IsExerciseAvailableToEventParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isExerciseAvailableToEvent, arg.ExerciseID, arg.EventID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const isExerciseReadableBy = `-- name: IsExerciseReadableBy :one
 SELECT exercise_readable_by($1, $2)::boolean
 `
@@ -489,12 +507,35 @@ func (q *Queries) IsExerciseReadableBy(ctx context.Context, arg IsExerciseReadab
 	return column_1, err
 }
 
+const isExerciseUsableBy = `-- name: IsExerciseUsableBy :one
+SELECT exercise_usable_by($1, $2, $3)::boolean
+`
+
+type IsExerciseUsableByParams struct {
+	ExerciseID uuid.UUID `json:"exercise_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	EventID    uuid.UUID `json:"event_id"`
+}
+
+// Whether the person may connect the module to the event.
+func (q *Queries) IsExerciseUsableBy(ctx context.Context, arg IsExerciseUsableByParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isExerciseUsableBy, arg.ExerciseID, arg.UserID, arg.EventID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listExerciseAuthors = `-- name: ListExerciseAuthors :many
 SELECT author.id,
        COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS name,
        count(*)::bigint                                                             AS exercise_count
 FROM exercises e
-JOIN users author ON author.id = e.created_by
+JOIN users author ON author.id = CASE WHEN e.scope = 0
+    THEN (SELECT g.subject_id
+          FROM module_access_grants g
+          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+          LIMIT 1)
+    ELSE e.created_by END
 WHERE ($1::text = ''
     OR concat_ws(' ', author.first_name, author.last_name) ILIKE '%' || $1::text || '%')
   AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR author.id = ANY ($2::uuid[]))
@@ -547,28 +588,35 @@ func (q *Queries) ListExerciseAuthors(ctx context.Context, arg ListExerciseAutho
 
 const listExerciseCardExtras = `-- name: ListExerciseCardExtras :many
 SELECT e.id,
+       working.sources,
        COALESCE(NULLIF(owner.internal_name, ''), owner.name, '')::text AS owner_event_name,
        COALESCE(source_version.name, source.name, '')::text AS forked_from_name,
        exercise_has_infrastructure(e.id)::boolean AS infrastructure,
+       exercise_version_fit(e.published_version_id)::text AS fit,
+       exercise_version_without_flag(e.published_version_id)::integer AS without_flag,
        proposal.id AS pending_proposal_id
 FROM exercises e
 LEFT JOIN events owner ON owner.id = e.owner_event_id
 LEFT JOIN exercises source ON source.id = e.forked_from_exercise_id
 LEFT JOIN exercise_versions source_version ON source_version.id = e.forked_from_version_id
 LEFT JOIN exercise_proposals proposal ON proposal.exercise_id = e.id AND proposal.status = 0
+LEFT JOIN exercise_versions working ON working.id = COALESCE(e.draft_version_id, e.published_version_id)
 WHERE e.id = ANY ($1::uuid[])
 `
 
 type ListExerciseCardExtrasRow struct {
 	ID                uuid.UUID     `json:"id"`
+	Sources           []byte        `json:"sources"`
 	OwnerEventName    string        `json:"owner_event_name"`
 	ForkedFromName    string        `json:"forked_from_name"`
 	Infrastructure    bool          `json:"infrastructure"`
+	Fit               string        `json:"fit"`
+	WithoutFlag       int32         `json:"without_flag"`
 	PendingProposalID uuid.NullUUID `json:"pending_proposal_id"`
 }
 
 // Card decorations for a page of exercises in one query: owner event name,
-// fork source name, infrastructure and a pending proposal.
+// fork source name, infrastructure, a pending proposal and the sources of the working copy (shown to editors only).
 func (q *Queries) ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) ([]ListExerciseCardExtrasRow, error) {
 	rows, err := q.db.Query(ctx, listExerciseCardExtras, ids)
 	if err != nil {
@@ -580,10 +628,55 @@ func (q *Queries) ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) (
 		var i ListExerciseCardExtrasRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Sources,
 			&i.OwnerEventName,
 			&i.ForkedFromName,
 			&i.Infrastructure,
+			&i.Fit,
+			&i.WithoutFlag,
 			&i.PendingProposalID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExerciseEventsByIDs = `-- name: ListExerciseEventsByIDs :many
+SELECT ev.id,
+       COALESCE(NULLIF(ev.internal_name, ''), ev.name)::text AS name,
+       ev.tag, ev.infrastructure_allowed
+FROM events ev
+WHERE ev.id = ANY ($1::uuid[])
+ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ev.id
+`
+
+type ListExerciseEventsByIDsRow struct {
+	ID                    uuid.UUID `json:"id"`
+	Name                  string    `json:"name"`
+	Tag                   string    `json:"tag"`
+	InfrastructureAllowed bool      `json:"infrastructure_allowed"`
+}
+
+// The events of the exercises app rights summary.
+func (q *Queries) ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListExerciseEventsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseEventsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExerciseEventsByIDsRow{}
+	for rows.Next() {
+		var i ListExerciseEventsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Tag,
+			&i.InfrastructureAllowed,
 		); err != nil {
 			return nil, err
 		}
@@ -665,6 +758,7 @@ const listExerciseTags = `-- name: ListExerciseTags :many
 SELECT tag::text AS tag, count(DISTINCT e.id)::bigint AS exercise_count
 FROM exercises AS e
 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $1::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $1::uuid)
     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
 CROSS JOIN LATERAL unnest(COALESCE(version.tags, e.tags)) AS tag
 WHERE ($2::text = ''
@@ -763,10 +857,12 @@ SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exer
        COALESCE(visible.description, exercises.description)::text AS visible_description,
        COALESCE(visible.tags, exercises.tags)::text[] AS visible_tags,
        exercise_status(draft_version_id, published_version_id, archived_at IS NOT NULL,
-                       $1::uuid IS NULL OR scope = 1)::text AS status
+                       $1::uuid IS NULL OR scope = 1
+                           OR exercise_draft_open_to(exercises.id, $1::uuid))::text AS status
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN $1::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_draft_open_to(exercises.id, $1::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::text || '%'
@@ -777,14 +873,16 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
     OR ($5::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality($6::uuid[]), 0) = 0 OR owner_event_id = ANY ($6::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest($6::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY ($8::text[]))
   AND ($1::uuid IS NULL OR exercise_readable_by(exercises.id, $1::uuid))
-  AND (exercises.created_at, exercises.id) < ($8::timestamptz, $9::uuid)
+  AND (exercises.created_at, exercises.id) < ($9::timestamptz, $10::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListExercisesCursorParams struct {
@@ -795,6 +893,7 @@ type ListExercisesCursorParams struct {
 	Scope           string        `json:"scope"`
 	EventIds        []uuid.UUID   `json:"event_ids"`
 	Infrastructure  string        `json:"infrastructure"`
+	Fits            []string      `json:"fits"`
 	CursorCreatedAt time.Time     `json:"cursor_created_at"`
 	CursorID        uuid.UUID     `json:"cursor_id"`
 	LimitVal        int32         `json:"limit_val"`
@@ -822,6 +921,7 @@ func (q *Queries) ListExercisesCursor(ctx context.Context, arg ListExercisesCurs
 		arg.Scope,
 		arg.EventIds,
 		arg.Infrastructure,
+		arg.Fits,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitVal,
@@ -910,7 +1010,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       $6::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       $6::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $6::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -929,18 +1030,27 @@ WITH listed AS (SELECT e.id,
                                       ORDER BY task.position), '{}')::text[] AS task_names,
                        -- How many variants the visible snapshot has; NULL without a snapshot.
                        CASE WHEN jsonb_typeof(version.variants) = 'array' THEN jsonb_array_length(version.variants) END AS variant_count,
-                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name
+                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name,
+                       author.id AS author_id
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $6::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $6::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE ($7::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || $7::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || $7::text || '%')
                   AND (coalesce(cardinality($8::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && $8::text[])
                   AND (coalesce(cardinality($9::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> $9::text[])
                   AND (coalesce(cardinality($10::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && $10::text[])
-                  AND (coalesce(cardinality($11::uuid[]), 0) = 0 OR e.created_by = ANY ($11::uuid[]))
+                  AND (coalesce(cardinality($11::uuid[]), 0) = 0 OR author.id = ANY ($11::uuid[]))
                   AND (CASE $12::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -949,15 +1059,18 @@ WITH listed AS (SELECT e.id,
                     OR ($13::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality($14::uuid[]), 0) = 0 OR e.owner_event_id = ANY ($14::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest($14::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY ($14::uuid[]))))
                   AND ($15::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = ($15::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND ($16::int = 0 OR round(version.avg_difficulty) >= $16::int)
                   AND ($17::int = 0 OR round(version.avg_difficulty) <= $17::int)
+                  AND (coalesce(cardinality($18::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY ($18::int[]))
+                  AND (coalesce(cardinality($19::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY ($19::text[]))
                   AND ($6::uuid IS NULL OR exercise_readable_by(e.id, $6::uuid)))
-SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exercises.created_at, exercises.created_by, exercises.updated_at, exercises.updated_by, exercises.draft_version_id, exercises.published_version_id, exercises.archived_at, exercises.scope, exercises.owner_event_id, exercises.access_level, exercises.origin_event_id, exercises.forked_from_exercise_id, exercises.forked_from_version_id, listed.status, listed.author_name,
+SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exercises.created_at, exercises.created_by, exercises.updated_at, exercises.updated_by, exercises.draft_version_id, exercises.published_version_id, exercises.archived_at, exercises.scope, exercises.owner_event_id, exercises.access_level, exercises.origin_event_id, exercises.forked_from_exercise_id, exercises.forked_from_version_id, listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
        -- NULL scans badly into float64: the flag says whether there is one.
        (listed.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -1014,22 +1127,25 @@ type ListExercisesPageParams struct {
 	Infrastructure string        `json:"infrastructure"`
 	DifficultyMin  int32         `json:"difficulty_min"`
 	DifficultyMax  int32         `json:"difficulty_max"`
+	Difficulties   []int32       `json:"difficulties"`
+	Fits           []string      `json:"fits"`
 }
 
 type ListExercisesPageRow struct {
-	Exercise           Exercise `json:"exercise"`
-	Status             string   `json:"status"`
-	AuthorName         string   `json:"author_name"`
-	VisibleName        string   `json:"visible_name"`
-	VisibleDescription string   `json:"visible_description"`
-	VisibleTags        []string `json:"visible_tags"`
-	HasAvgDifficulty   bool     `json:"has_avg_difficulty"`
-	AvgDifficulty      float64  `json:"avg_difficulty"`
-	HasTaskCount       bool     `json:"has_task_count"`
-	TaskCount          int32    `json:"task_count"`
-	TaskNames          []string `json:"task_names"`
-	HasVariantCount    bool     `json:"has_variant_count"`
-	VariantCount       int32    `json:"variant_count"`
+	Exercise           Exercise      `json:"exercise"`
+	Status             string        `json:"status"`
+	AuthorName         string        `json:"author_name"`
+	AuthorID           uuid.NullUUID `json:"author_id"`
+	VisibleName        string        `json:"visible_name"`
+	VisibleDescription string        `json:"visible_description"`
+	VisibleTags        []string      `json:"visible_tags"`
+	HasAvgDifficulty   bool          `json:"has_avg_difficulty"`
+	AvgDifficulty      float64       `json:"avg_difficulty"`
+	HasTaskCount       bool          `json:"has_task_count"`
+	TaskCount          int32         `json:"task_count"`
+	TaskNames          []string      `json:"task_names"`
+	HasVariantCount    bool          `json:"has_variant_count"`
+	VariantCount       int32         `json:"variant_count"`
 }
 
 // status is the single derived catalog status (exercise_status); the working
@@ -1037,7 +1153,8 @@ type ListExercisesPageRow struct {
 // event) — for the others a catalog exercise is simply "published".
 // tags: any of them; tags_all: every one of them; tags_none: none of them.
 // statuses: any of them (empty: every status). archived: exclude | only | any.
-// difficulty_min/max: the rounded average level 1..6, inclusive (0: no bound).
+// difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound); difficulties: that level is any of
+// them (empty: any).
 func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPageParams) ([]ListExercisesPageRow, error) {
 	rows, err := q.db.Query(ctx, listExercisesPage,
 		arg.Statuses,
@@ -1057,6 +1174,8 @@ func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPagePa
 		arg.Infrastructure,
 		arg.DifficultyMin,
 		arg.DifficultyMax,
+		arg.Difficulties,
+		arg.Fits,
 	)
 	if err != nil {
 		return nil, err
@@ -1085,6 +1204,7 @@ func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPagePa
 			&i.Exercise.ForkedFromVersionID,
 			&i.Status,
 			&i.AuthorName,
+			&i.AuthorID,
 			&i.VisibleName,
 			&i.VisibleDescription,
 			&i.VisibleTags,
@@ -1096,6 +1216,38 @@ func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPagePa
 			&i.HasVariantCount,
 			&i.VariantCount,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFileContentTypes = `-- name: ListFileContentTypes :many
+SELECT id, content_type
+FROM files
+WHERE id = ANY ($1::uuid[])
+`
+
+type ListFileContentTypesRow struct {
+	ID          uuid.UUID `json:"id"`
+	ContentType string    `json:"content_type"`
+}
+
+// The stored type of each of the files: the cover of a version must be a raster picture.
+func (q *Queries) ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]ListFileContentTypesRow, error) {
+	rows, err := q.db.Query(ctx, listFileContentTypes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFileContentTypesRow{}
+	for rows.Next() {
+		var i ListFileContentTypesRow
+		if err := rows.Scan(&i.ID, &i.ContentType); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1173,93 +1325,30 @@ func (q *Queries) ListFileOwners(ctx context.Context, ids []uuid.UUID) ([]ListFi
 	return items, nil
 }
 
-const listManagedExerciseAttachments = `-- name: ListManagedExerciseAttachments :many
-SELECT ee.exercise_version_id,
-       ee.variant_mode,
-       ee.fixed_variant_index,
-       member.role
-FROM event_exercises ee
-JOIN event_managers member ON member.event_id = ee.event_id
-WHERE ee.exercise_id = $1
-  AND member.user_id = $2
-  AND ee.status = 0
-  AND ee.detached_at IS NULL
+const listModuleAuthors = `-- name: ListModuleAuthors :many
+SELECT exercise_id, subject_id AS user_id
+FROM module_access_grants
+WHERE exercise_id = ANY ($1::uuid[])
+  AND role_key = 'module_owner'
+  AND subject_type = 'user'
 `
 
-type ListManagedExerciseAttachmentsParams struct {
+type ListModuleAuthorsRow struct {
 	ExerciseID uuid.UUID `json:"exercise_id"`
 	UserID     uuid.UUID `json:"user_id"`
 }
 
-type ListManagedExerciseAttachmentsRow struct {
-	ExerciseVersionID uuid.UUID   `json:"exercise_version_id"`
-	VariantMode       int16       `json:"variant_mode"`
-	FixedVariantIndex pgtype.Int4 `json:"fixed_variant_index"`
-	Role              int16       `json:"role"`
-}
-
-// The active attachments of the exercise in the events the user belongs to, with the user's role there: what a
-// non-admin reader may see the fixed flags of.
-func (q *Queries) ListManagedExerciseAttachments(ctx context.Context, arg ListManagedExerciseAttachmentsParams) ([]ListManagedExerciseAttachmentsRow, error) {
-	rows, err := q.db.Query(ctx, listManagedExerciseAttachments, arg.ExerciseID, arg.UserID)
+// Who owns each of the catalog modules now; a module left without an author has no row.
+func (q *Queries) ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]ListModuleAuthorsRow, error) {
+	rows, err := q.db.Query(ctx, listModuleAuthors, exerciseIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListManagedExerciseAttachmentsRow{}
+	items := []ListModuleAuthorsRow{}
 	for rows.Next() {
-		var i ListManagedExerciseAttachmentsRow
-		if err := rows.Scan(
-			&i.ExerciseVersionID,
-			&i.VariantMode,
-			&i.FixedVariantIndex,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listUserEventMemberships = `-- name: ListUserEventMemberships :many
-SELECT member.event_id, member.role,
-       COALESCE(NULLIF(ev.internal_name, ''), ev.name)::text AS name,
-       ev.tag, ev.infrastructure_allowed
-FROM event_managers member
-JOIN events ev ON ev.id = member.event_id
-WHERE member.user_id = $1
-ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ev.id
-`
-
-type ListUserEventMembershipsRow struct {
-	EventID               uuid.UUID `json:"event_id"`
-	Role                  int16     `json:"role"`
-	Name                  string    `json:"name"`
-	Tag                   string    `json:"tag"`
-	InfrastructureAllowed bool      `json:"infrastructure_allowed"`
-}
-
-// The events a user is a member of, for the exercises app rights summary.
-func (q *Queries) ListUserEventMemberships(ctx context.Context, userID uuid.UUID) ([]ListUserEventMembershipsRow, error) {
-	rows, err := q.db.Query(ctx, listUserEventMemberships, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListUserEventMembershipsRow{}
-	for rows.Next() {
-		var i ListUserEventMembershipsRow
-		if err := rows.Scan(
-			&i.EventID,
-			&i.Role,
-			&i.Name,
-			&i.Tag,
-			&i.InfrastructureAllowed,
-		); err != nil {
+		var i ListModuleAuthorsRow
+		if err := rows.Scan(&i.ExerciseID, &i.UserID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

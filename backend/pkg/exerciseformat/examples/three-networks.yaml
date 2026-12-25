@@ -1,0 +1,77 @@
+# Title: Three networks and two routers
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: три мережі"
+  description: "Периметр із двома пристроями, два маршрутизатори і сервер у третій мережі."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: far
+            name: "Дістань прапор із третьої мережі"
+            description: "Ви за компʼютером периметра {{desk}}. Сервер третьої мережі має адресу 10.20.0.10."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: desk, kind: external.link, device_name: desk, access: terminal}
+        topology:
+          devices:
+            - {name: vpn-1, type: vpn_gateway}
+            # The gateway has one port: two devices of the perimeter need a switch.
+            - {name: sw1, type: unmanaged-switch}
+            - name: desk
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              # A browser console for training; do not add it to modules for events.
+              access: [{kind: terminal, command: /bin/sh}]
+              interfaces:
+                - name: eth0
+                  ip:
+                    type: static
+                    address_ref: {gateway: vpn-1, host: 10}
+                    # The next hop is in the gateway network, so it is named by its number: via_ref.
+                    routes:
+                      - {dst: 10.10.0.0/24, via_ref: {gateway: vpn-1, host: 20}}
+                      - {dst: 10.20.0.0/24, via_ref: {gateway: vpn-1, host: 20}}
+            - name: router1
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              interfaces:
+                - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 20}}}
+                - name: eth1
+                  ip:
+                    type: static
+                    addresses: [10.10.0.1/24]
+                    routes: [{dst: 10.20.0.0/24, via: 10.10.0.2}]
+            - name: router2
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              interfaces:
+                - name: eth0
+                  ip:
+                    type: static
+                    addresses: [10.10.0.2/24]
+                    # The way back to the perimeter, whose subnet is known only at a start: dst_ref.
+                    routes: [{dst_ref: {gateway: vpn-1}, via: 10.10.0.1}]
+                - {name: eth1, ip: {type: static, addresses: [10.20.0.1/24]}}
+            - name: server
+              type: node
+              image: busybox:1.37
+              command: [httpd, -f, -p, "80", -h, /srv]
+              interfaces:
+                - name: eth0
+                  ip:
+                    type: static
+                    addresses: [10.20.0.10/24]
+                    routes: [{dst_ref: {gateway: vpn-1}, via: 10.20.0.1}]
+              bootstrap:
+                files: [{path: /srv/index.html, content: "{{task.far}}"}]
+          connections:
+            - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/1}]
+            - endpoints: [{kind: device, device: desk, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/2}]
+            - endpoints: [{kind: device, device: router1, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/3}]
+            - endpoints: [{kind: device, device: router1, interface: eth1}, {kind: device, device: router2, interface: eth0}]
+            - endpoints: [{kind: device, device: router2, interface: eth1}, {kind: device, device: server, interface: eth0}]

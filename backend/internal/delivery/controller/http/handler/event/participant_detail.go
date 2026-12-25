@@ -4,7 +4,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -54,5 +56,54 @@ func (h *Handler) getParticipantDetail(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toParticipantDetailResponse(v))
+	out := toParticipantDetailResponse(v)
+	private, ok := h.seesPersonalData(ctx, eventID)
+	if !ok {
+		return
+	}
+	if !private {
+		out.Email = dispatchModel.MaskEmail(out.Email)
+	}
+	one := []participantResponse{out.participantResponse}
+	if !h.redactSensitive(ctx, eventID, private, one, nil) {
+		return
+	}
+	out.participantResponse = one[0]
+	response.AbortWithData(ctx, out)
+}
+
+// seesPersonalData tells whether the caller sees the participants' addresses in full (owner decision 2026-10-19,
+// as in mail and broadcasts): a read-only moderator gets them masked. ok false: the error is sent.
+func (h *Handler) seesPersonalData(ctx *gin.Context, eventID uuid.UUID) (private, ok bool) {
+	private, err := middleware.SeesEventPersonalData(ctx, eventID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return false, false
+	}
+	return private, true
+}
+
+// maskParticipantEmails masks the participants' addresses for a caller who does not see them in full.
+func maskParticipantEmails(private bool, items []participantResponse) {
+	if private {
+		return
+	}
+	for i := range items {
+		items[i].Email = dispatchModel.MaskEmail(items[i].Email)
+	}
+}
+
+// maskTeamEmails masks the members' and invitees' addresses of the teams for a caller who does not see them in full.
+func maskTeamEmails(private bool, teams []teamResponse) {
+	if private {
+		return
+	}
+	for i := range teams {
+		for j := range teams[i].Members {
+			teams[i].Members[j].Email = dispatchModel.MaskEmail(teams[i].Members[j].Email)
+		}
+		for j := range teams[i].PendingInvitations {
+			teams[i].PendingInvitations[j].Email = dispatchModel.MaskEmail(teams[i].PendingInvitations[j].Email)
+		}
+	}
 }

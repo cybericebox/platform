@@ -59,9 +59,18 @@ var DefaultRegistry = newDefaultRegistry()
 func newDefaultRegistry() *Registry {
 	registry := NewRegistry()
 	registry.Register(TypeEventManagerAssigned, func() Payload { return &EventManagerPayload{} })
+	registry.Register(TypeEventHeadAssigned, func() Payload { return &EventHeadPayload{} })
+	registry.Register(TypeEventHeadRemoved, func() Payload { return &EventHeadPayload{} })
 	registry.Register(TypeEventLabFailed, func() Payload { return &EventLabFailedPayload{} })
+	registry.Register(TypeEventModulesUnscheduled, func() Payload { return &EventModulesUnscheduledPayload{} })
+	registry.Register(TypeEventModulesNoneVisible, func() Payload { return &EventModulesNoneVisiblePayload{} })
 	registry.Register(TypeParticipantEventStartReminder, func() Payload { return &EventNoticePayload{} })
 	registry.Register(TypeParticipantEventFinished, func() Payload { return &EventNoticePayload{} })
+	registry.Register(TypeParticipantFairPlayDecision, func() Payload { return &FairPlayNoticePayload{} })
+	registry.Register(TypeParticipantFairPlayAnswer, func() Payload { return &FairPlayNoticePayload{} })
+	registry.Register(TypeParticipantRequirementReminder, func() Payload { return &RequirementNoticePayload{} })
+	registry.Register(TypeParticipantRequirementDeadlineNear, func() Payload { return &RequirementNoticePayload{} })
+	registry.Register(TypeParticipantRequirementOverdue, func() Payload { return &RequirementNoticePayload{} })
 	registry.Register(TypeParticipantEventResultsPublished, func() Payload { return &EventNoticePayload{} })
 	for _, typ := range []Type{
 		TypeParticipantApprovalRegistrationSubmitted,

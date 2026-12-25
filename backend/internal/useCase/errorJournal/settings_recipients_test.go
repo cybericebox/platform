@@ -12,7 +12,7 @@ import (
 func (r *fakeRepo) RecipientUsers(_ context.Context, emails []string) ([]RecipientUser, error) {
 	out := make([]RecipientUser, 0, len(emails))
 	for _, email := range emails {
-		out = append(out, RecipientUser{Email: email, Role: "super_admin", Status: "active", EmailConfirmed: true})
+		out = append(out, RecipientUser{Email: email, Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true})
 	}
 	return out, nil
 }
@@ -30,10 +30,10 @@ func (r *recipientRepo) RecipientUsers(context.Context, []string) ([]RecipientUs
 func TestRecipientEligibilityRequiresActiveAndConfirmed(t *testing.T) {
 	h := newHarness(DefaultConfig())
 	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{
-		{Email: "ok@example.org", Role: "super_admin", Status: "active", EmailConfirmed: true},
+		{Email: "ok@example.org", Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true},
 		{Email: "invited@example.org", Status: "incomplete", EmailConfirmed: true},
-		{Email: "unconfirmed@example.org", Role: "super_admin", Status: "active"},
-		{Email: "blocked@example.org", Role: "super_admin", Status: "blocked", EmailConfirmed: true},
+		{Email: "unconfirmed@example.org", Role: "super_admin", ManagesErrors: true, Status: "active"},
+		{Email: "blocked@example.org", Role: "super_admin", ManagesErrors: true, Status: "blocked", EmailConfirmed: true},
 		{Email: "ordinary@example.org", Role: "user", Status: "active", EmailConfirmed: true},
 	}}
 	h.j.repo = r
@@ -73,18 +73,18 @@ func TestSettingsRejectUnknownAndBlockedButKeepPending(t *testing.T) {
 
 func TestQueuedRecipientRechecksRoleAtDeliveryTime(t *testing.T) {
 	h := newHarness(DefaultConfig())
-	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "ops@example.org", Role: "super_admin", Status: "active", EmailConfirmed: true}}}
+	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "ops@example.org", Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true}}}
 	h.j.repo = r
 	eligible, err := h.j.deliveryEmailEligible(context.Background(), "ops@example.org")
 	if err != nil || !eligible {
 		t.Fatalf("initial recipient eligible=%v err=%v", eligible, err)
 	}
-	r.users[0].Role = "user"
+	r.users[0].ManagesErrors = false
 	eligible, err = h.j.deliveryEmailEligible(context.Background(), "ops@example.org")
 	if err != nil || eligible {
 		t.Fatalf("demoted recipient eligible=%v err=%v", eligible, err)
 	}
-	r.users[0].Role = "super_admin"
+	r.users[0].ManagesErrors = true
 	r.users[0].Status = "incomplete"
 	eligible, err = h.j.deliveryEmailEligible(context.Background(), "ops@example.org")
 	if err != nil || eligible {

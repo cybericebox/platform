@@ -121,14 +121,14 @@ func TestTooFastFloorsPerLevel(t *testing.T) {
 	}{
 		{"elementary", 2 * time.Second, false},
 		{"elementary", 0, false},
-		{"trivial", 3 * time.Second, true},
-		{"trivial", 6 * time.Second, false},
+		{"easy", 19 * time.Second, true},
+		{"easy", 21 * time.Second, false},
 		{"easy", 19 * time.Second, true},
 		{"medium", 59 * time.Second, true},
 		{"medium", time.Minute, false},
 		{"hard", 119 * time.Second, true},
-		{"insane", 239 * time.Second, true},
-		{"insane", 4 * time.Minute, false},
+		{"expert", 239 * time.Second, true},
+		{"expert", 4 * time.Minute, false},
 		{"", 30 * time.Second, true}, // unknown level counts as medium
 		{"legacy", 90 * time.Second, false},
 	}
@@ -155,7 +155,7 @@ func TestTooFastFloorsPerLevel(t *testing.T) {
 		got := th.Clamped()
 		require.Equal(t, 10*time.Second, got.Floors["elementary"])
 		require.Equal(t, time.Hour, got.Floors["hard"])
-		require.Equal(t, 5*time.Second, m.IntegrityThresholds{}.Clamped().Floors["trivial"])
+		require.Equal(t, 20*time.Second, m.IntegrityThresholds{}.Clamped().Floors["easy"])
 		s := igSolve(team, "A", task, "elementary", time.Hour, 3*time.Second)
 		require.Len(t, m.DetectIntegrity(m.IntegrityFacts{Solves: []m.IntegritySolve{s}}, th, igT0, igLater, igLater), 1)
 	})
@@ -233,6 +233,13 @@ func TestSharedWrong(t *testing.T) {
 		same := facts
 		same.Attempts = []m.IntegrityAttempt{igAttempt(a, "ICE{flag}", true, 3*time.Hour), igAttempt(b, "ICE{flag}", true, 4*time.Hour)}
 		require.Empty(t, igDetect(same))
+	})
+	t.Run("the right value annulled by a person is no wrong value to compare", func(t *testing.T) {
+		annulled := facts
+		first, second := igAttempt(a, "ICE{static-flag}", false, 2*time.Hour), igAttempt(b, "ICE{static-flag}", false, 3*time.Hour)
+		first.AutomaticCorrect, second.AutomaticCorrect = true, true
+		annulled.Attempts = []m.IntegrityAttempt{first, igAttempt(a, "ICE{done}", true, 3*time.Hour), second, igAttempt(b, "ICE{done2}", true, 4*time.Hour)}
+		require.Empty(t, igDetect(annulled))
 	})
 	t.Run("one team repeating itself is not sharing", func(t *testing.T) {
 		alone := m.IntegrityFacts{Solves: []m.IntegritySolve{a}, Attempts: []m.IntegrityAttempt{
@@ -445,7 +452,7 @@ func TestApplyDismissals(t *testing.T) {
 	require.Len(t, all, 2)
 
 	t.Run("a dismissed value stops raising shared_wrong; the other stays", func(t *testing.T) {
-		got := m.ApplyDismissals(all, []m.Dismissal{{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: "ice{decoy-1}"}})
+		got := m.ApplyDismissals(all, []m.Dismissal{{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: m.DismissalKey("ice{decoy-1}")}})
 		for _, f := range got {
 			for _, s := range f.Signals {
 				if s.Kind == m.IntegritySharedWrong {
@@ -458,8 +465,8 @@ func TestApplyDismissals(t *testing.T) {
 	})
 	t.Run("all values dismissed drops the signal and the solve", func(t *testing.T) {
 		got := m.ApplyDismissals(all, []m.Dismissal{
-			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: "ice{decoy-1}"},
-			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: "ice{decoy-2}"},
+			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: m.DismissalKey("ice{decoy-1}")},
+			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: m.DismissalKey("ice{decoy-2}")},
 			{ExerciseID: exercise, TaskID: task, Kind: m.IntegrityTooFast},
 		})
 		require.Empty(t, got)

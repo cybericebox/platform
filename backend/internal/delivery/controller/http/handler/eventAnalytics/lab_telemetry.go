@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
@@ -24,8 +25,8 @@ type LabTelemetryUseCase interface {
 // initLabTelemetry registers the lab telemetry routes on the analytics group.
 func (h *Handler) initLabTelemetry(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
-	analytics.GET("lab-telemetry", h.requireSections, h.labTelemetry)
-	analytics.GET("lab-telemetry/transitions", h.requireSections, h.labTransitions)
+	analytics.GET("lab-telemetry", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.labTelemetry)
+	analytics.GET("lab-telemetry/transitions", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.labTransitions)
 }
 
 type (
@@ -74,8 +75,9 @@ type (
 		At               time.Time `json:"At"`
 		Samples          int32     `json:"Samples"`
 		ConnectedSamples int32     `json:"ConnectedSamples"`
-		RxBytes          int64     `json:"RxBytes"`
-		TxBytes          int64     `json:"TxBytes"`
+		// Absent without Access.Traffic.
+		RxBytes *int64 `json:"RxBytes,omitempty"`
+		TxBytes *int64 `json:"TxBytes,omitempty"`
 	}
 
 	labTransitionsResponse struct {
@@ -122,10 +124,11 @@ func (h *Handler) labTelemetry(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	people, ok := h.seesPeople(ctx)
+	access, ok := h.viewerAccess(ctx)
 	if !ok {
 		return
 	}
+	people := access.People
 	v, err := h.useCase.GetEventLabTelemetry(ctx, eventID, teamID, from, to)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -164,10 +167,14 @@ func (h *Handler) labTelemetry(ctx *gin.Context) {
 		})
 	}
 	for _, c := range v.Clients {
-		out.Clients = append(out.Clients, clientMinuteResponse{
+		r := clientMinuteResponse{
 			LabGroupName: c.LabGroupName, ClientName: c.ClientName, At: c.BucketAt, Samples: c.Samples,
-			ConnectedSamples: c.ConnectedSamples, RxBytes: c.RxBytes, TxBytes: c.TxBytes,
-		})
+			ConnectedSamples: c.ConnectedSamples,
+		}
+		if access.Traffic {
+			r.RxBytes, r.TxBytes = &c.RxBytes, &c.TxBytes
+		}
+		out.Clients = append(out.Clients, r)
 	}
 	response.AbortWithData(ctx, out)
 }
@@ -189,10 +196,11 @@ func (h *Handler) labTransitions(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	people, ok := h.seesPeople(ctx)
+	access, ok := h.viewerAccess(ctx)
 	if !ok {
 		return
 	}
+	people := access.People
 	var kinds []string
 	if raw := ctx.Query("kinds"); raw != "" {
 		for _, kind := range strings.Split(raw, ",") {

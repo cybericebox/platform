@@ -3,22 +3,21 @@ package assistant
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	appErr "github.com/cybericebox/backend/pkg/err"
@@ -32,6 +31,15 @@ type (
 		ImportRawArchive(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.ImportExerciseInput) (exerciseUseCase.ArchiveImportStart, error)
 		QueueArchiveImport(ctx context.Context, in exerciseUseCase.QueueImportInput) (uuid.UUID, error)
 		ArchiveImportJob(ctx context.Context, id, user uuid.UUID) (exerciseUseCase.ImportJobView, error)
+		// InspectArchive reads what the save needs to know of a finished task archive where it lies; image files stay unread.
+		InspectArchive(r io.ReaderAt, size int64, lim exerciseModel.ArchiveLimits) (exerciseUseCase.InspectedArchive, error)
+		// EditedArchiveTarget is the task an archive is the edited version of (ExerciseID uuid.Nil: a new task) and what the
+		// edit started from.
+		EditedArchiveTarget(ctx context.Context, actor exerciseUseCase.Actor, archive exerciseUseCase.InspectedArchive) (exerciseUseCase.EditTarget, error)
+		// StaleDraftError is the 409 of an edit whose working copy has moved on (the current revision and who saved it).
+		StaleDraftError(ctx context.Context, exerciseID uuid.UUID) error
+		PreviewArchiveImport(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.PreviewArchiveInput) (exerciseUseCase.ArchiveImportPreview, error)
+		CommitArchiveImport(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.CommitArchiveInput) (exerciseUseCase.ArchiveImportStart, error)
 	}
 	// SaveStore remembers how a session was saved. A save is claimed first (pending), then done with the task or failed;
 	// the claim is atomic, so one request owns it.
@@ -44,22 +52,26 @@ type (
 		SetNotified(ctx context.Context, session string, author uuid.UUID) error
 		Unsettled(ctx context.Context, since time.Time, limit int) ([]assistantModel.Save, error)
 	}
-	// FileStore stores the archive for a background import (the media use case).
+	// FileStore stores the archive the save reads and a background import takes over (the media use case).
 	FileStore interface {
-		UploadFile(ctx context.Context, name, contentType string, r io.Reader, createdBy uuid.UUID) (mediaModel.File, error)
+		UploadLargeFile(ctx context.Context, name, contentType string, r io.Reader, createdBy uuid.UUID, maxBytes int64) (mediaModel.File, error)
+		OpenFileAt(ctx context.Context, id uuid.UUID) (io.ReaderAt, mediaModel.File, error)
+		// DiscardFile removes a stored file of its owner that nothing came to use.
+		DiscardFile(ctx context.Context, id, owner uuid.UUID) error
 	}
 )
 
 // SaveSession saves the finished task of a session into the platform catalog as the caller and tells the brain the
 // task's id so it can end the session with `saved`:
 //
-//  1. fetch the archive from the brain,
+//  1. stream the archive from the brain into the file storage (it is read where it lies, never whole),
 //  2. claim the save (a row per session and author: pending, with the archive's hash),
 //  3. import it through the authorized import path (catalog target, the caller is the author) and complete the row,
 //  4. POST {"exercise_id"} to the brain.
 //
 // An import that fails is the platform's own error, the row is marked failed (the next save claims it again) and the
-// brain is not told. An archive that names device image files imports in the background: the call returns done=false
+// brain is not told. An archive that holds device image files may be larger (ArchiveLimits.WithImagesBytes against
+// ArchiveBytes without them) and imports in the background from the same stored file: the call returns done=false
 // once the job is queued and recorded, and the leader loop (SettleSaves) completes the row and tells the brain when the
 // job is done, which is the page's `saved` event.
 //
@@ -67,7 +79,7 @@ type (
 // the job or, for an import still running inside another request, answers done=false. Two saves at once: one claims,
 // the other answers done=false. No lock is held while the import runs. done=true: the brain was told.
 func (u *UseCase) SaveSession(ctx context.Context, actor exerciseUseCase.Actor, sessionID string) (done bool, err error) {
-	if u.importer == nil || u.saves == nil {
+	if u.importer == nil || u.saves == nil || u.files == nil {
 		return false, assistantModel.ErrAssistantUnavailable.Err()
 	}
 	rec, found, err := u.saves.Get(ctx, sessionID, actor.UserID)
@@ -92,35 +104,88 @@ const (
 	recordPause    = 50 * time.Millisecond
 )
 
-// start fetches the archive, claims the save and imports: at once, or as a queued background job.
+// start stores the archive, claims the save and imports: at once, or as a queued background job.
 func (u *UseCase) start(ctx context.Context, actor exerciseUseCase.Actor, sessionID string) (bool, error) {
-	archive, err := u.fetchArchive(ctx, actor.UserID, sessionID)
+	lim := u.importer.ArchiveLimits(ctx)
+	stored, err := u.storeArchive(ctx, actor.UserID, sessionID, lim)
 	if err != nil {
 		return false, err
 	}
-	lim := u.importer.ArchiveLimits(ctx)
-	images := u.namesImages(archive, lim)
-	if images {
+	// The stored archive is removed on every exit, unless a queued background job reads it.
+	queued := false
+	defer func() {
+		if !queued {
+			u.discardSource(ctx, actor, stored.ID)
+		}
+	}()
+	reader, _, err := u.files.OpenFileAt(ctx, stored.ID)
+	if err != nil {
+		return false, err
+	}
+	archive, err := u.importer.InspectArchive(reader, stored.SizeBytes, lim)
+	if err != nil {
+		return false, importError(err)
+	}
+	// Only an archive with image files may be larger than the archive limit.
+	if !archive.HasImages {
+		if err = exerciseUseCase.CheckArchiveSize(stored.SizeBytes, lim.ArchiveBytes); err != nil {
+			return false, err
+		}
+	}
+	// The brain never sets a secret value: they are entered in the catalog. An archive that carries one is refused, whether it is a
+	// new task or the edit of one.
+	if archive.CarriesSecretValue {
+		return false, assistantModel.ErrAssistantSecretValue.Err()
+	}
+	// The edit of a task that came from the platform (a provide_task) goes back into that task as its new working version.
+	target, err := u.importer.EditedArchiveTarget(ctx, actor, archive)
+	if err != nil {
+		return false, editTargetError(err)
+	}
+	edited := target.ExerciseID
+	// A new task needs the right to create modules in the catalog, asked before anything is claimed (a refusal leaves no
+	// claim behind); an edit is checked by the write access to the task.
+	if edited == uuid.Nil {
 		// Checked before the claim: a refusal must not leave a claim behind.
 		if err = u.importer.AuthorizeImport(ctx, actor, nil); err != nil {
 			return false, err
 		}
 	}
-	sum := sha256.Sum256(archive)
+	// An edit of a task of the platform is previewed before anything is claimed: it may ask the author to confirm.
+	var plan *editPlan
+	if edited != uuid.Nil {
+		if plan, err = u.prepareEdit(ctx, actor, stored.ID, target); err != nil {
+			return false, err
+		}
+	}
 	now := u.now().UTC()
-	claimed, err := u.saves.Claim(ctx, sessionID, actor.UserID, hex.EncodeToString(sum[:]), now, now.Add(-claimLease))
+	claimed, err := u.saves.Claim(ctx, sessionID, actor.UserID, stored.ContentHash, now, now.Add(-claimLease))
 	if err != nil {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to claim the assistant save").Err()
 	}
 	if !claimed {
-		// Another request owns it and will tell the brain.
+		// Another request owns it and will tell the brain; the archive this one stored is not used.
 		return false, nil
 	}
 	rec := assistantModel.Save{Session: sessionID, Author: actor.UserID}
-	if images {
-		return false, u.queue(ctx, rec, actor, archive)
+	if plan != nil {
+		done, job, commitErr := u.commitEdit(ctx, rec, actor, plan)
+		queued = job
+		return done, commitErr
 	}
-	start, importErr := u.importer.ImportRawArchive(ctx, actor, exerciseUseCase.ImportExerciseInput{Archive: archive, CreatedBy: actor.UserID, Limits: lim})
+	if archive.HasImages {
+		job, queueErr := u.importer.QueueArchiveImport(ctx, exerciseUseCase.QueueImportInput{Source: exerciseModel.ImportSourceFile, SourceID: stored.ID, CreatedBy: actor.UserID})
+		if queueErr != nil {
+			return false, u.failed(ctx, rec, queueErr)
+		}
+		queued = true
+		return false, u.recordJob(ctx, rec, job)
+	}
+	contents, err := exerciseUseCase.ReadArchiveBytes(io.NewSectionReader(reader, 0, stored.SizeBytes), lim.ArchiveBytes)
+	if err != nil {
+		return false, u.failed(ctx, rec, importError(err))
+	}
+	start, importErr := u.importer.ImportRawArchive(ctx, actor, exerciseUseCase.ImportExerciseInput{Archive: contents, CreatedBy: actor.UserID, Limits: lim})
 	if importErr != nil {
 		return false, u.failed(ctx, rec, importError(importErr))
 	}
@@ -137,13 +202,88 @@ func (u *UseCase) start(ctx context.Context, actor exerciseUseCase.Actor, sessio
 	return true, u.notify(ctx, rec)
 }
 
-// queue stores the archive as a file and queues the background import of the claimed save.
-func (u *UseCase) queue(ctx context.Context, rec assistantModel.Save, actor exerciseUseCase.Actor, archive []byte) error {
-	job, err := u.queueWithImages(ctx, actor, archive)
+// editPlan is an edit that is ready to be committed: the stored archive, and the preview item whose revision the commit confirms.
+type editPlan struct {
+	source exerciseUseCase.PreviewArchiveInput
+	item   exerciseUseCase.ArchiveImportPreviewItem
+}
+
+// prepareEdit previews the update of the task an edit came from, out of the stored archive (nothing is claimed or written yet).
+// An edit is applied only on top of the working copy it started from: the document says which revision of the working copy it
+// was given (none, or the draft at that revision; an export of a task with a working copy is always of the working copy), and
+// a working copy that has changed since, appeared or gone is the concurrent-edit 409 (ErrDraftModified, with the current
+// revision and who saved it). The commit then confirms the preview's revision, which binds the task's state as the preview saw it.
+func (u *UseCase) prepareEdit(ctx context.Context, actor exerciseUseCase.Actor, source uuid.UUID, edit exerciseUseCase.EditTarget) (*editPlan, error) {
+	target := edit.ExerciseID
+	plan := &editPlan{source: exerciseUseCase.PreviewArchiveInput{FileID: source, FixedExerciseID: target}}
+	preview, err := u.importer.PreviewArchiveImport(ctx, actor, plan.source)
 	if err != nil {
-		return u.failed(ctx, rec, err)
+		return nil, importError(err)
 	}
-	return u.recordJob(ctx, rec, job)
+	if len(preview.Items) != 1 {
+		return nil, assistantModel.ErrAssistantImportFailed.WithPublicContext("tasks", len(preview.Items)).Err()
+	}
+	plan.item = preview.Items[0]
+	if plan.item.DraftRevision != edit.Base.DraftRevision || (edit.Base.DraftRevision == "" && !samePublished(plan.item.PublishedVersionID, edit.Base.PublishedVersionID)) {
+		// The working copy moved on, appeared or went; or, for an edit with no working copy, another version was published (or
+		// the published one withdrawn) since the export.
+		return nil, u.importer.StaleDraftError(ctx, target)
+	}
+	return plan, nil
+}
+
+// samePublished says whether the task's published version now is the one an edit was exported at (uuid.Nil: none).
+func samePublished(now *uuid.UUID, then uuid.UUID) bool {
+	if now == nil {
+		return then == uuid.Nil
+	}
+	return *now == then
+}
+
+// discardSource removes the stored archive of a save when nothing will import it. Best effort: the media collector removes
+// what is left after its grace.
+func (u *UseCase) discardSource(ctx context.Context, actor exerciseUseCase.Actor, file uuid.UUID) {
+	if err := u.files.DiscardFile(context.WithoutCancel(ctx), file, actor.UserID); err != nil {
+		log.Warn().Err(err).Str("file", file.String()).Msg("The stored archive of an assistant save was not removed; the media cleanup removes it")
+	}
+}
+
+// editTargetError is the refusal of an edit whose task the user may no longer edit, that is gone or archived, in the assistant's
+// own codes (the page shows them); other errors are those of the import.
+func editTargetError(err error) error {
+	switch {
+	case errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()):
+		return assistantModel.ErrAssistantEditForbidden.WithError(err).Err()
+	case errors.Is(err, exerciseModel.ErrExerciseNotFound.Err()):
+		return assistantModel.ErrAssistantEditGone.WithError(err).Err()
+	case errors.Is(err, exerciseModel.ErrExerciseArchived.Err()):
+		return assistantModel.ErrAssistantEditArchived.WithError(err).Err()
+	}
+	return importError(err)
+}
+
+// commitEdit brings the edited task back into the task it came from, as its new working version: committed with the
+// confirmation of the preview and with the kept secrets put back. The outcome is recorded as for a new task: done at once, or a
+// queued job. queued says a job now reads the stored archive.
+func (u *UseCase) commitEdit(ctx context.Context, rec assistantModel.Save, actor exerciseUseCase.Actor, plan *editPlan) (done, queued bool, err error) {
+	start, err := u.importer.CommitArchiveImport(ctx, actor, exerciseUseCase.CommitArchiveInput{
+		PreviewArchiveInput: plan.source,
+		ConfirmedUpdates:    []exerciseUseCase.ConfirmedImportUpdate{{ItemKey: plan.item.ItemKey, Revision: plan.item.ConfirmationRevision, ReplaceDraft: plan.item.ReplacesDraft}},
+		RestoreKeptSecrets:  true,
+	})
+	if err != nil {
+		return false, false, u.failed(ctx, rec, importError(err))
+	}
+	if start.JobID != uuid.Nil {
+		return false, true, u.recordJob(ctx, rec, start.JobID)
+	}
+	if rec.ExerciseID, err = onlyExercise(start); err != nil {
+		return false, false, u.failed(ctx, rec, err)
+	}
+	if err = u.complete(ctx, rec); err != nil {
+		return false, false, err
+	}
+	return true, false, u.notify(ctx, rec)
 }
 
 // recordJob writes the queued job to the claim. The job runs on its own: if this write fails the claim stays pending
@@ -183,7 +323,7 @@ func (u *UseCase) recordAudit(ctx context.Context, rec assistantModel.Save) {
 		return
 	}
 	err := u.audit(context.WithoutCancel(ctx), adminAuditUseCase.Entry{
-		ActorID: rec.Author, Permission: string(rbac.PermSelf), Method: http.MethodPost,
+		ActorID: rec.Author, Permission: string(rights.BrainUse), Method: http.MethodPost,
 		Route: "/api/assistant/sessions/:id/save", ResponseStatus: http.StatusOK,
 		Target: "exercise:" + rec.ExerciseID.String() + " source:assistant",
 	})
@@ -216,8 +356,22 @@ func (u *UseCase) failed(ctx context.Context, rec assistantModel.Save, cause err
 		log.Error().Err(err).Msg("Failed to mark the assistant save as failed")
 		return cause
 	}
-	u.tellFailure(detached, rec)
+	u.tellFailure(detached, rec, failureDetail(cause))
 	return cause
+}
+
+// failureDetail is what may be told about a failure beside its code: the message and the public context an error response
+// carries, never the internal ones. Nil when there is nothing safe to add.
+func failureDetail(cause error) *exerciseModel.ImportJobError {
+	var typed appErr.Error
+	if !errors.As(cause, &typed) {
+		return nil
+	}
+	typed = typed.UnwrapNotInternalError()
+	if typed.StatusCode().IsInternal() {
+		return nil
+	}
+	return &exerciseModel.ImportJobError{Message: typed.StatusCode().Message(), Context: typed.PublicContext()}
 }
 
 // failureCode is the stable code of an error (our catalog's FullCode); a failure without one is a failed import.
@@ -237,23 +391,41 @@ func importFailedCode() int {
 
 // tellFailure is notifyFailed for a request that already has its answer: a failure to tell is only logged, the row stays
 // failed and unnotified for the leader.
-func (u *UseCase) tellFailure(ctx context.Context, rec assistantModel.Save) {
+func (u *UseCase) tellFailure(ctx context.Context, rec assistantModel.Save, detail *exerciseModel.ImportJobError) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := u.notifyFailed(ctx, rec); err != nil {
+	if err := u.notifyFailed(ctx, rec, detail); err != nil {
 		log.Warn().Err(err).Msg("The brain was not told that the assistant save failed; it is retried")
 	}
 }
 
+// saveFailedBody is the body of save_failed. The brain reads the code as a string; message and context are extra.
+type saveFailedBody struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Context map[string]any `json:"context,omitempty"`
+}
+
+// notStoredFailure is the message of a failure whose own one is not at hand: only the code of a save is stored.
+const notStoredFailure = "The module could not be saved"
+
 // notifyFailed tells the brain the save failed with its code (save_failed, idempotent, retried like save until it gets
-// through) and records that it did. The brain answering that the session has no archive, no longer exists, or does not
-// take the call is final: there is nothing more to tell it.
-func (u *UseCase) notifyFailed(ctx context.Context, rec assistantModel.Save) error {
+// through) and records that it did. detail is the message and the place of the failure when the caller has them (nil on a
+// retry). The brain answering that the session has no archive, no longer exists, or does not take the call is final: there
+// is nothing more to tell it, and a call it could not take is logged as an error.
+func (u *UseCase) notifyFailed(ctx context.Context, rec assistantModel.Save, detail *exerciseModel.ImportJobError) error {
 	code := rec.FailureCode
 	if code == 0 {
 		code = importFailedCode()
 	}
-	body, err := json.Marshal(map[string]int{"code": code})
+	told := saveFailedBody{Code: strconv.Itoa(code), Message: notStoredFailure}
+	if detail != nil {
+		if detail.Message != "" {
+			told.Message = detail.Message
+		}
+		told.Context = detail.Context
+	}
+	body, err := json.Marshal(told)
 	if err != nil {
 		return err
 	}
@@ -266,6 +438,9 @@ func (u *UseCase) notifyFailed(ctx context.Context, rec assistantModel.Save) err
 		_ = resp.Body.Close()
 	} else if !finalForBrain(err) {
 		return err
+	} else if errors.Is(err, assistantModel.ErrAssistantRejected.Err()) {
+		// A refused request is a fault of one of the two sides, not an outcome: it is not asked again, so it must be seen.
+		log.Error().Err(err).Str("session", rec.Session).Int("code", code).Msg("Cyber-brain refused save_failed: the author's page is not told")
 	}
 	if err = u.saves.SetNotified(ctx, rec.Session, rec.Author); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to record that the brain was told").Err()
@@ -307,7 +482,7 @@ func (u *UseCase) advance(ctx context.Context, rec assistantModel.Save) (done, c
 	switch state {
 	case exerciseModel.ImportJobDone:
 		if len(ids) != 1 {
-			return false, true, u.failJob(ctx, rec, importFailedCode())
+			return false, true, u.failJob(ctx, rec, importFailedCode(), nil)
 		}
 		rec.ExerciseID = ids[0]
 		if err = u.complete(ctx, rec); err != nil {
@@ -315,14 +490,17 @@ func (u *UseCase) advance(ctx context.Context, rec assistantModel.Save) (done, c
 		}
 		return true, false, u.notify(ctx, rec)
 	case exerciseModel.ImportJobFailed:
-		return false, true, u.failJob(ctx, rec, failure)
+		if failure == nil {
+			return false, true, u.failJob(ctx, rec, importFailedCode(), nil)
+		}
+		return false, true, u.failJob(ctx, rec, failure.Code, failure)
 	}
 	return false, false, nil
 }
 
 // failJob marks a save whose background import failed (or vanished) as failed with its code and tells the brain; if that
 // does not get through the leader retries it.
-func (u *UseCase) failJob(ctx context.Context, rec assistantModel.Save, code int) error {
+func (u *UseCase) failJob(ctx context.Context, rec assistantModel.Save, code int, detail *exerciseModel.ImportJobError) error {
 	if code == 0 {
 		code = importFailedCode()
 	}
@@ -330,24 +508,21 @@ func (u *UseCase) failJob(ctx context.Context, rec assistantModel.Save, code int
 	if err := u.saves.Fail(ctx, rec.Session, rec.Author, code); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to mark the assistant save as failed").Err()
 	}
-	u.tellFailure(ctx, rec)
+	u.tellFailure(ctx, rec, detail)
 	return nil
 }
 
 // jobOutcome reads the state of the background import of a save as its author. A job that is gone counts as failed.
 // A failed job brings its own error code.
-func (u *UseCase) jobOutcome(ctx context.Context, rec assistantModel.Save) (state exerciseModel.ImportJobState, ids []uuid.UUID, failure int, err error) {
+func (u *UseCase) jobOutcome(ctx context.Context, rec assistantModel.Save) (state exerciseModel.ImportJobState, ids []uuid.UUID, failure *exerciseModel.ImportJobError, err error) {
 	job, err := u.importer.ArchiveImportJob(ctx, rec.JobID, rec.Author)
 	if err != nil {
 		if errors.Is(err, exerciseModel.ErrImportJobNotFound.Err()) {
-			return exerciseModel.ImportJobFailed, nil, importFailedCode(), nil
+			return exerciseModel.ImportJobFailed, nil, nil, nil
 		}
-		return "", nil, 0, err
+		return "", nil, nil, err
 	}
-	if job.Error != nil {
-		failure = job.Error.Code
-	}
-	return job.State, job.ExerciseIDs, failure, nil
+	return job.State, job.ExerciseIDs, job.Error, nil
 }
 
 // notify tells the brain the task of the save and records that it did.
@@ -384,7 +559,7 @@ const (
 // announces outcomes (tasks and failures) the brain was not told yet. Every step is a compare-and-set on the save, so two replicas settling the same one do no harm. A failure of one
 // save does not stop the others. Only the leader replica runs it.
 func (u *UseCase) SettleSaves(ctx context.Context) error {
-	if u.saves == nil || u.importer == nil || !u.Enabled() {
+	if u.saves == nil || u.importer == nil || !u.Enabled(ctx) {
 		return nil
 	}
 	list, err := u.saves.Unsettled(ctx, u.now().Add(-settleWindow), settleBatch)
@@ -395,7 +570,7 @@ func (u *UseCase) SettleSaves(ctx context.Context) error {
 	for _, item := range list {
 		if item.State == assistantModel.SaveFailed {
 			// A failure the brain was not told yet.
-			err = u.notifyFailed(ctx, item)
+			err = u.notifyFailed(ctx, item, nil)
 		} else {
 			_, _, err = u.advance(ctx, item)
 		}
@@ -406,29 +581,39 @@ func (u *UseCase) SettleSaves(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// queueWithImages (after AuthorizeImport) stores the archive as a file of the caller and queues the background import that pushes the images.
-func (u *UseCase) queueWithImages(ctx context.Context, actor exerciseUseCase.Actor, archive []byte) (uuid.UUID, error) {
-	if u.files == nil {
-		return uuid.Nil, model.ErrPlatform.WithMessage("Image import is not wired").Err()
-	}
-	stored, err := u.files.UploadFile(ctx, "assistant-task.cybericebox.zip", "application/zip", bytes.NewReader(archive), actor.UserID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return u.importer.QueueArchiveImport(ctx, exerciseUseCase.QueueImportInput{Source: exerciseModel.ImportSourceFile, SourceID: stored.ID, CreatedBy: actor.UserID})
-}
-
-func (u *UseCase) fetchArchive(ctx context.Context, user uuid.UUID, sessionID string) ([]byte, error) {
+// storeArchive streams the finished task archive from the brain into the file storage, as a file of the user, up to the
+// limit of an archive with images; its size and hash come with the file. Nothing is left stored on a failure.
+func (u *UseCase) storeArchive(ctx context.Context, user uuid.UUID, sessionID string, lim exerciseModel.ArchiveLimits) (mediaModel.File, error) {
 	resp, err := u.Proxy(ctx, user, Call{Method: http.MethodGet, Path: "/v1/assistant/sessions/" + sessionID + "/archive"})
 	if err != nil {
-		return nil, err
+		return mediaModel.File{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	data, err := exerciseUseCase.ReadArchiveBytes(resp.Body, u.importer.ArchiveLimits(ctx).ArchiveBytes)
-	if err != nil {
-		return nil, importError(err)
+	limit := lim.WithImagesBytes()
+	body := &bodyReader{r: resp.Body}
+	stored, err := u.files.UploadLargeFile(ctx, "assistant-task.cybericebox.zip", "application/zip", body, user, limit)
+	switch {
+	case body.err != nil:
+		// The brain's body broke off: that, not the failed upload, is what happened.
+		return mediaModel.File{}, importError(body.err)
+	case errors.Is(err, mediaModel.ErrFileTooLarge.Err()):
+		return mediaModel.File{}, exerciseUseCase.CheckArchiveSize(limit+1, limit)
 	}
-	return data, nil
+	return stored, err
+}
+
+// bodyReader keeps the error a body failed with, so it can be told from a failure of the storage.
+type bodyReader struct {
+	r   io.Reader
+	err error
+}
+
+func (b *bodyReader) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.err = err
+	}
+	return n, err
 }
 
 // importError keeps a typed error of the import (its code and public context reach the page); an untyped failure of the

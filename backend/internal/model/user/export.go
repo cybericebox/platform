@@ -14,8 +14,24 @@ type DataExport struct {
 	ExportedAt time.Time `json:"ExportedAt"`
 	Profile    ExportProfile
 	// SignInMethods lists how the person can sign in: the kind, the name they gave it, and dates.
-	SignInMethods        []ExportSignInMethod
-	Sessions             []ExportSession
+	SignInMethods []ExportSignInMethod
+	Sessions      []ExportSession
+	// SignInAttempts are the person's sign-in attempts of the last 90 days with the address they came from.
+	SignInAttempts []ExportSignInAttempt
+	// AdminActionAddresses are the addresses of the person's administrative actions of the last 90 days.
+	AdminActionAddresses []ExportAdminActionAddress
+	// LabClientAddresses are the public addresses the person was seen from on a laboratory entry (web, console, VPN) in
+	// the last 90 days, with the event and the team they were in.
+	LabClientAddresses []ExportLabClientAddress
+	// FairPlayFindings are the fair play findings that name the person (addresses compared by the system to warn the
+	// organizers of shared or mismatched addresses), with the addresses behind them. Staff notes are not included.
+	FairPlayFindings []ExportFairPlayFinding
+	// TheoryReads are the theory tasks the person was marked as having read.
+	TheoryReads []ExportTheoryRead
+	// FairPlayReports are the problem reports and appeals the person wrote, with the answer their team page shows.
+	FairPlayReports []ExportFairPlayReport
+	// FairPlayDecisions are the decisions of the jury the person was told of: the outcome and the message, never the reason.
+	FairPlayDecisions    []ExportFairPlayDecision
 	Participations       []ExportParticipation
 	EventStaffRoles      []ExportEventRole
 	FlagSubmissions      []ExportFlagSubmission
@@ -76,7 +92,7 @@ type ExportParticipation struct {
 type ExportEventRole struct {
 	EventID   uuid.UUID
 	EventName string
-	Role      int16
+	Role      string
 	GrantedAt time.Time
 }
 
@@ -87,8 +103,55 @@ type ExportFlagSubmission struct {
 	ChallengeName string
 	Answer        string
 	Correct       bool
-	Practice      bool
 	ReceivedAt    time.Time
+	IP            string `json:",omitempty"`
+}
+
+type ExportSignInAttempt struct {
+	Method    string
+	Outcome   string
+	IP        string `json:",omitempty"`
+	CreatedAt time.Time
+}
+
+type ExportAdminActionAddress struct {
+	Method    string
+	Route     string
+	IP        string
+	CreatedAt time.Time
+}
+
+type ExportLabClientAddress struct {
+	Surface     string
+	Address     string
+	EventID     *uuid.UUID `json:",omitempty"`
+	EventName   string     `json:",omitempty"`
+	TeamName    string     `json:",omitempty"`
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time
+}
+
+type ExportFairPlayFinding struct {
+	Kind             string
+	Strength         string
+	Reason           string
+	EventName        string `json:",omitempty"`
+	DistinctNetworks int
+	Submissions      int
+	LabTouches       int
+	WindowFrom       time.Time
+	WindowTo         time.Time
+	RecordedAt       time.Time
+	Addresses        []ExportFairPlayAddress
+}
+
+type ExportFairPlayAddress struct {
+	Surface     string
+	Address     string
+	Network     string
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time
+	Touches     int
 }
 
 type ExportFormAnswer struct {
@@ -121,4 +184,34 @@ type ExportTableView struct {
 	Table     string
 	Prefs     json.RawMessage
 	UpdatedAt time.Time
+}
+
+type ExportTheoryRead struct {
+	EventID   uuid.UUID
+	EventName string
+	TaskName  string
+	ReadAt    time.Time
+}
+
+type ExportFairPlayReport struct {
+	EventID   uuid.UUID
+	EventName string
+	// Kind is "problem" or "appeal".
+	Kind       string
+	Body       string
+	Status     string
+	Answer     string `json:",omitempty"`
+	AnsweredAt *time.Time
+	CreatedAt  time.Time
+}
+
+type ExportFairPlayDecision struct {
+	EventID   uuid.UUID
+	EventName string
+	// Kind is "decision" or "revision" (the jury changed an earlier one).
+	Kind string
+	// Outcome is "nothing", "warning", "answer_annulled", "team_suspended", "team_excluded" or "person_excluded".
+	Outcome   string
+	Message   string
+	DecidedAt time.Time
 }

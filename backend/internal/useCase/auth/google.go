@@ -107,7 +107,7 @@ func (u *AuthUseCase) GoogleAuth(
 		return "", safeRedirect, err
 	}
 
-	cookie, err := u.createSession(ctx, user.ID, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepGoogle, safeRedirect, meta)
 	if err != nil {
 		return "", safeRedirect, err
 	}
@@ -200,7 +200,7 @@ func (u *AuthUseCase) BeginGoogleRegistration(
 			return GoogleRegistrationResult{}, err
 		}
 		// Same session path as GoogleAuth's sign-in.
-		cookie, err := u.createSession(ctx, linked.ID, meta)
+		cookie, err := u.firstStepPassed(ctx, linked.ID, firstStepGoogle, u.resolveRedirect(stateRedirect), meta)
 		if err != nil {
 			return GoogleRegistrationResult{}, err
 		}
@@ -396,11 +396,10 @@ func requireAccountGoogleEmail(accountEmail, googleEmail string) error {
 	return nil
 }
 
-// StartGoogleLink confirms the owner before a Google identity is bound to the signed-in account (the
-// password, or a sign-in from the last minutes for an account without one) and returns the consent URL
-// and the state token. A stolen session alone must not be able to plant its own Google login.
+// StartGoogleLink confirms the owner before a Google identity is bound to the signed-in account
+// (confirmIdentity) and returns the consent URL and the state token. A stolen session alone must not be able to plant its own Google login.
 func (u *AuthUseCase) StartGoogleLink(ctx context.Context, userID uuid.UUID, currentPassword string) (loginURL, state string, err error) {
-	if err = u.reauthenticate(ctx, userID, currentPassword); err != nil {
+	if err = u.confirmIdentity(ctx, userID, currentPassword, confirmAccount); err != nil {
 		return "", "", err
 	}
 	// The chooser preselects the account's own address (another Google account can still be picked).
@@ -414,7 +413,7 @@ func (u *AuthUseCase) StartGoogleLink(ctx context.Context, userID uuid.UUID, cur
 // UnlinkGoogle removes the user's Google link, refusing if it is the last login
 // method (lockout guard). affected==0 (already unlinked) is a no-op.
 func (u *AuthUseCase) UnlinkGoogle(ctx context.Context, userID uuid.UUID, currentPassword string) error {
-	if err := u.reauthenticate(ctx, userID, currentPassword); err != nil {
+	if err := u.confirmIdentity(ctx, userID, currentPassword, confirmAccount); err != nil {
 		return err
 	}
 	methods, err := u.users.CountLoginMethods(ctx, userID)
@@ -442,5 +441,5 @@ func (u *AuthUseCase) setupResult(ctx context.Context, userID uuid.UUID, returnT
 
 func (u *AuthUseCase) issueSetupToken(ctx context.Context, userID uuid.UUID) (string, error) {
 	// Someone who came through Google signs up themselves: the short lifetime.
-	return u.setupTokens.GenerateSetupToken(ctx, userID, u.cfg.SignupSetupTokenTTL)
+	return u.setupTokens.GenerateProvenSetupToken(ctx, userID, u.cfg.SignupSetupTokenTTL)
 }

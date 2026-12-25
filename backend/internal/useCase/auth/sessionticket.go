@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -57,8 +58,23 @@ func (u *AuthUseCase) LoadCaller(ctx context.Context, pass SessionPass) (authMod
 		return authModel.AuthClaims{}, authModel.ErrAuthInvalidSession.
 			WithError(errors.New("user of the session is blocked")).Err()
 	}
+	claims := authModel.AuthClaims{SessionID: pass.Ticket.SessionID, UserID: pass.Ticket.UserID, Role: rbac.RoleUser, SignedInAt: pass.Ticket.SignedInAt, AccessVersion: access.Version}
+	if eventID := pass.Ticket.EventID; eventID != uuid.Nil {
+		state, stateErr := u.eventSessionState(ctx, eventID, claims.UserID, access.Status)
+		if stateErr != nil {
+			return authModel.AuthClaims{}, stateErr
+		}
+		claims.EventID, claims.EventTag = eventID, state.Tag
+		if access.Status == userModel.UserStatusIncomplete {
+			user, userErr := u.users.GetByID(ctx, claims.UserID)
+			if userErr != nil {
+				return authModel.AuthClaims{}, model.ErrPlatform.WithError(userErr).WithMessage("Failed to get user for session").Err()
+			}
+			claims.ProfileUnfinished, claims.EventStepPending = true, user.EventStepRequired(u.cfg.RequiredDocuments())
+		}
+	}
 	u.rt.Seen.Touch(pass.Ticket.SessionID, pass.Ticket.UserID)
-	return authModel.AuthClaims{SessionID: pass.Ticket.SessionID, UserID: pass.Ticket.UserID, Role: rbac.Role(access.Role), SignedInAt: pass.Ticket.SignedInAt}, nil
+	return claims, nil
 }
 
 // ReissueCookie returns a new cookie with a new expiry once 1% of the idle TTL has passed since this one was
@@ -86,6 +102,10 @@ func (u *AuthUseCase) ValidateSessionCookie(ctx context.Context, cookieValue str
 	claims, err := u.LoadCaller(ctx, pass)
 	if err != nil {
 		return nil, err
+	}
+	// An event-only session opens routes of its event and nothing else, so never a flow outside the route gate.
+	if claims.EventID != uuid.Nil {
+		return nil, authModel.ErrAuthEventSessionElsewhere.Err()
 	}
 	return &SessionAuthResult{Claims: claims}, nil
 }

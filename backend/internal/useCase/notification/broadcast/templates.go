@@ -48,7 +48,7 @@ func (u *NotificationBroadcastUseCase) CreateBroadcastTemplate(ctx context.Conte
 		return broadcastModel.Template{}, err
 	}
 	id := uuid.Must(uuid.NewV7())
-	if err = u.templates.CreateTemplate(ctx, id, scopeEventID, actor, in); err != nil {
+	if err = u.templates.CreateTemplate(ctx, id, scopeEventID, actor, in, emailImages(in.Content)...); err != nil {
 		return broadcastModel.Template{}, templateWriteError(err, "Failed to store the broadcast template")
 	}
 	return u.GetBroadcastTemplate(ctx, scopeEventID, id)
@@ -60,7 +60,7 @@ func (u *NotificationBroadcastUseCase) UpdateBroadcastTemplate(ctx context.Conte
 	if err != nil {
 		return broadcastModel.Template{}, err
 	}
-	if err = u.templates.UpdateTemplate(ctx, id, scopeEventID, actor, in); err != nil {
+	if err = u.templates.UpdateTemplate(ctx, id, scopeEventID, actor, in, emailImages(in.Content)...); err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return broadcastModel.Template{}, notificationModel.ErrBroadcastTemplateNotFound.Err()
 		}

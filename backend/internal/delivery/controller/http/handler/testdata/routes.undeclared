@@ -1,0 +1,2 @@
+# Routes that declare no keys yet (TestEveryRouteDeclaresKeys). The list only shrinks; it is empty since the owner decision
+# 2026-11-28 (Q3): every route declares its keys, relation and scope source.

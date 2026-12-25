@@ -29,6 +29,7 @@ func removalFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, 
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := fixedID(3)
 	id := fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(-time.Minute)}
@@ -36,7 +37,7 @@ func removalFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, 
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{row}, nil).AnyTimes()
 	infra := &presenceInfra{fakeInfra: &fakeInfra{}, groupExists: groupExists}
 	checks := &removalCheck{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestDeployRemovalCheck(checks)
 	return uc, q, infra, checks, owner, id, now
@@ -117,11 +118,12 @@ func TestCheckTestDeployRemoved_ExtendedLabIsLeftAlone(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(time.Hour)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	checks := &removalCheck{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &presenceInfra{fakeInfra: &fakeInfra{}}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &presenceInfra{fakeInfra: &fakeInfra{}}})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestDeployRemovalCheck(checks)
 

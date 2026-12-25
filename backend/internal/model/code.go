@@ -41,4 +41,18 @@ const (
 	TablePrefsObjectCode
 	ExerciseDocumentObjectCode
 	AssistantObjectCode
+	ConsoleObjectCode
+	SecondFactorObjectCode
+	AccessGroupObjectCode
+	// FairPlayObjectCode is the errors of the cases, the reports and the decisions of the jury (detail codes from 1, never above 99).
+	FairPlayObjectCode
+	// EventStaffObjectCode is the errors of the staff page of an event (detail codes from 1, never above 99).
+	EventStaffObjectCode
+	// AccessRoleObjectCode is the errors of the roles and grants of the access model (detail codes from 1, never above 99).
+	AccessRoleObjectCode
+	// ExerciseLifecycleObjectCode continues ExerciseObjectCode, which has no free detail code left: the refusals
+	// to remove a module or its draft (detail codes from 1, never above 99).
+	ExerciseLifecycleObjectCode
+	// ExerciseWarningObjectCode is the warnings of a module: what is told and refuses nothing (detail codes from 1).
+	ExerciseWarningObjectCode
 )

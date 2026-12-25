@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	errorJournalModel "github.com/cybericebox/backend/internal/model/errorJournal"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -133,12 +134,6 @@ func TestEveryRouteIsGatedAndWritesNeedTheWritePermission(t *testing.T) {
 		call(r, rt.method, rt.path, "{}")
 		require.Equal(t, []rbac.Permission{rt.want}, gate.hit, rt.method+" "+rt.path)
 	}
-	// nobody holds them except through "*", which only a super admin has
-	for _, role := range []rbac.Role{rbac.RoleAdmin, rbac.RoleAdminViewer, rbac.RoleUser, rbac.RolePublic} {
-		assert.False(t, role.HasPermission(rbac.PermPlatformErrorsRead), role)
-		assert.False(t, role.HasPermission(rbac.PermPlatformErrorsWrite), role)
-	}
-	assert.True(t, rbac.RoleSuperAdmin.HasPermission(rbac.PermPlatformErrorsWrite))
 }
 
 func TestListParsesFiltersAndReturnsGroups(t *testing.T) {
@@ -148,7 +143,7 @@ func TestListParsesFiltersAndReturnsGroups(t *testing.T) {
 	w := call(r, http.MethodGet, "/api/admin/errors?kind=panic,http_403&kind=job&status=open&q=boom&request=0198C1F2&from=2026-10-01T00:00:00Z&limit=20&offset=40", "")
 	require.Equal(t, 200, w.Code, w.Body.String())
 	assert.Equal(t, []errorJournalModel.Kind{"panic", "http_403", "job"}, uc.filter.Kinds)
-	assert.Equal(t, errorJournalModel.StatusOpen, uc.filter.Status)
+	assert.Equal(t, []errorJournalModel.Status{errorJournalModel.StatusOpen}, uc.filter.Statuses)
 	assert.Equal(t, "boom", uc.filter.Query)
 	assert.Equal(t, "0198C1F2", uc.filter.Request)
 	assert.Equal(t, 20, uc.filter.Limit)
@@ -157,6 +152,9 @@ func TestListParsesFiltersAndReturnsGroups(t *testing.T) {
 	assert.Nil(t, uc.filter.To)
 	body := data(t, w)
 	assert.EqualValues(t, 1, body["Total"])
+
+	require.Equal(t, 200, call(r, http.MethodGet, "/api/admin/errors?status=open&status=ignored", "").Code)
+	assert.Equal(t, []errorJournalModel.Status{"open", "ignored"}, uc.filter.Statuses)
 	item := body["Items"].([]any)[0].(map[string]any)
 	assert.Equal(t, "panic", item["Kind"])
 	assert.EqualValues(t, 3, item["Occurrences"])
@@ -307,6 +305,15 @@ func TestSampleCarriesTheDispatchOfAMailFailure(t *testing.T) {
 	for _, details := range []map[string]string{nil, {"dispatch_id": "not-a-uuid"}, {"other": "x"}} {
 		if got := sampleOf(errorJournalModel.Sample{Details: details}); got.DispatchID != nil {
 			t.Fatalf("no dispatch for %v: %v", details, got.DispatchID)
+		}
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (g *gateRecorder) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
 		}
 	}
 }

@@ -26,7 +26,6 @@ import (
 // calls panic on the nil embedded interface.
 type sectionsUseCase struct {
 	IUseCase
-	levels     []eventAnalyticsUseCase.Level
 	thresholds eventAnalyticsModel.IntegrityThresholds
 	filter     eventAnalyticsUseCase.IntegrityFilter
 	integrity  eventAnalyticsUseCase.IntegrityView
@@ -39,9 +38,8 @@ type sectionsUseCase struct {
 	stands     eventAnalyticsUseCase.StandsView
 }
 
-func (f *sectionsUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
-	f.levels = append(f.levels, level)
-	return nil
+func (f *sectionsUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, rbac.Claims) (eventAnalyticsModel.Access, error) {
+	return eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true, Traffic: true}, nil
 }
 
 func (f *sectionsUseCase) GetEventAnalyticsIntegrity(_ context.Context, _ uuid.UUID, _, _ *time.Time, th eventAnalyticsModel.IntegrityThresholds, filter eventAnalyticsUseCase.IntegrityFilter) (eventAnalyticsUseCase.IntegrityView, error) {
@@ -114,14 +112,17 @@ func TestIntegrityIsSensitiveAndReadsThresholdsAndFilter(t *testing.T) {
 	team, task := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	w := serveSections(t, uc, sectionsURL("integrity?floorElementary=3&floorHard=200&bruteForceAttempts=9&bruteForceWindow=45&followGap=20&signal=too_fast&reviewed=no&teamId="+team.String()+"&challengeId="+task.String()))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Equal(t, []eventAnalyticsUseCase.Level{eventAnalyticsUseCase.LevelSensitive}, uc.levels)
 	want := eventAnalyticsModel.DefaultIntegrityThresholds()
 	want.Floors["elementary"], want.Floors["hard"] = 3*time.Second, 200*time.Second
 	want.BruteForceAttempts, want.BruteForceWindow, want.FollowGap = 9, 45*time.Second, 20*time.Second
 	require.Equal(t, want, uc.thresholds)
 	require.Equal(t, eventAnalyticsUseCase.IntegrityFilter{
-		Signal: eventAnalyticsModel.IntegrityTooFast, TeamID: team, ChallengeID: task, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
+		Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast}, TeamIDs: []uuid.UUID{team}, ChallengeIDs: []uuid.UUID{task}, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
 	}, uc.filter)
+
+	uc = &sectionsUseCase{}
+	require.Equal(t, http.StatusOK, serveSections(t, uc, sectionsURL("integrity?signal=too_fast&signal=no_access")).Code)
+	require.Equal(t, []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast, eventAnalyticsModel.IntegrityNoAccess}, uc.filter.Signals)
 
 	// No parameters: the defaults and no filter.
 	uc = &sectionsUseCase{}
@@ -159,7 +160,6 @@ func TestIntegrityExportIsSensitiveToo(t *testing.T) {
 	}}}}
 	w := serveSections(t, uc, sectionsURL("integrity/export.csv"))
 	require.Equal(t, http.StatusOK, w.Code)
-	require.Equal(t, []eventAnalyticsUseCase.Level{eventAnalyticsUseCase.LevelSensitive}, uc.levels)
 	require.Contains(t, w.Body.String(), "'=cmd()", "formulas in cells are neutralized")
 	require.Contains(t, w.Body.String(), "no_access; too_fast")
 }
@@ -183,16 +183,12 @@ func TestIntegrityFlagsAndReviewsAreSensitive(t *testing.T) {
 	require.Equal(t, []uuid.UUID{tc}, uc.unreviewed)
 	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodPut, sectionsURL("integrity/solves/nope/review"), `{}`).Code)
 	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodPut, url, `{`).Code)
-	for _, level := range uc.levels {
-		require.Equal(t, eventAnalyticsUseCase.LevelSensitive, level)
-	}
 }
 
 func TestStandsNeedSectionAccess(t *testing.T) {
 	uc := &sectionsUseCase{stands: eventAnalyticsUseCase.StandsView{Available: true, Teams: []eventAnalyticsUseCase.StandTeamView{{TeamName: "A", Status: "ready"}}}}
 	w := serveSections(t, uc, sectionsURL("stands"))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Equal(t, []eventAnalyticsUseCase.Level{eventAnalyticsUseCase.LevelSections}, uc.levels)
 	require.Contains(t, w.Body.String(), `"TeamName":"A"`)
 
 	w = serveSections(t, uc, sectionsURL("stands/export.csv"))
@@ -255,9 +251,6 @@ func TestIntegrityDismissalsAreSensitive(t *testing.T) {
 	require.Equal(t, http.StatusOK, serveSectionsWith(t, uc, http.MethodDelete, sectionsURL("integrity/dismissals/"+id.String()), "").Code)
 	require.Equal(t, []uuid.UUID{id}, uc.removed)
 	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodDelete, sectionsURL("integrity/dismissals/nope"), "").Code)
-	for _, level := range uc.levels {
-		require.Equal(t, eventAnalyticsUseCase.LevelSensitive, level)
-	}
 }
 
 func TestIntegrityResponseCarriesCrossFlagAndAnswers(t *testing.T) {

@@ -42,10 +42,12 @@ SELECT sqlc.embed(exercises),
        COALESCE(visible.description, exercises.description)::text AS visible_description,
        COALESCE(visible.tags, exercises.tags)::text[] AS visible_tags,
        exercise_status(draft_version_id, published_version_id, archived_at IS NOT NULL,
-                       sqlc.narg(viewer_id)::uuid IS NULL OR scope = 1)::text AS status
+                       sqlc.narg(viewer_id)::uuid IS NULL OR scope = 1
+                           OR exercise_draft_open_to(exercises.id, sqlc.narg(viewer_id)::uuid))::text AS status
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN sqlc.narg(viewer_id)::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_draft_open_to(exercises.id, sqlc.narg(viewer_id)::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || sqlc.arg(search)::text || '%'
@@ -56,10 +58,12 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
     OR (sqlc.arg(scope)::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
+  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY (sqlc.arg(fits)::text[]))
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid))
   AND (exercises.created_at, exercises.id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
@@ -70,6 +74,7 @@ SELECT count(*)
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN sqlc.narg(viewer_id)::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_draft_open_to(exercises.id, sqlc.narg(viewer_id)::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || sqlc.arg(search)::text || '%'
@@ -80,10 +85,12 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
     OR (sqlc.arg(scope)::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
+  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY (sqlc.arg(fits)::text[]))
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid));
 
 -- name: ListExercisesPage :many
@@ -92,13 +99,15 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
 -- event) — for the others a catalog exercise is simply "published".
 -- tags: any of them; tags_all: every one of them; tags_none: none of them.
 -- statuses: any of them (empty: every status). archived: exclude | only | any.
--- difficulty_min/max: the rounded average level 1..6, inclusive (0: no bound).
+-- difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound); difficulties: that level is any of
+-- them (empty: any).
 WITH listed AS (SELECT e.id,
                        COALESCE(version.name, e.name)::text AS visible_name,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, sqlc.narg(viewer_id)::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -117,18 +126,27 @@ WITH listed AS (SELECT e.id,
                                       ORDER BY task.position), '{}')::text[] AS task_names,
                        -- How many variants the visible snapshot has; NULL without a snapshot.
                        CASE WHEN jsonb_typeof(version.variants) = 'array' THEN jsonb_array_length(version.variants) END AS variant_count,
-                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name
+                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name,
+                       author.id AS author_id
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, sqlc.narg(viewer_id)::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE (sqlc.arg(search)::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || sqlc.arg(search)::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || sqlc.arg(search)::text || '%')
                   AND (coalesce(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && sqlc.arg(tags)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_all)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> sqlc.arg(tags_all)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_none)::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && sqlc.arg(tags_none)::text[])
-                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR e.created_by = ANY (sqlc.arg(author_ids)::uuid[]))
+                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(author_ids)::uuid[]))
                   AND (CASE sqlc.arg(archived)::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -137,15 +155,18 @@ WITH listed AS (SELECT e.id,
                     OR (sqlc.arg(scope)::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR e.owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
                   AND (sqlc.arg(infrastructure)::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
+                  AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY (sqlc.arg(difficulties)::int[]))
+                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY (sqlc.arg(fits)::text[]))
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
-SELECT sqlc.embed(exercises), listed.status, listed.author_name,
+SELECT sqlc.embed(exercises), listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
        -- NULL scans badly into float64: the flag says whether there is one.
        (listed.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -189,7 +210,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, sqlc.narg(viewer_id)::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -210,14 +232,22 @@ WITH listed AS (SELECT e.id,
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, sqlc.narg(viewer_id)::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE (sqlc.arg(search)::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || sqlc.arg(search)::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || sqlc.arg(search)::text || '%')
                   AND (coalesce(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && sqlc.arg(tags)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_all)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> sqlc.arg(tags_all)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_none)::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && sqlc.arg(tags_none)::text[])
-                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR e.created_by = ANY (sqlc.arg(author_ids)::uuid[]))
+                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(author_ids)::uuid[]))
                   AND (CASE sqlc.arg(archived)::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -226,13 +256,16 @@ WITH listed AS (SELECT e.id,
                     OR (sqlc.arg(scope)::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR e.owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
                   AND (sqlc.arg(infrastructure)::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
+                  AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY (sqlc.arg(difficulties)::int[]))
+                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY (sqlc.arg(fits)::text[]))
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT count(*)
 FROM listed
@@ -246,7 +279,12 @@ SELECT author.id,
        COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS name,
        count(*)::bigint                                                             AS exercise_count
 FROM exercises e
-JOIN users author ON author.id = e.created_by
+JOIN users author ON author.id = CASE WHEN e.scope = 0
+    THEN (SELECT g.subject_id
+          FROM module_access_grants g
+          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+          LIMIT 1)
+    ELSE e.created_by END
 WHERE (sqlc.arg(search)::text = ''
     OR concat_ws(' ', author.first_name, author.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(ids)::uuid[]))
@@ -262,6 +300,7 @@ LIMIT sqlc.arg(limit_val);
 SELECT tag::text AS tag, count(DISTINCT e.id)::bigint AS exercise_count
 FROM exercises AS e
 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, sqlc.narg(viewer_id)::uuid)
     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
 CROSS JOIN LATERAL unnest(COALESCE(version.tags, e.tags)) AS tag
 WHERE (sqlc.arg(prefix)::text = ''
@@ -278,7 +317,8 @@ LIMIT sqlc.arg(limit_val);
 -- the domain (Exercise.HasUnpublishedChanges) without asking.
 -- label is deliberately not compared: it names snapshots, never content.
 SELECT (d.variants <> p.variants OR d.admin_note <> p.admin_note
-    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags)::boolean AS differs
+    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags OR d.narrative <> p.narrative
+    OR d.sources->>'hash' IS DISTINCT FROM p.sources->>'hash')::boolean AS differs
 FROM exercises e
 JOIN exercise_versions d ON d.id = e.draft_version_id
 JOIN exercise_versions p ON p.id = e.published_version_id
@@ -298,20 +338,6 @@ WHERE EXISTS (SELECT 1
               WHERE ee.event_id = ev.id
                 AND ee.exercise_id = sqlc.arg(exercise_id))
 ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ev.id;
-
--- name: ListManagedExerciseAttachments :many
--- The active attachments of the exercise in the events the user belongs to, with the user's role there: what a
--- non-admin reader may see the fixed flags of.
-SELECT ee.exercise_version_id,
-       ee.variant_mode,
-       ee.fixed_variant_index,
-       member.role
-FROM event_exercises ee
-JOIN event_managers member ON member.event_id = ee.event_id
-WHERE ee.exercise_id = sqlc.arg(exercise_id)
-  AND member.user_id = sqlc.arg(user_id)
-  AND ee.status = 0
-  AND ee.detached_at IS NULL;
 
 -- name: ListExercisesEventAccess :many
 -- The "selected events" of a page of exercises in one query, with the
@@ -337,25 +363,30 @@ ON CONFLICT DO NOTHING;
 -- name: IsExerciseReadableBy :one
 SELECT exercise_readable_by(sqlc.arg(exercise_id), sqlc.arg(viewer_id))::boolean;
 
--- name: IsExerciseAvailableToEvent :one
-SELECT exercise_available_to_event(sqlc.arg(exercise_id), sqlc.arg(event_id))::boolean;
+-- name: IsExerciseUsableBy :one
+-- Whether the person may connect the module to the event.
+SELECT exercise_usable_by(sqlc.arg(exercise_id), sqlc.arg(user_id), sqlc.arg(event_id))::boolean;
 
 -- name: GetExerciseInfrastructure :one
 SELECT exercise_has_infrastructure(sqlc.arg(exercise_id))::boolean;
 
 -- name: ListExerciseCardExtras :many
 -- Card decorations for a page of exercises in one query: owner event name,
--- fork source name, infrastructure and a pending proposal.
+-- fork source name, infrastructure, a pending proposal and the sources of the working copy (shown to editors only).
 SELECT e.id,
+       working.sources,
        COALESCE(NULLIF(owner.internal_name, ''), owner.name, '')::text AS owner_event_name,
        COALESCE(source_version.name, source.name, '')::text AS forked_from_name,
        exercise_has_infrastructure(e.id)::boolean AS infrastructure,
+       exercise_version_fit(e.published_version_id)::text AS fit,
+       exercise_version_without_flag(e.published_version_id)::integer AS without_flag,
        proposal.id AS pending_proposal_id
 FROM exercises e
 LEFT JOIN events owner ON owner.id = e.owner_event_id
 LEFT JOIN exercises source ON source.id = e.forked_from_exercise_id
 LEFT JOIN exercise_versions source_version ON source_version.id = e.forked_from_version_id
 LEFT JOIN exercise_proposals proposal ON proposal.exercise_id = e.id AND proposal.status = 0
+LEFT JOIN exercise_versions working ON working.id = COALESCE(e.draft_version_id, e.published_version_id)
 WHERE e.id = ANY (sqlc.arg(ids)::uuid[]);
 
 -- name: ListFileExerciseIDs :many
@@ -373,20 +404,25 @@ SELECT id, created_by
 FROM files
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 
+-- name: ListFileContentTypes :many
+-- The stored type of each of the files: the cover of a version must be a raster picture.
+SELECT id, content_type
+FROM files
+WHERE id = ANY (sqlc.arg(ids)::uuid[]);
+
 -- name: ListUserNames :many
 -- First and last name of the authors an exercise response shows (never the email).
 SELECT id, first_name, last_name
 FROM users
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 
--- name: ListUserEventMemberships :many
--- The events a user is a member of, for the exercises app rights summary.
-SELECT member.event_id, member.role,
+-- name: ListExerciseEventsByIDs :many
+-- The events of the exercises app rights summary.
+SELECT ev.id,
        COALESCE(NULLIF(ev.internal_name, ''), ev.name)::text AS name,
        ev.tag, ev.infrastructure_allowed
-FROM event_managers member
-JOIN events ev ON ev.id = member.event_id
-WHERE member.user_id = sqlc.arg(user_id)
+FROM events ev
+WHERE ev.id = ANY (sqlc.arg(ids)::uuid[])
 ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ev.id;
 
 -- name: ArchiveEventExercises :exec
@@ -434,3 +470,15 @@ LIMIT 200;
 SELECT infrastructure_allowed
 FROM events
 WHERE id = sqlc.arg(id);
+
+-- name: ListModuleAuthors :many
+-- Who owns each of the catalog modules now; a module left without an author has no row.
+SELECT exercise_id, subject_id AS user_id
+FROM module_access_grants
+WHERE exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[])
+  AND role_key = 'module_owner'
+  AND subject_type = 'user';
+
+-- name: AnyCatalogModule :one
+-- Whether any of the modules is a catalog one.
+SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ANY (sqlc.arg(exercise_ids)::uuid[]) AND scope = 0);

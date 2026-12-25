@@ -18,7 +18,8 @@ import (
 func TestCatalogColumnsReadAndSave(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	actor := exercise.Actor{UserID: uuid.Must(uuid.NewV7())}
 	key := postgres.GetUserUIPreferenceParams{UserID: actor.UserID, Key: "catalog.columns"}
 
@@ -52,7 +53,8 @@ func TestCatalogColumnsReadAndSave(t *testing.T) {
 func TestCatalogColumnsKeepTheWidth(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	actor := exercise.Actor{UserID: uuid.Must(uuid.NewV7())}
 	key := postgres.GetUserUIPreferenceParams{UserID: actor.UserID, Key: "catalog.columns"}
 

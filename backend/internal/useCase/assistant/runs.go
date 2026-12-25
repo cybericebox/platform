@@ -32,6 +32,12 @@ type (
 	// RunStore keeps the runs, their events and the judged answers (assistantRunRepo.Repository).
 	RunStore interface {
 		Create(ctx context.Context, run assistantModel.Run, now time.Time) error
+		// CreateAll stores the runs of one request (one actor) in one step: the cap of the actor's active runs (maxActive) is
+		// checked and every run inserted atomically (assistantRunRepo.ErrLimit, ErrActive: none is stored).
+		CreateAll(ctx context.Context, runs []assistantModel.Run, maxActive int, now time.Time) error
+		// IdleOpponentLabs are the live test labs (not handed to removal at now) of opponent runs in which none of their runs is
+		// active, oldest lease first.
+		IdleOpponentLabs(ctx context.Context, now time.Time, limit int) ([]assistantModel.RunLab, error)
 		Get(ctx context.Context, id uuid.UUID) (assistantModel.Run, bool, error)
 		LabOfRequest(ctx context.Context, requestID string) (assistantModel.Run, bool, error)
 		SetAnswered(ctx context.Context, id uuid.UUID, now time.Time) error
@@ -39,6 +45,8 @@ type (
 		OpponentsOfVariant(ctx context.Context, variant uuid.UUID, limit int) ([]assistantModel.Run, error)
 		Active(ctx context.Context, limit int) ([]assistantModel.Run, error)
 		CountActiveOf(ctx context.Context, actor uuid.UUID) (int, error)
+		// OthersActiveOnLab is how many active runs other than except work in the lab of a test deploy.
+		OthersActiveOnLab(ctx context.Context, deploy, except uuid.UUID) (int, error)
 		SetAccessClient(ctx context.Context, id uuid.UUID, client string, now time.Time) error
 		SetRunning(ctx context.Context, id uuid.UUID, now time.Time) (bool, error)
 		Close(ctx context.Context, id uuid.UUID, end assistantModel.RunState, reason string, now time.Time) (bool, error)
@@ -65,7 +73,7 @@ type (
 	LabRunner interface {
 		AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) error
 		DeployVariantTest(ctx context.Context, owner, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
-		DeployVariantTestWithTools(ctx context.Context, owner, versionID, variantID uuid.UUID, length time.Duration, place exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error)
+		DeployVariantTestWithTools(ctx context.Context, owner, versionID, variantID uuid.UUID, length time.Duration, places []exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error)
 		DestroyDeployTest(ctx context.Context, owner, deployID uuid.UUID) error
 		TestLabState(ctx context.Context, owner, deployID uuid.UUID) (exerciseUseCase.LabState, error)
 		MintLabClient(ctx context.Context, owner, deployID uuid.UUID, client string) (string, error)
@@ -74,7 +82,7 @@ type (
 		RunTarget(ctx context.Context, versionID, variantID uuid.UUID, want time.Duration) (exerciseUseCase.RunTarget, error)
 		RunMaterials(ctx context.Context, owner, deployID uuid.UUID) (exerciseUseCase.Materials, error)
 		RunStateTasks(ctx context.Context, owner, deployID uuid.UUID) ([]exerciseUseCase.StateSubtask, error)
-		ControlAddress(ctx context.Context, owner, deployID uuid.UUID) (string, error)
+		ControlAddress(ctx context.Context, owner, deployID uuid.UUID, index int) (string, error)
 		RunSolvedSubtasks(ctx context.Context, owner, deployID uuid.UUID) (map[string]bool, error)
 		// RunLabRef is the lab group and the lab of the run's test lab, as the laboratory names them.
 		RunLabRef(ctx context.Context, owner, deployID uuid.UUID) (group, lab string, err error)
@@ -94,8 +102,20 @@ type (
 	}
 )
 
+// runsReady: runs can be read, stopped and followed. A run is only started with a connection (see requireBrain).
 func (u *UseCase) runsReady() error {
-	if !u.Enabled() || u.runs == nil || u.labs == nil {
+	if !u.wired() || u.runs == nil || u.labs == nil {
+		return assistantModel.ErrAssistantUnavailable.Err()
+	}
+	return nil
+}
+
+// requireBrain is runsReady plus a stored connection to run at.
+func (u *UseCase) requireBrain(ctx context.Context) error {
+	if err := u.runsReady(); err != nil {
+		return err
+	}
+	if !u.Enabled(ctx) {
 		return assistantModel.ErrAssistantUnavailable.Err()
 	}
 	return nil
@@ -106,7 +126,7 @@ func (u *UseCase) runsReady() error {
 // run is returned as it is, still starting. A variant has at most one active run, a user a few. A variant without devices
 // has no lab (its test deploy is only a row with the pinned answers): the run gets materials and answers only.
 func (u *UseCase) StartGraderRun(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) (assistantModel.Run, error) {
-	if err := u.runsReady(); err != nil {
+	if err := u.requireBrain(ctx); err != nil {
 		return assistantModel.Run{}, err
 	}
 	if err := u.labs.AuthorizeTestDeploy(ctx, actor, exerciseID, versionID, variantID); err != nil {
@@ -136,11 +156,15 @@ func (u *UseCase) StartGraderRun(ctx context.Context, actor exerciseUseCase.Acto
 		Actor: actor.UserID, Role: assistantModel.RoleGrader, State: assistantModel.RunStarting, CreatedAt: now, UpdatedAt: now,
 		ExpiresAt: now.Add(u.runMax),
 	}
-	if err = u.runs.Create(ctx, run, now); err != nil {
+	// The cap is checked again with the insert, under the user's lock: a request made at the same moment passed the first check too.
+	if err = u.runs.CreateAll(ctx, []assistantModel.Run{run}, u.maxActive, now); err != nil {
 		// The lab was made for nothing: take it down again, whatever the cause.
 		u.dropLab(ctx, actor.UserID, deployID)
 		if errors.Is(err, assistantRunRepo.ErrActive) {
 			return assistantModel.Run{}, assistantModel.ErrAssistantRunActive.Err()
+		}
+		if errors.Is(err, assistantRunRepo.ErrLimit) {
+			return assistantModel.Run{}, assistantModel.ErrAssistantRunLimit.Err()
 		}
 		return assistantModel.Run{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save the run").Err()
 	}
@@ -305,7 +329,7 @@ func (u *UseCase) LabClients(ctx context.Context, owner uuid.UUID) []exerciseUse
 	var out []exerciseUseCase.LabClient
 	for _, r := range runs {
 		if r.Actor == owner && r.AccessClient != "" {
-			out = append(out, exerciseUseCase.LabClient{Name: r.AccessClient, DeployID: r.DeployID, Control: isBotRun(r)})
+			out = append(out, exerciseUseCase.LabClient{Name: r.AccessClient, DeployID: r.DeployID, Control: isBotRun(r), ToolsIndex: r.ToolsIndex})
 		}
 	}
 	return out

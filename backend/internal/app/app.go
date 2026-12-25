@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/useCase/keyrotation"
 	"github.com/cybericebox/backend/internal/useCase/notification/startupdefaults"
 	"os"
@@ -22,6 +24,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabObservationRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/infrastructureAgentRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/keyRotationRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/labActivityRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labCheckRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labPlacementRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labTrafficRepo"
@@ -78,6 +81,10 @@ func Run(cfg *config.Config) {
 	})); err != nil {
 		log.Fatal().Err(err).Msg("Secrets guard: refusing to start")
 	}
+	// Stored authenticator secrets cannot be opened without the platform key: every step-up with an app would fail.
+	if err := guardTOTPKey(ctx, secondFactorRepo.New(repo), cls.platformCipher); err != nil {
+		log.Fatal().Err(err).Msg("Second factor: refusing to start")
+	}
 
 	// job worker client
 	// Every failed attempt, discard and panic of a job goes to the error journal. River runs on the job pool;
@@ -117,6 +124,10 @@ func Run(cfg *config.Config) {
 		log.Fatal().Err(err).Msg("Failed to load the revoked sessions")
 	}
 
+	// The key check of AUTHZ_MODE compare and keys: the grants of the database (a person's own and their groups'),
+	// cached per access_version. Always built: GET /auth/access reads it in every mode, and the access groups use it
+	// for the delegation rule.
+
 	// ── useCases ──
 	deps := useCase.Dependencies{
 		Repo:               repo,
@@ -142,6 +153,7 @@ func Run(cfg *config.Config) {
 		ErrorJournal:       errorJournalConfig(cfg),
 		Telegram:           telegram.New(cfg.Telegram.BotToken),
 	}
+	withBrainConfig(&deps, cfg)
 	applyTunables(cfg.Tunables)
 	labIssuer, err := labaccess.New(labaccess.Config{
 		SessionTTL: cfg.LabSession.TTL,
@@ -175,6 +187,7 @@ func Run(cfg *config.Config) {
 		Cipher:        cipherOrNil(cls.platformCipher),
 		Fleet:         fleet,
 		Enroll:        labagent.Enroll,
+		EnvAgent:      agentfleet.EnvAgent{Endpoint: cfg.Infrastructure.Agent.Endpoint, ServerName: cfg.Infrastructure.Agent.ServerName},
 		Monitor: func(ctx context.Context, member *labagent.Member) error {
 			runner := labMonitoring.NewRunner(repo.Pool(), func(ctx context.Context, request *labpb.MonitoringRequest) (labMonitoring.Stream, error) {
 				return member.Client.Monitoring(ctx, request)
@@ -248,7 +261,13 @@ func Run(cfg *config.Config) {
 			})
 			// The results of the checks of the labs (contract 1.5) are recorded per lab; the task state is read from them.
 			runner = runner.WithChecksSink(labMonitoring.NewChecksRecorder(labCheckRepo.New(repo.Pool()), time.Now))
-			runner = runner.WithLinkSink(agentLink{journal: ucs.Journal, id: member.ID, name: member.Name})
+			// The public address a participant's VPN peer comes from: kept for the person and the platform admin only.
+			runner = runner.WithAddressesSink(labMonitoring.NewAddressesRecorder(labActivityRepo.New(repo), time.Now))
+			runner = runner.WithLinkSink(agentLink{journal: ucs.Journal, id: member.ID, name: member.Name, fleet: fleet})
+			// Readiness of the labs comes from the stream; a stream that is down is not believed.
+			runner = runner.WithLabsSink(func(_ context.Context, snapshot bool, labs []*labpb.Lab, deleted []*labpb.MonitoringDeletedKey, observedAt time.Time) {
+				fleet.ObserveStreamLabs(member, snapshot, labs, deleted, observedAt)
+			})
 			// The agent's reservations: their phase, the ending notice and the usage drive the calendar's parts.
 			runner = runner.WithReservationsSink(func(ctx context.Context, snapshot bool, reservations []*labpb.Reservation, deleted []string) error {
 				listed, gone := labagent.ReservationsOf(reservations, deleted)
@@ -306,6 +325,8 @@ func Run(cfg *config.Config) {
 			RateLimit:            cfg.RateLimit,
 			Inflight:             cfg.Inflight,
 			ErrorJournal:         ucs.Journal,
+			Rights:               rightsRepo.New(repo.Queries),
+			Factors:              factorsOf(cfg.Auth, ucs),
 		},
 	)
 	ctrl.Start()

@@ -66,6 +66,30 @@ func (u *ExerciseUseCase) secretValueGroups(variants []exerciseModel.Variant) []
 	return out
 }
 
+// contentFileSizes is the size of every file a theory task offers to download, by file id, for the row that names it.
+// Best effort, like attachmentHashes.
+func (u *ExerciseUseCase) contentFileSizes(ctx context.Context, variants []exerciseModel.Variant) map[uuid.UUID]int64 {
+	var ids []uuid.UUID
+	for _, variant := range variants {
+		for _, task := range variant.Tasks {
+			for _, block := range task.Content {
+				if block.Type == exerciseModel.ContentFile && block.FileID != uuid.Nil {
+					ids = append(ids, block.FileID)
+				}
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	sizes, err := u.exercises.FileSizes(ctx, ids)
+	if err != nil {
+		log.Warn().Err(err).Msg("exercise file sizes unavailable")
+		return nil
+	}
+	return sizes
+}
+
 // attachmentHashes is the sha256 hex of every attached file's bytes, by file id (stored with the file on upload and
 // import). Best effort: a failed lookup leaves the hashes out rather than failing the read.
 func (u *ExerciseUseCase) attachmentHashes(ctx context.Context, variants []exerciseModel.Variant) map[uuid.UUID]string {

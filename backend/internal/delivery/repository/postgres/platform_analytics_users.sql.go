@@ -74,6 +74,7 @@ WITH joined AS (
     LEFT JOIN event_teams t ON t.id = p.team_id
     WHERE p.status = 2
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
       AND COALESCE(p.decided_at, p.created_at) < $1::timestamptz
     GROUP BY p.user_id
 )
@@ -94,7 +95,7 @@ type GetPlatformUsersRetentionRow struct {
 	Never           int64 `json:"never"`
 }
 
-// How many events each account took part in (approved, moderators team
+// How many events each account took part in (approved, moderators team and hidden teams
 // excluded) up to the end of the window: 1, 2, 3 or more, and never.
 func (q *Queries) GetPlatformUsersRetention(ctx context.Context, toAt time.Time) (GetPlatformUsersRetentionRow, error) {
 	row := q.db.QueryRow(ctx, getPlatformUsersRetention, toAt)
@@ -106,6 +107,31 @@ func (q *Queries) GetPlatformUsersRetention(ctx context.Context, toAt time.Time)
 		&i.Never,
 	)
 	return i, err
+}
+
+const listPlatformAnalyticsRoleKeys = `-- name: ListPlatformAnalyticsRoleKeys :many
+SELECT key FROM access_roles WHERE event_id IS NULL
+`
+
+// The platform roles the people can be filtered by.
+func (q *Queries) ListPlatformAnalyticsRoleKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listPlatformAnalyticsRoleKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPlatformUsersDailyActive = `-- name: ListPlatformUsersDailyActive :many
@@ -177,10 +203,10 @@ WITH top AS (
     SELECT p.user_id, count(*)::bigint AS events_joined
     FROM event_participants p
     LEFT JOIN event_teams t ON t.id = p.team_id
-    WHERE p.status = 2 AND NOT COALESCE(t.moderators, false)
+    WHERE p.status = 2 AND NOT COALESCE(t.moderators, false) AND NOT COALESCE(t.hidden, false)
     GROUP BY p.user_id
 ), ranked AS (
-    SELECT u.id, u.first_name, u.last_name, u.email, u.role, top.events_joined, u.last_seen
+    SELECT u.id, u.first_name, u.last_name, u.email, access_user_role(u.id)::text AS role, top.events_joined, u.last_seen
     FROM top
     JOIN users u ON u.id = top.user_id AND u.deleted_at IS NULL
     ORDER BY top.events_joined DESC, u.last_seen DESC NULLS LAST, u.id
@@ -190,7 +216,7 @@ SELECT r.id, r.first_name, r.last_name, r.email, r.role, r.events_joined, r.last
        COALESCE((SELECT count(DISTINCT a.team_challenge_id)
                  FROM events e
                  JOIN effective_challenge_attempts a ON a.event_id = e.id AND a.user_id = r.id
-                 JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+                 JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
                  WHERE a.effective_correct), 0)::bigint AS solves
 FROM ranked r
 ORDER BY r.events_joined DESC, r.last_seen DESC NULLS LAST, r.id
@@ -207,7 +233,7 @@ type ListPlatformUsersPeopleRow struct {
 	Solves       int64     `json:"solves"`
 }
 
-// The most active accounts: events joined (approved, moderators team
+// The most active accounts: events joined (approved, moderators team and hidden teams
 // excluded), then most recently seen; at most `limit_val` rows. Solves are
 // counted for these rows only (distinct team tasks with an effectively
 // correct attempt of the account). Per-user data: super_admin only.
@@ -245,21 +271,27 @@ WITH joined AS (
     SELECT p.user_id, count(*)::bigint AS events_joined
     FROM event_participants p
     LEFT JOIN event_teams t ON t.id = p.team_id
-    WHERE p.status = 2 AND NOT COALESCE(t.moderators, false)
+    WHERE p.status = 2 AND NOT COALESCE(t.moderators, false) AND NOT COALESCE(t.hidden, false)
     GROUP BY p.user_id
 ), solved AS (
     SELECT a.user_id, count(DISTINCT a.team_challenge_id)::bigint AS solves
     FROM effective_challenge_attempts a
-    JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE a.effective_correct
     GROUP BY a.user_id
 ), people AS (
-    SELECT u.id, u.first_name, u.last_name, u.email, u.role, j.events_joined, COALESCE(s.solves, 0)::bigint AS solves, u.last_seen
+    SELECT u.id, u.first_name, u.last_name, u.email, access_user_role(u.id)::text AS role, j.events_joined, COALESCE(s.solves, 0)::bigint AS solves, u.last_seen
     FROM joined j
     JOIN users u ON u.id = j.user_id AND u.deleted_at IS NULL
     LEFT JOIN solved s ON s.user_id = u.id
     WHERE ($5::text = '' OR u.email ILIKE '%' || $5::text || '%'
            OR (u.first_name || ' ' || u.last_name) ILIKE '%' || $5::text || '%')
+      -- A role given on everything, directly or through a group; "user" is an account with none.
+      AND (COALESCE(cardinality($6::text[]), 0) = 0
+           OR EXISTS (SELECT 1 FROM access_granted g
+                      WHERE g.user_id = u.id AND g.event_id IS NULL AND g.role_key = ANY ($6::text[]))
+           OR ('user' = ANY ($6::text[])
+               AND NOT EXISTS (SELECT 1 FROM access_granted g WHERE g.user_id = u.id AND g.event_id IS NULL)))
 )
 SELECT p.id, p.first_name, p.last_name, p.email, p.role, p.events_joined, p.solves, p.last_seen,
        count(*) OVER ()::bigint AS total
@@ -282,11 +314,12 @@ LIMIT $4 OFFSET $3
 `
 
 type ListPlatformUsersPeoplePageParams struct {
-	SortBy    string `json:"sort_by"`
-	SortDir   string `json:"sort_dir"`
-	OffsetVal int32  `json:"offset_val"`
-	LimitVal  int32  `json:"limit_val"`
-	Search    string `json:"search"`
+	SortBy    string   `json:"sort_by"`
+	SortDir   string   `json:"sort_dir"`
+	OffsetVal int32    `json:"offset_val"`
+	LimitVal  int32    `json:"limit_val"`
+	Search    string   `json:"search"`
+	Roles     []string `json:"roles"`
 }
 
 type ListPlatformUsersPeoplePageRow struct {
@@ -301,7 +334,7 @@ type ListPlatformUsersPeoplePageRow struct {
 	Total        int64     `json:"total"`
 }
 
-// Every account that joined an event (approved, the moderators team excluded), filtered by a search over the name and
+// Every account that joined an event (approved, the moderators team and hidden teams excluded), filtered by a search over the name and
 // the email, sorted by a column and cut to one page; total is the size of the filtered list. Solves are the distinct
 // team tasks with an effectively correct attempt of the account. Per-user data: super_admin only.
 func (q *Queries) ListPlatformUsersPeoplePage(ctx context.Context, arg ListPlatformUsersPeoplePageParams) ([]ListPlatformUsersPeoplePageRow, error) {
@@ -311,6 +344,7 @@ func (q *Queries) ListPlatformUsersPeoplePage(ctx context.Context, arg ListPlatf
 		arg.OffsetVal,
 		arg.LimitVal,
 		arg.Search,
+		arg.Roles,
 	)
 	if err != nil {
 		return nil, err

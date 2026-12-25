@@ -4,12 +4,14 @@ import (
 	"context"
 	"time"
 
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
@@ -19,6 +21,7 @@ import (
 
 type (
 	IUseCase interface {
+		LookupPeople(ctx context.Context, text string) ([]authUseCase.PersonHint, error)
 		ListUsers(ctx context.Context, f authUseCase.UsersFilter) (authUseCase.UsersListResult, error)
 		GetUserStats(ctx context.Context) (authUseCase.UserStats, error)
 		GetUser(ctx context.Context, userID uuid.UUID) (*authUseCase.UserDetail, error)
@@ -56,6 +59,7 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	Handler struct {
@@ -96,16 +100,18 @@ type (
 	}
 
 	userResponse struct {
-		EmailConfirmed bool                 `json:"EmailConfirmed"`
-		ID             uuid.UUID            `json:"ID"`
-		FirstName      string               `json:"FirstName"`
-		LastName       string               `json:"LastName"`
-		Email          string               `json:"Email"`
-		Picture        string               `json:"Picture"`
-		Role           rbac.Role            `json:"Role"`
-		Status         userModel.UserStatus `json:"Status"`
-		LastSeen       time.Time            `json:"LastSeen"`
-		CreatedAt      time.Time            `json:"CreatedAt"`
+		EmailConfirmed bool      `json:"EmailConfirmed"`
+		ID             uuid.UUID `json:"ID"`
+		FirstName      string    `json:"FirstName"`
+		LastName       string    `json:"LastName"`
+		Email          string    `json:"Email"`
+		Picture        string    `json:"Picture"`
+		Role           rbac.Role `json:"Role"`
+		// Roles are the keys of the roles held on everything; ["user"] when none.
+		Roles     []string             `json:"Roles"`
+		Status    userModel.UserStatus `json:"Status"`
+		LastSeen  time.Time            `json:"LastSeen"`
+		CreatedAt time.Time            `json:"CreatedAt"`
 		// SignInMethods: email (a password) and the linked providers; filled in the offset (page) list.
 		SignInMethods []string `json:"SignInMethods"`
 	}
@@ -134,6 +140,7 @@ type (
 		LastName       string               `json:"LastName"`
 		Email          string               `json:"Email"`
 		Role           rbac.Role            `json:"Role"`
+		Roles          []string             `json:"Roles"`
 		Status         userModel.UserStatus `json:"Status"`
 		EmailConfirmed bool                 `json:"EmailConfirmed"`
 		Picture        string               `json:"Picture"`
@@ -147,51 +154,56 @@ func NewUserAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 	return &Handler{useCase: useCase, prot: prot}
 }
 
+// Init mounts the user administration routes. Each declares its keys at platform scope (Appendix A.3.13 of the
+// access spec); the targets of status changes and deletion must rank lower (§6.4), which the use case checks.
 func (h *Handler) Init(router *gin.RouterGroup) {
+	// Whoever adds a person somewhere picks them by this search; the rights that admit are in routerights.
+	router.GET("people/lookup", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.AccessGrantsCreate, authz.AccessGroupsManage, authz.EventsStaffUpdate, authz.EventsCreate, authz.ExercisesAudiencesUpdate), h.prot.RequirePermission(rbac.PermSelf)),
+		middleware.RateLimitPerUser(lookupsPerMinute, lookupWindow), h.lookupPeople)
 	usersAPI := router.Group("users")
-	usersAPI.GET("", h.prot.RequirePermission(rbac.PermUsersRead), h.listUsers)
-	usersAPI.GET("facets", h.prot.RequirePermission(rbac.PermUsersRead), h.facets)
-	usersAPI.GET("stats", h.prot.RequirePermission(rbac.PermUsersRead), h.getUserStats)
-	usersAPI.GET(":userID", h.prot.RequirePermission(rbac.PermUsersRead), h.getUser)
-	usersAPI.PATCH(":userID/role", h.prot.RequirePermission(rbac.PermUsersRoleWrite), h.updateRole)
+	usersAPI.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), h.prot.RequirePermission(rbac.PermUsersRead)), h.listUsers)
+	usersAPI.GET("facets", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), h.prot.RequirePermission(rbac.PermUsersRead)), h.facets)
+	usersAPI.GET("stats", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), h.prot.RequirePermission(rbac.PermUsersRead)), h.getUserStats)
+	usersAPI.GET(":userID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersRead), h.prot.RequirePermission(rbac.PermUsersRead)), h.getUser)
+	usersAPI.PATCH(":userID/role", h.prot.Route(authz.AllOf(authz.SourcePlatform, authz.AccessGrantsCreate, authz.AccessGrantsDelete), h.prot.RequirePermission(rbac.PermUsersRoleWrite)), h.updateRole)
 	usersAPI.PATCH(
 		":userID/status",
-		h.prot.RequirePermission(rbac.PermUsersStatusWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersStatusUpdate), h.prot.RequirePermission(rbac.PermUsersStatusWrite)),
 		h.updateStatus,
 	)
-	usersAPI.DELETE(":userID", h.prot.RequirePermission(rbac.PermUsersDelete), h.deleteUser)
+	usersAPI.DELETE(":userID", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersDelete), h.prot.RequirePermission(rbac.PermUsersDelete)), h.deleteUser)
 	// Each request can mail up to 200 addresses: bound the requests per admin.
-	usersAPI.POST("invite", h.prot.RequirePermission(rbac.PermUsersInvite), h.invite)
+	usersAPI.POST("invite", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersInvite), h.prot.RequirePermission(rbac.PermUsersInvite)), h.invite)
 	usersAPI.GET(
 		":userID/participations",
-		h.prot.RequirePermission(rbac.PermUsersRead),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersRead), h.prot.RequirePermission(rbac.PermUsersRead)),
 		h.listParticipations,
 	)
 	usersAPI.POST(
 		":userID/sessions/end",
-		h.prot.RequirePermission(rbac.PermUsersStatusWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersStatusUpdate), h.prot.RequirePermission(rbac.PermUsersStatusWrite)),
 		h.endSessions,
 	)
 	usersAPI.POST(
 		":userID/invitation/resend",
-		h.prot.RequirePermission(rbac.PermUsersInvite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersInvite), h.prot.RequirePermission(rbac.PermUsersInvite)),
 		h.resendInvitation,
 	)
 	// One route per action: each is gated by the permission of its single counterpart.
 	usersAPI.POST(
 		"bulk/resend-invitation",
-		h.prot.RequirePermission(rbac.PermUsersInvite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersInvite), h.prot.RequirePermission(rbac.PermUsersInvite)),
 		h.bulkResend,
 	)
-	usersAPI.POST("bulk/block", h.prot.RequirePermission(rbac.PermUsersStatusWrite), h.bulkBlock)
+	usersAPI.POST("bulk/block", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersStatusUpdate), h.prot.RequirePermission(rbac.PermUsersStatusWrite)), h.bulkBlock)
 	usersAPI.POST(
 		"bulk/unblock",
-		h.prot.RequirePermission(rbac.PermUsersStatusWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersStatusUpdate), h.prot.RequirePermission(rbac.PermUsersStatusWrite)),
 		h.bulkUnblock,
 	)
 	usersAPI.POST(
 		"bulk/end-sessions",
-		h.prot.RequirePermission(rbac.PermUsersStatusWrite),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersStatusUpdate), h.prot.RequirePermission(rbac.PermUsersStatusWrite)),
 		h.bulkEndSessions,
 	)
 }
@@ -203,9 +215,17 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 // @Param    search  query     string  false  "search term"
 // @Param    role    query     string  false  "role filter (repeatable)"
 // @Param    cursor  query     string  false  "opaque pagination cursor"
+// @Param    status  query     []string  false  "account status, any of them"  collectionFormat(multi)
+// @Param    signIn  query     []string  false  "password | google | passkey, any of them (page-number mode)"  collectionFormat(multi)
 // @Param    pageSize  query     int     false  "page size (default 20)"
+// @Param    group   query     []string  false  "access group ids, any of them, not archived (repeatable); needs the right to see groups"  collectionFormat(multi)
+// @Param    event   query     []string  false  "event ids (repeatable); needs the right to see each of them"  collectionFormat(multi)
+// @Param    eventPart  query  string  false  "participants (default) | staff | everyone"
+// @Param    active  query     int     false  "signed in within that many days, 1..365"
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[userResponse]}
+// @Failure  400  {object}  response.Response
 // @Failure  401  {object}  response.Response
+// @Failure  403  {object}  response.Response
 // @Router   /users [get]
 func (h *Handler) listUsers(ctx *gin.Context) {
 	if ctx.Query("page") != "" {
@@ -214,16 +234,22 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 			response.AbortWithBadRequest(ctx, err)
 			return
 		}
-		emailConfirmed, signIn, inactiveDays, err := parseUserFilters(ctx)
+		emailConfirmed, signIns, inactiveDays, err := parseUserFilters(ctx)
 		if err != nil {
 			response.AbortWithBadRequest(ctx, err)
 			return
 		}
-		res, err := h.useCase.ListUsers(ctx, authUseCase.UsersFilter{
-			Search: ctx.Query("search"), Roles: rbac.RolesFromStrings(ctx.QueryArray("role")),
-			Status: userModel.UserStatus(ctx.Query("status")), Page: page.Page,
+		people, err := parsePeopleFilter(ctx)
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		res, err := h.useCase.ListUsers(ctx.Request.Context(), authUseCase.UsersFilter{
+			PeopleFilter: people,
+			Search:       ctx.Query("search"), Roles: rbac.RolesFromStrings(ctx.QueryArray("role")),
+			Statuses: parseUserStatuses(ctx), Page: page.Page,
 			PageSize: page.PageSize, SortBy: ctx.Query("sortBy"), SortDir: ctx.Query("sortDir"),
-			EmailConfirmed: emailConfirmed, SignIn: signIn, InactiveDays: inactiveDays,
+			EmailConfirmed: emailConfirmed, SignIns: signIns, InactiveDays: inactiveDays,
 		})
 		if err != nil {
 			response.AbortWithError(ctx, err)
@@ -241,6 +267,7 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 					Picture:        x.Picture,
 					EmailConfirmed: x.EmailConfirmed,
 					Role:           x.Role,
+					Roles:          x.Roles,
 					Status:         x.Status,
 					LastSeen:       x.LastSeen,
 					CreatedAt:      x.CreatedAt,
@@ -256,12 +283,18 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	res, err := h.useCase.ListUsers(ctx, authUseCase.UsersFilter{
-		Search:   ctx.Query("search"),
-		Roles:    rbac.RolesFromStrings(ctx.QueryArray("role")),
-		Status:   userModel.UserStatus(ctx.Query("status")),
-		Cursor:   page.Cursor,
-		PageSize: page.PageSize,
+	people, err := parsePeopleFilter(ctx)
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	res, err := h.useCase.ListUsers(ctx.Request.Context(), authUseCase.UsersFilter{
+		PeopleFilter: people,
+		Search:       ctx.Query("search"),
+		Roles:        rbac.RolesFromStrings(ctx.QueryArray("role")),
+		Statuses:     parseUserStatuses(ctx),
+		Cursor:       page.Cursor,
+		PageSize:     page.PageSize,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -276,6 +309,7 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 			Email:          x.Email,
 			EmailConfirmed: x.EmailConfirmed,
 			Role:           x.Role,
+			Roles:          x.Roles,
 			Status:         x.Status,
 			LastSeen:       x.LastSeen,
 			CreatedAt:      x.CreatedAt,
@@ -340,6 +374,7 @@ func (h *Handler) getUser(ctx *gin.Context) {
 		LastName:       d.LastName,
 		Email:          d.Email,
 		Role:           d.Role,
+		Roles:          d.Roles,
 		Status:         d.Status,
 		EmailConfirmed: d.EmailConfirmed,
 		Picture:        d.Picture,

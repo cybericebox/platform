@@ -23,7 +23,19 @@ func actorFrom(ctx *gin.Context) (exerciseUseCase.Actor, bool) {
 		response.AbortWithUnauthenticated(ctx)
 		return exerciseUseCase.Actor{}, false
 	}
-	return exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, true
+	return exerciseUseCase.Actor{UserID: claims.UserID}, true
+}
+
+// requireAuthor lets through who may create tasks somewhere (RequireAuthor): exercises.write or an owner/manager of
+// an event. It guards the editor settings that are not about one task.
+func (h *Handler) requireAuthor(ctx *gin.Context) {
+	actor, ok := actorFrom(ctx)
+	if !ok {
+		return
+	}
+	if err := h.useCase.RequireAuthor(ctx, actor); err != nil {
+		response.AbortWithError(ctx, err)
+	}
 }
 
 // authorize applies the exercise policy for one action on the :id exercise
@@ -65,6 +77,13 @@ const maxEventFilter = 100
 func applyVisibilityQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool {
 	f.Scope = ctx.Query("scope")
 	f.Infrastructure = ctx.Query("infrastructure")
+	f.Fits = queryList(ctx, "suitability")
+	for _, fit := range f.Fits {
+		if !exerciseModel.Fit(fit).Valid() {
+			response.AbortWithBadRequest(ctx, errors.New("suitability must be competition, mixed or not_for_events"))
+			return false
+		}
+	}
 	seen := map[uuid.UUID]bool{}
 	for _, value := range ctx.QueryArray("event") {
 		for raw := range strings.SplitSeq(value, ",") {
@@ -110,8 +129,8 @@ func queryList(ctx *gin.Context, name string) []string {
 }
 
 // applyTableQuery reads the catalog table filters of an offset page: statuses (status, repeated), tags with all
-// of (withTag) and none of (withoutTag), authors (author ids) and the average difficulty range (difficultyMin,
-// difficultyMax: levels 1..6).
+// of (withTag) and none of (withoutTag), authors (author ids), the average difficulty range (difficultyMin,
+// difficultyMax: levels 1..5) and levels (difficulty, any of them).
 func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool {
 	f.Statuses = queryList(ctx, "status")
 	f.TagsAll = queryList(ctx, "withTag")
@@ -129,6 +148,14 @@ func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool 
 		}
 		f.AuthorIDs = append(f.AuthorIDs, id)
 	}
+	for _, raw := range queryList(ctx, "difficulty") {
+		level, err := strconv.Atoi(raw)
+		if err != nil || level < 1 || level > 5 {
+			response.AbortWithBadRequest(ctx, errors.New("difficulty must be a difficulty level from 1 to 5"))
+			return false
+		}
+		f.Difficulties = append(f.Difficulties, level)
+	}
 	for _, bound := range []struct {
 		name  string
 		value *int
@@ -138,8 +165,8 @@ func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool 
 			continue
 		}
 		level, err := strconv.Atoi(raw)
-		if err != nil || level < 1 || level > 6 {
-			response.AbortWithBadRequest(ctx, fmt.Errorf("%s must be a difficulty level from 1 to 6", bound.name))
+		if err != nil || level < 1 || level > 5 {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("%s must be a difficulty level from 1 to 5", bound.name))
 			return false
 		}
 		*bound.value = level
@@ -168,47 +195,11 @@ func (h *Handler) access(ctx *gin.Context) {
 		return
 	}
 	out := accessSummaryResponse{IsAdmin: summary.IsAdmin, CanCreateCatalog: summary.CanCreateCatalog, CanPublish: summary.CanPublish,
-		CanDelete: summary.CanDelete, CanExport: summary.CanExport, CanImport: summary.CanImport, Events: make([]accessEventResponse, 0, len(summary.Events))}
+		CanDelete: summary.CanDelete, CanExport: summary.CanExport, CanImport: summary.CanImport, HasModuleGrants: summary.HasModuleGrants, Events: make([]accessEventResponse, 0, len(summary.Events))}
 	for _, e := range summary.Events {
 		out.Events = append(out.Events, accessEventResponse(e))
 	}
 	response.AbortWithData(ctx, out)
-}
-
-// setAccess godoc
-// @Summary  Set which events may use a catalog exercise
-// @Tags     exercises
-// @Accept   json
-// @Produce  json
-// @Param    id    path  string            true  "exercise ID"
-// @Param    body  body  setAccessRequest  true  "all | selected (+EventIDs) | own | none (no event may use it)"
-// @Success  200  {object}  response.Response{data=exerciseResponse}
-// @Router   /exercises/{id}/access [put]
-func (h *Handler) setAccess(ctx *gin.Context) {
-	id, ok := parseExerciseID(ctx)
-	if !ok {
-		return
-	}
-	actor, ok := actorFrom(ctx)
-	if !ok {
-		return
-	}
-	var req setAccessRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
-	if !valid {
-		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be all, selected, own or none"))
-		return
-	}
-	v, err := h.useCase.SetExerciseAccess(ctx, actor, id, exerciseUseCase.SetAccessInput{AccessLevel: level, EventIDs: req.EventIDs, UpdatedBy: actor.UserID})
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, exerciseToResponse(v))
 }
 
 // propose godoc
@@ -296,12 +287,7 @@ func (h *Handler) approveProposal(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
-	if !valid {
-		response.AbortWithError(ctx, exerciseModel.ErrExerciseAccessInvalid.Err())
-		return
-	}
-	p, err := h.useCase.ApproveProposal(ctx, actor, proposalID, exerciseUseCase.ApproveProposalInput{Name: req.Name, AccessLevel: level, EventIDs: req.EventIDs, Note: req.Note})
+	p, err := h.useCase.ApproveProposal(ctx, actor, proposalID, exerciseUseCase.ApproveProposalInput{Name: req.Name, Note: req.Note})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

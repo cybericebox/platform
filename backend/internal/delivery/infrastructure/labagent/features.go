@@ -87,6 +87,7 @@ func FeaturesOf(r *labpb.FeaturesResponse) infraModel.AgentFeatures {
 		Persistence: infraModel.PersistenceFeature{
 			Available: p.GetAvailable(), DefaultDebounce: p.GetDefaultDebounceMs(), WriteQuotaBytes: p.GetWriteQuotaBytes(),
 			MaxFileSizeBytes: p.GetMaxFileSizeBytes(), ExcludedPaths: p.GetExcludedPaths(),
+			VMWriteQuotaBytes: p.GetVmWriteQuotaBytes(), VMMaxFileSizeBytes: p.GetVmMaxFileSizeBytes(),
 		},
 		ImageCache:  infraModel.ImageCacheFeature{Enabled: ic.GetEnabled(), Registries: ic.GetRegistries()},
 		Scheduler:   infraModel.SchedulerFeature{Enabled: sch.GetEnabled(), MaxPods: sch.GetMaxPods()},
@@ -110,6 +111,26 @@ func FeaturesOf(r *labpb.FeaturesResponse) infraModel.AgentFeatures {
 		Internet:               internetFeatureOf(r.GetInternet()),
 		AllowedRegistries:      allowedRegistriesOf(r.GetAllowedRegistries()),
 		Activity:               activityFeatureOf(r.GetActivity()),
+		ConsoleCables:          consoleCablesFeatureOf(r.GetConsoleCables()),
+		StartOrder:             startOrderFeatureOf(r.GetStartOrder()),
+		LabBaseNetwork:         r.GetLabBaseNetwork(),
+	}
+}
+
+func startOrderFeatureOf(s *labpb.StartOrderFeature) *infraModel.StartOrderFeature {
+	if s == nil {
+		return nil
+	}
+	return &infraModel.StartOrderFeature{Enabled: s.GetEnabled(), MaxDependencies: s.GetMaxDependencies()}
+}
+
+func consoleCablesFeatureOf(c *labpb.ConsoleCablesFeature) *infraModel.ConsoleCablesFeature {
+	if c == nil {
+		return nil
+	}
+	return &infraModel.ConsoleCablesFeature{
+		Enabled: c.GetEnabled(), MaxCablesPerLab: c.GetMaxCablesPerLab(), MaxBytesPerSecond: c.GetMaxBytesPerSecond(),
+		KernelLog: c.GetKernelLog(),
 	}
 }
 
@@ -240,7 +261,39 @@ func (f *Fleet) LabCapabilities() infraModel.LabCapabilities {
 	for _, m := range members {
 		features = append(features, m.Features.Get())
 	}
-	return infraModel.CapabilitiesOf(features)
+	out := infraModel.CapabilitiesOf(features)
+	out.NodeProfiles = map[string]infraModel.Availability{}
+	for _, profile := range []exerciseModel.NodeProfile{exerciseModel.NodeProfileMicroVM, exerciseModel.NodeProfileVM} {
+		out.NodeProfiles[string(profile)] = profileAvailability(members, profile)
+	}
+	return out
+}
+
+// profileAvailability is how many of the laboratories can run the profile now, by their capacity reports: an agent that
+// has not reported may be able to, as with its features.
+func profileAvailability(members []*Member, profile exerciseModel.NodeProfile) infraModel.Availability {
+	yes, pending := 0, 0
+	for _, m := range members {
+		capacity, known := m.Profiles.Get(profile)
+		switch {
+		case !known:
+			pending++
+		case capacity.Runnable():
+			yes++
+		}
+	}
+	switch {
+	case pending == len(members):
+		return infraModel.AvailabilityUnknown
+	case yes == len(members):
+		return infraModel.AvailabilityAll
+	case yes > 0:
+		return infraModel.AvailabilitySome
+	case pending > 0:
+		return infraModel.AvailabilityUnknown
+	default:
+		return infraModel.AvailabilityNone
+	}
 }
 
 // fitOf is the first limit of the member that the need passes; nil when it fits or the agent has not
@@ -370,8 +423,10 @@ func labNeed(p resourcesModel.Policy, topo exerciseModel.Topology) infraModel.Pl
 	var need infraModel.PlacementNeed
 	for _, d := range p.Devices(topo) {
 		need.LabDevices++
-		need.Device = need.Device.Max(d.Amount)
+		need.Device = need.Device.Max(d.Size)
 	}
+	need.ConsoleLines = topo.UsesConsoleLines()
+	need.KernelLog = exerciseModel.NeedsOf(topo, nil).KernelLog
 	return need
 }
 
@@ -380,6 +435,8 @@ func labNeed(p resourcesModel.Policy, topo exerciseModel.Topology) infraModel.Pl
 func withLab(need, lab infraModel.PlacementNeed) infraModel.PlacementNeed {
 	need.Device = need.Device.Max(lab.Device)
 	need.LabDevices = max(need.LabDevices, lab.LabDevices)
+	need.ConsoleLines = need.ConsoleLines || lab.ConsoleLines
+	need.KernelLog = need.KernelLog || lab.KernelLog
 	return need
 }
 
@@ -425,6 +482,15 @@ func (f *Fleet) SchedulerMaxPods() int {
 // RequireLabLifecyclePreparation checks the actual selected producer; ordinary
 // persistence support is not a required capture barrier.
 func (c *Client) RequireLabLifecyclePreparation(ctx context.Context, _ string, policy eventLabModel.Policy, topology exerciseModel.Topology) error {
+	if topology.UsesConsoleLines() {
+		response, err := c.GetFeatures(ctx, &labpb.Empty{})
+		if err != nil {
+			return agentErr("get console line features", err)
+		}
+		if err = consoleRefusal(FeaturesOf(response), exerciseModel.NeedsOf(topology, nil)); err != nil {
+			return err
+		}
+	}
 	if err := policy.ValidatePreparation(topology, true); err != nil {
 		return err
 	}
@@ -446,6 +512,12 @@ func (c *Client) lifecycleFeature(ctx context.Context) (*labpb.LifecycleFeature,
 }
 
 func (f *Fleet) RequireLabLifecyclePreparation(ctx context.Context, group string, policy eventLabModel.Policy, topology exerciseModel.Topology) error {
+	if err := f.RequireConsoleLines(topology); err != nil {
+		return err
+	}
+	if err := f.RequireStartOrder(topology); err != nil {
+		return err
+	}
 	if err := policy.ValidatePreparation(topology, true); err != nil {
 		return err
 	}

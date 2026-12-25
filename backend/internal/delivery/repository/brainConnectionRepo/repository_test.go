@@ -12,9 +12,7 @@ import (
 )
 
 type fakeQueries struct {
-	seq      int64
-	seqErr   error
-	lastSeq  postgres.SetBrainOutboxSeqParams
+	replaced postgres.ReplaceBrainConnectionParams
 	row      *postgres.BrainConnection
 	creates  int64
 	updates  int64
@@ -22,7 +20,7 @@ type fakeQueries struct {
 	lastMake postgres.CreateBrainConnectionParams
 }
 
-func (f *fakeQueries) GetBrainConnection(context.Context, string) (postgres.BrainConnection, error) {
+func (f *fakeQueries) GetBrainConnection(context.Context) (postgres.BrainConnection, error) {
 	if f.row == nil {
 		return postgres.BrainConnection{}, pgx.ErrNoRows
 	}
@@ -39,19 +37,23 @@ func (f *fakeQueries) SetBrainConnectionCertificate(_ context.Context, p postgre
 	return f.updates, nil
 }
 
-func TestGetReportsAbsenceWithoutError(t *testing.T) {
-	r := New(&fakeQueries{})
-	_, found, err := r.Get(context.Background(), "brain.test:443")
+func (f *fakeQueries) ReplaceBrainConnection(_ context.Context, p postgres.ReplaceBrainConnectionParams) error {
+	f.replaced = p
+	return nil
+}
+
+func TestCurrentReportsAbsenceWithoutError(t *testing.T) {
+	_, found, err := New(&fakeQueries{}).Current(context.Background())
 	if err != nil || found {
 		t.Fatalf("absent connection: found=%v err=%v", found, err)
 	}
 }
 
-func TestGetMapsTheRow(t *testing.T) {
+func TestCurrentMapsTheRow(t *testing.T) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	r := New(&fakeQueries{row: &postgres.BrainConnection{Endpoint: "b:1", Tenant: "t", ClientCertPem: "cert", ClientKeyCiphertext: "ct", CaPem: "ca", CertNotAfter: at}})
-	c, found, err := r.Get(context.Background(), "b:1")
-	want := assistantModel.Connection{Endpoint: "b:1", Tenant: "t", CertPEM: "cert", KeyCiphertext: "ct", CAPEM: "ca", CertNotAfter: at}
+	r := New(&fakeQueries{row: &postgres.BrainConnection{Endpoint: "b:1", GrpcEndpoint: "b:2", Tenant: "t", ClientCertPem: "cert", ClientKeyCiphertext: "ct", CaPem: "ca", CertNotAfter: at}})
+	c, found, err := r.Current(context.Background())
+	want := assistantModel.Connection{Endpoint: "b:1", GRPCEndpoint: "b:2", Tenant: "t", CertPEM: "cert", KeyCiphertext: "ct", CAPEM: "ca", CertNotAfter: at}
 	if err != nil || !found || c != want {
 		t.Fatalf("got %+v found=%v err=%v", c, found, err)
 	}
@@ -68,32 +70,18 @@ func TestCreateSaysWhetherThisReplicaWon(t *testing.T) {
 	}
 }
 
-func TestSetCertificateFiltersByEndpointAndTenant(t *testing.T) {
+func TestSetCertificateNamesTheEnrollment(t *testing.T) {
 	f := &fakeQueries{updates: 1}
-	ok, err := New(f).SetCertificate(context.Background(), "b:1", "tenant", "cert", "ct", "ca", time.Unix(10, 0), time.Unix(5, 0))
-	if err != nil || !ok || f.lastSet.Endpoint != "b:1" || f.lastSet.Tenant != "tenant" || f.lastSet.ClientKeyCiphertext != "ct" {
+	at := time.Unix(1, 0)
+	ok, err := New(f).SetCertificate(context.Background(), assistantModel.Connection{Endpoint: "b:1", Tenant: "tenant", CreatedAt: at}, "cert", "ct", "ca", time.Unix(10, 0), time.Unix(5, 0))
+	if err != nil || !ok || f.lastSet.Endpoint != "b:1" || f.lastSet.Tenant != "tenant" || !f.lastSet.CreatedAt.Equal(at) || f.lastSet.ClientKeyCiphertext != "ct" {
 		t.Fatalf("set: ok=%v err=%v params=%+v", ok, err, f.lastSet)
 	}
 }
 
-func (f *fakeQueries) GetBrainOutboxSeq(context.Context, string) (int64, error) {
-	return f.seq, f.seqErr
-}
-
-func (f *fakeQueries) SetBrainOutboxSeq(_ context.Context, p postgres.SetBrainOutboxSeqParams) (int64, error) {
-	f.lastSeq = p
-	return 1, nil
-}
-
-func TestOutboxCursor(t *testing.T) {
-	if seq, err := New(&fakeQueries{seq: 41}).OutboxSeq(context.Background(), "b:1"); err != nil || seq != 41 {
-		t.Fatalf("seq: %d %v", seq, err)
-	}
-	if seq, err := New(&fakeQueries{seqErr: pgx.ErrNoRows}).OutboxSeq(context.Background(), "b:1"); err != nil || seq != 0 {
-		t.Fatalf("no connection reads as 0: %d %v", seq, err)
-	}
+func TestReplaceStoresTheWholeConnection(t *testing.T) {
 	f := &fakeQueries{}
-	if err := New(f).SetOutboxSeq(context.Background(), "b:1", 42); err != nil || f.lastSeq.OutboxSeq != 42 || f.lastSeq.Endpoint != "b:1" {
-		t.Fatalf("set: %v %+v", err, f.lastSeq)
+	if err := New(f).Replace(context.Background(), assistantModel.Connection{Endpoint: "b:1", GRPCEndpoint: "b:2"}); err != nil || f.replaced.Endpoint != "b:1" || f.replaced.GrpcEndpoint != "b:2" {
+		t.Fatalf("replace: %+v %v", f.replaced, err)
 	}
 }

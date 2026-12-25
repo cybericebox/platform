@@ -16,12 +16,15 @@ type brainBootstrapper interface {
 	BootstrapBrain(ctx context.Context) (bool, error)
 }
 
-// bootstrapBrain enrolls the platform at the cyber-brain named by BRAIN_ENDPOINT with BRAIN_ENROLLMENT_TOKEN when no
-// connection for that endpoint is stored yet. The token is not used again. A failure is a clear log, never a reason to
+// bootstrapBrain enrolls the platform at the cyber-brain named by BRAIN_ENDPOINT with BRAIN_ENROLLMENT_TOKEN when
+// nothing is stored: once a connection was made, or removed in the platform, the panel manages it. A failure is a clear log, never a reason to
 // stop the daemon: the assistant routes answer 503 until the connection exists.
 func bootstrapBrain(ctx context.Context, cfg config.BrainConfig, brain brainBootstrapper) {
 	if cfg.Endpoint == "" {
 		return
+	}
+	if strings.TrimSpace(cfg.GRPCEndpoint) == "" {
+		log.Warn().Msg("BRAIN_GRPC_ENDPOINT is empty: unless a gRPC endpoint is stored with the connection, the assistant chat works and the runs, the outbox and the statistics stay off")
 	}
 	enrolled, err := brain.BootstrapBrain(ctx)
 	switch {
@@ -32,6 +35,6 @@ func bootstrapBrain(ctx context.Context, cfg config.BrainConfig, brain brainBoot
 	case enrolled:
 		log.Info().Str("endpoint", cfg.Endpoint).Msg("Enrolled at cyber-brain from the configuration")
 	case strings.TrimSpace(cfg.EnrollmentToken) != "":
-		log.Warn().Str("endpoint", cfg.Endpoint).Msg("BRAIN_ENROLLMENT_TOKEN is ignored: the connection is already stored; remove the token from the configuration")
+		log.Warn().Str("endpoint", cfg.Endpoint).Msg("BRAIN_ENROLLMENT_TOKEN is ignored: the connection is managed in the platform (stored or removed there); remove the token from the configuration")
 	}
 }

@@ -162,7 +162,7 @@ func TestBroadcast_EndToEnd_PlatformScopeThroughTheJournal(t *testing.T) {
 	require.Equal(t, int64(1), got.SentCount)
 	require.Equal(t, int64(1), got.FailedCount, "Bob's failed email counts as failed")
 
-	deliveries, _, err := uc.ListBroadcastDeliveries(ctx, b.ID, "", 20, 0)
+	deliveries, _, err := uc.ListBroadcastDeliveries(ctx, b.ID, nil, 20, 0)
 	require.NoError(t, err)
 	require.Equal(t, "bob@test.test", deliveries[0].RecipientEmail, "failures come first")
 	require.Equal(t, "error", deliveries[0].TargetStatus)
@@ -171,7 +171,7 @@ func TestBroadcast_EndToEnd_PlatformScopeThroughTheJournal(t *testing.T) {
 	failedOnly, failedTotal, err := uc.ListBroadcastDeliveries(
 		ctx,
 		b.ID,
-		broadcastModel.DeliveryError,
+		[]string{broadcastModel.DeliveryError},
 		20,
 		0,
 	)
@@ -179,10 +179,10 @@ func TestBroadcast_EndToEnd_PlatformScopeThroughTheJournal(t *testing.T) {
 	require.Len(t, failedOnly, 1, "the status filter keeps only failed rows")
 	require.EqualValues(t, 1, failedTotal)
 	require.Equal(t, "bob@test.test", failedOnly[0].RecipientEmail)
-	_, doneTotal, err := uc.ListBroadcastDeliveries(ctx, b.ID, broadcastModel.DeliveryDone, 1, 0)
+	_, doneTotal, err := uc.ListBroadcastDeliveries(ctx, b.ID, []string{broadcastModel.DeliveryDone}, 1, 0)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, doneTotal, "the total ignores the page size")
-	_, _, err = uc.ListBroadcastDeliveries(ctx, b.ID, "bogus", 20, 0)
+	_, _, err = uc.ListBroadcastDeliveries(ctx, b.ID, []string{"bogus"}, 20, 0)
 	require.Error(t, err)
 	var exported int
 	require.NoError(
@@ -190,7 +190,7 @@ func TestBroadcast_EndToEnd_PlatformScopeThroughTheJournal(t *testing.T) {
 		uc.ExportBroadcastDeliveries(
 			ctx,
 			b.ID,
-			"",
+			nil,
 			func(broadcastModel.Delivery) error { exported++; return nil },
 		),
 	)
@@ -200,7 +200,7 @@ func TestBroadcast_EndToEnd_PlatformScopeThroughTheJournal(t *testing.T) {
 	require.Error(t, err, "a finished broadcast cannot be canceled")
 
 	// The journal shows every message as a broadcast dispatch.
-	rows, total, err := dispatchRepo.New(db.Queries).List(ctx, dispatchModel.ListDispatchesFilter{Type: "broadcast", Limit: 10})
+	rows, total, err := dispatchRepo.New(db.Queries).List(ctx, dispatchModel.ListDispatchesFilter{Types: []string{"broadcast"}, Limit: 10})
 	require.NoError(t, err)
 	require.EqualValues(t, 2, total)
 	for _, r := range rows {
@@ -328,7 +328,7 @@ func TestBroadcast_CancelStopsTheSender(t *testing.T) {
 	require.NotNil(t, got.FinishedAt)
 
 	require.NoError(t, uc.ProcessBroadcast(ctx, (*queued)[0]))
-	_, total, err := uc.ListBroadcastDeliveries(ctx, b.ID, "", 20, 0)
+	_, total, err := uc.ListBroadcastDeliveries(ctx, b.ID, nil, 20, 0)
 	require.NoError(t, err)
 	require.Zero(t, total, "a canceled broadcast queues nobody")
 	after, err := uc.GetBroadcast(ctx, b.ID, nil)

@@ -26,6 +26,8 @@ type Queries interface {
 	UpdateEventConfig(ctx context.Context, arg postgres.UpdateEventConfigParams) (int64, error)
 	GetEventListColumns(ctx context.Context, arg postgres.GetEventListColumnsParams) (postgres.EventListColumn, error)
 	UpsertEventListColumns(ctx context.Context, arg postgres.UpsertEventListColumnsParams) (postgres.EventListColumn, error)
+	GetResultsNotice(ctx context.Context, eventID uuid.UUID) (postgres.GetResultsNoticeRow, error)
+	MarkResultsNoticeSent(ctx context.Context, arg postgres.MarkResultsNoticeSentParams) (int64, error)
 }
 
 // ListColumn is one extra-field column of a moderation list, in display order.
@@ -125,7 +127,6 @@ func (r *Repository) Create(ctx context.Context, c eventConfigModel.EventConfig)
 		AllowPseudonyms:           c.AllowPseudonyms,
 		StandTeardownDelayMinutes: c.StandTiming.TeardownDelayMinutes,
 		ShowDifficulty:            c.ShowDifficulty,
-		HintsDisabled:             c.HintsDisabled,
 		HintChargeMode:            int16(c.HintChargeMode),
 		ResultsFreezeEnabled:      c.Results.FreezeEnabled,
 		ResultsFreezeMinutes:      c.Results.FreezeMinutes,
@@ -137,6 +138,10 @@ func (r *Repository) Create(ctx context.Context, c eventConfigModel.EventConfig)
 		ResultsChartEnabled:       c.Results.ChartEnabled,
 		ResultsChartTeams:         c.Results.ChartTeams,
 		ResultsRowsLimit:          nullableInt32(c.Results.RowsLimit),
+		SolvesVisibility:          string(c.Results.SolvesVisibility.OrDefault()),
+		ShowOwnPoints:             c.Results.ShowOwnPoints,
+		ResultsDetail:             string(c.Results.ResultsDetail.OrDefault()),
+		TeamDetail:                string(c.Results.TeamDetail.OrDefault()),
 		ShowStartCountdown:        c.Countdown.ShowStart,
 		ShowFinishCountdown:       c.Countdown.ShowFinish,
 		FinishCountdownMinutes:    c.Countdown.FinishMinutes,
@@ -185,8 +190,9 @@ func (r *Repository) Update(ctx context.Context, c eventConfigModel.EventConfig,
 		ThemeVersion:              c.Theme.Version,
 		AllowPseudonyms:           c.AllowPseudonyms,
 		StandTeardownDelayMinutes: c.StandTiming.TeardownDelayMinutes,
+		BoardView:                 int16(c.BoardView),
+		ShowPartNamesBeforeOpen:   c.ShowPartNamesBeforeOpen,
 		ShowDifficulty:            c.ShowDifficulty,
-		HintsDisabled:             c.HintsDisabled,
 		HintChargeMode:            int16(c.HintChargeMode),
 		ResultsFreezeEnabled:      c.Results.FreezeEnabled,
 		ResultsFreezeMinutes:      c.Results.FreezeMinutes,
@@ -198,6 +204,10 @@ func (r *Repository) Update(ctx context.Context, c eventConfigModel.EventConfig,
 		ResultsChartEnabled:       c.Results.ChartEnabled,
 		ResultsChartTeams:         c.Results.ChartTeams,
 		ResultsRowsLimit:          nullableInt32(c.Results.RowsLimit),
+		SolvesVisibility:          string(c.Results.SolvesVisibility.OrDefault()),
+		ShowOwnPoints:             c.Results.ShowOwnPoints,
+		ResultsDetail:             string(c.Results.ResultsDetail.OrDefault()),
+		TeamDetail:                string(c.Results.TeamDetail.OrDefault()),
 		ShowStartCountdown:        c.Countdown.ShowStart,
 		ShowFinishCountdown:       c.Countdown.ShowFinish,
 		FinishCountdownMinutes:    c.Countdown.FinishMinutes,
@@ -230,32 +240,33 @@ func ToDomain(row postgres.EventConfig) eventConfigModel.EventConfig {
 		theme = eventConfigModel.DefaultTheme()
 	}
 	return eventConfigModel.EventConfig{
-		EventID:                row.EventID,
-		FooterSignature:        json.RawMessage(row.FooterSignature),
-		Participation:          participationFromDB(row.Participation),
-		Registration:           eventConfigModel.Registration(row.Registration),
-		ScoreboardVisibility:   eventConfigModel.Visibility(row.ScoreboardVisibility),
-		ParticipantsVisibility: eventConfigModel.Visibility(row.ParticipantsVisibility),
-		PreviewDescription:     row.PreviewDescription,
-		PreviewPicture:         row.PreviewPicture,
-		MaxTeamSize:            maxTeamSize,
-		MinTeamSize:            int32FromDB(row.MinTeamSize),
-		MaxTeams:               int32FromDB(row.MaxTeams),
-		Theme:                  theme,
-		AllowPseudonyms:        row.AllowPseudonyms,
-		ShowDifficulty:         row.ShowDifficulty,
-		HintsDisabled:          row.HintsDisabled,
-		HintChargeMode:         eventConfigModel.HintChargeMode(row.HintChargeMode),
-		MaxFlagAttempts:        int32FromDB(row.MaxFlagAttempts),
-		StandTiming:            standTimingFromDB(row.StandTeardownDelayMinutes),
-		Results:                resultsFromDB(row),
-		Countdown:              countdownFromDB(row),
-		TaskRevealMode:         revealModeOrDefault(eventConfigModel.TaskRevealMode(row.TaskRevealMode)),
-		LabPolicy:              decodeLabPolicy(row.LabPolicy, row.StandTeardownDelayMinutes),
-		LabPolicyExplicit:      len(row.LabPolicy) > 0 && string(row.LabPolicy) != "null",
-		CreatedAt:              row.CreatedAt,
-		UpdatedAt:              row.UpdatedAt.Time,
-		UpdatedBy:              row.UpdatedBy,
+		EventID:                 row.EventID,
+		FooterSignature:         json.RawMessage(row.FooterSignature),
+		Participation:           participationFromDB(row.Participation),
+		Registration:            eventConfigModel.Registration(row.Registration),
+		ScoreboardVisibility:    eventConfigModel.Visibility(row.ScoreboardVisibility),
+		ParticipantsVisibility:  eventConfigModel.Visibility(row.ParticipantsVisibility),
+		PreviewDescription:      row.PreviewDescription,
+		PreviewPicture:          row.PreviewPicture,
+		MaxTeamSize:             maxTeamSize,
+		MinTeamSize:             int32FromDB(row.MinTeamSize),
+		MaxTeams:                int32FromDB(row.MaxTeams),
+		Theme:                   theme,
+		AllowPseudonyms:         row.AllowPseudonyms,
+		ShowDifficulty:          row.ShowDifficulty,
+		BoardView:               eventConfigModel.BoardView(row.BoardView),
+		ShowPartNamesBeforeOpen: row.ShowPartNamesBeforeOpen,
+		HintChargeMode:          eventConfigModel.HintChargeMode(row.HintChargeMode),
+		MaxFlagAttempts:         int32FromDB(row.MaxFlagAttempts),
+		StandTiming:             standTimingFromDB(row.StandTeardownDelayMinutes),
+		Results:                 resultsFromDB(row),
+		Countdown:               countdownFromDB(row),
+		TaskRevealMode:          revealModeOrDefault(eventConfigModel.TaskRevealMode(row.TaskRevealMode)),
+		LabPolicy:               decodeLabPolicy(row.LabPolicy, row.StandTeardownDelayMinutes),
+		LabPolicyExplicit:       len(row.LabPolicy) > 0 && string(row.LabPolicy) != "null",
+		CreatedAt:               row.CreatedAt,
+		UpdatedAt:               row.UpdatedAt.Time,
+		UpdatedBy:               row.UpdatedBy,
 	}
 }
 
@@ -308,6 +319,8 @@ func resultsFromDB(row postgres.EventConfig) eventConfigModel.ResultsSettings {
 		FreezeEndMode:    eventConfigModel.FreezeEndMode(row.ResultsFreezeEndMode).OrDefault(),
 		FreezeBannerText: row.ResultsFreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(siteBannerModel.Level(row.ResultsFreezeBannerLevel)),
 		ChartEnabled: row.ResultsChartEnabled, ChartTeams: row.ResultsChartTeams, RowsLimit: int32FromDB(row.ResultsRowsLimit),
+		SolvesVisibility: eventConfigModel.SolvesVisibility(row.SolvesVisibility).OrDefault(), ShowOwnPoints: row.ShowOwnPoints,
+		ResultsDetail: eventConfigModel.ResultsDetail(row.ResultsDetail).OrDefault(), TeamDetail: eventConfigModel.TeamDetail(row.TeamDetail).OrDefault(),
 	}
 	if row.ResultsOpenedAt.Valid {
 		at := row.ResultsOpenedAt.Time
@@ -339,4 +352,11 @@ func decodeLabPolicy(data []byte, legacyRetention int32) eventLabModel.Policy {
 		_ = json.Unmarshal(data, &policy)
 	}
 	return policy
+}
+
+// MarkResultsNoticeSent records that the notice about the results goes out now; false: it was sent already.
+func (r *Repository) MarkResultsNoticeSent(ctx context.Context, eventID, by uuid.UUID, now time.Time) (bool, error) {
+	written, err := r.q.MarkResultsNoticeSent(ctx, postgres.MarkResultsNoticeSentParams{EventID: eventID,
+		SentAt: pgtype.Timestamptz{Time: now, Valid: true}, SentBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}})
+	return written > 0, err
 }

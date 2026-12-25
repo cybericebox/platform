@@ -59,6 +59,7 @@ func TestExpandExerciseArchiveBundle_RestoresFolderArchives(t *testing.T) {
 func TestImportExerciseArchive_ReassignsIdentityAndVersionIDs(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	owner := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-0000000000aa")
 	sourceID := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-000000000001")
@@ -77,7 +78,7 @@ func TestImportExerciseArchive_ReassignsIdentityAndVersionIDs(t *testing.T) {
 			return postgres.ExerciseVersion{ID: arg.ID, ExerciseID: arg.ExerciseID, Status: arg.Status, AdminNote: arg.AdminNote, Variants: arg.Variants, CreatedAt: arg.CreatedAt, CreatedBy: arg.CreatedBy, PublishedAt: arg.PublishedAt}, nil
 		})
 	q.EXPECT().SetImportedExercisePointers(gomock.Any(), gomock.Any()).Return(nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	imported, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive, CreatedBy: owner})
 	require.NoError(t, err)
 	require.NotEqual(t, sourceID, imported.ID)
@@ -97,6 +98,7 @@ func mustExerciseArchive(t *testing.T, exerciseJSON, versionsJSON string) []byte
 func TestImportExerciseArchive_AcceptsIncompleteDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := mustExerciseArchive(t, `{"name":"half done"}`, `[{"status":"draft","variants":[{"tasks":[{"name":""}]}]}]`)
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.CreateExerciseParams) (postgres.Exercise, error) {
@@ -107,7 +109,7 @@ func TestImportExerciseArchive_AcceptsIncompleteDraft(t *testing.T) {
 			return postgres.ExerciseVersion{ID: arg.ID, ExerciseID: arg.ExerciseID, Status: arg.Status, Variants: arg.Variants, CreatedAt: arg.CreatedAt}, nil
 		})
 	q.EXPECT().SetImportedExercisePointers(gomock.Any(), gomock.Any()).Return(nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.NoError(t, err)
@@ -116,12 +118,13 @@ func TestImportExerciseArchive_AcceptsIncompleteDraft(t *testing.T) {
 func TestExportExerciseArchive_OmitsRegenerateFlags(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exID := uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "portable"}, nil)
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
 		{ID: uuid.Must(uuid.NewV7()), ExerciseID: exID, Status: "published", Variants: []byte(`[]`)},
 	}, nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	data, err := uc.ExportExerciseArchive(context.Background(), exID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
@@ -133,12 +136,13 @@ func TestExportExerciseArchive_OmitsRegenerateFlags(t *testing.T) {
 func TestExportExerciseArchive_IncludesLabel(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exID := uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "portable"}, nil)
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
 		{ID: uuid.Must(uuid.NewV7()), ExerciseID: exID, Status: "checkpoint", Label: "Before refactor", Variants: []byte(`[]`)},
 	}, nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	data, err := uc.ExportExerciseArchive(context.Background(), exID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
@@ -156,12 +160,13 @@ func TestExportExerciseArchive_IncludesLabel(t *testing.T) {
 func TestImportExerciseArchive_PublishedDocumentImportsAsDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := mustExerciseArchive(
 		t,
 		`{"name":"Published"}`,
 		`[{"status":"published","variants":[{"tasks":[{
 		"name":"Test","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{x}"]}},
-		"description":{"root":{"type":"text","text":"Description"}},
+		"description":{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Description"}]}]}},
 		"hints":[{"text":"hint"}]}]}]}]`)
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.CreateExerciseParams) (postgres.Exercise, error) {
@@ -178,7 +183,7 @@ func TestImportExerciseArchive_PublishedDocumentImportsAsDraft(t *testing.T) {
 			return postgres.ExerciseVersion{ID: arg.ID, ExerciseID: arg.ExerciseID, Status: arg.Status, Variants: arg.Variants, CreatedAt: arg.CreatedAt}, nil
 		})
 	q.EXPECT().SetImportedExercisePointers(gomock.Any(), gomock.Any()).Return(nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.NoError(t, err)
@@ -187,12 +192,13 @@ func TestImportExerciseArchive_PublishedDocumentImportsAsDraft(t *testing.T) {
 func TestExportExerciseArchive_IsImportableSchema1(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exID := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-000000000001")
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "portable"}, nil)
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
 		{ID: exID, ExerciseID: exID, Status: "draft", Variants: []byte(`[]`)},
 	}, nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	data, err := uc.ExportExerciseArchive(context.Background(), exID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
@@ -207,6 +213,7 @@ func TestExportExerciseArchive_IsImportableSchema1(t *testing.T) {
 func TestImportExerciseArchive_V2AttachmentUploaded(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	doc := "schema: cib-exercise/1.0\nexercise:\n  name: With files\nversions:\n  - status: draft\n    variants:\n      - tasks:\n" +
 		"          - name: first\n            attachments:\n              - {file: files/dump.bin, name: Dump.pcap}\n" +
 		"          - name: second\n            attachments:\n              - {file: shared/copy.bin}\n"
@@ -234,7 +241,7 @@ func TestImportExerciseArchive_V2AttachmentUploaded(t *testing.T) {
 			return postgres.ExerciseVersion{ID: arg.ID, ExerciseID: arg.ExerciseID, Status: arg.Status, Variants: arg.Variants, CreatedAt: arg.CreatedAt}, nil
 		})
 	q.EXPECT().SetImportedExercisePointers(gomock.Any(), gomock.Any()).Return(nil)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 
 	_, err = uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.NoError(t, err)

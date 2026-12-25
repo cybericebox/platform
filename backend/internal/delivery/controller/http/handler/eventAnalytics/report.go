@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
@@ -31,8 +32,8 @@ type ReportUseCase interface {
 // print-optimised page and the browser saves it as PDF.
 func (h *Handler) initReport(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
-	analytics.GET("report", h.requireSections, h.report)
-	analytics.GET("report/export.zip", h.requireExport, h.exportReport)
+	analytics.GET("report", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.report)
+	analytics.GET("report/export.zip", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportReport)
 }
 
 type (
@@ -114,12 +115,20 @@ func (h *Handler) report(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	access, ok := h.viewerAccess(ctx)
+	if !ok {
+		return
+	}
 	v, err := h.useCase.GetEventAnalyticsReport(ctx, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toReportResponse(v))
+	out := toReportResponse(v)
+	if !access.Traffic && out.Stands != nil {
+		out.Stands.withoutTraffic()
+	}
+	response.AbortWithData(ctx, out)
 }
 
 func toReportResponse(v eventAnalyticsUseCase.ReportView) reportResponse {

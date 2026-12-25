@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,8 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
@@ -143,7 +146,7 @@ func (u *EventUseCase) UploadEventPreviewPicture(ctx context.Context, eventID, u
 	if err := u.brandMedia.ReplaceReferences(ctx, mediaModel.RefTypeEventPreviewPicture, eventID, []uuid.UUID{file.ID}); err != nil {
 		return "", err
 	}
-	_, err = u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	_, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionBrandingUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		return cfg.SetPreviewPicture(pictureURL, time.Now().UTC(), userID)
 	})
 	if err != nil {
@@ -157,7 +160,7 @@ func (u *EventUseCase) RemoveEventPreviewPicture(ctx context.Context, eventID, u
 	if err != nil {
 		return err
 	}
-	_, err = u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	_, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionBrandingUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		return cfg.SetPreviewPicture("", time.Now().UTC(), userID)
 	})
 	if err != nil {
@@ -246,11 +249,66 @@ func (u *EventUseCase) CheckEventMedia(ctx context.Context, kind EventMediaKind,
 		refs = refs[:1] // one current file; older ones are not served
 	}
 	for _, ref := range refs {
-		if ref == fileID {
+		if ref != fileID {
+			continue
+		}
+		if kind != EventMediaContentImage {
 			return public, nil
 		}
+		waits, waitsErr := u.imageAwaitsItsTime(ctx, eventID, fileID)
+		if waitsErr != nil {
+			return false, waitsErr
+		}
+		if !waits {
+			return public, nil
+		}
+		// Only the preview of the staff shows it before its time, and no cache may keep it.
+		claims, signedIn := rbac.CurrentUserSessionFromContext(ctx)
+		if signedIn && u.RequireReadEvent(ctx, eventID, claims.UserID) == nil {
+			return false, nil
+		}
+		break
 	}
 	return false, mediaModel.ErrFileNotFound.Err()
+}
+
+// imageAwaitsItsTime says every published block that shows the picture is one whose time has not come. A picture no
+// published block shows is not held back.
+func (u *EventUseCase) imageAwaitsItsTime(ctx context.Context, eventID, fileID uuid.UUID) (bool, error) {
+	settings, err := u.content.GetSettings(ctx, eventID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event content settings").Err()
+	}
+	pages, err := u.content.List(ctx, eventID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to list event pages").Err()
+	}
+	documents := []eventContentModel.Document{settings.Landing}
+	for _, page := range pages {
+		if page.PublishedAt != nil {
+			documents = append(documents, page.Document)
+		}
+	}
+	url := eventContentImageURL(eventID, fileID)
+	var shownBy []eventContentModel.Block
+	for _, document := range documents {
+		for _, block := range document.Blocks {
+			if slices.Contains(eventContentModel.Document{Blocks: []eventContentModel.Block{block}}.ContentImageURLs(), url) {
+				if len(block.Visibility) == 0 {
+					return false, nil
+				}
+				shownBy = append(shownBy, block)
+			}
+		}
+	}
+	if len(shownBy) == 0 {
+		return false, nil
+	}
+	content, err := u.GetEventContent(ctx, eventID)
+	if err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(shownBy, func(block eventContentModel.Block) bool { return blockDue(block, content.Variables, time.Now()) }), nil
 }
 
 // OpenEventMedia opens the bytes of a file CheckEventMedia let through.

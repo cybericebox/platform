@@ -14,11 +14,17 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
 // maxAnswerFileRequestBytes caps the multipart body before it is parsed: the
 // platform maximum of a file question plus the multipart envelope.
 const maxAnswerFileRequestBytes = eventFormModel.MaxAnswerFileMB<<20 + 1<<20
+
+// answerFileUploadsPerMinute bounds one user's uploads (each is stored before an answer uses it), as
+// emailPreviewsPerMinute bounds the previews; the per-question and per-event caps of the use case stay the limit
+// of what is kept.
+const answerFileUploadsPerMinute = 30
 
 type answerFileResponse struct {
 	ID          uuid.UUID `json:"id"`
@@ -33,7 +39,8 @@ type answerFileResponse struct {
 // @Accept   multipart/form-data
 // @Produce  json
 // @Param    file   formData  file    true  "file"
-// @Param    scope  formData  string  true  "participant or team"
+// @Param    scope  formData  string  true  "participant, team or form"
+// @Param    form   formData  string  false "form ID, for the scope form"
 // @Param    field  formData  string  true  "question key"
 // @Success  200  {object}  response.Response{data=answerFileResponse}
 // @Router   /events/self/answer-files [post]
@@ -65,7 +72,17 @@ func (h *Handler) uploadAnswerFile(ctx *gin.Context) {
 		return
 	}
 	defer func() { _ = file.Close() }()
-	uploaded, err := h.useCase.UploadAnswerFile(ctx.Request.Context(), tenant.EventID, claims.UserID, eventFormModel.AnswerScope(ctx.PostForm("scope")), ctx.PostForm("field"), header.Filename, file)
+	var uploaded eventUseCase.AnswerFileView
+	if eventFormModel.AnswerScope(ctx.PostForm("scope")) == eventFormModel.AnswerScopeForm {
+		formID, parseErr := uuid.FromString(ctx.PostForm("form"))
+		if parseErr != nil {
+			response.AbortWithBadRequest(ctx, parseErr)
+			return
+		}
+		uploaded, err = h.useCase.UploadOwnFormAnswerFile(ctx.Request.Context(), tenant.EventID, formID, claims.UserID, ctx.PostForm("field"), header.Filename, file)
+	} else {
+		uploaded, err = h.useCase.UploadOwnAnswerFile(ctx.Request.Context(), tenant.EventID, claims.UserID, eventFormModel.AnswerScope(ctx.PostForm("scope")), ctx.PostForm("field"), header.Filename, file)
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

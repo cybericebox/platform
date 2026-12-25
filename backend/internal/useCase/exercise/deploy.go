@@ -3,6 +3,7 @@ package exercise
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,13 +21,16 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	"github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
+	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 	"github.com/cybericebox/backend/pkg/labaccess"
 )
@@ -162,6 +166,21 @@ type IFileReader interface {
 	GetFile(ctx context.Context, id uuid.UUID) (mediaModel.File, error)
 }
 
+// mediaSeeker is the part of the media storage that serves byte ranges.
+type mediaSeeker interface {
+	OpenFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
+}
+
+// OpenExerciseFileSeek opens a stored file for an answer that serves byte ranges; the caller authorizes it first
+// (AuthorizeFileDownload).
+func (u *ExerciseUseCase) OpenExerciseFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	seeker, ok := u.media.(mediaSeeker)
+	if !ok {
+		return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
+	}
+	return seeker.OpenFileSeek(ctx, id)
+}
+
 // SetFileReader wires the file store a bootstrap reads its archive files from.
 func (u *ExerciseUseCase) SetFileReader(r IFileReader) { u.files = r }
 
@@ -257,17 +276,81 @@ func (u *ExerciseUseCase) DeployVariantTest(ctx context.Context, ownerID, versio
 	return u.deployVariantTest(ctx, nil, ownerID, versionID, variantID, length, nil)
 }
 
-// DeployVariantTestWithTools is DeployVariantTest with the platform tools device added to the lab (see
-// Topology.WithToolsDevice): the lab an automated opponent works from. Without a configured tools image it is refused with
-// ErrToolsNoImage; a variant without a lab with ErrTestDeployNoLab.
-func (u *ExerciseUseCase) DeployVariantTestWithTools(ctx context.Context, ownerID, versionID, variantID uuid.UUID, length time.Duration, place exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error) {
-	return u.deployVariantTest(ctx, nil, ownerID, versionID, variantID, length, &place)
+// DeployVariantTestWithTools is DeployVariantTest with the platform tools devices added to the lab, one per placement (see
+// Topology.WithToolsDevices): the lab automated opponents work from. The device of the placement at position i has the index i
+// (its control gateway is ControlGatewayOf(i)); the handle names the devices in that order. A placement without an image takes the
+// platform's tools image; without one it is refused with ErrToolsNoImage, more than MaxOpponents placements with
+// ErrToolsTooMany, a variant without a lab with ErrTestDeployNoLab.
+func (u *ExerciseUseCase) DeployVariantTestWithTools(ctx context.Context, ownerID, versionID, variantID uuid.UUID, length time.Duration, places []exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error) {
+	if len(places) == 0 {
+		return exerciseModel.DeployHandle{}, exerciseModel.ErrToolsNoImage
+	}
+	return u.deployVariantTest(ctx, nil, ownerID, versionID, variantID, length, places)
+}
+
+// sizeTools gives the tools device its preset from the size it was asked for: the hint clamped to the device limits of a lab
+// (the frame), refused with ErrToolsTooLarge when it does not fit at a workable size.
+func (u *ExerciseUseCase) sizeTools(place exerciseModel.ToolsPlacement) (exerciseModel.ToolsPlacement, error) {
+	if place.CPUMillis <= 0 && place.MemoryBytes <= 0 {
+		return place, nil
+	}
+	preset, ok := u.Policy().FitHint(resourcesModel.Amount{CPUMillicores: place.CPUMillis, MemoryBytes: place.MemoryBytes})
+	if !ok {
+		return exerciseModel.ToolsPlacement{}, exerciseModel.ErrToolsTooLarge
+	}
+	place.ResourcePreset = preset.ID
+	return place, nil
+}
+
+// withToolsPull adds the pull credential of the tools image to the lab's credentials (one per registry host). The same host
+// with another credential is refused: the agent takes one credential per host.
+func withToolsPull(creds []infraModel.RegistryCredential, pull *exerciseModel.ToolsPull) ([]infraModel.RegistryCredential, error) {
+	if pull == nil {
+		return creds, nil
+	}
+	host := imageRegistryUseCase.ToolsCredentialHost(pull.Registry)
+	c := infraModel.RegistryCredential{Registry: host, Username: pull.Username, Password: pull.Password}
+	for _, have := range creds {
+		if have.Registry == host {
+			if have == c {
+				return creds, nil
+			}
+			return nil, exerciseModel.ErrToolsPullConflict
+		}
+	}
+	return append(slices.Clone(creds), c), nil
 }
 
 // SetToolsImage wires the image of the platform tools device; empty: no tools device can be provided.
 func (u *ExerciseUseCase) SetToolsImage(image string) { u.toolsImage = image }
 func (u *ExerciseUseCase) DeployEventPreviewVariantTest(ctx context.Context, eventID, ownerID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
 	return u.deployVariantTest(ctx, &eventID, ownerID, versionID, variantID, length, nil)
+}
+
+// DeployVariantWalkthrough is the test of a variant without its laboratory, even when it has one: the author walks through
+// the module as a participant reads it and tries the answers. What a task asks of the laboratory is not checked.
+func (u *ExerciseUseCase) DeployVariantWalkthrough(ctx context.Context, ownerID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
+	lease, err := u.testLength(ctx, length)
+	if err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
+	exerciseID, variant, _, err := u.loadVersionVariant(ctx, versionID, variantID)
+	if err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
+	if err = u.requireNotArchived(ctx, exerciseID); err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
+	return u.deployStaticTest(ctx, ownerID, versionID, variant, lease)
+}
+
+// requireNotArchived refuses with ErrExerciseArchived when the module is archived.
+func (u *ExerciseUseCase) requireNotArchived(ctx context.Context, exerciseID uuid.UUID) error {
+	e, err := u.exercises.GetByID(ctx, exerciseID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
+	}
+	return e.EnsureNotArchived()
 }
 
 // TestRunLengths are the run lengths an author may choose and the one taken when none is chosen.
@@ -286,7 +369,7 @@ func (u *ExerciseUseCase) testLength(ctx context.Context, chosen time.Duration) 
 	return lease, nil
 }
 
-func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.UUID, ownerID, versionID, variantID uuid.UUID, length time.Duration, tools *exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error) {
+func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.UUID, ownerID, versionID, variantID uuid.UUID, length time.Duration, tools []exerciseModel.ToolsPlacement) (exerciseModel.DeployHandle, error) {
 	defer logDuration("deploy test lab", time.Now(), uuid.Nil)
 
 	lease, err := u.testLength(ctx, length)
@@ -297,16 +380,32 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
+	// A new test of the author's own is refused for an archived module. An event's preview is not: an event keeps
+	// running what was attached to it before the module was archived.
+	if eventID == nil {
+		if err = u.requireNotArchived(ctx, exerciseID); err != nil {
+			return exerciseModel.DeployHandle{}, err
+		}
+	}
 	// A task that asks for what the laboratory cannot apply yet is refused here, not started half-working.
 	if err = variant.RequireLabSupported(); err != nil {
 		return exerciseModel.DeployHandle{}, exerciseModel.InVariant(err, number)
 	}
 	// A variant without devices has no laboratory to run: its test is a row with flags and a lease, which needs
 	// no agent. An event preview always needs a laboratory.
-	if tools != nil && u.toolsImage == "" {
-		return exerciseModel.DeployHandle{}, exerciseModel.ErrToolsNoImage
+	// Opponents never play in an event: an event lab (and its preview) never gets a tools device.
+	if eventID != nil && len(tools) > 0 {
+		return exerciseModel.DeployHandle{}, exerciseModel.ErrToolsNoVPN
 	}
-	if eventID == nil && !variant.Topology.HasLab() && tools == nil {
+	if len(tools) > exerciseModel.MaxOpponents {
+		return exerciseModel.DeployHandle{}, exerciseModel.ErrToolsTooMany
+	}
+	for _, place := range tools {
+		if place.Image == "" && u.toolsImage == "" {
+			return exerciseModel.DeployHandle{}, exerciseModel.ErrToolsNoImage
+		}
+	}
+	if eventID == nil && !variant.Topology.HasLab() && len(tools) == 0 {
 		return u.deployStaticTest(ctx, ownerID, versionID, variant, lease)
 	}
 	if u.infra == nil {
@@ -356,14 +455,56 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 	if topo, err = topo.WithBootstrapFiles(u.readBootstrapFile(ctx)); err != nil {
 		return exerciseModel.DeployHandle{}, exerciseModel.InVariantIfScoped(err, number)
 	}
-	if tools != nil {
-		if topo, _, err = topo.WithToolsDevice(u.toolsImage, *tools); err != nil {
+	// All the tools devices are added at once, each with a control gateway of its own; the device of position i has the index i.
+	var (
+		toolsNames  []string
+		toolsIDs    []uuid.UUID
+		brainImages map[uuid.UUID]string
+	)
+	if len(tools) > 0 {
+		places := make([]exerciseModel.ToolsPlacement, len(tools))
+		fromBrain := make([]bool, len(tools))
+		for i, p := range tools {
+			if places[i], err = u.sizeTools(p); err != nil {
+				return exerciseModel.DeployHandle{}, err
+			}
+			fromBrain[i] = places[i].Image != ""
+			if !fromBrain[i] {
+				places[i].Image = u.toolsImage
+			}
+		}
+		var devices []exerciseModel.Device
+		if topo, devices, err = topo.WithToolsDevices(places); err != nil {
 			return exerciseModel.DeployHandle{}, err
 		}
+		// The dossier of each defender, after auto-cabling, so it is the run's real cabling.
+		if topo, err = u.withDossierFiles(variant, topo, devices, places); err != nil {
+			return exerciseModel.DeployHandle{}, err
+		}
+		// The fallback tools image (BRAIN_TOOLS_IMAGE) is checked like every image of the lab; the brain's image is applied as
+		// it is: it is hidden from the check (a device without an image is not checked) and put back after it.
+		brainImages = map[uuid.UUID]string{}
+		for i, d := range devices {
+			toolsNames, toolsIDs = append(toolsNames, d.Name), append(toolsIDs, d.ID)
+			if fromBrain[i] {
+				brainImages[d.ID] = d.Image
+			}
+		}
+		topo = withDeviceImages(topo, brainImages, true)
 	}
 	// Every image must be pullable before anything is created; the agent gets exactly the credentials they need.
 	topo, pullCredentials, err := u.prepareLabImages(ctx, eventID, exerciseID, topo)
 	if err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
+	// The brain's images come with their short-lived credentials: pull secrets of this lab only (they are in no row and no log).
+	topo = withDeviceImages(topo, brainImages, false)
+	for _, p := range tools {
+		if pullCredentials, err = withToolsPull(pullCredentials, p.Pull); err != nil {
+			return exerciseModel.DeployHandle{}, err
+		}
+	}
+	if topo, err = u.withToolsServices(ctx, topo, toolsIDs, tools); err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
 	// The conditions of the state tasks become the checks of the lab, with this deploy's values in their expectations.
@@ -381,6 +522,10 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 		return exerciseModel.DeployHandle{}, err
 	}
 	deploy := exerciseModel.TestDeploy{EventID: eventID, Flags: deployFlags, ID: id, GroupName: testGroupName(ownerID), LabName: testLabName(id), VersionID: versionID, VariantID: variantID, CreatedBy: ownerID, CreatedAt: now, ExpiresAt: now.Add(lease), Length: lease}
+	// The human defender's dossier is kept as the variant is now (never for an event's preview: event staff are not authors).
+	if eventID == nil {
+		deploy.Dossier = deployedDossier(variant, tools)
+	}
 	retained, provisioned := false, false
 	// Everything an author does to their test labs is serialized, so the group is created with the
 	// first lab, grows with the next ones and is deleted with the last one without racing.
@@ -453,9 +598,27 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 
 	u.scheduleTestDeployExpiry(ctx, deploy)
 
-	handle := exerciseModel.DeployHandle{Group: deploy.ID.String(), Lab: deploy.LabName}
+	handle := exerciseModel.DeployHandle{Group: deploy.ID.String(), Lab: deploy.LabName, Tools: toolsNames}
 	handle.Flags = deployFlags
 	return handle, nil
+}
+
+// withDeviceImages returns a copy of the topology whose devices named in images have no image (hide) or the image given again.
+func withDeviceImages(topo exerciseModel.Topology, images map[uuid.UUID]string, hide bool) exerciseModel.Topology {
+	if len(images) == 0 {
+		return topo
+	}
+	topo.Devices = slices.Clone(topo.Devices)
+	for i, d := range topo.Devices {
+		if image, ok := images[d.ID]; ok {
+			if hide {
+				topo.Devices[i].Image = ""
+			} else {
+				topo.Devices[i].Image = image
+			}
+		}
+	}
+	return topo
 }
 
 // deployStaticTest starts the test of a variant without devices: a row with a flag for every task and a lease,
@@ -891,6 +1054,11 @@ type vpnSubnetReader interface {
 // matches the value injected for one task. The expected values never leave the
 // server; the compare is exact, case-sensitive and constant-time.
 func (u *ExerciseUseCase) CheckTestFlag(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string) (bool, error) {
+	return u.CheckTestAnswer(ctx, userID, deployID, taskID, flag, eventChallengeModel.Choice{})
+}
+
+// CheckTestAnswer is CheckTestFlag for every kind of answer: a typed one, or the chosen options or pairs.
+func (u *ExerciseUseCase) CheckTestAnswer(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (bool, error) {
 	deploy, err := u.testDeploys.GetOwned(ctx, deployID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -908,8 +1076,9 @@ func (u *ExerciseUseCase) CheckTestFlag(ctx context.Context, userID, deployID, t
 		if f.TaskID != taskID {
 			continue
 		}
-		if !testAnswerMatches(f, flag) {
-			return false, nil
+		correct, err := testAnswerMatches(f, flag, choice)
+		if err != nil || !correct {
+			return false, err
 		}
 		// A correct answer is remembered with the deploy, so the solved state survives a reload.
 		if !slices.Contains(deploy.Solved, taskID) {
@@ -967,6 +1136,24 @@ func (u *ExerciseUseCase) OpenTestDeployConsoleLink(ctx context.Context, userID,
 	link, err := u.sessions.Issue(ctx, labaccess.Session{Group: deploy.GroupName, Client: testClientName(userID), Lab: deploy.LabName, Device: device, Kind: labaccess.KindConsole, AccessURL: accessURL, ExpiresAt: deploy.ExpiresAt}, now)
 	if err != nil {
 		return labaccess.Link{}, model.ErrPlatform.WithError(err).WithMessage("Failed to issue the test laboratory console grant").Err()
+	}
+	return link, nil
+}
+
+// OpenTestDeployScreenLink is the same for the screen of one vm device (the `vnc` access entry). A lab that serves no
+// screen, a device the lab does not have, or an entry with no url yet answers ErrTestDeployNoConsole.
+func (u *ExerciseUseCase) OpenTestDeployScreenLink(ctx context.Context, userID, deployID uuid.UUID, device string) (labaccess.Link, error) {
+	deploy, status, now, err := u.readyOwnedDeploy(ctx, userID, deployID)
+	if err != nil {
+		return labaccess.Link{}, err
+	}
+	accessURL, ok := status.EntryURL(device, exerciseModel.AccessVNC, 0)
+	if !ok || u.LabCapabilities(ctx).Access["vnc"] == infraModel.AvailabilityNone {
+		return labaccess.Link{}, exerciseModel.ErrTestDeployNoConsole.Err()
+	}
+	link, err := u.sessions.Issue(ctx, labaccess.Session{Group: deploy.GroupName, Client: testClientName(userID), Lab: deploy.LabName, Device: device, Kind: labaccess.KindScreen, AccessURL: accessURL, ExpiresAt: deploy.ExpiresAt}, now)
+	if err != nil {
+		return labaccess.Link{}, model.ErrPlatform.WithError(err).WithMessage("Failed to issue the test laboratory screen grant").Err()
 	}
 	return link, nil
 }
@@ -1485,15 +1672,59 @@ func pinTestAnswers(
 		flags = append(flags, exerciseModel.NewDeployFlag(task, value))
 		pinned.Tasks[task.Key] = value
 	}
+	// A task judged by what it lists pins no value; it is answered in the test with the event's own judge.
+	for _, task := range variant.Tasks {
+		answer := task.Check.Answer
+		if task.IsTheory() || answer == nil || answer.Pinned() {
+			continue
+		}
+		flag := exerciseModel.DeployFlag{TaskID: task.ID, Name: task.Name, Type: answer.Type}
+		var err error
+		if flag.Key, err = eventChallengeModel.AnswerKeyFor(task); err == nil {
+			flag.Answer, err = json.Marshal(eventChallengeModel.SnapshotAnswerFor(task))
+		}
+		if err != nil {
+			return nil, exerciseModel.PinnedValues{}, model.ErrPlatform.WithError(err).WithMessage("Failed to pin the answer key").Err()
+		}
+		flags = append(flags, flag)
+	}
 	return flags, pinned, nil
 }
 
-// testAnswerMatches compares what the author typed with the pinned value under the options of the task's answer.
-func testAnswerMatches(f exerciseModel.DeployFlag, typed string) bool {
-	if f.IsText() {
-		return challengeAttempt.AnswerMatches(f.Flag, typed, f.IgnoreCase, !f.NoTrim)
+// testAnswerMatches compares what the author sent with the pinned value under the options of the task's answer, or
+// judges it by the task's key as an event does: a choice is right only when it is wholly right.
+func testAnswerMatches(f exerciseModel.DeployFlag, typed string, choice eventChallengeModel.Choice) (bool, error) {
+	if !f.Keyed() {
+		if !choice.Empty() {
+			return false, challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		if f.IsText() {
+			return challengeAttempt.AnswerMatches(f.Flag, typed, f.IgnoreCase, !f.NoTrim), nil
+		}
+		return challengeAttempt.FlagMatches(f.Flag, typed), nil
 	}
-	return challengeAttempt.FlagMatches(f.Flag, typed)
+	var answer eventChallengeModel.SnapshotAnswer
+	if err := json.Unmarshal(f.Answer, &answer); err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the answer of the task").Err()
+	}
+	trimmed, raw := strings.TrimSpace(typed), typed
+	if eventChallengeModel.IsChoice(answer.Type) {
+		if typed != "" || choice.TooLong() {
+			return false, challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		canonical, err := answer.CanonicalChoice(choice)
+		if err != nil {
+			return false, err
+		}
+		trimmed, raw = canonical, canonical
+	} else if !choice.Empty() {
+		return false, challengeAttempt.ErrAnswerInvalid.Err()
+	}
+	correct, err := answer.Judge(f.Key, "", trimmed, raw)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
+	}
+	return correct, nil
 }
 
 // decryptTopologySecrets returns a copy of the topology with secret env-var

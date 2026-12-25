@@ -6,7 +6,6 @@ import (
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
@@ -45,9 +44,10 @@ func TestReimportRefusesOversizedBootstrapFile(t *testing.T) {
 	sources := newFakeSources()
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: importer}
 	_, err = uc.PreviewArchiveImport(context.Background(), actor, exercise.PreviewArchiveInput{UploadID: archiveUpID,
 		Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: target}}})
 	require.ErrorIs(t, err, exerciseModel.ErrBootstrapTooLarge.Err())

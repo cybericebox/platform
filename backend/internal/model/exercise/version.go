@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,16 +36,15 @@ type Difficulty string
 
 const (
 	DifficultyElementary Difficulty = "elementary"
-	DifficultyTrivial    Difficulty = "trivial"
 	DifficultyEasy       Difficulty = "easy"
 	DifficultyMedium     Difficulty = "medium"
 	DifficultyHard       Difficulty = "hard"
-	DifficultyInsane     Difficulty = "insane"
+	DifficultyExpert     Difficulty = "expert"
 )
 
 func (d Difficulty) Valid() bool {
 	switch d {
-	case DifficultyElementary, DifficultyTrivial, DifficultyEasy, DifficultyMedium, DifficultyHard, DifficultyInsane:
+	case DifficultyElementary, DifficultyEasy, DifficultyMedium, DifficultyHard, DifficultyExpert:
 		return true
 	}
 	return false
@@ -61,6 +62,10 @@ type Task struct {
 	Name        string          `json:"name"`
 	Description json.RawMessage `json:"description,omitempty"`
 	Difficulty  Difficulty      `json:"difficulty"`
+	// Kind is practice (also when absent) or theory; a theory task has Content and no difficulty, check, description,
+	// hints or placeholders.
+	Kind    TaskKind       `json:"kind,omitempty"`
+	Content []ContentBlock `json:"content,omitempty"`
 
 	// Key names the task inside its variant: {{task.<key>}} places its pinned value and Requires names tasks by it.
 	// An import and a save give a task without one a stable key (see NormalizeTaskKeys).
@@ -183,6 +188,10 @@ type Variant struct {
 	// Opponents are the automated attackers and defenders the Academy may run against this variant's lab: author
 	// content, never shown to participants and ignored by events (see opponent.go). A linked variant takes its base's.
 	Opponents []Opponent `json:"opponents,omitempty"`
+	// Defender is what the defender of the lab is told: its seat, whether it sees the topology, the devices it
+	// must not touch and the operator credentials (see defender.go). Author content: never in a participant-facing view,
+	// ignored by events for now. A linked variant takes its base's.
+	Defender *Defender `json:"defender,omitempty"`
 }
 
 // ImageOverride is a linked variant's own image for one device of its base.
@@ -231,6 +240,10 @@ type ExerciseVersion struct {
 	// version. Not content: excluded from HasChanges, never restored into the
 	// working copy. Part of the portable archive format.
 	Label string
+	// Narrative is the cover, the story and the solution text of the version (see Narrative).
+	Narrative Narrative
+	// Sources is the source code the module was built from (nil: none). Secret-level: see Sources.
+	Sources *Sources
 
 	Variants []Variant
 
@@ -291,42 +304,46 @@ func validFlag(flag []string) bool {
 // ValidateForPublish (publish and import of a published version); working-copy
 // saves skip it — an incomplete draft is legal until publication.
 func (v *ExerciseVersion) ValidateStructure() error {
-	if len(v.Variants) == 0 {
-		return ErrVersionNoVariants.Err()
-	}
-	if err := ValidateDeviceNames(v.Variants); err != nil {
-		return err
-	}
-	canonicalTasks := v.Variants[0].Tasks
-	for variantIndex, variant := range v.Variants {
-		if err := validateVariantStructure(variantIndex, variant, canonicalTasks); err != nil {
-			return InVariant(err, variantIndex+1)
-		}
-	}
-	if err := validateChecksAcross(v.Variants); err != nil {
-		return err
-	}
-	return validateLinkedFlags(v.Variants)
+	return firstFailure(v.structureFailures)
 }
 
-// validateVariantStructure is the per-item shape check of one variant against the first one (its tasks line up with the
-// first variant's). The caller names the variant (InVariant) on the error.
-func validateVariantStructure(variantIndex int, variant Variant, canonicalTasks []Task) error {
-	if len(variant.Tasks) != len(canonicalTasks) {
-		return ErrTaskCountMismatch.Err()
+func (v *ExerciseVersion) structureFailures(f *failures) {
+	if len(v.Variants) == 0 {
+		f.add(ErrVersionNoVariants.Err())
+		return
+	}
+	f.add(v.Narrative.Validate())
+	deviceNameFailures(f, v.Variants)
+	canonicalTasks := v.Variants[0].Tasks
+	for variantIndex, variant := range v.Variants {
+		variantStructureFailures(f.inVariant(variantIndex+1), variantIndex, variant, canonicalTasks)
+	}
+	checksAcrossFailures(f, v.Variants)
+	linkedFlagFailures(f, v.Variants)
+}
+
+// variantStructureFailures is the per-item shape check of one variant against the first one (its tasks line up with the
+// first variant's). The caller names the variant (inVariant).
+func variantStructureFailures(f *failures, variantIndex int, variant Variant, canonicalTasks []Task) {
+	mismatch := len(variant.Tasks) != len(canonicalTasks)
+	if mismatch {
+		f.add(ErrTaskCountMismatch.Err())
 	}
 	for taskIndex, task := range variant.Tasks {
-		if err := validateTaskShape(variantIndex, task, canonicalTasks[taskIndex]); err != nil {
-			return err
+		// What is wrong with the task by itself; with other numbers of tasks nothing lines up, so that is all there is.
+		alone := validateTaskShape(variantIndex, task, task)
+		if !mismatch {
+			lined := validateTaskShape(variantIndex, task, canonicalTasks[taskIndex])
+			f.add(lined)
+			if sameFailure(lined, alone) {
+				continue
+			}
 		}
+		f.add(alone)
 	}
-	if err := variant.Topology.validateStructure(); err != nil {
-		return err
-	}
-	if err := validateImageOverrides(variantIndex, variant); err != nil {
-		return err
-	}
-	return variant.ValidateDocument()
+	variant.Topology.structureFailures(f)
+	imageOverrideFailures(f, variantIndex, variant)
+	variant.documentFailures(f)
 }
 
 // validateTaskShape is the per-item shape check of one task against the task at its position in the first variant.
@@ -338,6 +355,9 @@ func validateTaskShape(variantIndex int, task, canonical Task) error {
 		(canonical.ID == uuid.Nil && task.ID != uuid.Nil) {
 		return forTask(ErrTaskIdentityMismatch, task).Err()
 	}
+	if variantIndex > 0 && task.IsTheory() != canonical.IsTheory() {
+		return forTask(ErrTaskKindInvalid, task).WithPublicContext("field", "kind").Err()
+	}
 	if variantIndex > 0 && task.Difficulty != canonical.Difficulty {
 		return forTask(ErrTaskDifficultyMismatch, task).Err()
 	}
@@ -345,7 +365,7 @@ func validateTaskShape(variantIndex int, task, canonical Task) error {
 	if n := utf8.RuneCountInString(name); n < nameMinLen || n > nameMaxLen {
 		return forTask(ErrTaskNameInvalid, task).WithPublicContext("field", "name").Err()
 	}
-	if !task.Difficulty.Valid() {
+	if !task.IsTheory() && !task.Difficulty.Valid() {
 		return forTask(ErrTaskDifficultyInvalid, task).Err()
 	}
 	if err := validateHints(task, canonical); err != nil {
@@ -383,6 +403,7 @@ func InVariantIfScoped(failure error, number int) error {
 	}{
 		ErrRuntimeNotSupported, ErrLabOptionUnavailable, ErrServiceCommandUnknown, ErrServiceUserUnknown, ErrRuntimeDeviceUnresolved,
 		ErrDeviceRuntimeInvalid, ErrVariableInvalid, ErrStateInvalid, ErrBootstrapTooLarge, ErrSubstitutionUnresolved,
+		ErrConsoleUnavailable, ErrConsoleCableLimit, ErrConsoleSpecRefused, ErrKernelLogUnavailable,
 	} {
 		if errors.Is(failure, scoped.Err()) {
 			return InVariant(failure, number)
@@ -423,6 +444,14 @@ func MissingSecrets(variants []Variant) []MissingSecret {
 				}
 			}
 		}
+		// A secret operator credential of the defender block without a value: its key is the field of the credential.
+		if variant.Defender != nil {
+			for ci, c := range variant.Defender.Credentials {
+				if c.Secret && c.Value == "" {
+					out = append(out, MissingSecret{Variant: variantIndex + 1, Device: c.Device, Key: fmt.Sprintf("defender.credentials[%d]", ci+1)})
+				}
+			}
+		}
 	}
 	return out
 }
@@ -434,61 +463,79 @@ func (v *ExerciseVersion) MissingSecrets() []MissingSecret { return MissingSecre
 // topology graph rules and placeholder resolution. It is the only business
 // validation a working copy ever meets.
 func (v *ExerciseVersion) ValidateForPublish() error {
-	if err := v.ValidateStructure(); err != nil {
-		return err
-	}
-	for variantIndex, variant := range v.Variants {
-		if err := validateVariantForPublish(variant); err != nil {
-			return InVariant(err, variantIndex+1)
-		}
-	}
-	if err := validateLinkedContent(v.Variants); err != nil {
-		return err
-	}
-	// Last: everything else is the structure of what is there, this is what is still to be entered.
-	if missing := v.MissingSecrets(); len(missing) > 0 {
-		return ErrSecretValueMissing.WithPublicContext("secrets", missing).WithPublicContext("count", len(missing)).Err()
-	}
-	return nil
+	return firstFailure(v.publishFailures)
 }
 
-// validateVariantForPublish is the publish check of one variant: its graph, its checks and the content of its tasks.
-func validateVariantForPublish(variant Variant) error {
-	if err := variant.Topology.validateGraph(); err != nil {
-		return err
+// PublishFailures is every failure ValidateForPublish can find, in the order it looks; its first is the one
+// ValidateForPublish returns.
+func (v *ExerciseVersion) PublishFailures() iter.Seq[error] { return every(v.publishFailures) }
+
+func (v *ExerciseVersion) publishFailures(f *failures) {
+	v.structureFailures(f)
+	for variantIndex, variant := range v.Variants {
+		named := f.inVariant(variantIndex + 1)
+		variantPublishFailures(named, variant)
+		variant.Topology.placeholderFailures(named, v.Narrative.Placeholders)
 	}
-	if err := variant.RequireChecks(); err != nil {
-		return err
+	linkedContentFailures(f, v.Variants)
+	// Last: everything else is the structure of what is there, this is what is still to be entered.
+	if missing := v.MissingSecrets(); len(missing) > 0 {
+		f.add(ErrSecretValueMissing.WithPublicContext("secrets", missing).WithPublicContext("count", len(missing)).Err())
 	}
+}
+
+// imageFailures: a node runs an image, so one without any cannot be published (a draft keeps it). Switches, hubs and
+// gateways have none. A linked variant is checked as rebuilt from its base, with its own images written in.
+func (v Variant) imageFailures(f *failures) {
+	for _, d := range v.Topology.Devices {
+		if d.Type.IsNode() && strings.TrimSpace(d.Image) == "" {
+			f.add(ErrDeviceRuntimeInvalid.WithPublicContext("device", d.Name).
+				WithPublicContext("field", "image").
+				WithPublicContext("reason", ReasonImageMissing).
+				Err())
+		}
+	}
+}
+
+// variantPublishFailures is the publish check of one variant: its graph, its checks and the content of its tasks.
+func variantPublishFailures(f *failures, variant Variant) {
+	variant.Topology.graphFailures(f)
+	// Before the delivery rule: a Windows device that cannot take a value says why.
+	variant.vmFailures(f)
+	variant.imageFailures(f)
+	variant.requireCheckFailures(f)
 	delivered := variant.DeliveredTaskKeys()
+	// A substitution that cannot be read hides what it delivers: the delivery rule would then blame a sound task.
+	readable := variant.ValidateSubstitutions() == nil
 	for _, task := range variant.Tasks {
+		if task.IsTheory() {
+			if !hasTheoryContent(task.Content) {
+				f.add(forTask(ErrTheoryContentInvalid, task).WithPublicContext("field", "content").Err())
+			}
+			continue
+		}
 		if !hasTaskDescriptionContent(task.Description) {
-			return forTask(ErrTaskDescriptionRequired, task).WithPublicContext("field", "description").Err()
+			f.add(forTask(ErrTaskDescriptionRequired, task).WithPublicContext("field", "description").Err())
 		}
 		for hintIndex, hint := range task.Hints {
 			if !hasHintTextContent(hint.Text) {
-				return forTask(ErrHintTextRequired, task).
-					WithPublicContext("field", fmt.Sprintf("hints[%d].text", hintIndex+1)).Err()
+				f.add(forTask(ErrHintTextRequired, task).
+					WithPublicContext("field", fmt.Sprintf("hints[%d].text", hintIndex+1)).Err())
 			}
 		}
-		if err := requireSingleValueWithoutDelivery(task, delivered); err != nil {
-			return err
+		if readable {
+			f.add(requireSingleValueWithoutDelivery(task, delivered))
 		}
-		if err := variant.Topology.validatePlaceholders(task.Placeholders); err != nil {
-			return err
-		}
-		if err := validateInlinePlaceholderRefs(task.Description, task.Placeholders); err != nil {
-			return err
-		}
+		variant.Topology.placeholderFailures(f, task.Placeholders)
+		f.add(validateInlinePlaceholderRefs(task.Description, task.Placeholders))
 	}
-	return nil
 }
 
 // requireSingleValueWithoutDelivery: a task whose value does not reach a lab (no bootstrap names its
 // {{task.<key>}}) has exactly one fixed value, because the participant has no way to learn which one is theirs.
 func requireSingleValueWithoutDelivery(task Task, delivered map[string]struct{}) error {
 	answer := task.Check.Answer
-	if answer == nil {
+	if answer == nil || !answer.Pinned() {
 		return nil
 	}
 	if _, ok := delivered[task.Key]; ok {
@@ -531,7 +578,23 @@ func UsesConsole(variants []Variant) bool {
 // UsesConsole reports whether any variant of the version has a console.
 func (v *ExerciseVersion) UsesConsole() bool { return UsesConsole(v.Variants) }
 
-// CollectFileIDs returns every file id across a variant set (task attachments and the source files of device
+// FileRefs lists the files the task names: its attachments, then block by block the file, the poster and the subtitles.
+func (t Task) FileRefs() []AttachmentRef {
+	refs := slices.Clone(t.Attachments)
+	for _, block := range t.Content {
+		if block.FileID != uuid.Nil {
+			refs = append(refs, AttachmentRef{FileID: block.FileID, Name: block.Name})
+		}
+		for _, ref := range []*AttachmentRef{block.Poster, block.Subtitles} {
+			if ref != nil {
+				refs = append(refs, *ref)
+			}
+		}
+	}
+	return refs
+}
+
+// CollectFileIDs returns every file id across a variant set (task attachments, theory content and the source files of device
 // bootstraps) — consumed by the media reference sync on draft save.
 func CollectFileIDs(variants []Variant) []uuid.UUID {
 	var ids []uuid.UUID
@@ -541,12 +604,31 @@ func CollectFileIDs(variants []Variant) []uuid.UUID {
 	return ids
 }
 
-// EachFileRef calls fn for every stored file the variant names: the attachments of its tasks and the source files
-// of its devices' bootstrap. fn may change the reference in place.
+// EachFileRef calls fn for every stored file the variant names: the attachments of its tasks, the files of its theory
+// blocks and the source files of its devices' bootstrap. fn may change the reference in place.
 func (v *Variant) EachFileRef(fn func(*AttachmentRef)) {
 	for ti := range v.Tasks {
 		for ai := range v.Tasks[ti].Attachments {
 			fn(&v.Tasks[ti].Attachments[ai])
+		}
+		for bi := range v.Tasks[ti].Content {
+			block := &v.Tasks[ti].Content[bi]
+			if block.FileID != uuid.Nil {
+				ref := AttachmentRef{FileID: block.FileID, Name: block.Name}
+				fn(&ref)
+				block.FileID, block.Name = ref.FileID, ref.Name
+			}
+			// A poster and subtitles are the block's own references: a change goes to them, not to a copy of the task.
+			if block.Poster != nil {
+				poster := *block.Poster
+				fn(&poster)
+				block.Poster = &poster
+			}
+			if block.Subtitles != nil {
+				subtitles := *block.Subtitles
+				fn(&subtitles)
+				block.Subtitles = &subtitles
+			}
 		}
 	}
 	for di := range v.Topology.Devices {

@@ -15,29 +15,28 @@ WHERE id = $1
 -- name: CreateUser :one
 -- Timestamps come from the domain factory, not DB defaults — one source of
 -- truth for entity defaults.
-INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, role, status,
+INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, status,
                    email_confirmed, last_seen, updated_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *;
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *;
 
 -- name: UpdateUser :execrows
 -- Whole-aggregate write for the User entity: the repository maps the full
 -- domain model here. Deliberately excludes last_seen (owned by the async
 -- touch hot path — including it would race and lose updates) and created_at
--- (immutable). updated_at comes from the domain (touch), not now().
+-- (immutable), role (written only with the grant, SetUserPlatformRole). updated_at comes from the domain (touch), not now().
 UPDATE users
 SET email           = $2,
     first_name      = $3,
     last_name       = $4,
     hashed_password = $5,
     picture         = $6,
-    role            = $7,
-    status          = $8,
-    email_confirmed = $9,
-    tos_accepted_at = $10,
-    legal_documents = $11,
-    updated_at      = $12,
-    updated_by      = $13,
-    deleted_at      = $14
+    status          = $7,
+    email_confirmed = $8,
+    tos_accepted_at = $9,
+    legal_documents = $10,
+    updated_at      = $11,
+    updated_by      = $12,
+    deleted_at      = $13
 WHERE id = $1
   -- Optimistic lock: the caller sends the updated_at it loaded; a concurrent
   -- write moved it, so 0 rows means "modified since read" (or gone).
@@ -49,8 +48,8 @@ SET last_seen = GREATEST(last_seen, sqlc.arg(seen_at))
 WHERE id = sqlc.arg(id);
 
 -- name: GetUserAccess :one
--- The one query per signed-in request: the global role and the status (blocked) of the caller.
-SELECT role, status
+-- The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
+SELECT status, access_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL;
@@ -78,8 +77,20 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (created_at, id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(limit_val);
 
@@ -90,12 +101,24 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
-  AND (sqlc.arg(sign_in)::text = ''
-       OR (sqlc.arg(sign_in)::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR (sqlc.arg(sign_in)::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality(sqlc.arg(sign_ins)::text[]), 0) = 0
+       OR ('password' = ANY (sqlc.arg(sign_ins)::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY (sqlc.arg(sign_ins)::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int));
 
 -- name: ListUsersPage :many
@@ -107,18 +130,30 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
-  AND (sqlc.arg(sign_in)::text = ''
-       OR (sqlc.arg(sign_in)::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR (sqlc.arg(sign_in)::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality(sqlc.arg(sign_ins)::text[]), 0) = 0
+       OR ('password' = ANY (sqlc.arg(sign_ins)::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY (sqlc.arg(sign_ins)::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int))
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'name' AND sqlc.arg(sort_dir)::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'name' AND sqlc.arg(sort_dir)::text = 'desc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END DESC,
-  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'asc' THEN role END ASC,
-  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'desc' THEN role END DESC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'asc' THEN array_to_string(access_user_roles(users.id), ',') END ASC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'desc' THEN array_to_string(access_user_roles(users.id), ',') END DESC,
   CASE WHEN sqlc.arg(sort_by)::text = 'status' AND sqlc.arg(sort_dir)::text = 'asc' THEN status END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'status' AND sqlc.arg(sort_dir)::text = 'desc' THEN status END DESC,
   CASE WHEN sqlc.arg(sort_by)::text = 'created' AND sqlc.arg(sort_dir)::text = 'asc' THEN created_at END ASC,
@@ -135,14 +170,60 @@ LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 -- name: CountUsersByRole :one
 SELECT count(*)
 FROM users
-WHERE role = $1
+WHERE access_user_roles(users.id) && ARRAY [sqlc.arg(role)::text]
   AND deleted_at IS NULL;
 
 -- name: CountUsersByRoleAll :many
-SELECT role, count(*) ::bigint AS count
+-- A person with several roles counts once for each.
+SELECT r.role_key::text AS role, count(*) ::bigint AS count
 FROM users
+         CROSS JOIN LATERAL unnest(access_user_roles(users.id)) AS r(role_key)
 WHERE deleted_at IS NULL
-GROUP BY role;
+GROUP BY 1;
+
+-- name: AccountRoleExists :one
+-- Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+-- module get their owner their own way).
+SELECT EXISTS (SELECT 1
+               FROM access_roles
+               WHERE key = sqlc.arg(key)
+                 AND event_id IS NULL
+                 AND key NOT IN ('event_owner', 'module_owner'))::boolean;
+
+-- name: ListUserRolesOf :many
+SELECT id, access_user_roles(id)::text[] AS roles
+FROM users
+WHERE id = ANY (sqlc.arg(ids)::uuid[]);
+
+-- name: ListUserDirectRoles :many
+-- The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+SELECT role_key
+FROM access_grants
+WHERE subject_type = 'user'
+  AND subject_id = sqlc.arg(user_id);
+
+-- name: SetUserPlatformRole :exec
+-- The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
+-- group are changed in the group.
+WITH gone AS (
+    DELETE FROM access_grants
+        WHERE access_grants.subject_type = 'user'
+            AND access_grants.subject_id = sqlc.arg(user_id)
+            AND access_grants.role_key <> sqlc.arg(role)::text
+        RETURNING subject_id, role_key),
+     stored AS (INSERT INTO access_grants (subject_id, role_key, reason)
+         SELECT sqlc.arg(user_id), sqlc.arg(role)::text, 'account'
+         WHERE sqlc.arg(role)::text <> 'user'
+         ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = NULL
+         RETURNING subject_id, role_key, (xmax = 0) AS inserted)
+INSERT
+INTO access_grant_log (action, scope_type, subject_id, role_key, reason)
+SELECT 'revoke', 'platform', gone.subject_id, gone.role_key, 'account'
+FROM gone
+UNION ALL
+SELECT 'grant', 'platform', stored.subject_id, stored.role_key, 'account'
+FROM stored
+WHERE inserted;
 
 -- name: CountUsersByStatus :one
 SELECT count(*)
@@ -178,13 +259,13 @@ GROUP BY 1
 ORDER BY 1;
 
 -- name: ListUserParticipations :many
--- Where the person takes part (a participant, with the team and the role in it) or works (an event manager), newest
+-- Where the person takes part (a participant, with the team and the role in it) or works (a role at the event), newest
 -- event first. One query for the admin user card.
 SELECT e.id                                     AS event_id,
        e.name                                   AS event_name,
        e.tag                                    AS event_tag,
        p.team_id,
-       COALESCE(t.name, '')::text               AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        CASE WHEN p.team_id IS NULL THEN 'participant'
             WHEN p.team_role = 0 THEN 'captain'
             ELSE 'member' END::text             AS role,
@@ -196,11 +277,14 @@ LEFT JOIN event_teams t ON t.id = p.team_id
 WHERE p.user_id = sqlc.arg(user_id)
 UNION ALL
 SELECT e.id, e.name, e.tag, NULL::uuid, ''::text,
-       CASE m.role WHEN 0 THEN 'owner' WHEN 1 THEN 'manager' ELSE 'viewer' END::text,
+       CASE WHEN bool_or(h.role_key = 'event_owner') THEN 'owner'
+            WHEN bool_or(h.role_key <> 'event_observer') THEN 'manager'
+            ELSE 'viewer' END::text,
        2::smallint, e.start_at
-FROM event_managers m
-JOIN events e ON e.id = m.event_id
-WHERE m.user_id = sqlc.arg(user_id)
+FROM access_granted h
+JOIN events e ON e.id = h.event_id
+WHERE h.user_id = sqlc.arg(user_id)
+GROUP BY e.id
 ORDER BY start_at DESC, event_id
 LIMIT 500;
 
@@ -211,7 +295,7 @@ SELECT v.value::text AS value, count(*)::bigint AS total
 FROM users
 CROSS JOIN LATERAL (
     SELECT unnest(CASE sqlc.arg(field)::text
-        WHEN 'role' THEN ARRAY[users.role]
+        WHEN 'role' THEN access_user_roles(users.id)
         WHEN 'status' THEN ARRAY[users.status]
         WHEN 'emailConfirmed' THEN ARRAY[users.email_confirmed::text]
         WHEN 'signIn' THEN array_remove(ARRAY[
@@ -222,12 +306,43 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
-  AND (sqlc.arg(sign_in)::text = ''
-       OR (sqlc.arg(sign_in)::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR (sqlc.arg(sign_in)::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality(sqlc.arg(sign_ins)::text[]), 0) = 0
+       OR ('password' = ANY (sqlc.arg(sign_ins)::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY (sqlc.arg(sign_ins)::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int))
 GROUP BY v.value
 ORDER BY v.value;
+
+-- name: LookupPeople :many
+-- The people a form offers when somebody is added: active accounts whose first name, last name or "first last" holds
+-- the text, or whose address is exactly the text (never a part of an address, which could then be guessed letter by
+-- letter). Those whose name starts with it come first. pattern and prefix are escaped by the caller.
+SELECT id, first_name, last_name, email, picture
+FROM users
+WHERE deleted_at IS NULL
+  AND status = 'active'
+  AND (first_name ILIKE sqlc.arg(pattern)::text
+    OR last_name ILIKE sqlc.arg(pattern)::text
+    OR btrim(first_name || ' ' || last_name) ILIKE sqlc.arg(pattern)::text
+    OR lower(email) = lower(sqlc.arg(address)::text))
+ORDER BY (lower(email) = lower(sqlc.arg(address)::text)
+    OR first_name ILIKE sqlc.arg(prefix)::text
+    OR last_name ILIKE sqlc.arg(prefix)::text
+    OR btrim(first_name || ' ' || last_name) ILIKE sqlc.arg(prefix)::text) DESC,
+  lower(btrim(first_name || ' ' || last_name)), id
+LIMIT 10;

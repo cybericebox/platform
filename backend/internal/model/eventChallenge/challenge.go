@@ -21,18 +21,18 @@ type EventChallenge struct {
 	ID              uuid.UUID
 	EventExerciseID uuid.UUID
 	TaskID          uuid.UUID
-	GroupID         *uuid.UUID
 	Order           int32
-	// BoardOrder is the place inside the group across the event's sets; nil
-	// sorts after the ordered ones (by set attach time, then Order).
-	BoardOrder      *int32
 	Points          int32
+	// PointsManual: the value was set by hand and the event's points table leaves it.
+	PointsManual    bool
 	ScoringOverride *eventModel.ScoringProfile
 	HintsEnabled    bool
 	// MaxFlagAttempts overrides the event's limit of wrong submissions per team for this task; nil uses the event's.
 	MaxFlagAttempts *int32
 	Published       bool
 	Snapshot        json.RawMessage
+	// TaskType is how the task is answered, kept beside the snapshot for queries.
+	TaskType TaskType
 	// Hints is the canonical hint list of the task (text and level of the
 	// canonical variant); HintCosts are the event's per-hint prices.
 	Hints     []Hint
@@ -86,6 +86,22 @@ func (c *EventChallenge) HintCost(hintID uuid.UUID) (cost int32, found bool) {
 	return 0, false
 }
 
+// Scores reports whether the task earns points and a place in the results: only a task answered by a flag does. Every
+// other one is done (and may open the next task) without a value, a priced hint or a limit of wrong answers.
+func (c *EventChallenge) Scores() bool { return c.TaskType == TaskTypeFlag }
+
+// fitType drops what a task without a flag cannot have, and gives a task that became a flag task a value again (the
+// event's points table then takes over).
+func (c *EventChallenge) fitType() {
+	if !c.Scores() {
+		c.Points, c.PointsManual, c.HintCosts, c.MaxFlagAttempts = 0, false, map[uuid.UUID]int32{}, nil
+		return
+	}
+	if c.Points <= 0 {
+		c.Points = defaultPoints
+	}
+}
+
 // SetHintCosts replaces the event's overrides; a nil cost clears one. Every
 // hint must belong to the challenge and costs stay within 0..10000.
 func (c *EventChallenge) SetHintCosts(costs map[uuid.UUID]*int32) error {
@@ -99,6 +115,9 @@ func (c *EventChallenge) SetHintCosts(costs map[uuid.UUID]*int32) error {
 		}
 		if *cost < 0 || *cost > hintCostMax {
 			return ErrEventChallengeHintCostsInvalid.Err()
+		}
+		if *cost > 0 && !c.Scores() {
+			return ErrEventChallengeUnscored.Err()
 		}
 		next[id] = *cost
 	}
@@ -115,6 +134,7 @@ func (c *EventChallenge) RefreshContent(task exerciseModel.Task) error {
 		return err
 	}
 	c.Snapshot = snapshot
+	c.TaskType = TaskTypeOf(task)
 	c.Hints = HintsForTask(task)
 	kept := make(map[uuid.UUID]int32, len(c.HintCosts))
 	for id, cost := range c.HintCosts {
@@ -125,6 +145,7 @@ func (c *EventChallenge) RefreshContent(task exerciseModel.Task) error {
 		}
 	}
 	c.HintCosts = kept
+	c.fitType()
 	return nil
 }
 
@@ -138,8 +159,12 @@ func New(eventExerciseID uuid.UUID, task exerciseModel.Task, order int32, now ti
 	if err != nil {
 		return EventChallenge{}, err
 	}
-	return EventChallenge{ID: uuid.Must(uuid.NewV7()), EventExerciseID: eventExerciseID, TaskID: task.ID, Order: order, Points: defaultPoints, Snapshot: snapshot,
-		Hints: HintsForTask(task), HintCosts: map[uuid.UUID]int32{}, CreatedAt: now}, nil
+	value := EventChallenge{ID: uuid.Must(uuid.NewV7()), EventExerciseID: eventExerciseID, TaskID: task.ID, Order: order, Points: defaultPoints, Snapshot: snapshot, TaskType: TaskTypeOf(task),
+		Hints: HintsForTask(task), HintCosts: map[uuid.UUID]int32{}, CreatedAt: now,
+		// A task is seen together with its module; hiding one on its own is the organiser's choice.
+		Published: true}
+	value.fitType()
+	return value, nil
 }
 
 // SnapshotForTask copies only participant-visible task data. It is shared by
@@ -157,8 +182,11 @@ func SnapshotForTask(task exerciseModel.Task) (json.RawMessage, error) {
 		// Answer is how the participant answers (never the expected value): its type, the hint shown inside the
 		// field and the compare options. A task checked by a lab state has none.
 		Answer *SnapshotAnswer `json:"answer,omitempty"`
+		// Kind and Content of a theory task; a practice task has neither.
+		Kind    exerciseModel.TaskKind       `json:"kind,omitempty"`
+		Content []exerciseModel.ContentBlock `json:"content,omitempty"`
 	}{Name: strings.TrimSpace(task.Name), Description: task.Description, Difficulty: task.Difficulty, Attachments: task.Attachments, Placeholders: task.Placeholders,
-		Answer: snapshotAnswerOf(task)})
+		Answer: snapshotAnswerOf(task), Kind: task.Kind, Content: task.Content})
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +194,13 @@ func SnapshotForTask(task exerciseModel.Task) (json.RawMessage, error) {
 }
 
 func (c *EventChallenge) SetPoints(points int32) error {
+	if !c.Scores() {
+		// The editor sends the value with every save: nothing is nothing to refuse.
+		if points != 0 {
+			return ErrEventChallengeUnscored.Err()
+		}
+		return nil
+	}
 	if points <= 0 || points > eventModel.MaxTaskPoints {
 		return ErrEventChallengePointsInvalid.Err()
 	}
@@ -189,6 +224,9 @@ func (c *EventChallenge) SetMaxFlagAttempts(limit *int32) error {
 	if err := challengeAttempt.CheckAttemptLimit(limit); err != nil {
 		return err
 	}
+	if limit != nil && !c.Scores() {
+		return ErrEventChallengeUnscored.Err()
+	}
 	if limit == nil {
 		c.MaxFlagAttempts = nil
 		return nil
@@ -208,6 +246,10 @@ type SnapshotAnswer struct {
 	InputHint  string                   `json:"input_hint,omitempty"`
 	IgnoreCase bool                     `json:"ignore_case,omitempty"`
 	NoTrim     bool                     `json:"no_trim,omitempty"`
+	// Options of a choice; Left and Right of a matching table. Texts and ids only: nothing says what is right.
+	Options []exerciseModel.AnswerItem `json:"options,omitempty"`
+	Left    []exerciseModel.AnswerItem `json:"left,omitempty"`
+	Right   []exerciseModel.AnswerItem `json:"right,omitempty"`
 }
 
 // SnapshotAnswerFor is the answer options of a task as a pinned snapshot would carry them (a flag when it has none).
@@ -223,11 +265,15 @@ func snapshotAnswerOf(task exerciseModel.Task) *SnapshotAnswer {
 	if answer == nil {
 		return nil
 	}
+	options, left, right := answer.Items()
 	return &SnapshotAnswer{
 		Type:       answer.Type,
 		InputHint:  answer.InputHint,
 		IgnoreCase: answer.IgnoreCase,
 		NoTrim:     !answer.TrimEffective(),
+		Options:    options,
+		Left:       left,
+		Right:      right,
 	}
 }
 
@@ -240,6 +286,12 @@ func AnswerOfSnapshot(snapshot json.RawMessage) SnapshotAnswer {
 		return SnapshotAnswer{Type: exerciseModel.AnswerTypeFlag}
 	}
 	return *value.Answer
+}
+
+// AnswerMaxBytes is the longest answer in bytes the question takes: a flag stays short, a text may be
+// longer. The board and the task show it, the submit holds it.
+func AnswerMaxBytes(snapshot json.RawMessage) int {
+	return challengeAttempt.AnswerLimit(AnswerOfSnapshot(snapshot).Type == exerciseModel.AnswerTypeText)
 }
 
 // Matches compares what a participant typed with the expected value pinned for their team. trimmed is the typed

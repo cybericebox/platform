@@ -67,7 +67,7 @@ INSERT INTO team_challenge_hint_unlocks (team_challenge_id, hint_id, event_id, e
 VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.event, red, f.challenge, redUser, at(32))
 
 	challenges, err := repo.Challenges(ctx, f.event)
-	if err != nil || len(challenges) != 1 || challenges[0].Name != "Web 1" || challenges[0].Difficulty != "easy" || challenges[0].GroupID != uuid.Nil {
+	if err != nil || len(challenges) != 1 || challenges[0].Name != "Web 1" || challenges[0].Difficulty != "easy" || challenges[0].ModuleName == "" {
 		t.Fatalf("challenges = %+v err=%v", challenges, err)
 	}
 	if _, ok, err := repo.Challenge(ctx, f.event, uuid.Must(uuid.NewV7())); ok || err != nil {
@@ -102,6 +102,19 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.e
 	if err != nil || len(wrong) != 1 || wrong[0].Attempts != 3 || wrong[0].Teams != 2 {
 		t.Fatalf("wrong answers = %+v err=%v", wrong, err)
 	}
+	// A typed question has no choices; as a choice its attempts give each team's different answers once.
+	if typed, err := repo.TaskChoices(ctx, f.event, f.challenge, period); err != nil || len(typed) != 0 {
+		t.Fatalf("choices of a typed question = %+v err=%v", typed, err)
+	}
+	rtExec(t, db, `UPDATE event_challenges SET task_type = 4, points = 0 WHERE id = $1`, f.challenge)
+	chosen, err := repo.TaskChoices(ctx, f.event, f.challenge, period)
+	if err != nil || len(chosen) == 0 || len(chosen) > 4 {
+		t.Fatalf("choices = %+v err=%v", chosen, err)
+	}
+	if variants, err := repo.TaskVariants(ctx, f.challenge); err != nil || len(variants) != 1 {
+		t.Fatalf("variants = %+v err=%v", variants, err)
+	}
+	rtExec(t, db, `UPDATE event_challenges SET task_type = 0, points = 100 WHERE id = $1`, f.challenge)
 	hints, err := repo.TaskHintEffect(ctx, f.event, f.challenge, period)
 	if err != nil || len(hints) != 2 {
 		t.Fatalf("hint effect = %+v err=%v", hints, err)

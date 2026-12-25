@@ -14,7 +14,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
@@ -35,13 +34,12 @@ func TestCreate_MapsDomainUserToRow(t *testing.T) {
 		DoAndReturn(func(_ context.Context, arg postgres.CreateUserParams) (postgres.User, error) {
 			assert.Equal(t, u.ID, arg.ID)
 			assert.Equal(t, "a@b.test", arg.Email)
-			assert.Equal(t, string(rbac.RoleUser), arg.Role)
 			assert.Equal(t, string(userModel.UserStatusIncomplete), arg.Status)
 			assert.False(t, arg.HashedPassword.Valid, "empty password must map to NULL")
 			assert.Equal(t, now, arg.LastSeen)
 			assert.Equal(t, now, arg.CreatedAt)
 			assert.True(t, arg.UpdatedAt.Valid)
-			return postgres.User{ID: arg.ID, Email: arg.Email, Role: arg.Role, Status: arg.Status,
+			return postgres.User{ID: arg.ID, Email: arg.Email, Status: arg.Status,
 				LastSeen: arg.LastSeen, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
 
@@ -93,7 +91,6 @@ func TestGetByID_MapsRowToDomain(t *testing.T) {
 
 	got, err := repo.GetByID(context.Background(), id)
 	require.NoError(t, err)
-	assert.Equal(t, rbac.RoleAdmin, got.Role)
 	assert.Equal(t, userModel.UserStatusActive, got.Status)
 	assert.True(t, got.HasPassword())
 	require.NotNil(t, got.TosAcceptedAt)

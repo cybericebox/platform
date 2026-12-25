@@ -2,18 +2,20 @@ package exercise
 
 import (
 	"context"
-	"github.com/cybericebox/backend/pkg/safeconv"
 	"strings"
 	"time"
 
+	"github.com/cybericebox/backend/pkg/safeconv"
+
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -76,6 +78,11 @@ func (u *ExerciseUseCase) GetExerciseFor(ctx context.Context, actor Actor, id uu
 		draft, readErr := u.exercises.GetDraft(ctx, id)
 		if readErr == nil && draft.Name != "" {
 			view.Name, view.Description, view.Tags = draft.Name, draft.Description, draft.Tags
+			e, entityErr := u.exercises.GetByID(ctx, id)
+			if entityErr != nil {
+				return ExerciseView{}, model.ErrPlatform.WithError(entityErr).WithMessage("Failed to get exercise").Err()
+			}
+			view.Cover = cover(e, view.Name, view.Tags, view.Description)
 		} else if readErr != nil && !repositoryTools.IsObjectNotFoundError(readErr) {
 			return ExerciseView{}, model.ErrPlatform.WithError(readErr).WithMessage("Failed to read working metadata").Err()
 		}
@@ -94,19 +101,28 @@ func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view Ex
 	if err != nil {
 		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decorate exercise").Err()
 	}
-	memberships, err := u.membershipMap(ctx, actor)
-	if err != nil {
+	applyExtras(&view.ExerciseScopeView, extras[view.ID])
+	if view.Permissions, err = u.permissionsFor(ctx, actor, e); err != nil {
 		return ExerciseView{}, err
 	}
-	applyExtras(&view.ExerciseScopeView, extras[view.ID])
-	view.Permissions = permissionsFor(actor, e, memberships)
 	if err = u.applyAccessEvents(ctx, actor, []*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}); err != nil {
 		return ExerciseView{}, err
 	}
 	if err = u.applyResources(ctx, actor, []*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}); err != nil {
 		return ExerciseView{}, err
 	}
+	applySources([]*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}, extras)
 	return view, nil
+}
+
+// applySources says which modules keep sources, to whoever may edit them; nobody else learns it. The permissions of
+// the views are set.
+func applySources(views []*ExerciseScopeView, ids []uuid.UUID, extras map[uuid.UUID]exerciseRepo.CardExtras) {
+	for i, v := range views {
+		if s := extras[ids[i]].Sources; s != nil && v.Permissions.CanEdit {
+			v.Sources = &SourcesView{Files: s.Files, Size: s.Size}
+		}
+	}
 }
 
 // applyResources fills totals, infrastructure and the resource-heavy mark from
@@ -127,8 +143,9 @@ func (u *ExerciseUseCase) applyResources(ctx context.Context, actor Actor, views
 // applyAccessEvents fills the "selected events" of the views (one query for
 // all of them). Only platform readers learn which events those are.
 func (u *ExerciseUseCase) applyAccessEvents(ctx context.Context, actor Actor, views []*ExerciseScopeView, ids []uuid.UUID) error {
-	if !actor.has(rbac.PermExercisesRead) {
-		return nil
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil || viewer.Valid {
+		return err
 	}
 	selected := make([]uuid.UUID, 0, len(ids))
 	for i, v := range views {
@@ -158,6 +175,7 @@ func applyExtras(v *ExerciseScopeView, extras exerciseRepo.CardExtras) {
 		v.OwnerEvent = &EventRef{ID: *v.OwnerEventID, Name: extras.OwnerEventName}
 	}
 	v.Infrastructure = extras.Infrastructure
+	v.Fit, v.WithoutFlag = extras.Fit, extras.WithoutFlag
 	v.PendingProposalID = uuidPtr(extras.PendingProposalID)
 	if v.ForkedFrom != nil {
 		v.ForkedFrom.ExerciseName = extras.ForkedFromName
@@ -167,7 +185,11 @@ func applyExtras(v *ExerciseScopeView, extras exerciseRepo.CardExtras) {
 // ListExercisesFor lists what the caller may read (admins: everything) with
 // the ownership block and per-item permissions.
 func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f ExercisesFilter) (ExercisesListResult, error) {
-	result, err := u.listExercises(ctx, f, visibilityFor(actor, f))
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return ExercisesListResult{}, err
+	}
+	result, err := u.listExercises(ctx, f, visibilityFor(!viewer.Valid, actor.UserID, f))
 	if err != nil {
 		return ExercisesListResult{}, err
 	}
@@ -179,15 +201,14 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	if err != nil {
 		return ExercisesListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decorate exercises").Err()
 	}
-	memberships, err := u.membershipMap(ctx, actor)
-	if err != nil {
-		return ExercisesListResult{}, err
-	}
 	views := make([]*ExerciseScopeView, 0, len(result.Exercises))
 	for i := range result.Exercises {
 		item := &result.Exercises[i]
 		applyExtras(&item.ExerciseScopeView, extras[item.ID])
-		item.Permissions = permissionsFor(actor, listItemEntity(*item), memberships)
+		entity := listItemEntity(*item)
+		if item.Permissions, err = u.permissionsFor(ctx, actor, entity); err != nil {
+			return ExercisesListResult{}, err
+		}
 		if !item.Permissions.CanRead {
 			// A published-only reader never learns about the working copy
 			// (Status already ignores it in SQL).
@@ -201,6 +222,7 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	if err = u.applyResources(ctx, actor, views, ids); err != nil {
 		return ExercisesListResult{}, err
 	}
+	applySources(views, ids, extras)
 	return result, nil
 }
 
@@ -231,7 +253,7 @@ func (u *ExerciseUseCase) GetExercise(ctx context.Context, id uuid.UUID) (Exerci
 // ListExercises returns a keyset or offset page filtered by search, tags and
 // archive state (default: active only). Route gate: exercises.read.
 func (u *ExerciseUseCase) ListExercises(ctx context.Context, f ExercisesFilter) (ExercisesListResult, error) {
-	return u.listExercises(ctx, f, visibilityFor(Actor{Role: rbac.RoleSuperAdmin}, f))
+	return u.listExercises(ctx, f, visibilityFor(true, uuid.Nil, f))
 }
 
 func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, visibility exerciseRepo.Visibility) (ExercisesListResult, error) {
@@ -267,7 +289,8 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 			Search: f.Search, Tags: tags, TagsAll: normalizeTagFilter(f.TagsAll), TagsNone: normalizeTagFilter(f.TagsNone),
 			AuthorIDs: f.AuthorIDs, Statuses: statuses, Archived: pageArchived,
 			DifficultyMin: difficultyBound(f.DifficultyMin), DifficultyMax: difficultyBound(f.DifficultyMax),
-			SortBy: sortBy, SortDir: sortDir, Limit: int32(limit), Offset: int32(offset), Visibility: visibility,
+			Difficulties: difficultyLevels(f.Difficulties),
+			SortBy:       sortBy, SortDir: sortDir, Limit: int32(limit), Offset: int32(offset), Visibility: visibility,
 		}
 		exercises, err := u.exercises.ListPage(ctx, params)
 		if err != nil {
@@ -276,6 +299,8 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 		items := make([]ExerciseListItem, 0, len(exercises))
 		for _, e := range exercises {
 			item := toExerciseListItem(e.Exercise, e.Status)
+			item.Cover = cover(e.Exercise, item.Name, item.Tags, item.Description)
+			item.AuthorID = uuidPtr(e.AuthorID)
 			item.AuthorName, item.AvgDifficulty, item.TaskCount, item.TaskNames, item.VariantCount = e.AuthorName, e.AvgDifficulty, e.TaskCount, e.TaskNames, e.VariantCount
 			items = append(items, item)
 		}
@@ -308,9 +333,17 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 		hasMore = true
 		exercises = exercises[:limit]
 	}
+	listed := make([]exerciseModel.Exercise, len(exercises))
+	for i, e := range exercises {
+		listed[i] = e.Exercise
+	}
+	authors := u.moduleAuthors(ctx, listed...)
 	items := make([]ExerciseListItem, 0, len(exercises))
 	for _, e := range exercises {
-		items = append(items, toExerciseListItem(e.Exercise, e.Status))
+		item := toExerciseListItem(e.Exercise, e.Status)
+		item.Cover = cover(e.Exercise, item.Name, item.Tags, item.Description)
+		item.AuthorID = uuidPtr(authors[e.ID])
+		items = append(items, item)
 	}
 	next := uuid.Nil
 	if hasMore && len(exercises) > 0 {
@@ -359,9 +392,20 @@ func normalizeTagFilter(tags []string) []string {
 	return out
 }
 
-// difficultyBound keeps a difficulty level bound within 1..6; anything else is no bound (0).
+// difficultyBound keeps a difficulty level bound within 1..5; anything else is no bound (0).
+// difficultyLevels keeps the levels that exist.
+func difficultyLevels(levels []int) []int32 {
+	var out []int32
+	for _, level := range levels {
+		if l := difficultyBound(level); l > 0 {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 func difficultyBound(level int) int32 {
-	if level < 1 || level > 6 {
+	if level < 1 || level > 5 {
 		return 0
 	}
 	return int32(level)
@@ -374,9 +418,9 @@ func (u *ExerciseUseCase) ListExerciseAuthors(ctx context.Context, actor Actor, 
 		limit = defaultTagLimit
 	}
 	limit = min(limit, pagination.MaxPageSize)
-	viewer := uuid.NullUUID{}
-	if !actor.has(rbac.PermExercisesRead) {
-		viewer = uuid.NullUUID{UUID: actor.UserID, Valid: true}
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	items, err := u.exercises.ListAuthors(ctx, strings.TrimSpace(search), ids, viewer, safeconv.Int32(limit))
 	if err != nil {
@@ -398,19 +442,64 @@ func (u *ExerciseUseCase) ListExerciseTags(ctx context.Context, actor Actor, pre
 		limit = defaultTagLimit
 	}
 	limit = min(limit, pagination.MaxPageSize)
-	viewer := uuid.NullUUID{}
-	if !actor.has(rbac.PermExercisesRead) {
-		viewer = uuid.NullUUID{UUID: actor.UserID, Valid: true}
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	items, err := u.exercises.ListTags(ctx, prefix, viewer, safeconv.Int32(limit))
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list exercise tags").Err()
 	}
 	out := make([]ExerciseTagSuggestion, 0, len(items))
+	listed := make(map[string]bool, len(items))
 	for _, item := range items {
+		listed[strings.ToLower(item.Tag)] = true
 		out = append(out, ExerciseTagSuggestion{Tag: item.Tag, Count: item.Count})
 	}
+	// An empty query lists what is in use (the filter of the catalog); the known tags answer a typed one.
+	if prefix == "" {
+		return out, nil
+	}
+	edits, err := u.editsModules(ctx, actor)
+	if err != nil || !edits {
+		return out, err
+	}
+	// Then the known technology tags the query means, with how often each is used already.
+	used, err := u.exercises.ListTags(ctx, "", viewer, safeconv.Int32(pagination.MaxPageSize))
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list exercise tags").Err()
+	}
+	counts := make(map[string]int64, len(used))
+	for _, item := range used {
+		counts[strings.ToLower(item.Tag)] += item.Count
+	}
+	for _, tag := range coverModel.KnownTags(prefix) {
+		if len(out) >= limit {
+			break
+		}
+		if !listed[tag] {
+			out = append(out, ExerciseTagSuggestion{Tag: tag, Count: counts[tag]})
+		}
+	}
 	return out, nil
+}
+
+// editsModules reports whether the actor may edit some module, or make one.
+func (u *ExerciseUseCase) editsModules(ctx context.Context, actor Actor) (bool, error) {
+	ctx, checker := u.checker(ctx)
+	if checker == nil || actor.UserID == uuid.Nil {
+		return false, nil
+	}
+	for _, right := range []rights.Right{rights.ModuleEdit, rights.ModuleCreate} {
+		scopes, err := checker.Scopes(ctx, actor.UserID, right)
+		if err != nil {
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+		if scopes.All || len(scopes.Events) > 0 || len(scopes.Modules) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // UpdateExerciseIdentity preserves the PATCH DTO while editing the full draft
@@ -495,11 +584,12 @@ func (u *ExerciseUseCase) GetExerciseUsage(ctx context.Context, id uuid.UUID) (E
 }
 
 // DeleteExercise removes the entry (versions cascade in SQL) unless an event
-// uses it, then closes the admins' requests of its pending resource elevations
-// and clears the versions' media references. Reference cleanup runs
-// AFTER the delete: if it fails the files simply stay referenced until an
-// operator retries — never the other way around (premature GC). Route gate:
-// exercises.delete.
+// uses it or a test run of it holds a laboratory; test runs without one go with
+// it in the same transaction. Then it closes the admins' requests of its pending
+// resource elevations and clears the versions' media references. Reference
+// cleanup runs AFTER the delete: if it fails the files simply stay referenced
+// until an operator retries — never the other way around (premature GC). Route
+// gate: exercises.delete.
 func (u *ExerciseUseCase) DeleteExercise(ctx context.Context, id uuid.UUID) error {
 	if err := u.ensureUnused(ctx, id); err != nil {
 		return err
@@ -510,22 +600,62 @@ func (u *ExerciseUseCase) DeleteExercise(ctx context.Context, id uuid.UUID) erro
 	}
 	// The elevation rows cascade with the exercise; their admin inbox requests are closed after the delete.
 	pendingElevations := u.pendingElevations(ctx, id)
-	affected, err := u.exercises.Delete(ctx, id)
-	if err != nil {
+	if err = u.deleteExerciseRows(ctx, id); err != nil {
 		if repositoryTools.IsForeignKeyViolation(err) {
-			// event_exercises.exercise_id is ON DELETE RESTRICT: an event
-			// attached the exercise between the usage check and the DELETE.
+			// A reference appeared between the checks and the DELETE: an event attached the
+			// exercise (event_exercises), or a test run started (exercise_test_deployments).
 			if usedErr := u.ensureUnused(ctx, id); usedErr != nil {
 				return usedErr
 			}
+			return exerciseModel.ErrExerciseTestLabRunning.Err()
+		}
+		return err
+	}
+	u.elevationsWithdrawn(ctx, pendingElevations)
+	return u.media.RemoveReferencesBatch(ctx, mediaModel.RefTypeExerciseVersion, versionIDs)
+}
+
+// deleteExerciseRows drops the labless test runs and the module in one transaction.
+// A foreign key violation is returned as the repository gave it.
+func (u *ExerciseUseCase) deleteExerciseRows(ctx context.Context, id uuid.UUID) error {
+	txCtx, local, _, unit, err := u.beginCatalog(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unit.Restore() }()
+	if err = local.dropLablessTestRuns(txCtx, id, false); err != nil {
+		return err
+	}
+	affected, err := local.exercises.Delete(txCtx, id)
+	if err != nil {
+		if repositoryTools.IsForeignKeyViolation(err) {
+			return err
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete exercise").Err()
 	}
 	if affected == 0 {
 		return exerciseModel.ErrExerciseNotFound.Err()
 	}
-	u.elevationsWithdrawn(ctx, pendingElevations)
-	return u.media.RemoveReferencesBatch(ctx, mediaModel.RefTypeExerciseVersion, versionIDs)
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete exercise").Err()
+	}
+	return nil
+}
+
+// dropLablessTestRuns removes the test runs without a laboratory that block a version's
+// removal and refuses when one with a laboratory remains. Call it inside a transaction.
+func (u *ExerciseUseCase) dropLablessTestRuns(ctx context.Context, exerciseID uuid.UUID, draftsOnly bool) error {
+	if err := u.exercises.DeleteLablessTestRuns(ctx, exerciseID, draftsOnly); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the test runs").Err()
+	}
+	labs, err := u.exercises.CountTestLabs(ctx, exerciseID, draftsOnly)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the test laboratories").Err()
+	}
+	if labs > 0 {
+		return exerciseModel.ErrExerciseTestLabRunning.Err()
+	}
+	return nil
 }
 
 func (u *ExerciseUseCase) ensureUnused(ctx context.Context, id uuid.UUID) error {

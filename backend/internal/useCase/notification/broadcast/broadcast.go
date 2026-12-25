@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -107,6 +108,9 @@ func (u *NotificationBroadcastUseCase) CountBroadcastAudience(ctx context.Contex
 	if err := a.Validate(scopeEventID != nil); err != nil {
 		return 0, err
 	}
+	if err := u.checkFilter(ctx, a); err != nil {
+		return 0, err
+	}
 	recipients, err := u.broadcasts.Audience(ctx, scopeEventID, a)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to resolve the audience").Err()
@@ -121,6 +125,9 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		return broadcastModel.Broadcast{}, err
 	}
 	if err := in.Audience.Validate(in.ScopeEventID != nil); err != nil {
+		return broadcastModel.Broadcast{}, err
+	}
+	if err := u.checkFilter(ctx, in.Audience); err != nil {
 		return broadcastModel.Broadcast{}, err
 	}
 	if err := u.checkImages(ctx, in); err != nil {
@@ -158,7 +165,7 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 	if !ok {
 		return broadcastModel.Broadcast{}, model.ErrPlatform.WithMessage("Broadcast transaction missing").Err()
 	}
-	if err := broadcastRepo.New(repo).Create(txCtx, b); err != nil {
+	if err := broadcastRepo.New(repo).Create(txCtx, b, emailImages(b.Content)...); err != nil {
 		return broadcastModel.Broadcast{}, model.ErrPlatform.WithError(err).WithMessage("Failed to store broadcast").Err()
 	}
 	if err := queue.EnqueueTx(txCtx, tx, jobsModel.BroadcastSendArgs{BroadcastID: b.ID}); err != nil {
@@ -168,7 +175,65 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		return broadcastModel.Broadcast{}, err
 	}
 
+	// The broadcast is stored and queued: an error now would make its author send it again.
+	if err := u.nameAudiences(ctx, &b); err != nil {
+		log.Warn().Err(err).Str("broadcast", b.ID.String()).Msg("Failed to name the audience of a sent broadcast")
+	}
 	return b, nil
+}
+
+// emailImages are the uploaded files the email body of a message embeds; a message without the email channel embeds
+// none, and its body is not checked.
+func emailImages(c broadcastModel.Content) []uuid.UUID {
+	if !c.HasChannel(notificationTypes.NotificationChannelEmail) {
+		return nil
+	}
+	return render.ImageFileIDs(c.EmailBody)
+}
+
+// checkFilter refuses a filter that names an event, a group or a platform role that is not there.
+func (u *NotificationBroadcastUseCase) checkFilter(ctx context.Context, a broadcastModel.Audience) error {
+	if a.Kind != broadcastModel.KindFilter {
+		return nil
+	}
+	live, err := u.broadcasts.NameAudiences(ctx, []*broadcastModel.Broadcast{{Audience: a}})
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the audience").Err()
+	}
+	missing := func(field, msg string) error {
+		return notificationModel.ErrBroadcastInvalid.WithMessage(msg).WithPublicContext("field", field).Err()
+	}
+	for _, id := range a.EventIDs {
+		if !live["event:"+id.String()] {
+			return missing("EventIDs", "Event not found")
+		}
+	}
+	for _, id := range a.GroupIDs {
+		if !live["group:"+id.String()] {
+			return missing("GroupIDs", "Group not found")
+		}
+	}
+	for _, key := range a.Roles {
+		if key != broadcastModel.RoleNone && !live["role:"+key] {
+			return missing("Roles", "Unknown role")
+		}
+	}
+	return nil
+}
+
+func (u *NotificationBroadcastUseCase) nameAudiences(ctx context.Context, items ...*broadcastModel.Broadcast) error {
+	if _, err := u.broadcasts.NameAudiences(ctx, items); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to name the audience").Err()
+	}
+	return nil
+}
+
+func (u *NotificationBroadcastUseCase) named(ctx context.Context, items []broadcastModel.Broadcast) ([]broadcastModel.Broadcast, error) {
+	refs := make([]*broadcastModel.Broadcast, len(items))
+	for i := range items {
+		refs[i] = &items[i]
+	}
+	return items, u.nameAudiences(ctx, refs...)
 }
 
 // checkImages requires the files of the email body to belong to the broadcast's scope.
@@ -177,7 +242,7 @@ func (u *NotificationBroadcastUseCase) checkImages(ctx context.Context, in SendI
 }
 
 func (u *NotificationBroadcastUseCase) checkContentImages(ctx context.Context, scopeEventID *uuid.UUID, actor uuid.UUID, c broadcastModel.Content) error {
-	if !c.HasChannel(notificationTypes.NotificationChannelEmail) || len(render.ImageFileIDs(c.EmailBody)) == 0 {
+	if len(emailImages(c)) == 0 {
 		return nil
 	}
 	if u.images == nil {
@@ -305,7 +370,7 @@ func (u *NotificationBroadcastUseCase) ListBroadcasts(ctx context.Context, f bro
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list broadcasts").Err()
 	}
-	return items, nil
+	return u.named(ctx, items)
 }
 
 // ListBroadcastsPage is the history in the page-number mode: one page behind the filter and the total.
@@ -326,7 +391,8 @@ func (u *NotificationBroadcastUseCase) ListBroadcastsPage(
 			WithMessage("Failed to count broadcasts").
 			Err()
 	}
-	return items, total, nil
+	items, err = u.named(ctx, items)
+	return items, total, err
 }
 
 // GetBroadcast loads one broadcast; expectedEventID (when not nil) hides a
@@ -342,28 +408,28 @@ func (u *NotificationBroadcastUseCase) GetBroadcast(ctx context.Context, id uuid
 	if scopeEventID != nil && (b.ScopeEventID == nil || *b.ScopeEventID != *scopeEventID) {
 		return broadcastModel.Broadcast{}, notificationModel.ErrBroadcastNotFound.Err()
 	}
-	return b, nil
+	return b, u.nameAudiences(ctx, &b)
 }
 
 // ListBroadcastDeliveries lists the recipients' outcomes, failures first, with the total
-// for the same status filter ("", "error", "done" or "waiting").
+// for the same status filter (any of "error", "done", "waiting"; empty: all).
 func (u *NotificationBroadcastUseCase) ListBroadcastDeliveries(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	statuses []string,
 	limit, offset int32,
 ) ([]broadcastModel.Delivery, int64, error) {
-	if !broadcastModel.ValidDeliveryStatus(status) {
+	if !validDeliveryStatuses(statuses) {
 		return nil, 0, notificationModel.ErrBroadcastInvalid.WithMessage("Unknown delivery status").
 			Err()
 	}
-	items, err := u.broadcasts.Deliveries(ctx, id, status, clampLimit(limit), offset)
+	items, err := u.broadcasts.Deliveries(ctx, id, statuses, clampLimit(limit), offset)
 	if err != nil {
 		return nil, 0, model.ErrPlatform.WithError(err).
 			WithMessage("Failed to list broadcast deliveries").
 			Err()
 	}
-	total, err := u.broadcasts.CountDeliveries(ctx, id, status)
+	total, err := u.broadcasts.CountDeliveries(ctx, id, statuses)
 	if err != nil {
 		return nil, 0, model.ErrPlatform.WithError(err).
 			WithMessage("Failed to count broadcast deliveries").
@@ -376,14 +442,14 @@ func (u *NotificationBroadcastUseCase) ListBroadcastDeliveries(
 func (u *NotificationBroadcastUseCase) ExportBroadcastDeliveries(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	statuses []string,
 	emit func(broadcastModel.Delivery) error,
 ) error {
-	if !broadcastModel.ValidDeliveryStatus(status) {
+	if !validDeliveryStatuses(statuses) {
 		return notificationModel.ErrBroadcastInvalid.WithMessage("Unknown delivery status").Err()
 	}
 	for offset := int32(0); ; offset += exportPage {
-		items, err := u.broadcasts.Deliveries(ctx, id, status, exportPage, offset)
+		items, err := u.broadcasts.Deliveries(ctx, id, statuses, exportPage, offset)
 		if err != nil {
 			return model.ErrPlatform.WithError(err).
 				WithMessage("Failed to list broadcast deliveries").
@@ -427,4 +493,8 @@ func clampLimit(limit int32) int32 {
 		return 50
 	}
 	return min(limit, 100)
+}
+
+func validDeliveryStatuses(statuses []string) bool {
+	return !slices.ContainsFunc(statuses, func(s string) bool { return !broadcastModel.ValidDeliveryStatus(s) })
 }

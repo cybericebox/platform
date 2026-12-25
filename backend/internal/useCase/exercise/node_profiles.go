@@ -27,16 +27,18 @@ func (u *ExerciseUseCase) SupportedProfiles(ctx context.Context) exerciseModel.S
 // (infraModel.CapabilitiesOf) and the node profiles the platform promises. It names no agent and carries no count.
 type LabCapabilitiesView struct {
 	infraModel.LabCapabilities
-	// Profiles are the node profiles (container, microvm, vm): "all" when the platform setting ticks the profile, else "none".
-	// The setting is the platform's promise and the same for every laboratory; whether one agent can run a profile right now
-	// is not part of it.
+	// Profiles are the node profiles (container, microvm, vm). "none" for a profile the platform setting does not tick;
+	// for a ticked one, how many laboratories can run it now (the container runs on every one).
 	Profiles map[string]infraModel.Availability
+	// PlatformProfiles says which profiles the platform setting ticks, so "not offered" and "no node can run it" are told
+	// apart.
+	PlatformProfiles map[string]bool
 }
 
 // LabCapabilities reads the cached features of the agents (no call is made). Without an infrastructure that reports them,
 // or before any agent has reported, every option is "unknown".
 func (u *ExerciseUseCase) LabCapabilities(ctx context.Context) LabCapabilitiesView {
-	view := LabCapabilitiesView{LabCapabilities: infraModel.CapabilitiesOf(nil), Profiles: map[string]infraModel.Availability{}}
+	view := LabCapabilitiesView{LabCapabilities: infraModel.CapabilitiesOf(nil), Profiles: map[string]infraModel.Availability{}, PlatformProfiles: map[string]bool{}}
 	if reporter, ok := u.infra.(interface {
 		LabCapabilities() infraModel.LabCapabilities
 	}); ok {
@@ -44,9 +46,17 @@ func (u *ExerciseUseCase) LabCapabilities(ctx context.Context) LabCapabilitiesVi
 	}
 	supported := u.SupportedProfiles(ctx)
 	for _, profile := range exerciseModel.NodeProfiles {
-		view.Profiles[string(profile)] = infraModel.AvailabilityNone
-		if supported.Has(profile) {
-			view.Profiles[string(profile)] = infraModel.AvailabilityAll
+		key := string(profile)
+		view.PlatformProfiles[key] = supported.Has(profile)
+		switch availability, reported := view.NodeProfiles[key]; {
+		case !supported.Has(profile):
+			view.Profiles[key] = infraModel.AvailabilityNone
+		case profile == exerciseModel.NodeProfileContainer:
+			view.Profiles[key] = infraModel.AvailabilityAll
+		case reported:
+			view.Profiles[key] = availability
+		default:
+			view.Profiles[key] = infraModel.AvailabilityUnknown
 		}
 	}
 	return view

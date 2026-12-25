@@ -31,7 +31,7 @@ func TestAttachExercise_RefusesInfrastructureWithoutEventInfrastructure(t *testi
 	now := time.Now()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(labVersion(versionID, exerciseID, now), nil)
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID}, nil)
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), gomock.Any()).Return(true, nil)
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil)
 	infraOff := startedEvent(eventID, now)
 	infraOff.InfrastructureAllowed = false
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(infraOff, nil)
@@ -52,7 +52,7 @@ func TestUpdateEventExercise_RefusesVersionAddingInfrastructure(t *testing.T) {
 	q.EXPECT().GetEventExerciseByID(gomock.Any(), gomock.Any()).Return(postgres.EventExercise{ID: attachmentID, EventID: eventID, ExerciseID: exerciseID, ExerciseVersionID: uuid.Must(uuid.NewV7()), Status: int16(eventExerciseModel.StatusActive), CreatedAt: now}, nil)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(labVersion(versionID, exerciseID, now), nil)
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID}, nil)
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), gomock.Any()).Return(true, nil)
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
 
 	_, err := uc.UpdateEventExercise(context.Background(), eventID, attachmentID, &versionID, uuid.Must(uuid.NewV7()), false)

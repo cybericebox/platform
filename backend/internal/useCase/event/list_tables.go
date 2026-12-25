@@ -31,13 +31,16 @@ type TableSort struct {
 // ParticipantsTableQuery is one page of the manage participants table.
 type ParticipantsTableQuery struct {
 	EventID  uuid.UUID
-	Status   *participantModel.Status
+	Statuses []participantModel.Status
 	Kind     participantRepo.Kind
 	Search   string
 	Filters  []AnswerFilter
 	Sort     TableSort
 	Page     int
 	PageSize int
+	// HideEmails: the caller does not see the participants' addresses in full (a read-only moderator), so the
+	// search does not match them and the columns that hold one filter and sort by it masked.
+	HideEmails bool
 }
 
 // ParticipantsTableResult is an offset page plus the moderation tab counts.
@@ -57,6 +60,8 @@ type TeamsTableQuery struct {
 	Sort     TableSort
 	Page     int
 	PageSize int
+	// HideEmails: as in ParticipantsTableQuery, for the captain column.
+	HideEmails bool
 }
 
 // TeamsTableResult is an offset page of team views.
@@ -123,14 +128,10 @@ func (u *EventUseCase) ListParticipantsTable(ctx context.Context, q Participants
 		sortKey = alias
 	}
 	page, pageSize := tablePage(q.Page, q.PageSize)
-	statusFilter := int32(-1)
-	if q.Status != nil {
-		statusFilter = int32(*q.Status)
-	}
 	query := participantRepo.TableQuery{
-		EventID: q.EventID, StatusFilter: statusFilter, Kind: q.Kind, Search: q.Search,
+		EventID: q.EventID, StatusFilters: statusCodes(q.Statuses), Kind: q.Kind, Search: q.Search,
 		Filters: answerFiltersJSON(q.Filters), WithAnswers: withAnswers, SortKey: sortKey, SortDesc: q.Sort.Desc,
-		Limit: int32(pageSize), Offset: int32((page - 1) * pageSize),
+		Limit: int32(pageSize), Offset: int32((page - 1) * pageSize), HideEmails: q.HideEmails,
 	}
 	rows, err := u.participants.ListTable(ctx, query)
 	if err != nil {
@@ -150,7 +151,7 @@ func (u *EventUseCase) ListParticipantsTable(ctx context.Context, q Participants
 	}
 	return ParticipantsTableResult{
 		Participants: items, Total: total, Page: page, PageSize: pageSize,
-		Counts: ParticipantCountsView{Participants: counts.Participants, Applications: counts.Applications, Invitations: counts.Invitations},
+		Counts: ParticipantCountsView{Participants: counts.Participants, Applications: counts.Applications, Invitations: counts.Invitations, NotRegistered: counts.NotRegistered, MailFailed: counts.MailFailed},
 	}, nil
 }
 
@@ -167,6 +168,7 @@ func (u *EventUseCase) ListTeamsTable(ctx context.Context, q TeamsTableQuery) (T
 	query := eventTeamRepo.TableQuery{
 		EventID: q.EventID, Search: q.Search, Filters: answerFiltersJSON(q.Filters),
 		SortKey: q.Sort.Key, SortDesc: q.Sort.Desc, Limit: int32(pageSize), Offset: int32((page - 1) * pageSize),
+		HideEmails: q.HideEmails,
 	}
 	rows, err := u.teams.ListTable(ctx, query)
 	if err != nil {
@@ -182,6 +184,9 @@ func (u *EventUseCase) ListTeamsTable(ctx context.Context, q TeamsTableQuery) (T
 	}
 	items, err := buildTeamViews(ctx, u.participants, q.EventID, rows, minTeamSize, autoFormed)
 	if err != nil {
+		return TeamsTableResult{}, err
+	}
+	if err = fillErasedFields(ctx, u.teams, q.EventID, items); err != nil {
 		return TeamsTableResult{}, err
 	}
 	total, err := u.teams.CountTable(ctx, query)

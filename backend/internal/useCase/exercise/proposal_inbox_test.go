@@ -36,6 +36,7 @@ func TestRejectProposal_ReportsDecisionToInbox(t *testing.T) {
 	for _, inboxErr := range []error{nil, errors.New("dispatch down")} {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		proposalID, exerciseID, proposer, admin := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		q.EXPECT().GetExerciseProposal(gomock.Any(), proposalID).Return(postgres.ExerciseProposal{
 			ID: proposalID, ExerciseID: exerciseID, ProposedBy: uuid.NullUUID{UUID: proposer, Valid: true},
@@ -43,7 +44,7 @@ func TestRejectProposal_ReportsDecisionToInbox(t *testing.T) {
 		q.EXPECT().DecideExerciseProposal(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 		q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Web"}, nil)
 		inbox := &fakeProposalInbox{err: inboxErr}
-		uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+		uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 		uc.SetProposalInbox(inbox)
 
 		if _, err := uc.RejectProposal(context.Background(), exercise.Actor{UserID: admin}, proposalID, "later"); err != nil {

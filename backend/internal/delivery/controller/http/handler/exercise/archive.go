@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
-	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -19,7 +19,9 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/backend/pkg/exerciseformat"
 	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 	appErr "github.com/cybericebox/backend/pkg/err"
 )
@@ -27,7 +29,10 @@ import (
 type exportExercisesRequest struct {
 	IDs            []uuid.UUID `json:"IDs" binding:"required,min=1,max=100"`
 	IncludeSecrets bool        `json:"IncludeSecrets"`
-	Password       string      `json:"Password"`
+	// IncludeSources writes the source code the modules were built from into sources/. It is secret-level: the same
+	// right, confirmation and password as for secrets, with or without them.
+	IncludeSources bool   `json:"IncludeSources"`
+	Password       string `json:"Password"`
 	// IncludeImages writes the platform images of the devices into the archive (with images, up to 10 GiB): the export
 	// then runs in the background, 202 {JobID}.
 	IncludeImages bool `json:"IncludeImages"`
@@ -69,14 +74,30 @@ func (h *Handler) export(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	if req.IncludeSecrets && strings.TrimSpace(req.Password) == "" {
-		response.AbortWithBadRequest(ctx, fmt.Errorf("a password is required when exporting secrets"))
+	protected := req.IncludeSecrets || req.IncludeSources
+	if protected && strings.TrimSpace(req.Password) == "" {
+		response.AbortWithBadRequest(ctx, fmt.Errorf("a password is required when exporting secrets or sources"))
 		return
 	}
 	// Every task of the selection, before anything is read or recorded.
-	if err := h.useCase.AuthorizeExport(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, req.IDs); err != nil {
+	if err := h.useCase.AuthorizeExport(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
 		response.AbortWithError(ctx, err)
 		return
+	}
+	if protected {
+		// The journal says what left beside the content.
+		var included []string
+		if req.IncludeSecrets {
+			included = append(included, "secrets")
+		}
+		if req.IncludeSources {
+			included = append(included, "sources")
+		}
+		audit.SetChanges(ctx, []adminAuditUseCase.Change{{Field: "Included", After: included}})
+		if err := h.useCase.AuthorizeExportSecrets(ctx.Request.Context(), exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
 	}
 	if req.IncludeImages {
 		h.startImageExport(ctx, claims.UserID, req)
@@ -91,7 +112,7 @@ func (h *Handler) export(ctx *gin.Context) {
 			response.AbortWithError(ctx, err)
 			return
 		}
-		archive, err := h.useCase.ExportExerciseArchive(ctx, id, exerciseUseCase.ExportOptions{IncludeSecrets: req.IncludeSecrets, Password: req.Password}, lim)
+		archive, err := h.useCase.ExportExerciseArchive(ctx, id, exerciseUseCase.ExportOptions{IncludeSecrets: req.IncludeSecrets, IncludeSources: req.IncludeSources, Password: req.Password}, lim)
 		if err != nil {
 			response.AbortWithError(ctx, err)
 			return
@@ -101,7 +122,7 @@ func (h *Handler) export(ctx *gin.Context) {
 	name, contents := archiveFilename(items[0].Name), items[0].Archive
 	if len(items) > 1 {
 		password := ""
-		if req.IncludeSecrets {
+		if protected {
 			password = req.Password
 		}
 		// One zip, one folder per task, one root manifest.json.
@@ -150,7 +171,7 @@ func (h *Handler) startImageExport(ctx *gin.Context, user uuid.UUID, req exportE
 		name = "exercises.cybericebox.zip"
 	}
 	jobID, err := h.useCase.StartArchiveExport(ctx, exerciseUseCase.StartExportInput{
-		IDs: req.IDs, IncludeSecrets: req.IncludeSecrets, Password: req.Password, FileName: name, CreatedBy: user,
+		IDs: req.IDs, IncludeSecrets: req.IncludeSecrets, IncludeSources: req.IncludeSources, Password: req.Password, FileName: name, CreatedBy: user,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -229,7 +250,7 @@ func (h *Handler) importArchive(ctx *gin.Context) {
 		response.AbortWithUnauthenticated(ctx)
 		return
 	}
-	actor := exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}
+	actor := exerciseUseCase.Actor{UserID: claims.UserID}
 	// Nobody who may not import anywhere makes the server read an archive; the target is checked once the form is read.
 	if err := h.useCase.RequireAuthor(ctx, actor); err != nil {
 		response.AbortWithError(ctx, err)
@@ -340,14 +361,32 @@ func (h *Handler) importExample(ctx *gin.Context) {
 	serveArchive(ctx, exerciseUseCase.ExampleArchiveFilename, contents)
 }
 
-// exampleDocumentResponse is the example task document in both forms.
+// exampleDocumentResponse is the example task document in both forms and the laboratory examples of the guide.
 type exampleDocumentResponse struct {
-	Yaml string `json:"Yaml"`
-	Json string `json:"Json"`
+	Yaml     string                  `json:"Yaml"`
+	Json     string                  `json:"Json"`
+	Examples []formatExampleResponse `json:"Examples"`
+}
+
+// formatExampleResponse is one complete module file that shows a way to build a laboratory.
+type formatExampleResponse struct {
+	Name    string `json:"Name"`
+	TitleUK string `json:"TitleUK"`
+	TitleEN string `json:"TitleEN"`
+	Text    string `json:"Text"`
+}
+
+func formatExamples() []formatExampleResponse {
+	examples := exerciseformat.Examples()
+	out := make([]formatExampleResponse, len(examples))
+	for i, e := range examples {
+		out[i] = formatExampleResponse{Name: e.Name, TitleUK: e.TitleUK, TitleEN: e.TitleEN, Text: e.Text}
+	}
+	return out
 }
 
 // importExampleDocument godoc
-// @Summary  The example task document as text: the commented YAML and the same content as JSON
+// @Summary  The example task document as text (commented YAML and JSON) and the laboratory examples of the guide
 // @Tags     exercises
 // @Produce  json
 // @Success  200  {object}  response.Response{Data=exampleDocumentResponse}
@@ -368,7 +407,7 @@ func (h *Handler) importExampleDocument(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "private, no-store")
-	response.AbortWithData(ctx, exampleDocumentResponse{Yaml: yamlText, Json: jsonText})
+	response.AbortWithData(ctx, exampleDocumentResponse{Yaml: yamlText, Json: jsonText, Examples: formatExamples()})
 }
 
 // serveArchive answers with a small zip held in memory as one attachment.
@@ -413,7 +452,7 @@ func (h *Handler) importUploadedArchive(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{FileID: req.FileID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
+	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{FileID: req.FileID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
 	if err != nil {
 		abortArchiveError(ctx, err)
 		return
@@ -479,7 +518,7 @@ func (h *Handler) importArchiveUpload(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{UploadID: req.UploadID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
+	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{UploadID: req.UploadID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
 	if err != nil {
 		abortArchiveError(ctx, err)
 		return
@@ -596,6 +635,8 @@ type importJobResponse struct {
 	BytesTotal  int64 `json:"BytesTotal"`
 	// Exercises are the created tasks (done only).
 	Exercises []exerciseResponse `json:"Exercises,omitempty"`
+	// Warnings are the content warnings of the imported items, as importCommitResponse has them (empty until done).
+	Warnings []importContentWarning `json:"Warnings"`
 	// Error is why it failed (failed only).
 	Error *importJobError `json:"Error,omitempty"`
 }
@@ -627,17 +668,18 @@ func (h *Handler) importJob(ctx *gin.Context) {
 		return
 	}
 	out := importJobResponse{
-		Results: job.Results, Created: job.Created, Updated: job.Updated, Unchanged: job.Unchanged,
+		Results: withResultWarnings(job.Results), Created: job.Created, Updated: job.Updated, Unchanged: job.Unchanged,
 		State: string(job.State), Stage: string(job.Stage),
 		ImagesDone: job.Progress.ImagesDone, ImagesTotal: job.Progress.ImagesTotal,
 		TasksDone: job.Progress.TasksDone, TasksTotal: job.Progress.TasksTotal,
 		BytesPushed: job.Progress.BytesPushed, BytesTotal: job.Progress.BytesTotal,
+		Warnings: importContentWarnings(job.Results),
 	}
 	if job.Error != nil {
 		out.Error = &importJobError{Code: job.Error.Code, Message: job.Error.Message, Context: job.Error.Context}
 	}
 	for _, exerciseID := range job.ExerciseIDs {
-		actor := exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}
+		actor := exerciseUseCase.Actor{UserID: claims.UserID}
 		if _, accessErr := h.useCase.AuthorizeExercise(ctx, actor, exerciseID, exerciseUseCase.ActionRead); accessErr != nil {
 			if errors.Is(accessErr, exerciseModel.ErrExerciseNotFound.Err()) || errors.Is(accessErr, exerciseModel.ErrExerciseForbidden.Err()) {
 				continue
@@ -689,19 +731,40 @@ func abortArchiveError(ctx *gin.Context, failure error) {
 	}
 }
 
+// archiveNameRunes caps the module's part of an archive name: 80 letters of two bytes each stay well under the 255
+// bytes a file system takes.
+const archiveNameRunes = 80
+
+// archiveFilename names the archive of one module after it: letters of any alphabet and digits stay, everything else
+// (path separators, quotes, control characters) collapses into one dash.
 func archiveFilename(name string) string {
-	name = strings.ToLower(strings.TrimSpace(name))
-	name = strings.Map(func(r rune) rune {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			return r
+	var b strings.Builder
+	length, dash := 0, false
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r == '\'' || r == '’':
+			// An apostrophe inside a word does not split it.
+			continue
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_':
+			if dash && length > 0 {
+				b.WriteByte('-')
+				length++
+			}
+			dash = false
+			b.WriteRune(r)
+			length++
+		default:
+			dash = true
 		}
-		return '-'
-	}, name)
-	name = strings.Trim(name, "-_")
-	if name == "" {
-		name = "exercise"
+		if length >= archiveNameRunes {
+			break
+		}
 	}
-	return filepath.Base(name) + ".cybericebox.zip"
+	base := strings.Trim(b.String(), "_")
+	if base == "" {
+		base = "exercise"
+	}
+	return base + ".cybericebox.zip"
 }
 
 // Explicit choices opt into the additive mixed-import result. Legacy clients
@@ -713,6 +776,65 @@ type importCommitResponse struct {
 	Updated   int                          `json:"Updated"`
 	// Unchanged: updates skipped because the archive brought nothing new.
 	Unchanged int `json:"Unchanged"`
+	// Warnings are the content warnings of the imported items (also in each item's Report.Warnings), with the
+	// exercise and the item they belong to. They never stop an import. Never null.
+	Warnings []importContentWarning `json:"Warnings"`
+}
+
+// importContentWarning is a content warning (Code, Task, WithFiles, WithoutFiles; see exerciseModel.ContentWarning)
+// of one imported item.
+type importContentWarning struct {
+	exerciseModel.ContentWarning
+	ExerciseID uuid.UUID `json:"ExerciseID"`
+	ItemKey    string    `json:"ItemKey"`
+}
+
+// withResultWarnings copies the results with each one's Warnings: the content warnings of its report (never null;
+// a stored result of an older job has none of its own).
+func withResultWarnings(results []exerciseModel.ImportResult) []exerciseModel.ImportResult {
+	if results == nil {
+		return nil
+	}
+	out := make([]exerciseModel.ImportResult, len(results))
+	for i, result := range results {
+		result.Warnings = []exerciseModel.ContentWarning{}
+		if result.Report != nil {
+			for _, warning := range result.Report.Warnings {
+				if warning.Code == exerciseModel.WarnAttachmentsInSomeVariants {
+					result.Warnings = append(result.Warnings, exerciseModel.ContentWarning{
+						Code: warning.Code, Task: warning.Task,
+						WithFiles: append([]int{}, warning.WithFiles...), WithoutFiles: append([]int{}, warning.WithoutFiles...),
+					})
+				}
+			}
+		}
+		out[i] = result
+	}
+	return out
+}
+
+// importContentWarnings collects the content warnings of every item report, in the order of the items; never nil.
+func importContentWarnings(results []exerciseModel.ImportResult) []importContentWarning {
+	out := []importContentWarning{}
+	for _, result := range results {
+		if result.Report == nil {
+			continue
+		}
+		for _, warning := range result.Report.Warnings {
+			if warning.Code != exerciseModel.WarnAttachmentsInSomeVariants {
+				continue
+			}
+			out = append(out, importContentWarning{
+				ContentWarning: exerciseModel.ContentWarning{
+					Code: warning.Code, Task: warning.Task,
+					WithFiles:    append([]int{}, warning.WithFiles...),
+					WithoutFiles: append([]int{}, warning.WithoutFiles...),
+				},
+				ExerciseID: result.ExerciseID, ItemKey: result.ItemKey,
+			})
+		}
+	}
+	return out
 }
 
 func respondImportStart(ctx *gin.Context, start exerciseUseCase.ArchiveImportStart, explicit bool) {
@@ -725,7 +847,7 @@ func respondImportStart(ctx *gin.Context, start exerciseUseCase.ArchiveImportSta
 		views = append(views, exerciseToResponse(view))
 	}
 	if explicit {
-		response.AbortWithData(ctx, importCommitResponse{Exercises: views, Results: start.Results, Created: start.Created, Updated: start.Updated, Unchanged: start.Unchanged})
+		response.AbortWithData(ctx, importCommitResponse{Exercises: views, Results: withResultWarnings(start.Results), Created: start.Created, Updated: start.Updated, Unchanged: start.Unchanged, Warnings: importContentWarnings(start.Results)})
 		return
 	}
 	response.AbortWithData(ctx, views)

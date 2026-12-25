@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -14,20 +15,22 @@ import (
 // ── catalog DTOs ──
 
 type exerciseResponse struct {
-	ID                 uuid.UUID  `json:"ID"`
-	Name               string     `json:"Name"`
-	Description        string     `json:"Description"`
-	Tags               []string   `json:"Tags"`
-	DraftVersionID     *uuid.UUID `json:"DraftVersionID"`
-	PublishedVersionID *uuid.UUID `json:"PublishedVersionID"`
-	ArchivedAt         *time.Time `json:"ArchivedAt"`
-	HasChanges         bool       `json:"HasChanges"`
-	CreatedAt          time.Time  `json:"CreatedAt"`
-	CreatedBy          *uuid.UUID `json:"CreatedBy"`
-	AuthorName         string     `json:"AuthorName"`
-	UpdatedAt          time.Time  `json:"UpdatedAt"`
-	UpdatedBy          *uuid.UUID `json:"UpdatedBy"`
-	UpdatedByName      string     `json:"UpdatedByName"`
+	// Cover is the generated cover of the module: part ids and a seed (absent: none).
+	Cover              *coverModel.Cover `json:"Cover,omitempty"`
+	ID                 uuid.UUID         `json:"ID"`
+	Name               string            `json:"Name"`
+	Description        string            `json:"Description"`
+	Tags               []string          `json:"Tags"`
+	DraftVersionID     *uuid.UUID        `json:"DraftVersionID"`
+	PublishedVersionID *uuid.UUID        `json:"PublishedVersionID"`
+	ArchivedAt         *time.Time        `json:"ArchivedAt"`
+	HasChanges         bool              `json:"HasChanges"`
+	CreatedAt          time.Time         `json:"CreatedAt"`
+	CreatedBy          *uuid.UUID        `json:"CreatedBy"`
+	AuthorName         string            `json:"AuthorName"`
+	UpdatedAt          time.Time         `json:"UpdatedAt"`
+	UpdatedBy          *uuid.UUID        `json:"UpdatedBy"`
+	UpdatedByName      string            `json:"UpdatedByName"`
 	// DraftRevision is the opaque revision of the working copy ("" when there is none): send it back, unchanged and
 	// unparsed, with the next write of the working copy. DraftUpdatedAt/By/ByName say when and by whom it was last saved.
 	DraftRevision      string     `json:"DraftRevision"`
@@ -37,18 +40,38 @@ type exerciseResponse struct {
 	exerciseScopeResponse
 }
 
+// exerciseSourcesResponse says that a module keeps the source code it was built from: the number of files and their
+// size.
+type exerciseSourcesResponse struct {
+	Files int   `json:"Files"`
+	Size  int64 `json:"Size"`
+}
+
+func sourcesToResponse(v *exerciseUseCase.SourcesView) *exerciseSourcesResponse {
+	if v == nil {
+		return nil
+	}
+	return &exerciseSourcesResponse{Files: v.Files, Size: v.Size}
+}
+
 // exerciseScopeResponse is the W4 ownership block of cards and list items.
 type exerciseScopeResponse struct {
-	Scope          string              `json:"Scope"`
-	OwnerEventID   *uuid.UUID          `json:"OwnerEventID"`
-	OwnerEventName string              `json:"OwnerEventName"`
-	OwnerEvent     *eventRefResponse   `json:"OwnerEvent"`
-	AccessLevel    string              `json:"AccessLevel"` // all | selected | own | none; "" for event exercises
-	AccessEventIDs []uuid.UUID         `json:"AccessEventIDs"`
-	AccessEvents   []eventRefResponse  `json:"AccessEvents"`
-	OriginEventID  *uuid.UUID          `json:"OriginEventID"`
-	ForkedFrom     *forkSourceResponse `json:"ForkedFrom"`
-	Infrastructure bool                `json:"Infrastructure"`
+	// Sources is present only for whoever may edit a module that keeps sources.
+	Sources        *exerciseSourcesResponse `json:"Sources,omitempty"`
+	Scope          string                   `json:"Scope"`
+	OwnerEventID   *uuid.UUID               `json:"OwnerEventID"`
+	OwnerEventName string                   `json:"OwnerEventName"`
+	OwnerEvent     *eventRefResponse        `json:"OwnerEvent"`
+	AccessLevel    string                   `json:"AccessLevel"` // selected | own | none; "" for event exercises
+	AccessEventIDs []uuid.UUID              `json:"AccessEventIDs"`
+	AccessEvents   []eventRefResponse       `json:"AccessEvents"`
+	OriginEventID  *uuid.UUID               `json:"OriginEventID"`
+	ForkedFrom     *forkSourceResponse      `json:"ForkedFrom"`
+	Infrastructure bool                     `json:"Infrastructure"`
+	// Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
+	// mixed one that are not answered by a flag.
+	Fit         string `json:"Suitability" enums:"competition,mixed,not_for_events"`
+	WithoutFlag int    `json:"WithoutFlag"`
 	// UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console
 	// is not meant for events; the event side shows it.
 	UsesConsole bool `json:"UsesConsole"`
@@ -76,19 +99,34 @@ type forkSourceResponse struct {
 }
 
 type exercisePermissionsResponse struct {
-	CanRead         bool `json:"CanRead"`
+	CanRead bool `json:"CanRead"`
+	// CanViewDraft: the working copy of the module and its real status are shown (module.open.full).
+	CanViewDraft    bool `json:"CanViewDraft"`
 	CanEdit         bool `json:"CanEdit"`
 	CanPublish      bool `json:"CanPublish"`
 	CanDelete       bool `json:"CanDelete"`
 	CanManageAccess bool `json:"CanManageAccess"`
 	CanPropose      bool `json:"CanPropose"`
 	CanExport       bool `json:"CanExport"`
+	CanViewFlags    bool `json:"CanViewFlags"`
+	// CanCopy: a copy can be made (the right on the module, and the right to create where it lives).
+	CanCopy    bool `json:"CanCopy"`
+	CanArchive bool `json:"CanArchive"`
+	// CanTest: test labs and checks.
+	CanTest             bool `json:"CanTest"`
+	CanViewUsage        bool `json:"CanViewUsage"`
+	CanUse              bool `json:"CanUse"`
+	CanRequestResources bool `json:"CanRequestResources"`
+	CanDownloadFiles    bool `json:"CanDownloadFiles"`
+	// Inactive names the permissions above that are held and wait for a second factor: the control stays and says so.
+	Inactive []string `json:"Inactive"`
 }
 
 func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse {
 	out := exerciseScopeResponse{
 		Scope: v.Scope, OwnerEventID: v.OwnerEventID, OwnerEventName: v.OwnerEventName, AccessLevel: v.AccessLevel,
-		AccessEventIDs: v.AccessEventIDs, OriginEventID: v.OriginEventID, Infrastructure: v.Infrastructure, UsesConsole: v.UsesConsole, HasMissingSecrets: v.HasMissingSecrets,
+		Sources:        sourcesToResponse(v.Sources),
+		AccessEventIDs: v.AccessEventIDs, OriginEventID: v.OriginEventID, Infrastructure: v.Infrastructure, Fit: v.Fit, WithoutFlag: v.WithoutFlag, UsesConsole: v.UsesConsole, HasMissingSecrets: v.HasMissingSecrets,
 		Resources: rangeToResponse(v.Resources), ResourceHeavy: v.ResourceHeavy,
 		PendingProposalID: v.PendingProposalID, Permissions: exercisePermissionsResponse(v.Permissions),
 	}
@@ -122,6 +160,8 @@ type accessSummaryResponse struct {
 	// CanImport: the caller may import tasks somewhere (the catalog with exercises.write, or an event they manage).
 	CanImport bool                  `json:"CanImport"`
 	Events    []accessEventResponse `json:"Events"`
+	// HasModuleGrants: the caller holds a grant on some catalog module; it opens the catalog by itself.
+	HasModuleGrants bool `json:"HasModuleGrants"`
 }
 
 type accessEventResponse struct {
@@ -132,19 +172,14 @@ type accessEventResponse struct {
 	InfrastructureAllowed bool      `json:"InfrastructureAllowed"`
 }
 
-// setAccessRequest: at most 500 selected events (the same cap as bulkAccessRequest).
-type setAccessRequest struct {
-	AccessLevel string      `json:"AccessLevel" enums:"all,selected,own,none"`
-	EventIDs    []uuid.UUID `json:"EventIDs" binding:"max=500"`
-}
-
 type proposeRequest struct {
 	Note string `json:"Note"`
 }
 
 type approveProposalRequest struct {
-	Name        string      `json:"Name"`
-	AccessLevel string      `json:"AccessLevel" enums:"all,selected,own,none"`
+	Name string `json:"Name"`
+	// AccessLevel and EventIDs are accepted and not used: events hold no access to modules.
+	AccessLevel string      `json:"AccessLevel"`
 	EventIDs    []uuid.UUID `json:"EventIDs"`
 	Note        string      `json:"Note"`
 }
@@ -174,22 +209,24 @@ func proposalToResponse(p exerciseUseCase.ProposalView) proposalResponse {
 }
 
 type exerciseListItemResponse struct {
-	ID           uuid.UUID `json:"ID"`
-	Name         string    `json:"Name"`
-	Description  string    `json:"Description"`
-	Tags         []string  `json:"Tags"`
-	HasDraft     bool      `json:"HasDraft"`
-	HasPublished bool      `json:"HasPublished"`
+	// Cover is the generated cover of the module: part ids and a seed (absent: none).
+	Cover        *coverModel.Cover `json:"Cover,omitempty"`
+	ID           uuid.UUID         `json:"ID"`
+	Name         string            `json:"Name"`
+	Description  string            `json:"Description"`
+	Tags         []string          `json:"Tags"`
+	HasDraft     bool              `json:"HasDraft"`
+	HasPublished bool              `json:"HasPublished"`
 	// Status: none | draft_only | changed | published | archived.
 	Status     string     `json:"Status" enums:"none,draft_only,changed,published,archived"`
 	ArchivedAt *time.Time `json:"ArchivedAt"`
 	CreatedAt  time.Time  `json:"CreatedAt"`
 	UpdatedAt  time.Time  `json:"UpdatedAt"`
-	// AuthorID created the task (null when the account is gone); AuthorName is their first and last name, "" when
+	// AuthorID owns a catalog module now, or created a module of an event (null: none); AuthorName is their first and last name, "" when
 	// unknown (offset pages only).
 	AuthorID   *uuid.UUID `json:"AuthorID"`
 	AuthorName string     `json:"AuthorName"`
-	// AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
+	// AvgDifficulty is the mean level (1 elementary … 5 expert) of the subtasks of the first variant of the
 	// published version, else the working copy; null without one (offset pages only).
 	AvgDifficulty *float64 `json:"AvgDifficulty"`
 	// TaskCount is the number of subtasks of that same first variant; null without a variant (offset pages only).
@@ -203,7 +240,7 @@ type exerciseListItemResponse struct {
 
 func exerciseListItemToResponse(e exerciseUseCase.ExerciseListItem) exerciseListItemResponse {
 	return exerciseListItemResponse{
-		ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
+		Cover: e.Cover, ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
 		HasDraft: e.HasDraft, HasPublished: e.HasPublished, Status: e.Status, ArchivedAt: e.ArchivedAt,
 		CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, AuthorID: e.AuthorID, AuthorName: e.AuthorName, AvgDifficulty: e.AvgDifficulty, TaskCount: e.TaskCount, TaskNames: taskNames(e.TaskNames), VariantCount: e.VariantCount,
 		exerciseScopeResponse: scopeToResponse(e.ExerciseScopeView),
@@ -327,7 +364,11 @@ type taskDTO struct {
 	Key string `json:"Key,omitempty"`
 	// Requires are the keys of the tasks of the same variant this one waits for.
 	Requires []string `json:"Requires,omitempty"`
-	// Check is what makes the task done: exactly one of Answer and State.
+	// Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,
+	// Placeholders or Hints.
+	Kind    string       `json:"Kind,omitempty" enums:"practice,theory"`
+	Content []contentDTO `json:"Content,omitempty"`
+	// Check is what makes a practice task done: exactly one of Answer and State.
 	Check        checkDTO         `json:"Check"`
 	Attachments  []attachmentDTO  `json:"Attachments,omitempty"`
 	Placeholders []placeholderDTO `json:"Placeholders,omitempty"`
@@ -341,16 +382,72 @@ type checkDTO struct {
 	State  *stateDTO  `json:"State,omitempty"`
 }
 
-// answerDTO: the participant types a value. Type is flag or text. Values: none (flag only) → a random flag per
-// instance; one → fixed; several → one is pinned per instance; "template:<pattern>" → generated. A flag value is
-// ICE{...}; a text value is free text (up to 256 characters, at most 100 values). IgnoreCase and Trim are for the
-// type text only (Trim is on when absent). Values are never sent to a reader who may not see the solution.
+// contentDTO is one block of a theory task. text: Doc (rich text); image: FileID, Alt; video: FileID, Title; file:
+// FileID, Name; embed: Provider, VideoID, Title.
+type contentDTO struct {
+	Type     string          `json:"Type" enums:"text,image,video,embed,file"`
+	Doc      json.RawMessage `json:"Doc,omitempty" swaggertype:"object"`
+	FileID   *uuid.UUID      `json:"FileID,omitempty"`
+	Name     string          `json:"Name,omitempty"`
+	Alt      string          `json:"Alt,omitempty"`
+	Title    string          `json:"Title,omitempty"`
+	Provider string          `json:"Provider,omitempty" enums:"youtube,vimeo"`
+	VideoID  string          `json:"VideoID,omitempty"`
+	// Caption (image, video, embed) is the visible line under it; Poster (video, embed) and Subtitles (video, WebVTT)
+	// are files of the exercise.
+	Caption   string         `json:"Caption,omitempty"`
+	Poster    *attachmentDTO `json:"Poster,omitempty"`
+	Subtitles *attachmentDTO `json:"Subtitles,omitempty"`
+	// Size (response only) is the size of the file of a file block.
+	Size int64 `json:"Size,omitempty"`
+}
+
+// answerDTO: how a practice task is answered.
+//
+// flag: Values none → a random flag per instance; one → fixed; several → one is pinned per instance;
+// "template:<pattern>" → generated; a value is ICE{...}.
+// text: exactly one of Values (same meaning as for a flag) and Accept and/or Pattern. Accept lists every right
+// spelling; Pattern is a regular expression (RE2) the whole answer must match. IgnoreCase and Trim apply (Trim is on
+// when absent).
+// one, many: Options, with Correct on the right ones (one: exactly one; many: at least one, not all).
+// match: Pairs, and Distractors as extra items of the right column.
+//
+// A reader who may not see the solution gets no Values, Accept, Pattern, Pairs, Distractors or Correct: options come
+// without Correct, and a matching table comes as the two columns Left and Right in an order that says nothing.
 type answerDTO struct {
-	Type       string   `json:"Type"                 enums:"flag,text"`
+	Type       string   `json:"Type"                 enums:"flag,text,one,many,match"`
 	Values     []string `json:"Values,omitempty"`
 	InputHint  string   `json:"InputHint,omitempty"`
 	IgnoreCase bool     `json:"IgnoreCase,omitempty"`
 	Trim       *bool    `json:"Trim,omitempty"`
+
+	Accept  []string `json:"Accept,omitempty"`
+	Pattern string   `json:"Pattern,omitempty"`
+	// An item without an ID gets one on save; send the ID back to keep it.
+	Options     []answerOptionDTO `json:"Options,omitempty"`
+	Pairs       []answerPairDTO   `json:"Pairs,omitempty"`
+	Distractors []answerItemDTO   `json:"Distractors,omitempty"`
+	// Left and Right: responses without the solution only; ignored on save.
+	Left  []answerItemDTO `json:"Left,omitempty"`
+	Right []answerItemDTO `json:"Right,omitempty"`
+}
+
+type answerOptionDTO struct {
+	ID      *uuid.UUID `json:"ID,omitempty"`
+	Text    string     `json:"Text"`
+	Correct bool       `json:"Correct,omitempty"`
+}
+
+type answerPairDTO struct {
+	LeftID  *uuid.UUID `json:"LeftID,omitempty"`
+	Left    string     `json:"Left"`
+	RightID *uuid.UUID `json:"RightID,omitempty"`
+	Right   string     `json:"Right"`
+}
+
+type answerItemDTO struct {
+	ID   *uuid.UUID `json:"ID,omitempty"`
+	Text string     `json:"Text"`
 }
 
 // stateDTO: nothing is typed, the lab checks devices. Interval is a duration from 5s to 24h ("" = no schedule).
@@ -530,6 +627,15 @@ type variableDTO struct {
 	Template string `json:"Template,omitempty"`
 }
 
+// vmDTO are the settings of a vm node.
+type vmDTO struct {
+	// Firmware is bios (the default when empty) or uefi.
+	Firmware string `json:"Firmware,omitempty" enums:"bios,uefi"`
+	// DiskSizeGiB is how much the guest may write over the image disk, 0..1024; 0 is the laboratory's default.
+	DiskSizeGiB    int32 `json:"DiskSizeGiB,omitempty"`
+	ClipboardAgent bool  `json:"ClipboardAgent,omitempty"`
+}
+
 // persistenceDTO keeps a container device's writable layer across an unplanned restart (a crash, an
 // eviction, a node loss). Debounce is a Go duration ("5s", 1s to 24h) of quiet before a snapshot; empty
 // takes the platform default. Set at creation of a lab and immutable. Allowed on container devices only.
@@ -562,7 +668,7 @@ type deviceDTO struct {
 	// Command and Args replace the entrypoint and arguments of the image (up to 32 and 64 entries).
 	Command []string `json:"Command,omitempty"`
 	Args    []string `json:"Args,omitempty"`
-	// System (linux|windows) and Hardware (fast|compatible) are reserved for the vm profile.
+	// System (linux, the default, or windows) and Hardware (fast|compatible, stored only) belong to the vm profile.
 	System   string `json:"System,omitempty"   enums:"linux,windows"`
 	Hardware string `json:"Hardware,omitempty" enums:"fast,compatible"`
 	// Bootstrap is what happens to a clean device before its service starts; its Env are the variables of the
@@ -570,9 +676,13 @@ type deviceDTO struct {
 	Bootstrap *bootstrapDTO `json:"Bootstrap,omitempty"`
 	// Persistence is absent when the device keeps no state.
 	Persistence *persistenceDTO `json:"Persistence,omitempty"`
+	// VM (a vm node only) holds the firmware, the disk size and the clipboard agent; absent means the defaults.
+	VM *vmDTO `json:"VM,omitempty"`
 	// WaitReadyFile: the device counts as ready only once the application creates /run/ready inside it. A port
 	// published through the web proxy is checked automatically either way. Container devices only.
 	WaitReadyFile bool `json:"WaitReadyFile,omitempty"`
+	// StartAfter (a node only; at most 8): ids of the nodes of the variant the laboratory starts this one after.
+	StartAfter []uuid.UUID `json:"StartAfter,omitempty"`
 	// The settings of a gateway (Type vpn_gateway or internet_gateway); no other device has them. A gateway has no image,
 	// interfaces, access or bootstrap, and one port, eth0, that a connection endpoint names. DHCP switches the DHCP server of the
 	// gateway's network on and needs DHCPRanges. DNS (one IPv4 address, internet_gateway only) is what that server advertises.
@@ -581,6 +691,32 @@ type deviceDTO struct {
 	DHCPRanges         []dhcpRangeDTO `json:"DHCPRanges,omitempty"`
 	DNS                string         `json:"DNS,omitempty"`
 	ReverseConnections bool           `json:"ReverseConnections,omitempty"`
+	// ConsolePorts are the management lines of a node (console0..., aux0...; at most 4) and SerialPorts its terminal lines
+	// (serial0...; at most 16), the ends of a console cable. Absent when the device has none.
+	ConsolePorts []consolePortDTO `json:"ConsolePorts,omitempty"`
+	SerialPorts  []serialPortDTO  `json:"SerialPorts,omitempty"`
+	// KernelLog (a microvm node only): the guest kernel's log goes on the first console port that is not native. Absent when off.
+	KernelLog bool `json:"KernelLog,omitempty"`
+}
+
+// consolePortDTO: at most one of Command and Native; neither runs /bin/login as root.
+type consolePortDTO struct {
+	Name    string           `json:"Name"`
+	Command []string         `json:"Command,omitempty"`
+	User    string           `json:"User,omitempty"`
+	Native  *nativeSourceDTO `json:"Native,omitempty"`
+}
+
+// nativeSourceDTO: Kind stdio (the service's own terminal) or tcp (Port on the device's loopback).
+type nativeSourceDTO struct {
+	Kind string `json:"Kind" enums:"stdio,tcp"`
+	Port int32  `json:"Port,omitempty"`
+}
+
+// serialPortDTO: Path empty is /dev/ttyCON<n> for serial<n>.
+type serialPortDTO struct {
+	Name string `json:"Name"`
+	Path string `json:"Path,omitempty"`
 }
 
 type endpointDTO struct {
@@ -590,6 +726,9 @@ type endpointDTO struct {
 }
 
 type connectionDTO struct {
+	// Kind is empty for a network connection and console for a console cable (one serial and one console port end; the
+	// endpoints' Interface names the ports).
+	Kind      string        `json:"Kind,omitempty" enums:"console"`
 	Endpoints []endpointDTO `json:"Endpoints"`
 }
 
@@ -624,6 +763,54 @@ type variantDTO struct {
 	// Opponents are the Academy's automated attackers and defenders of the variant: author content, in the responses
 	// for the authors of the exercise only (a request that omits them removes them). A linked variant takes its base's.
 	Opponents []opponentDTO `json:"Opponents,omitempty"`
+	// Defender is what the defender of the lab is told (its dossier): author content, in the responses for the authors of the
+	// exercise only (a request that omits it removes it). A secret credential's Value is always empty in a response; an
+	// empty secret Value in a request keeps the stored one. A linked variant takes its base's.
+	Defender *defenderDTO `json:"Defender,omitempty"`
+}
+
+// defenderDTO is the defender block of a variant. Seat is the node with serial ports the human defender sits at; Topology is
+// "full" (default when empty) or "none"; OffLimits are device names the defender must not console into.
+type defenderDTO struct {
+	Seat        string                  `json:"Seat,omitempty"`
+	Topology    string                  `json:"Topology,omitempty"`
+	OffLimits   []string                `json:"OffLimits,omitempty"`
+	Credentials []defenderCredentialDTO `json:"Credentials,omitempty"`
+}
+
+// defenderCredentialDTO is one operator credential: a device, optionally one of its console ports, a user and the value.
+type defenderCredentialDTO struct {
+	Device string `json:"Device"`
+	Port   string `json:"Port,omitempty"`
+	User   string `json:"User,omitempty"`
+	Value  string `json:"Value"`
+	Secret bool   `json:"Secret,omitempty"`
+}
+
+func (d *defenderDTO) toDomain() *exerciseModel.Defender {
+	if d == nil {
+		return nil
+	}
+	out := &exerciseModel.Defender{Seat: d.Seat, Topology: exerciseModel.DefenderTopology(d.Topology), OffLimits: d.OffLimits}
+	for _, c := range d.Credentials {
+		out.Credentials = append(out.Credentials, exerciseModel.DefenderCredential{Device: c.Device, Port: c.Port, User: c.User, Value: c.Value, Secret: c.Secret})
+	}
+	return out
+}
+
+func defenderToDTO(d *exerciseModel.Defender) *defenderDTO {
+	if d == nil {
+		return nil
+	}
+	out := &defenderDTO{Seat: d.Seat, Topology: string(d.Topology), OffLimits: d.OffLimits}
+	for _, c := range d.Credentials {
+		value := c.Value
+		if c.Secret {
+			value = "" // never sent back, whatever the read model held
+		}
+		out.Credentials = append(out.Credentials, defenderCredentialDTO{Device: c.Device, Port: c.Port, User: c.User, Value: value, Secret: c.Secret})
+	}
+	return out
 }
 
 // opponentDTO is one opponent of a variant. Goal and StartAfter name tasks of the variant by Key; Operates names devices
@@ -637,7 +824,9 @@ type opponentDTO struct {
 	Operates   []string `json:"Operates,omitempty"`
 	// Foothold is a switch or hub of the topology: the opponent's first position (attack, attack-defense).
 	Foothold string `json:"Foothold,omitempty"`
-	Brief    string `json:"Brief,omitempty"`
+	// Seat (defense, attack-defense) is the node with serial ports a human defender sits at; a bot run takes it.
+	Seat  string `json:"Seat,omitempty"`
+	Brief string `json:"Brief,omitempty"`
 }
 
 // imageOverrideDTO is a linked variant's own image for one device of its base.
@@ -677,8 +866,37 @@ type resourceSettingsResponse struct {
 	MaxDevicesPerLab       int `json:"MaxDevicesPerLab"`
 	MaxInterfacesPerDevice int `json:"MaxInterfacesPerDevice"`
 	MaxPortsPerSwitch      int `json:"MaxPortsPerSwitch"`
+	// MaxConsolePortsPerDevice, MaxSerialPortsPerDevice and MaxConsoleCablesPerLab are the console-line limits of the
+	// laboratory.
+	MaxConsolePortsPerDevice int `json:"MaxConsolePortsPerDevice"`
+	MaxSerialPortsPerDevice  int `json:"MaxSerialPortsPerDevice"`
+	MaxConsoleCablesPerLab   int `json:"MaxConsoleCablesPerLab"`
+	// VM are the sizes of vm devices, with their own frame and ceiling.
+	VM vmSizesResponse `json:"VM"`
 	// VariantSpreadWarnPercent: the editor warns when the variants of one task differ by more than this.
 	VariantSpreadWarnPercent int `json:"VariantSpreadWarnPercent"`
+}
+
+// vmSizesResponse: a vm device picks one of these presets; above the frame it needs an approved elevation too.
+type vmSizesResponse struct {
+	Presets       []resourcePresetResponse `json:"Presets"`
+	DefaultPreset string                   `json:"DefaultPreset"`
+	FrameBlocks   int                      `json:"FrameBlocks"`
+	CeilingBlocks int                      `json:"CeilingBlocks"`
+	Frame         resourceAmountResponse   `json:"Frame"`
+	Ceiling       resourceAmountResponse   `json:"Ceiling"`
+}
+
+func toVMSizes(s resourcesModel.VMSizes) vmSizesResponse {
+	out := vmSizesResponse{
+		Presets: make([]resourcePresetResponse, 0, len(s.Presets)), DefaultPreset: s.DefaultPreset, FrameBlocks: s.FrameBlocks, CeilingBlocks: s.CeilingBlocks,
+		Frame:   resourceAmountResponse{CPUMillicores: s.Frame.CPUMillicores, MemoryBytes: s.Frame.MemoryBytes},
+		Ceiling: resourceAmountResponse{CPUMillicores: s.Ceiling.CPUMillicores, MemoryBytes: s.Ceiling.MemoryBytes},
+	}
+	for _, preset := range s.Presets {
+		out.Presets = append(out.Presets, resourcePresetResponse{ID: preset.ID, Blocks: preset.Blocks, CPUMillicores: preset.CPUMillicores, MemoryBytes: preset.MemoryBytes})
+	}
+	return out
 }
 
 func toResourceSettings(p resourcesModel.Policy) resourceSettingsResponse {
@@ -689,6 +907,9 @@ func toResourceSettings(p resourcesModel.Policy) resourceSettingsResponse {
 		Ceiling:          resourceAmountResponse{CPUMillicores: p.Ceiling.CPUMillicores, MemoryBytes: p.Ceiling.MemoryBytes},
 		MaxDevicesPerLab: resourcesModel.MaxDevicesPerLab, MaxInterfacesPerDevice: resourcesModel.InterfacesPerContainerDevice,
 		MaxPortsPerSwitch: resourcesModel.PortsPerSwitch, VariantSpreadWarnPercent: exerciseUseCase.SpreadWarnPercent,
+		MaxConsolePortsPerDevice: resourcesModel.ConsolePortsPerDevice, MaxSerialPortsPerDevice: resourcesModel.SerialPortsPerDevice,
+		MaxConsoleCablesPerLab: resourcesModel.ConsoleCablesPerLab,
+		VM:                     toVMSizes(p.VM),
 	}
 	for _, preset := range p.Presets {
 		out.Presets = append(out.Presets, resourcePresetResponse{ID: preset.ID, Blocks: preset.Blocks, CPUMillicores: preset.CPUMillicores, MemoryBytes: preset.MemoryBytes})
@@ -864,14 +1085,18 @@ type decideElevationRequest struct {
 }
 
 type versionResponse struct {
-	ID          uuid.UUID    `json:"ID"`
-	ExerciseID  uuid.UUID    `json:"ExerciseID"`
-	Status      string       `json:"Status"`
-	Name        string       `json:"Name"`
-	Description string       `json:"Description"`
-	Tags        []string     `json:"Tags"`
-	AdminNote   string       `json:"AdminNote"`
-	Label       string       `json:"Label"`
+	// Cover is the generated cover of the module: part ids and a seed (absent: none).
+	Cover       *coverModel.Cover `json:"Cover,omitempty"`
+	ID          uuid.UUID         `json:"ID"`
+	ExerciseID  uuid.UUID         `json:"ExerciseID"`
+	Status      string            `json:"Status"`
+	Name        string            `json:"Name"`
+	Description string            `json:"Description"`
+	Tags        []string          `json:"Tags"`
+	AdminNote   string            `json:"AdminNote"`
+	Label       string            `json:"Label"`
+	// Narrative is the cover and the story of the version.
+	Narrative   narrativeDTO `json:"Narrative"`
 	Variants    []variantDTO `json:"Variants"`
 	CreatedAt   time.Time    `json:"CreatedAt"`
 	CreatedBy   *uuid.UUID   `json:"CreatedBy"`
@@ -893,6 +1118,19 @@ type versionResponse struct {
 	UpdatedAt     time.Time  `json:"UpdatedAt"`
 	UpdatedBy     *uuid.UUID `json:"UpdatedBy"`
 	UpdatedByName string     `json:"UpdatedByName"`
+}
+
+// publishResponse is the published version plus its content warnings. Warnings (Code attachments_in_some_variants:
+// a subtask of the independent variants has files in the variants WithFiles and none in WithoutFiles, 1-based
+// positions; Task is its key, else its name) never stop a publish; the answer carries them so the editor can show
+// them. Never null.
+type publishResponse struct {
+	versionResponse
+	Warnings []exerciseModel.ContentWarning `json:"Warnings"`
+}
+
+func publishToResponse(v exerciseUseCase.VersionView) publishResponse {
+	return publishResponse{versionResponse: versionToResponse(v), Warnings: append([]exerciseModel.ContentWarning{}, v.Warnings...)}
 }
 
 type missingSecretResponse struct {
@@ -920,6 +1158,68 @@ type saveDraftRequest struct {
 	AdminNote string `json:"AdminNote"`
 	// Variants is the full snapshot; a variant Weight outside 1..100 (0 included) is refused with 400.
 	Variants []variantDTO `json:"Variants" binding:"dive"`
+	// Narrative is optional: absent keeps the cover and the story of the working copy.
+	Narrative *narrativeDTO `json:"Narrative"`
+}
+
+func placeholdersFromDTO(in []placeholderDTO) []exerciseModel.Placeholder {
+	var out []exerciseModel.Placeholder
+	for _, p := range in {
+		out = append(out, exerciseModel.Placeholder{
+			Key:  p.Key,
+			Kind: exerciseModel.PlaceholderKind(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway,
+			Octets1to3: p.Octets1to3, LastOctet: p.LastOctet, ShowMask: p.ShowMask,
+			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
+			DeviceName: p.DeviceName, Access: exerciseModel.AccessKind(p.Access),
+		})
+	}
+	return out
+}
+
+func placeholdersToDTO(in []exerciseModel.Placeholder) []placeholderDTO {
+	var out []placeholderDTO
+	for _, p := range in {
+		out = append(out, placeholderDTO{
+			Key:  p.Key,
+			Kind: string(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway, Octets1to3: p.Octets1to3,
+			LastOctet: p.LastOctet, ShowMask: p.ShowMask, DeviceName: p.DeviceName, Access: string(p.Access),
+			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
+		})
+	}
+	return out
+}
+
+// narrativeDTO is the cover (the id of a stored picture), and the story (a rich-text document) of a
+// version; every part is optional and null or absent means none.
+type narrativeDTO struct {
+	CoverFileID *uuid.UUID      `json:"CoverFileID"`
+	Story       json.RawMessage `json:"Story" swaggertype:"object"`
+	// Placeholders are the values of the lab the story names.
+	Placeholders []placeholderDTO `json:"Placeholders,omitempty"`
+	// Files are the files of the whole module.
+	Files []attachmentDTO `json:"Files"`
+}
+
+// narrativeToDTO writes the narrative; hashes are the content hashes by file id (nil leaves them out).
+func narrativeToDTO(n exerciseModel.Narrative, hashes map[uuid.UUID]string) narrativeDTO {
+	out := narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story, Placeholders: placeholdersToDTO(n.Placeholders), Files: []attachmentDTO{}}
+	for _, file := range n.Files {
+		out.Files = append(out.Files, attachmentDTO{FileID: file.FileID, Name: file.Name, ContentHash: hashes[file.FileID]})
+	}
+	return out
+}
+
+func (n narrativeDTO) toDomain() exerciseModel.Narrative {
+	out := exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story, Placeholders: placeholdersFromDTO(n.Placeholders)}
+	for _, file := range n.Files {
+		out.Files = append(out.Files, exerciseModel.AttachmentRef{FileID: file.FileID, Name: file.Name})
+	}
+	return out
+}
+
+// duplicateExerciseRequest: the name of the copy; empty keeps the name of the original, numbered.
+type duplicateExerciseRequest struct {
+	Name string `json:"Name" binding:"max=200"`
 }
 
 // checkpointRequest: the whole body is optional. Note (≤ 500 characters,
@@ -942,9 +1242,10 @@ func (d variantDTO) toDomain() exerciseModel.Variant {
 	for _, o := range d.Opponents {
 		out.Opponents = append(out.Opponents, exerciseModel.Opponent{
 			Role: exerciseModel.OpponentRole(o.Role), Band: o.Band, Goal: o.Goal, Start: exerciseModel.OpponentStart{After: o.StartAfter},
-			Operates: o.Operates, Foothold: o.Foothold, Brief: o.Brief,
+			Operates: o.Operates, Foothold: o.Foothold, Brief: o.Brief, Seat: o.Seat,
 		})
 	}
+	out.Defender = d.Defender.toDomain()
 	if d.ID != nil {
 		out.ID = *d.ID
 	}
@@ -969,6 +1270,8 @@ func (d taskDTO) toDomain() exerciseModel.Task {
 		Difficulty:  exerciseModel.Difficulty(d.Difficulty),
 		Key:         d.Key,
 		Requires:    d.Requires,
+		Kind:        exerciseModel.TaskKind(d.Kind),
+		Content:     contentToDomain(d.Content),
 		Check:       d.Check.toDomain(),
 	}
 	if d.ID != nil {
@@ -984,15 +1287,7 @@ func (d taskDTO) toDomain() exerciseModel.Task {
 		}
 		out.Hints = append(out.Hints, hint)
 	}
-	for _, p := range d.Placeholders {
-		out.Placeholders = append(out.Placeholders, exerciseModel.Placeholder{
-			Key:  p.Key,
-			Kind: exerciseModel.PlaceholderKind(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway,
-			Octets1to3: p.Octets1to3, LastOctet: p.LastOctet, ShowMask: p.ShowMask,
-			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
-			DeviceName: p.DeviceName, Access: exerciseModel.AccessKind(p.Access),
-		})
-	}
+	out.Placeholders = placeholdersFromDTO(d.Placeholders)
 	return out
 }
 
@@ -1006,6 +1301,7 @@ func (c checkDTO) toDomain() exerciseModel.Check {
 			IgnoreCase: a.IgnoreCase,
 			Trim:       a.Trim,
 		}
+		a.choicesToDomain(out.Answer)
 	}
 	if s := c.State; s != nil {
 		state := &exerciseModel.StateCheck{
@@ -1059,6 +1355,7 @@ func checkToDTO(c exerciseModel.Check) checkDTO {
 			IgnoreCase: a.IgnoreCase,
 			Trim:       a.Trim,
 		}
+		choicesToDTO(*a, out.Answer)
 	}
 	if s := c.State; s != nil {
 		state := &stateDTO{
@@ -1193,6 +1490,7 @@ func (d topologyDTO) toDomain() exerciseModel.Topology {
 			SecurityPreset: exerciseModel.SecurityPreset(dev.SecurityPreset),
 			ResourcePreset: dev.ResourcePreset,
 			WaitReadyFile:  dev.WaitReadyFile,
+			StartAfter:     dev.StartAfter,
 
 			DHCP: dev.DHCP, DNS: dev.DNS, ReverseConnections: dev.ReverseConnections,
 		}
@@ -1232,6 +1530,11 @@ func (d topologyDTO) toDomain() exerciseModel.Topology {
 			dev.Hardware,
 		)
 		domainDev.Bootstrap = dev.Bootstrap.toDomain()
+		if dev.VM != nil {
+			domainDev.VM = exerciseModel.VMSettings{
+				Firmware: exerciseModel.VMFirmware(dev.VM.Firmware), DiskSizeGiB: dev.VM.DiskSizeGiB, ClipboardAgent: dev.VM.ClipboardAgent,
+			}
+		}
 		for _, a := range dev.Access {
 			domainDev.Access = append(domainDev.Access, exerciseModel.Access{
 				Kind: exerciseModel.AccessKind(a.Kind), Port: a.Port, Protocol: a.Protocol, Command: a.Command, User: a.User,
@@ -1240,10 +1543,21 @@ func (d topologyDTO) toDomain() exerciseModel.Topology {
 		if dev.Persistence != nil {
 			domainDev.Persistence = &exerciseModel.DevicePersistence{Enabled: dev.Persistence.Enabled, Debounce: dev.Persistence.Debounce}
 		}
+		for _, p := range dev.ConsolePorts {
+			port := exerciseModel.ConsolePort{Name: p.Name, Command: p.Command, User: p.User}
+			if p.Native != nil {
+				port.Native = &exerciseModel.NativeSource{Kind: exerciseModel.NativeKind(p.Native.Kind), Port: p.Native.Port}
+			}
+			domainDev.ConsolePorts = append(domainDev.ConsolePorts, port)
+		}
+		for _, p := range dev.SerialPorts {
+			domainDev.SerialPorts = append(domainDev.SerialPorts, exerciseModel.SerialPort{Name: p.Name, Path: p.Path})
+		}
+		domainDev.KernelLog = dev.KernelLog
 		out.Devices = append(out.Devices, domainDev)
 	}
 	for _, c := range d.Connections {
-		conn := exerciseModel.Connection{}
+		conn := exerciseModel.Connection{Kind: exerciseModel.ConnectionKind(c.Kind)}
 		for _, ep := range c.Endpoints {
 			domainEP := exerciseModel.Endpoint{Kind: exerciseModel.EndpointKind(ep.Kind), Interface: ep.Interface}
 			if ep.DeviceID != nil {
@@ -1295,19 +1609,27 @@ func variantToDTO(v exerciseModel.Variant) variantDTO {
 		d.LinkedTo = &base
 	}
 	for _, t := range v.Tasks {
-		d.Tasks = append(d.Tasks, taskToDTO(t))
+		mapped := taskToDTO(t)
+		// What a linked variant inherits is not its own: the editor gets it empty and sends it back empty, so it keeps
+		// following the base.
+		if answer := t.Check.Answer; v.LinkedTo.Valid && answer != nil && answer.Inherited {
+			mapped.Check.Answer.Accept, mapped.Check.Answer.Pattern = nil, ""
+			mapped.Check.Answer.Options, mapped.Check.Answer.Pairs, mapped.Check.Answer.Distractors = nil, nil, nil
+		}
+		d.Tasks = append(d.Tasks, mapped)
 	}
 	for _, o := range v.Opponents {
 		d.Opponents = append(d.Opponents, opponentDTO{
-			Role: string(o.Role), Band: o.Band, Goal: o.Goal, StartAfter: o.Start.After, Operates: o.Operates, Foothold: o.Foothold, Brief: o.Brief,
+			Role: string(o.Role), Band: o.Band, Goal: o.Goal, StartAfter: o.Start.After, Operates: o.Operates, Foothold: o.Foothold, Brief: o.Brief, Seat: o.Seat,
 		})
 	}
+	d.Defender = defenderToDTO(v.Defender)
 	return d
 }
 
 func taskToDTO(t exerciseModel.Task) taskDTO {
 	out := taskDTO{
-		Name: t.Name, Description: t.Description, Difficulty: string(t.Difficulty),
+		Name: t.Name, Description: t.Description, Difficulty: string(t.Difficulty), Kind: string(t.Kind), Content: contentToDTO(t.Content),
 		Key:      t.Key,
 		Requires: t.Requires,
 		Check:    checkToDTO(t.Check),
@@ -1323,14 +1645,7 @@ func taskToDTO(t exerciseModel.Task) taskDTO {
 		id := h.ID
 		out.Hints = append(out.Hints, hintDTO{ID: &id, Text: h.Text, Level: string(h.Level)})
 	}
-	for _, p := range t.Placeholders {
-		out.Placeholders = append(out.Placeholders, placeholderDTO{
-			Key:  p.Key,
-			Kind: string(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway, Octets1to3: p.Octets1to3,
-			LastOctet: p.LastOctet, ShowMask: p.ShowMask, DeviceName: p.DeviceName, Access: string(p.Access),
-			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
-		})
-	}
+	out.Placeholders = placeholdersToDTO(t.Placeholders)
 	return out
 }
 
@@ -1350,6 +1665,7 @@ func topologyToDTO(t exerciseModel.Topology) topologyDTO {
 			SecurityPreset: string(dev.SecurityPreset),
 			ResourcePreset: dev.ResourcePreset,
 			WaitReadyFile:  dev.WaitReadyFile,
+			StartAfter:     dev.StartAfter,
 
 			DHCP: dev.DHCP, DNS: dev.DNS, ReverseConnections: dev.ReverseConnections,
 		}
@@ -1374,6 +1690,9 @@ func topologyToDTO(t exerciseModel.Topology) topologyDTO {
 		}
 		dtoDev.Command, dtoDev.Args = dev.Command, dev.Args
 		dtoDev.System, dtoDev.Hardware = string(dev.System), string(dev.Hardware)
+		if dev.VM != (exerciseModel.VMSettings{}) {
+			dtoDev.VM = &vmDTO{Firmware: string(dev.VM.Firmware), DiskSizeGiB: dev.VM.DiskSizeGiB, ClipboardAgent: dev.VM.ClipboardAgent}
+		}
 		dtoDev.Bootstrap = bootstrapToDTO(dev.Bootstrap)
 		for _, a := range dev.Access {
 			dtoDev.Access = append(dtoDev.Access, accessDTO{
@@ -1383,10 +1702,21 @@ func topologyToDTO(t exerciseModel.Topology) topologyDTO {
 		if dev.Persistence != nil {
 			dtoDev.Persistence = &persistenceDTO{Enabled: dev.Persistence.Enabled, Debounce: dev.Persistence.Debounce}
 		}
+		for _, p := range dev.ConsolePorts {
+			port := consolePortDTO{Name: p.Name, Command: p.Command, User: p.User}
+			if p.Native != nil {
+				port.Native = &nativeSourceDTO{Kind: string(p.Native.Kind), Port: p.Native.Port}
+			}
+			dtoDev.ConsolePorts = append(dtoDev.ConsolePorts, port)
+		}
+		for _, p := range dev.SerialPorts {
+			dtoDev.SerialPorts = append(dtoDev.SerialPorts, serialPortDTO{Name: p.Name, Path: p.Path})
+		}
+		dtoDev.KernelLog = dev.KernelLog
 		out.Devices = append(out.Devices, dtoDev)
 	}
 	for _, c := range t.Connections {
-		dtoConn := connectionDTO{}
+		dtoConn := connectionDTO{Kind: string(c.Kind)}
 		for _, ep := range c.Endpoints {
 			dtoEP := endpointDTO{Kind: string(ep.Kind), Interface: ep.Interface}
 			if ep.DeviceID != uuid.Nil {
@@ -1410,9 +1740,9 @@ func elevationPtr(e *exerciseUseCase.ElevationView) *elevationResponse {
 
 func versionToResponse(v exerciseUseCase.VersionView) versionResponse {
 	return versionResponse{
-		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label,
+		Cover: v.Cover, ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
 		Name: v.Name, Description: v.Description, Tags: taskNames(v.Tags),
-		Variants:  withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes),
+		Variants:  withFileSizes(withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes), v.FileSizes),
 		CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, AuthorName: v.AuthorName, PublishedAt: v.PublishedAt,
 		Resources: versionResourcesToResponse(v.Resources), Elevation: elevationPtr(v.Elevation),
 		MissingSecrets: missingSecretsToResponse(v.MissingSecrets), HasMissingSecrets: v.HasMissingSecrets,
@@ -1426,6 +1756,20 @@ func missingSecretsToResponse(missing []exerciseModel.MissingSecret) []missingSe
 		out = append(out, missingSecretResponse(m))
 	}
 	return out
+}
+
+// withFileSizes sets Size on the file blocks of theory tasks.
+func withFileSizes(variants []variantDTO, sizes map[uuid.UUID]int64) []variantDTO {
+	for vi := range variants {
+		for ti := range variants[vi].Tasks {
+			for bi := range variants[vi].Tasks[ti].Content {
+				if block := &variants[vi].Tasks[ti].Content[bi]; block.Type == string(exerciseModel.ContentFile) && block.FileID != nil {
+					block.Size = sizes[*block.FileID]
+				}
+			}
+		}
+	}
+	return variants
 }
 
 // withContentHashes sets ValueGroup on every stored secret (groups is [variant][device][env], aligned with the
@@ -1461,7 +1805,7 @@ func withContentHashes(variants []variantDTO, groups [][][]int, fileHashes map[u
 
 func exerciseToResponse(e exerciseUseCase.ExerciseView) exerciseResponse {
 	return exerciseResponse{
-		ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
+		Cover: e.Cover, ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
 		DraftVersionID: e.DraftVersionID, PublishedVersionID: e.PublishedVersionID,
 		ArchivedAt: e.ArchivedAt, HasChanges: e.HasChanges,
 		CreatedAt: e.CreatedAt, CreatedBy: e.CreatedBy, AuthorName: e.AuthorName, UpdatedAt: e.UpdatedAt, UpdatedBy: e.UpdatedBy, UpdatedByName: e.UpdatedByName,

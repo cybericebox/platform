@@ -18,6 +18,9 @@ type TaskQueries interface {
 	ListEventAnalyticsTaskSeries(context.Context, postgres.ListEventAnalyticsTaskSeriesParams) ([]postgres.ListEventAnalyticsTaskSeriesRow, error)
 	ListEventAnalyticsTaskFailedTeams(context.Context, postgres.ListEventAnalyticsTaskFailedTeamsParams) ([]postgres.ListEventAnalyticsTaskFailedTeamsRow, error)
 	ListEventAnalyticsTaskWrongAnswers(context.Context, postgres.ListEventAnalyticsTaskWrongAnswersParams) ([]postgres.ListEventAnalyticsTaskWrongAnswersRow, error)
+	ListEventAnalyticsTaskChoices(context.Context, postgres.ListEventAnalyticsTaskChoicesParams) ([]postgres.ListEventAnalyticsTaskChoicesRow, error)
+	ListQuestionVariants(context.Context, uuid.UUID) ([]postgres.ListQuestionVariantsRow, error)
+	ListStandingAnswerCorrections(context.Context, uuid.UUID) ([]postgres.ListStandingAnswerCorrectionsRow, error)
 	ListEventAnalyticsTaskHintEffect(context.Context, postgres.ListEventAnalyticsTaskHintEffectParams) ([]postgres.ListEventAnalyticsTaskHintEffectRow, error)
 	ListEventAnalyticsScoreEvents(context.Context, postgres.ListEventAnalyticsScoreEventsParams) ([]postgres.ListEventAnalyticsScoreEventsRow, error)
 	ListEventAnalyticsMatrix(context.Context, postgres.ListEventAnalyticsMatrixParams) ([]postgres.ListEventAnalyticsMatrixRow, error)
@@ -33,9 +36,22 @@ type (
 		Name       string
 		Difficulty string
 		Points     int32
-		// GroupID is uuid.Nil for a task outside every group.
-		GroupID   uuid.UUID
-		GroupName string
+		// ModuleID and ModuleName are the module of the task.
+		ModuleID   uuid.UUID
+		ModuleName string
+	}
+
+	// ChoiceAnswer is one different choice a team sent.
+	ChoiceAnswer struct {
+		TeamID  uuid.UUID
+		Variant int32
+		Answer  string
+	}
+
+	// TaskVariant is one variant of a question as the teams hold it.
+	TaskVariant struct {
+		Index               int32
+		Snapshot, AnswerKey []byte
 	}
 
 	// TaskStats are the figures of one task over a period. The medians are in
@@ -136,7 +152,7 @@ func (r *Repository) challenges(ctx context.Context, eventID uuid.UUID, challeng
 	for _, row := range rows {
 		out = append(out, Challenge{
 			ID: row.ChallengeID, Name: row.Name, Difficulty: row.Difficulty, Points: row.Points,
-			GroupID: row.GroupID, GroupName: row.GroupName,
+			ModuleID: row.ModuleID, ModuleName: row.ModuleName,
 		})
 	}
 	return out, nil
@@ -202,6 +218,47 @@ func (r *Repository) TaskWrongAnswers(ctx context.Context, eventID, challengeID 
 	out := make([]WrongAnswer, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, WrongAnswer{Answer: row.Answer, Attempts: row.Attempts, Teams: row.Teams, LastAt: row.LastAt})
+	}
+	return out, nil
+}
+
+// TaskChoices reads the different choices each team sent to a choice or a matching question in the period.
+func (r *Repository) TaskChoices(ctx context.Context, eventID, challengeID uuid.UUID, period eventAnalyticsModel.Period) ([]ChoiceAnswer, error) {
+	rows, err := r.q.ListEventAnalyticsTaskChoices(ctx, postgres.ListEventAnalyticsTaskChoicesParams{
+		EventID: eventID, ChallengeID: challengeID, FromAt: period.From, ToAt: period.To,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ChoiceAnswer, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ChoiceAnswer{TeamID: row.EventTeamID, Variant: row.VariantIndex, Answer: row.Answer})
+	}
+	return out, nil
+}
+
+// TaskVariants reads the items and the key of each variant of a question the teams hold.
+func (r *Repository) TaskVariants(ctx context.Context, challengeID uuid.UUID) ([]TaskVariant, error) {
+	rows, err := r.q.ListQuestionVariants(ctx, challengeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TaskVariant, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, TaskVariant{Index: row.VariantIndex, Snapshot: row.Snapshot, AnswerKey: row.AnswerKey})
+	}
+	return out, nil
+}
+
+// TaskAcceptedAnswers lists the answers the standing corrections of a question accept beside its key, as stored.
+func (r *Repository) TaskAcceptedAnswers(ctx context.Context, challengeID uuid.UUID) ([]string, error) {
+	rows, err := r.q.ListStandingAnswerCorrections(ctx, challengeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, row.Answer)
 	}
 	return out, nil
 }

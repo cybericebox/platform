@@ -35,17 +35,17 @@ SELECT count(*)
 FROM notification_dispatches d
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = $1
-  AND ($2::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = $2::text)
+  AND (coalesce(cardinality($2::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY ($2::text[]))
 `
 
 type CountBroadcastDeliveriesParams struct {
-	BroadcastID  uuid.NullUUID `json:"broadcast_id"`
-	StatusFilter string        `json:"status_filter"`
+	BroadcastID   uuid.NullUUID `json:"broadcast_id"`
+	StatusFilters []string      `json:"status_filters"`
 }
 
 func (q *Queries) CountBroadcastDeliveries(ctx context.Context, arg CountBroadcastDeliveriesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countBroadcastDeliveries, arg.BroadcastID, arg.StatusFilter)
+	row := q.db.QueryRow(ctx, countBroadcastDeliveries, arg.BroadcastID, arg.StatusFilters)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -62,23 +62,27 @@ WHERE ($1::text = ''
     OR strpos(lower(b.subject), lower($2::text)) > 0
     OR strpos(lower(b.inapp_title), lower($2::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower($2::text)) > 0)
-  AND ($3::text = '' OR b.status = $3::text)
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR b.status = ANY ($3::text[]))
 `
 
 type CountNotificationBroadcastsParams struct {
-	ScopeFilter  string `json:"scope_filter"`
-	Search       string `json:"search"`
-	StatusFilter string `json:"status_filter"`
+	ScopeFilter   string   `json:"scope_filter"`
+	Search        string   `json:"search"`
+	StatusFilters []string `json:"status_filters"`
 }
 
 func (q *Queries) CountNotificationBroadcasts(ctx context.Context, arg CountNotificationBroadcastsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countNotificationBroadcasts, arg.ScopeFilter, arg.Search, arg.StatusFilter)
+	row := q.db.QueryRow(ctx, countNotificationBroadcasts, arg.ScopeFilter, arg.Search, arg.StatusFilters)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const createNotificationBroadcast = `-- name: CreateNotificationBroadcast :one
+WITH referenced AS (
+    INSERT INTO file_references (ref_type, ref_id, file_id)
+        SELECT $14::text, $1::uuid, unnest($15::uuid[])
+        ON CONFLICT DO NOTHING)
 INSERT INTO notification_broadcasts (id, scope_event_id, created_by, channels, subject, preheader, email_body, email_styling,
                                      inapp_title, inapp_body, inapp_link, audience, recipient_count, status)
 VALUES ($1, $2, $3, $4::text[], $5,
@@ -101,8 +105,12 @@ type CreateNotificationBroadcastParams struct {
 	InappLink      string        `json:"inapp_link"`
 	Audience       []byte        `json:"audience"`
 	RecipientCount int32         `json:"recipient_count"`
+	RefType        string        `json:"ref_type"`
+	FileIds        []uuid.UUID   `json:"file_ids"`
 }
 
+// The broadcast owns references to the uploaded images of its email body (file_ids): the copy opened from the journal
+// keeps them after the templates it was made from are gone.
 func (q *Queries) CreateNotificationBroadcast(ctx context.Context, arg CreateNotificationBroadcastParams) (NotificationBroadcast, error) {
 	row := q.db.QueryRow(ctx, createNotificationBroadcast,
 		arg.ID,
@@ -118,6 +126,8 @@ func (q *Queries) CreateNotificationBroadcast(ctx context.Context, arg CreateNot
 		arg.InappLink,
 		arg.Audience,
 		arg.RecipientCount,
+		arg.RefType,
+		arg.FileIds,
 	)
 	var i NotificationBroadcast
 	err := row.Scan(
@@ -172,7 +182,16 @@ SELECT b.id, b.scope_event_id, b.created_by, b.channels, b.subject, b.preheader,
         WHERE d.broadcast_id = b.id
           AND d.status = 'done'
           AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                          WHERE t.dispatch_id = d.id AND t.status = 'error'))::bigint AS sent_count
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> '')))::bigint AS sent_count,
+       (SELECT count(*) FROM notification_dispatches d
+        WHERE d.broadcast_id = b.id
+          AND d.status = 'done'
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                      WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> '')))::bigint AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -200,6 +219,7 @@ type GetNotificationBroadcastRow struct {
 	EventName      string             `json:"event_name"`
 	FailedCount    int64              `json:"failed_count"`
 	SentCount      int64              `json:"sent_count"`
+	SkippedCount   int64              `json:"skipped_count"`
 }
 
 func (q *Queries) GetNotificationBroadcast(ctx context.Context, id uuid.UUID) (GetNotificationBroadcastRow, error) {
@@ -226,8 +246,62 @@ func (q *Queries) GetNotificationBroadcast(ctx context.Context, id uuid.UUID) (G
 		&i.EventName,
 		&i.FailedCount,
 		&i.SentCount,
+		&i.SkippedCount,
 	)
 	return i, err
+}
+
+const listBroadcastAudienceNames = `-- name: ListBroadcastAudienceNames :many
+SELECT 'event'::text AS kind, e.id::text AS key, e.name::text AS name, true AS live
+FROM events e
+WHERE e.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'group', g.id::text, g.name::text, g.archived_at IS NULL
+FROM access_groups g
+WHERE g.id = ANY($2::uuid[])
+UNION ALL
+SELECT 'role', r.key, r.name::text, true
+FROM access_roles r
+WHERE r.event_id IS NULL AND r.key = ANY($3::text[])
+`
+
+type ListBroadcastAudienceNamesParams struct {
+	EventIds []uuid.UUID `json:"event_ids"`
+	GroupIds []uuid.UUID `json:"group_ids"`
+	Roles    []string    `json:"roles"`
+}
+
+type ListBroadcastAudienceNamesRow struct {
+	Kind string `json:"kind"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Live bool   `json:"live"`
+}
+
+// The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+func (q *Queries) ListBroadcastAudienceNames(ctx context.Context, arg ListBroadcastAudienceNamesParams) ([]ListBroadcastAudienceNamesRow, error) {
+	rows, err := q.db.Query(ctx, listBroadcastAudienceNames, arg.EventIds, arg.GroupIds, arg.Roles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBroadcastAudienceNamesRow{}
+	for rows.Next() {
+		var i ListBroadcastAudienceNamesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Key,
+			&i.Name,
+			&i.Live,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBroadcastDeliveries = `-- name: ListBroadcastDeliveries :many
@@ -242,17 +316,17 @@ FROM notification_dispatches d
 LEFT JOIN users u ON u.id = d.recipient_user_id
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = $1
-  AND ($2::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = $2::text)
+  AND (coalesce(cardinality($2::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY ($2::text[]))
 ORDER BY (t.status = 'error') DESC NULLS LAST, d.created_at, d.id, t.channel
 LIMIT $4 OFFSET $3
 `
 
 type ListBroadcastDeliveriesParams struct {
-	BroadcastID  uuid.NullUUID `json:"broadcast_id"`
-	StatusFilter string        `json:"status_filter"`
-	OffsetVal    int32         `json:"offset_val"`
-	LimitVal     int32         `json:"limit_val"`
+	BroadcastID   uuid.NullUUID `json:"broadcast_id"`
+	StatusFilters []string      `json:"status_filters"`
+	OffsetVal     int32         `json:"offset_val"`
+	LimitVal      int32         `json:"limit_val"`
 }
 
 type ListBroadcastDeliveriesRow struct {
@@ -271,7 +345,7 @@ type ListBroadcastDeliveriesRow struct {
 func (q *Queries) ListBroadcastDeliveries(ctx context.Context, arg ListBroadcastDeliveriesParams) ([]ListBroadcastDeliveriesRow, error) {
 	rows, err := q.db.Query(ctx, listBroadcastDeliveries,
 		arg.BroadcastID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.OffsetVal,
 		arg.LimitVal,
 	)
@@ -335,7 +409,7 @@ WHERE u.status = 'active'
   AND u.email <> ''
   AND (
     ($1::text = 'staff'
-        AND EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = $2 AND m.user_id = u.id))
+        AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = $2::uuid AND h.user_id = u.id))
     OR ($1::text <> 'staff' AND EXISTS (
         SELECT 1 FROM event_participants p
         WHERE p.event_id = $2
@@ -404,7 +478,8 @@ SELECT b.id, b.scope_event_id, b.created_by, b.channels, b.subject, b.preheader,
        COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email, '')::text AS created_by_name,
        COALESCE(e.name, '')::text                                                          AS event_name,
        c.failed::bigint                                                                    AS failed_count,
-       c.sent::bigint                                                                      AS sent_count
+       c.sent::bigint                                                                      AS sent_count,
+       c.skipped::bigint                                                                   AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -413,7 +488,15 @@ LEFT JOIN LATERAL (
                                           WHERE t.dispatch_id = d.id AND t.status = 'error'))      AS failed,
            count(*) FILTER (WHERE d.status = 'done'
                               AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                                              WHERE t.dispatch_id = d.id AND t.status = 'error')) AS sent
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> ''))) AS sent,
+           -- A skipped target was deliberately not sent; rows stored before that status are done with a text.
+           count(*) FILTER (WHERE d.status = 'done'
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                          WHERE t.dispatch_id = d.id AND (t.status = 'skipped' OR t.status = 'done' AND t.error <> ''))) AS skipped
     FROM notification_dispatches d
     WHERE d.broadcast_id = b.id) c ON true
 WHERE ($1::text = ''
@@ -426,7 +509,7 @@ WHERE ($1::text = ''
     OR strpos(lower(b.subject), lower($3::text)) > 0
     OR strpos(lower(b.inapp_title), lower($3::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower($3::text)) > 0)
-  AND ($4::text = '' OR b.status = $4::text)
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR b.status = ANY ($4::text[]))
 ORDER BY
   CASE WHEN $5::text = 'subject' AND $6::text = 'asc' THEN lower(b.subject) END ASC,
   CASE WHEN $5::text = 'subject' AND $6::text = 'desc' THEN lower(b.subject) END DESC,
@@ -450,14 +533,14 @@ LIMIT $8 OFFSET $7
 `
 
 type ListNotificationBroadcastsParams struct {
-	ScopeFilter  string `json:"scope_filter"`
-	CursorFilter string `json:"cursor_filter"`
-	Search       string `json:"search"`
-	StatusFilter string `json:"status_filter"`
-	SortBy       string `json:"sort_by"`
-	SortDir      string `json:"sort_dir"`
-	OffsetVal    int32  `json:"offset_val"`
-	LimitVal     int32  `json:"limit_val"`
+	ScopeFilter   string   `json:"scope_filter"`
+	CursorFilter  string   `json:"cursor_filter"`
+	Search        string   `json:"search"`
+	StatusFilters []string `json:"status_filters"`
+	SortBy        string   `json:"sort_by"`
+	SortDir       string   `json:"sort_dir"`
+	OffsetVal     int32    `json:"offset_val"`
+	LimitVal      int32    `json:"limit_val"`
 }
 
 type ListNotificationBroadcastsRow struct {
@@ -481,6 +564,7 @@ type ListNotificationBroadcastsRow struct {
 	EventName      string             `json:"event_name"`
 	FailedCount    int64              `json:"failed_count"`
 	SentCount      int64              `json:"sent_count"`
+	SkippedCount   int64              `json:"skipped_count"`
 }
 
 // scope_filter: ” = every scope, 'platform' = platform broadcasts only,
@@ -490,7 +574,7 @@ func (q *Queries) ListNotificationBroadcasts(ctx context.Context, arg ListNotifi
 		arg.ScopeFilter,
 		arg.CursorFilter,
 		arg.Search,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.SortBy,
 		arg.SortDir,
 		arg.OffsetVal,
@@ -524,6 +608,7 @@ func (q *Queries) ListNotificationBroadcasts(ctx context.Context, arg ListNotifi
 			&i.EventName,
 			&i.FailedCount,
 			&i.SentCount,
+			&i.SkippedCount,
 		); err != nil {
 			return nil, err
 		}
@@ -542,15 +627,43 @@ WHERE status = 'active'
   AND deleted_at IS NULL
   AND email <> ''
   AND ($1::text = 'all'
-    OR ($1::text = 'roles' AND role = ANY($2::text[]))
-    OR ($1::text = 'users' AND id = ANY($3::uuid[])))
+    -- A role is one given on everything; "user" is an account with none.
+    OR ($1::text = 'roles' AND (
+        EXISTS (SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY($2::text[]))
+        OR ('user' = ANY($2::text[])
+            AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL))))
+    OR ($1::text = 'users' AND id = ANY($3::uuid[]))
+    OR ($1::text = 'filter'
+        AND (cardinality($4::uuid[]) = 0
+            OR ($5::text IN ('participants', 'everyone') AND EXISTS (
+                SELECT 1 FROM event_participants p
+                WHERE p.user_id = users.id AND p.event_id = ANY($4::uuid[]) AND p.status = 2))
+            OR ($5::text IN ('staff', 'everyone') AND EXISTS (
+                SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
+        AND (cardinality($2::text[]) = 0
+            OR EXISTS (SELECT 1 FROM access_holdings h
+                       WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY($2::text[]))
+            OR ('user' = ANY($2::text[])
+                AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL)))
+        AND (cardinality($6::uuid[]) = 0
+            OR EXISTS (SELECT 1 FROM access_group_members m
+                                JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                       WHERE m.user_id = users.id AND m.group_id = ANY($6::uuid[])))
+        AND ($7::int = 0
+            OR last_seen >= now() - make_interval(days => $7::int))))
 ORDER BY id
 `
 
 type ListPlatformBroadcastAudienceParams struct {
-	Kind    string      `json:"kind"`
-	Roles   []string    `json:"roles"`
-	UserIds []uuid.UUID `json:"user_ids"`
+	Kind       string      `json:"kind"`
+	Roles      []string    `json:"roles"`
+	UserIds    []uuid.UUID `json:"user_ids"`
+	EventIds   []uuid.UUID `json:"event_ids"`
+	EventPart  string      `json:"event_part"`
+	GroupIds   []uuid.UUID `json:"group_ids"`
+	ActiveDays int32       `json:"active_days"`
 }
 
 type ListPlatformBroadcastAudienceRow struct {
@@ -560,9 +673,18 @@ type ListPlatformBroadcastAudienceRow struct {
 	LastName  string    `json:"last_name"`
 }
 
-// kind: all | roles | users. Only active, non-deleted accounts with an email.
+// kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+// that is set; the values of one field are alternatives.
 func (q *Queries) ListPlatformBroadcastAudience(ctx context.Context, arg ListPlatformBroadcastAudienceParams) ([]ListPlatformBroadcastAudienceRow, error) {
-	rows, err := q.db.Query(ctx, listPlatformBroadcastAudience, arg.Kind, arg.Roles, arg.UserIds)
+	rows, err := q.db.Query(ctx, listPlatformBroadcastAudience,
+		arg.Kind,
+		arg.Roles,
+		arg.UserIds,
+		arg.EventIds,
+		arg.EventPart,
+		arg.GroupIds,
+		arg.ActiveDays,
+	)
 	if err != nil {
 		return nil, err
 	}

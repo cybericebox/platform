@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestUpdateEventScoringProfileRejectsPopularityForRollingJoin(t *testing.T) 
 	e := startedEvent(id, now)
 	e.JoinPolicy = int16(eventModel.JoinPolicyRolling)
 	q.EXPECT().GetEventByID(gomock.Any(), id).Return(e, nil)
-	_, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringPopularityCurve, MinPoints: 10, MaxPoints: 100, FloorAtPercent: 50}}, uuid.Must(uuid.NewV7()))
+	_, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringPopularityCurve, MinPercent: 10, FloorAtPercent: 50}}, uuid.Must(uuid.NewV7()))
 	if err == nil {
 		t.Fatal("popularity scoring must require a locked-at-start roster")
 	}
@@ -44,11 +45,64 @@ func TestUpdateEventScoringProfileWritesFullProfile(t *testing.T) {
 		}
 		return 1, nil
 	})
-	v, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringFirstSolvesLadder, MinPoints: 10, MaxPoints: 100, FloorAtPercent: 50}, ForceEventScoring: true}, actor)
+	// A change of the profile moves results: readers load them again.
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any())
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any())
+	v, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringFirstSolvesLadder, MinPercent: 10, FloorAtPercent: 50}, ForceEventScoring: true}, actor)
 	if err != nil {
 		t.Fatalf("UpdateEventScoringProfile: %v", err)
 	}
 	if v.Profile.Mode != eventModel.ScoringFirstSolvesLadder || !v.ForceEventScoring {
 		t.Fatalf("unexpected response: %+v", v)
+	}
+}
+
+// Points are computed from the solves, so the table may change in a running event; its readers load the results again.
+func TestThePointsTableMayChangeAfterTheStart(t *testing.T) {
+	q := newFormGateMock(gomock.NewController(t))
+	uc := newUC(q)
+	id := uuid.Must(uuid.NewV7())
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(startedEvent(id, time.Now()), nil).AnyTimes()
+	q.EXPECT().UpdateEventScoringProfile(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any())
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any())
+	table := eventModel.DefaultPointsTable()
+	table.Hard = 600
+	if _, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{
+		Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringStatic}, PointsByDifficulty: &table,
+	}, uuid.Must(uuid.NewV7())); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The journal says what the points table was and what it is now.
+func TestAChangeOfThePointsTableIsInTheJournal(t *testing.T) {
+	q := newFormGateMockWithoutJournal(gomock.NewController(t))
+	uc := newUC(q)
+	id := uuid.Must(uuid.NewV7())
+	e := notStartedEvent(id, time.Now())
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(e, nil).AnyTimes()
+	q.EXPECT().UpdateEventScoringProfile(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any()).AnyTimes()
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any()).AnyTimes()
+	var entry postgres.CreateEventJournalEntryParams
+	q.EXPECT().CreateEventJournalEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateEventJournalEntryParams) error {
+		entry = arg
+		return nil
+	})
+	table := eventModel.DefaultPointsTable()
+	old := table.Hard
+	table.Hard = old + 100
+	if _, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{
+		Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringStatic}, PointsByDifficulty: &table,
+	}, uuid.Must(uuid.NewV7())); err != nil {
+		t.Fatal(err)
+	}
+	var before, after map[string]any
+	if json.Unmarshal(entry.Before, &before) != nil || json.Unmarshal(entry.After, &after) != nil {
+		t.Fatalf("facts: %s %s", entry.Before, entry.After)
+	}
+	if before["points_hard"] != float64(old) || after["points_hard"] != float64(old+100) {
+		t.Errorf("points_hard: %v -> %v", before["points_hard"], after["points_hard"])
 	}
 }

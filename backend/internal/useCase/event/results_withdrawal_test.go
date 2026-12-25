@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -42,21 +41,23 @@ func TestWithdrawnEventResultsAreStaffOnly(t *testing.T) {
 				q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 7, UpdatedAt: now}, nil).Times(reads)
 				q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 				q.EXPECT().ListEventScoreTimeline(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-				access := event.ResultsAccess{}
+				q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+				access := resultsViaBlock(q, eventID, event.ResultsAccess{})
 				if audience != "anonymous" {
-					access = event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser}
-					if audience == "manager" {
-						q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
-					} else {
-						q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
+					access = resultsViaBlock(q, eventID, event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser})
+					if audience != "manager" {
 						q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{
 							EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), CreatedAt: now,
 						}, nil)
 					}
 				}
+				ctx := context.Background()
+				if audience == "manager" {
+					ctx = withStaff(ctx, eventID, userID, nil)
+				}
 				stream := uc.OpenLiveResults(eventID, access, false)
 				if mode == "open-stream" {
-					if _, err := stream.Replay(context.Background(), 7); err != nil {
+					if _, err := stream.Replay(ctx, 7); err != nil {
 						t.Fatalf("published event's initial replay: %v", err)
 					}
 					withdrawn = true
@@ -65,11 +66,11 @@ func TestWithdrawnEventResultsAreStaffOnly(t *testing.T) {
 				var err error
 				switch mode {
 				case "snapshot":
-					_, err = uc.GetResultsSnapshot(context.Background(), eventID, access, false)
+					_, err = uc.GetResultsSnapshot(ctx, eventID, access, false)
 				case "poll":
-					_, err = uc.ReplayLiveResults(context.Background(), eventID, access, 7, false)
+					_, err = uc.ReplayLiveResults(ctx, eventID, access, 7, false)
 				case "open-stream":
-					_, err = stream.Replay(context.Background(), 7)
+					_, err = stream.Replay(ctx, 7)
 				}
 				if audience == "manager" {
 					if err != nil {

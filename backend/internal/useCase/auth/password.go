@@ -98,35 +98,29 @@ func (u *AuthUseCase) ResetPassword(ctx context.Context, bsCode, newPassword str
 	// The other reset links still sitting in the mailbox are dead too: one link, one reset.
 	// A pending email change was requested with the old password: it dies with it (it would give the
 	// account away through the new address).
-	if err = u.revokeCodes(ctx, data.UserID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType); err != nil {
+	if err = u.revokeCodes(ctx, data.UserID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType); err != nil {
 		return err
 	}
 	// Whoever held a session when the password was lost (a stolen cookie is the
 	// usual reason to reset) must not keep it.
-	return u.revokeSessions(ctx, data.UserID, uuid.Nil)
+	if err = u.revokeSessions(ctx, data.UserID, uuid.Nil); err != nil {
+		return err
+	}
+	return u.clearStepUps(ctx, data.UserID)
 }
 
-// SetAccountPassword sets the authenticated user's password. With an existing
-// password it verifies oldPassword (change); with none it sets the first
-// password and ignores oldPassword.
+// SetAccountPassword sets the authenticated user's password (the first one, or a
+// change), after confirmIdentity.
 func (u *AuthUseCase) SetAccountPassword(ctx context.Context, userID uuid.UUID, oldPassword, newPassword string) error {
-	user, err := u.users.GetByID(ctx, userID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
-	}
-	if user.HasPassword() {
-		if err = u.checkCurrentPassword(userID, oldPassword, user.HashedPassword); err != nil {
-			return err
-		}
-	} else if err = u.reauthenticate(ctx, userID, ""); err != nil {
-		// The first password of a Google-only account is the key to the email change and the
-		// recovery: a stolen session alone must not be able to set it.
+	// A change, and the first password of a Google-only account too (it is the key to the email change and the
+	// recovery): a stolen session alone must not be able to do either.
+	if err := u.confirmIdentity(ctx, userID, oldPassword, confirmAccount); err != nil {
 		return err
 	}
-	if err = u.applyNewPassword(ctx, userID, newPassword); err != nil {
+	if err := u.applyNewPassword(ctx, userID, newPassword); err != nil {
 		return err
 	}
-	if err = u.revokeCodes(ctx, userID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType); err != nil {
+	if err := u.revokeCodes(ctx, userID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType); err != nil {
 		return err
 	}
 	// Every other device signs in again with the new password; this one stays.
@@ -134,7 +128,19 @@ func (u *AuthUseCase) SetAccountPassword(ctx context.Context, userID uuid.UUID, 
 	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID == userID {
 		keep = claims.SessionID
 	}
-	return u.revokeSessions(ctx, userID, keep)
+	if err := u.revokeSessions(ctx, userID, keep); err != nil {
+		return err
+	}
+	return u.clearStepUps(ctx, userID)
+}
+
+// clearStepUps forgets the step-ups after a password change: one made before (the kept session's included) confirms
+// nothing after it.
+func (u *AuthUseCase) clearStepUps(ctx context.Context, userID uuid.UUID) error {
+	if err := u.factors.ClearStepUps(ctx, userID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to clear the step-ups").Err()
+	}
+	return nil
 }
 
 // revokeCodes deletes every pending code of the given types issued to the user.
@@ -178,6 +184,11 @@ func (u *AuthUseCase) revokeSessions(ctx context.Context, userID, keep uuid.UUID
 	}
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to revoke sessions").Err()
+	}
+	if keep == uuid.Nil {
+		// Every browser is signed out: none keeps its draft key. With a kept session the handler deletes the keys of
+		// the other browsers, since only it knows which key is this browser's (the cookie).
+		return u.forgetAllDraftKeys(ctx, userID)
 	}
 	return nil
 }

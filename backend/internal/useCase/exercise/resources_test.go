@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -75,9 +76,9 @@ func (f *fakeElevations) ListElevations(
 ) ([]resourcesModel.ElevationListed, error) {
 	var out []resourcesModel.ElevationListed
 	for _, it := range f.items {
-		if (filter.Status == nil || *filter.Status == it.Status) &&
+		if (len(filter.Statuses) == 0 || slices.Contains(filter.Statuses, it.Status)) &&
 			(!filter.ExerciseID.Valid || filter.ExerciseID.UUID == it.ExerciseID) &&
-			(!filter.RequestedBy.Valid || filter.RequestedBy == it.RequestedBy) {
+			(len(filter.RequestedBy) == 0 || slices.Contains(filter.RequestedBy, it.RequestedBy.UUID)) {
 			out = append(out, resourcesModel.ElevationListed{Elevation: it, ExerciseName: "Web"})
 		}
 	}
@@ -231,13 +232,14 @@ func elevationUC(t *testing.T, working []exerciseModel.Variant) (*ExerciseUseCas
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exerciseID, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Web"}, nil).AnyTimes()
 	body := mustJSON(t, working)
 	q.EXPECT().GetDraftVersion(gomock.Any(), exerciseID).Return(postgres.ExerciseVersion{ID: draftID, ExerciseID: exerciseID, Status: "draft", Variants: body}, nil).AnyTimes()
 	q.EXPECT().ListUserNames(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	store, inbox := &fakeElevations{}, &fakeElevationInbox{}
-	u := NewExerciseUseCase(Dependencies{Repo: q, Elevations: store})
+	u := NewExerciseUseCase(Dependencies{Rights: everyRight(), Repo: q, Elevations: store})
 	u.SetElevationInbox(inbox)
 	return u, store, inbox, exerciseID
 }
@@ -337,16 +339,31 @@ func (noMedia) ReplaceReferences(context.Context, string, uuid.UUID, []uuid.UUID
 func (noMedia) RemoveReferences(context.Context, string, uuid.UUID) error               { return nil }
 func (noMedia) RemoveReferencesBatch(context.Context, string, []uuid.UUID) error        { return nil }
 
+// noTxCatalog hands the mock itself to the catalog transaction and expects its test-run queries.
+type noTxCatalog struct{ q *postgresMocks.MockQuerier }
+
+func (w noTxCatalog) UnitOfWork(ctx context.Context) (context.Context, CatalogRepository, postgres.UoW, error) {
+	w.q.EXPECT().DeleteLablessExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil)
+	w.q.EXPECT().CountExerciseTestLabs(gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	return ctx, w.q, noTxUnit{}, nil
+}
+
+type noTxUnit struct{}
+
+func (noTxUnit) Save() error    { return nil }
+func (noTxUnit) Restore() error { return nil }
+
 func TestDeleteExerciseWithdrawsItsPendingElevationRequests(t *testing.T) {
 	ctx := context.Background()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exerciseID, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	pending := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationPending}
 	decided := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationRejected}
 	otherPending := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: other, Status: resourcesModel.ElevationPending}
 	store, inbox := &fakeElevations{items: []resourcesModel.Elevation{decided, pending, otherPending}}, &fakeElevationInbox{}
-	u := NewExerciseUseCase(Dependencies{Repo: q, Elevations: store, Media: noMedia{}})
+	u := NewExerciseUseCase(Dependencies{Rights: everyRight(), Repo: q, Elevations: store, Media: noMedia{}, CatalogUoW: noTxCatalog{q}})
 	u.SetElevationInbox(inbox)
 
 	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{}, nil)
@@ -361,10 +378,11 @@ func TestDeleteExerciseThatFailsWithdrawsNothing(t *testing.T) {
 	ctx := context.Background()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exerciseID := uuid.Must(uuid.NewV7())
 	store := &fakeElevations{items: []resourcesModel.Elevation{{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationPending}}}
 	inbox := &fakeElevationInbox{}
-	u := NewExerciseUseCase(Dependencies{Repo: q, Elevations: store, Media: noMedia{}})
+	u := NewExerciseUseCase(Dependencies{Rights: everyRight(), Repo: q, Elevations: store, Media: noMedia{}, CatalogUoW: noTxCatalog{q}})
 	u.SetElevationInbox(inbox)
 
 	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{}, nil)

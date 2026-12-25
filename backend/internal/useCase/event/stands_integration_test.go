@@ -448,7 +448,7 @@ func TestStandEngine_StaticOnlyEventNeedsNoLaboratory(t *testing.T) {
 		t.Fatalf("access syncs of the moderators team without infrastructure = %d", n)
 	}
 	board, err := uc.ListModeratorsBoard(ctx, f.eventID)
-	if err != nil || len(board) != 1 || board[0].EventChallengeID != f.staticChallenge || !board[0].BoardPublished || board[0].Locked || board[0].SolveCount != nil {
+	if err != nil || len(board) != 1 || board[0].EventChallengeID != f.staticChallenge || !board[0].BoardPublished || board[0].Locked || board[0].SolveCount == nil || *board[0].SolveCount != 0 {
 		t.Fatalf("moderators board = %+v, %v", board, err)
 	}
 	if !strings.Contains(string(board[0].Snapshot), "description") {
@@ -563,6 +563,10 @@ func newStandFixture(t *testing.T) *standFixture {
 		return u.ID
 	}
 	f.ownerID = newUser("owner@stands.test")
+	// Only an account in use is told about its stands.
+	if _, err := db.Pool.Exec(ctx, `UPDATE users SET status = 'active' WHERE id = $1`, f.ownerID); err != nil {
+		t.Fatal(err)
+	}
 	e, err := eventModel.NewEvent("stands", "Stands", now.Add(-24*time.Hour), time.Time{}, f.ownerID, now)
 	if err != nil {
 		t.Fatal(err)
@@ -573,6 +577,7 @@ func newStandFixture(t *testing.T) *standFixture {
 		t.Fatal(err)
 	}
 	f.eventID = created.ID
+	mustUseEveryModule(t, db, f.ownerID)
 	config := eventConfigModel.NewEventConfig(f.eventID, now)
 	team := eventConfigModel.ParticipationTeam
 	config.Participation = &team
@@ -611,6 +616,17 @@ func newStandFixture(t *testing.T) *standFixture {
 	return f
 }
 
+// mustUseEveryModule gives the person the use of every catalog module, as an organiser who was given them has.
+func mustUseEveryModule(t *testing.T, db *testhelpers.TestDB, userID uuid.UUID) {
+	t.Helper()
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE users SET status = 'active' WHERE id = $1`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'module_uses') ON CONFLICT DO NOTHING`, userID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // newUseCase builds the event use case over the fixture with a stand deploy budget per pass.
 func (f *standFixture) newUseCase(budget int) *event.EventUseCase {
 	return event.NewEventUseCase(event.Dependencies{
@@ -636,6 +652,7 @@ func (f *standFixture) attach(t *testing.T, infrastructure bool) uuid.UUID {
 	if err != nil {
 		t.Fatal(err)
 	}
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: f.eventID, Valid: true}
 	value, err = exercises.Create(ctx, value)
 	if err != nil {
 		t.Fatal(err)

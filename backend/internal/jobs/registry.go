@@ -10,6 +10,7 @@ import (
 	"github.com/cybericebox/backend/internal/jobs/broadcastsend"
 	"github.com/cybericebox/backend/internal/jobs/clusterreservations"
 	"github.com/cybericebox/backend/internal/jobs/dataretention"
+	"github.com/cybericebox/backend/internal/jobs/draftkeygc"
 	"github.com/cybericebox/backend/internal/jobs/errorjournal"
 	"github.com/cybericebox/backend/internal/jobs/eventanalytics"
 	"github.com/cybericebox/backend/internal/jobs/eventformdelivery"
@@ -18,6 +19,8 @@ import (
 	"github.com/cybericebox/backend/internal/jobs/eventstands"
 	"github.com/cybericebox/backend/internal/jobs/exerciseexport"
 	"github.com/cybericebox/backend/internal/jobs/exerciseimport"
+	"github.com/cybericebox/backend/internal/jobs/fairplaycases"
+	"github.com/cybericebox/backend/internal/jobs/fairplayscan"
 	"github.com/cybericebox/backend/internal/jobs/idempotencygc"
 	"github.com/cybericebox/backend/internal/jobs/imageblobpush"
 	"github.com/cybericebox/backend/internal/jobs/imageregistrygc"
@@ -49,6 +52,7 @@ type (
 		mediagcJob.IUseCase
 		mediaencryptJob.IUseCase
 		idempotencygcJob.IUseCase
+		draftkeygcJob.IUseCase
 		eventscoringpopulationJob.IUseCase
 		eventformdeliveryJob.IUseCase
 		eventstandsJob.IUseCase
@@ -74,6 +78,8 @@ type (
 		registrycheckJob.IUseCase
 		exerciseimportJob.IUseCase
 		exerciseexportJob.IUseCase
+		fairplayscanJob.IUseCase
+		fairplaycasesJob.IUseCase
 	}
 	workerRegistry struct {
 		uc                   iUseCase
@@ -124,6 +130,7 @@ func (wr *workerRegistry) RegisterAll(workers *river.Workers) {
 	river.AddWorker(workers, mediagcJob.NewWorker(wr.uc))
 	river.AddWorker(workers, mediaencryptJob.NewWorker(wr.uc))
 	river.AddWorker(workers, idempotencygcJob.NewWorker(wr.uc))
+	river.AddWorker(workers, draftkeygcJob.NewWorker(wr.uc))
 	river.AddWorker(workers, eventscoringpopulationJob.NewWorker(wr.uc))
 	river.AddWorker(workers, eventformdeliveryJob.NewWorker(wr.uc))
 	// Stands also prepare static challenges, so the engine runs even without
@@ -153,6 +160,8 @@ func (wr *workerRegistry) RegisterAll(workers *river.Workers) {
 	river.AddWorker(workers, registrycheckJob.NewWorker(wr.uc))
 	river.AddWorker(workers, exerciseimportJob.NewWorker(wr.uc))
 	river.AddWorker(workers, exerciseexportJob.NewWorker(wr.uc))
+	river.AddWorker(workers, fairplayscanJob.NewWorker(wr.uc))
+	river.AddWorker(workers, fairplaycasesJob.NewWorker(wr.uc))
 }
 
 // PeriodicJobs declares the schedule-driven jobs (queried by the worker
@@ -179,6 +188,10 @@ func (wr *workerRegistry) PeriodicJobs() []*river.PeriodicJob {
 			return jobsModel.RegistryCheckArgs{}, standPassInsertOpts()
 		}, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) { return jobsModel.IdempotencyGCArgs{}, standPassInsertOpts() }, &river.PeriodicJobOpts{RunOnStart: true}),
+		// Draft keys nobody used for two days (a read deletes the stale keys of its person; this catches the rest), hourly.
+		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return jobsModel.DraftKeyGCArgs{}, standPassInsertOpts()
+		}, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
 			return jobsModel.ResultChangeGCArgs{}, standPassInsertOpts()
 		}, &river.PeriodicJobOpts{RunOnStart: true}),
@@ -220,6 +233,16 @@ func (wr *workerRegistry) PeriodicJobs() []*river.PeriodicJob {
 		// minute, one at a time; the next tick re-derives what is due.
 		river.NewPeriodicJob(river.PeriodicInterval(time.Minute), func() (river.JobArgs, *river.InsertOpts) {
 			return jobsModel.EventAnalyticsArgs{}, standPassInsertOpts()
+		}, &river.PeriodicJobOpts{RunOnStart: true}),
+		// Fair play address scan: the footprints of the running events and the findings, every 5 minutes, one pass at a time.
+		// Findings are only recorded; nobody is notified.
+		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return jobsModel.FairplayScanArgs{}, standPassInsertOpts()
+		}, &river.PeriodicJobOpts{RunOnStart: true}),
+		// Fair play cases: the two rules over the events whose attempts changed, every 10 minutes, one pass at a time. A case is
+		// only recorded; nobody is told and nothing is decided.
+		river.NewPeriodicJob(river.PeriodicInterval(10*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return jobsModel.FairPlayCasesArgs{}, standPassInsertOpts()
 		}, &river.PeriodicJobOpts{RunOnStart: true}),
 		// Resource calendar readiness check: alarms, completing the teams that had no agent, expired test lab
 		// holds. One pass a minute, one at a time; the next tick re-derives everything.

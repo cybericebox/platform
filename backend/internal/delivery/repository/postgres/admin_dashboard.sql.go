@@ -15,9 +15,9 @@ import (
 
 const dashboardCurrentEvents = `-- name: DashboardCurrentEvents :many
 SELECT e.id, e.name::text AS name, e.tag, e.start_at, e.finish_at,
-       (e.start_at <= $1::timestamptz)::boolean AS running,
+       (event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz))::boolean AS running,
        (SELECT count(*) FROM event_participants p WHERE p.event_id = e.id AND p.status = 2)::bigint AS participants,
-       (SELECT count(*) FROM event_teams t WHERE t.event_id = e.id AND NOT t.moderators AND NOT t.individual)::bigint AS teams,
+       (SELECT count(*) FROM event_teams t WHERE t.event_id = e.id AND NOT t.moderators AND NOT t.hidden AND NOT t.individual)::bigint AS teams,
        (SELECT count(*) FROM event_team_stands s JOIN event_teams t ON t.id = s.event_team_id
         WHERE s.event_id = e.id AND NOT t.moderators AND s.status = 2)::bigint AS stands_ready,
        (SELECT count(*) FROM event_team_stands s JOIN event_teams t ON t.id = s.event_team_id
@@ -218,9 +218,10 @@ func (q *Queries) DashboardMailErrors(ctx context.Context, since time.Time) (int
 }
 
 const dashboardOpenErrors = `-- name: DashboardOpenErrors :many
-SELECT g.id, g.title, g.occurrences, g.last_seen_at, (SELECT count(*) FROM error_groups WHERE status = 'open')::bigint AS total_groups
+SELECT g.id, g.title, g.occurrences, g.last_seen_at, (SELECT count(*) FROM error_groups WHERE status = 'open' AND kind NOT IN ('http_403', 'http_429'))::bigint AS total_groups
 FROM error_groups g
 WHERE g.status = 'open'
+  AND g.kind NOT IN ('http_403', 'http_429')
 ORDER BY g.last_seen_at DESC, g.id
 LIMIT $1
 `

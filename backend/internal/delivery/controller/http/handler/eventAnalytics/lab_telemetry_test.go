@@ -18,7 +18,6 @@ import (
 
 type labTelemetryUseCase struct {
 	IUseCase
-	levels      []eventAnalyticsUseCase.Level
 	telemetry   eventAnalyticsUseCase.LabTelemetryView
 	transitions eventAnalyticsUseCase.LabTransitionsView
 	kinds       []string
@@ -27,13 +26,9 @@ type labTelemetryUseCase struct {
 }
 
 func (f *labTelemetryUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, rbac.Claims) (eventAnalyticsModel.Access, error) {
-	return eventAnalyticsModel.Access{People: f.people}, nil
+	return eventAnalyticsModel.Access{People: f.people, Traffic: true}, nil
 }
 
-func (f *labTelemetryUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
-	f.levels = append(f.levels, level)
-	return nil
-}
 func (f *labTelemetryUseCase) GetEventLabTelemetry(
 	_ context.Context, _, team uuid.UUID, _, _ *time.Time,
 ) (eventAnalyticsUseCase.LabTelemetryView, error) {
@@ -81,7 +76,7 @@ func TestLabTelemetryReport(t *testing.T) {
 	require.Nil(t, d[1].CPUAvg, "no samples, no average")
 	require.Equal(t, "Running", d[0].LastPodPhase)
 	require.EqualValues(t, 11, out.Data.Labs[0].VPNReadySamples)
-	require.EqualValues(t, 100, out.Data.Clients[0].RxBytes)
+	require.EqualValues(t, 100, *out.Data.Clients[0].RxBytes)
 	require.Contains(t, string(body), `"CPUAvgMillicores"`)
 	require.Contains(t, string(body), `"VPNReadySamples"`)
 

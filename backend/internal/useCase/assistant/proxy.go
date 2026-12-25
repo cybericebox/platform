@@ -32,14 +32,15 @@ type Call struct {
 // Proxy sends the call to the brain as the user and returns the 2xx response with its body open (the caller closes
 // it). Every other outcome is a typed error: the platform's own credentials never produce a 401 for the page.
 func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.Response, error) {
-	if !u.Enabled() {
-		return nil, assistantModel.ErrAssistantUnavailable.Err()
+	c, err := u.connection(ctx)
+	if err != nil {
+		return nil, err
 	}
 	subject, err := u.Subject(ctx, user)
 	if err != nil {
 		return nil, err
 	}
-	c, err := u.client(ctx)
+	client, err := u.clientFor(ctx, c, user, call.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -48,13 +49,37 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 		header = http.Header{}
 	}
 	header.Set(SubjectHeader, subject)
-	resp, err := c.Do(ctx, brain.Request{
+	// Removing or replacing the connection ends the call, an open event stream included.
+	ctx, cancel := context.WithCancel(ctx)
+	unhook := context.AfterFunc(c.life, cancel)
+	release := func() { unhook(); cancel() }
+	resp, err := client.Do(ctx, brain.Request{
 		Method: call.Method, Path: call.Path, Query: call.Query, Header: header, Body: call.Body, ContentLength: call.ContentLength,
 	})
 	if err != nil {
+		release()
 		return nil, mapError(err)
 	}
+	if call.Method == http.MethodPost && call.Path == sessionsPath && u.sessions != nil {
+		if err = u.opened(ctx, user, resp); err != nil {
+			release()
+			return nil, err
+		}
+	}
+	go u.follow(ctx, c)
+	resp.Body = &releasingBody{ReadCloser: resp.Body, release: release}
 	return resp, nil
+}
+
+// releasingBody frees what a proxied answer holds when its body is closed.
+type releasingBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b *releasingBody) Close() error {
+	defer b.release()
+	return b.ReadCloser.Close()
 }
 
 // mapError turns a brain failure into the platform's typed error by status, never by the text of the message.

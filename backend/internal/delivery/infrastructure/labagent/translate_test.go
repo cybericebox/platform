@@ -382,7 +382,7 @@ func TestBuildLabSpec_AccessListWithEveryKind(t *testing.T) {
 		Access: []exerciseModel.Access{
 			{Kind: exerciseModel.AccessHTTP, Port: 80},
 			{Kind: exerciseModel.AccessTerminal, Command: "/bin/bash", User: "app"},
-			{Kind: exerciseModel.AccessVNC, Port: 5900},
+			{Kind: exerciseModel.AccessVNC},
 			{Kind: exerciseModel.AccessRDP, Port: 3389},
 		},
 	}
@@ -393,7 +393,7 @@ func TestBuildLabSpec_AccessListWithEveryKind(t *testing.T) {
 	access := decode(t, b).Devices[0].Access
 	want := []labAccess{
 		{Kind: "http", Port: 80}, {Kind: "terminal", Command: []string{"/bin/bash"}, User: "app"},
-		{Kind: "vnc", Port: 5900}, {Kind: "rdp", Port: 3389},
+		{Kind: "vnc"}, {Kind: "rdp", Port: 3389},
 	}
 	if !reflect.DeepEqual(access, want) {
 		t.Fatalf("access = %+v, want %+v", access, want)

@@ -25,6 +25,7 @@ func importAsWritten(t *testing.T, archive []byte) (importedRows, error) {
 	t.Helper()
 	var rows importedRows
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -41,7 +42,7 @@ func importAsWritten(t *testing.T, archive []byte) (importedRows, error) {
 			rows.pointers = arg
 			return nil
 		}).AnyTimes()
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	return rows, err
 }
@@ -119,7 +120,7 @@ func TestImportExerciseArchive_StatusStillValidated(t *testing.T) {
 	require.ErrorIs(t, err, exerciseModel.ErrArchiveInvalid.Err())
 }
 
-// Only the schema string cib-exercise/1.0 is read.
+// Only the schema string cib-exercise/1.0 is read: version 1 evolves in place, so no other 1.x string exists.
 func TestImportExerciseArchive_SchemaString(t *testing.T) {
 	archiveWith := func(schema string) []byte {
 		payload := `{"schema":"` + schema + `","exercise":{"name":"schema check"},"versions":[{"status":"draft",` + draftBody + `}]}`
@@ -130,12 +131,14 @@ func TestImportExerciseArchive_SchemaString(t *testing.T) {
 	rows, err := importAsWritten(t, archiveWith("cib-exercise/1.0"))
 	require.NoError(t, err)
 	requireOneDraft(t, rows, "")
-	for _, old := range []string{"cib-exercise/1", "cib-exercise/2", "cib-exercise/1.1"} {
-		_, err = importAsWritten(t, archiveWith(old))
-		require.ErrorIs(t, err, exerciseModel.ErrArchiveSchemaUnsupported.Err(), old)
-		require.Equal(t, "cib-exercise/1.0", publicContext(t, err)["expected"])
+	// 1.1, the string an earlier draft of version 1 used, is refused like any other.
+	for _, other := range []string{"cib-exercise/1", "cib-exercise/1.1", "cib-exercise/2", "cib-exercise/1.2"} {
+		_, err := importAsWritten(t, archiveWith(other))
+		require.ErrorIs(t, err, exerciseModel.ErrArchiveSchemaUnsupported.Err(), other)
+		require.Equal(t, "cib-exercise/1.0 or cib-exercise/2.0", publicContext(t, err)["expected"])
 	}
-	require.Contains(t, exerciseModel.ErrArchiveSchemaUnsupported.Err().Error(), "cib-exercise/1.0")
+	require.Contains(t, exerciseModel.ErrArchiveSchemaUnsupported.Err().Error(), "expected schema: cib-exercise/1.0 or cib-exercise/2.0")
+	require.NotContains(t, exerciseModel.ErrArchiveSchemaUnsupported.Err().Error(), "1.1")
 }
 
 func publicContext(t *testing.T, err error) map[string]any {

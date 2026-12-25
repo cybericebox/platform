@@ -163,11 +163,11 @@ func (q *Queries) CreateHintUnlock(ctx context.Context, arg CreateHintUnlockPara
 
 const createTeamChallenge = `-- name: CreateTeamChallenge :one
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at,
-                             hints)
+                             hints, answer_key)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
-        COALESCE($10::jsonb, '[]'::jsonb))
-RETURNING id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at, content_updated_at, hints
+        COALESCE($10::jsonb, '[]'::jsonb), $11)
+RETURNING id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at, content_updated_at, hints, answer_key
 `
 
 type CreateTeamChallengeParams struct {
@@ -181,6 +181,7 @@ type CreateTeamChallengeParams struct {
 	Readiness        int16     `json:"readiness"`
 	CreatedAt        time.Time `json:"created_at"`
 	Hints            []byte    `json:"hints"`
+	AnswerKey        []byte    `json:"answer_key"`
 }
 
 func (q *Queries) CreateTeamChallenge(ctx context.Context, arg CreateTeamChallengeParams) (TeamChallenge, error) {
@@ -195,6 +196,7 @@ func (q *Queries) CreateTeamChallenge(ctx context.Context, arg CreateTeamChallen
 		arg.Readiness,
 		arg.CreatedAt,
 		arg.Hints,
+		arg.AnswerKey,
 	)
 	var i TeamChallenge
 	err := row.Scan(
@@ -209,13 +211,14 @@ func (q *Queries) CreateTeamChallenge(ctx context.Context, arg CreateTeamChallen
 		&i.CreatedAt,
 		&i.ContentUpdatedAt,
 		&i.Hints,
+		&i.AnswerKey,
 	)
 	return i, err
 }
 
 const getTeamChallenge = `-- name: GetTeamChallenge :one
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
-       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at
+       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at, tc.answer_key
 FROM team_challenges tc
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 WHERE tc.event_team_id = $1
@@ -239,6 +242,7 @@ type GetTeamChallengeRow struct {
 	Readiness        int16              `json:"readiness"`
 	SolvedAt         pgtype.Timestamptz `json:"solved_at"`
 	CreatedAt        time.Time          `json:"created_at"`
+	AnswerKey        []byte             `json:"answer_key"`
 }
 
 func (q *Queries) GetTeamChallenge(ctx context.Context, arg GetTeamChallengeParams) (GetTeamChallengeRow, error) {
@@ -255,6 +259,7 @@ func (q *Queries) GetTeamChallenge(ctx context.Context, arg GetTeamChallengePara
 		&i.Readiness,
 		&i.SolvedAt,
 		&i.CreatedAt,
+		&i.AnswerKey,
 	)
 	return i, err
 }
@@ -263,7 +268,7 @@ const getTeamChallengeHints = `-- name: GetTeamChallengeHints :one
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.readiness, tc.hints AS team_hints,
        ec.hints AS board_hints, ec.hint_costs, ec.hints_enabled, ec.published,
        (solved.solved_at IS NOT NULL)::boolean AS solved,
-       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, $1::timestamptz) AS stage_phase
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
@@ -342,6 +347,92 @@ func (q *Queries) GetTeamEventExerciseVariant(ctx context.Context, arg GetTeamEv
 	var variant_index int32
 	err := row.Scan(&variant_index)
 	return variant_index, err
+}
+
+const getTeamTaskAccessFacts = `-- name: GetTeamTaskAccessFacts :one
+SELECT tc.id,
+       tc.event_id,
+       tc.readiness,
+       tc.snapshot,
+       ec.published,
+       (ee.status = 2)::boolean AS detached,
+       EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
+               WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
+       ee.id AS event_exercise_id,
+       ee.open_mode,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
+       ee.opened_at,
+       COALESCE(NOT EXISTS (SELECT 1
+                            FROM event_exercise_after a
+                            WHERE a.event_exercise_id = ee.id
+                              AND NOT event_exercise_finished(tc.event_team_id, a.after_id)), true)::boolean AS after_done,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
+       COALESCE(NOT EXISTS (SELECT 1
+                   FROM event_challenge_prerequisites prerequisite
+                            LEFT JOIN team_challenges own ON own.event_team_id = tc.event_team_id
+                       AND own.event_challenge_id = prerequisite.prerequisite_challenge_id
+                            LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
+                   WHERE prerequisite.challenge_id = tc.event_challenge_id
+                     AND solved.team_challenge_id IS NULL
+                     AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)), true)::boolean AS prerequisites_solved
+FROM team_challenges tc
+         JOIN event_challenges ec ON ec.id = tc.event_challenge_id
+         JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE tc.event_team_id = $2
+  AND tc.event_challenge_id = $3
+`
+
+type GetTeamTaskAccessFactsParams struct {
+	At               time.Time `json:"at"`
+	EventTeamID      uuid.UUID `json:"event_team_id"`
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+}
+
+type GetTeamTaskAccessFactsRow struct {
+	ID                  uuid.UUID          `json:"id"`
+	EventID             uuid.UUID          `json:"event_id"`
+	Readiness           int16              `json:"readiness"`
+	Snapshot            []byte             `json:"snapshot"`
+	Published           bool               `json:"published"`
+	Detached            bool               `json:"detached"`
+	Withdrawn           bool               `json:"withdrawn"`
+	EventExerciseID     uuid.UUID          `json:"event_exercise_id"`
+	OpenMode            int16              `json:"open_mode"`
+	OpenAt              time.Time          `json:"open_at"`
+	CloseAt             time.Time          `json:"close_at"`
+	OpenedAt            pgtype.Timestamptz `json:"opened_at"`
+	AfterDone           bool               `json:"after_done"`
+	StagePhase          int16              `json:"stage_phase"`
+	PrerequisitesSolved bool               `json:"prerequisites_solved"`
+}
+
+// What the one rule of task access (model/taskAccess) needs about a task of a team at a moment, in one read and without
+// a lock: the team's copy readiness, the organiser's publication, a removed set, the phase of the part at the given
+// moment and whether every prerequisite is solved by the team.
+func (q *Queries) GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAccessFactsParams) (GetTeamTaskAccessFactsRow, error) {
+	row := q.db.QueryRow(ctx, getTeamTaskAccessFacts, arg.At, arg.EventTeamID, arg.EventChallengeID)
+	var i GetTeamTaskAccessFactsRow
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.Readiness,
+		&i.Snapshot,
+		&i.Published,
+		&i.Detached,
+		&i.Withdrawn,
+		&i.EventExerciseID,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
+		&i.OpenedAt,
+		&i.AfterDone,
+		&i.StagePhase,
+		&i.PrerequisitesSolved,
+	)
+	return i, err
 }
 
 const listEventChallengeAvailability = `-- name: ListEventChallengeAvailability :many
@@ -584,22 +675,171 @@ func (q *Queries) ListFileSizes(ctx context.Context, ids []uuid.UUID) ([]ListFil
 	return items, nil
 }
 
+const listTeamBigTaskAfter = `-- name: ListTeamBigTaskAfter :many
+SELECT a.event_exercise_id,
+       a.after_id,
+       pinned.name::text AS after_name,
+       event_exercise_finished($1::uuid, a.after_id)::boolean AS finished
+FROM event_exercise_after a
+         JOIN event_exercises ee ON ee.id = a.after_id
+         JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
+WHERE a.event_id = $2
+ORDER BY a.event_exercise_id, a.after_id
+`
+
+type ListTeamBigTaskAfterParams struct {
+	EventTeamID uuid.UUID `json:"event_team_id"`
+	EventID     uuid.UUID `json:"event_id"`
+}
+
+type ListTeamBigTaskAfterRow struct {
+	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	AfterID         uuid.UUID `json:"after_id"`
+	AfterName       string    `json:"after_name"`
+	Finished        bool      `json:"finished"`
+}
+
+// For every big task of the event, the big tasks it comes after, with their names and whether the team finished them.
+func (q *Queries) ListTeamBigTaskAfter(ctx context.Context, arg ListTeamBigTaskAfterParams) ([]ListTeamBigTaskAfterRow, error) {
+	rows, err := q.db.Query(ctx, listTeamBigTaskAfter, arg.EventTeamID, arg.EventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamBigTaskAfterRow{}
+	for rows.Next() {
+		var i ListTeamBigTaskAfterRow
+		if err := rows.Scan(
+			&i.EventExerciseID,
+			&i.AfterID,
+			&i.AfterName,
+			&i.Finished,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamBigTasks = `-- name: ListTeamBigTasks :many
+SELECT ee.id,
+       ee.sort_order,
+       ee.open_mode,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
+       ee.opened_at,
+       pinned.name::text AS name,
+       pinned.narrative AS narrative,
+       -- What the generated cover of the module is chosen from, of the connected version; an event copy takes the
+       -- arrangement of the catalog module it was made from.
+       COALESCE(pinned.description, '')::text AS description,
+       COALESCE(pinned.tags, '{}')::text[] AS tags,
+       (SELECT CASE WHEN ex.owner_event_id IS NOT NULL THEN COALESCE(ex.forked_from_exercise_id, ex.id) ELSE ex.id END
+        FROM exercises ex WHERE ex.id = pinned.exercise_id)::uuid AS module_id,
+       event_team_part_phase(stage.id, $1::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $2::timestamptz) AS stage_phase,
+       COALESCE(NOT EXISTS (SELECT 1
+                            FROM event_exercise_after a
+                            WHERE a.event_exercise_id = ee.id
+                              AND NOT event_exercise_finished($1::uuid, a.after_id)), true)::boolean AS after_done,
+       (SELECT count(*)
+        FROM event_challenges ec
+                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $1::uuid AND tc.readiness = 2
+        WHERE ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6)::integer AS total,
+       (SELECT count(*)
+        FROM event_challenges ec
+                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $1::uuid AND tc.readiness = 2
+                 JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
+        WHERE ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6)::integer AS solved
+FROM event_exercises ee
+         JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE ee.event_id = $3
+  AND ee.status <> 2
+  AND EXISTS (SELECT 1
+              FROM event_challenges ec
+                       JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $1::uuid AND tc.readiness = 2
+              WHERE ec.event_exercise_id = ee.id AND ec.published)
+ORDER BY ee.sort_order, ee.created_at, ee.id
+`
+
+type ListTeamBigTasksParams struct {
+	EventTeamID uuid.UUID `json:"event_team_id"`
+	At          time.Time `json:"at"`
+	EventID     uuid.UUID `json:"event_id"`
+}
+
+type ListTeamBigTasksRow struct {
+	ID          uuid.UUID          `json:"id"`
+	SortOrder   int32              `json:"sort_order"`
+	OpenMode    int16              `json:"open_mode"`
+	OpenAt      time.Time          `json:"open_at"`
+	CloseAt     time.Time          `json:"close_at"`
+	OpenedAt    pgtype.Timestamptz `json:"opened_at"`
+	Name        string             `json:"name"`
+	Narrative   []byte             `json:"narrative"`
+	Description string             `json:"description"`
+	Tags        []string           `json:"tags"`
+	ModuleID    uuid.UUID          `json:"module_id"`
+	StagePhase  int16              `json:"stage_phase"`
+	AfterDone   bool               `json:"after_done"`
+	Total       int32              `json:"total"`
+	Solved      int32              `json:"solved"`
+}
+
+// The big tasks the team has on its board (at least one published question prepared for it), with their place, the
+// narrative of the pinned version and the team's count of questions and solved ones. The one rule of task access
+// (model/taskAccess) decides their state; this only reads the facts.
+func (q *Queries) ListTeamBigTasks(ctx context.Context, arg ListTeamBigTasksParams) ([]ListTeamBigTasksRow, error) {
+	rows, err := q.db.Query(ctx, listTeamBigTasks, arg.EventTeamID, arg.At, arg.EventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamBigTasksRow{}
+	for rows.Next() {
+		var i ListTeamBigTasksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SortOrder,
+			&i.OpenMode,
+			&i.OpenAt,
+			&i.CloseAt,
+			&i.OpenedAt,
+			&i.Name,
+			&i.Narrative,
+			&i.Description,
+			&i.Tags,
+			&i.ModuleID,
+			&i.StagePhase,
+			&i.AfterDone,
+			&i.Total,
+			&i.Solved,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeamBoardChallenges = `-- name: ListTeamBoardChallenges :many
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
        tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at,
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
-       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, $1::timestamptz) AS stage_phase,
-       (practice.team_challenge_id IS NOT NULL)::boolean AS practice_solved,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS points,
-       ec.order_index, ec.group_id, ec.hints_enabled, ec.published,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
+       ec.points,
+       ec.order_index, ec.hints_enabled, ec.published,
        ec.hints AS board_hints, ec.hint_costs,
-       COALESCE(ecg.name, $2::text)::text AS group_name,
-       COALESCE(ecg.order_index, 2147483647)::integer AS group_order,
-       (row_number() OVER (PARTITION BY ec.group_id
-                           ORDER BY ec.board_order ASC NULLS LAST, ee.created_at ASC, ec.order_index ASC, tc.id ASC) - 1)::integer AS board_position,
+       pinned.name::text AS module_name,
        EXISTS (SELECT 1
                FROM lab_bindings lb
                WHERE lb.event_team_id = tc.event_team_id
@@ -607,25 +847,22 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
-JOIN events e ON e.id = tc.event_id
-LEFT JOIN event_challenge_groups ecg ON ecg.id = ec.group_id
+JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
-LEFT JOIN team_challenge_practice_solves practice ON practice.team_challenge_id = tc.id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 LEFT JOIN lab_bindings board_binding ON board_binding.event_team_id=tc.event_team_id AND board_binding.event_challenge_id=tc.event_challenge_id
-WHERE tc.event_team_id = $3
-  AND (ec.published OR NOT $4::boolean)
+WHERE tc.event_team_id = $2
+  AND (ec.published OR NOT $3::boolean)
   -- A task of an upcoming stage is hidden from participants entirely; the moderators board keeps everything.
-  AND (NOT $4::boolean
-    OR event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, $1::timestamptz) <> 0)
-ORDER BY group_order ASC, board_position ASC
+  AND (NOT $3::boolean
+    OR event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) <> 0)
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.order_index, tc.id
 `
 
 type ListTeamBoardChallengesParams struct {
-	At             time.Time `json:"at"`
-	OtherGroupName string    `json:"other_group_name"`
-	EventTeamID    uuid.UUID `json:"event_team_id"`
-	PublishedOnly  bool      `json:"published_only"`
+	At            time.Time `json:"at"`
+	EventTeamID   uuid.UUID `json:"event_team_id"`
+	PublishedOnly bool      `json:"published_only"`
 }
 
 type ListTeamBoardChallengesRow struct {
@@ -645,17 +882,13 @@ type ListTeamBoardChallengesRow struct {
 	EventExerciseID  uuid.UUID          `json:"event_exercise_id"`
 	LabID            uuid.NullUUID      `json:"lab_id"`
 	StagePhase       int16              `json:"stage_phase"`
-	PracticeSolved   bool               `json:"practice_solved"`
 	Points           int32              `json:"points"`
 	OrderIndex       int32              `json:"order_index"`
-	GroupID          uuid.NullUUID      `json:"group_id"`
 	HintsEnabled     bool               `json:"hints_enabled"`
 	Published        bool               `json:"published"`
 	BoardHints       []byte             `json:"board_hints"`
 	HintCosts        []byte             `json:"hint_costs"`
-	GroupName        string             `json:"group_name"`
-	GroupOrder       int32              `json:"group_order"`
-	BoardPosition    int32              `json:"board_position"`
+	ModuleName       string             `json:"module_name"`
 	Infrastructure   bool               `json:"infrastructure"`
 }
 
@@ -663,16 +896,10 @@ type ListTeamBoardChallengesRow struct {
 // published_only keeps the participant board to board-published challenges;
 // the moderators board passes false to also see unpublished ones.
 // infrastructure: the assignment has a Lab binding (a stand challenge).
-// points: the static value (the event's one when the challenge follows a
-// static event); board_position: the place inside the group, the order the
-// manage page sets (board_order), then by set attach time and set order.
+// points: the task's own value. The rows come module by module in the organiser's order of modules, the tasks of a
+// module in the order of its author.
 func (q *Queries) ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoardChallengesParams) ([]ListTeamBoardChallengesRow, error) {
-	rows, err := q.db.Query(ctx, listTeamBoardChallenges,
-		arg.At,
-		arg.OtherGroupName,
-		arg.EventTeamID,
-		arg.PublishedOnly,
-	)
+	rows, err := q.db.Query(ctx, listTeamBoardChallenges, arg.At, arg.EventTeamID, arg.PublishedOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -697,17 +924,13 @@ func (q *Queries) ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoard
 			&i.EventExerciseID,
 			&i.LabID,
 			&i.StagePhase,
-			&i.PracticeSolved,
 			&i.Points,
 			&i.OrderIndex,
-			&i.GroupID,
 			&i.HintsEnabled,
 			&i.Published,
 			&i.BoardHints,
 			&i.HintCosts,
-			&i.GroupName,
-			&i.GroupOrder,
-			&i.BoardPosition,
+			&i.ModuleName,
 			&i.Infrastructure,
 		); err != nil {
 			return nil, err
@@ -779,7 +1002,8 @@ const listTeamChallengePrerequisites = `-- name: ListTeamChallengePrerequisites 
 SELECT prerequisite.challenge_id,
        prerequisite.prerequisite_challenge_id,
        COALESCE(own.snapshot->>'name', board.snapshot->>'name', '')::text AS name,
-       (solved.solved_at IS NOT NULL)::boolean AS solved
+       -- a withdrawn question counts as passed for what waits for it
+       (solved.solved_at IS NOT NULL OR event_question_withdrawn(prerequisite.prerequisite_challenge_id))::boolean AS solved
 FROM team_challenges tc
 JOIN event_challenge_prerequisites prerequisite ON prerequisite.challenge_id = tc.event_challenge_id
 JOIN event_challenges board ON board.id = prerequisite.prerequisite_challenge_id
@@ -880,7 +1104,7 @@ func (q *Queries) ListTeamChallenges(ctx context.Context, eventTeamID uuid.UUID)
 
 const listTeamChallengesForRefresh = `-- name: ListTeamChallengesForRefresh :many
 SELECT tc.id, tc.event_team_id, tc.event_challenge_id, tc.variant_index, tc.snapshot, tc.hints,
-       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators
+       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators, tc.answer_key
 FROM team_challenges tc
 JOIN event_teams team ON team.id = tc.event_team_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
@@ -899,6 +1123,7 @@ type ListTeamChallengesForRefreshRow struct {
 	ExpectedFlag     string    `json:"expected_flag"`
 	Solved           bool      `json:"solved"`
 	Moderators       bool      `json:"moderators"`
+	AnswerKey        []byte    `json:"answer_key"`
 }
 
 // Team assignments of board challenges whose source content is switched.
@@ -921,6 +1146,7 @@ func (q *Queries) ListTeamChallengesForRefresh(ctx context.Context, ids []uuid.U
 			&i.ExpectedFlag,
 			&i.Solved,
 			&i.Moderators,
+			&i.AnswerKey,
 		); err != nil {
 			return nil, err
 		}
@@ -981,18 +1207,19 @@ const listTeamSolveAwards = `-- name: ListTeamSolveAwards :many
 SELECT tc.id AS team_challenge_id,
        COALESCE(score.points, 0)::integer AS awarded_points,
        COALESCE(hint.penalty, 0)::integer AS hint_penalty,
+       COALESCE(score.bonus, 0)::integer AS first_solve_bonus,
        solver.user_id::uuid AS solver_id,
        solver.name::text AS solver_name
 FROM team_challenges tc
 CROSS JOIN LATERAL (
     SELECT a.user_id, event_participant_public_name(a.event_id, a.user_id) AS name
-    FROM effective_challenge_attempts_all a
+    FROM effective_challenge_attempts a
     WHERE a.team_challenge_id = tc.id AND a.effective_correct
     ORDER BY a.received_at ASC, a.id ASC
     LIMIT 1
 ) solver
 LEFT JOIN (
-    SELECT s.team_challenge_id::uuid AS team_challenge_id, sum(s.points)::integer AS points
+    SELECT s.team_challenge_id::uuid AS team_challenge_id, sum(s.points)::integer AS points, sum(s.bonus)::integer AS bonus
     FROM event_teams team
     CROSS JOIN LATERAL event_solved_scores_at(team.event_id, NULL, NULL) s
     WHERE team.id = $1 AND s.event_team_id = team.id
@@ -1013,13 +1240,13 @@ type ListTeamSolveAwardsRow struct {
 	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
 	AwardedPoints   int32     `json:"awarded_points"`
 	HintPenalty     int32     `json:"hint_penalty"`
+	FirstSolveBonus int32     `json:"first_solve_bonus"`
 	SolverID        uuid.UUID `json:"solver_id"`
 	SolverName      string    `json:"solver_name"`
 }
 
-// Per solved task of the team (rated or practice): the points the team holds for it now (the solve reward after
-// hints, with balance-mode penalties; 0 for a practice solve, which is never rated), the hint cost charged to the
-// solve and the member who submitted the first accepted answer.
+// Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
+// balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
 func (q *Queries) ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamSolveAwardsRow, error) {
 	rows, err := q.db.Query(ctx, listTeamSolveAwards, eventTeamID)
 	if err != nil {
@@ -1033,6 +1260,7 @@ func (q *Queries) ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID
 			&i.TeamChallengeID,
 			&i.AwardedPoints,
 			&i.HintPenalty,
+			&i.FirstSolveBonus,
 			&i.SolverID,
 			&i.SolverName,
 		); err != nil {
@@ -1071,12 +1299,15 @@ WHERE tc.event_id = $1
   AND EXISTS (SELECT 1
               FROM event_teams team
               WHERE team.id = tc.event_team_id
-                AND (team.moderators OR event_team_formed(team.event_id, team.formed_at)))
+                AND (team.moderators OR (event_team_formed(team.event_id, team.formed_at)
+                  -- static tasks are prepared before a team forms: one that lost its admission meanwhile gets none
+                  AND event_team_admitted(team.event_id, team.individual, team.admitted_manually,
+                                          team.admission_locked, team.member_count))))
   AND (NOT EXISTS(SELECT 1 FROM lab_bindings lb WHERE lb.event_team_id=tc.event_team_id AND lb.event_challenge_id=tc.event_challenge_id)
  OR (NOT $2::boolean AND $3::boolean)
  OR ($2::boolean
   AND EXISTS(SELECT 1 FROM events e WHERE e.id=tc.event_id AND e.infrastructure_allowed
-    AND e.lifecycle_configured AND e.start_at<=now() AND (e.finish_at IS NULL OR e.finish_at>now()) AND (e.manual_finished_at IS NULL OR e.manual_finished_at>now()))
+    AND e.lifecycle_configured AND event_started(e.start_at,e.start_mode,e.started_at,now()) AND (e.finish_at IS NULL OR e.finish_at>now()) AND (e.manual_finished_at IS NULL OR e.manual_finished_at>now()))
   AND EXISTS(SELECT 1 FROM lab_bindings lb JOIN event_team_labs l ON l.id=lb.lab_id
    JOIN event_exercises ee ON ee.id=l.event_exercise_id JOIN event_configs cfg ON cfg.event_id=ee.event_id
    LEFT JOIN event_lab_reveal_barriers barrier ON barrier.event_exercise_id=ee.id AND barrier.revision=ee.revision
@@ -1085,7 +1316,9 @@ WHERE tc.event_id = $1
     AND l.agent_uid<>'' AND l.agent_generation>0 AND l.observed_revision=l.desired_revision
     AND (cfg.task_reveal_mode='as_ready'
      OR (cfg.task_reveal_mode='all_ready' AND (
-        (barrier.mode='all_ready' AND barrier.opened_at IS NOT NULL)
+        -- Behind an opened barrier (all were Ready, or the reveal timeout opened it) a team gets the tasks only when
+        -- its lab passes the barrier's own Ready test, the one the timeout alarm's stuck list uses too.
+        (barrier.mode='all_ready' AND barrier.opened_at IS NOT NULL AND event_team_lab_reveal_ready(tc.event_team_id, ee.id))
         -- A team outside the cohort (admitted after the cohort was fixed at the start) never waits for the others:
         -- it gets each task as soon as its own Lab is ready. The moderators team is not a participant and waits.
         OR (barrier.event_exercise_id IS NOT NULL AND NOT tc.event_team_id = ANY(barrier.eligible_team_ids)
@@ -1122,15 +1355,52 @@ func (q *Queries) PublishAvailableTeamChallenges(ctx context.Context, arg Publis
 	return items, nil
 }
 
+const publishStartedStaticTeamChallenges = `-- name: PublishStartedStaticTeamChallenges :execrows
+UPDATE team_challenges tc
+SET readiness = 2
+FROM event_challenges ec, events e, event_teams team
+WHERE tc.event_team_id = $1
+  AND tc.readiness = 1
+  AND ec.id = tc.event_challenge_id
+  AND ec.published
+  AND e.id = tc.event_id
+  AND e.lifecycle_configured
+  AND event_started(e.start_at, e.start_mode, e.started_at, $2::timestamptz)
+  AND team.id = tc.event_team_id
+  AND (team.moderators OR (event_team_formed(team.event_id, team.formed_at)
+    AND event_team_admitted(team.event_id, team.individual, team.admitted_manually,
+                            team.admission_locked, team.member_count)))
+  AND NOT EXISTS (SELECT 1 FROM lab_bindings lb
+                  WHERE lb.event_team_id = tc.event_team_id AND lb.event_challenge_id = tc.event_challenge_id)
+`
+
+type PublishStartedStaticTeamChallengesParams struct {
+	EventTeamID uuid.UUID `json:"event_team_id"`
+	At          time.Time `json:"at"`
+}
+
+// One team's static tasks (no lab binding), Ready -> Published, from the start
+// of the event on. A board read runs it, so tasks prepared before the start are
+// there at the start itself, not at the next stand pass. `at` is the clock of
+// the database.
+func (q *Queries) PublishStartedStaticTeamChallenges(ctx context.Context, arg PublishStartedStaticTeamChallengesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, publishStartedStaticTeamChallenges, arg.EventTeamID, arg.At)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateTeamChallengeContent = `-- name: UpdateTeamChallengeContent :execrows
 UPDATE team_challenges
 SET variant_index      = $1,
     snapshot           = $2,
     hints              = $3,
     expected_flag      = $4,
-    content_updated_at = CASE WHEN $5::boolean THEN $6::timestamptz
+    answer_key         = $5,
+    content_updated_at = CASE WHEN $6::boolean THEN $7::timestamptz
                               ELSE content_updated_at END
-WHERE id = $7
+WHERE id = $8
 `
 
 type UpdateTeamChallengeContentParams struct {
@@ -1138,6 +1408,7 @@ type UpdateTeamChallengeContentParams struct {
 	Snapshot       []byte    `json:"snapshot"`
 	Hints          []byte    `json:"hints"`
 	ExpectedFlag   string    `json:"expected_flag"`
+	AnswerKey      []byte    `json:"answer_key"`
 	ContentChanged bool      `json:"content_changed"`
 	Now            time.Time `json:"now"`
 	ID             uuid.UUID `json:"id"`
@@ -1150,6 +1421,7 @@ func (q *Queries) UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeam
 		arg.Snapshot,
 		arg.Hints,
 		arg.ExpectedFlag,
+		arg.AnswerKey,
 		arg.ContentChanged,
 		arg.Now,
 		arg.ID,

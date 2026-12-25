@@ -13,11 +13,13 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
 	"github.com/cybericebox/backend/internal/model"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 )
 
 // deletionDateLayout is the date format of the warning email (uk templates).
@@ -27,6 +29,11 @@ type (
 	// Store is the retention statement port (satisfied by *retentionRepo.Repository).
 	Store interface {
 		PurgeExpiredSessions(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		EraseAdminAuditAddresses(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
+		EraseChallengeAttemptAddresses(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
+		PurgeSignInAttempts(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
+		PurgeLabClientAddresses(ctx context.Context, seenBefore time.Time, batchSize int32) (int64, error)
+		PurgeFairplayAddresses(ctx context.Context, seenBefore time.Time, batchSize int32) (int64, error)
 		PurgeEventLabObservations(ctx context.Context, observedBefore time.Time, batchSize int32) (int64, error)
 		PurgeRolledUpEventLabObservations(ctx context.Context, receivedBefore time.Time, batchSize int32) (int64, error)
 		LabTelemetryErasures(ctx context.Context, after retentionRepo.LabTelemetryErasure, batchSize int32) ([]retentionRepo.LabTelemetryErasure, error)
@@ -52,6 +59,9 @@ type (
 		PurgeFinishedSignals(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
 		PurgeEventAnalytics(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
 		PurgeEventFormAnswers(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
+		PurgeSensitiveFormAnswers(ctx context.Context, before time.Time, batchSize int32) (int64, error)
+		PurgeSensitiveTeamFields(ctx context.Context, before time.Time, batchSize int32) (int64, error)
+		PurgeSensitiveAnswerFiles(ctx context.Context, before time.Time, batchSize int32) (int64, error)
 		PurgeEventAnswerFiles(ctx context.Context, endedBefore, unusedBefore time.Time, batchSize int32) (int64, error)
 		PurgeDeletedAccounts(ctx context.Context, now time.Time, batchSize int32) (int64, error)
 		ClearReturnedInactivityWarnings(ctx context.Context) (int64, error)
@@ -59,8 +69,22 @@ type (
 		MarkInactivityWarned(ctx context.Context, userID uuid.UUID, warnedAt time.Time) (bool, error)
 		ListInactiveAccountsToDelete(ctx context.Context, warnedBefore time.Time, batchSize int32) ([]retentionModel.WarnedAccount, error)
 		PurgeExpiredEventInvitations(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeExpiredEventSignInCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeEventSignInFailures(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
+		EraseFairPlayCaseTexts(ctx context.Context, cut retentionModel.Cutoffs, now time.Time, batchSize int32) (int64, error)
+		EraseFairPlayReportTexts(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error)
+		DeleteOldFairPlayNotifications(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseFairPlaySignalMessages(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseSolveReviewNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseDismissalNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		PurgeFairplayScanState(ctx context.Context, finishedBefore time.Time, batchSize int32) (int64, error)
+		PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error)
+		PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
 		PurgeUnconfirmedAccounts(ctx context.Context, createdBefore, now time.Time, batchSize int32) (int64, error)
 		PurgeExpiredTemporalCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeSecondFactorPending(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeSecondFactorStarts(ctx context.Context, windowBefore time.Time, batchSize int32) (int64, error)
 	}
 
 	// Notifier is the dispatch port (satisfied by the aggregate *NotificationDispatcher).
@@ -80,8 +104,16 @@ type (
 		RetentionPolicy(ctx context.Context) (retentionModel.Policy, error)
 	}
 
+	// StatsKeeper keeps the anonymous task statistics of finished events (satisfied by assistant.StatsKeeper).
+	StatsKeeper interface {
+		KeepEndedBefore(ctx context.Context, endedBefore time.Time) error
+	}
+
 	Dependencies struct {
-		Store    Store
+		Store Store
+		// Stats keeps the task statistics before the logs they are made from are purged; the purge of an event's logs
+		// waits until they are kept, so without it those logs stay.
+		Stats    StatsKeeper
 		Notifier Notifier
 		Accounts AccountRemover
 		Policies Policies
@@ -93,6 +125,7 @@ type (
 
 	RetentionUseCase struct {
 		store     Store
+		stats     StatsKeeper
 		notifier  Notifier
 		accounts  AccountRemover
 		policies  Policies
@@ -107,7 +140,7 @@ func New(deps Dependencies) *RetentionUseCase {
 		now = time.Now
 	}
 	return &RetentionUseCase{
-		store: deps.Store, notifier: deps.Notifier, accounts: deps.Accounts,
+		store: deps.Store, stats: deps.Stats, notifier: deps.Notifier, accounts: deps.Accounts,
 		policies: deps.Policies, signInURL: deps.SignInURL, now: now,
 	}
 }
@@ -136,6 +169,55 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	sessions := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeExpiredSessions(ctx, cut.SessionsExpiredBefore, batch)
 	})
+	// Client addresses: the sign-in log goes, attempts and journal entries keep their rows without the address.
+	signInAttempts := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSignInAttempts(ctx, cut.ClientAddressesBefore, batch)
+	})
+	attemptAddresses := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseChallengeAttemptAddresses(ctx, cut.ClientAddressesBefore, batch)
+	})
+	auditAddresses := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseAdminAuditAddresses(ctx, cut.ClientAddressesBefore, batch)
+	})
+	labAddresses := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeLabClientAddresses(ctx, cut.ClientAddressesBefore, batch)
+	})
+	fairplayAddresses := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeFairplayAddresses(ctx, cut.ClientAddressesBefore, batch)
+	})
+	// Fair play: the texts and facts, with their copies, go as long after the event as sensitive answers do.
+	fairPlayCases := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseFairPlayCaseTexts(ctx, cut, started, batch)
+	})
+	fairPlayReports := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseFairPlayReportTexts(ctx, cut, batch)
+	})
+	authorBodies := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseDeletedAuthorsReportBodies(ctx, batch)
+	})
+	fairPlayNotices := step(func(ctx context.Context) (int64, error) {
+		return u.store.DeleteOldFairPlayNotifications(ctx, cut, batch)
+	})
+	fairPlaySignals := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseFairPlaySignalMessages(ctx, cut, batch)
+	})
+	solveNotes := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseSolveReviewNotes(ctx, cut, batch)
+	})
+	dismissalNotes := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseDismissalNotes(ctx, cut, batch)
+	})
+	// The bookkeeping of the scan goes once nothing it read is left.
+	fairplayScans := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeFairplayScanState(ctx, cut.ClientAddressesBefore, batch)
+	})
+	// Entry codes nobody used and wrong tries older than the window they are counted over.
+	entryCodes := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeExpiredEventSignInCodes(ctx, started, batch)
+	})
+	entryFailures := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeEventSignInFailures(ctx, started.Add(-authModel.EntryCodeWindow), batch)
+	})
 	labObservations := step(func(ctx context.Context) (int64, error) {
 		// The raw rows hold clients and IPs: the participants period.
 		return u.store.PurgeEventLabObservations(ctx, cut.LabParticipantsBefore, batch)
@@ -160,11 +242,26 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	signals := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeFinishedSignals(ctx, cut.SignalsCreatedBefore, batch)
 	})
+	if u.stats != nil {
+		if kerr := u.stats.KeepEndedBefore(ctx, cut.AnalyticsEventsEndedBefore); kerr != nil {
+			errs = append(errs, kerr)
+		}
+	}
 	analytics := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeEventAnalytics(ctx, cut.AnalyticsEventsEndedBefore, batch)
 	})
 	formAnswers := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeEventFormAnswers(ctx, cut.EventsEndedBefore, batch)
+	})
+	// Sensitive answers go much earlier than the rest: 30 days after the event ends or the application is rejected.
+	sensitiveAnswers := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSensitiveFormAnswers(ctx, cut.SensitiveBefore, batch)
+	})
+	sensitiveTeamFields := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSensitiveTeamFields(ctx, cut.SensitiveBefore, batch)
+	})
+	sensitiveFiles := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSensitiveAnswerFiles(ctx, cut.SensitiveBefore, batch)
 	})
 	deletedAccounts := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeDeletedAccounts(ctx, started, batch)
@@ -185,6 +282,13 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	invitations := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeExpiredEventInvitations(ctx, cut.InvitationsExpiredBefore, batch)
 	})
+	// The addresses a staff invitation wrote to: the attempts after two days, the invitations 30 days after they closed or ran out.
+	staffAttempts := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeStaffLetterAttempts(ctx, cut.StaffLetterAttemptsBefore, batch)
+	})
+	staffInvitations := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeStaffInvitations(ctx, cut.StaffInvitationsEndedBefore, batch)
+	})
 	unconfirmedAccounts := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeUnconfirmedAccounts(ctx, cut.PendingAccountsCreatedBefore, started, batch)
 	})
@@ -192,6 +296,14 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	// One-time codes are useless after their expiry (an email change code holds an address).
 	temporalCodes := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeExpiredTemporalCodes(ctx, started, batch)
+	})
+	// A first factor waiting for its mailbox confirmation holds a sealed secret or a passkey: it goes with its expired
+	// link or its gone session; the counts of enrolment starts go when their hour ended.
+	secondFactorPending := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSecondFactorPending(ctx, started, batch)
+	})
+	secondFactorStarts := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSecondFactorStarts(ctx, started.Add(-secondFactorModel.ConfirmStartsWindow), batch)
 	})
 
 	// Raw rows past their period that are still there (their event is not archived, or the archive keeps failing)
@@ -205,6 +317,21 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	err = errors.Join(errs...)
 	log.Info().Err(err).
 		Int64("sessions", sessions).
+		Int64("sign_in_attempts", signInAttempts).
+		Int64("attempt_addresses_erased", attemptAddresses).
+		Int64("audit_addresses_erased", auditAddresses).
+		Int64("lab_client_addresses", labAddresses).
+		Int64("fairplay_address_rows", fairplayAddresses).
+		Int64("fairplay_scan_states", fairplayScans).
+		Int64("fair_play_cases_erased", fairPlayCases).
+		Int64("fair_play_reports_erased", fairPlayReports).
+		Int64("fair_play_report_bodies_of_deleted", authorBodies).
+		Int64("fair_play_notifications", fairPlayNotices).
+		Int64("fair_play_signal_messages", fairPlaySignals).
+		Int64("solve_review_notes", solveNotes).
+		Int64("integrity_dismissal_notes", dismissalNotes).
+		Int64("event_sign_in_codes", entryCodes).
+		Int64("event_sign_in_failures", entryFailures).
 		Int64("lab_observations", labObservations).
 		Int64("lab_observations_rolled_up", rolledUpObservations).
 		Int64("lab_telemetry", labTelemetry).
@@ -213,12 +340,19 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 		Int64("signals", signals).
 		Int64("event_analytics", analytics).
 		Int64("form_answers", formAnswers).
+		Int64("sensitive_answers", sensitiveAnswers).
+		Int64("sensitive_team_fields", sensitiveTeamFields).
+		Int64("sensitive_answer_files", sensitiveFiles).
 		Int64("answer_files", answerFiles).
 		Int64("deleted_accounts_purged", deletedAccounts).
 		Int64("lab_archive_chunks_scrubbed", scrubbedChunks).
 		Int64("expired_invitations", invitations).
+		Int64("staff_letter_attempts", staffAttempts).
+		Int64("staff_invitations", staffInvitations).
 		Int64("unconfirmed_accounts", unconfirmedAccounts).
 		Int64("expired_temporal_codes", temporalCodes).
+		Int64("second_factor_pending", secondFactorPending).
+		Int64("second_factor_starts", secondFactorStarts).
 		Dur("took", u.now().Sub(started)).
 		Msg("data retention: purge run")
 	if err != nil {

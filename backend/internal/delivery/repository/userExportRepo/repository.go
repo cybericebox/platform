@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
@@ -32,6 +33,14 @@ type Queries interface {
 		ctx context.Context,
 		userID uuid.UUID,
 	) ([]postgres.ExportUserFormAnswersRow, error)
+	ListUserSignInAttempts(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserSignInAttemptsRow, error)
+	ExportUserAdminAuditAddresses(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserAdminAuditAddressesRow, error)
+	ExportUserLabClientAddresses(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserLabClientAddressesRow, error)
+	ExportUserFairplayFindings(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserFairplayFindingsRow, error)
+	ExportUserFairplayEvidence(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserFairplayEvidenceRow, error)
+	ExportUserTheoryReads(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserTheoryReadsRow, error)
+	ExportUserFairPlayReports(ctx context.Context, authorID uuid.NullUUID) ([]postgres.ExportUserFairPlayReportsRow, error)
+	ExportUserFairPlayDecisions(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserFairPlayDecisionsRow, error)
 	ExportUserInbox(ctx context.Context, userID uuid.UUID) ([]postgres.ExportUserInboxRow, error)
 	ExportUserTablePrefs(
 		ctx context.Context,
@@ -87,7 +96,59 @@ func (r *Repository) Fill(ctx context.Context, userID uuid.UUID, out *userModel.
 		out.Participations = append(out.Participations, item)
 	}
 
+	if err = r.fillEventRecords(ctx, userID, out); err != nil {
+		return err
+	}
 	return r.fillActivity(ctx, userID, out)
+}
+
+// outcomeNames are the file names of the stored outcomes.
+var outcomeNames = map[fairPlayCaseModel.Outcome]string{
+	fairPlayCaseModel.OutcomeNothing:        "nothing",
+	fairPlayCaseModel.OutcomeWarning:        "warning",
+	fairPlayCaseModel.OutcomeAnswerAnnulled: "answer_annulled",
+	fairPlayCaseModel.OutcomeTeamSuspended:  "team_suspended",
+	fairPlayCaseModel.OutcomeTeamExcluded:   "team_excluded",
+	fairPlayCaseModel.OutcomePersonExcluded: "person_excluded",
+}
+
+// fillEventRecords adds the read marks of theory and what the person wrote to and was told by fair play.
+func (r *Repository) fillEventRecords(ctx context.Context, userID uuid.UUID, out *userModel.DataExport) error {
+	reads, err := r.q.ExportUserTheoryReads(ctx, userID)
+	if err != nil {
+		return err
+	}
+	out.TheoryReads = make([]userModel.ExportTheoryRead, 0, len(reads))
+	for _, v := range reads {
+		out.TheoryReads = append(out.TheoryReads, userModel.ExportTheoryRead{
+			EventID: v.EventID, EventName: v.EventName, TaskName: v.ChallengeName, ReadAt: v.ReadAt,
+		})
+	}
+
+	reports, err := r.q.ExportUserFairPlayReports(ctx, uuid.NullUUID{UUID: userID, Valid: true})
+	if err != nil {
+		return err
+	}
+	out.FairPlayReports = make([]userModel.ExportFairPlayReport, 0, len(reports))
+	for _, v := range reports {
+		out.FairPlayReports = append(out.FairPlayReports, userModel.ExportFairPlayReport{
+			EventID: v.EventID, EventName: v.EventName, Kind: v.Kind, Body: v.Body, Status: v.Status,
+			Answer: v.Answer, AnsweredAt: optTime(v.AnsweredAt), CreatedAt: v.CreatedAt,
+		})
+	}
+
+	decisions, err := r.q.ExportUserFairPlayDecisions(ctx, userID)
+	if err != nil {
+		return err
+	}
+	out.FairPlayDecisions = make([]userModel.ExportFairPlayDecision, 0, len(decisions))
+	for _, v := range decisions {
+		out.FairPlayDecisions = append(out.FairPlayDecisions, userModel.ExportFairPlayDecision{
+			EventID: v.EventID, EventName: v.EventName, Kind: v.Kind, Outcome: outcomeNames[fairPlayCaseModel.Outcome(v.Outcome)],
+			Message: v.TeamMessage, DecidedAt: v.DecidedAt,
+		})
+	}
+	return nil
 }
 
 // fillActivity adds the staff roles, submissions, form answers, inbox and notification settings of userID.
@@ -103,7 +164,7 @@ func (r *Repository) fillActivity(
 	out.EventStaffRoles = make([]userModel.ExportEventRole, 0, len(roles))
 	for _, v := range roles {
 		out.EventStaffRoles = append(out.EventStaffRoles, userModel.ExportEventRole{
-			EventID: v.EventID, EventName: v.EventName, Role: v.Role, GrantedAt: v.CreatedAt,
+			EventID: v.EventID, EventName: v.EventName, Role: v.RoleKey, GrantedAt: v.GrantedAt,
 		})
 	}
 
@@ -120,8 +181,75 @@ func (r *Repository) fillActivity(
 			ChallengeName: v.ChallengeName,
 			Answer:        v.Answer,
 			Correct:       v.Correct,
-			Practice:      v.Practice,
 			ReceivedAt:    v.ReceivedAt,
+			IP:            v.Ip.String,
+		})
+	}
+
+	signIns, err := r.q.ListUserSignInAttempts(ctx, userID)
+	if err != nil {
+		return err
+	}
+	out.SignInAttempts = make([]userModel.ExportSignInAttempt, 0, len(signIns))
+	for _, v := range signIns {
+		out.SignInAttempts = append(out.SignInAttempts, userModel.ExportSignInAttempt{
+			Method: v.Method, Outcome: v.Outcome, IP: v.Ip.String, CreatedAt: v.CreatedAt,
+		})
+	}
+
+	actions, err := r.q.ExportUserAdminAuditAddresses(ctx, userID)
+	if err != nil {
+		return err
+	}
+	labAddresses, err := r.q.ExportUserLabClientAddresses(ctx, userID)
+	if err != nil {
+		return err
+	}
+	out.LabClientAddresses = make([]userModel.ExportLabClientAddress, 0, len(labAddresses))
+	for _, v := range labAddresses {
+		item := userModel.ExportLabClientAddress{
+			Surface: v.Surface, Address: v.Address, EventName: v.EventName, TeamName: v.TeamName,
+			FirstSeenAt: v.FirstSeenAt, LastSeenAt: v.LastSeenAt,
+		}
+		if v.EventID.Valid {
+			id := v.EventID.UUID
+			item.EventID = &id
+		}
+		out.LabClientAddresses = append(out.LabClientAddresses, item)
+	}
+
+	findings, err := r.q.ExportUserFairplayFindings(ctx, userID)
+	if err != nil {
+		return err
+	}
+	evidence, err := r.q.ExportUserFairplayEvidence(ctx, userID)
+	if err != nil {
+		return err
+	}
+	byFinding := make(map[uuid.UUID][]userModel.ExportFairPlayAddress, len(findings))
+	for _, v := range evidence {
+		byFinding[v.FindingID] = append(byFinding[v.FindingID], userModel.ExportFairPlayAddress{
+			Surface: v.Surface, Address: v.Address, Network: v.Network, FirstSeenAt: v.FirstSeenAt, LastSeenAt: v.LastSeenAt,
+			Touches: int(v.Touches),
+		})
+	}
+	out.FairPlayFindings = make([]userModel.ExportFairPlayFinding, 0, len(findings))
+	for _, v := range findings {
+		addresses := byFinding[v.ID]
+		if addresses == nil {
+			addresses = []userModel.ExportFairPlayAddress{}
+		}
+		out.FairPlayFindings = append(out.FairPlayFindings, userModel.ExportFairPlayFinding{
+			Kind: v.Kind, Strength: v.Strength, Reason: v.Reason, EventName: v.EventName,
+			DistinctNetworks: int(v.DistinctNetworks), Submissions: int(v.SubmissionCount), LabTouches: int(v.LabTouchCount),
+			WindowFrom: v.WindowFrom, WindowTo: v.WindowTo, RecordedAt: v.CreatedAt, Addresses: addresses,
+		})
+	}
+
+	out.AdminActionAddresses = make([]userModel.ExportAdminActionAddress, 0, len(actions))
+	for _, v := range actions {
+		out.AdminActionAddresses = append(out.AdminActionAddresses, userModel.ExportAdminActionAddress{
+			Method: v.Method, Route: v.Route, IP: v.Ip.String, CreatedAt: v.CreatedAt,
 		})
 	}
 

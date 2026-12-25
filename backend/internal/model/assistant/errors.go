@@ -7,13 +7,13 @@ import (
 	"github.com/cybericebox/backend/pkg/err"
 )
 
-// next free detail code: 18
+// next free detail code: 30
 
 var (
 	// ErrAssistantUnavailable: the assistant is off (no BRAIN_ENDPOINT), not enrolled yet, or the platform secrets
 	// key that seals its private key is not configured.
 	ErrAssistantUnavailable = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-				WithMessage("The authoring assistant is not available").
+				WithMessage("The module authoring assistant is not available").
 				WithDetailCode(1).
 				WithHTTPCode(http.StatusServiceUnavailable)
 
@@ -59,13 +59,13 @@ var (
 
 	// ErrAssistantImportFailed: the background import of the finished task failed.
 	ErrAssistantImportFailed = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The finished task could not be imported").
+					WithMessage("The finished module could not be imported").
 					WithDetailCode(9)
 
 	// ErrAssistantImportPending: the background import of the finished task is still running; it keeps running,
 	// and saving can be asked for again.
 	ErrAssistantImportPending = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The finished task is still being imported").
+					WithMessage("The finished module is still being imported").
 					WithDetailCode(10)
 
 	// ErrAssistantStatsInvalid: an unknown statistics source or mode.
@@ -104,4 +104,73 @@ var (
 					WithMessage("Opponents cannot be run in this lab").
 					WithDetailCode(17).
 					WithHTTPCode(http.StatusServiceUnavailable)
+
+	// ErrAssistantSecretValue: the finished task carries the value of a secret variable. The brain never sets secret values (they are
+	// entered in the catalog), so such an archive is refused, for a new task and for an edited one alike.
+	ErrAssistantSecretValue = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("The finished module carries a secret value, which the assistant never sets").
+				WithDetailCode(18)
+
+	// ErrAssistantEditForbidden: the finished task is the edit of a task the user may no longer edit (or whose flags they may not
+	// see). It is refused, never saved as a new task.
+	ErrAssistantEditForbidden = err.ErrForbidden.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("The module this edit belongs to can no longer be edited by you").
+					WithDetailCode(19)
+
+	// ErrAssistantEditGone: the finished task is the edit of a task that no longer exists. It is refused, never saved as a new task.
+	ErrAssistantEditGone = err.ErrObjectNotFound.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("The module this edit belongs to no longer exists").
+				WithDetailCode(20)
+
+	// ErrAssistantEditArchived: the finished task is the edit of a task that was archived since. It is refused, never saved as a
+	// new task.
+	ErrAssistantEditArchived = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("The module this edit belongs to is archived").
+					WithDetailCode(21)
+
+	// ErrAssistantOpponentTooLarge: the tools device the brain sized for the opponent does not fit the lab's device limits at a
+	// workable size, so the run is refused instead of running starved.
+	ErrAssistantOpponentTooLarge = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("The opponent does not fit the device limits of the lab").
+					WithDetailCode(22)
+
+	// ErrAssistantOpponentSpecInvalid: the brain answered GetOpponent with a spec the platform cannot deploy (no image, an
+	// input it cannot fill, an expired pull credential).
+	ErrAssistantOpponentSpecInvalid = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("The brain gave an opponent the platform cannot deploy").
+					WithDetailCode(23).
+					WithHTTPCode(http.StatusBadGateway)
+
+	// ErrAssistantOpponentControlName: the task has a device of its own named like a control gateway the platform adds for the
+	// opponents' tools devices ("ctl", "ctl-2" ... "ctl-8"), so the opponents cannot be given their control. Renaming the
+	// device fixes it (newer versions refuse such a name when they are saved).
+	ErrAssistantOpponentControlName = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("The module has a device named like a control gateway the platform adds for opponents").
+					WithDetailCode(24)
+
+	// ErrAssistantOpponentGatewayLimit: every opponent's tools device gets a control gateway of its own, and with the task's own
+	// gateways they would be more than a lab may have (limit: the most gateways of a lab). Fewer opponents at once fit.
+	ErrAssistantOpponentGatewayLimit = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+						WithMessage("The lab cannot hold a control gateway for every opponent: a lab has a limit of gateways").
+						WithDetailCode(25)
+
+	// ErrBrainEndpoint: an address of cyber-brain is not host:port.
+	ErrBrainEndpoint = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("The address of cyber-brain must be host:port").
+				WithDetailCode(26)
+
+	// ErrBrainTokenRefused: cyber-brain did not accept the enrollment token (used, expired or unknown).
+	ErrBrainTokenRefused = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("Cyber-brain refused the enrollment token: it is used, expired or unknown").
+				WithDetailCode(27)
+
+	// ErrBrainCA: the CA is not PEM, or the certificate of cyber-brain does not verify against it (or the system roots).
+	ErrBrainCA = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+			WithMessage("The certificate of cyber-brain cannot be verified with this CA").
+			WithDetailCode(28)
+
+	// ErrBrainSecretsKeyMissing: the platform secrets key that seals the client key is not configured.
+	ErrBrainSecretsKeyMissing = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("PLATFORM_SECRETS_KEY is not configured").
+					WithDetailCode(29)
 )

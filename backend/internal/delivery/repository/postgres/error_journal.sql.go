@@ -33,38 +33,40 @@ func (q *Queries) AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundPara
 const countErrorGroups = `-- name: CountErrorGroups :one
 SELECT count(*)::bigint
 FROM error_groups
-WHERE (cardinality($1::text[]) = 0 OR kind = ANY ($1::text[]))
-  AND ($2::text = '' OR status = $2::text)
-  AND ($3::timestamptz IS NULL OR last_seen_at >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR last_seen_at <= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR first_seen_at >= $5::timestamptz)
-  AND ($6::text = '' OR title ILIKE '%' || $6::text || '%'
-    OR source ILIKE '%' || $6::text || '%')
-  AND ($7::text = '' OR EXISTS (SELECT 1
+WHERE (kind = ANY ($1::text[])
+    OR (cardinality($1::text[]) = 0 AND ($2::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR status = ANY ($3::text[]))
+  AND ($4::timestamptz IS NULL OR last_seen_at >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR last_seen_at <= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR first_seen_at >= $6::timestamptz)
+  AND ($7::text = '' OR title ILIKE '%' || $7::text || '%'
+    OR source ILIKE '%' || $7::text || '%')
+  AND ($2::text = '' OR EXISTS (SELECT 1
                                                FROM error_samples s
                                                WHERE s.group_id = error_groups.id
-                                                 AND s.request_id ILIKE $7::text || '%'))
+                                                 AND s.request_id ILIKE $2::text || '%'))
 `
 
 type CountErrorGroupsParams struct {
 	Kinds    []string           `json:"kinds"`
-	Status   string             `json:"status"`
+	Request  string             `json:"request"`
+	Statuses []string           `json:"statuses"`
 	FromAt   pgtype.Timestamptz `json:"from_at"`
 	ToAt     pgtype.Timestamptz `json:"to_at"`
 	NewSince pgtype.Timestamptz `json:"new_since"`
 	Query    string             `json:"query"`
-	Request  string             `json:"request"`
 }
 
+// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 func (q *Queries) CountErrorGroups(ctx context.Context, arg CountErrorGroupsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countErrorGroups,
 		arg.Kinds,
-		arg.Status,
+		arg.Request,
+		arg.Statuses,
 		arg.FromAt,
 		arg.ToAt,
 		arg.NewSince,
 		arg.Query,
-		arg.Request,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -176,42 +178,44 @@ const listErrorGroups = `-- name: ListErrorGroups :many
 SELECT id, fingerprint, kind, source, title, status, occurrences, first_seen_at, last_seen_at, resolved_at,
        last_notified_at, suppressed_since, notification_enqueued_at
 FROM error_groups
-WHERE (cardinality($1::text[]) = 0 OR kind = ANY ($1::text[]))
-  AND ($2::text = '' OR status = $2::text)
-  AND ($3::timestamptz IS NULL OR last_seen_at >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR last_seen_at <= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR first_seen_at >= $5::timestamptz)
-  AND ($6::text = '' OR title ILIKE '%' || $6::text || '%'
-    OR source ILIKE '%' || $6::text || '%')
-  AND ($7::text = '' OR EXISTS (SELECT 1
+WHERE (kind = ANY ($1::text[])
+    OR (cardinality($1::text[]) = 0 AND ($2::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR status = ANY ($3::text[]))
+  AND ($4::timestamptz IS NULL OR last_seen_at >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR last_seen_at <= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR first_seen_at >= $6::timestamptz)
+  AND ($7::text = '' OR title ILIKE '%' || $7::text || '%'
+    OR source ILIKE '%' || $7::text || '%')
+  AND ($2::text = '' OR EXISTS (SELECT 1
                                                FROM error_samples s
                                                WHERE s.group_id = error_groups.id
-                                                 AND s.request_id ILIKE $7::text || '%'))
+                                                 AND s.request_id ILIKE $2::text || '%'))
 ORDER BY last_seen_at DESC, id DESC
 LIMIT $9 OFFSET $8
 `
 
 type ListErrorGroupsParams struct {
 	Kinds     []string           `json:"kinds"`
-	Status    string             `json:"status"`
+	Request   string             `json:"request"`
+	Statuses  []string           `json:"statuses"`
 	FromAt    pgtype.Timestamptz `json:"from_at"`
 	ToAt      pgtype.Timestamptz `json:"to_at"`
 	NewSince  pgtype.Timestamptz `json:"new_since"`
 	Query     string             `json:"query"`
-	Request   string             `json:"request"`
 	OffsetVal int32              `json:"offset_val"`
 	LimitVal  int32              `json:"limit_val"`
 }
 
+// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 func (q *Queries) ListErrorGroups(ctx context.Context, arg ListErrorGroupsParams) ([]ErrorGroup, error) {
 	rows, err := q.db.Query(ctx, listErrorGroups,
 		arg.Kinds,
-		arg.Status,
+		arg.Request,
+		arg.Statuses,
 		arg.FromAt,
 		arg.ToAt,
 		arg.NewSince,
 		arg.Query,
-		arg.Request,
 		arg.OffsetVal,
 		arg.LimitVal,
 	)
@@ -361,16 +365,18 @@ func (q *Queries) ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTel
 	return items, nil
 }
 
-const listSuperAdminEmails = `-- name: ListSuperAdminEmails :many
-SELECT email
-FROM users
-WHERE role = 'super_admin'
-  AND status = 'active'
-ORDER BY email
+const listRightHolderEmails = `-- name: ListRightHolderEmails :many
+SELECT DISTINCT u.email
+FROM access_holdings h
+         JOIN users u ON u.id = h.user_id
+WHERE h.event_id IS NULL
+  AND access_role_has(h.role_key, $1)
+ORDER BY u.email
 `
 
-func (q *Queries) ListSuperAdminEmails(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, listSuperAdminEmails)
+// The addresses of active accounts that hold the right on everything.
+func (q *Queries) ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listRightHolderEmails, rightKey)
 	if err != nil {
 		return nil, err
 	}
@@ -665,4 +671,25 @@ type UpsertErrorTelegramChatParams struct {
 func (q *Queries) UpsertErrorTelegramChat(ctx context.Context, arg UpsertErrorTelegramChatParams) error {
 	_, err := q.db.Exec(ctx, upsertErrorTelegramChat, arg.ChatID, arg.Label, arg.CreatedAt)
 	return err
+}
+
+const userHoldsRight = `-- name: UserHoldsRight :one
+SELECT EXISTS (SELECT 1
+               FROM access_holdings h
+               WHERE h.user_id = $1::uuid
+                 AND h.event_id IS NULL
+                 AND access_role_has(h.role_key, $2))::boolean AS holds
+`
+
+type UserHoldsRightParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	RightKey string    `json:"right_key"`
+}
+
+// Whether the person holds the right on everything.
+func (q *Queries) UserHoldsRight(ctx context.Context, arg UserHoldsRightParams) (bool, error) {
+	row := q.db.QueryRow(ctx, userHoldsRight, arg.UserID, arg.RightKey)
+	var holds bool
+	err := row.Scan(&holds)
+	return holds, err
 }

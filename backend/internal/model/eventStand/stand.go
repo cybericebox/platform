@@ -58,6 +58,18 @@ const ReasonAwaitingReservation = "awaiting_reservation"
 // because one of its images cannot be pulled ("ImageUnavailable: <image>").
 const ReasonImageUnavailable = "ImageUnavailable"
 
+// Prefixes of the stored failure reasons the stand engine writes ("<prefix>: <detail>"). The run pulse sorts a reason by
+// them, so the engine and the pulse use these constants and never a copy of the text.
+const (
+	ReasonStatusUnavailable   = "Laboratory status unavailable"
+	ReasonTopologyUnavailable = "Topology unavailable"
+	ReasonBootstrapFailed     = "Bootstrap resolution failed"
+	ReasonDeployFailed        = "Deploy failed"
+)
+
+// FailureReason is the stored failure reason of a Lab: a prefix above and the detail.
+func FailureReason(prefix, detail string) string { return Reason(prefix + ": " + detail) }
+
 // ImageUnavailableReason is the stored failure reason of a Lab refused for image.
 func ImageUnavailableReason(image string) string {
 	return Reason(ReasonImageUnavailable + ": " + image)
@@ -154,6 +166,11 @@ func AutoRecreateBackoff(attempts int) time.Duration {
 // ready, so a stuck image pull or crash loop reaches the moderators
 // (EVENT_STAND_DEPLOY_TIMEOUT, set once at start).
 var DeployTimeout = 20 * time.Minute
+
+// RevealTimeout is how long an all_ready task set waits, after it would have opened, for every team of its cohort to
+// have a Ready lab; then it opens for the teams that do and the organizers are told which teams still wait. Set at
+// start (EVENT_LAB_REVEAL_TIMEOUT).
+var RevealTimeout = 5 * time.Minute
 
 // Timing is the event's stand schedule: tear down N minutes after the effective finish. The deploy lead is not a
 // setting: the platform computes it (ComputeLead).

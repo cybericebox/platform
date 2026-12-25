@@ -18,14 +18,8 @@ import (
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
-var pointsByDifficulty = map[exerciseModel.Difficulty]int32{
-	exerciseModel.DifficultyElementary: 50,
-	exerciseModel.DifficultyTrivial:    100,
-	exerciseModel.DifficultyEasy:       200,
-	exerciseModel.DifficultyMedium:     300,
-	exerciseModel.DifficultyHard:       500,
-	exerciseModel.DifficultyInsane:     800,
-}
+// pointsByDifficulty is the table a new event starts with.
+var pointsByDifficulty = eventModel.DefaultPointsTable()
 
 var hintCostByLevel = map[exerciseModel.HintLevel]int32{
 	exerciseModel.HintLevelNudge:        5,
@@ -58,6 +52,9 @@ func (s *Seeder) seedEvent(ctx context.Context, opts Options, report Report, org
 			return report, fmt.Errorf("create event: %w", createErr)
 		}
 		report.EventCreated = true
+		if err = s.appointHead(ctx, created.ID, owner.ID); err != nil {
+			return report, fmt.Errorf("appoint the head: %w", err)
+		}
 		if event, err = s.events.GetByID(ctx, created.ID); err != nil {
 			return report, fmt.Errorf("get event: %w", err)
 		}
@@ -167,28 +164,9 @@ func (s *Seeder) scheduleEvent(ctx context.Context, eventID uuid.UUID, opts Opti
 	return start, nil
 }
 
-// buildBoard attaches every published exercise, then sets the groups, points, hint costs and
+// buildBoard attaches every published exercise, then sets the points, hint costs and
 // prerequisites of its tasks and shows the set on the board.
 func (s *Seeder) buildBoard(ctx context.Context, eventID, by uuid.UUID, exercises []publishedExercise) error {
-	groups, err := s.eventUC.ListChallengeGroups(ctx, eventID)
-	if err != nil {
-		return fmt.Errorf("list challenge groups: %w", err)
-	}
-	groupIDs := make(map[string]uuid.UUID, len(groups))
-	for _, group := range groups {
-		groupIDs[group.Name] = group.ID
-	}
-	for _, item := range exercises {
-		if _, found := groupIDs[item.Spec.Group]; found {
-			continue
-		}
-		group, createErr := s.eventUC.CreateChallengeGroup(ctx, eventID, eventUseCase.CreateChallengeGroupInput{Name: item.Spec.Group, Order: int32(len(groupIDs) + 1)})
-		if createErr != nil {
-			return fmt.Errorf("create challenge group %q: %w", item.Spec.Group, createErr)
-		}
-		groupIDs[group.Name] = group.ID
-	}
-
 	attached, err := s.eventUC.ListEventExercises(ctx, eventID)
 	if err != nil {
 		return fmt.Errorf("list event exercises: %w", err)
@@ -212,10 +190,10 @@ func (s *Seeder) buildBoard(ctx context.Context, eventID, by uuid.UUID, exercise
 				return fmt.Errorf("update attachment of %q: %w", item.Spec.Name, err)
 			}
 		}
-		if err = s.configureChallenges(ctx, eventID, link.ID, item, groupIDs[item.Spec.Group]); err != nil {
+		if err = s.configureChallenges(ctx, eventID, link.ID, item); err != nil {
 			return err
 		}
-		if err = s.eventUC.SetEventExerciseVisibility(ctx, eventID, link.ID, true); err != nil {
+		if err = s.showAtStart(ctx, eventID, link.ID); err != nil {
 			return fmt.Errorf("publish %q on the board: %w", item.Spec.Name, err)
 		}
 	}
@@ -223,7 +201,13 @@ func (s *Seeder) buildBoard(ctx context.Context, eventID, by uuid.UUID, exercise
 	return nil
 }
 
-func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.UUID, item publishedExercise, groupID uuid.UUID) error {
+// showAtStart shows the module to the teams when the event starts.
+func (s *Seeder) showAtStart(ctx context.Context, eventID, linkID uuid.UUID) error {
+	_, err := s.eventUC.SetModulesShowing(ctx, eventID, []uuid.UUID{linkID}, eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenWithPart})
+	return err
+}
+
+func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.UUID, item publishedExercise) error {
 	board, err := s.eventUC.ListEventChallenges(ctx, eventID, linkID)
 	if err != nil {
 		return fmt.Errorf("list challenges of %q: %w", item.Spec.Name, err)
@@ -238,12 +222,20 @@ func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.U
 		if !known {
 			continue
 		}
-		if _, err = s.eventUC.UpdateEventChallenge(ctx, eventID, linkID, challenge.ID, eventUseCase.UpdateEventChallengeInput{Points: pointsByDifficulty[task.Difficulty], HintsEnabled: true}); err != nil {
+		// Only a flag task has a value and priced hints.
+		flag, points := task.Answer == "", int32(0)
+		if flag {
+			points = pointsByDifficulty.Points(string(task.Difficulty))
+		}
+		if _, err = s.eventUC.UpdateEventChallenge(ctx, eventID, linkID, challenge.ID, eventUseCase.UpdateEventChallengeInput{Points: points, HintsEnabled: true}); err != nil {
 			return fmt.Errorf("set points of %q: %w", task.Name, err)
 		}
 		costs := make([]eventUseCase.HintCostInput, 0, len(challenge.Hints))
 		for _, hint := range challenge.Hints {
-			cost := hintCostByLevel[exerciseModel.HintLevel(hint.Level)]
+			cost := int32(0)
+			if flag {
+				cost = hintCostByLevel[exerciseModel.HintLevel(hint.Level)]
+			}
 			costs = append(costs, eventUseCase.HintCostInput{HintID: hint.ID, Cost: &cost})
 		}
 		if len(costs) > 0 {
@@ -251,7 +243,7 @@ func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.U
 				return fmt.Errorf("set hint costs of %q: %w", task.Name, err)
 			}
 		}
-		relations := eventUseCase.UpdateEventChallengeRelationsInput{GroupID: &groupID, PrerequisiteIDs: []uuid.UUID{}}
+		relations := eventUseCase.UpdateEventChallengeRelationsInput{PrerequisiteIDs: []uuid.UUID{}}
 		if item.Spec.Chain && previous != uuid.Nil {
 			relations.PrerequisiteIDs = []uuid.UUID{previous}
 		}

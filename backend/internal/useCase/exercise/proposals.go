@@ -22,36 +22,6 @@ const (
 	proposalRejected int16 = 2
 )
 
-// SetExerciseAccess changes which events may use a catalog exercise (admin
-// route). The identity write goes first under the optimistic lock; the
-// selected-events set follows.
-func (u *ExerciseUseCase) SetExerciseAccess(ctx context.Context, actor Actor, id uuid.UUID, in SetAccessInput) (ExerciseView, error) {
-	eventIDs := uniqueIDs(in.EventIDs)
-	e, err := u.mutateExercise(ctx, id, func(e *exerciseModel.Exercise) error {
-		if err := e.EnsureNotArchived(); err != nil {
-			return err
-		}
-		return e.SetAccess(in.AccessLevel, len(eventIDs) > 0, in.UpdatedBy, time.Now())
-	})
-	if err != nil {
-		return ExerciseView{}, err
-	}
-	if in.AccessLevel != exerciseModel.AccessSelectedEvents {
-		eventIDs = nil
-	}
-	if err = u.exercises.ReplaceAccessEvents(ctx, e.ID, eventIDs); err != nil {
-		if repositoryTools.IsForeignKeyViolation(err) {
-			return ExerciseView{}, exerciseModel.ErrExerciseAccessInvalid.Err()
-		}
-		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save exercise access").Err()
-	}
-	view, err := u.exerciseView(ctx, e)
-	if err != nil {
-		return ExerciseView{}, err
-	}
-	return u.decorateView(ctx, actor, view)
-}
-
 // ProposeExercise asks the platform to add a published event exercise to the
 // catalog. Authorization (publish right on the exercise) happened in the
 // route; one pending proposal per exercise.
@@ -106,7 +76,7 @@ func (u *ExerciseUseCase) ListProposals(ctx context.Context, status string) ([]P
 }
 
 // ApproveProposal copies the source's published version into a new catalog
-// exercise with the chosen access level (the event keeps its own exercise),
+// exercise owned by the author of the source (the event keeps its own exercise),
 // then marks the proposal approved. A failure after the copy was created
 // removes the copy again.
 func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, proposalID uuid.UUID, in ApproveProposalInput) (ProposalView, error) {
@@ -126,8 +96,12 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 		return ProposalView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get proposed version").Err()
 	}
 	now := time.Now()
-	eventIDs := uniqueIDs(in.EventIDs)
-	copyEntity, err := exerciseModel.NewCatalogCopy(source.WithVersionMetadata(published), in.Name, in.AccessLevel, len(eventIDs) > 0, actor.UserID, now)
+	// The copy belongs to the author of the module it is made from: they give access to it, not who approved it.
+	author := actor.UserID
+	if source.CreatedBy.Valid {
+		author = source.CreatedBy.UUID
+	}
+	copyEntity, err := exerciseModel.NewCatalogCopy(source.WithVersionMetadata(published), in.Name, exerciseModel.AccessNone, false, author, now)
 	if err != nil {
 		return ProposalView{}, err
 	}
@@ -141,15 +115,10 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 		}
 		return ProposalView{}, cause
 	}
-	if in.AccessLevel == exerciseModel.AccessSelectedEvents {
-		if err = u.exercises.ReplaceAccessEvents(ctx, created.ID, eventIDs); err != nil {
-			return rollback(model.ErrPlatform.WithError(err).WithMessage("Failed to save exercise access").Err())
-		}
-	}
 	version := exerciseModel.ExerciseVersion{
 		ID: uuid.Must(uuid.NewV7()), ExerciseID: created.ID, Status: exerciseModel.VersionStatusPublished,
 		Name: created.Name, Description: created.Description, Tags: created.Tags,
-		AdminNote: published.AdminNote, Variants: published.Variants, CreatedAt: now,
+		AdminNote: published.AdminNote, Narrative: published.Narrative, Sources: published.Sources, Variants: published.Variants, CreatedAt: now,
 		CreatedBy: uuid.NullUUID{UUID: actor.UserID, Valid: actor.UserID != uuid.Nil}, PublishedAt: &now,
 	}
 	if _, err = u.exercises.InsertImportedVersion(ctx, version); err != nil {
@@ -167,7 +136,7 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 	} else if affected == 0 {
 		return rollback(exerciseModel.ErrExerciseProposalDecided.Err())
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, version.FileIDs()); err != nil {
 		return ProposalView{}, err
 	}
 	proposal.ExerciseName = source.Name

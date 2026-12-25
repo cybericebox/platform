@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -27,9 +29,9 @@ type imUseCase struct {
 	mail  platformAnalyticsUseCase.MailView
 
 	from, to     *time.Time
-	channel      string
-	transport    string
-	kind         string
+	channel      []string
+	transport    []string
+	kind         []string
 	includeTests bool
 	calls        int
 }
@@ -40,7 +42,7 @@ func (u *imUseCase) GetInfrastructure(_ context.Context, from, to *time.Time) (p
 	return u.infra, nil
 }
 
-func (u *imUseCase) GetMail(_ context.Context, from, to *time.Time, channel, transport, kind string, includeTests bool) (platformAnalyticsUseCase.MailView, error) {
+func (u *imUseCase) GetMail(_ context.Context, from, to *time.Time, channel, transport, kind []string, includeTests bool) (platformAnalyticsUseCase.MailView, error) {
 	u.calls++
 	u.from, u.to = from, to
 	u.channel, u.transport, u.kind, u.includeTests = channel, transport, kind, includeTests
@@ -195,7 +197,7 @@ func TestMailMapsTheReportAndPassesTheFilters(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
-	if uc.channel != "email" || uc.transport != "platform" || uc.kind != "user.welcome" || !uc.includeTests || uc.from == nil {
+	if !slices.Equal(uc.channel, []string{"email"}) || !slices.Equal(uc.transport, []string{"platform"}) || !slices.Equal(uc.kind, []string{"user.welcome"}) || !uc.includeTests || uc.from == nil {
 		t.Fatalf("filters = %q %q %q %v", uc.channel, uc.transport, uc.kind, uc.includeTests)
 	}
 	var body struct {
@@ -222,12 +224,26 @@ func TestMailDefaultsExcludeTestsAndRejectABadFlag(t *testing.T) {
 	}
 }
 
+func TestMailFiltersTakeSeveralValues(t *testing.T) {
+	uc := &imUseCase{mail: imMailView()}
+	const query = "channel=email&channel=in_app&transport=platform&transport=event&type=a&type=b"
+	for _, path := range []string{"/api/analytics/mail?" + query, "/api/analytics/mail/export.csv?table=daily&" + query} {
+		w := imServe(t, uc, imStaff(), path)
+		if w.Code != http.StatusOK || !slices.Equal(uc.channel, []string{"email", "in_app"}) || !slices.Equal(uc.transport, []string{"platform", "event"}) || !slices.Equal(uc.kind, []string{"a", "b"}) {
+			t.Fatalf("%s: %d %q %q %q", path, w.Code, uc.channel, uc.transport, uc.kind)
+		}
+	}
+	if w := imServe(t, uc, imStaff(), "/api/analytics/mail?channel=email&channel=sms"); w.Code != http.StatusBadRequest {
+		t.Fatalf("an unknown channel is refused among known ones: %d", w.Code)
+	}
+}
+
 func TestMailPassesTheChannelAndRejectsAnUnknownOne(t *testing.T) {
 	uc := &imUseCase{mail: imMailView()}
-	if w := imServe(t, uc, imStaff(), "/api/analytics/mail?channel=in_app"); w.Code != http.StatusOK || uc.channel != "in_app" {
+	if w := imServe(t, uc, imStaff(), "/api/analytics/mail?channel=in_app"); w.Code != http.StatusOK || !slices.Equal(uc.channel, []string{"in_app"}) {
 		t.Fatalf("status = %d channel = %q", w.Code, uc.channel)
 	}
-	if w := imServe(t, uc, imStaff(), "/api/analytics/mail"); w.Code != http.StatusOK || uc.channel != "" {
+	if w := imServe(t, uc, imStaff(), "/api/analytics/mail"); w.Code != http.StatusOK || uc.channel != nil {
 		t.Fatalf("no channel = all: status = %d channel = %q", w.Code, uc.channel)
 	}
 	uc.calls = 0
@@ -251,12 +267,21 @@ func TestMailCSVTables(t *testing.T) {
 		if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "\xef\xbb\xbf") || !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("%s: status = %d body = %q", table, w.Code, w.Body.String())
 		}
-		if uc.transport != "platform" {
+		if !slices.Equal(uc.transport, []string{"platform"}) {
 			t.Fatalf("%s: the export must carry the filters", table)
 		}
 	}
 	uc.calls = 0
 	if w := imServe(t, uc, imStaff(), "/api/analytics/mail/export.csv?table=nope"); w.Code != http.StatusBadRequest || uc.calls != 0 {
 		t.Fatalf("unknown table: status = %d", w.Code)
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (p *imProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
 	}
 }

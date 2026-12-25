@@ -2,9 +2,11 @@ package handler
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
@@ -13,8 +15,13 @@ type noopProtector struct{}
 
 func (noopProtector) Authenticate(*gin.Context, string)                 {}
 func (noopProtector) DeAuthenticate(*gin.Context)                       {}
+func (noopProtector) AuthenticateEventSession(*gin.Context, string)     {}
 func (noopProtector) RequireCaptcha(string) gin.HandlerFunc             { return func(*gin.Context) {} }
 func (noopProtector) RequirePermission(rbac.Permission) gin.HandlerFunc { return func(*gin.Context) {} }
+func (noopProtector) Route(authz.Decl, gin.HandlerFunc) gin.HandlerFunc { return func(*gin.Context) {} }
+func (noopProtector) RequireStepUp(time.Duration, bool) gin.HandlerFunc {
+	return func(*gin.Context) {}
+}
 
 // Every handler mounts into one router at startup; a path registered twice
 // panics there (gin), so the daemon would not start. Build the whole tree.

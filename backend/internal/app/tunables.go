@@ -21,6 +21,7 @@ import (
 // at start, before anything serves.
 func applyTunables(t config.TunablesConfig) {
 	eventStandModel.DeployTimeout = t.EventStandDeployTimeout
+	eventStandModel.RevealTimeout = t.EventLabRevealTimeout
 	sse.SetMaxLifetime(t.SSEMaxLifetime)
 	download.SetLongOperationTimeout(t.LongOperationTimeout)
 	mediaModel.LongOperationTimeout = t.LongOperationTimeout
@@ -41,10 +42,15 @@ func applyTunables(t config.TunablesConfig) {
 
 	authUseCase.MaxAvatarBytes = t.AvatarMaxBytes
 	challengeAttempt.MaxAnswerBytes = t.FlagAnswerMaxBytes
+	challengeAttempt.MaxTextAnswerBytes = t.TextAnswerMaxBytes
 	mediaModel.MaxImagePixels = t.ImageMaxPixels
 	eventUseCase.ConfigureUploadLimits(eventUseCase.UploadLimits{
 		Logo: int64(t.EventLogoMaxBytes), PreviewPicture: int64(t.EventPreviewPictureMaxBytes),
 		ContentImage: int64(t.EventContentImageMaxBytes), LiveLogo: int64(t.LiveLogoMaxBytes),
+	})
+	eventUseCase.ConfigureAnswerFileLimits(eventUseCase.AnswerFileLimits{
+		PendingPerField: int64(t.AnswerFilePendingPerField), PendingBytesPerEvent: t.AnswerFileMaxPendingBytesPerEvent,
+		PendingBytesPerUser: t.AnswerFileMaxPendingBytesPerUser,
 	})
 	emailUseCase.ConfigureTemplateImages(emailUseCase.TemplateImageLimits{
 		UploadBytes: t.EmailImageUploadMaxBytes, Bytes: t.EmailImageMaxBytes,

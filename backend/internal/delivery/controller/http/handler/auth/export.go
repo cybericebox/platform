@@ -12,11 +12,11 @@ import (
 
 // exportMyData godoc
 // @Summary  Download everything the platform stores about the current user (JSON file)
-// @Description  Needs a sign-in from the last minutes (403 ErrAuthReauthRequired otherwise) and is limited to one download per 10 minutes (429 with RetryAfterSeconds). The answer is the file itself, not the usual envelope.
+// @Description  Needs a confirmation of this session (POST /auth/step-up) in the last 5 minutes, made with a passkey or the authenticator app when the account has one (401 STEP_UP_REQUIRED, 53801, otherwise). It is a plain link, so a client asks GET /auth/second-factor (StepUpMethod, StepUpExpiresAt) before it navigates. It is limited to 5 downloads per 10 minutes (429 with RetryAfterSeconds). The answer is the file itself, not the usual envelope.
 // @Tags     auth
 // @Produce  json
 // @Success  200  {object}  userModel.DataExport
-// @Failure  403  {object}  response.Response
+// @Failure  401  {object}  response.Response
 // @Failure  429  {object}  response.Response
 // @Router   /auth/account/export [get]
 func (h *Handler) exportMyData(ctx *gin.Context) {

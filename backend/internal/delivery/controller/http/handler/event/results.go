@@ -92,6 +92,15 @@ type resultsSettingsRequest struct {
 	ChartEnabled bool   `json:"ChartEnabled"`
 	ChartTeams   int32  `json:"ChartTeams"`
 	RowsLimit    *int32 `json:"RowsLimit"`
+	// What participants see; each is optional (omitted keeps the current value) and takes effect at once.
+	// SolvesVisibility: names (who solved a task, when, and the number) | count (the number of teams only) | hidden.
+	SolvesVisibility *eventConfigModel.SolvesVisibility `json:"SolvesVisibility" binding:"omitempty,oneof=names count hidden" swaggertype:"string" enums:"names,count,hidden" default:"names"`
+	// ShowOwnPoints false: participants' answers carry neither the own team's total nor its place.
+	ShowOwnPoints *bool `json:"ShowOwnPoints"`
+	// ResultsDetail: full | totals (place, team and sum only: no solves per team, no chart history, no last-solve time).
+	ResultsDetail *eventConfigModel.ResultsDetail `json:"ResultsDetail" binding:"omitempty,oneof=full totals" swaggertype:"string" enums:"full,totals" default:"full"`
+	// TeamDetail: what a team sees of its own work. minimal: solved or not and the attempts left | normal: plus the last answer, the attempts used and who solved it | full: plus the history of its answers.
+	TeamDetail *eventConfigModel.TeamDetail `json:"TeamDetail" binding:"omitempty,oneof=minimal normal full" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
 }
 
 type resultsSettingsResponse struct {
@@ -106,13 +115,22 @@ type resultsSettingsResponse struct {
 	ChartTeams           int32                          `json:"ChartTeams"`
 	RowsLimit            *int32                         `json:"RowsLimit"`
 	OpenedAt             *time.Time                     `json:"OpenedAt"`
-	Freeze               resultsFreezeStateResponse     `json:"Freeze"`
+	// NoticeSentAt: when the notice "the results are published" was sent; null: not sent. NoticeRecipients: how many
+	// people it reaches.
+	NoticeSentAt     *time.Time                        `json:"NoticeSentAt"`
+	NoticeRecipients int                               `json:"NoticeRecipients"`
+	Freeze           resultsFreezeStateResponse        `json:"Freeze"`
+	SolvesVisibility eventConfigModel.SolvesVisibility `json:"SolvesVisibility" swaggertype:"string" enums:"names,count,hidden" default:"names"`
+	ShowOwnPoints    bool                              `json:"ShowOwnPoints"`
+	ResultsDetail    eventConfigModel.ResultsDetail    `json:"ResultsDetail" swaggertype:"string" enums:"full,totals" default:"full"`
+	TeamDetail       eventConfigModel.TeamDetail       `json:"TeamDetail" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
 }
 
 func toResultsSettingsResponse(v eventUseCase.ResultsSettingsView) resultsSettingsResponse {
 	return resultsSettingsResponse{ScoreboardVisibility: v.ScoreboardVisibility, FreezeEnabled: v.FreezeEnabled, FreezeMinutes: v.FreezeMinutes, FreezeEndMode: v.FreezeEndMode.OrDefault(), LiveFreeze: v.LiveFreeze,
 		FreezeBannerText: v.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(v.FreezeBannerLevel),
-		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, Freeze: toResultsFreezeStateResponse(v.Freeze)}
+		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, NoticeSentAt: v.NoticeSentAt, NoticeRecipients: v.NoticeRecipients, Freeze: toResultsFreezeStateResponse(v.Freeze),
+		SolvesVisibility: v.SolvesVisibility.OrDefault(), ShowOwnPoints: v.ShowOwnPoints, ResultsDetail: v.ResultsDetail.OrDefault(), TeamDetail: v.TeamDetail.OrDefault()}
 }
 
 type resultsOpenedRequest struct {
@@ -219,6 +237,7 @@ func (h *Handler) getResultsSettings(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResultsSettingsResponse(v))
 }
 
@@ -230,6 +249,7 @@ func (h *Handler) getResultsSettings(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body resultsSettingsRequest true "results settings"
 // @Success 200 {object} response.Response{data=resultsSettingsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/results-settings [put]
 func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -248,7 +268,8 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 	}
 	in := eventConfigModel.ResultsSettings{FreezeEnabled: req.FreezeEnabled, FreezeMinutes: req.FreezeMinutes,
 		ChartEnabled: req.ChartEnabled, ChartTeams: req.ChartTeams, RowsLimit: req.RowsLimit}
-	if req.LiveFreeze == nil || req.FreezeEndMode == nil || req.FreezeBannerText == nil || req.FreezeBannerLevel == nil {
+	if req.LiveFreeze == nil || req.FreezeEndMode == nil || req.FreezeBannerText == nil || req.FreezeBannerLevel == nil ||
+		req.SolvesVisibility == nil || req.ShowOwnPoints == nil || req.ResultsDetail == nil || req.TeamDetail == nil {
 		current, err := h.useCase.GetResultsSettings(ctx, eventID)
 		if err != nil {
 			response.AbortWithError(ctx, err)
@@ -258,6 +279,19 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		in.FreezeEndMode = current.FreezeEndMode
 		in.FreezeBannerText = current.FreezeBannerText
 		in.FreezeBannerLevel = current.FreezeBannerLevel
+		in.SolvesVisibility, in.ShowOwnPoints, in.ResultsDetail, in.TeamDetail = current.SolvesVisibility, current.ShowOwnPoints, current.ResultsDetail, current.TeamDetail
+	}
+	if req.SolvesVisibility != nil {
+		in.SolvesVisibility = *req.SolvesVisibility
+	}
+	if req.ShowOwnPoints != nil {
+		in.ShowOwnPoints = *req.ShowOwnPoints
+	}
+	if req.ResultsDetail != nil {
+		in.ResultsDetail = *req.ResultsDetail
+	}
+	if req.TeamDetail != nil {
+		in.TeamDetail = *req.TeamDetail
 	}
 	if req.LiveFreeze != nil {
 		in.LiveFreeze = *req.LiveFreeze
@@ -276,6 +310,35 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
+	response.AbortWithData(ctx, toResultsSettingsResponse(v))
+}
+
+// sendResultsNotice godoc
+// @Summary Send the notice that the results are published
+// @Description Once per event, after the finish and while participants see the results: hidden or still frozen results answer 409. A second call changes nothing.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response{data=resultsSettingsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
+// @Router /events/{id}/manage/results/notice [post]
+func (h *Handler) sendResultsNotice(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	v, err := h.useCase.SendResultsNotice(ctx.Request.Context(), eventID, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResultsSettingsResponse(v))
 }
 
@@ -287,6 +350,7 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body resultsOpenedRequest true "opened"
 // @Success 200 {object} response.Response{data=resultsSettingsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/results/opened [put]
 func (h *Handler) setResultsOpened(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -308,6 +372,7 @@ func (h *Handler) setResultsOpened(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResultsSettingsResponse(v))
 }
 

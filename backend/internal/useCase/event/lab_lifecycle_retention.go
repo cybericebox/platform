@@ -190,7 +190,7 @@ func (u *EventUseCase) recomputeRetentionPinsInTransaction(ctx context.Context, 
 		sid := m.StageID
 		sets = append(sets, eventModel.SetLoad{ExerciseID: m.LabID, StageID: &sid, Pods: pods})
 	}
-	plan := eventModel.PlanStageDeploy(e.Lifecycle.StartAt, stages, sets, inputs.teams*2, u.leadFunc())
+	plan := eventModel.PlanStageDeploy(e.Lifecycle.DeployAnchor(), stages, sets, inputs.teams*2, u.leadFunc())
 	for _, stage := range stages {
 		var due *time.Time
 		for _, set := range sets {

@@ -9,18 +9,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"io"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/stats"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	mailModel "github.com/cybericebox/backend/internal/model/mail"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	mailUseCase "github.com/cybericebox/backend/internal/useCase/mail"
+	"github.com/cybericebox/backend/pkg/pagination"
 )
 
 type (
@@ -31,6 +34,7 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
@@ -50,8 +54,7 @@ type (
 		DeleteEventSMTP(ctx context.Context, eventID uuid.UUID) (mailUseCase.EventSettingsView, error)
 		TestEventSMTP(ctx context.Context, eventID uuid.UUID, in *mailModel.SMTPInput, userID uuid.UUID) (mailUseCase.TestResult, error)
 		ListEventMailJournal(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error)
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+		ListEventMailJournalSorted(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error)
 	}
 )
 
@@ -147,26 +150,26 @@ func NewMailAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 
 func (h *Handler) Init(router *gin.RouterGroup) {
 	platform := router.Group("mail/settings")
-	platform.GET("", h.prot.RequirePermission(rbac.PermPlatformSettingsRead), h.getPlatform)
-	platform.PUT("identity", h.prot.RequirePermission(rbac.PermPlatformSettingsWrite), h.updatePlatformIdentity)
-	platform.PUT("footer", h.prot.RequirePermission(rbac.PermPlatformSettingsWrite), h.updatePlatformFooter)
-	platform.POST("footer/preview", h.prot.RequirePermission(rbac.PermPlatformSettingsWrite), h.previewPlatformFooter)
+	platform.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.getPlatform)
+	platform.PUT("identity", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.updatePlatformIdentity)
+	platform.PUT("footer", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.updatePlatformFooter)
+	platform.POST("footer/preview", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.previewPlatformFooter)
 	write := h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)
-	platform.POST("providers", write, h.createProvider)
-	platform.PUT("providers/order", write, h.reorderProviders)
-	platform.POST("providers/test", write, h.testProviderForm)
-	platform.PUT("providers/:providerId", write, h.updateProvider)
-	platform.PATCH("providers/:providerId/enabled", write, h.setProviderEnabled)
-	platform.DELETE("providers/:providerId", write, h.deleteProvider)
-	platform.POST("providers/:providerId/test", write, h.testProvider)
+	platform.POST("providers", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.createProvider)
+	platform.PUT("providers/order", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.reorderProviders)
+	platform.POST("providers/test", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.testProviderForm)
+	platform.PUT("providers/:providerId", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.updateProvider)
+	platform.PATCH("providers/:providerId/enabled", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.setProviderEnabled)
+	platform.DELETE("providers/:providerId", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsDelete), write), h.deleteProvider)
+	platform.POST("providers/:providerId/test", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.testProvider)
 
 	manage := router.Group("events/:id/manage/mail", h.prot.RequirePermission(rbac.PermSelf))
-	manage.GET("", h.requireRead, h.getEvent)
-	manage.PUT("identity", h.requireManage, h.updateEventIdentity)
-	manage.PUT("smtp", h.requireManage, h.updateEventSMTP)
-	manage.DELETE("smtp", h.requireManage, h.deleteEventSMTP)
-	manage.POST("smtp/test", h.requireManage, h.testEventSMTP)
-	manage.GET("journal", h.requireRead, h.eventJournal)
+	manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.getEvent)
+	manage.PUT("identity", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateEventIdentity)
+	manage.PUT("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateEventSMTP)
+	manage.DELETE("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.deleteEventSMTP)
+	manage.POST("smtp/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.testEventSMTP)
+	manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.eventJournal)
 }
 
 // getPlatform godoc
@@ -261,6 +264,10 @@ func (h *Handler) createProvider(ctx *gin.Context) {
 		return
 	}
 	view, err := h.useCase.CreatePlatformProvider(ctx.Request.Context(), req.input(), userID)
+	if err == nil && len(view.Providers) > 0 {
+		// A new provider goes to the end of the priority order.
+		audit.AddCreated(ctx, "mail-provider", view.Providers[len(view.Providers)-1].ID.String())
+	}
 	respond(ctx, view, err)
 }
 
@@ -549,17 +556,23 @@ func (h *Handler) testEventSMTP(ctx *gin.Context) {
 // @Tags     event-mail
 // @Produce  json
 // @Param    id         path   string  true   "Event ID"
-// @Param    type       query  string  false  "notification type"
-// @Param    channel    query  string  false  "target channel (email, in_app)"
-// @Param    result     query  string  false  "target status (done, error)"
-// @Param    transport  query  string  false  "email route (event, platform, env)"
+// @Param    type       query  []string  false  "notification type (repeat: any of them)"  collectionFormat(multi)
+// @Param    channel    query  []string  false  "target channel (email, in_app) (repeat: any of them)"  collectionFormat(multi)
+// @Param    result     query  []string  false  "target status (done, skipped, deferred, error) (repeat: any of them)"  collectionFormat(multi)
+// @Param    transport  query  []string  false  "email route (event, platform, env) (repeat: any of them)"  collectionFormat(multi)
 // @Param    limit      query  int     false  "page size (default 50)"
-// @Param    cursor     query  string  false  "last dispatch ID from the previous page"
+// @Param    cursor     query  string  false  "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page"
+// @Param    sortBy     query  string  false  "time | recipient | type | status | attempts | transport (of the target of channel)"
+// @Param    sortDir    query  string  false  "asc | desc (default desc), with sortBy"
 // @Success  200  {object}  response.Response
 // @Router   /events/{id}/manage/mail/journal [get]
 func (h *Handler) eventJournal(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
+		return
+	}
+	if ctx.Query("sortBy") != "" || ctx.Query("sortDir") != "" {
+		h.sortedEventJournal(ctx, eventID)
 		return
 	}
 	f, limit, ok := stats.ParseJournalFilter(ctx)
@@ -582,36 +595,57 @@ func (h *Handler) eventJournal(ctx *gin.Context) {
 	stats.WriteJournalPage(ctx, rows, total, limit)
 }
 
-func (h *Handler) requireManage(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		if err := h.useCase.RequireManageEvent(c, eventID, userID); err != nil {
-			return err
-		}
-		return middleware.CheckEventWritable(ctx, h.useCase, eventID)
-	})
+// journalSorts are the columns the event journal can be sorted by.
+var journalSorts = map[string]bool{"time": true, "recipient": true, "type": true, "status": true, "attempts": true, "transport": true}
+
+func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
+	sortBy, sortDir := ctx.Query("sortBy"), ctx.Query("sortDir")
+	if !journalSorts[sortBy] || sortDir != "" && sortDir != "asc" && sortDir != "desc" {
+		response.AbortWithBadRequest(ctx, errors.New("sortBy or sortDir is not valid"))
+		return
+	}
+	f, _, ok := stats.ParseJournalFields(ctx)
+	if !ok {
+		return
+	}
+	private, err := h.seesPrivate(ctx, eventID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	// The sorted columns show one channel: the only chosen one, else email.
+	channel := "email"
+	if len(f.Channels) == 1 {
+		channel = f.Channels[0]
+	}
+	rows, total, next, err := h.useCase.ListEventMailJournalSorted(ctx.Request.Context(), eventID, f,
+		dispatchModel.EventSort{By: sortBy, Desc: sortDir != "asc", Channel: channel, WithAddress: private, Cursor: ctx.Query("cursor")})
+	if errors.Is(err, pagination.ErrInvalidCursor) {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if !private {
+		rows = dispatchModel.MaskRecipients(rows)
+	}
+	stats.WriteSortedJournalPage(ctx, rows, total, next)
 }
 
-// seesPrivate: the owner, write moderators and platform staff see the addresses and the SMTP username in full.
-func (h *Handler) seesPrivate(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
-	return middleware.SeesEventPersonalData(ctx, eventID, h.useCase.RequireManageEvent)
-}
-
-func (h *Handler) requireRead(ctx *gin.Context) {
-	h.requireEvent(ctx, h.useCase.RequireReadEvent)
-}
-
-func (h *Handler) requireEvent(ctx *gin.Context, check func(context.Context, uuid.UUID, uuid.UUID) error) {
+// writable refuses a change of the mail of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
 	}
-	userID, ok := currentUser(ctx)
-	if !ok {
-		return
-	}
-	if err := check(ctx, eventID, userID); err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, eventID)
+}
+
+// seesPrivate: whether the caller sees the addresses and the SMTP username in full.
+func (h *Handler) seesPrivate(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
+	return middleware.SeesEventPersonalData(ctx, eventID)
 }
 
 // optionalSMTP reads an optional SMTP form: an empty body (or {}) means

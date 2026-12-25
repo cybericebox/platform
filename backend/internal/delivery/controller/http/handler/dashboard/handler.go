@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminDashboard "github.com/cybericebox/backend/internal/useCase/adminDashboard"
@@ -20,6 +21,7 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	Handler struct {
@@ -34,8 +36,8 @@ type (
 		At    *time.Time `json:"At"`
 	}
 
-	// attentionResponse: Kind is failed_stands, events_without_reservation, pending_elevations, open_errors or
-	// mail_errors; Target names the place that fixes it (stands, reservations, elevations, errors, mail); Items are
+	// attentionResponse: Kind is failed_stands, events_without_reservation, pending_elevations, open_errors,
+	// mail_errors or mail_not_set_up (no mail server: no Items, Count 0); Target names the place that fixes it (stands, reservations, elevations, errors, mail); Items are
 	// the first few rows (events or error groups).
 	attentionResponse struct {
 		Kind   string                  `json:"Kind"`
@@ -57,7 +59,8 @@ type (
 		StandsTotal  int64      `json:"StandsTotal"`
 	}
 
-	// trendsResponse: the series are aligned with Days; a series the caller has no right to is null.
+	// trendsResponse: the series are aligned with Days, a zero for a day with nothing; a series the caller has no right
+	// to is empty. No list here is ever null.
 	trendsResponse struct {
 		Days          []time.Time `json:"Days"`
 		Registrations []int64     `json:"Registrations"`
@@ -93,23 +96,16 @@ func New(
 }
 
 func (h *Handler) Init(router *gin.RouterGroup) {
-	// The admin tier passes the gate; each block then checks its own permission.
+	// Any right of a block opens the dashboard (routerights); each block then checks its own.
 	router.GET(
 		"admin/dashboard",
-		h.prot.RequirePermission(rbac.PermSelf),
-		h.requireAdminTier,
+		h.prot.Route(
+			authz.AnyOf(authz.SourcePlatform, authz.EventsList, authz.InfrastructureRead, authz.ExercisesElevationsRead,
+				authz.PlatformErrorsRead, authz.AnalyticsRead, authz.UsersList).WithData(authz.EventsList, authz.InfrastructureRead, authz.ExercisesElevationsRead, authz.PlatformErrorsRead, authz.AnalyticsRead, authz.UsersList),
+			h.prot.RequirePermission(rbac.PermSelf),
+		),
 		h.get,
 	)
-}
-
-// requireAdminTier lets only the admin roles in: an ordinary account has no dashboard.
-func (h *Handler) requireAdminTier(ctx *gin.Context) {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok || !claims.Role.IsAdminTier() {
-		response.AbortWithForbidden(ctx)
-		return
-	}
-	ctx.Next()
 }
 
 // get godoc
@@ -168,10 +164,10 @@ func toResponse(v adminDashboard.View) dashboardResponse {
 	}
 	if v.Trends7d != nil {
 		out.Trends7d = &trendsResponse{
-			Days:          v.Trends7d.Days,
-			Registrations: v.Trends7d.Registrations,
-			ActiveUsers:   v.Trends7d.ActiveUsers,
-			Solves:        v.Trends7d.Solves,
+			Days:          list(v.Trends7d.Days),
+			Registrations: list(v.Trends7d.Registrations),
+			ActiveUsers:   list(v.Trends7d.ActiveUsers),
+			Solves:        list(v.Trends7d.Solves),
 		}
 	}
 	if i := v.Infrastructure; i != nil {
@@ -186,4 +182,12 @@ func toResponse(v adminDashboard.View) dashboardResponse {
 		}
 	}
 	return out
+}
+
+// list is the slice itself, or an empty one: a list is never null on the wire.
+func list[T any](v []T) []T {
+	if v == nil {
+		return []T{}
+	}
+	return v
 }

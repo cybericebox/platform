@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listPlatformAnalyticsTaskCatalog = `-- name: ListPlatformAnalyticsTaskCatalog :many
@@ -28,24 +27,25 @@ WITH evs AS (
     FROM event_exercises ee
     JOIN exercises ex ON ex.id = ee.exercise_id AND ex.scope = 0
     JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
-    JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published
+    JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.event_id IN (SELECT id FROM evs)
       AND ee.status <> 2
-      AND ($4::text IS NULL OR $4::text = ANY (pinned.tags))
-      AND ($5::text IS NULL OR ec.snapshot ->> 'difficulty' = $5::text)
+      -- A filter with several values takes a task that has any of them.
+      AND (COALESCE(cardinality($4::text[]), 0) = 0 OR pinned.tags && $4::text[])
+      AND (COALESCE(cardinality($5::text[]), 0) = 0 OR ec.snapshot ->> 'difficulty' = ANY ($5::text[]))
 ), attempts AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, min(a.received_at) AS first_at
     FROM effective_challenge_attempts a
     JOIN team_challenges tc ON tc.id = a.team_challenge_id
-    JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE a.event_id IN (SELECT id FROM evs)
       AND tc.event_challenge_id IN (SELECT challenge_id FROM chal)
     GROUP BY tc.event_challenge_id, a.event_team_id
 ), opens AS (
     SELECT o.subject_id AS challenge_id, o.team_id, min(o.at) AS first_at
     FROM event_activity o
-    JOIN event_teams t ON t.id = o.team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = o.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE o.event_id IN (SELECT id FROM evs)
       AND o.kind = 'task_opened'
       AND o.subject_id IN (SELECT challenge_id FROM chal)
@@ -58,7 +58,7 @@ WITH evs AS (
     SELECT tc.event_challenge_id AS challenge_id, tc.event_team_id AS team_id, s.solved_at
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM evs)
       AND tc.event_challenge_id IN (SELECT challenge_id FROM chal)
 ), hinted AS (
@@ -135,11 +135,11 @@ LIMIT $1
 `
 
 type ListPlatformAnalyticsTaskCatalogParams struct {
-	RowLimit int32       `json:"row_limit"`
-	FromAt   time.Time   `json:"from_at"`
-	ToAt     time.Time   `json:"to_at"`
-	Category pgtype.Text `json:"category"`
-	Level    pgtype.Text `json:"level"`
+	RowLimit   int32     `json:"row_limit"`
+	FromAt     time.Time `json:"from_at"`
+	ToAt       time.Time `json:"to_at"`
+	Categories []string  `json:"categories"`
+	Levels     []string  `json:"levels"`
 }
 
 type ListPlatformAnalyticsTaskCatalogRow struct {
@@ -164,7 +164,7 @@ type ListPlatformAnalyticsTaskCatalogRow struct {
 // [from_at, to_at). The catalog is the exercises table (scope 0); a task is
 // one (exercise, task) pair, an event challenge is its use in one event. The
 // category is an exercise tag, the level is the task difficulty. The
-// moderators team is never counted.
+// competing teams only are counted (not hidden, not the moderators team, admitted).
 // One row per catalog task used in the period, most used first (at most
 // row_limit; total is the size of the whole result). Definitions, as in the
 // event calibration: attempts are the effective ones; teams_tried are the
@@ -178,8 +178,8 @@ func (q *Queries) ListPlatformAnalyticsTaskCatalog(ctx context.Context, arg List
 		arg.RowLimit,
 		arg.FromAt,
 		arg.ToAt,
-		arg.Category,
-		arg.Level,
+		arg.Categories,
+		arg.Levels,
 	)
 	if err != nil {
 		return nil, err

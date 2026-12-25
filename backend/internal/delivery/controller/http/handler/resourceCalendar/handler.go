@@ -5,18 +5,19 @@ package resourceCalendar
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	calUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 )
 
@@ -28,13 +29,10 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireTestLabAuthor(ctx context.Context, actor exerciseUseCase.Actor) error
-
 		GetResourceCalendarTimeline(ctx context.Context, from, to time.Time) (calUseCase.TimelineView, error)
 		GetResourceCalendarCapacity(ctx context.Context) (calUseCase.CapacityView, error)
 		GetResourceCalendarStats(ctx context.Context) (calUseCase.StatsView, error)
@@ -47,7 +45,7 @@ type (
 		ReconcileResourceCalendar(ctx context.Context) error
 		ListResourceAlarms(ctx context.Context, onlyOpen bool) ([]calUseCase.AlarmView, error)
 		AcknowledgeResourceAlarm(ctx context.Context, id, by uuid.UUID) (calUseCase.AlarmView, error)
-		ListResourceChangeRequests(ctx context.Context, status *calModel.ChangeStatus, eventID *uuid.UUID) ([]calUseCase.ChangeRequestView, error)
+		ListResourceChangeRequests(ctx context.Context, statuses []calModel.ChangeStatus, eventID *uuid.UUID) ([]calUseCase.ChangeRequestView, error)
 		DecideResourceChangeRequest(ctx context.Context, id uuid.UUID, approve bool, note string, by uuid.UUID, allowConflicts bool) (calUseCase.ChangeRequestView, error)
 
 		GetEventResources(ctx context.Context, eventID uuid.UUID) (calUseCase.OrganizerReservationView, error)
@@ -69,78 +67,46 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	write := h.prot.RequirePermission(rbac.PermInfrastructureWrite)
 	cal := router.Group("infrastructure/calendar")
 	{
-		cal.GET("timeline", read, h.getTimeline)
-		cal.GET("capacity", read, h.getCapacity)
-		cal.GET("stats", read, h.getStats)
-		cal.GET("settings", read, h.getSettings)
-		cal.PUT("settings", write, h.setSettings)
-		cal.POST("recheck", write, h.recheck)
-		cal.GET("alarms", read, h.listAlarms)
-		cal.POST("alarms/:alarmID/acknowledge", write, h.acknowledgeAlarm)
-		cal.GET("change-requests", read, h.listChangeRequests)
-		cal.POST("change-requests/:requestID/decision", write, h.decideChangeRequest)
-		cal.GET("events/:eventID/reservation", read, h.getEventReservation)
-		cal.PUT("events/:eventID/reservation", write, h.setEventReservation)
-		cal.DELETE("events/:eventID/reservation", write, h.deleteEventReservation)
-		cal.POST("reservations/:reservationID/replan", write, h.replan)
+		cal.GET("timeline", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getTimeline)
+		cal.GET("capacity", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getCapacity)
+		cal.GET("stats", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getStats)
+		cal.GET("settings", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getSettings)
+		cal.PUT("settings", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), write), h.setSettings)
+		cal.POST("recheck", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), write), h.recheck)
+		cal.GET("alarms", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listAlarms)
+		cal.POST("alarms/:alarmID/acknowledge", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), write), h.acknowledgeAlarm)
+		cal.GET("change-requests", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.listChangeRequests)
+		cal.POST("change-requests/:requestID/decision", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), write), h.decideChangeRequest)
+		cal.GET("events/:eventID/reservation", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureRead), read), h.getEventReservation)
+		cal.PUT("events/:eventID/reservation", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), write), h.setEventReservation)
+		cal.DELETE("events/:eventID/reservation", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureDelete), write), h.deleteEventReservation)
+		cal.POST("reservations/:reservationID/replan", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.InfrastructureUpdate), write), h.replan)
 	}
 
 	self := h.prot.RequirePermission(rbac.PermSelf)
 	manage := router.Group("events/:id/manage/resources", self)
 	{
-		manage.GET("", h.requireRead, h.getEventResources)
-		manage.POST("change-requests", h.requireManage, h.requestChange)
+		manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsRead), nil), h.getEventResources)
+		manage.POST("change-requests", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsUpdate), nil), h.writable, h.requestChange)
 	}
 
-	labs := router.Group("exercises/test-labs", self, h.requireTestLabAuthor)
+	labs := router.Group("exercises/test-labs", self)
 	{
-		labs.GET("room", h.testLabRoom)
-		labs.GET("bookings", h.listBookings)
-		labs.POST("bookings", h.book)
-		labs.DELETE("bookings/:bookingID", h.cancelBooking)
+		labs.GET("room", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate).And(authz.ExercisesTestlabStart), nil), h.testLabRoom)
+		labs.GET("bookings", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), nil), h.listBookings)
+		labs.POST("bookings", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate).And(authz.ExercisesTestlabStart), nil), h.book)
+		labs.DELETE("bookings/:bookingID", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), nil), h.cancelBooking)
 	}
 }
 
 // requireTestLabAuthor: the room check and the bookings are for those who may run a test deploy.
-func (h *Handler) requireTestLabAuthor(ctx *gin.Context) {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	if err := h.useCase.RequireTestLabAuthor(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}); err != nil {
-		response.AbortWithError(ctx, err)
-	}
-}
-
-func (h *Handler) requireManage(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		if err := h.useCase.RequireManageEvent(c, eventID, userID); err != nil {
-			return err
-		}
-		return middleware.CheckEventWritable(ctx, h.useCase, eventID)
-	})
-}
-
-func (h *Handler) requireRead(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		return h.useCase.RequireReadEvent(c, eventID, userID)
-	})
-}
-
-func (h *Handler) requireEvent(ctx *gin.Context, check func(context.Context, uuid.UUID, uuid.UUID) error) {
+// writable refuses a change of the resources of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	id, ok := uuidParam(ctx, "id")
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	if err := check(ctx, id, claims.UserID); err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, id)
 }
 
 func uuidParam(ctx *gin.Context, name string) (uuid.UUID, bool) {
@@ -340,19 +306,19 @@ func (h *Handler) acknowledgeAlarm(ctx *gin.Context) {
 //	@Description	The organizers' requests to change an event's reservation (size, window, estimate for future dynamic tasks) with their reason, newest first, with what the reservation holds now. Requires infrastructure.read.
 //	@Tags			infrastructure
 //	@Produce		json
-//	@Param			status	query		string	false	"pending, approved or rejected"
+//	@Param			status	query		[]string	false	"pending, approved or rejected (repeat: any of them)"	collectionFormat(multi)
 //	@Param			eventID	query		string	false	"only this event"
 //	@Success		200		{object}	response.Response{data=[]changeRequestDTO}
 //	@Router			/infrastructure/calendar/change-requests [get]
 func (h *Handler) listChangeRequests(ctx *gin.Context) {
-	var status *calModel.ChangeStatus
-	if s := ctx.Query("status"); s != "" {
+	var statuses []calModel.ChangeStatus
+	for _, s := range utils.QueryValues(ctx, "status") {
 		v := calModel.ChangeStatus(s)
 		if v != calModel.ChangePending && v != calModel.ChangeApproved && v != calModel.ChangeRejected {
 			response.AbortWithBadRequest(ctx)
 			return
 		}
-		status = &v
+		statuses = append(statuses, v)
 	}
 	var eventID *uuid.UUID
 	if s := ctx.Query("eventID"); s != "" {
@@ -363,7 +329,7 @@ func (h *Handler) listChangeRequests(ctx *gin.Context) {
 		}
 		eventID = &id
 	}
-	items, err := h.useCase.ListResourceChangeRequests(ctx, status, eventID)
+	items, err := h.useCase.ListResourceChangeRequests(ctx, statuses, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -457,6 +423,9 @@ func (h *Handler) setEventReservation(ctx *gin.Context) {
 	by, ok := caller(ctx)
 	if !ok {
 		return
+	}
+	if req.DryRun {
+		audit.Skip(ctx)
 	}
 	audit.SetTarget(ctx, "event:"+eventID.String())
 	v, err := h.useCase.SetEventResourceReservation(ctx, eventID, req.model(), by)
@@ -655,7 +624,7 @@ func (h *Handler) listBookings(ctx *gin.Context) {
 // book godoc
 //
 //	@Summary		Book a window for a test laboratory
-//	@Description	Reserves room in the calendar for the author's test laboratory (for example 2 hours from HH:MM, 15 minutes to 8 hours, at most 14 days ahead, 3 bookings at once). The laboratory started inside the window uses the booking. When the window does not fit, 409 with the nearest window that does ("nearest_from" in the error context).
+//	@Description	Reserves room in the calendar for the author's test laboratory (for example 2 hours from HH:MM, 15 minutes to 8 hours, at most 48 hours ahead, 3 bookings at once). The laboratory started inside the window uses the booking. When the window does not fit, 409 with the nearest window that does ("nearest_from" in the error context).
 //	@Tags			exercises
 //	@Accept			json
 //	@Produce		json

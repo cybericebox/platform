@@ -47,12 +47,11 @@ func (q *Queries) CreateEventTeamStand(ctx context.Context, arg CreateEventTeamS
 const createModeratorsTeam = `-- name: CreateModeratorsTeam :exec
 INSERT INTO event_teams (id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at,
                          individual, admitted_manually, admission_locked, moderators, formed_at)
-SELECT $1, manager.event_id, $2, $3, manager.user_id, true, 1,
+SELECT $1, manager.event_id, $2, $3, manager.subject_id, true, 1,
        $4, $4, false, true, true, true, $4
-FROM event_managers manager
+FROM event_access_grants manager
 WHERE manager.event_id = $5
-  AND manager.role = 0
-ORDER BY manager.created_at, manager.user_id
+  AND manager.role_key = 'event_owner'
 LIMIT 1
 ON CONFLICT DO NOTHING
 `
@@ -119,7 +118,7 @@ func (q *Queries) GetEventTeamStand(ctx context.Context, eventTeamID uuid.UUID) 
 }
 
 const getModeratorsTeam = `-- name: GetModeratorsTeam :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion, admitted_at, sensitive_changed_at, erased_keys
 FROM event_teams
 WHERE event_id = $1
   AND moderators
@@ -147,12 +146,18 @@ func (q *Queries) GetModeratorsTeam(ctx context.Context, eventID uuid.UUID) (Eve
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
+		&i.AdmittedAt,
+		&i.SensitiveChangedAt,
+		&i.ErasedKeys,
 	)
 	return i, err
 }
 
 const getStandTeam = `-- name: GetStandTeam :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion, admitted_at, sensitive_changed_at, erased_keys
 FROM event_teams
 WHERE id = $1
   AND event_id = $2
@@ -186,6 +191,12 @@ func (q *Queries) GetStandTeam(ctx context.Context, arg GetStandTeamParams) (Eve
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
+		&i.AdmittedAt,
+		&i.SensitiveChangedAt,
+		&i.ErasedKeys,
 	)
 	return i, err
 }
@@ -246,25 +257,22 @@ func (q *Queries) ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]
 }
 
 const listEventStandRecipients = `-- name: ListEventStandRecipients :many
-SELECT DISTINCT recipient.user_id::uuid AS user_id
-FROM (
-    SELECT m.user_id
-    FROM event_managers m
-    WHERE m.event_id = $1
-    UNION
-    SELECT u.id
-    FROM users u
-    WHERE u.role IN ('super_admin', 'admin')
-      AND u.status = 'active'
-      AND u.deleted_at IS NULL
-) recipient
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE (h.event_id = $1::uuid AND access_role_has(h.role_key, $2))
+   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate'))
 ORDER BY 1
 `
 
-// Every event manager (read or write access) and every active platform
-// administrator receives stand failures, once each.
-func (q *Queries) ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventStandRecipients, eventID)
+type ListEventStandRecipientsParams struct {
+	EventID    uuid.UUID `json:"event_id"`
+	EventRight string    `json:"event_right"`
+}
+
+// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and those who
+// operate the infrastructure.
+func (q *Queries) ListEventStandRecipients(ctx context.Context, arg ListEventStandRecipientsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventStandRecipients, arg.EventID, arg.EventRight)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +320,8 @@ func (q *Queries) ListEventTeamLabGroups(ctx context.Context, eventID uuid.UUID)
 }
 
 const listMissingTeamAssignments = `-- name: ListMissingTeamAssignments :many
-SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id
+SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id,
+       (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))::boolean AS formed
 FROM event_teams team
 JOIN event_exercises exercise ON exercise.event_id = team.event_id AND exercise.status = 0
 JOIN event_challenges challenge ON challenge.event_exercise_id = exercise.id
@@ -321,7 +330,9 @@ LEFT JOIN team_challenges assignment ON assignment.event_team_id = team.id
 WHERE team.event_id = $1
   AND (team.moderators OR event_team_admitted(team.event_id, team.individual, team.admitted_manually,
                                               team.admission_locked, team.member_count))
-  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))
+  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at)
+    OR EXISTS (SELECT 1 FROM events event
+               WHERE event.id = team.event_id AND event.lifecycle_configured AND event.join_policy = 0))
   AND (assignment.id IS NULL
     OR ($2::boolean
         AND assignment.readiness = 0
@@ -340,11 +351,14 @@ type ListMissingTeamAssignmentsParams struct {
 type ListMissingTeamAssignmentsRow struct {
 	EventTeamID     uuid.UUID `json:"event_team_id"`
 	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	Formed          bool      `json:"formed"`
 }
 
 // (team, active exercise) pairs the engine still has to prepare: an admitted
 // team (or the moderators team) lacks a team challenge, or has a preparing
-// one without its Lab binding while infrastructure is allowed.
+// one without its Lab binding while infrastructure is allowed. A team that is
+// not formed yet is listed only when it forms by itself at the start (formed =
+// false): its static tasks are prepared ahead, unpublished.
 func (q *Queries) ListMissingTeamAssignments(ctx context.Context, arg ListMissingTeamAssignmentsParams) ([]ListMissingTeamAssignmentsRow, error) {
 	rows, err := q.db.Query(ctx, listMissingTeamAssignments, arg.EventID, arg.InfrastructureAllowed)
 	if err != nil {
@@ -354,7 +368,7 @@ func (q *Queries) ListMissingTeamAssignments(ctx context.Context, arg ListMissin
 	items := []ListMissingTeamAssignmentsRow{}
 	for rows.Next() {
 		var i ListMissingTeamAssignmentsRow
-		if err := rows.Scan(&i.EventTeamID, &i.EventExerciseID); err != nil {
+		if err := rows.Scan(&i.EventTeamID, &i.EventExerciseID, &i.Formed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

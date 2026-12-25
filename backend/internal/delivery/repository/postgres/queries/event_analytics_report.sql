@@ -10,7 +10,7 @@ SELECT t.id                                                                    A
        t.member_count::bigint                                                  AS member_count,
        COALESCE(SUM(score.points), 0)::bigint                                  AS points,
        count(score.team_challenge_id) FILTER (WHERE score.solve)::bigint       AS solved,
-       COALESCE(extract(epoch FROM MAX(score.solved_at) FILTER (WHERE score.solve)), 0)::bigint AS last_solve_unix,
+       COALESCE(extract(epoch FROM MAX(score.solved_at) FILTER (WHERE score.solve OR score.points > 0)), 0)::bigint AS last_solve_unix,
        (SELECT count(*) FROM effective_challenge_attempts a
         WHERE a.event_team_id = t.id)::bigint                                  AS attempts
 FROM event_teams t
@@ -19,14 +19,14 @@ WHERE t.event_id = sqlc.arg(event_id)
   AND NOT t.moderators
   AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 GROUP BY t.id
-ORDER BY points DESC, MAX(score.solved_at) FILTER (WHERE score.solve) ASC NULLS LAST, t.id ASC;
+ORDER BY points DESC, MAX(score.solved_at) FILTER (WHERE score.solve OR score.points > 0) ASC NULLS LAST, t.id ASC;
 
 -- name: ListEventReportTasks :many
--- Per-task statistics over all teams but the moderators team, in board order.
+-- Per-task statistics over the competing teams, in board order.
 WITH teams AS (
     SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), att AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, count(*) FILTER (WHERE a.effective_correct) AS correct
@@ -70,13 +70,14 @@ FROM event_challenges c
 JOIN event_exercises ex ON ex.id = c.event_exercise_id
 WHERE ex.event_id = sqlc.arg(event_id)
   AND c.published
+  AND c.task_type <> 6
 ORDER BY ex.created_at, c.order_index, c.id;
 
 -- name: GetEventReportFunnel :one
 -- The participation funnel below the approved participants: how many of
 -- them and their teams ever opened a task, tried an answer and solved.
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 )
 SELECT (SELECT count(DISTINCT o.user_id) FROM event_activity o JOIN teams ON teams.id = o.team_id
         WHERE o.event_id = sqlc.arg(event_id) AND o.kind = 'task_opened' AND o.user_id IS NOT NULL)::bigint AS participants_opened,

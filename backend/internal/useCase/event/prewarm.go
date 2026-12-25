@@ -92,7 +92,7 @@ func (s *prewarmState) summaryOf(eventID uuid.UUID) *PrewarmSummary {
 // skipped); a failed or timed-out prewarm is logged and the deploy goes on anyway. There is no wait when the wait is off, when
 // no prewarm was asked of the agent (no cache, nothing to warm), or when its answer is not current.
 func (u *EventUseCase) holdForPrewarm(e eventModel.Event, deployAt, now time.Time) bool {
-	if u.prewarmWait <= 0 || u.prewarmLead <= 0 || !now.Before(e.Lifecycle.StartAt) {
+	if u.prewarmWait <= 0 || u.prewarmLead <= 0 || !now.Before(e.Lifecycle.DeployAnchor()) {
 		return false
 	}
 	summary := u.prewarm.summaryOf(e.ID)
@@ -173,7 +173,7 @@ func (u *EventUseCase) prewarmOneEvent(ctx context.Context, prewarmer infraModel
 	// Before the event: from prewarmLead ahead of the first deploy until the start. After it: the images of the
 	// next stage are pulled from prewarmLead ahead of that stage's deploy (the pre-pull trigger).
 	schedule := u.standSchedule(ctx, e, now)
-	if now.Before(e.Lifecycle.StartAt) {
+	if now.Before(e.Lifecycle.DeployAnchor()) {
 		if now.Before(schedule.InitialDeployAt.Add(-u.prewarmLead)) {
 			return nil
 		}

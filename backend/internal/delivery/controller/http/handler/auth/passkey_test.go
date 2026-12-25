@@ -14,6 +14,7 @@ import (
 	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
 )
 
@@ -287,7 +288,7 @@ func TestExportMyData_RefusalsAndSession(t *testing.T) {
 		err  error
 		want int
 	}{
-		"stale sign-in": {authModel.ErrAuthReauthRequired.Err(), http.StatusForbidden},
+		"not confirmed": {secondFactorModel.ErrStepUpRequired.Err(), http.StatusUnauthorized},
 		"too often":     {authModel.ErrAuthTooManyRequests.Err(), http.StatusTooManyRequests},
 	}
 	for name, c := range cases {

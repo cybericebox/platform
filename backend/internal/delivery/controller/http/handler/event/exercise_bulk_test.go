@@ -13,7 +13,6 @@ import (
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -24,6 +23,7 @@ type bulkUC struct {
 	calls              []string
 	override           *eventModel.ScoringProfile
 	confirmed          bool
+	showing            eventExerciseModel.Showing
 }
 
 func (u *bulkUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error   { return u.readErr }
@@ -41,9 +41,10 @@ func (u *bulkUC) results(ids []uuid.UUID) []eventUseCase.BulkExerciseResult {
 	return out
 }
 
-func (u *bulkUC) BulkSetEventExerciseVisibility(_ context.Context, _ uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error) {
-	u.calls = append(u.calls, "visibility")
-	return u.results(ids), nil
+func (u *bulkUC) SetModulesShowing(_ context.Context, _ uuid.UUID, ids []uuid.UUID, showing eventExerciseModel.Showing) (int, error) {
+	u.calls = append(u.calls, "showing")
+	u.showing = showing
+	return len(ids), nil
 }
 
 func (u *bulkUC) BulkSetEventExerciseScoring(_ context.Context, _ uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error) {
@@ -65,8 +66,7 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 	ids := `"ExerciseIDs":["` + a.String() + `","` + b.String() + `"]`
 	base := "/api/events/" + eventID.String() + "/manage/exercises/bulk/"
 	routes := []struct{ method, path, body, call string }{
-		{http.MethodPut, "visibility", `{` + ids + `,"Published":true}`, "visibility"},
-		{http.MethodPut, "scoring", `{` + ids + `,"Override":{"Mode":0,"MinPoints":0,"MaxPoints":0,"FloorAtPercent":0}}`, "scoring"},
+		{http.MethodPut, "scoring", `{` + ids + `,"Override":{"Mode":0,"MinPercent":0,"FloorAtPercent":0}}`, "scoring"},
 		{http.MethodPost, "detach", `{` + ids + `,"Confirm":true}`, "detach"},
 	}
 	for _, role := range []struct {
@@ -76,8 +76,6 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 		status    int
 	}{
 		{"manager (owner, write moderator or platform admin)", nil, nil, http.StatusOK},
-		{"viewer", nil, eventManagerModel.ErrEventManagementForbidden.Err(), http.StatusForbidden},
-		{"not a member", eventManagerModel.ErrEventManagementForbidden.Err(), eventManagerModel.ErrEventManagementForbidden.Err(), http.StatusForbidden},
 	} {
 		for _, route := range routes {
 			t.Run(role.name+" "+route.path, func(t *testing.T) {
@@ -134,5 +132,20 @@ func TestBulkExerciseActionsRefuseAnEmptySelection(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/events/"+eventID.String()+"/manage/exercises/bulk/detach", strings.NewReader(`{"ExerciseIDs":[]}`)))
 	if w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestBulkShowingSetsEveryModuleAtOnce(t *testing.T) {
+	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	path := "/api/events/" + eventID.String() + "/manage/exercises/bulk/showing"
+	body := `{"ExerciseIDs":["` + uuid.Must(uuid.NewV7()).String() + `"],"OpenMode":3,"OpenAfterSeconds":600}`
+	u := &bulkUC{}
+	w := httptest.NewRecorder()
+	testEventCRUDRouter(&eventCRUDContractUC{IUseCase: u}, actor).ServeHTTP(w, httptest.NewRequest(http.MethodPut, path, strings.NewReader(body)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+	}
+	if u.showing.OpenMode != eventExerciseModel.OpenAfterStart || u.showing.OpenAfterSeconds == nil || *u.showing.OpenAfterSeconds != 600 {
+		t.Fatalf("showing = %+v", u.showing)
 	}
 }

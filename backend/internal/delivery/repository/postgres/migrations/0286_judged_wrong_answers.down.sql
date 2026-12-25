@@ -1,0 +1,32 @@
+-- Back to the view of 0273.
+
+DROP VIEW effective_challenge_attempts;
+
+CREATE VIEW effective_challenge_attempts AS
+SELECT ca.id,
+       ca.event_id,
+       ca.event_team_id,
+       ca.team_challenge_id,
+       ca.user_id,
+       ca.answer,
+       ca.correct AS automatic_correct,
+       ca.received_at,
+       ca.created_at,
+       COALESCE(latest.id, '00000000-0000-0000-0000-000000000000'::uuid) AS decision_id,
+       COALESCE(latest.decision, 0) AS decision,
+       COALESCE(latest.reason, '')::text AS decision_reason,
+       COALESCE(latest.decided_by, '00000000-0000-0000-0000-000000000000'::uuid) AS decided_by,
+       COALESCE(latest.decided_at, 'epoch'::timestamptz) AS decided_at,
+       CASE COALESCE(latest.decision, 0)
+           WHEN 1 THEN TRUE
+           WHEN 2 THEN FALSE
+           ELSE ca.correct
+       END::boolean AS effective_correct
+FROM challenge_attempts ca
+LEFT JOIN LATERAL (
+    SELECT cad.id, cad.decision, cad.reason, cad.decided_by, cad.decided_at
+    FROM challenge_attempt_decisions cad
+    WHERE cad.challenge_attempt_id = ca.id
+    ORDER BY cad.decided_at DESC, cad.id DESC
+    LIMIT 1
+) latest ON TRUE;

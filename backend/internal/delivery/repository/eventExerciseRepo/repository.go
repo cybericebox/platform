@@ -3,9 +3,11 @@ package eventExerciseRepo
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -13,6 +15,7 @@ import (
 )
 
 type Queries interface {
+	EventPinsExerciseVersion(ctx context.Context, arg postgres.EventPinsExerciseVersionParams) (bool, error)
 	CreateEventExercise(ctx context.Context, arg postgres.CreateEventExerciseParams) (postgres.EventExercise, error)
 	GetEventExerciseByID(ctx context.Context, arg postgres.GetEventExerciseByIDParams) (postgres.EventExercise, error)
 	SupersedeEventExercise(ctx context.Context, arg postgres.SupersedeEventExerciseParams) (int64, error)
@@ -27,6 +30,15 @@ type Queries interface {
 	ListEventExerciseDetails(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseDetailsRow, error)
 	ListEventCatalog(ctx context.Context, arg postgres.ListEventCatalogParams) ([]postgres.ListEventCatalogRow, error)
 	ListEventCatalogTags(ctx context.Context, arg postgres.ListEventCatalogTagsParams) ([]postgres.ListEventCatalogTagsRow, error)
+	UpdateEventExercisePlacement(ctx context.Context, arg postgres.UpdateEventExercisePlacementParams) (postgres.EventExercise, error)
+	SetEventExerciseShowing(ctx context.Context, arg postgres.SetEventExerciseShowingParams) (int64, error)
+	OpenEventExercise(ctx context.Context, arg postgres.OpenEventExerciseParams) (postgres.EventExercise, error)
+	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseAfterRow, error)
+	DeleteEventExerciseAfter(ctx context.Context, arg postgres.DeleteEventExerciseAfterParams) error
+	DeleteEventExerciseAfterLinks(ctx context.Context, arg postgres.DeleteEventExerciseAfterLinksParams) error
+	SetEventExerciseSortOrder(ctx context.Context, arg postgres.SetEventExerciseSortOrderParams) (int64, error)
+	CreateEventExerciseAfter(ctx context.Context, arg postgres.CreateEventExerciseAfterParams) error
 }
 
 type Repository struct{ q Queries }
@@ -38,6 +50,7 @@ func (r *Repository) Create(ctx context.Context, value eventExerciseModel.EventE
 		ID: value.ID, EventID: value.EventID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID,
 		VariantMode: int16(value.VariantMode), FixedVariantIndex: nullableInt32(value.FixedVariantIndex), Revision: value.Revision,
 		Status: int16(value.Status), ReplacesEventExerciseID: nullableUUID(value.ReplacesID), CreatedAt: value.CreatedAt, CreatedBy: value.CreatedBy,
+		OpenMode: int16(value.OpenMode),
 	})
 	if err != nil {
 		return eventExerciseModel.EventExercise{}, err
@@ -110,7 +123,9 @@ func ToDomain(row postgres.EventExercise) eventExerciseModel.EventExercise {
 		value := row.DetachedAt.Time
 		detachedAt = &value
 	}
-	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID)}
+	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID),
+		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt), OpenedAt: timeFromDB(row.OpenedAt),
+		OpenAfterSeconds: secondsFromDB(row.OpenAfterSeconds), CloseAfterSeconds: secondsFromDB(row.CloseAfterSeconds)}
 }
 
 func stageIDFromDB(value uuid.NullUUID) *uuid.UUID {
@@ -154,6 +169,10 @@ func (r *Repository) HasAttempts(ctx context.Context, id uuid.UUID) (bool, error
 
 // HasActiveFamily: an active attachment already uses the exercise, a fork of
 // it or its fork source.
+func (r *Repository) PinsVersion(ctx context.Context, eventID, exerciseID, versionID uuid.UUID) (bool, error) {
+	return r.q.EventPinsExerciseVersion(ctx, postgres.EventPinsExerciseVersionParams{EventID: eventID, ExerciseID: exerciseID, ExerciseVersionID: versionID})
+}
+
 func (r *Repository) HasActiveFamily(ctx context.Context, eventID, exerciseID uuid.UUID) (bool, error) {
 	return r.q.EventHasActiveExerciseFamily(ctx, postgres.EventHasActiveExerciseFamilyParams{EventID: eventID, ExerciseID: exerciseID})
 }
@@ -163,6 +182,10 @@ type Detail struct {
 	EventExercise eventExerciseModel.EventExercise
 	ExerciseName  string
 	Scope         int16
+	// AttachedBy is who connected the module; AccessLost: they may not use it any more.
+	AttachedBy     uuid.NullUUID
+	AttachedByName string
+	AccessLost     bool
 	// ExerciseTags: the exercise's categories (catalog tags).
 	ExerciseTags              []string
 	LatestVersionID           uuid.NullUUID
@@ -184,6 +207,9 @@ type Detail struct {
 	AvgDifficulty *float64
 	TaskCount     *int
 	TaskNames     []string
+	// AfterIDs are the big tasks this one comes after; NarrativeJSON is the stored narrative of the pinned version.
+	AfterIDs      []uuid.UUID
+	NarrativeJSON []byte
 }
 
 func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, error) {
@@ -195,13 +221,17 @@ func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, 
 	for _, row := range rows {
 		link := ToDomain(postgres.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: row.VariantMode,
 			FixedVariantIndex: row.FixedVariantIndex, Revision: row.Revision, Status: row.Status, ReplacesEventExerciseID: row.ReplacesEventExerciseID,
-			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID})
-		out = append(out, Detail{EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
+			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID,
+			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt, OpenedAt: row.OpenedAt,
+			OpenAfterSeconds: row.OpenAfterSeconds, CloseAfterSeconds: row.CloseAfterSeconds})
+		link.ShownAt = knownTime(row.ShownAt)
+		out = append(out, Detail{AfterIDs: row.AfterIds, NarrativeJSON: row.Narrative, EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
 			VersionNumber: row.VersionNumber, LatestVersionNumber: row.LatestVersionNumber, ForkedFromExerciseID: row.ForkedFromExerciseID,
 			ForkedFromVersionID: row.ForkedFromVersionID, SourceName: row.SourceName, SourceLatestVersionID: row.SourceLatestVersionID,
 			SourceVersionNumber: row.SourceVersionNumber, SourceLatestVersionNumber: row.SourceLatestVersionNumber, Infrastructure: row.Infrastructure,
 			VariantCount: row.VariantCount, ChallengeCount: row.ChallengeCount, PublishedCount: row.PublishedCount, HasAttempts: row.HasAttempts,
-			TaskNames: row.TaskNames, ExerciseTags: row.ExerciseTags})
+			TaskNames: row.TaskNames, ExerciseTags: row.ExerciseTags,
+			AttachedBy: row.AttachedBy, AttachedByName: row.AttachedByName, AccessLost: row.AccessLost})
 		item := &out[len(out)-1]
 		if item.TaskNames == nil {
 			item.TaskNames = []string{}
@@ -230,6 +260,8 @@ type CatalogItem struct {
 	Scope              int16
 	PublishedVersionID uuid.UUID
 	Infrastructure     bool
+	Fit                string
+	WithoutFlag        int
 	Attached           bool
 	// The published version's first variant: the average difficulty (nil: none), the subtask count (nil: no
 	// variant) and the subtask names in order.
@@ -240,6 +272,11 @@ type CatalogItem struct {
 	// attach (the same on every row).
 	MatchedCount   int
 	AvailableCount int
+	// ShownCount: the other events that already showed the module; LastShownAt: when the latest of them started (nil:
+	// none); ShownEventNames: those of them the viewer is in the team of.
+	ShownCount      int
+	LastShownAt     *time.Time
+	ShownEventNames []string
 }
 
 // CatalogFilter narrows Catalog. Tags match any (overlap); Difficulties are rounded average levels 1..6 (0: no
@@ -247,9 +284,12 @@ type CatalogItem struct {
 type CatalogFilter struct {
 	Search         string
 	Infrastructure string
+	Fit            string
 	Tags           []string
 	Difficulties   []int32
 	Attached       string
+	// ViewerID: whose events are named among those that already showed a module.
+	ViewerID uuid.UUID
 }
 
 // Catalog lists what the event may attach.
@@ -261,16 +301,24 @@ func (r *Repository) Catalog(ctx context.Context, eventID uuid.UUID, filter Cata
 	if difficulties == nil {
 		difficulties = []int32{}
 	}
-	rows, err := r.q.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventID, Search: filter.Search, Infrastructure: filter.Infrastructure,
-		Tags: tags, Difficulties: difficulties, Attached: filter.Attached})
+	rows, err := r.q.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventID, Search: filter.Search, Infrastructure: filter.Infrastructure, Fit: filter.Fit,
+		Tags: tags, Difficulties: difficulties, Attached: filter.Attached, ViewerID: filter.ViewerID})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]CatalogItem, 0, len(rows))
 	for _, row := range rows {
-		item := CatalogItem{ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
+		item := CatalogItem{Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
 			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, TaskNames: row.TaskNames,
 			MatchedCount: int(row.MatchedCount), AvailableCount: int(row.AvailableCount)}
+		item.ShownCount, item.ShownEventNames = int(row.ShownCount), row.ShownEventNames
+		if item.ShownEventNames == nil {
+			item.ShownEventNames = []string{}
+		}
+		if row.ShownCount > 0 {
+			last := row.LastShownAt
+			item.LastShownAt = &last
+		}
 		if item.TaskNames == nil {
 			item.TaskNames = []string{}
 		}
@@ -295,8 +343,8 @@ type TagCount struct {
 
 // CatalogTags ranks the tags of the exercises Catalog offers the event; an
 // empty prefix returns the most used.
-func (r *Repository) CatalogTags(ctx context.Context, eventID uuid.UUID, prefix string, limit int32) ([]TagCount, error) {
-	rows, err := r.q.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventID, Prefix: prefix, LimitVal: limit})
+func (r *Repository) CatalogTags(ctx context.Context, eventID, viewerID uuid.UUID, prefix string, limit int32) ([]TagCount, error) {
+	rows, err := r.q.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventID, ViewerID: viewerID, Prefix: prefix, LimitVal: limit})
 	if err != nil {
 		return nil, err
 	}
@@ -305,4 +353,114 @@ func (r *Repository) CatalogTags(ctx context.Context, eventID uuid.UUID, prefix 
 		out = append(out, TagCount{Tag: row.Tag, Count: row.ExerciseCount})
 	}
 	return out, nil
+}
+
+// knownTime reads a moment a query answers with the epoch when it is not known.
+func knownTime(value time.Time) *time.Time {
+	if value.Unix() <= 0 {
+		return nil
+	}
+	return &value
+}
+
+func secondsFromDB(value pgtype.Int4) *int32 {
+	if !value.Valid {
+		return nil
+	}
+	v := value.Int32
+	return &v
+}
+
+func seconds(value *int32) pgtype.Int4 {
+	if value == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: *value, Valid: true}
+}
+
+// SetShowing gives active modules one "show" setting; returns how many changed.
+func (r *Repository) SetShowing(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, s eventExerciseModel.Showing) (int64, error) {
+	return r.q.SetEventExerciseShowing(ctx, postgres.SetEventExerciseShowingParams{EventID: eventID, Ids: ids, OpenMode: int16(s.OpenMode),
+		OpenAt: timestamptz(s.OpenAt), OpenAfterSeconds: seconds(s.OpenAfterSeconds), CloseAt: timestamptz(s.CloseAt), CloseAfterSeconds: seconds(s.CloseAfterSeconds)})
+}
+
+func timeFromDB(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	at := value.Time
+	return &at
+}
+
+func timestamptz(value *time.Time) pgtype.Timestamptz {
+	if value == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
+// SetPlacement stores the order, the way of opening and the times of an active attachment; ErrNoRows when it is not active.
+func (r *Repository) SetPlacement(ctx context.Context, eventID, id uuid.UUID, p eventExerciseModel.Placement) (eventExerciseModel.EventExercise, error) {
+	row, err := r.q.UpdateEventExercisePlacement(ctx, postgres.UpdateEventExercisePlacementParams{ID: id, EventID: eventID, SortOrder: p.SortOrder, OpenMode: int16(p.OpenMode), OpenAt: timestamptz(p.OpenAt), CloseAt: timestamptz(p.CloseAt),
+		OpenAfterSeconds: seconds(p.OpenAfterSeconds), CloseAfterSeconds: seconds(p.CloseAfterSeconds)})
+	if err != nil {
+		return eventExerciseModel.EventExercise{}, err
+	}
+	return ToDomain(row), nil
+}
+
+// Open presses the button of a big task: opened_at is the clock of the database. opened is false when it was already open
+// (the same moment stays); a task that is not "by the button" or not active gives pgx.ErrNoRows through Get.
+func (r *Repository) Open(ctx context.Context, eventID, id uuid.UUID) (set eventExerciseModel.EventExercise, opened bool, err error) {
+	row, err := r.q.OpenEventExercise(ctx, postgres.OpenEventExerciseParams{ID: id, EventID: eventID})
+	if err == nil {
+		return ToDomain(row), true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return eventExerciseModel.EventExercise{}, false, err
+	}
+	set, err = r.GetByID(ctx, eventID, id)
+	return set, false, err
+}
+
+// LockEvent locks the attachments of the event: the writers of the "after" links take turns.
+func (r *Repository) LockEvent(ctx context.Context, eventID uuid.UUID) error {
+	_, err := r.q.LockEventExercisesOfEvent(ctx, eventID)
+	return err
+}
+
+// After lists, for every attachment of the event that has any, the attachments it comes after.
+func (r *Repository) After(ctx context.Context, eventID uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	rows, err := r.q.ListEventExerciseAfter(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID][]uuid.UUID{}
+	for _, row := range rows {
+		out[row.EventExerciseID] = append(out[row.EventExerciseID], row.AfterID)
+	}
+	return out, nil
+}
+
+// DropAfterLinks removes every "after" link of the attachment, in both directions.
+func (r *Repository) DropAfterLinks(ctx context.Context, eventID, id uuid.UUID) error {
+	return r.q.DeleteEventExerciseAfterLinks(ctx, postgres.DeleteEventExerciseAfterLinksParams{EventID: eventID, EventExerciseID: id})
+}
+
+// SetSortOrder places an active attachment among the big tasks; 0 rows: it is not active.
+func (r *Repository) SetSortOrder(ctx context.Context, eventID, id uuid.UUID, order int32) (int64, error) {
+	return r.q.SetEventExerciseSortOrder(ctx, postgres.SetEventExerciseSortOrderParams{ID: id, EventID: eventID, SortOrder: order})
+}
+
+// ReplaceAfter makes after the whole list of attachments the attachment comes after.
+func (r *Repository) ReplaceAfter(ctx context.Context, eventID, id uuid.UUID, after []uuid.UUID) error {
+	if err := r.q.DeleteEventExerciseAfter(ctx, postgres.DeleteEventExerciseAfterParams{EventID: eventID, EventExerciseID: id}); err != nil {
+		return err
+	}
+	for _, other := range after {
+		if err := r.q.CreateEventExerciseAfter(ctx, postgres.CreateEventExerciseAfterParams{EventID: eventID, EventExerciseID: id, AfterID: other}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

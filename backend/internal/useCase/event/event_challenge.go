@@ -2,10 +2,11 @@ package event
 
 import (
 	"context"
+	"maps"
+	"time"
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
@@ -13,8 +14,8 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventChallengeGroupModel "github.com/cybericebox/backend/internal/model/eventChallengeGroup"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // ListEventChallenges returns the immutable board snapshot for one explicit
@@ -39,10 +40,6 @@ func (u *EventUseCase) ListEventChallenges(ctx context.Context, eventID, eventEx
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenge prerequisites").Err()
 	}
-	e, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
 	items := make([]EventChallengeView, 0, len(rows))
 	for _, row := range rows {
 		prerequisiteIDs := prerequisites[row.ID]
@@ -50,7 +47,6 @@ func (u *EventUseCase) ListEventChallenges(ctx context.Context, eventID, eventEx
 			prerequisiteIDs = []uuid.UUID{}
 		}
 		view := toEventChallengeView(row, prerequisiteIDs)
-		view.EffectivePoints = e.EffectiveStaticPoints(row.Points, row.ScoringOverride)
 		if status, found := availability[row.ID]; found {
 			view.Availability = ChallengeAvailability{Preparing: status.Preparing, Ready: status.Ready, Available: status.Available, Failed: status.Failed, Total: status.Total}
 		}
@@ -115,10 +111,26 @@ func (u *EventUseCase) BulkUpdateChallengeScoring(ctx context.Context, eventID, 
 		}
 		items = append(items, item)
 	}
+	moved := false
 	for i := range items {
+		before := challengeFacts(items[i])
 		items[i].SetScoringOverride(in.Override)
 		if _, err = challenges.UpdateScoring(txCtx, items[i]); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to update event challenge scoring").Err()
+		}
+		after := challengeFacts(items[i])
+		if maps.Equal(before, after) {
+			continue
+		}
+		moved = true
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: items[i].ID, Before: before, After: after}); err != nil {
+			return err
+		}
+	}
+	if moved {
+		if err = u.announceScoreboardReloadIn(txCtx, txRepo, eventID, time.Now()); err != nil {
+			return err
 		}
 	}
 	if err = unit.Save(); err != nil {
@@ -148,28 +160,51 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 		}
 		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event challenge").Err()
 	}
-	if err = challenge.SetPoints(in.Points); err != nil {
-		return EventChallengeView{}, err
+	previous := challenge
+	if in.PointsFromTable {
+		challenge.PointsManual = false
+	} else {
+		if err = challenge.SetPoints(in.Points); err != nil {
+			return EventChallengeView{}, err
+		}
+		// The editor sends the value with every save: only a changed one is set by hand.
+		challenge.PointsManual = challenge.PointsManual || challenge.Points != previous.Points
 	}
 	challenge.SetHintsEnabled(in.HintsEnabled)
 	if err = challenge.SetMaxFlagAttempts(in.MaxFlagAttempts.Or(challenge.MaxFlagAttempts)); err != nil {
 		return EventChallengeView{}, err
 	}
 	// Visibility is per set (SetEventExerciseVisibility); a task keeps it.
-	updated, err := u.eventChallenges.Update(ctx, challenge)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return EventChallengeView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
+	var updated eventChallengeModel.EventChallenge
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		if updated, updateErr = tx.eventChallenges.Update(txCtx, challenge); updateErr != nil {
+			if repositoryTools.IsObjectNotFoundError(updateErr) {
+				return eventChallengeModel.ErrEventChallengeNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event challenge").Err()
 		}
-		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event challenge").Err()
+		if in.PointsFromTable {
+			if _, updateErr = tx.eventChallenges.ApplyPointsTable(txCtx, eventID, challengeID); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to apply the points table").Err()
+			}
+			if updated, updateErr = tx.eventChallenges.GetByID(txCtx, eventExerciseID, challengeID); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to get event challenge").Err()
+			}
+		}
+		// A new value moves the points already earned for the task.
+		if updated.Points != previous.Points {
+			if updateErr = tx.announceScoreboardReload(txCtx, eventID, time.Now()); updateErr != nil {
+				return updateErr
+			}
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challengeID,
+			Before: challengeFacts(previous), After: challengeFacts(updated)})
+	}); err != nil {
+		return EventChallengeView{}, err
 	}
-	view := toEventChallengeView(updated)
-	e, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
-	view.EffectivePoints = e.EffectiveStaticPoints(updated.Points, updated.ScoringOverride)
-	return view, nil
+	return toEventChallengeView(updated), nil
 }
 
 // publishReadyBoardChallenge makes a manager's board-publish action effective
@@ -178,90 +213,6 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 // only after the event's strict barrier opened.
 func (u *EventUseCase) publishReadyBoardChallenge(ctx context.Context, eventID, _ uuid.UUID) error {
 	return u.publishAvailableChallenges(ctx, eventID)
-}
-
-// ReorderEventChallenges assigns a complete manager-provided order to an
-// active bundle. Orders are first moved to a disjoint negative range, then
-// written back sequentially in one transaction, so swaps cannot trip the
-// database uniqueness constraint midway through the operation.
-func (u *EventUseCase) ReorderEventChallenges(ctx context.Context, eventID, eventExerciseID uuid.UUID, in ReorderEventChallengesInput) error {
-	if u.uow == nil {
-		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
-	}
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer unit.Restore()
-	attachment, err := eventExerciseRepo.New(txRepo).GetByID(txCtx, eventID, eventExerciseID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventExerciseModel.ErrEventExerciseNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
-	}
-	if attachment.Status != eventExerciseModel.StatusActive {
-		return eventExerciseModel.ErrEventExerciseNotActive.Err()
-	}
-	challenges := eventChallengeRepo.New(txRepo)
-	current, err := challenges.List(txCtx, eventExerciseID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
-	}
-	if !sameChallengeSet(current, in.ChallengeIDs) {
-		return eventChallengeModel.ErrEventChallengeOrderInvalid.Err()
-	}
-	if err = challenges.VacateOrders(txCtx, eventExerciseID); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to prepare event challenge order").Err()
-	}
-	for order, id := range in.ChallengeIDs {
-		affected, setErr := challenges.SetOrder(txCtx, eventExerciseID, id, int32(order))
-		if setErr != nil {
-			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to reorder event challenge").Err()
-		}
-		if affected != 1 {
-			return eventChallengeModel.ErrEventChallengeOrderInvalid.Err()
-		}
-	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to reorder event challenges").Err()
-	}
-	return nil
-}
-
-// ReorderGroupChallenges sets the board order inside one group across the
-// event's active sets: the list must name every challenge of the group once.
-// The participant board reads the same order.
-func (u *EventUseCase) ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in ReorderGroupChallengesInput) error {
-	if u.uow == nil {
-		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
-	}
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer unit.Restore()
-	challenges := eventChallengeRepo.New(txRepo)
-	current, err := challenges.GroupChallengeIDs(txCtx, eventID, in.GroupID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list group challenges").Err()
-	}
-	if !sameIDSet(current, in.ChallengeIDs) {
-		return eventChallengeModel.ErrEventChallengeBoardOrderInvalid.Err()
-	}
-	for order, id := range in.ChallengeIDs {
-		affected, setErr := challenges.SetBoardOrder(txCtx, eventID, id, int32(order))
-		if setErr != nil {
-			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to reorder group challenge").Err()
-		}
-		if affected != 1 {
-			return eventChallengeModel.ErrEventChallengeBoardOrderInvalid.Err()
-		}
-	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to reorder group challenges").Err()
-	}
-	return nil
 }
 
 func sameIDSet(current, proposed []uuid.UUID) bool {
@@ -281,57 +232,7 @@ func sameIDSet(current, proposed []uuid.UUID) bool {
 	return len(known) == 0
 }
 
-// SetEventExerciseVisibility shows or hides a whole set on the participant
-// board: its tasks share one infrastructure, so a set is all-or-nothing.
-func (u *EventUseCase) SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error {
-	link, err := u.activeAttachment(ctx, eventID, eventExerciseID)
-	if err != nil {
-		return err
-	}
-	board, err := u.eventChallenges.List(ctx, link.ID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
-	}
-	changed := false
-	for _, challenge := range board {
-		changed = changed || challenge.Published != published
-	}
-	if !changed {
-		return nil
-	}
-	if err = u.eventChallenges.SetPublishedForExercise(ctx, link.ID, published); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to update set visibility").Err()
-	}
-	if published {
-		if err = u.publishReadyBoardChallenge(ctx, eventID, link.ID); err != nil {
-			return err
-		}
-	}
-	if u.supportsLabAccessPolicy() {
-		return u.RequestEventLabAccessSyncs(ctx, eventID)
-	}
-	return nil
-}
-
-func sameChallengeSet(current []eventChallengeModel.EventChallenge, proposed []uuid.UUID) bool {
-	if len(current) != len(proposed) {
-		return false
-	}
-	known := make(map[uuid.UUID]struct{}, len(current))
-	for _, challenge := range current {
-		known[challenge.ID] = struct{}{}
-	}
-	for _, id := range proposed {
-		if _, ok := known[id]; !ok {
-			return false
-		}
-		delete(known, id)
-	}
-	return len(known) == 0
-}
-
-// UpdateEventChallengeRelations atomically assigns an optional event-local
-// group and replaces prerequisites. Every referenced challenge must belong to
+// UpdateEventChallengeRelations atomically replaces the prerequisites of a task. Every referenced challenge must belong to
 // the same active bundle, preventing cross-event leakage through IDs.
 func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in UpdateEventChallengeRelationsInput) error {
 	if u.uow == nil {
@@ -357,9 +258,9 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
 	}
-	known := make(map[uuid.UUID]struct{}, len(current))
+	known := make(map[uuid.UUID]eventChallengeModel.TaskType, len(current))
 	for _, challenge := range current {
-		known[challenge.ID] = struct{}{}
+		known[challenge.ID] = challenge.TaskType
 	}
 	if _, ok := known[challengeID]; !ok {
 		return eventChallengeModel.ErrEventChallengeNotFound.Err()
@@ -369,7 +270,8 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 		if id == challengeID {
 			return eventChallengeModel.ErrEventChallengePrerequisitesInvalid.Err()
 		}
-		if _, ok := known[id]; !ok {
+		// A theory task is never "done", so nothing can wait for it.
+		if taskType, ok := known[id]; !ok || taskType == eventChallengeModel.TaskTypeTheory {
 			return eventChallengeModel.ErrEventChallengePrerequisitesInvalid.Err()
 		}
 		if _, duplicate := seen[id]; duplicate {
@@ -383,27 +285,6 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 	}
 	if cyclic {
 		return eventChallengeModel.ErrEventChallengePrerequisitesCycle.Err()
-	}
-	if in.GroupID != nil {
-		groups, groupErr := eventChallengeGroupRepo.New(txRepo).List(txCtx, eventID)
-		if groupErr != nil {
-			return model.ErrPlatform.WithError(groupErr).WithMessage("Failed to list challenge groups").Err()
-		}
-		found := false
-		for _, group := range groups {
-			if group.ID == *in.GroupID {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return eventChallengeGroupModel.ErrChallengeGroupNotFound.Err()
-		}
-	}
-	if affected, setErr := challenges.SetGroup(txCtx, eventExerciseID, challengeID, in.GroupID); setErr != nil {
-		return model.ErrPlatform.WithError(setErr).WithMessage("Failed to assign challenge group").Err()
-	} else if affected != 1 {
-		return eventChallengeModel.ErrEventChallengeNotFound.Err()
 	}
 	if err = challenges.ReplacePrerequisites(txCtx, challengeID, in.PrerequisiteIDs); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to replace challenge prerequisites").Err()
@@ -458,7 +339,7 @@ func prerequisiteReachesTarget(edges map[uuid.UUID][]uuid.UUID, current, target 
 }
 
 func toEventChallengeView(value eventChallengeModel.EventChallenge, prerequisiteIDs ...[]uuid.UUID) EventChallengeView {
-	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, GroupID: value.GroupID, Order: value.Order, BoardOrder: value.BoardOrder, Points: value.Points, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
+	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, Order: value.Order, Points: value.Points, PointsManual: value.PointsManual, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
 		Hints: make([]ChallengeHintView, 0, len(value.Hints))}
 	for _, hint := range value.Hints {
 		cost, _ := value.HintCost(hint.ID)
@@ -499,13 +380,22 @@ func (u *EventUseCase) UpdateChallengeHintCosts(ctx context.Context, eventID, ev
 	for _, item := range costs {
 		next[item.HintID] = item.Cost
 	}
+	overridesBefore := len(challenge.HintCosts)
 	if err = challenge.SetHintCosts(next); err != nil {
 		return EventChallengeView{}, err
 	}
-	if affected, setErr := u.eventChallenges.SetHintCosts(ctx, challenge); setErr != nil {
-		return EventChallengeView{}, model.ErrPlatform.WithError(setErr).WithMessage("Failed to save hint costs").Err()
-	} else if affected == 0 {
-		return EventChallengeView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if affected, setErr := tx.eventChallenges.SetHintCosts(txCtx, challenge); setErr != nil {
+			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to save hint costs").Err()
+		} else if affected == 0 {
+			return eventChallengeModel.ErrEventChallengeNotFound.Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeHintCosts,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challengeID,
+			Before: eventJournalModel.Facts{"hint_costs_set": overridesBefore},
+			After:  eventJournalModel.Facts{"hint_costs_set": len(challenge.HintCosts), "hints_changed": len(costs)}})
+	}); err != nil {
+		return EventChallengeView{}, err
 	}
 	return toEventChallengeView(challenge), nil
 }
@@ -528,4 +418,19 @@ func (u *EventUseCase) ListHintUnlocks(ctx context.Context, eventID uuid.UUID) (
 			HintID: row.HintID, HintIndex: row.HintIndex, UnlockedBy: by, UnlockedByName: row.UnlockedByName, UnlockedAt: row.UnlockedAt, Cost: row.Cost})
 	}
 	return out, nil
+}
+
+// challengeFacts is the short state of a task's event settings as the event journal keeps it.
+func challengeFacts(c eventChallengeModel.EventChallenge) eventJournalModel.Facts {
+	attempts := any(nil)
+	if c.MaxFlagAttempts != nil {
+		attempts = int(*c.MaxFlagAttempts)
+	}
+	// The task's own scoring; null while it follows the event's.
+	mode, percent, floor := any(nil), any(nil), any(nil)
+	if o := c.ScoringOverride; o != nil {
+		mode, percent, floor = int(o.Mode), int(o.MinPercent), int(o.FloorAtPercent)
+	}
+	return eventJournalModel.Facts{"points": int(c.Points), "hints_enabled": c.HintsEnabled, "max_flag_attempts": attempts,
+		"mode": mode, "min_percent": percent, "floor_percent": floor}
 }

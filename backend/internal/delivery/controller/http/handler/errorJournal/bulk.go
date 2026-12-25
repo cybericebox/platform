@@ -86,7 +86,7 @@ func (h *Handler) bulkSetStatus(status errorJournalModel.Status) gin.HandlerFunc
 			out.Results = append(out.Results, item)
 			_ = h.useCase.RecordAdminAction(c.Request.Context(), adminAuditUseCase.Entry{
 				ActorID:        claims.UserID,
-				Permission:     string(rbac.PermPlatformErrorsWrite),
+				Permission:     audit.Permission(c, rbac.PermPlatformErrorsWrite),
 				Method:         c.Request.Method,
 				Route:          c.FullPath(),
 				ResponseStatus: code,

@@ -27,6 +27,7 @@ func TestRenderManifestPublicPrivateAndBoundary(t *testing.T) {
 			now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 			id := uuid.Must(uuid.NewV4())
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			publish := now.Add(-time.Hour)
 			if tc.hidden {
 				publish = now.Add(-time.Hour)
@@ -45,7 +46,7 @@ func TestRenderManifestPublicPrivateAndBoundary(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, renderRevision("revision-one", v.Event.Status), v.Revision)
+			require.Equal(t, renderRevision("revision-one", v.Event.Status, v.passed), v.Revision)
 			require.Equal(t, now.Add(500*time.Millisecond).UnixMilli(), v.CacheUntil)
 			if tc.preview {
 				require.Equal(t, "staff", v.Audience)
@@ -60,11 +61,38 @@ func TestRenderPageRejectsConcurrentPublicationBeforeStatistics(t *testing.T) {
 	now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 	id := uuid.Must(uuid.NewV4())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	q.EXPECT().GetEventByID(gomock.Any(), id).Return(postgres.Event{ID: id, LifecycleConfigured: true, PublishAt: now.Add(-time.Hour), StartAt: now.Add(time.Hour)}, nil)
 	q.EXPECT().GetEventRenderMetadata(gomock.Any(), postgres.GetEventRenderMetadataParams{EventID: id}).Return(postgres.GetEventRenderMetadataRow{Revision: "r1", Allowed: true}, nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), id).Return(postgres.EventConfig{EventID: id}, nil)
 	q.EXPECT().GetEventRenderDocument(gomock.Any(), postgres.GetEventRenderDocumentParams{EventID: id}).Return(postgres.GetEventRenderDocumentRow{Revision: "r2", Allowed: true, Document: []byte(`{"blocks":[]}`)}, nil)
 	uc := NewEventUseCase(Dependencies{Repo: q})
-	_, err := uc.GetEventRenderPage(context.Background(), id, "", renderRevision("r1", eventModel.LifecyclePublished), false, now)
+	_, err := uc.GetEventRenderPage(context.Background(), id, "", renderRevision("r1", eventModel.LifecyclePublished, now.Add(-time.Hour)), false, now)
 	require.ErrorIs(t, err, ErrRenderRevisionChanged)
+}
+
+// A block set to appear at a moment changes the page inside one phase: the revision changes with it, so the page kept
+// with its placeholder is not served afterwards.
+func TestRenderRevisionChangesAtTheMomentABlockAppears(t *testing.T) {
+	now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
+	at := now.Add(500 * time.Millisecond)
+	id := uuid.Must(uuid.NewV4())
+	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(postgres.Event{ID: id, LifecycleConfigured: true, PublishAt: now.Add(-time.Hour), StartAt: now.Add(time.Hour)}, nil).Times(3)
+	q.EXPECT().GetEventRenderMetadata(gomock.Any(), gomock.Any()).Return(postgres.GetEventRenderMetadataRow{Revision: "r1", Allowed: true,
+		ShowDates: []byte(`["` + at.Format(time.RFC3339Nano) + `","not a date"]`)}, nil).Times(3)
+	q.EXPECT().GetEventConfig(gomock.Any(), id).Return(postgres.EventConfig{EventID: id}, nil).Times(3)
+	uc := NewEventUseCase(Dependencies{Repo: q})
+	read := func(moment time.Time) EventRenderManifestView {
+		view, err := uc.GetEventRenderManifest(context.Background(), id, "", false, moment)
+		require.NoError(t, err)
+		return view
+	}
+
+	before, again, after := read(now), read(now.Add(100*time.Millisecond)), read(at)
+
+	require.Equal(t, before.Revision, again.Revision)
+	require.NotEqual(t, before.Revision, after.Revision)
+	require.Equal(t, at.UnixMilli(), before.CacheUntil, "not cached past the moment")
 }

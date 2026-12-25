@@ -42,7 +42,7 @@ func TestAttachExercise_RunningEventAsksTheResourceGate(t *testing.T) {
 	now := time.Now()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(labVersion(versionID, exerciseID, now), nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID}, nil).AnyTimes()
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	q.EXPECT().EventHasActiveExerciseFamily(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID}, nil).AnyTimes()
 	q.EXPECT().ListEventExercises(gomock.Any(), eventID).Return(nil, nil).AnyTimes()
@@ -95,7 +95,7 @@ func gatedChangeFixture(t *testing.T, oldPreset, newPreset string, gate *fakeRes
 	forkVersion.ExerciseID = forkID
 	q.EXPECT().FindEventFork(gomock.Any(), gomock.Any()).Return(postgres.Exercise{ID: forkID, Scope: int16(exerciseModel.ScopeEvent), PublishedVersionID: uuid.NullUUID{UUID: newID, Valid: true}}, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), forkID).Return(postgres.Exercise{ID: forkID, Scope: int16(exerciseModel.ScopeEvent)}, nil).AnyTimes()
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID}, nil).AnyTimes()
 	q.EXPECT().ListEventExercises(gomock.Any(), eventID).Return([]postgres.EventExercise{attachment}, nil).AnyTimes()
 	q.EXPECT().ListVersionVariantDevices(gomock.Any(), gomock.Any()).Return([]postgres.ListVersionVariantDevicesRow{{VersionID: oldID, ExerciseID: exerciseID, Variants: oldVariants}}, nil).AnyTimes()
@@ -139,7 +139,7 @@ func TestUpdateEventExercise_AGrowingVersionAsksTheResourceGate(t *testing.T) {
 func TestForkEventExercise_AGrowingCopyAsksTheResourceGate(t *testing.T) {
 	gate := &fakeResourceGate{err: eventExerciseModel.ErrEventExerciseExists.Err()}
 	uc, unit, eventID, attachmentID, _ := gatedChangeFixture(t, "micro", "large", gate)
-	_, err := uc.ForkEventExercise(context.Background(), eventID, attachmentID, uuid.Must(uuid.NewV7()), false)
+	_, err := uc.ForkEventExercise(withAnyStaff(context.Background(), eventID), eventID, attachmentID, uuid.Must(uuid.NewV7()), false)
 	if !errors.Is(err, eventExerciseModel.ErrEventExerciseExists.Err()) || gate.called != 1 || unit.saved {
 		t.Fatalf("a copy that grew beyond the reservation must not be switched to: err=%v called=%d saved=%v", err, gate.called, unit.saved)
 	}

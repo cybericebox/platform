@@ -1,5 +1,6 @@
 -- Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
--- across events; the moderators team is never counted. Period bounds are
+-- across events; the moderators team and hidden teams are never counted, and the competing
+-- figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
 -- [from_at, to_at), aligned to UTC days. Lifecycle status codes match
 -- eventModel.LifecycleStatus: 0 not published, 1 published, 2 started,
 -- 3 finished, 4 withdrawn.
@@ -31,6 +32,7 @@ WITH days AS (
     WHERE p.created_at >= sqlc.arg(from_at)::timestamptz AND p.created_at < sqlc.arg(to_at)::timestamptz
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY 1
 )
 SELECT days.day::date                        AS day,
@@ -53,7 +55,7 @@ WITH scoped AS (
                 WHEN NOT e.lifecycle_configured THEN 0
                 WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
                 WHEN sqlc.arg(as_of)::timestamptz < e.publish_at THEN 0
-                WHEN sqlc.arg(as_of)::timestamptz < e.start_at THEN 1
+                WHEN NOT event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(as_of)::timestamptz) THEN 1
                 WHEN (e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                      OR (e.finish_at IS NOT NULL AND e.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
                 ELSE 2
@@ -73,8 +75,8 @@ ORDER BY status;
 -- name: ListPlatformAnalyticsEvents :many
 -- The events of the period (same scope as the status counts), newest start
 -- first, at most row_limit. total is the size of the whole scope. The figures
--- are aggregates per event: registered participants, teams (the moderators
--- team excluded), solves and the teams with at least one solve. The
+-- are aggregates per event: registered participants, competing teams (not hidden,
+-- not the moderators team, admitted), solves and the teams with at least one solve. The
 -- effective finish is the earlier of the scheduled and the manual finish
 -- (the epoch when there is none).
 WITH scoped AS (
@@ -96,17 +98,18 @@ WITH scoped AS (
     WHERE p.event_id IN (SELECT id FROM scoped)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 ), teams AS (
     SELECT t.event_id, count(*) AS n
     FROM event_teams t
-    WHERE t.event_id IN (SELECT id FROM scoped) AND NOT t.moderators
+    WHERE t.event_id IN (SELECT id FROM scoped) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     GROUP BY t.event_id
 ), solves AS (
     SELECT tc.event_id, count(*) AS n, count(DISTINCT tc.event_team_id) AS teams
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM scoped)
     GROUP BY tc.event_id
 )
@@ -139,8 +142,8 @@ ORDER BY s.start_at DESC, s.id DESC;
 -- name: ListPlatformAnalyticsEventsPage :many
 -- The events of the period (same scope as the status counts), filtered by a search over the tag and the name,
 -- sorted by a column of the table and cut to one page. total is the size of the filtered scope. The figures
--- are aggregates per event: registered participants, teams (the moderators
--- team excluded), solves and the teams with at least one solve. The
+-- are aggregates per event: registered participants, competing teams (not hidden,
+-- not the moderators team, admitted), solves and the teams with at least one solve. The
 -- effective finish is the earlier of the scheduled and the manual finish
 -- (the epoch when there is none).
 WITH scoped AS (
@@ -160,17 +163,18 @@ WITH scoped AS (
     WHERE p.event_id IN (SELECT id FROM scoped)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 ), teams AS (
     SELECT t.event_id, count(*) AS n
     FROM event_teams t
-    WHERE t.event_id IN (SELECT id FROM scoped) AND NOT t.moderators
+    WHERE t.event_id IN (SELECT id FROM scoped) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     GROUP BY t.event_id
 ), solves AS (
     SELECT tc.event_id, count(*) AS n, count(DISTINCT tc.event_team_id) AS teams
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM scoped)
     GROUP BY tc.event_id
 )
@@ -198,6 +202,16 @@ FROM scoped s
 LEFT JOIN participants pa ON pa.event_id = s.id
 LEFT JOIN teams te ON te.event_id = s.id
 LEFT JOIN solves so ON so.event_id = s.id
+WHERE COALESCE(cardinality(sqlc.arg(statuses)::smallint[]), 0) = 0
+   OR (CASE
+            WHEN NOT s.lifecycle_configured THEN 0
+            WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
+            WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
+                 OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
+            ELSE 2
+        END)::smallint = ANY (sqlc.arg(statuses)::smallint[])
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'start' AND sqlc.arg(sort_dir)::text = 'asc' THEN s.start_at END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'start' AND sqlc.arg(sort_dir)::text = 'desc' THEN s.start_at END DESC,
@@ -252,6 +266,7 @@ WITH next AS (
     WHERE p.event_id IN (SELECT id FROM next)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 )
 SELECT n.id                                  AS event_id,

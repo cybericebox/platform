@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
@@ -92,7 +94,7 @@ func TestListDispatchesCursor(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
 	}
-	if uc.filter.Cursor != ids[0].String() || uc.filter.Status != "done" || uc.filter.Limit != 3 {
+	if uc.filter.Cursor != ids[0].String() || !slices.Equal(uc.filter.Statuses, []string{"done"}) || uc.filter.Limit != 3 {
 		t.Fatalf("filter = %+v", uc.filter)
 	}
 	var body struct {
@@ -264,7 +266,7 @@ func TestListDispatchesPageNumberMode(t *testing.T) {
 	}
 	if uc.filter.Limit != 20 || uc.filter.Offset != 40 || uc.filter.SortBy != "recipient" ||
 		uc.filter.SortDir != "asc" ||
-		uc.filter.Status != "done" ||
+		!slices.Equal(uc.filter.Statuses, []string{"done"}) ||
 		uc.filter.Cursor != "" {
 		t.Fatalf("filter = %+v", uc.filter)
 	}
@@ -306,15 +308,41 @@ func TestDispatchFacetsReadTheLogFilters(t *testing.T) {
 	w := get(
 		"/api/notifications/dispatches/facets?field=status&type=invite&channel=email&recipient=ann&from=2026-10-01T00:00:00Z",
 	)
-	if w.Code != http.StatusOK || uc.facetField != "status" || uc.filter.Type != "invite" ||
-		uc.filter.Channel != "email" ||
+	if w.Code != http.StatusOK || uc.facetField != "status" || !slices.Equal(uc.filter.Types, []string{"invite"}) ||
+		!slices.Equal(uc.filter.Channels, []string{"email"}) ||
 		uc.filter.Recipient != "ann" ||
 		!strings.Contains(w.Body.String(), `"Counts":{"done":4}`) {
 		t.Fatalf("facets: %d %s %+v", w.Code, w.Body.String(), uc.filter)
 	}
-	for _, bad := range []string{"?field=bogus", "?field=status&from=yesterday"} {
+	first, second := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	w = get("/api/notifications/dispatches/facets?field=type&type=invite&type=other&status=done&status=error&channel=email&channel=in_app&result=done&result=error&transport=event&transport=env&event=" + first.String() + "&event=" + second.String())
+	if w.Code != http.StatusOK || !slices.Equal(uc.filter.Types, []string{"invite", "other"}) || !slices.Equal(uc.filter.Statuses, []string{"done", "error"}) ||
+		!slices.Equal(uc.filter.Channels, []string{"email", "in_app"}) || !slices.Equal(uc.filter.Results, []string{"done", "error"}) ||
+		!slices.Equal(uc.filter.Transports, []string{"event", "env"}) || !slices.Equal(uc.filter.EventIDs, []uuid.UUID{first, second}) {
+		t.Fatalf("several values: %d %+v", w.Code, uc.filter)
+	}
+	for _, bad := range []string{"?field=bogus", "?field=status&from=yesterday", "?field=status&event=" + first.String() + "&event=nope"} {
 		if w = get("/api/notifications/dispatches/facets" + bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%s must be refused: %d", bad, w.Code)
 		}
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (passThroughProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+func TestDetailResponseCarriesTheReasonCodes(t *testing.T) {
+	out := toDetailResponse(dispatchModel.DispatchDetail{Targets: []dispatchModel.DispatchTarget{{
+		Channel: "email", Status: "skipped", ReasonCode: dispatchModel.ReasonSkippedReservedDomain,
+		FallbackReasonCode: dispatchModel.ReasonSMTPDestinationBlocked,
+	}}})
+	if got := out.Targets[0]; got.ReasonCode != "skipped_reserved_domain" || got.FallbackReasonCode != "smtp_destination_blocked" {
+		t.Fatalf("target = %+v", got)
 	}
 }

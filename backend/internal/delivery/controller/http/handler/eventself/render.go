@@ -11,6 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -20,8 +24,6 @@ import (
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUC "github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/gin-gonic/gin"
-	"github.com/gofrs/uuid"
 )
 
 type EventRenderUseCase interface {
@@ -57,12 +59,12 @@ func NewEventRenderAPIHandler(uc EventRenderUseCase, prot IProtection, cfg confi
 }
 func (h *EventRenderHandler) Init(router *gin.RouterGroup) {
 	// Issuance retains the ordinary API session gate and tenant/staff policy.
-	router.POST("events/self/render-grant", h.noStore, h.prot.RequirePermission(rbac.PermSelf), h.resolveGrantTenant, h.grant)
+	router.POST("events/self/render-grant", h.noStore, h.prot.Route(authz.AnyOf(authz.SourceTenant, authz.EventRead), h.prot.RequirePermission(rbac.PermSelf)), h.resolveGrantTenant, h.grant)
 	// The render routes are for the event-frontend server only: the shared render secret is their
 	// whole gate (no permission, no Origin), and without it they do not exist (404). Grants are
 	// consumed only inside these handlers. They never inject rbac.Claims, so even a valid render
 	// token cannot authenticate any other route or mutation.
-	server := router.Group("render", h.requireSecret)
+	server := router.Group("render", h.prot.Route(authz.ServiceRoute(authz.ServiceRender), nil), h.requireSecret)
 	server.GET("key", h.key)
 	server.GET("events/:tag/manifest", h.manifest)
 	server.GET("events/:tag/page", h.page)
@@ -92,6 +94,7 @@ func (h *EventRenderHandler) requireSecret(ctx *gin.Context) {
 		response.AbortWithTooManyRequests(ctx, time.Second)
 		return
 	}
+	middleware.MarkCredentialChecked(ctx, string(authz.SourceService(authz.ServiceRender)))
 	ctx.Next()
 }
 
@@ -229,6 +232,8 @@ type eventRenderPageResponse struct {
 	Event     publicEventInfoResponse                  `json:"Event"`
 	Page      eventRenderDocumentResponse              `json:"Page"`
 	Variables map[string]any                           `json:"Variables"`
+	// NextChangeAt is the next moment another set of blocks is due (null when none is known).
+	NextChangeAt *time.Time `json:"NextChangeAt"`
 }
 type eventRenderDocumentResponse struct {
 	Slug     string                     `json:"Slug"`
@@ -296,5 +301,5 @@ func (h *EventRenderHandler) page(ctx *gin.Context) {
 		// A revision names one exact content: the server may keep this answer for good.
 		ctx.Header("Cache-Control", "private, max-age=31536000, immutable")
 	}
-	response.AbortWithData(ctx, eventRenderPageResponse{Revision: view.Revision, Event: toPublicEventInfoResponse(view.Event), Page: eventRenderDocumentResponse{Slug: view.Page.Slug, Title: view.Page.Title, Document: view.Document}, Variables: view.Variables, Images: view.Images})
+	response.AbortWithData(ctx, eventRenderPageResponse{Revision: view.Revision, Event: toPublicEventInfoResponse(view.Event), Page: eventRenderDocumentResponse{Slug: view.Page.Slug, Title: view.Page.Title, Document: view.Document}, Variables: view.Variables, Images: view.Images, NextChangeAt: view.NextChangeAt})
 }

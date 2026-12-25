@@ -15,12 +15,15 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	"github.com/cybericebox/backend/internal/model/clientip"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
 	appErr "github.com/cybericebox/backend/pkg/err"
@@ -36,6 +39,10 @@ type IUseCase interface {
 	ReissueCookie(pass authUseCase.SessionPass) (string, bool)
 	SignOut(ctx context.Context, sessionID uuid.UUID) error
 	RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
+	// SnapshotTargets reads the names of what an audited request is about to change.
+	SnapshotTargets(ctx context.Context, route, target string) []adminAuditUseCase.StoredTarget
+	// StepUpState is the last step-up of a session (RequireStepUp); read only on the routes that need one.
+	StepUpState(ctx context.Context, sessionID uuid.UUID) (secondFactorModel.StepUp, error)
 }
 
 // Limiter is the general request limiter; the gate asks it once the caller is known. A request without
@@ -52,6 +59,14 @@ type Protection struct {
 	ttl       time.Duration
 	recaptcha config.RecaptchaConfig
 	captcha   CaptchaVerifier
+	// streamRecheck is how often an open stream of an event-only session is checked again.
+	streamRecheck time.Duration
+	// stepUpRequired is AUTHZ_STEP_UP_REQUIRED: off, RequireStepUp lets every request through.
+	stepUpRequired bool
+	// rights reads the grants the admission of a route asks for (nil: no listed route opens); factors says who has a
+	// second factor.
+	rights  RightsStore
+	factors rights.Factors
 
 	recaptchaMu     sync.Mutex
 	recaptchaClient *recaptcha.Client
@@ -64,6 +79,12 @@ type Dependencies struct {
 	Limiter Limiter
 	// Captcha overrides the verifier chosen by Config.Captcha.Provider (tests).
 	Captcha CaptchaVerifier
+	// StreamRecheck is how often an open stream of an event-only session is checked again; zero: 15 seconds.
+	StreamRecheck time.Duration
+	// Rights reads the grants the routes ask for; nil opens no route that asks for a right.
+	Rights RightsStore
+	// Factors says who has a second factor; nil: nobody.
+	Factors rights.Factors
 }
 
 func New(deps Dependencies) *Protection {
@@ -73,6 +94,13 @@ func New(deps Dependencies) *Protection {
 		hosts:     deps.Config.Hosts,
 		ttl:       cookieLifetime(deps.Config),
 		recaptcha: deps.Config.Recaptcha,
+
+		stepUpRequired: deps.Config.Authz.StepUpRequired,
+		rights:         deps.Rights,
+		factors:        deps.Factors,
+	}
+	if p.streamRecheck = deps.StreamRecheck; p.streamRecheck <= 0 {
+		p.streamRecheck = defaultStreamRecheck
 	}
 	p.captcha = deps.Captcha
 	if p.captcha == nil {
@@ -101,11 +129,9 @@ func (p *Protection) RequireAPIHost(ctx *gin.Context) {
 	ctx.Next()
 }
 
-// RequirePermission is the single entry point that gates a route: it runs
-// checkAuthentication internally (hard-401 if required.RequireAuthentication()
-// is true, i.e. the permission is not public-optional; silent otherwise),
-// which injects the role into the request context. An unauthenticated caller
-// uses RolePublic only for permissions explicitly granted to that role.
+// RequirePermission is the sign-in gate of a route: required says only whether an anonymous caller may pass (a
+// public-optional permission) and names the line of the admin audit. What a signed-in caller may do on the route is
+// its rights (admit), asked here or in Route.
 func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc {
 	silentAuthCheck := required.RequireAuthentication() == false
 	return func(ctx *gin.Context) {
@@ -116,20 +142,67 @@ func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc
 			return
 		}
 
-		_, authenticated := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-		if !rbac.HasPermissionInContext(ctx.Request.Context(), required) &&
-			(authenticated || !rbac.RolePublic.HasPermission(required)) {
-			// The journal records which permission refused: refusals point at wrong permissions.
-			errjournal.SetPermission(ctx, string(required))
-			response.AbortWithForbidden(ctx)
-			// A refused administrative action by a signed-in user is worth a
-			// line too (probing shows up as a run of 403s).
-			p.recordAudit(ctx, required, http.StatusForbidden)
+		p.withChecker(ctx)
+		// A route that declares itself with this gate is admitted here; a route behind a group gate, in Route.
+		if decl, ok := DeclFromContext(ctx); ok && !p.admit(ctx, decl) {
+			// A refused administrative action by a signed-in user is worth a line too (probing shows up as a run
+			// of 403s).
+			p.recordAudit(ctx, required, http.StatusForbidden, nil)
 			return
 		}
+		// Read before the handler: a delete leaves nothing to name afterwards.
+		var known []adminAuditUseCase.StoredTarget
+		if ctx.Request.Method != http.MethodGet && ctx.Request.Method != http.MethodHead && isAuditedAction(required, ctx) {
+			known = p.useCase.SnapshotTargets(ctx.Request.Context(), ctx.FullPath(), routeTarget(ctx))
+		}
+		stop := p.guardEventStream(ctx)
+		defer stop()
 		ctx.Next()
-		p.recordAudit(ctx, required, response.FinalStatus(ctx))
+		p.recordAudit(ctx, required, response.FinalStatus(ctx), known)
 	}
+}
+
+// RequireStepUp gates a grant, role, group or owner change (access-control design §6.6): the session must have been
+// confirmed (POST /api/auth/step-up) within maxAge, else the answer is 401 with the step-up code
+// (secondFactorModel.ErrStepUpRequired), and the client confirms and repeats the request. It is not a dead session: the
+// cookie stays and no sign-in URL is advertised. With requireFactor the step-up must have been made with a second
+// factor (a passkey or an authenticator app): a password, a recent sign-in or a recovery code never pass (granting a
+// role that holds *, §6.6). It goes after RequirePermission, which puts the session in the context. With
+// AUTHZ_STEP_UP_REQUIRED off it lets every request through and reads nothing.
+func (p *Protection) RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		if p.stepUp(ctx, maxAge, requireFactor) {
+			ctx.Next()
+		}
+	}
+}
+
+// stepUp reports whether the session was confirmed recently enough; if not, it has answered the request.
+func (p *Protection) stepUp(ctx *gin.Context, maxAge time.Duration, requireFactor bool) bool {
+	if err := p.checkStepUp(ctx.Request.Context(), maxAge, requireFactor); err != nil {
+		response.AbortWithError(ctx, err)
+		return false
+	}
+	return true
+}
+
+// checkStepUp is the confirmation of the session of the context: nil, or why it does not count.
+func (p *Protection) checkStepUp(ctx context.Context, maxAge time.Duration, requireFactor bool) error {
+	if !p.stepUpRequired {
+		return nil
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok || claims.SessionID == uuid.Nil {
+		return secondFactorModel.ErrStepUpRequired.Err()
+	}
+	s, err := p.useCase.StepUpState(ctx, claims.SessionID)
+	if err != nil {
+		return err
+	}
+	if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
+		return secondFactorModel.ErrStepUpRequired.Err()
+	}
+	return nil
 }
 
 // auditRecordTimeout bounds writing one audit entry, detached from the request.
@@ -138,8 +211,13 @@ const auditRecordTimeout = 10 * time.Second
 // recordAudit writes the audit entry of an administrative action with the
 // status the client actually gets (a handler's error is only written by the
 // outer error handler, after this middleware returns).
-func (p *Protection) recordAudit(ctx *gin.Context, required rbac.Permission, status int) {
-	if !isAuditedAction(required, ctx) {
+func (p *Protection) recordAudit(
+	ctx *gin.Context,
+	required rbac.Permission,
+	status int,
+	known []adminAuditUseCase.StoredTarget,
+) {
+	if !isAuditedAction(required, ctx) || audit.Skipped(ctx) {
 		return
 	}
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -150,15 +228,25 @@ func (p *Protection) recordAudit(ctx *gin.Context, required rbac.Permission, sta
 	if target == "" {
 		target = routeTarget(ctx)
 	}
+	target = strings.TrimSpace(strings.Join(append([]string{target}, audit.Created(ctx)...), " "))
 	// The record must outlive a client that went away (or a deadline that cut the request): the action happened.
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx.Request.Context()), auditRecordTimeout)
 	defer cancel()
 	if err := p.useCase.RecordAdminAction(auditCtx, adminAuditUseCase.Entry{
-		ActorID: claims.UserID, Permission: string(required), Method: ctx.Request.Method,
-		Route: ctx.FullPath(), ResponseStatus: status, Target: target, Changes: audit.Changes(ctx),
+		ActorID: claims.UserID, Permission: audit.Permission(ctx, required), Method: ctx.Request.Method,
+		Route: ctx.FullPath(), ResponseStatus: status, Target: target, Known: known, Changes: audit.Changes(ctx),
+		IP: clientip.Public(clientaddr.FromRequest(ctx.Request)),
 	}); err != nil {
 		log.Warn().Err(err).Str("route", ctx.FullPath()).Msg("Failed to record admin audit action")
 	}
+}
+
+// readOnlyActions are the last segments of POST routes that change nothing (previews, counting an audience,
+// checks, lookups): they are POST only because their input does not fit in a URL. A new route of this sort uses one
+// of these names.
+var readOnlyActions = map[string]bool{
+	"preview": true, "audience-count": true, "check": true, "answer-check": true, "run-checks": true,
+	"lookup": true, "missing": true, "repositories": true,
 }
 
 // isAuditedAction decides what the admin audit log records:
@@ -166,9 +254,11 @@ func (p *Protection) recordAudit(ctx *gin.Context, required rbac.Permission, sta
 //     user's own inbox settings (notifications.self);
 //   - PermSelf writes only where PermSelf stands for staff work: the event
 //     manage area and the exercise catalog (the plain self-service writes —
-//     profile, sessions, flag submissions — are not administration), plus a user's own passkeys: adding
-//     and removing a sign-in method is an account-security event worth a line;
+//     profile, sessions, flag submissions — are not administration), plus a user's own passkeys, authenticator
+//     app and recovery codes: adding and removing a sign-in method or a factor is an account-security event worth a line;
 //   - GET exports (CSV/ZIP of people and results), which move PII out.
+//
+// A POST that only reads (readOnlyActions) is never an entry, whatever its permission.
 func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 	path := ctx.FullPath()
 	switch ctx.Request.Method {
@@ -176,6 +266,10 @@ func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 		return strings.Contains(path, "/export")
 	case http.MethodOptions:
 		return false
+	case http.MethodPost:
+		if readOnlyActions[path[strings.LastIndex(path, "/")+1:]] {
+			return false
+		}
 	}
 	if required == rbac.PermNotificationsSelf {
 		return false
@@ -183,7 +277,9 @@ func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 	return required != rbac.PermSelf ||
 		strings.Contains(path, "/manage/") ||
 		strings.Contains(path, "/exercises") ||
-		strings.Contains(path, "/auth/passkeys")
+		strings.Contains(path, "/auth/passkeys") ||
+		strings.Contains(path, "/auth/totp") ||
+		strings.Contains(path, "/auth/recovery-codes")
 }
 
 // routeTarget names the objects a request addressed from its route ids
@@ -192,6 +288,11 @@ func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 func routeTarget(ctx *gin.Context) string {
 	var parts []string
 	for _, param := range ctx.Params {
+		// A role is addressed by its key, not by an id.
+		if param.Key == "key" && strings.Contains(ctx.FullPath(), "/roles/:key") {
+			parts = append(parts, "role:"+param.Value)
+			continue
+		}
 		if !strings.HasSuffix(strings.ToLower(param.Key), "id") {
 			continue
 		}
@@ -255,10 +356,29 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 		return p.failed(ctx, err, false)
 	}
+	// An event-only session: default deny. Outside its routes a public page is served as to an anonymous visitor;
+	// any other route refuses. The cookie stays: it still works on the event.
+	if claims.EventID != uuid.Nil && !p.eventSessionAdmits(ctx, claims) {
+		own := p.onEventSite(ctx.GetHeader("Origin"), claims)
+		refusal := authModel.ErrAuthEventSessionElsewhere.Err()
+		switch {
+		case own && claims.EventStepPending:
+			refusal = authModel.ErrAuthEventSessionStep.Err()
+		case own:
+			refusal = authModel.ErrAuthEventSessionRoute.Err()
+		}
+		if silent {
+			return p.failedSilently(ctx, refusal)
+		}
+		return p.refuse(ctx, refusal)
+	}
 	ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
 	if value, ok := p.useCase.ReissueCookie(pass); ok {
 		setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
-		p.setSignedInHint(ctx)
+		// The hint tells the other sites that somebody is signed in; an event-only session does not work there.
+		if claims.EventID == uuid.Nil {
+			p.setSignedInHint(ctx)
+		}
 	}
 	return true
 }
@@ -372,6 +492,13 @@ func (p *Protection) setSignedInHint(ctx *gin.Context) {
 func (p *Protection) clearSignedInHint(ctx *gin.Context) {
 	ctx.SetSameSite(http.SameSiteLaxMode)
 	ctx.SetCookie(SignedInHintCookie, "", -1, "/", p.hosts.Root, true, false)
+}
+
+// AuthenticateEventSession sets the cookie of a session limited to one event. It replaces whatever session the
+// browser had on the API host, and it drops the signed-in hint: the other sites do not take this session.
+func (p *Protection) AuthenticateEventSession(ctx *gin.Context, value string) {
+	setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
+	p.clearSignedInHint(ctx)
 }
 
 // DeAuthenticate clears the session cookie and deletes the session. Reads the

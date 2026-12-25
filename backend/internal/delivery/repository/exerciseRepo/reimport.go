@@ -11,7 +11,9 @@ import (
 
 type ImportTargetParams struct {
 	WriterAll bool
-	ViewerID  uuid.UUID
+	// EventIDs are the events whose modules the caller edits, ModuleIDs the single modules.
+	EventIDs  []uuid.UUID
+	ModuleIDs []uuid.UUID
 	Search    string
 	CursorID  uuid.UUID
 	Limit     int32
@@ -28,7 +30,7 @@ type ImportTarget struct {
 
 func (r *Repository) ImportTargets(ctx context.Context, p ImportTargetParams) ([]ImportTarget, error) {
 	rows, err := r.q.ListEditableImportTargets(ctx, postgres.ListEditableImportTargetsParams{
-		WriterAll: p.WriterAll, ViewerID: p.ViewerID, Search: p.Search, CursorID: uuid.NullUUID{UUID: p.CursorID, Valid: p.CursorID != uuid.Nil}, LimitVal: p.Limit,
+		WriterAll: p.WriterAll, EventIds: p.EventIDs, ModuleIds: p.ModuleIDs, Search: p.Search, CursorID: uuid.NullUUID{UUID: p.CursorID, Valid: p.CursorID != uuid.Nil}, LimitVal: p.Limit,
 	})
 	if err != nil {
 		return nil, err
@@ -41,7 +43,7 @@ func (r *Repository) ImportTargets(ctx context.Context, p ImportTargetParams) ([
 }
 
 func (r *Repository) CountImportTargets(ctx context.Context, p ImportTargetParams) (int64, error) {
-	return r.q.CountEditableImportTargets(ctx, postgres.CountEditableImportTargetsParams{WriterAll: p.WriterAll, ViewerID: p.ViewerID, Search: p.Search})
+	return r.q.CountEditableImportTargets(ctx, postgres.CountEditableImportTargetsParams{WriterAll: p.WriterAll, EventIds: p.EventIDs, ModuleIds: p.ModuleIDs, Search: p.Search})
 }
 
 func (r *Repository) ImportTargetContext(ctx context.Context, id uuid.UUID) (string, string, error) {

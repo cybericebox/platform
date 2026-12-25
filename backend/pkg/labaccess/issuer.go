@@ -57,11 +57,16 @@ const (
 	KindWeb Kind = "web"
 	// KindConsole opens the console of a device on its console host.
 	KindConsole Kind = "console"
+	// KindScreen opens the screen of a vm device on its screen host.
+	KindScreen Kind = "vnc"
 )
 
 // consoleHostLetter is the last character of the first label of a console host: the access kind of
 // <device>-<code><letter> (the laboratory's names.AccessKindTerminal).
-const consoleHostLetter = 't'
+const (
+	consoleHostLetter = 't'
+	screenHostLetter  = 'v'
+)
 
 // Config sets the fallback length of a grant.
 type Config struct {
@@ -165,7 +170,7 @@ func (i *Issuer) Issue(sk SigningKey, s Session, now time.Time) (Link, error) {
 	if kind == "" {
 		kind = KindWeb
 	}
-	if kind != KindWeb && kind != KindConsole {
+	if kind != KindWeb && kind != KindConsole && kind != KindScreen {
 		return Link{}, fmt.Errorf("labaccess: unknown kind %q", kind)
 	}
 	origin, err := url.Parse(s.AccessURL)
@@ -174,7 +179,8 @@ func (i *Issuer) Issue(sk SigningKey, s Session, now time.Time) (Link, error) {
 	}
 	host := strings.ToLower(origin.Hostname()) // the full host of the device access: the proxy requires exact equality
 	// The kind must agree with the access letter of the host, as the proxy checks.
-	if isConsoleHost := hostLetter(host) == consoleHostLetter; isConsoleHost != (kind == KindConsole) {
+	letter := hostLetter(host)
+	if (letter == consoleHostLetter) != (kind == KindConsole) || (letter == screenHostLetter) != (kind == KindScreen) {
 		return Link{}, errors.New("labaccess: the kind does not agree with the access host")
 	}
 	end := now.Add(i.sessionTTL)
@@ -186,7 +192,8 @@ func (i *Issuer) Issue(sk SigningKey, s Session, now time.Time) (Link, error) {
 		end = now.Add(sk.GrantMaxTTL)
 	}
 	aud := jwt.ClaimStrings{Audience}
-	if kind == KindConsole {
+	// A console and a screen are streams of the device-access service as well.
+	if kind != KindWeb {
 		aud = jwt.ClaimStrings{Audience, DeviceAccessAudience}
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims{

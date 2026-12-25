@@ -113,7 +113,7 @@ func TestPlatformStandFacets(t *testing.T) {
 	byEvent, err := repo.StandFacet(ctx, "event", platformStandRepo.Filter{Search: "no-such-event-name"})
 	require.NoError(t, err)
 	require.Empty(t, byEvent, "search narrows every facet")
-	byEvent, err = repo.StandFacet(ctx, "event", platformStandRepo.Filter{EventID: uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true}})
+	byEvent, err = repo.StandFacet(ctx, "event", platformStandRepo.Filter{EventIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
 	require.NoError(t, err)
 	require.EqualValues(t, 1, byEvent[f.event.String()], "the event facet ignores the event filter")
 }

@@ -45,6 +45,11 @@ type EventTeam struct {
 	// when created. Events without late join also form every team at their
 	// start; that is not stored, see Formed.
 	FormedAt *time.Time
+	// SuspendedAt: the jury suspended the team: it cannot answer or open hints, its machines stay. ExcludedAt: the jury excluded it: it
+	// is out of the rating, its answers are not taken, it still reads the tasks (and it is hidden; HiddenBeforeExclusion is what the
+	// flag was, so a revision brings it back).
+	SuspendedAt, ExcludedAt *time.Time
+	HiddenBeforeExclusion   *bool
 	// FormedBy is the person who formed the team; nil when nobody did.
 	FormedBy  *uuid.UUID
 	CreatedAt time.Time

@@ -238,8 +238,9 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 		rtExec(t, db, `INSERT INTO in_app_notifications (id, user_id, title) VALUES ($1, $2, 'Hello')`, uuid.Must(uuid.NewV7()), userID)
 		rtExec(t, db, `INSERT INTO user_vpn_configs (id, user_id, scope, config, created_at, updated_at) VALUES ($1, $2, 'platform', 'wg', $3, $3)`, uuid.Must(uuid.NewV7()), userID, rtNow)
 		rtExec(t, db, `INSERT INTO notification_user_settings (user_id, notification_type, channel, enabled) VALUES ($1, 'flag_accepted', 'email', false)`, userID)
-		rtExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, $3)`, event, userID, rtNow)
+		rtExec(t, db, `INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', $3)`, event, userID, rtNow)
 		rtExec(t, db, `INSERT INTO event_participant_presence (event_id, user_id, last_seen_at) VALUES ($1, $2, $3)`, event, userID, rtNow)
+		rtExec(t, db, `INSERT INTO lab_client_addresses (user_id, surface, address, first_seen_at, last_seen_at) VALUES ($1, 'web', '203.0.113.7', $2, $2)`, userID, rtNow)
 		rtExec(t, db, `INSERT INTO temporal_codes (id, code, type, data, expires_at) VALUES ($1, $2, 1, $3, $4)`,
 			uuid.Must(uuid.NewV7()), "code-"+userID.String(), `{"UserID":"`+userID.String()+`","Email":"new@test.test"}`, rtNow.Add(time.Hour))
 	}
@@ -270,12 +271,17 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 	if n, err := repo.PurgeDeletedAccounts(ctx, rtNow, 10); err != nil || n != 1 {
 		t.Fatalf("PurgeDeletedAccounts: n=%d err=%v, want the one deleted account", n, err)
 	}
-	for _, table := range []string{"event_form_answers", "in_app_notifications", "user_vpn_configs", "notification_user_settings", "event_managers", "event_participant_presence"} {
+	for _, table := range []string{"event_form_answers", "in_app_notifications", "user_vpn_configs", "notification_user_settings", "event_participant_presence", "lab_client_addresses"} {
 		if left := rtCount(t, db, `SELECT count(*) FROM `+table+` WHERE user_id = $1`, gone); left != 0 {
 			t.Errorf("%s: %d rows of the deleted account left", table, left)
 		}
 		if left := rtCount(t, db, `SELECT count(*) FROM `+table+` WHERE user_id = $1`, kept); left != 1 {
 			t.Errorf("%s: the active account's row must stay, got %d", table, left)
+		}
+	}
+	for user, want := range map[uuid.UUID]int{gone: 0, kept: 1} {
+		if n := rtCount(t, db, `SELECT count(*) FROM event_access_grants WHERE subject_id = $1`, user); n != want {
+			t.Errorf("event roles of %s: %d, want %d", user, n, want)
 		}
 	}
 	// A one-time code of the deleted account (an email change code holds the new address) goes with it.
@@ -331,6 +337,7 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 // since.
 func TestRetentionInactivityQueries(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := retentionRepo.New(db.Queries)
 	inactiveSince := rtNow.AddDate(-3, 0, 0)
@@ -403,5 +410,39 @@ func TestRetentionPurgeExpiredTemporalCodes(t *testing.T) {
 	}
 	if left := rtCount(t, db, `SELECT count(*) FROM temporal_codes WHERE code = 'live'`); left != 1 {
 		t.Fatal("a code that has not expired must stay")
+	}
+}
+
+func TestRetentionPurgeSecondFactorPendingAndStarts(t *testing.T) {
+	db := testhelpers.SetupTestDB(t)
+	ctx := context.Background()
+	repo := retentionRepo.New(db.Queries)
+	live, expired, orphan := mustSeedUser(t, db, "sf-live@test.test"), mustSeedUser(t, db, "sf-expired@test.test"), mustSeedUser(t, db, "sf-orphan@test.test")
+	session := func(user uuid.UUID) uuid.UUID {
+		id := uuid.Must(uuid.NewV7())
+		rtExec(t, db, `INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`, id, user, rtNow, rtNow.Add(24*time.Hour))
+		return id
+	}
+	pending := func(user, sessionID uuid.UUID, expires time.Time) {
+		rtExec(t, db, `INSERT INTO second_factor_pending (user_id, session_id, kind, payload, token_hash, created_at, expires_at, last_sent_at)
+VALUES ($1, $2, 'totp', '{}', 'hash', $3, $4, $3)`, user, sessionID, rtNow, expires)
+	}
+	pending(live, session(live), rtNow.Add(time.Minute))
+	pending(expired, session(expired), rtNow.Add(-time.Minute))
+	pending(orphan, uuid.Must(uuid.NewV7()), rtNow.Add(time.Minute))
+	if n := rtDrain(t, 1, func() (int64, error) { return repo.PurgeSecondFactorPending(ctx, rtNow, 1) }); n != 2 {
+		t.Fatalf("purged %d, want the expired and the orphaned factor", n)
+	}
+	if left := rtCount(t, db, `SELECT count(*) FROM second_factor_pending WHERE user_id = $1`, live); left != 1 {
+		t.Fatal("a live factor of a live session must stay")
+	}
+
+	rtExec(t, db, `INSERT INTO second_factor_starts (user_id, window_start, starts) VALUES ($1, $2, 3), ($3, $4, 1)`,
+		live, rtNow.Add(-2*time.Hour), expired, rtNow.Add(-time.Minute))
+	if n := rtDrain(t, 1, func() (int64, error) { return repo.PurgeSecondFactorStarts(ctx, rtNow.Add(-time.Hour), 1) }); n != 1 {
+		t.Fatalf("purged %d, want the count of the ended window", n)
+	}
+	if left := rtCount(t, db, `SELECT count(*) FROM second_factor_starts`); left != 1 {
+		t.Fatal("the count of an open window must stay")
 	}
 }

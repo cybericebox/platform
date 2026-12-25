@@ -3,7 +3,7 @@
 -- [from_at, to_at). The catalog is the exercises table (scope 0); a task is
 -- one (exercise, task) pair, an event challenge is its use in one event. The
 -- category is an exercise tag, the level is the task difficulty. The
--- moderators team is never counted.
+-- competing teams only are counted (not hidden, not the moderators team, admitted).
 
 -- name: ListPlatformAnalyticsTaskCatalog :many
 -- One row per catalog task used in the period, most used first (at most
@@ -27,24 +27,25 @@ WITH evs AS (
     FROM event_exercises ee
     JOIN exercises ex ON ex.id = ee.exercise_id AND ex.scope = 0
     JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
-    JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published
+    JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.event_id IN (SELECT id FROM evs)
       AND ee.status <> 2
-      AND (sqlc.narg(category)::text IS NULL OR sqlc.narg(category)::text = ANY (pinned.tags))
-      AND (sqlc.narg(level)::text IS NULL OR ec.snapshot ->> 'difficulty' = sqlc.narg(level)::text)
+      -- A filter with several values takes a task that has any of them.
+      AND (COALESCE(cardinality(sqlc.arg(categories)::text[]), 0) = 0 OR pinned.tags && sqlc.arg(categories)::text[])
+      AND (COALESCE(cardinality(sqlc.arg(levels)::text[]), 0) = 0 OR ec.snapshot ->> 'difficulty' = ANY (sqlc.arg(levels)::text[]))
 ), attempts AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, min(a.received_at) AS first_at
     FROM effective_challenge_attempts a
     JOIN team_challenges tc ON tc.id = a.team_challenge_id
-    JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE a.event_id IN (SELECT id FROM evs)
       AND tc.event_challenge_id IN (SELECT challenge_id FROM chal)
     GROUP BY tc.event_challenge_id, a.event_team_id
 ), opens AS (
     SELECT o.subject_id AS challenge_id, o.team_id, min(o.at) AS first_at
     FROM event_activity o
-    JOIN event_teams t ON t.id = o.team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = o.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE o.event_id IN (SELECT id FROM evs)
       AND o.kind = 'task_opened'
       AND o.subject_id IN (SELECT challenge_id FROM chal)
@@ -57,7 +58,7 @@ WITH evs AS (
     SELECT tc.event_challenge_id AS challenge_id, tc.event_team_id AS team_id, s.solved_at
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM evs)
       AND tc.event_challenge_id IN (SELECT challenge_id FROM chal)
 ), hinted AS (

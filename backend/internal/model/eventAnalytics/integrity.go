@@ -1,6 +1,8 @@
 package eventAnalyticsModel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"sort"
 	"strings"
 	"time"
@@ -85,7 +87,7 @@ const MaxIntegrityItems = 500
 
 // IntegrityLevels are the task difficulty levels, easiest first. A task
 // without a known level counts as medium.
-var IntegrityLevels = []string{"elementary", "trivial", "easy", "medium", "hard", "insane"}
+var IntegrityLevels = []string{"elementary", "easy", "medium", "hard", "expert"}
 
 const defaultIntegrityLevel = "medium"
 
@@ -142,8 +144,8 @@ type IntegrityThresholds struct {
 func DefaultIntegrityThresholds() IntegrityThresholds {
 	return IntegrityThresholds{
 		Floors: map[string]time.Duration{
-			"elementary": 0, "trivial": 5 * time.Second, "easy": 20 * time.Second,
-			"medium": time.Minute, "hard": 2 * time.Minute, "insane": 4 * time.Minute,
+			"elementary": 0, "easy": 20 * time.Second,
+			"medium": time.Minute, "hard": 2 * time.Minute, "expert": 4 * time.Minute,
 		},
 		SharedMinLength:    6,
 		BruteForceAttempts: 15, BruteForceWindow: time.Minute,
@@ -231,7 +233,11 @@ type (
 		ChallengeID     uuid.UUID
 		Answer          string
 		Correct         bool
-		At              time.Time
+		// AutomaticCorrect: the check took it for the right value, even if a person annulled the solve after. Not a wrong answer.
+		AutomaticCorrect bool
+		// Choice: the answer is chosen from listed items; teams giving the same wrong one says nothing.
+		Choice bool
+		At     time.Time
 	}
 
 	// IntegrityRejection is a submission the platform refused.
@@ -278,8 +284,8 @@ type (
 	}
 
 	// SharedAnswer is a wrong value several teams submitted, with who sent it
-	// first, second, ... (Order). Value is trimmed and lower-cased: it is also
-	// the key a dismissal uses.
+	// first, second, ... (Order). Value is trimmed and lower-cased; a dismissal
+	// keeps its hash (DismissalKey).
 	SharedAnswer struct {
 		Value string
 		Order []IntegritySubmission
@@ -566,6 +572,13 @@ type moment struct {
 // a shared_wrong dismissal keeps its value.
 func NormalizeAnswer(answer string) string { return normalizeAnswer(answer) }
 
+// DismissalKey is what a shared_wrong dismissal stores instead of the wrong value: the hash of the value as it is compared.
+// The value a participant sent is not kept a second time.
+func DismissalKey(value string) string {
+	sum := sha256.Sum256([]byte(normalizeAnswer(value)))
+	return hex.EncodeToString(sum[:])
+}
+
 func normalizeAnswer(answer string) string { return strings.ToLower(strings.TrimSpace(answer)) }
 
 func newIntegrityIndex(facts IntegrityFacts, sharedMinLength int) *integrityIndex {
@@ -604,7 +617,7 @@ func newIntegrityIndex(facts IntegrityFacts, sharedMinLength int) *integrityInde
 		sort.SliceStable(list, func(i, j int) bool { return list[i].At.Before(list[j].At) })
 		for _, a := range list {
 			norm := normalizeAnswer(a.Answer)
-			if a.Correct || utf8.RuneCountInString(norm) < sharedMinLength {
+			if a.Correct || a.Choice || a.AutomaticCorrect || utf8.RuneCountInString(norm) < sharedMinLength {
 				continue
 			}
 			key := wrongKey{a.ChallengeID, norm}
@@ -667,7 +680,7 @@ func (x *integrityIndex) sharedWrong(s IntegritySolve, th IntegrityThresholds) (
 	others := map[uuid.UUID]string{}
 	seen := map[string]bool{}
 	for _, a := range x.byTeamChallenge[s.TeamChallengeID] {
-		if a.Correct || a.At.After(s.SolvedAt) {
+		if a.Correct || a.Choice || a.AutomaticCorrect || a.At.After(s.SolvedAt) {
 			continue
 		}
 		norm := normalizeAnswer(a.Answer)
@@ -868,7 +881,7 @@ func ApplyDismissals(flagged []FlaggedSolve, dismissals []Dismissal) []FlaggedSo
 			if sig.Kind == IntegritySharedWrong {
 				answers := make([]SharedAnswer, 0, len(sig.Answers))
 				for _, a := range sig.Answers {
-					if !set[key{f.ExerciseID, f.TaskID, sig.Kind, a.Value}] {
+					if !set[key{f.ExerciseID, f.TaskID, sig.Kind, DismissalKey(a.Value)}] {
 						answers = append(answers, a)
 					}
 				}

@@ -9,12 +9,12 @@ import (
 	"io"
 	"strings"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	appErr "github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/ociregistry"
@@ -41,7 +41,11 @@ func (u *ExerciseUseCase) ListImportTargets(ctx context.Context, actor Actor, se
 	if limit < 1 || limit > pagination.MaxPageSize {
 		return pagination.CursorPage[ImportTargetExercise]{}, pagination.ErrInvalidPageSize
 	}
-	params := exerciseRepo.ImportTargetParams{WriterAll: actor.has(rbac.PermExercisesWrite), ViewerID: actor.UserID, Search: strings.TrimSpace(search), CursorID: cursor, Limit: int32(limit + 1)}
+	writes, _, err := u.holdsSomewhere(ctx, actor, rights.ModuleEdit)
+	if err != nil {
+		return pagination.CursorPage[ImportTargetExercise]{}, err
+	}
+	params := exerciseRepo.ImportTargetParams{WriterAll: writes.All, EventIDs: writes.Events, ModuleIDs: writes.Modules, Search: strings.TrimSpace(search), CursorID: cursor, Limit: int32(limit + 1)}
 	rows, err := u.exercises.ImportTargets(ctx, params)
 	if err != nil {
 		return pagination.CursorPage[ImportTargetExercise]{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list import targets").Err()
@@ -82,7 +86,7 @@ func (u *ExerciseUseCase) PreviewArchiveImport(ctx context.Context, actor Actor,
 		return ArchiveImportPreview{}, err
 	}
 	lim := u.ArchiveLimits(ctx)
-	if err = checkArchiveSize(size, lim.WithImagesBytes()); err != nil {
+	if err = CheckArchiveSize(size, lim.WithImagesBytes()); err != nil {
 		return ArchiveImportPreview{}, err
 	}
 	entries, protected, err := openZipAt(reader, size, in.Password, lim)
@@ -161,6 +165,10 @@ func (u *ExerciseUseCase) PreviewArchiveImport(ctx context.Context, actor Actor,
 			}
 			item.TargetExercise = &info
 			item.ReplacesDraft = targetEntity.DraftVersionID.Valid
+			item.PublishedVersionID = uuidPtr(targetEntity.PublishedVersionID)
+			if targetEntity.DraftVersionID.Valid {
+				item.DraftVersionID, item.DraftRevision = uuidPtr(targetEntity.DraftVersionID), targetVersion.Revision()
+			}
 			if selected >= 0 {
 				diff, warnings, matchErr := importIdentity(&parsed.Versions[selected], targetVersion)
 				if matchErr != nil {

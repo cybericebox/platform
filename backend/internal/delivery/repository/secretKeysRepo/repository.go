@@ -45,6 +45,12 @@ func (r *Repository) QueuedJobKeys(ctx context.Context, visit func(keyID string)
 	return r.eachID(ctx, `SELECT args::text FROM river_job WHERE state IN ('available', 'pending', 'running', 'retryable', 'scheduled')`, visit)
 }
 
+// DraftKeys visits the key id of every sealed draft key that is not stale (used within the last two days): a stale key
+// is deleted and nothing will open it again.
+func (r *Repository) DraftKeys(ctx context.Context, visit func(keyID string) error) error {
+	return r.eachID(ctx, `SELECT key_ciphertext FROM user_draft_keys WHERE last_used_at > now() - interval '48 hours'`, visit)
+}
+
 func (r *Repository) eachID(ctx context.Context, query string, visit func(keyID string) error) error {
 	return r.each(ctx, query, func(row interface{ Scan(...any) error }) error {
 		var doc string
@@ -164,6 +170,19 @@ func (r *Repository) UploadKeys(ctx context.Context, visit func(id uuid.UUID, ci
 				return err
 			}
 			return visit(id, ct)
+		})
+}
+
+// TOTPSecrets visits the sealed authenticator secrets (user_totp.secret_ciphertext), with the person they are bound to.
+func (r *Repository) TOTPSecrets(ctx context.Context, visit func(userID uuid.UUID, ciphertext string) error) error {
+	return r.each(ctx, `SELECT user_id, secret_ciphertext FROM user_totp`,
+		func(row interface{ Scan(...any) error }) error {
+			var userID uuid.UUID
+			var ct string
+			if err := row.Scan(&userID, &ct); err != nil {
+				return err
+			}
+			return visit(userID, ct)
 		})
 }
 

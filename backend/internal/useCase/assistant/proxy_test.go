@@ -99,8 +99,8 @@ func TestProxyUnreachableBrainIsATransient503Error(t *testing.T) {
 
 func TestProxyBeforeEnrollmentIsUnavailable(t *testing.T) {
 	r := newRig(t, nil) // configured, never enrolled
-	if !r.uc.Enabled() {
-		t.Fatal("configured")
+	if r.uc.Enabled(context.Background()) {
+		t.Fatal("nothing is stored yet")
 	}
 	_, err := r.uc.Proxy(context.Background(), userOne, assistant.Call{Method: http.MethodGet, Path: "/v1/assistant/ideas"})
 	if !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) {

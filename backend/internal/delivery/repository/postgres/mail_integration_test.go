@@ -10,7 +10,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
@@ -37,7 +36,7 @@ func mailUser(t *testing.T, db *testhelpers.TestDB, email string) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	if _, err := db.Queries.CreateUser(context.Background(), postgres.CreateUserParams{
-		ID: id, Email: email, Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive),
+		ID: id, Email: email, Status: string(userModel.UserStatusActive),
 	}); err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
@@ -217,17 +216,20 @@ func TestJournalAndInbox_EventScope(t *testing.T) {
 		}
 		return rows
 	}
-	if rows := list(postgres.ListDispatchesParams{EventFilter: eventID.String()}); len(rows) != 1 || rows[0].EventName != "journal" || rows[0].RecipientEmail != "p@example.org" {
+	if rows := list(postgres.ListDispatchesParams{EventFilters: []uuid.UUID{eventID}}); len(rows) != 1 || rows[0].EventName != "journal" || rows[0].RecipientEmail != "p@example.org" {
 		t.Fatalf("event journal: %+v", rows)
 	}
-	if rows := list(postgres.ListDispatchesParams{ChannelFilter: "email", TransportFilter: "platform", ResultFilter: "done"}); len(rows) != 1 || rows[0].ID != eventDispatch {
+	if rows := list(postgres.ListDispatchesParams{ChannelFilters: []string{"email"}, TransportFilters: []string{"platform"}, ResultFilters: []string{"done"}}); len(rows) != 1 || rows[0].ID != eventDispatch {
 		t.Fatalf("target filters: %+v", rows)
 	}
-	if rows := list(postgres.ListDispatchesParams{TransportFilter: "env,platform"}); len(rows) != 1 || rows[0].ID != eventDispatch {
-		t.Fatalf("a comma-separated transport filter matches any of its values: %+v", rows)
+	if rows := list(postgres.ListDispatchesParams{TransportFilters: []string{"env", "platform"}}); len(rows) != 1 || rows[0].ID != eventDispatch {
+		t.Fatalf("two transports match any of them: %+v", rows)
 	}
-	if rows := list(postgres.ListDispatchesParams{TransportFilter: "event"}); len(rows) != 0 {
+	if rows := list(postgres.ListDispatchesParams{TransportFilters: []string{"event"}}); len(rows) != 0 {
 		t.Fatalf("transport filter: %+v", rows)
+	}
+	if rows := list(postgres.ListDispatchesParams{TypeFilters: []string{"participant.event.start_reminder", "other"}, StatusFilters: []string{"done", "pending"}}); len(rows) != 2 {
+		t.Fatalf("two values of one filter give their union: %+v", rows)
 	}
 	if rows := list(postgres.ListDispatchesParams{}); len(rows) != 2 {
 		t.Fatalf("no filter: %+v", rows)
@@ -301,12 +303,12 @@ func TestJournalAndInbox_EventScope(t *testing.T) {
 		t.Fatalf("type facet: %v", got)
 	}
 	if got := facet(
-		postgres.FacetDispatchesParams{Field: "type", TypeFilter: "other"},
+		postgres.FacetDispatchesParams{Field: "type", TypeFilters: []string{"other"}},
 	); got["participant.event.start_reminder"] != 2 {
 		t.Fatalf("type facet ignores the type filter: %v", got)
 	}
 	if got := facet(
-		postgres.FacetDispatchesParams{Field: "type", StatusFilter: "pending"},
+		postgres.FacetDispatchesParams{Field: "type", StatusFilters: []string{"pending"}},
 	); len(
 		got,
 	) != 0 {
@@ -320,15 +322,15 @@ func TestJournalAndInbox_EventScope(t *testing.T) {
 	}
 	if got := facet(
 		postgres.FacetDispatchesParams{
-			Field:         "transport",
-			ChannelFilter: "email",
-			ResultFilter:  "done",
+			Field:          "transport",
+			ChannelFilters: []string{"email"},
+			ResultFilters:  []string{"done"},
 		},
 	); got["platform"] != 1 {
 		t.Fatalf("transport facet under channel and result: %v", got)
 	}
 	if got := facet(
-		postgres.FacetDispatchesParams{Field: "type", ResultFilter: "error"},
+		postgres.FacetDispatchesParams{Field: "type", ResultFilters: []string{"error"}},
 	); len(
 		got,
 	) != 0 {

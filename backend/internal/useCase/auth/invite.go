@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
@@ -25,33 +26,38 @@ import (
 // account is email-confirmed (authorized by an admin); the invitee finishes via
 // the normal setup link. Requires users.invite and authority to assign the role.
 func (u *AuthUseCase) InviteUser(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string) error {
+	return u.invite(ctx, emailAddr, role, firstName, lastName, false)
+}
+
+// invite is InviteUser; with keepRoles the invitation is only sent again and what the account was given stays as it is.
+func (u *AuthUseCase) invite(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string, keepRoles bool) error {
 	if u.delivery == nil || u.delivery.unit == nil {
-		return u.inviteUser(ctx, emailAddr, role, firstName, lastName)
+		return u.inviteUser(ctx, emailAddr, role, firstName, lastName, keepRoles)
 	}
 	// Authorize before opening a transaction; every write including the invitation command shares it.
 	if err := u.assertCanInvite(ctx, role); err != nil {
 		return err
 	}
 	if tx, ok := postgres.TransactionFromContext(ctx); ok {
-		return u.inviteWithRepository(ctx, postgres.New(tx), emailAddr, role, firstName, lastName)
+		return u.inviteWithRepository(ctx, postgres.New(tx), emailAddr, role, firstName, lastName, keepRoles)
 	}
 	txCtx, repo, unit, err := u.delivery.unit.UnitOfWork(ctx)
 	if err != nil {
 		return err
 	}
 	defer unit.Restore()
-	if err := u.inviteWithRepository(txCtx, repo, emailAddr, role, firstName, lastName); err != nil {
+	if err := u.inviteWithRepository(txCtx, repo, emailAddr, role, firstName, lastName, keepRoles); err != nil {
 		return err
 	}
 	return unit.Save()
 }
 
-func (u *AuthUseCase) inviteWithRepository(ctx context.Context, repo IRepository, emailAddr string, role rbac.Role, firstName, lastName string) error {
-	bound := &AuthUseCase{users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), token: u.token, notifier: u.notifier, cfg: u.cfg, limits: u.limits, setupTokens: NewSetupTokenStore(repo, u.token)}
-	return bound.inviteUser(ctx, emailAddr, role, firstName, lastName)
+func (u *AuthUseCase) inviteWithRepository(ctx context.Context, repo IRepository, emailAddr string, role rbac.Role, firstName, lastName string, keepRoles bool) error {
+	bound := &AuthUseCase{accounts: u.accounts, users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), factors: secondFactorRepo.New(repo), token: u.token, notifier: u.notifier, cfg: u.cfg, limits: u.limits, setupTokens: NewSetupTokenStore(repo, u.token)}
+	return bound.inviteUser(ctx, emailAddr, role, firstName, lastName, keepRoles)
 }
 
-func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string) error {
+func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string, keepRoles bool) error {
 	if err := u.assertCanInvite(ctx, role); err != nil {
 		return err
 	}
@@ -72,8 +78,13 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 	switch {
 	case repositoryTools.IsObjectNotFoundError(dbErr):
 		userID = tools.NewUUIDv7()
-		if _, err := u.users.Create(ctx, userModel.NewInvitedUser(userID, emailAddr, firstName, lastName, role, time.Now())); err != nil {
+		if _, err := u.users.Create(ctx, userModel.NewInvitedUser(userID, emailAddr, firstName, lastName, time.Now())); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to create user").Err()
+		}
+		if role != rbac.RoleUser {
+			if err := setAccountRole(ctx, u.users, userID, role); err != nil {
+				return err
+			}
 		}
 	case user.Status == userModel.UserStatusIncomplete:
 		// Incomplete account exists — re-invite: update role, re-send link.
@@ -87,12 +98,26 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 			// A re-invitation rewrites the role of the existing account: the caller must manage that account too, so
 			// an admin cannot turn an invited admin or viewer into a user this way.
 			caller, ok := rbac.CurrentUserSessionFromContext(ctx)
-			if !ok || !rbac.CanSetRole(caller.Role, user.Role, role) {
+			if !ok {
 				return authModel.ErrCannotAssignRole.Err()
 			}
-			return user.ChangeRole(role, time.Now())
+			if err := u.requireManageable(ctx, caller.UserID, user.ID); err != nil {
+				if errors.Is(err, authModel.ErrInsufficientPermission.Err()) {
+					return authModel.ErrCannotAssignRole.Err()
+				}
+				return err
+			}
+			if keepRoles {
+				return nil
+			}
+			return u.mayGiveAccountRole(ctx, u.users, caller.UserID, user.ID, role)
 		}); err != nil {
 			return err
+		}
+		if !keepRoles {
+			if err := setAccountRole(ctx, u.users, userID, role); err != nil {
+				return err
+			}
 		}
 	default:
 		// active, blocked, or any other status — cannot invite over it.
@@ -100,7 +125,7 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 	}
 
 	// A new invitation link replaces the previous one of the account.
-	setupToken, err := u.setupTokens.GenerateSetupToken(ctx, userID, 0)
+	setupToken, err := u.setupTokens.GenerateProvenSetupToken(ctx, userID, 0)
 	if err != nil {
 		return err
 	}
@@ -139,16 +164,28 @@ func (u *AuthUseCase) InviteUsers(ctx context.Context, role rbac.Role, emails []
 // assertCanInvite checks role validity and the subset rule for the role being
 // granted (the users.invite permission itself is enforced on the route).
 func (u *AuthUseCase) assertCanInvite(ctx context.Context, role rbac.Role) error {
-	if !rbac.ValidRole(string(role)) {
-		return authModel.ErrInvalidRole.Err()
+	if err := u.knownRole(ctx, role); err != nil {
+		return err
 	}
 	caller, ok := rbac.CurrentUserSessionFromContext(ctx)
 	if !ok {
 		return authModel.ErrAuthInvalidSession.Err()
 	}
-	// An invitation creates the account at that role: a raise like any other.
-	if !rbac.CanSetRole(caller.Role, "", role) {
-		return authModel.ErrCannotAssignRole.Err()
+	// An invitation creates the account at that role: giving it like any other.
+	return u.requireMayGive(ctx, caller.UserID, role)
+}
+
+// knownRole refuses a key no account can be given.
+func (u *AuthUseCase) knownRole(ctx context.Context, role rbac.Role) error {
+	if rbac.ValidRole(string(role)) {
+		return nil
+	}
+	ok, err := u.users.AccountRoleExists(ctx, string(role))
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the role").Err()
+	}
+	if !ok {
+		return authModel.ErrInvalidRole.Err()
 	}
 	return nil
 }
@@ -209,9 +246,9 @@ func (u *AuthUseCase) InviteEntries(ctx context.Context, entries []InviteEntry) 
 		switch {
 		case parseErr != nil || address.Address != emailAddr || len(emailAddr) > 254:
 			result.Code = InviteCodeEmailInvalid
-		case !rbac.ValidRole(string(role)):
+		case u.knownRole(ctx, role) != nil:
 			result.Code = InviteCodeRoleInvalid
-		case !rbac.CanSetRole(caller.Role, "", role):
+		case u.requireMayGive(ctx, caller.UserID, role) != nil:
 			result.Code = InviteCodeRoleForbidden
 		default:
 			if err := u.InviteUser(ctx, emailAddr, role, strings.TrimSpace(entry.FirstName), strings.TrimSpace(entry.LastName)); err != nil {

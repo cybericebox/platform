@@ -66,10 +66,17 @@ SELECT count(*)
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
 `
 
-func (q *Queries) CountEvents(ctx context.Context, search string) (int64, error) {
-	row := q.db.QueryRow(ctx, countEvents, search)
+type CountEventsParams struct {
+	Search   string      `json:"search"`
+	Narrowed bool        `json:"narrowed"`
+	OnlyIds  []uuid.UUID `json:"only_ids"`
+}
+
+func (q *Queries) CountEvents(ctx context.Context, arg CountEventsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEvents, arg.Search, arg.Narrowed, arg.OnlyIds)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -84,27 +91,27 @@ CROSS JOIN LATERAL (
          WHEN available_from > $2::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $2::timestamptz THEN 'withdrawn'
-         WHEN start_at > $2::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $2::timestamptz) THEN 'finished'
          ELSE 'started' END]
         WHEN 'infrastructure' THEN ARRAY[events.infrastructure_allowed::text]
-        WHEN 'organizer' THEN COALESCE((SELECT array_agg(m.user_id::text) FROM event_managers m WHERE m.event_id = events.id), ARRAY[]::text[])
+        WHEN 'organizer' THEN COALESCE((SELECT array_agg(DISTINCT h.user_id::text) FROM access_holdings h WHERE h.event_id = events.id), ARRAY[]::text[])
         ELSE ARRAY[]::text[] END) AS value) v
 WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
     OR internal_name ILIKE '%' || $3::text || '%')
-  AND ($4::text = '' OR
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $2::timestamptz THEN 'archived'
          WHEN available_from > $2::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $2::timestamptz THEN 'withdrawn'
-         WHEN start_at > $2::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $2::timestamptz) THEN 'finished'
-         ELSE 'started' END = $4::text)
+         ELSE 'started' END = ANY ($4::text[]))
   AND ($5::timestamptz IS NULL OR start_at >= $5::timestamptz)
   AND ($6::timestamptz IS NULL OR start_at < $6::timestamptz)
-  AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = $7::uuid))
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY ($7::uuid[])))
   AND ($8::text = '' OR infrastructure_allowed = ($8::text = 'true'))
   AND ($9::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $2::timestamptz)
@@ -119,10 +126,10 @@ type CountEventsFacetParams struct {
 	Field            string             `json:"field"`
 	Now              time.Time          `json:"now"`
 	Search           string             `json:"search"`
-	Status           string             `json:"status"`
+	Statuses         []string           `json:"statuses"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
 	StartTo          pgtype.Timestamptz `json:"start_to"`
-	OrganizerID      uuid.NullUUID      `json:"organizer_id"`
+	OrganizerIds     []uuid.UUID        `json:"organizer_ids"`
 	Infrastructure   string             `json:"infrastructure"`
 	NeedsReservation string             `json:"needs_reservation"`
 }
@@ -139,10 +146,10 @@ func (q *Queries) CountEventsFacet(ctx context.Context, arg CountEventsFacetPara
 		arg.Field,
 		arg.Now,
 		arg.Search,
-		arg.Status,
+		arg.Statuses,
 		arg.StartFrom,
 		arg.StartTo,
-		arg.OrganizerID,
+		arg.OrganizerIds,
 		arg.Infrastructure,
 		arg.NeedsReservation,
 	)
@@ -169,33 +176,36 @@ SELECT count(*)
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
-  AND ($2::text = '' OR
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 'archived'
-         WHEN available_from > $3::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 'not_published'
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 'withdrawn'
-         WHEN start_at > $3::timestamptz THEN 'published'
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 'finished'
-         ELSE 'started' END = $2::text)
-  AND ($4::timestamptz IS NULL OR start_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR start_at < $5::timestamptz)
-  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = $6::uuid))
-  AND ($7::text = '' OR infrastructure_allowed = ($7::text = 'true'))
-  AND ($8::text = '' OR (infrastructure_allowed AND lifecycle_configured
-       AND (archive_at IS NULL OR archive_at > $3::timestamptz)
-       AND (manual_finished_at IS NULL OR manual_finished_at > $3::timestamptz)
-       AND (finish_at IS NULL OR finish_at > $3::timestamptz)
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
+         WHEN available_from > $5::timestamptz THEN 'not_available'
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
+         ELSE 'started' END = ANY ($4::text[]))
+  AND ($6::timestamptz IS NULL OR start_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR start_at < $7::timestamptz)
+  AND (coalesce(cardinality($8::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY ($8::uuid[])))
+  AND ($9::text = '' OR infrastructure_allowed = ($9::text = 'true'))
+  AND ($10::text = '' OR (infrastructure_allowed AND lifecycle_configured
+       AND (archive_at IS NULL OR archive_at > $5::timestamptz)
+       AND (manual_finished_at IS NULL OR manual_finished_at > $5::timestamptz)
+       AND (finish_at IS NULL OR finish_at > $5::timestamptz)
        AND NOT EXISTS (SELECT 1 FROM resource_reservations r WHERE r.event_id = events.id AND r.kind = 'event' AND r.canceled_at IS NULL)))
 `
 
 type CountEventsPageParams struct {
 	Search           string             `json:"search"`
-	Status           string             `json:"status"`
+	Narrowed         bool               `json:"narrowed"`
+	OnlyIds          []uuid.UUID        `json:"only_ids"`
+	Statuses         []string           `json:"statuses"`
 	Now              time.Time          `json:"now"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
 	StartTo          pgtype.Timestamptz `json:"start_to"`
-	OrganizerID      uuid.NullUUID      `json:"organizer_id"`
+	OrganizerIds     []uuid.UUID        `json:"organizer_ids"`
 	Infrastructure   string             `json:"infrastructure"`
 	NeedsReservation string             `json:"needs_reservation"`
 }
@@ -203,11 +213,13 @@ type CountEventsPageParams struct {
 func (q *Queries) CountEventsPage(ctx context.Context, arg CountEventsPageParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countEventsPage,
 		arg.Search,
-		arg.Status,
+		arg.Narrowed,
+		arg.OnlyIds,
+		arg.Statuses,
 		arg.Now,
 		arg.StartFrom,
 		arg.StartTo,
-		arg.OrganizerID,
+		arg.OrganizerIds,
 		arg.Infrastructure,
 		arg.NeedsReservation,
 	)
@@ -256,7 +268,7 @@ VALUES ($1, $2, $3, $4,
         false,
         $7, $8, $9, $10,
         $5::timestamptz, $5::timestamptz,
-        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 `
 
 type CreateEventParams struct {
@@ -309,8 +321,7 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.ManualFinishedAt,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.LandingDocument,
@@ -318,7 +329,16 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.LifecycleConfigured,
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
-		&i.StaticPoints,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
+		&i.FirstSolveBonus1,
+		&i.FirstSolveBonus2,
+		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
 	)
 	return i, err
 }
@@ -351,7 +371,7 @@ func (q *Queries) EventTagExists(ctx context.Context, tag string) (bool, error) 
 }
 
 const getEventByID = `-- name: GetEventByID :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE id = $1
 `
@@ -377,8 +397,7 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.ManualFinishedAt,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.LandingDocument,
@@ -386,7 +405,108 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.LifecycleConfigured,
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
-		&i.StaticPoints,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
+		&i.FirstSolveBonus1,
+		&i.FirstSolveBonus2,
+		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
+	)
+	return i, err
+}
+
+const getEventClock = `-- name: GetEventClock :one
+SELECT clock_timestamp()::timestamptz AS now
+`
+
+// The clock of the database: the start by the button counts by it, never by the clock of a process.
+func (q *Queries) GetEventClock(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getEventClock)
+	var now time.Time
+	err := row.Scan(&now)
+	return now, err
+}
+
+const getEventRunRevision = `-- name: GetEventRunRevision :one
+SELECT clock_timestamp()::timestamptz AS now,
+       e.updated_at                   AS event_updated_at,
+       COALESCE((SELECT max(s.updated_at) FROM event_stages s WHERE s.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS stages_updated_at,
+       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages,
+       -- A big task opened by the button (event_exercises.opened_at) and its place (mode, opens, closes): the participants learn
+       -- of it through the same stream.
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
+FROM events e
+WHERE e.id = $1
+`
+
+type GetEventRunRevisionRow struct {
+	Now               time.Time          `json:"now"`
+	EventUpdatedAt    pgtype.Timestamptz `json:"event_updated_at"`
+	StagesUpdatedAt   time.Time          `json:"stages_updated_at"`
+	Stages            int64              `json:"stages"`
+	ExercisesOpenedAt time.Time          `json:"exercises_opened_at"`
+	Placement         string             `json:"placement"`
+}
+
+// One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
+// stream of the run polls it once per event and process, never per client.
+func (q *Queries) GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEventRunRevisionRow, error) {
+	row := q.db.QueryRow(ctx, getEventRunRevision, id)
+	var i GetEventRunRevisionRow
+	err := row.Scan(
+		&i.Now,
+		&i.EventUpdatedAt,
+		&i.StagesUpdatedAt,
+		&i.Stages,
+		&i.ExercisesOpenedAt,
+		&i.Placement,
+	)
+	return i, err
+}
+
+const getEventRunRevisionForParticipants = `-- name: GetEventRunRevisionForParticipants :one
+SELECT clock_timestamp()::timestamptz AS now,
+       md5(concat_ws('|', e.lifecycle_configured, e.publish_at, e.start_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.archive_at,
+                     e.start_mode, e.started_at, e.planned_start_at, e.planned_finish_at, e.countdown_seconds))::text AS lifecycle,
+       md5(COALESCE((SELECT string_agg(concat_ws('|', s.id, s.name, s.opens_at, s.closes_at, s.kind, s.start_mode, s.started_at, s.countdown_seconds,
+                                                 s.keep_readable, s.participants_mode), ',' ORDER BY s.id)
+                     FROM event_stages s WHERE s.event_id = e.id), ''))::text AS stages,
+       (SELECT count(*)::text || ':' || COALESCE(max(t.added_at)::text, '') FROM event_stage_teams t WHERE t.event_id = e.id)::text AS stage_teams,
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
+FROM events e
+WHERE e.id = $1
+`
+
+type GetEventRunRevisionForParticipantsRow struct {
+	Now               time.Time `json:"now"`
+	Lifecycle         string    `json:"lifecycle"`
+	Stages            string    `json:"stages"`
+	StageTeams        string    `json:"stage_teams"`
+	ExercisesOpenedAt time.Time `json:"exercises_opened_at"`
+	Placement         string    `json:"placement"`
+}
+
+// The same signal for the participants, from what they can see only: the lifecycle and the start by the button of the event,
+// the parts (their times, start, type and names, who takes part), the big tasks opened by the button and their place. Not the
+// updated_at of the event: any autosave of its settings moves that, and nobody was told anything.
+func (q *Queries) GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (GetEventRunRevisionForParticipantsRow, error) {
+	row := q.db.QueryRow(ctx, getEventRunRevisionForParticipants, id)
+	var i GetEventRunRevisionForParticipantsRow
+	err := row.Scan(
+		&i.Now,
+		&i.Lifecycle,
+		&i.Stages,
+		&i.StageTeams,
+		&i.ExercisesOpenedAt,
+		&i.Placement,
 	)
 	return i, err
 }
@@ -405,7 +525,7 @@ func (q *Queries) GetEventScoringPopulation(ctx context.Context, eventID uuid.UU
 }
 
 const getLiveEventByTag = `-- name: GetLiveEventByTag :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE tag = $1
   AND available_from <= $2::timestamptz
@@ -442,8 +562,7 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.ManualFinishedAt,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.LandingDocument,
@@ -451,7 +570,16 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.LifecycleConfigured,
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
-		&i.StaticPoints,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
+		&i.FirstSolveBonus1,
+		&i.FirstSolveBonus2,
+		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
 	)
 	return i, err
 }
@@ -531,7 +659,7 @@ const listEventOrganizers = `-- name: ListEventOrganizers :many
 SELECT u.id, COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)::text AS name, u.email
 FROM users u
 WHERE u.deleted_at IS NULL
-  AND EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = u.id)
+  AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = u.id AND h.event_id IS NOT NULL)
 ORDER BY lower(COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)), u.id
 `
 
@@ -541,7 +669,7 @@ type ListEventOrganizersRow struct {
 	Email string    `json:"email"`
 }
 
-// Everyone who manages at least one event, for the organizer filter.
+// Everyone with a role at an event, for the organizer filter.
 func (q *Queries) ListEventOrganizers(ctx context.Context) ([]ListEventOrganizersRow, error) {
 	rows, err := q.db.Query(ctx, listEventOrganizers)
 	if err != nil {
@@ -636,25 +764,30 @@ func (q *Queries) ListEventScheduleChanges(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventsCursor = `-- name: ListEventsCursor :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
-  AND (created_at, id) < ($2::timestamptz, $3::uuid)
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
+  AND (created_at, id) < ($4::timestamptz, $5::uuid)
 ORDER BY created_at DESC, id DESC
-LIMIT $4
+LIMIT $6
 `
 
 type ListEventsCursorParams struct {
-	Search          string    `json:"search"`
-	CursorCreatedAt time.Time `json:"cursor_created_at"`
-	CursorID        uuid.UUID `json:"cursor_id"`
-	LimitVal        int32     `json:"limit_val"`
+	Search          string      `json:"search"`
+	Narrowed        bool        `json:"narrowed"`
+	OnlyIds         []uuid.UUID `json:"only_ids"`
+	CursorCreatedAt time.Time   `json:"cursor_created_at"`
+	CursorID        uuid.UUID   `json:"cursor_id"`
+	LimitVal        int32       `json:"limit_val"`
 }
 
 func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorParams) ([]Event, error) {
 	rows, err := q.db.Query(ctx, listEventsCursor,
 		arg.Search,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitVal,
@@ -684,8 +817,7 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.ManualFinishedAt,
 			&i.ScoringMode,
 			&i.DynamicAlgorithm,
-			&i.DynamicMinPoints,
-			&i.DynamicMaxPoints,
+			&i.DynamicMinPercent,
 			&i.DynamicFloorAtPercent,
 			&i.ForceEventScoring,
 			&i.LandingDocument,
@@ -693,7 +825,16 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.LifecycleConfigured,
 			&i.InfrastructureAllowed,
 			&i.LandingDraft,
-			&i.StaticPoints,
+			&i.StartMode,
+			&i.StartedAt,
+			&i.PlannedStartAt,
+			&i.PlannedFinishAt,
+			&i.CountdownSeconds,
+			&i.ReadyBy,
+			&i.FirstSolveBonus1,
+			&i.FirstSolveBonus2,
+			&i.FirstSolveBonus3,
+			&i.PointsByDifficulty,
 		); err != nil {
 			return nil, err
 		}
@@ -713,7 +854,7 @@ LEFT JOIN event_scoring_populations p ON p.event_id = e.id
 WHERE p.event_id IS NULL
   AND e.lifecycle_configured
   AND e.join_policy = 0
-  AND e.start_at <= $1
+  AND event_started(e.start_at, e.start_mode, e.started_at, $1)
   AND c.participation IS NOT NULL
 ORDER BY e.start_at ASC
 `
@@ -744,76 +885,79 @@ func (q *Queries) ListEventsDueForScoringPopulation(ctx context.Context, now tim
 }
 
 const listEventsPage = `-- name: ListEventsPage :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
-  AND ($2::text = '' OR
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 'archived'
-         WHEN available_from > $3::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 'not_published'
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 'withdrawn'
-         WHEN start_at > $3::timestamptz THEN 'published'
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 'finished'
-         ELSE 'started' END = $2::text)
-  AND ($4::timestamptz IS NULL OR start_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR start_at < $5::timestamptz)
-  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = $6::uuid))
-  AND ($7::text = '' OR infrastructure_allowed = ($7::text = 'true'))
-  AND ($8::text = '' OR (infrastructure_allowed AND lifecycle_configured
-       AND (archive_at IS NULL OR archive_at > $3::timestamptz)
-       AND (manual_finished_at IS NULL OR manual_finished_at > $3::timestamptz)
-       AND (finish_at IS NULL OR finish_at > $3::timestamptz)
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
+         WHEN available_from > $5::timestamptz THEN 'not_available'
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
+         ELSE 'started' END = ANY ($4::text[]))
+  AND ($6::timestamptz IS NULL OR start_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR start_at < $7::timestamptz)
+  AND (coalesce(cardinality($8::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY ($8::uuid[])))
+  AND ($9::text = '' OR infrastructure_allowed = ($9::text = 'true'))
+  AND ($10::text = '' OR (infrastructure_allowed AND lifecycle_configured
+       AND (archive_at IS NULL OR archive_at > $5::timestamptz)
+       AND (manual_finished_at IS NULL OR manual_finished_at > $5::timestamptz)
+       AND (finish_at IS NULL OR finish_at > $5::timestamptz)
        AND NOT EXISTS (SELECT 1 FROM resource_reservations r WHERE r.event_id = events.id AND r.kind = 'event' AND r.canceled_at IS NULL)))
 ORDER BY
-  CASE WHEN $9::text = 'tag' AND $10::text = 'asc' THEN lower(tag) END ASC,
-  CASE WHEN $9::text = 'tag' AND $10::text = 'desc' THEN lower(tag) END DESC,
-  CASE WHEN $9::text = 'name' AND $10::text = 'asc' THEN lower(internal_name) END ASC,
-  CASE WHEN $9::text = 'name' AND $10::text = 'desc' THEN lower(internal_name) END DESC,
-  CASE WHEN $9::text = 'status' AND $10::text = 'asc' THEN
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 6
-         WHEN available_from > $3::timestamptz THEN 0
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 1
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 5
-         WHEN start_at > $3::timestamptz THEN 2
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 4
+  CASE WHEN $11::text = 'tag' AND $12::text = 'asc' THEN lower(tag) END ASC,
+  CASE WHEN $11::text = 'tag' AND $12::text = 'desc' THEN lower(tag) END DESC,
+  CASE WHEN $11::text = 'name' AND $12::text = 'asc' THEN lower(internal_name) END ASC,
+  CASE WHEN $11::text = 'name' AND $12::text = 'desc' THEN lower(internal_name) END DESC,
+  CASE WHEN $11::text = 'status' AND $12::text = 'asc' THEN
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 6
+         WHEN available_from > $5::timestamptz THEN 0
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 1
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 5
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 2
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 4
          ELSE 3 END END ASC,
-  CASE WHEN $9::text = 'status' AND $10::text = 'desc' THEN
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 6
-         WHEN available_from > $3::timestamptz THEN 0
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 1
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 5
-         WHEN start_at > $3::timestamptz THEN 2
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 4
+  CASE WHEN $11::text = 'status' AND $12::text = 'desc' THEN
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 6
+         WHEN available_from > $5::timestamptz THEN 0
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 1
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 5
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 2
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 4
          ELSE 3 END END DESC,
-  CASE WHEN $9::text = 'availableFrom' AND $10::text = 'asc' THEN available_from END ASC,
-  CASE WHEN $9::text = 'availableFrom' AND $10::text = 'desc' THEN available_from END DESC,
-  CASE WHEN $9::text = 'archiveAt' AND $10::text = 'asc' THEN archive_at END ASC NULLS LAST,
-  CASE WHEN $9::text = 'archiveAt' AND $10::text = 'desc' THEN archive_at END DESC NULLS LAST,
-  CASE WHEN $9::text = 'updated' AND $10::text = 'asc' THEN updated_at END ASC,
-  CASE WHEN $9::text = 'updated' AND $10::text = 'desc' THEN updated_at END DESC,
-  CASE WHEN $9::text = 'start' AND $10::text = 'asc' THEN start_at END ASC,
-  CASE WHEN $9::text = 'start' AND $10::text = 'desc' THEN start_at END DESC,
-  CASE WHEN $9::text = 'participants' AND $10::text = 'asc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END ASC,
-  CASE WHEN $9::text = 'participants' AND $10::text = 'desc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END DESC,
-  CASE WHEN $9::text = 'teams' AND $10::text = 'asc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END ASC,
-  CASE WHEN $9::text = 'teams' AND $10::text = 'desc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END DESC,
-  CASE WHEN $9::text = 'stands' AND $10::text = 'asc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END ASC,
-  CASE WHEN $9::text = 'stands' AND $10::text = 'desc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END DESC,
+  CASE WHEN $11::text = 'availableFrom' AND $12::text = 'asc' THEN available_from END ASC,
+  CASE WHEN $11::text = 'availableFrom' AND $12::text = 'desc' THEN available_from END DESC,
+  CASE WHEN $11::text = 'archiveAt' AND $12::text = 'asc' THEN archive_at END ASC NULLS LAST,
+  CASE WHEN $11::text = 'archiveAt' AND $12::text = 'desc' THEN archive_at END DESC NULLS LAST,
+  CASE WHEN $11::text = 'updated' AND $12::text = 'asc' THEN updated_at END ASC,
+  CASE WHEN $11::text = 'updated' AND $12::text = 'desc' THEN updated_at END DESC,
+  CASE WHEN $11::text = 'start' AND $12::text = 'asc' THEN start_at END ASC,
+  CASE WHEN $11::text = 'start' AND $12::text = 'desc' THEN start_at END DESC,
+  CASE WHEN $11::text = 'participants' AND $12::text = 'asc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END ASC,
+  CASE WHEN $11::text = 'participants' AND $12::text = 'desc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END DESC,
+  CASE WHEN $11::text = 'teams' AND $12::text = 'asc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END ASC,
+  CASE WHEN $11::text = 'teams' AND $12::text = 'desc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END DESC,
+  CASE WHEN $11::text = 'stands' AND $12::text = 'asc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END ASC,
+  CASE WHEN $11::text = 'stands' AND $12::text = 'desc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END DESC,
   created_at DESC, id DESC
-LIMIT $12 OFFSET $11
+LIMIT $14 OFFSET $13
 `
 
 type ListEventsPageParams struct {
 	Search           string             `json:"search"`
-	Status           string             `json:"status"`
+	Narrowed         bool               `json:"narrowed"`
+	OnlyIds          []uuid.UUID        `json:"only_ids"`
+	Statuses         []string           `json:"statuses"`
 	Now              time.Time          `json:"now"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
 	StartTo          pgtype.Timestamptz `json:"start_to"`
-	OrganizerID      uuid.NullUUID      `json:"organizer_id"`
+	OrganizerIds     []uuid.UUID        `json:"organizer_ids"`
 	Infrastructure   string             `json:"infrastructure"`
 	NeedsReservation string             `json:"needs_reservation"`
 	SortBy           string             `json:"sort_by"`
@@ -825,11 +969,13 @@ type ListEventsPageParams struct {
 func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]Event, error) {
 	rows, err := q.db.Query(ctx, listEventsPage,
 		arg.Search,
-		arg.Status,
+		arg.Narrowed,
+		arg.OnlyIds,
+		arg.Statuses,
 		arg.Now,
 		arg.StartFrom,
 		arg.StartTo,
-		arg.OrganizerID,
+		arg.OrganizerIds,
 		arg.Infrastructure,
 		arg.NeedsReservation,
 		arg.SortBy,
@@ -862,8 +1008,7 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.ManualFinishedAt,
 			&i.ScoringMode,
 			&i.DynamicAlgorithm,
-			&i.DynamicMinPoints,
-			&i.DynamicMaxPoints,
+			&i.DynamicMinPercent,
 			&i.DynamicFloorAtPercent,
 			&i.ForceEventScoring,
 			&i.LandingDocument,
@@ -871,7 +1016,16 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.LifecycleConfigured,
 			&i.InfrastructureAllowed,
 			&i.LandingDraft,
-			&i.StaticPoints,
+			&i.StartMode,
+			&i.StartedAt,
+			&i.PlannedStartAt,
+			&i.PlannedFinishAt,
+			&i.CountdownSeconds,
+			&i.ReadyBy,
+			&i.FirstSolveBonus1,
+			&i.FirstSolveBonus2,
+			&i.FirstSolveBonus3,
+			&i.PointsByDifficulty,
 		); err != nil {
 			return nil, err
 		}
@@ -881,6 +1035,15 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockEventFinish = `-- name: LockEventFinish :exec
+SELECT pg_advisory_xact_lock(hashtextextended('event-finish:' || $1::uuid::text, 0))
+`
+
+func (q *Queries) LockEventFinish(ctx context.Context, eventID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockEventFinish, eventID)
+	return err
 }
 
 const lockEventForTeamChange = `-- name: LockEventForTeamChange :one
@@ -896,6 +1059,75 @@ func (q *Queries) LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uui
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const restoreEvent = `-- name: RestoreEvent :execrows
+UPDATE events
+SET archive_at           = $1,
+    lifecycle_configured = $2,
+    join_policy          = $3,
+    publish_at           = $4,
+    start_at             = $5,
+    finish_at            = $6,
+    withdraw_at          = $7,
+    manual_finished_at   = $8,
+    updated_at           = $9,
+    updated_by           = $10
+WHERE id = $11
+  AND updated_at IS NOT DISTINCT FROM $12
+`
+
+type RestoreEventParams struct {
+	ArchiveAt           pgtype.Timestamptz `json:"archive_at"`
+	LifecycleConfigured bool               `json:"lifecycle_configured"`
+	JoinPolicy          int16              `json:"join_policy"`
+	PublishAt           time.Time          `json:"publish_at"`
+	StartAt             time.Time          `json:"start_at"`
+	FinishAt            pgtype.Timestamptz `json:"finish_at"`
+	WithdrawAt          pgtype.Timestamptz `json:"withdraw_at"`
+	ManualFinishedAt    pgtype.Timestamptz `json:"manual_finished_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	UpdatedBy           uuid.NullUUID      `json:"updated_by"`
+	ID                  uuid.UUID          `json:"id"`
+	ExpectedUpdatedAt   pgtype.Timestamptz `json:"expected_updated_at"`
+}
+
+// Brings an archived event back: the window end and the canonical lifecycle come from the archive snapshot (or, without
+// one, the window end is cleared and the lifecycle stays as the archive left it).
+func (q *Queries) RestoreEvent(ctx context.Context, arg RestoreEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreEvent,
+		arg.ArchiveAt,
+		arg.LifecycleConfigured,
+		arg.JoinPolicy,
+		arg.PublishAt,
+		arg.StartAt,
+		arg.FinishAt,
+		arg.WithdrawAt,
+		arg.ManualFinishedAt,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+		arg.ID,
+		arg.ExpectedUpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const tryLockEventAnswersShared = `-- name: TryLockEventAnswersShared :one
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('event-finish:' || $1::uuid::text, 0))::boolean AS locked
+`
+
+// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+// in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+// that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+// of answers cannot starve the finish.
+func (q *Queries) TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockEventAnswersShared, eventID)
+	var locked bool
+	err := row.Scan(&locked)
+	return locked, err
 }
 
 const updateEvent = `-- name: UpdateEvent :execrows
@@ -987,10 +1219,16 @@ SET join_policy        = $1,
     finish_at          = $4,
     withdraw_at        = $5,
     manual_finished_at = $6,
-    updated_at         = $7,
-    updated_by         = $8
-WHERE id = $9
-  AND updated_at IS NOT DISTINCT FROM $10
+    start_mode         = $7,
+    started_at         = $8,
+    planned_start_at   = $9,
+    planned_finish_at  = $10,
+    countdown_seconds  = $11,
+    ready_by           = $12,
+    updated_at         = $13,
+    updated_by         = $14
+WHERE id = $15
+  AND updated_at IS NOT DISTINCT FROM $16
 `
 
 type UpdateEventLifecycleParams struct {
@@ -1000,6 +1238,12 @@ type UpdateEventLifecycleParams struct {
 	FinishAt          pgtype.Timestamptz `json:"finish_at"`
 	WithdrawAt        pgtype.Timestamptz `json:"withdraw_at"`
 	ManualFinishedAt  pgtype.Timestamptz `json:"manual_finished_at"`
+	StartMode         int16              `json:"start_mode"`
+	StartedAt         pgtype.Timestamptz `json:"started_at"`
+	PlannedStartAt    pgtype.Timestamptz `json:"planned_start_at"`
+	PlannedFinishAt   pgtype.Timestamptz `json:"planned_finish_at"`
+	CountdownSeconds  int32              `json:"countdown_seconds"`
+	ReadyBy           pgtype.Timestamptz `json:"ready_by"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	UpdatedBy         uuid.NullUUID      `json:"updated_by"`
 	ID                uuid.UUID          `json:"id"`
@@ -1017,6 +1261,12 @@ func (q *Queries) UpdateEventLifecycle(ctx context.Context, arg UpdateEventLifec
 		arg.FinishAt,
 		arg.WithdrawAt,
 		arg.ManualFinishedAt,
+		arg.StartMode,
+		arg.StartedAt,
+		arg.PlannedStartAt,
+		arg.PlannedFinishAt,
+		arg.CountdownSeconds,
+		arg.ReadyBy,
 		arg.UpdatedAt,
 		arg.UpdatedBy,
 		arg.ID,
@@ -1060,29 +1310,91 @@ func (q *Queries) UpdateEventPublicName(ctx context.Context, arg UpdateEventPubl
 	return result.RowsAffected(), nil
 }
 
+const updateEventRun = `-- name: UpdateEventRun :execrows
+UPDATE events
+SET start_at          = $1,
+    finish_at         = $2,
+    withdraw_at       = $3,
+    started_at        = $4,
+    planned_start_at  = $5,
+    planned_finish_at = $6,
+    updated_at        = $7,
+    updated_by        = $8
+WHERE id = $9
+  AND updated_at IS NOT DISTINCT FROM $10
+  AND (NOT $11::boolean
+       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- An extension of what is over writes nothing: the end must be ahead by the same clock.
+  AND (NOT $12::boolean
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp() AND manual_finished_at IS NULL))
+`
+
+type UpdateEventRunParams struct {
+	StartAt           time.Time          `json:"start_at"`
+	FinishAt          pgtype.Timestamptz `json:"finish_at"`
+	WithdrawAt        pgtype.Timestamptz `json:"withdraw_at"`
+	StartedAt         pgtype.Timestamptz `json:"started_at"`
+	PlannedStartAt    pgtype.Timestamptz `json:"planned_start_at"`
+	PlannedFinishAt   pgtype.Timestamptz `json:"planned_finish_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	UpdatedBy         uuid.NullUUID      `json:"updated_by"`
+	ID                uuid.UUID          `json:"id"`
+	ExpectedUpdatedAt pgtype.Timestamptz `json:"expected_updated_at"`
+	Cancel            bool               `json:"cancel"`
+	RequireOpen       bool               `json:"require_open"`
+}
+
+// The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
+// (cancel) is a part of the statement: it writes only while more than a second is left before T0 by the clock of the
+// database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
+func (q *Queries) UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateEventRun,
+		arg.StartAt,
+		arg.FinishAt,
+		arg.WithdrawAt,
+		arg.StartedAt,
+		arg.PlannedStartAt,
+		arg.PlannedFinishAt,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+		arg.ID,
+		arg.ExpectedUpdatedAt,
+		arg.Cancel,
+		arg.RequireOpen,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateEventScoringProfile = `-- name: UpdateEventScoringProfile :execrows
 UPDATE events
 SET scoring_mode             = $1,
     dynamic_algorithm        = $2,
-    dynamic_min_points       = $3,
-    dynamic_max_points       = $4,
-    dynamic_floor_at_percent = $5,
-    force_event_scoring      = $6,
-    static_points            = $7,
-    updated_at               = $8,
-    updated_by               = $9
-WHERE id = $10
-  AND updated_at IS NOT DISTINCT FROM $11
+    dynamic_min_percent      = $3,
+    dynamic_floor_at_percent = $4,
+    force_event_scoring      = $5,
+    first_solve_bonus_1      = $6,
+    first_solve_bonus_2      = $7,
+    first_solve_bonus_3      = $8,
+    points_by_difficulty     = $9,
+    updated_at               = $10,
+    updated_by               = $11
+WHERE id = $12
+  AND updated_at IS NOT DISTINCT FROM $13
 `
 
 type UpdateEventScoringProfileParams struct {
 	ScoringMode           int16              `json:"scoring_mode"`
 	DynamicAlgorithm      int16              `json:"dynamic_algorithm"`
-	DynamicMinPoints      int32              `json:"dynamic_min_points"`
-	DynamicMaxPoints      int32              `json:"dynamic_max_points"`
+	DynamicMinPercent     int32              `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent int32              `json:"dynamic_floor_at_percent"`
 	ForceEventScoring     bool               `json:"force_event_scoring"`
-	StaticPoints          pgtype.Int4        `json:"static_points"`
+	FirstSolveBonus1      int16              `json:"first_solve_bonus_1"`
+	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
+	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
+	PointsByDifficulty    []byte             `json:"points_by_difficulty"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
 	UpdatedBy             uuid.NullUUID      `json:"updated_by"`
 	ID                    uuid.UUID          `json:"id"`
@@ -1093,11 +1405,13 @@ func (q *Queries) UpdateEventScoringProfile(ctx context.Context, arg UpdateEvent
 	result, err := q.db.Exec(ctx, updateEventScoringProfile,
 		arg.ScoringMode,
 		arg.DynamicAlgorithm,
-		arg.DynamicMinPoints,
-		arg.DynamicMaxPoints,
+		arg.DynamicMinPercent,
 		arg.DynamicFloorAtPercent,
 		arg.ForceEventScoring,
-		arg.StaticPoints,
+		arg.FirstSolveBonus1,
+		arg.FirstSolveBonus2,
+		arg.FirstSolveBonus3,
+		arg.PointsByDifficulty,
 		arg.UpdatedAt,
 		arg.UpdatedBy,
 		arg.ID,

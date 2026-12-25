@@ -1,11 +1,14 @@
 package template
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
 )
 
@@ -41,9 +44,20 @@ func (r emailPreviewRequest) toInput() emailUseCase.PreviewInput {
 	}
 }
 
+// mayChangeTemplates says whether the caller may change platform templates. The
+// preview is also open to those who only send broadcasts; for them it shows
+// only the images that stored presets and templates use.
+func mayChangeTemplates(ctx context.Context) (bool, error) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok {
+		return false, nil
+	}
+	return rights.Can(ctx, claims.UserID, rights.TemplatesEdit, rights.All())
+}
+
 // previewEmail godoc
 // @Summary      Preview an email template draft
-// @Description  Renders subject, preheader and body with the dispatch renderer and sample variables (type defaults overlaid by Values). Images are embedded as data: URIs instead of cid: parts. A missing/non-image file or inline images over the per-email cap are 400. Nothing is persisted.
+// @Description  Renders subject, preheader and body with the dispatch renderer and sample variables (type defaults overlaid by Values). Images are embedded as data: URIs instead of cid: parts. A missing/non-image file or inline images over the per-email cap are 400. Nothing is persisted. A caller who may send broadcasts but may not change templates sees block presets and the uploaded images used by a preset, a saved broadcast template or a published template; any other uploaded image is 400.
 // @Tags         notification-templates
 // @Accept       json
 // @Produce      json
@@ -57,7 +71,14 @@ func (h *Handler) previewEmail(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	out, err := h.useCase.PreviewEmail(ctx, req.toInput())
+	in := req.toInput()
+	may, err := mayChangeTemplates(ctx.Request.Context())
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	in.StoredImagesOnly = !may
+	out, err := h.useCase.PreviewEmail(ctx, in)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

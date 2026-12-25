@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -37,6 +38,7 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 )
 
@@ -61,9 +63,12 @@ type (
 		ID string `json:"ID"`
 		// Kind is site (authored), system (raised by the platform, the freeze) or personal (a banner
 		// notification of the signed-in user; only these can be dismissed on the server).
-		Kind        string `json:"Kind" enums:"site,system,personal"`
-		Title       string `json:"Title"`
-		Text        string `json:"Text"`
+		Kind  string `json:"Kind" enums:"site,system,personal"`
+		Title string `json:"Title"`
+		Text  string `json:"Text"`
+		// TitleEn and TextEn are the English copy of a personal banner; empty when there is none.
+		TitleEn     string `json:"TitleEn"`
+		TextEn      string `json:"TextEn"`
 		LinkURL     string `json:"LinkURL"`
 		LinkLabel   string `json:"LinkLabel"`
 		Level       string `json:"Level" enums:"info,warning,critical"`
@@ -79,9 +84,9 @@ func NewPulseAPIHandler(useCase IUseCase, prot IProtection, site gin.HandlerFunc
 
 // Init mounts the pulse and the banners under <notifications>/.
 func (h *Handler) Init(router *gin.RouterGroup) {
-	router.GET("pulse", h.prot.RequirePermission(rbac.PermBannersView), h.site, h.pulse)
-	router.GET("banners", h.prot.RequirePermission(rbac.PermBannersView), h.site, h.banners)
-	router.PATCH("banners/:id/dismiss", h.prot.RequirePermission(rbac.PermNotificationsSelf), h.dismissBanner)
+	router.GET("pulse", h.prot.Route(authz.AnyOf(authz.SourcePublic(), authz.BannersView), h.prot.RequirePermission(rbac.PermBannersView)), h.site, h.pulse)
+	router.GET("banners", h.prot.Route(authz.AnyOf(authz.SourcePublic(), authz.BannersView), h.prot.RequirePermission(rbac.PermBannersView)), h.site, h.banners)
+	router.PATCH("banners/:id/dismiss", h.prot.Route(authz.AnyOf(authz.SourceSelf, authz.NotificationsSelf), h.prot.RequirePermission(rbac.PermNotificationsSelf)), h.dismissBanner)
 }
 
 // viewer is who asks; a guest has no UserID.
@@ -160,7 +165,7 @@ func (h *Handler) banners(ctx *gin.Context) {
 	out := make([]bannerResponse, 0, len(list.Items))
 	for _, b := range list.Items {
 		out = append(out, bannerResponse{
-			ID: b.ID, Kind: b.Kind, Title: b.Title, Text: b.Text, LinkURL: b.LinkURL, LinkLabel: b.LinkLabel,
+			ID: b.ID, Kind: b.Kind, Title: b.Title, Text: b.Text, TitleEn: b.TitleEn, TextEn: b.TextEn, LinkURL: b.LinkURL, LinkLabel: b.LinkLabel,
 			Level: string(b.Level), Dismissible: b.Dismissible, Version: b.Version,
 		})
 	}

@@ -10,7 +10,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
@@ -26,6 +28,7 @@ type (
 
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	}
 
 	IUseCase interface {
@@ -67,6 +70,11 @@ type (
 		// the SMTP reply code); empty when the text is not a transport error.
 		ErrorKind string `json:"ErrorKind"`
 		ErrorCode string `json:"ErrorCode"`
+		// ReasonCode says why the platform itself skipped, put off or failed the target: skipped_reserved_domain,
+		// deferred_quota, deferred_rate, no_template, event_deleted, template_render_failed, inline_images_too_large,
+		// event_sender_invalid, mail_not_configured, smtp_password_unreadable, smtp_destination_blocked. Empty for a
+		// reply of a mail server and for rows stored before there were codes: Error says what happened.
+		ReasonCode string `json:"ReasonCode"`
 		// Recipient is the address of an email target; an in-app target has none
 		// of its own, so it shows the dispatch's recipient user. RecipientName is
 		// that user's name when the target belongs to them.
@@ -74,9 +82,11 @@ type (
 		RecipientName string `json:"RecipientName"`
 		FallbackError string `json:"FallbackError"`
 		// FallbackErrorKind and FallbackErrorCode classify FallbackError the same way.
-		FallbackErrorKind string    `json:"FallbackErrorKind"`
-		FallbackErrorCode string    `json:"FallbackErrorCode"`
-		UpdatedAt         time.Time `json:"UpdatedAt"`
+		FallbackErrorKind string `json:"FallbackErrorKind"`
+		FallbackErrorCode string `json:"FallbackErrorCode"`
+		// FallbackReasonCode is ReasonCode of FallbackError.
+		FallbackReasonCode string    `json:"FallbackReasonCode"`
+		UpdatedAt          time.Time `json:"UpdatedAt"`
 	}
 	dispatchDetailResponse struct {
 		dispatchResponse
@@ -105,17 +115,17 @@ func NewStatsAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 }
 
 func (h *Handler) Init(router *gin.RouterGroup) {
-	router.GET("stats", h.prot.RequirePermission(rbac.PermNotificationsTemplatesRead), h.getStats)
+	router.GET("stats", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsTemplatesRead), h.prot.RequirePermission(rbac.PermNotificationsTemplatesRead)), h.getStats)
 	dispatches := router.Group(
 		"dispatches",
 		h.prot.RequirePermission(rbac.PermNotificationsTemplatesRead),
 	)
-	dispatches.GET("", h.listDispatches)
-	dispatches.GET("facets", h.dispatchFacets)
-	dispatches.GET(":id", h.getDispatch)
+	dispatches.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsTemplatesRead), nil), h.listDispatches)
+	dispatches.GET("facets", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsTemplatesRead), nil), h.dispatchFacets)
+	dispatches.GET(":id", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsTemplatesRead), nil), h.getDispatch)
 	router.POST(
 		"dispatches/resend",
-		h.prot.RequirePermission(rbac.PermNotificationsBroadcast),
+		h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.NotificationsBroadcast), h.prot.RequirePermission(rbac.PermNotificationsBroadcast)),
 		h.resendDispatches,
 	)
 }
@@ -146,6 +156,7 @@ func toTargetResponse(d dispatchModel.DispatchInfo, t dispatchModel.DispatchTarg
 	out := targetResponse{
 		Channel: t.Channel, Status: t.Status, Error: t.Error, Attempts: t.Attempts,
 		Transport: t.Transport, Recipient: t.Recipient, FallbackError: t.FallbackError, UpdatedAt: t.UpdatedAt,
+		ReasonCode: t.ReasonCode, FallbackReasonCode: t.FallbackReasonCode,
 	}
 	switch {
 	case t.Channel == "in_app" && t.Recipient == "":
@@ -204,13 +215,13 @@ func (h *Handler) getStats(ctx *gin.Context) {
 // @Summary  List notification dispatches (log)
 // @Tags     notification-stats
 // @Produce  json
-// @Param    type    query  string  false  "filter by notification type"
-// @Param    status  query  string  false  "filter by dispatch status"
+// @Param    type    query  []string  false  "filter by notification type (repeat: any of them)"  collectionFormat(multi)
+// @Param    status  query  []string  false  "filter by dispatch status (repeat: any of them)"  collectionFormat(multi)
 // @Param    user    query  string  false  "filter by recipient user id (must be a valid UUID)"
-// @Param    event      query  string  false  "filter by Event id"
-// @Param    channel    query  string  false  "target channel (email, in_app)"
-// @Param    result     query  string  false  "target status (done, error)"
-// @Param    transport  query  string  false  "email route (event, platform, env)"
+// @Param    event      query  []string  false  "filter by Event id (repeat: any of them)"  collectionFormat(multi)
+// @Param    channel    query  []string  false  "target channel (email, in_app) (repeat: any of them)"  collectionFormat(multi)
+// @Param    result     query  []string  false  "target status (done, skipped, deferred, error) (repeat: any of them)"  collectionFormat(multi)
+// @Param    transport  query  []string  false  "email route (event, platform, env) (repeat: any of them)"  collectionFormat(multi)
 // @Param    recipient  query  string  false  "part of the recipient email or name"
 // @Param    from       query  string  false  "created at or after (RFC 3339)"
 // @Param    to         query  string  false  "created before (RFC 3339)"
@@ -244,13 +255,38 @@ func (h *Handler) listDispatches(ctx *gin.Context) {
 // ok=false on invalid input. The Event journal reuses it and then forces the
 // event filter.
 func ParseJournalFilter(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, int, bool) {
-	for _, key := range []string{"user", "event", "cursor"} {
-		if raw := ctx.Query(key); raw != "" {
-			if _, err := uuid.FromString(raw); err != nil {
-				response.AbortWithBadRequest(ctx, fmt.Errorf("invalid %s: %w", key, err))
-				return dispatchModel.ListDispatchesFilter{}, 0, false
-			}
+	if raw := ctx.Query("cursor"); raw != "" {
+		if _, err := uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("invalid cursor: %w", err))
+			return dispatchModel.ListDispatchesFilter{}, 0, false
 		}
+	}
+	f, limit, ok := ParseJournalFields(ctx)
+	f.Cursor = ctx.Query("cursor")
+	return f, limit, ok
+}
+
+// ParseJournalFields is ParseJournalFilter without the cursor: a sorted journal has an opaque cursor of its own.
+func ParseJournalFields(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, int, bool) {
+	if raw := ctx.Query("user"); raw != "" {
+		if _, err := uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("invalid user: %w", err))
+			return dispatchModel.ListDispatchesFilter{}, 0, false
+		}
+	}
+	var eventIDs []uuid.UUID
+	for _, raw := range utils.QueryValues(ctx, "event") {
+		id, err := uuid.FromString(raw)
+		if err != nil {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("invalid event: %w", err))
+			return dispatchModel.ListDispatchesFilter{}, 0, false
+		}
+		eventIDs = append(eventIDs, id)
+	}
+	// transport also takes a comma-separated list, as before it repeated.
+	var transports []string
+	for _, raw := range utils.QueryValues(ctx, "transport") {
+		transports = append(transports, strings.Split(raw, ",")...)
 	}
 	for _, key := range []string{"from", "to"} {
 		if raw := ctx.Query(key); raw != "" {
@@ -266,18 +302,17 @@ func ParseJournalFilter(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, i
 		return dispatchModel.ListDispatchesFilter{}, 0, false
 	}
 	return dispatchModel.ListDispatchesFilter{
-		Type:      ctx.Query("type"),
-		Status:    ctx.Query("status"),
-		User:      ctx.Query("user"),
-		Event:     ctx.Query("event"),
-		Recipient: strings.TrimSpace(ctx.Query("recipient")),
-		From:      ctx.Query("from"),
-		To:        ctx.Query("to"),
-		Channel:   ctx.Query("channel"),
-		Result:    ctx.Query("result"),
-		Transport: ctx.Query("transport"),
-		Cursor:    ctx.Query("cursor"),
-		Limit:     int32(limit + 1), // one extra row reveals whether a next page exists
+		Types:      utils.QueryValues(ctx, "type"),
+		Statuses:   utils.QueryValues(ctx, "status"),
+		User:       ctx.Query("user"),
+		EventIDs:   eventIDs,
+		Recipient:  strings.TrimSpace(ctx.Query("recipient")),
+		From:       ctx.Query("from"),
+		To:         ctx.Query("to"),
+		Channels:   utils.QueryValues(ctx, "channel"),
+		Results:    utils.QueryValues(ctx, "result"),
+		Transports: transports,
+		Limit:      int32(limit + 1), // one extra row reveals whether a next page exists
 	}, limit, true
 }
 
@@ -297,6 +332,15 @@ func WriteJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, tot
 		next = rows[len(rows)-1].ID
 	}
 	response.AbortWithData(ctx, pagination.NewCursorPage(items, hasMore, next, total))
+}
+
+// WriteSortedJournalPage writes a page of a sorted journal; next is "" on the last one.
+func WriteSortedJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, total int64, next string) {
+	items := make([]dispatchDetailResponse, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, toDetailResponse(r))
+	}
+	response.AbortWithData(ctx, pagination.NewSortedPage(items, next, total))
 }
 
 // getDispatch godoc

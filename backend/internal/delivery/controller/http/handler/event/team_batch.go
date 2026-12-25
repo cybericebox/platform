@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
@@ -106,6 +107,14 @@ func (h *Handler) createManagedTeams(ctx *gin.Context) {
 	}
 	for _, team := range result.Teams {
 		out.Teams = append(out.Teams, batchTeamOutcomeResponse{ID: team.ID, Name: team.Name, Created: team.Created})
+	}
+	if req.DryRun {
+		audit.Skip(ctx)
+	}
+	for _, team := range result.Teams {
+		if team.Created && !req.DryRun {
+			audit.AddCreated(ctx, "team", team.ID.String())
+		}
 	}
 	response.AbortWithData(ctx, out)
 }

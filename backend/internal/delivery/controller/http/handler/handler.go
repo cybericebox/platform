@@ -4,19 +4,26 @@ import (
 	"context"
 	"time"
 
-	adminAuditHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/adminAudit"
-	assistantHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/assistant"
-	dashboardHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/dashboard"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
+	accessGroupHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/accessGroup"
+	accessRoleHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/accessRole"
+	adminAuditHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/adminAudit"
+	assistantHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/assistant"
 	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
+	brainHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/brain"
+	clientAddressHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/clientAddress"
+	dashboardHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/dashboard"
 	errorJournalHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/errorJournal"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	eventAnalyticsHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/eventAnalytics"
+	eventStaffHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/eventStaff"
 	eventselfHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/eventself"
 	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
+	fairplayHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/fairplay"
 	imageRegistryHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/imageRegistry"
 	infrastructureHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/infrastructure"
 	mailHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/mail"
@@ -49,17 +56,24 @@ type (
 		exerciseHandler.IUseCase
 		eventHandler.IUseCase
 		eventselfHandler.IUseCase
+		eventselfHandler.SignInCodeUseCase
 		eventselfHandler.EventRenderUseCase
 		eventAnalyticsHandler.IUseCase
 		platformAnalyticsHandler.IUseCase
 		infrastructureHandler.IUseCase
 		resourceCalendarHandler.IUseCase
 		adminAuditHandler.IUseCase
+		clientAddressHandler.IUseCase
+		accessGroupHandler.IUseCase
+		eventStaffHandler.IUseCase
+		accessRoleHandler.IUseCase
+		fairplayHandler.IUseCase
 		dashboardHandler.IUseCase
 		errorJournalHandler.IUseCase
 		mailHandler.IUseCase
 		imageRegistryHandler.IUseCase
 		assistantHandler.IUseCase
+		brainHandler.IUseCase
 		assistantHandler.IStatsUseCase
 		assistantHandler.IMeasureUseCase
 		assistantHandler.IOpponentUseCase
@@ -82,8 +96,13 @@ type (
 	Protector interface {
 		Authenticate(ctx *gin.Context, value string)
 		DeAuthenticate(ctx *gin.Context)
+		AuthenticateEventSession(ctx *gin.Context, value string)
 		RequireCaptcha(action string) gin.HandlerFunc
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
+		// Route records a route's access declaration in front of its legacy gate (plan P1b).
+		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
+		// RequireStepUp asks a recent confirmation for a grant, role, group or owner change (spec §6.6).
+		RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
 	}
 )
 
@@ -98,6 +117,11 @@ func (h *Handler) Init(router *gin.Engine) {
 		platformSettings.NewSettingAPIHandler(h.useCase, h.prot).Init(baseAPI)
 		imageRegistryHandler.New(h.useCase, h.prot).Init(baseAPI)
 		adminAuditHandler.New(h.useCase, h.prot).Init(baseAPI)
+		clientAddressHandler.New(h.useCase, h.prot).Init(baseAPI)
+		accessGroupHandler.New(h.useCase, h.prot).Init(baseAPI)
+		eventStaffHandler.New(h.useCase, h.prot).Init(baseAPI)
+		accessRoleHandler.New(h.useCase, h.prot).Init(baseAPI)
+		fairplayHandler.New(h.useCase, h.prot).Init(baseAPI)
 		dashboardHandler.New(h.useCase, h.prot).Init(baseAPI)
 		errorJournalHandler.New(h.useCase, h.prot).Init(baseAPI)
 
@@ -116,6 +140,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		assistantHandler.NewStats(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.NewMeasure(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.NewOpponent(h.useCase, h.prot).Init(baseAPI)
+		brainHandler.New(h.useCase, h.prot).Init(baseAPI)
 
 		eventHandler.NewEventAPIHandler(h.useCase, h.prot).Init(baseAPI)
 		eventAnalyticsHandler.NewEventAnalyticsAPIHandler(h.useCase, h.prot).Init(baseAPI)
@@ -131,7 +156,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		// built here (not threaded from controller.go) since the aggregator
 		// already holds both the use case and the apex domain.
 		resolveTenant := middleware.ResolveEventTenant(middleware.NewEventTenantResolver(h.useCase), h.cfg.Hosts)
-		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).Init(baseAPI, resolveTenant)
+		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).WithSignInByCode(h.useCase, h.prot.AuthenticateEventSession).Init(baseAPI, resolveTenant)
 		eventselfHandler.NewEventRenderAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI)
 
 		authHandler.NewAuthAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI, baseAPI)

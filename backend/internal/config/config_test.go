@@ -115,6 +115,20 @@ func TestPasswordConfig_ParsedFromEnv(t *testing.T) {
 	}
 }
 
+// The confirmations of the access model are on unless they are turned off.
+func TestAuthzSwitches_OnByDefaultAndReadFromEnv(t *testing.T) {
+	t.Setenv("RECAPTCHA_SECRET", "rsecret")
+	if got := MustGetConfig().Auth.Authz; got != (AuthzConfig{StepUpRequired: true, SecondFactorRequired: true}) {
+		t.Fatalf("Authz defaults: got %+v, want both on", got)
+	}
+	t.Setenv("AUTHZ_STEP_UP_REQUIRED", "false")
+	t.Setenv("AUTHZ_SECOND_FACTOR_REQUIRED", "false")
+	t.Setenv("ENV", "development")
+	if got := MustGetConfig().Auth.Authz; got != (AuthzConfig{}) {
+		t.Fatalf("Authz from env: got %+v", got)
+	}
+}
+
 func TestExerciseFlagPolicy_DefaultsAndRejectsInvalidValues(t *testing.T) {
 	t.Setenv("RECAPTCHA_SECRET", "rsecret")
 	got := MustGetConfig().Exercise
@@ -234,6 +248,27 @@ func TestAgentBootstrapConfig(t *testing.T) {
 	if got := MustGetConfig().Infrastructure.Agent.Name; got != "eu-1" {
 		t.Fatalf("name = %q", got)
 	}
+	if agent.ServerName != "" {
+		t.Fatalf("server name = %q, want empty by default (the host of AGENT_ENDPOINT)", agent.ServerName)
+	}
+	t.Setenv("AGENT_ENDPOINT", "laboratory-agent.laboratory-agent.svc:5454")
+	t.Setenv("AGENT_SERVER_NAME", " CTL.Example.Test ")
+	if got := MustGetConfig().Infrastructure.Agent; got.ServerName != "ctl.example.test" || got.Endpoint != "laboratory-agent.laboratory-agent.svc:5454" {
+		t.Fatalf("agent = %+v", got)
+	}
+}
+
+func TestAgentConfigServerNameIsAHostName(t *testing.T) {
+	for _, name := range []string{"", "ctl.example.test", "CTL.Example.Test", "agent"} {
+		if err := (AgentConfig{InstanceID: "cybericebox", ServerName: name}).Validate(); err != nil {
+			t.Errorf("%q rejected: %v", name, err)
+		}
+	}
+	for _, name := range []string{"ctl.example.test:5454", "https://ctl.example.test", "has space", "-ctl.example.test", "ctl..example.test"} {
+		if (AgentConfig{InstanceID: "cybericebox", ServerName: name}).Validate() == nil {
+			t.Errorf("%q accepted", name)
+		}
+	}
 }
 
 func TestBrainConfig_DefaultsEnvAndRejectsInvalidEndpoint(t *testing.T) {
@@ -246,13 +281,14 @@ func TestBrainConfig_DefaultsEnvAndRejectsInvalidEndpoint(t *testing.T) {
 	t.Setenv("BRAIN_ENDPOINT", "brain.example.test:8443")
 	t.Setenv("BRAIN_ENROLLMENT_TOKEN", "one-time")
 	t.Setenv("BRAIN_CA_FILE", "/ca/brain.crt")
+	t.Setenv("BRAIN_GRPC_ENDPOINT", "brain.example.test:9443")
 	t.Setenv("BRAIN_RUN_GRACE", "90s")
 	t.Setenv("BRAIN_RUN_MAX_DURATION", "45m")
 	got := MustGetConfig().Brain
 	if got.RunGrace != 90*time.Second || got.RunMaxDuration != 45*time.Minute {
 		t.Fatalf("the run settings come from the environment: %+v", got)
 	}
-	if got.Endpoint != "brain.example.test:8443" || got.EnrollmentToken != "one-time" || got.CAFile != "/ca/brain.crt" {
+	if got.Endpoint != "brain.example.test:8443" || got.GRPCEndpoint != "brain.example.test:9443" || got.EnrollmentToken != "one-time" || got.CAFile != "/ca/brain.crt" {
 		t.Fatalf("brain config from env: %+v", got)
 	}
 
@@ -269,6 +305,14 @@ func TestBrainConfig_DefaultsEnvAndRejectsInvalidEndpoint(t *testing.T) {
 	}
 	if (BrainConfig{Endpoint: "[::1]:443"}).Validate() != nil {
 		t.Fatal("rejected an IPv6 endpoint")
+	}
+	for _, bad := range []string{"brain.example.test", ":9443", "grpcs://brain.example.test:9443"} {
+		if (BrainConfig{Endpoint: "brain.example.test:443", GRPCEndpoint: bad}).Validate() == nil {
+			t.Fatalf("accepted gRPC endpoint %q", bad)
+		}
+	}
+	if (BrainConfig{Endpoint: "brain.example.test:443", GRPCEndpoint: "brain.example.test:9443"}).Validate() != nil {
+		t.Fatal("rejected a gRPC endpoint")
 	}
 }
 
@@ -355,7 +399,7 @@ func TestTunablesDefaultsAndOverrides(t *testing.T) {
 	cfg := MustGetConfig()
 	tn := cfg.Tunables
 	if tn.SSEMaxLifetime != 30*time.Minute || tn.EventStandDeployTimeout != 20*time.Minute || tn.LiveScreenLinkMaxTTL != 1440*time.Hour ||
-		tn.EventDefaultMaxTeamSize != 5 || tn.FlagAnswerMaxBytes != 512 || tn.ImageMaxPixels != 16000000 || len(tn.SMTPAllowedPorts) != 4 || tn.SMTPAllowedPorts[2] != 587 ||
+		tn.EventDefaultMaxTeamSize != 5 || tn.FlagAnswerMaxBytes != 512 || tn.TextAnswerMaxBytes != 8192 || tn.ImageMaxPixels != 16000000 || len(tn.SMTPAllowedPorts) != 4 || tn.SMTPAllowedPorts[2] != 587 ||
 		tn.MailMaxRateWait != 20*time.Second || tn.MailQuotaWindow != 24*time.Hour || tn.AvatarMaxBytes != 5<<20 ||
 		tn.EmailImageUploadMaxBytes != 10<<20 || tn.EmailImageMaxBytes != 300<<10 || tn.EmailImageMaxWidth != 1200 {
 		t.Fatalf("defaults drifted from the env template: %+v", tn)

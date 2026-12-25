@@ -15,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/session"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/password"
@@ -27,6 +28,7 @@ var testLifetimes = session.Lifetimes{Idle: time.Hour, Absolute: 48 * time.Hour}
 func sessionUC(t *testing.T, rt *session.Runtime) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {
 	t.Helper()
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo: repo, Password: password.New(password.Config{HashCost: 4}), Sessions: rt,
 		Config: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("test")},
@@ -79,7 +81,7 @@ func TestOpenSession_FailsClosedWhenTheRevocationListIsNotLoaded(t *testing.T) {
 	}
 }
 
-// LoadCaller is the one query of a request: the role and status, nothing else.
+// LoadCaller is the one query of a request: the status of the account, nothing else.
 func TestLoadCaller_ReadsRoleAndRefusesBlockedAndGone(t *testing.T) {
 	rt := testSessions(t)
 	uc, repo := sessionUC(t, rt)
@@ -87,13 +89,13 @@ func TestLoadCaller_ReadsRoleAndRefusesBlockedAndGone(t *testing.T) {
 	uid, sid := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	pass := auth.SessionPass{Ticket: session.NewTicket(sid, uid, time.Now(), testLifetimes)}
 
-	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Role: "admin", Status: "active"}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Status: "active"}, nil)
 	claims, err := uc.LoadCaller(context.Background(), pass)
-	if err != nil || claims.UserID != uid || claims.SessionID != sid || claims.Role != "admin" {
+	if err != nil || claims.UserID != uid || claims.SessionID != sid || claims.Role != rbac.RoleUser {
 		t.Fatalf("claims %+v err %v", claims, err)
 	}
 
-	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Role: "user", Status: "blocked"}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Status: "blocked"}, nil)
 	if _, err = uc.LoadCaller(context.Background(), pass); !errors.Is(err, authModel.ErrAuthInvalidSession.Err()) {
 		t.Fatalf("blocked: want 401 ErrAuthInvalidSession, got %v", err)
 	}
@@ -134,6 +136,7 @@ func TestSignIn_CookieIsATicketWithTheSessionAndTheAbsoluteCap(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(postgres.User{ID: uid, Role: "user", HashedPassword: pgtype.Text{String: hashed, Valid: true}}, nil)
 	var sessionID uuid.UUID
+	repo.EXPECT().CreateSignInAttempt(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateSessionParams) (postgres.Session, error) {
 		sessionID = p.ID
 		return postgres.Session{ID: p.ID, UserID: uid, CreatedAt: p.CreatedAt, ExpiresAt: p.ExpiresAt}, nil

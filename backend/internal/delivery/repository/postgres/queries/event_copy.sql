@@ -4,11 +4,13 @@
 UPDATE events dst
 SET scoring_mode             = src.scoring_mode,
     dynamic_algorithm        = src.dynamic_algorithm,
-    dynamic_min_points       = src.dynamic_min_points,
-    dynamic_max_points       = src.dynamic_max_points,
+    dynamic_min_percent      = src.dynamic_min_percent,
     dynamic_floor_at_percent = src.dynamic_floor_at_percent,
     force_event_scoring      = src.force_event_scoring,
-    static_points            = src.static_points,
+    first_solve_bonus_1      = src.first_solve_bonus_1,
+    first_solve_bonus_2      = src.first_solve_bonus_2,
+    first_solve_bonus_3      = src.first_solve_bonus_3,
+    points_by_difficulty     = src.points_by_difficulty,
     landing_document         = src.landing_document,
     landing_draft            = src.landing_draft
 FROM events src
@@ -35,6 +37,7 @@ SET participation                   = src.participation,
     allow_pseudonyms                = src.allow_pseudonyms,
     stand_teardown_delay_minutes    = src.stand_teardown_delay_minutes,
     show_difficulty                 = src.show_difficulty,
+    board_view                      = src.board_view,
     results_freeze_enabled          = src.results_freeze_enabled,
     results_freeze_minutes          = src.results_freeze_minutes,
     results_live_freeze             = src.results_live_freeze,
@@ -42,8 +45,8 @@ SET participation                   = src.participation,
     results_chart_teams             = src.results_chart_teams,
     results_rows_limit              = src.results_rows_limit,
     hint_charge_mode                = src.hint_charge_mode,
-    hints_disabled                  = src.hints_disabled,
     show_start_countdown            = src.show_start_countdown,
+    show_part_names_before_open     = src.show_part_names_before_open,
     show_finish_countdown           = src.show_finish_countdown,
     finish_countdown_minutes        = src.finish_countdown_minutes,
     capacity_expected_dynamic_tasks = src.capacity_expected_dynamic_tasks,
@@ -56,7 +59,11 @@ SET participation                   = src.participation,
     footer_signature                = src.footer_signature,
     results_freeze_end_mode         = src.results_freeze_end_mode,
     results_freeze_banner_text      = src.results_freeze_banner_text,
-    results_freeze_banner_level     = src.results_freeze_banner_level
+    results_freeze_banner_level     = src.results_freeze_banner_level,
+    solves_visibility               = src.solves_visibility,
+    show_own_points                 = src.show_own_points,
+    results_detail                  = src.results_detail,
+    team_detail                = src.team_detail
 FROM event_configs src
 WHERE dst.event_id = sqlc.arg(new_event_id)
   AND src.event_id = sqlc.arg(source_event_id);

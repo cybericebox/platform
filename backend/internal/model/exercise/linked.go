@@ -2,6 +2,7 @@ package exerciseModel
 
 import (
 	"encoding/json"
+	"iter"
 	"slices"
 	"strings"
 
@@ -50,6 +51,12 @@ func (v *ExerciseVersion) SyncLinkedVariants() error {
 		linked := v.Variants[i]
 		if !linked.LinkedTo.Valid {
 			v.Variants[i].ImageOverrides = nil
+			// A variant that is no longer linked keeps what it had, now as its own.
+			for _, task := range v.Variants[i].Tasks {
+				if task.Check.Answer != nil {
+					task.Check.Answer.Inherited = false
+				}
+			}
 			continue
 		}
 		rebuilt, err := deepCopyVariant(v.Variants[positionByID[linked.LinkedTo.UUID]])
@@ -58,18 +65,15 @@ func (v *ExerciseVersion) SyncLinkedVariants() error {
 		}
 		for taskIndex := range rebuilt.Tasks {
 			rebuilt.Tasks[taskIndex].Attachments = nil
+			own, ok := matchLinkedTask(linked.Tasks, rebuilt.Tasks[taskIndex].ID, taskIndex)
 			if answer := rebuilt.Tasks[taskIndex].Check.Answer; answer != nil {
-				answer.Values = nil
-			}
-			if own, ok := matchLinkedTask(
-				linked.Tasks,
-				rebuilt.Tasks[taskIndex].ID,
-				taskIndex,
-			); ok {
-				if answer := rebuilt.Tasks[taskIndex].Check.Answer; answer != nil &&
-					own.Check.Answer != nil {
-					answer.Values = own.Check.Answer.Values
+				lists := AnswerCheck{}
+				if ok && own.Check.Answer != nil {
+					lists = *own.Check.Answer
 				}
+				answer.takeKey(lists)
+			}
+			if ok {
 				rebuilt.Tasks[taskIndex].Attachments = own.Attachments
 			}
 		}
@@ -107,11 +111,11 @@ func applyImageOverrides(topology *Topology, overrides []ImageOverride) []ImageO
 	return kept
 }
 
-// validateImageOverrides: an overridden image is a valid image reference (platform:<name>@sha256:… or a registry
+// imageOverrideFailures: an overridden image is a valid image reference (platform:<name>@sha256:… or a registry
 // reference), as a device's image must be to run. variantIndex is 0-based.
-func validateImageOverrides(variantIndex int, variant Variant) error {
+func imageOverrideFailures(f *failures, variantIndex int, variant Variant) {
 	if len(variant.ImageOverrides) == 0 {
-		return nil
+		return
 	}
 	names := make(map[uuid.UUID]string, len(variant.Topology.Devices))
 	for _, device := range variant.Topology.Devices {
@@ -119,11 +123,10 @@ func validateImageOverrides(variantIndex int, variant Variant) error {
 	}
 	for _, override := range variant.ImageOverrides {
 		if !ValidImageReference(override.Image) {
-			return imageRegistryModel.ErrDeviceImageInvalid.WithPublicContext("variant", variantIndex+1).
-				WithPublicContext("device", names[override.DeviceID]).Err()
+			f.add(imageRegistryModel.ErrDeviceImageInvalid.WithPublicContext("variant", variantIndex+1).
+				WithPublicContext("device", names[override.DeviceID]).Err())
 		}
 	}
-	return nil
 }
 
 // PendingArchiveImagePrefix starts the image of a device whose image file from an archive is not pushed yet (the
@@ -174,9 +177,35 @@ func matchLinkedTask(tasks []Task, baseID uuid.UUID, position int) (Task, bool) 
 	return Task{}, false
 }
 
-// validateLinkedFlags: within a base and its linked variants, a fixed answer
+// ValidateLinkedAnswers holds the lists a linked variant has of its own to the shape and the limits of any answer.
+// Inherited lists are the base's and are checked there; values alone are checked as before, on publication.
+func (v ExerciseVersion) ValidateLinkedAnswers() error {
+	return firstFailure(v.linkedAnswerFailures)
+}
+
+// LinkedAnswerFailures is every failure of ValidateLinkedAnswers.
+func (v ExerciseVersion) LinkedAnswerFailures() iter.Seq[error] { return every(v.linkedAnswerFailures) }
+
+func (v ExerciseVersion) linkedAnswerFailures(f *failures) {
+	for i, variant := range v.Variants {
+		if !variant.IsLinked() {
+			continue
+		}
+		for _, task := range variant.Tasks {
+			answer := task.Check.Answer
+			if answer == nil || answer.Inherited || !answer.hasLists() {
+				continue
+			}
+			if field := validAnswerShape(*answer); field != "" {
+				f.add(InVariant(forTask(ErrAnswerInvalid, task).WithPublicContext("field", "check.answer."+field).Err(), i+1))
+			}
+		}
+	}
+}
+
+// linkedFlagFailures: within a base and its linked variants, a fixed answer
 // value of one task position must not repeat across variants (templates may).
-func validateLinkedFlags(variants []Variant) error {
+func linkedFlagFailures(f *failures, variants []Variant) {
 	groups := make(map[uuid.UUID][]Variant, len(variants))
 	for _, variant := range variants {
 		if variant.LinkedTo.Valid {
@@ -190,30 +219,35 @@ func validateLinkedFlags(variants []Variant) error {
 		}
 		group := append([]Variant{base}, linked...)
 		for taskIndex, task := range base.Tasks {
-			owner := make(map[string]int)
-			for variantIndex, member := range group {
-				if taskIndex >= len(member.Tasks) {
-					continue
-				}
-				for _, value := range member.Tasks[taskIndex].Check.values() {
-					if strings.HasPrefix(value, flagpattern.TemplatePrefix) {
-						continue
-					}
-					if previous, seen := owner[value]; seen && previous != variantIndex {
-						return forTask(ErrLinkedFlagsNotDistinct, task).Err()
-					}
-					owner[value] = variantIndex
-				}
+			f.add(repeatedFlag(group, taskIndex, task))
+		}
+	}
+}
+
+// repeatedFlag is the failure of one task position of a base and its linked variants.
+func repeatedFlag(group []Variant, taskIndex int, task Task) error {
+	owner := make(map[string]int)
+	for variantIndex, member := range group {
+		if taskIndex >= len(member.Tasks) {
+			continue
+		}
+		for _, value := range member.Tasks[taskIndex].Check.values() {
+			if strings.HasPrefix(value, flagpattern.TemplatePrefix) {
+				continue
 			}
+			if previous, seen := owner[value]; seen && previous != variantIndex {
+				return forTask(ErrLinkedFlagsNotDistinct, task).Err()
+			}
+			owner[value] = variantIndex
 		}
 	}
 	return nil
 }
 
-// validateLinkedContent is the publish gate for linked variants (variants are already rebuilt from their bases, so
+// linkedContentFailures is the publish gate for linked variants (variants are already rebuilt from their bases, so
 // the subtasks line up by position): a linked variant has files for every subtask whose base has files, and it
 // differs from its base in an answer value, files or an image.
-func validateLinkedContent(variants []Variant) error {
+func linkedContentFailures(f *failures, variants []Variant) {
 	positions := make(map[uuid.UUID]int, len(variants))
 	for i, variant := range variants {
 		if _, seen := positions[variant.ID]; !seen {
@@ -225,16 +259,13 @@ func validateLinkedContent(variants []Variant) error {
 			continue
 		}
 		if basePosition, ok := positions[variant.LinkedTo.UUID]; ok {
-			if err := validateLinkedVariant(i+1, variant, variants[basePosition]); err != nil {
-				return err
-			}
+			linkedVariantFailures(f, i+1, variant, variants[basePosition])
 		}
 	}
-	return nil
 }
 
-// validateLinkedVariant checks one linked variant against its base; number is its 1-based position in the version.
-func validateLinkedVariant(number int, linked, base Variant) error {
+// linkedVariantFailures checks one linked variant against its base; number is its 1-based position in the version.
+func linkedVariantFailures(f *failures, number int, linked, base Variant) {
 	differs := len(linked.ImageOverrides) > 0
 	for taskIndex, baseTask := range base.Tasks {
 		if taskIndex >= len(linked.Tasks) {
@@ -242,14 +273,16 @@ func validateLinkedVariant(number int, linked, base Variant) error {
 		}
 		own := linked.Tasks[taskIndex]
 		if len(baseTask.Attachments) > 0 && len(own.Attachments) == 0 {
-			return forTask(ErrLinkedAttachmentMissing.WithPublicContext("variant", number), baseTask).Err()
+			// The missing files are what would make it differ: one failure, not two.
+			differs = true
+			f.add(forTask(ErrLinkedAttachmentMissing.WithPublicContext("variant", number), baseTask).Err())
+			continue
 		}
-		if len(own.Attachments) > 0 || !slices.Equal(own.Check.values(), baseTask.Check.values()) {
+		if len(own.Attachments) > 0 || !slices.Equal(own.Check.AnswerKey(), baseTask.Check.AnswerKey()) {
 			differs = true
 		}
 	}
 	if !differs {
-		return ErrLinkedVariantIdentical.WithPublicContext("variant", number).Err()
+		f.add(ErrLinkedVariantIdentical.WithPublicContext("variant", number).Err())
 	}
-	return nil
 }

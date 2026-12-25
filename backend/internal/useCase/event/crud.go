@@ -2,23 +2,25 @@ package event
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
+
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -40,6 +42,14 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	}
 	var source eventModel.Event
 	if in.CopyFromEventID != uuid.Nil {
+		// Before anything of the source is read or counted: the copy shows it to whoever asked.
+		may, err := mayCopyEvent(ctx, in.CopyFromEventID, in.CreatedBy)
+		if err != nil {
+			return EventView{}, err
+		}
+		if !may {
+			return EventView{}, eventModel.ErrEventNotFound.Err()
+		}
 		if source, err = u.events.GetByID(ctx, in.CopyFromEventID); err != nil {
 			if repositoryTools.IsObjectNotFoundError(err) {
 				return EventView{}, eventModel.ErrEventNotFound.Err()
@@ -81,6 +91,11 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	if u.uow == nil {
 		return EventView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
+	if in.CopyFromEventID != uuid.Nil {
+		if err = u.requireModulesForCopy(ctx, in.CopyFromEventID, in.CreatedBy); err != nil {
+			return EventView{}, err
+		}
+	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return EventView{}, err
@@ -92,13 +107,6 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	}
 	if _, err = eventConfigRepo.New(txRepo).Create(txCtx, eventConfigModel.NewEventConfig(created.ID, now)); err != nil {
 		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event config").Err()
-	}
-	owner, err := eventManagerModel.New(created.ID, in.CreatedBy, eventManagerModel.RoleOwner, now)
-	if err != nil {
-		return EventView{}, err
-	}
-	if _, err = eventManagerRepo.New(txRepo).Create(txCtx, owner); err != nil {
-		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event owner").Err()
 	}
 	var ownVersions []exerciseModel.ExerciseVersion
 	if in.CopyFromEventID != uuid.Nil {
@@ -113,8 +121,33 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 			return EventView{}, err
 		}
 	}
+	// After the copy: the head named here wins over a moderator of the same name among the copied ones.
+	var appointed AfterCommit
+	head := in.HeadEmail
+	if !in.HeadUserID.IsNil() {
+		account, userErr := txRepo.GetUserByID(txCtx, in.HeadUserID)
+		if repositoryTools.IsObjectNotFoundError(userErr) {
+			return EventView{}, userModel.ErrUserNotFound.Err()
+		}
+		if userErr != nil {
+			return EventView{}, model.ErrPlatform.WithError(userErr).WithMessage("Failed to read the chosen account").Err()
+		}
+		head = account.Email
+	}
+	if head != "" {
+		if u.headAppointer == nil {
+			return EventView{}, model.ErrPlatform.WithMessage("The appointment of the head is not configured").Err()
+		}
+		if appointed, err = u.headAppointer(txCtx, txRepo, created.ID, in.CreatedBy, head); err != nil {
+			return EventView{}, err
+		}
+	}
 	if err = unit.Save(); err != nil {
 		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event").Err()
+	}
+	// The event is saved: a follow-up that fails (a letter, the lab access) is done again by its own pass.
+	if err = RunAfterCommit(ctx, appointed); err != nil {
+		log.Warn().Err(err).Stringer("event_id", created.ID).Msg("The follow-up of the appointment of the head failed")
 	}
 	if in.CopyFromEventID != uuid.Nil {
 		u.copyEventMedia(ctx, in.CopyFromEventID, created.ID, ownVersions)
@@ -155,6 +188,9 @@ func (u *EventUseCase) GetEvent(ctx context.Context, id uuid.UUID) (EventView, e
 			StandsReady:  c.StandsReady,
 			StandsTotal:  c.StandsTotal,
 		}
+	}
+	if err = u.withHeads(ctx, []*EventView{&view}); err != nil {
+		return EventView{}, err
 	}
 	return view, nil
 }
@@ -204,7 +240,30 @@ func (u *EventUseCase) tagsChanged() {
 
 // ListEvents returns a keyset page filtered by search. Route gate: events.read.
 func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (EventsListResult, error) {
+	res, err := u.listEvents(ctx, f)
+	if err != nil {
+		return res, err
+	}
+	views := make([]*EventView, len(res.Events))
+	for i := range res.Events {
+		views[i] = &res.Events[i]
+	}
+	return res, u.withHeads(ctx, views)
+}
+
+func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (EventsListResult, error) {
 	now := time.Now()
+	// only narrows the list to these events; nil: no narrowing.
+	var only []uuid.UUID
+	if f.CopySourceFor != uuid.Nil {
+		ids, all, err := copySources(ctx, f.CopySourceFor)
+		if err != nil {
+			return EventsListResult{}, err
+		}
+		if !all {
+			only = ids
+		}
+	}
 	limit := f.PageSize
 	if limit <= 0 || limit > pagination.MaxPageSize {
 		limit = pagination.DefaultPageSize
@@ -235,7 +294,7 @@ func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (Even
 		}
 		params := eventRepo.PageParams{
 			Search:           f.Search,
-			Status:           f.Status,
+			Statuses:         f.Statuses,
 			SortBy:           sortBy,
 			SortDir:          sortDir,
 			Now:              now,
@@ -245,7 +304,8 @@ func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (Even
 			StartTo:          f.StartTo,
 			Infrastructure:   f.Infrastructure,
 			NeedsReservation: f.NeedsReservation,
-			OrganizerID:      uuid.NullUUID{UUID: f.OrganizerID, Valid: f.OrganizerID != uuid.Nil},
+			Only:             only,
+			OrganizerIDs:     f.OrganizerIDs,
 		}
 		rows, err := u.events.ListPage(ctx, params)
 		if err != nil {
@@ -290,6 +350,7 @@ func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (Even
 		CursorCreatedAt: curTs,
 		CursorID:        curID,
 		Limit:           int32(limit + 1),
+		Only:            only,
 	})
 	if err != nil {
 		return EventsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list events").Err()
@@ -307,7 +368,7 @@ func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (Even
 	if hasMore && len(events) > 0 {
 		next = events[len(events)-1].ID
 	}
-	total, err := u.events.Count(ctx, f.Search)
+	total, err := u.events.Count(ctx, f.Search, only)
 	if err != nil {
 		return EventsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count events").Err()
 	}
@@ -361,13 +422,27 @@ func (u *EventUseCase) UpdateEventPublicName(ctx context.Context, id uuid.UUID, 
 		}
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	expected := e.UpdatedAt
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return "", err
+	}
+	expected, previousName := e.UpdatedAt, e.Name
 	if err = e.UpdatePublicName(name, updatedBy, time.Now()); err != nil {
 		return "", err
 	}
-	affected, err := u.events.UpdatePublicName(ctx, e, expected)
-	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to update event name").Err()
+	var affected int64
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		if affected, updateErr = tx.events.UpdatePublicName(txCtx, e, expected); updateErr != nil {
+			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event name").Err()
+		}
+		if affected == 0 || previousName == e.Name {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventRenamed,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			Before: eventJournalModel.Facts{"title": previousName}, After: eventJournalModel.Facts{"title": e.Name}})
+	}); err != nil {
+		return "", err
 	}
 	if affected == 0 {
 		if _, err = u.events.GetByID(ctx, id); err != nil {
@@ -378,8 +453,28 @@ func (u *EventUseCase) UpdateEventPublicName(ctx context.Context, id uuid.UUID, 
 	return e.Name, nil
 }
 
-// ArchiveEvent collapses the event's window end to now (early cancel). Route
-// gate: events.write.
+// inEventTx runs fn on the event repository of one transaction when a unit of work is configured, else directly.
+func (u *EventUseCase) inEventTx(ctx context.Context, fn func(ctx context.Context, events *eventRepo.Repository) error) error {
+	if u.uow == nil {
+		return fn(ctx, u.events)
+	}
+	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer unit.Restore()
+	if err = fn(txCtx, eventRepo.New(txRepo)); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the event change").Err()
+	}
+	return nil
+}
+
+// ArchiveEvent collapses the window end to now (early cancel). Route gate: events.write; keys: events.archive.
+// What the archive overwrites (the window end and the lifecycle times) is kept in the same transaction, so
+// RestoreEvent can bring the schedule back.
 func (u *EventUseCase) ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (EventView, error) {
 	now := time.Now()
 	e, err := u.events.GetByID(ctx, id)
@@ -392,25 +487,111 @@ func (u *EventUseCase) ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy
 	if e.Status(now) == eventModel.EventArchivedStatus {
 		return toEventView(e, now), nil
 	}
-	expectedUpdatedAt := e.UpdatedAt
-	e.Archive(now, updatedBy)
-	affected, err := u.events.Archive(ctx, e, expectedUpdatedAt)
-	if err != nil {
-		return EventView{}, classifyEventWriteError(err, "archive")
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return EventView{}, err
 	}
-	if affected == 0 {
-		if _, err = u.events.GetByID(ctx, id); err != nil {
-			return EventView{}, eventModel.ErrEventNotFound.Err()
+	expectedUpdatedAt, archiveAtBefore := e.UpdatedAt, e.ArchiveAt
+	snapshot := e.SnapshotForArchive(now, updatedBy)
+	e.Archive(now, updatedBy)
+	err = u.inEventTx(ctx, func(txCtx context.Context, events *eventRepo.Repository) error {
+		affected, archiveErr := events.Archive(txCtx, e, expectedUpdatedAt)
+		if archiveErr != nil {
+			return classifyEventWriteError(archiveErr, "archive")
 		}
-		return EventView{}, eventModel.ErrEventModified.Err()
+		if affected == 0 {
+			if _, getErr := events.GetByID(txCtx, id); getErr != nil {
+				return eventModel.ErrEventNotFound.Err()
+			}
+			return eventModel.ErrEventModified.Err()
+		}
+		if saveErr := events.SaveArchiveSnapshot(txCtx, snapshot); saveErr != nil {
+			return model.ErrPlatform.WithError(saveErr).WithMessage("Failed to keep the event schedule before archiving").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventArchived,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			Before: eventJournalModel.Facts{"archive_at": timeFact(&archiveAtBefore)}, After: eventJournalModel.Facts{"archive_at": timeFact(&e.ArchiveAt)}})
+	})
+	if err != nil {
+		return EventView{}, err
 	}
 	return toEventView(e, now), nil
 }
 
+// RestoreResult is what RestoreEvent did: the event and what could not come back.
+type RestoreResult struct {
+	Event   EventView
+	Outcome eventModel.RestoreOutcome
+}
+
+// RestoreEvent reopens an archived event with the times it had before the archive. An event archived before the
+// snapshots were kept comes back without them (Outcome.TimesLost). Stands and reservations are not brought back.
+// Route gate: events.write; keys: events.archived.update with events.archived.read.
+func (u *EventUseCase) RestoreEvent(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (RestoreResult, error) {
+	now := time.Now()
+	e, err := u.events.GetByID(ctx, id)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return RestoreResult{}, eventModel.ErrEventNotFound.Err()
+		}
+		return RestoreResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+	}
+	if e.Status(now) != eventModel.EventArchivedStatus {
+		return RestoreResult{}, eventModel.ErrEventNotArchived.Err()
+	}
+	expectedUpdatedAt := e.UpdatedAt
+	var outcome eventModel.RestoreOutcome
+	err = u.inEventTx(ctx, func(txCtx context.Context, events *eventRepo.Repository) error {
+		snapshot, snapErr := events.GetArchiveSnapshot(txCtx, id)
+		if snapErr != nil {
+			return model.ErrPlatform.WithError(snapErr).WithMessage("Failed to read the event schedule kept before archiving").Err()
+		}
+		outcome = e.Restore(snapshot, now, updatedBy)
+		affected, restoreErr := events.Restore(txCtx, e, expectedUpdatedAt)
+		if restoreErr != nil {
+			return classifyEventWriteError(restoreErr, "restore")
+		}
+		if affected == 0 {
+			if _, getErr := events.GetByID(txCtx, id); getErr != nil {
+				return eventModel.ErrEventNotFound.Err()
+			}
+			return eventModel.ErrEventModified.Err()
+		}
+		if snapshot != nil {
+			if delErr := events.DeleteArchiveSnapshot(txCtx, id); delErr != nil {
+				return model.ErrPlatform.WithError(delErr).WithMessage("Failed to drop the kept event schedule").Err()
+			}
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventRestored,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			After: eventJournalModel.Facts{"times_restored": outcome.TimesRestored, "times_lost": outcome.TimesLost, "archive_at_restored": outcome.ArchiveAtRestored}})
+	})
+	if err != nil {
+		return RestoreResult{}, err
+	}
+	return RestoreResult{Event: toEventView(e, now), Outcome: outcome}, nil
+}
+
 // DeleteEvent removes the platform event. The exercises it owns are archived
 // in the same transaction (never deleted); the owner pointer is then nulled by
-// the foreign key. Route gate: events.write.
-func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID) error {
+// the foreign key. Route gate: events.write; keys: events.delete.
+//
+// Two guards come first. An event that is published and has not finished (it is open to participants or running)
+// is not deleted: it is finished or archived first (ErrEventDeleteWhilePublished). And confirmName must be the
+// event's name as the admin panel shows it (ErrEventDeleteNameMismatch); the server compares, the form only asks.
+func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID, confirmName string) error {
+	e, getErr := u.events.GetByID(ctx, id)
+	if getErr != nil {
+		if repositoryTools.IsObjectNotFoundError(getErr) {
+			return eventModel.ErrEventNotFound.Err()
+		}
+		return model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event").Err()
+	}
+	if !e.Deletable(time.Now()) {
+		return eventModel.ErrEventDeleteWhilePublished.Err()
+	}
+	if strings.TrimSpace(confirmName) != e.DeleteConfirmationName() {
+		return eventModel.ErrEventDeleteNameMismatch.Err()
+	}
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -419,6 +600,12 @@ func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	defer unit.Restore()
+	// The anonymous statistics of its tasks outlive the event: kept first, while every row they are made from is there.
+	if u.statsKeeper != nil {
+		if err = u.statsKeeper.KeepEvent(txCtx, txRepo, id); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to keep the event task statistics").Err()
+		}
+	}
 	if err = exerciseRepo.New(txRepo).ArchiveOwnedBy(txCtx, id, time.Now()); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to archive event exercises").Err()
 	}
@@ -458,22 +645,19 @@ func (u *EventUseCase) EventFacets(
 	}
 	switch field {
 	case fieldStatus:
-		f.Status = ""
+		f.Statuses = nil
 	case "infrastructure":
 		f.Infrastructure = ""
 	case "organizer":
-		f.OrganizerID = uuid.Nil
+		f.OrganizerIDs = nil
 	}
 	counts, err := u.events.Facet(ctx, field, eventRepo.PageParams{
-		Search:    f.Search,
-		Status:    f.Status,
-		Now:       time.Now(),
-		StartFrom: f.StartFrom,
-		StartTo:   f.StartTo,
-		OrganizerID: uuid.NullUUID{
-			UUID:  f.OrganizerID,
-			Valid: f.OrganizerID != uuid.Nil,
-		},
+		Search:           f.Search,
+		Statuses:         f.Statuses,
+		Now:              time.Now(),
+		StartFrom:        f.StartFrom,
+		StartTo:          f.StartTo,
+		OrganizerIDs:     f.OrganizerIDs,
 		Infrastructure:   f.Infrastructure,
 		NeedsReservation: f.NeedsReservation,
 	})

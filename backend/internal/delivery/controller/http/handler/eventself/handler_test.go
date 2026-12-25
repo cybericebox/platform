@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
@@ -31,16 +32,15 @@ import (
 
 func TestOwnChallengeResponseIncludesBoardMetadataWithoutFlag(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
-	groupID := uuid.Must(uuid.NewV7())
 	body, err := json.Marshal(toOwnChallengeResponse(eventUseCase.OwnChallengeView{
 		ID: id, EventChallengeID: uuid.Must(uuid.NewV7()),
 		Snapshot: json.RawMessage(`{"name":"Assigned task"}`),
-		Points:   250, GroupID: &groupID, GroupName: "Web", GroupOrder: 2,
+		Points:   250, ModuleName: "Web",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{`"Points":250`, `"GroupName":"Web"`, `"name":"Assigned task"`} {
+	for _, expected := range []string{`"Points":250`, `"ModuleName":"Web"`, `"name":"Assigned task"`} {
 		if !strings.Contains(string(body), expected) {
 			t.Fatalf("missing %s in %s", expected, body)
 		}
@@ -85,9 +85,14 @@ type fakeUseCase struct {
 	members      func(context.Context, uuid.UUID, uuid.UUID) ([]eventUseCase.TeamRosterMemberView, error)
 	answers      func(context.Context, uuid.UUID, uuid.UUID, map[string]any) (eventUseCase.OwnParticipantAnswersView, error)
 	answerFile   func() (io.ReadCloser, eventUseCase.AnswerFileView, error)
+	block        func(context.Context, uuid.UUID, eventUseCase.ResultsBlockRef, eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 }
 
-func (f fakeUseCase) UploadAnswerFile(context.Context, uuid.UUID, uuid.UUID, eventFormModel.AnswerScope, string, string, io.Reader) (eventUseCase.AnswerFileView, error) {
+func (f fakeUseCase) UploadOwnFormAnswerFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, io.Reader) (eventUseCase.AnswerFileView, error) {
+	return eventUseCase.AnswerFileView{}, nil
+}
+
+func (f fakeUseCase) UploadOwnAnswerFile(context.Context, uuid.UUID, uuid.UUID, eventFormModel.AnswerScope, string, string, io.Reader) (eventUseCase.AnswerFileView, error) {
 	return eventUseCase.AnswerFileView{}, f.readErr
 }
 
@@ -104,6 +109,12 @@ func (f fakeUseCase) ListChallengeSolves(ctx context.Context, eventID, userID, c
 		return eventUseCase.ChallengeSolvesPage{Items: items, Total: int64(len(items))}, err
 	}
 	return eventUseCase.ChallengeSolvesPage{}, nil
+}
+func (f fakeUseCase) ListOwnChallengeAttempts(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.TeamAttemptsPage, error) {
+	return eventUseCase.TeamAttemptsPage{}, nil
+}
+func (f fakeUseCase) GetSubmitExtras(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.SubmitExtras, error) {
+	return eventUseCase.SubmitExtras{FirstSolveShown: true}, nil
 }
 func (f fakeUseCase) ListOwnTeamMembers(ctx context.Context, eventID, userID uuid.UUID) ([]eventUseCase.TeamRosterMemberView, error) {
 	if f.members != nil {
@@ -122,6 +133,10 @@ func (f fakeUseCase) UpdateOwnParticipantAnswers(ctx context.Context, eventID, u
 		return f.answers(ctx, eventID, userID, answers)
 	}
 	return eventUseCase.OwnParticipantAnswersView{}, nil
+}
+
+func (f fakeUseCase) StreamOwnChallengeMedia(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
 }
 
 func (f fakeUseCase) StreamOwnChallengeAttachment(ctx context.Context, eventID, userID, challengeID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
@@ -183,7 +198,7 @@ func TestEventInfoSeparatesApplicantFromApprovedParticipant(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"UseVPN":true`) || strings.Contains(w.Body.String(), `"Infrastructure":`) {
 		t.Fatalf("approved projection mismatch: %d %s", w.Code, w.Body.String())
 	}
-	for _, expected := range []string{`"ShowDifficulty":false`, `"HintsDisabled":false`, `"HasInfrastructureChallenges":false`} {
+	for _, expected := range []string{`"ShowDifficulty":false`, `"HasInfrastructureChallenges":false`} {
 		if !strings.Contains(w.Body.String(), expected) {
 			t.Fatalf("participant info misses %s: %s", expected, w.Body.String())
 		}
@@ -304,6 +319,12 @@ func (f fakeUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID, 
 func (f fakeUseCase) GetJoinInfo(context.Context, uuid.UUID, uuid.UUID) (eventUseCase.JoinInfoView, error) {
 	return eventUseCase.JoinInfoView{}, nil
 }
+func (fakeUseCase) SendFairPlayReport(context.Context, uuid.UUID, uuid.UUID, eventUseCase.SendFairPlayReportInput) (eventUseCase.OwnFairPlayReportView, error) {
+	return eventUseCase.OwnFairPlayReportView{}, nil
+}
+func (fakeUseCase) ListOwnFairPlayReports(context.Context, uuid.UUID, uuid.UUID) ([]eventUseCase.OwnFairPlayReportView, error) {
+	return nil, nil
+}
 func (fakeUseCase) GetParticipantForm(context.Context, uuid.UUID) (eventUseCase.ParticipantFormView, error) {
 	return eventUseCase.ParticipantFormView{}, nil
 }
@@ -386,6 +407,16 @@ func (f fakeUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID, 
 		return f.results(ctx, eventID, access)
 	}
 	return eventUseCase.ResultsSnapshotView{}, nil
+}
+func (fakeUseCase) ResultsPageScreen(context.Context, uuid.UUID, eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error) {
+	return eventUseCase.LiveScreenView{}, nil
+}
+
+func (f fakeUseCase) ResultsBlockScreen(ctx context.Context, eventID uuid.UUID, ref eventUseCase.ResultsBlockRef, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error) {
+	if f.block != nil {
+		return f.block(ctx, eventID, ref, access)
+	}
+	return eventUseCase.LiveScreenView{}, nil
 }
 func (f fakeUseCase) OpenLiveResults(eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) eventUseCase.LiveResultsSubscription {
 	return fakeLiveSubscription{f: f, eventID: eventID, access: access}
@@ -577,6 +608,16 @@ func TestLivePollIntervalUsesBoundedOptionalSeconds(t *testing.T) {
 func (fakeUseCase) OwnStandVPNReady(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil
 }
+func (fakeUseCase) StreamOwnBigTaskFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, nil
+}
+
+func (fakeUseCase) StreamOwnBigTaskCover(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, nil
+}
+
+func (fakeUseCase) ConfirmEventPage(context.Context, uuid.UUID, uuid.UUID, string) error { return nil }
+
 func (fakeUseCase) GetOwnStandStatus(context.Context, uuid.UUID, uuid.UUID) (eventStandModel.Status, error) {
 	return eventStandModel.StatusCreating, nil
 }
@@ -713,4 +754,29 @@ func (f fakeUseCase) GetOwnChallengeRuntime(ctx context.Context, eventID, userID
 }
 func (f fakeUseCase) GetOwnLabLifecycle(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.ParticipantLabView, error) {
 	return eventUseCase.ParticipantLabView{}, nil
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (allowAllProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+// The page answer carries a personal field: a signed-in caller's copy is never cached, and it varies with the credentials.
+func TestPublicPage_PersonalAnswerIsNotShared(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewEventSelfAPIHandler(fakeUseCase{page: func(_ context.Context, _ uuid.UUID, _ string, access eventUseCase.ContentAccess) (eventUseCase.PublicEventPageView, error) {
+		return eventUseCase.PublicEventPageView{AwaitsConfirmation: access.UserID != nil}, nil
+	}}, nil)
+	signedIn := publicGet(h, h.publicPage, "/api/events/x/content/pages/rules", &rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleUser}, "")
+	if signedIn.Header().Get("Cache-Control") != "private, no-store" || !strings.Contains(signedIn.Header().Get("Vary"), "Cookie") || !strings.Contains(signedIn.Body.String(), `"AwaitsConfirmation":true`) {
+		t.Fatalf("signed in: cache %q vary %q body %s", signedIn.Header().Get("Cache-Control"), signedIn.Header().Get("Vary"), signedIn.Body.String())
+	}
+	guest := publicGet(h, h.publicPage, "/api/events/x/content/pages/rules", nil, "")
+	if !strings.Contains(guest.Header().Get("Vary"), "Authorization") || !strings.Contains(guest.Body.String(), `"AwaitsConfirmation":false`) {
+		t.Fatalf("guest: vary %q body %s", guest.Header().Get("Vary"), guest.Body.String())
+	}
 }

@@ -2,13 +2,14 @@ package postgres_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestEditableImportTargetsFilterBeforePaginationAndKeepOwnershipContext(t *testing.T) {
@@ -17,13 +18,6 @@ func TestEditableImportTargetsFilterBeforePaginationAndKeepOwnershipContext(t *t
 	repo := exerciseRepo.New(db.Queries)
 	eventA := mustSeedEventForParticipants(t, db, "targetsa")
 	eventB := mustSeedEventForParticipants(t, db, "targetsb")
-	manager := mustSeedUser(t, db, "reimport-manager@test.test")
-	viewer := mustSeedUser(t, db, "reimport-viewer@test.test")
-	owner := mustSeedUser(t, db, "reimport-owner@test.test")
-	for user, role := range map[uuid.UUID]int16{owner: 0, manager: 1, viewer: 2} {
-		_, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: eventA.ID, UserID: user, Role: role, CreatedAt: itNow})
-		require.NoError(t, err)
-	}
 	create := func(scope exerciseModel.Scope, event uuid.UUID, name string) exerciseModel.Exercise {
 		e, err := exerciseModel.NewExercise(name, "", nil, uuid.Nil, itNow)
 		require.NoError(t, err)
@@ -47,8 +41,9 @@ func TestEditableImportTargetsFilterBeforePaginationAndKeepOwnershipContext(t *t
 	archived := create(exerciseModel.ScopeEvent, eventA.ID, "Archived task")
 	_, err = db.Pool.Exec(ctx, `UPDATE exercises SET archived_at=$2 WHERE id=$1`, archived.ID, itNow)
 	require.NoError(t, err)
-	for _, user := range []uuid.UUID{manager, owner} {
-		args := postgres.ListEditableImportTargetsParams{ViewerID: user, Search: "Working", LimitVal: 1}
+	// Who edits the modules of event A (and whoever holds the single module) is offered them.
+	for _, args := range []postgres.ListEditableImportTargetsParams{{EventIds: []uuid.UUID{eventA.ID}}, {ModuleIds: []uuid.UUID{own.ID}}} {
+		args.Search, args.LimitVal = "Working", 1
 		rows, err := db.Queries.ListEditableImportTargets(ctx, args)
 		require.NoError(t, err)
 		require.Len(t, rows, 1)
@@ -56,11 +51,11 @@ func TestEditableImportTargetsFilterBeforePaginationAndKeepOwnershipContext(t *t
 		require.True(t, rows[0].HasDraft)
 		require.NotEmpty(t, rows[0].OwnerEventName)
 		require.NotEmpty(t, rows[0].OwnerEventTag)
-		count, err := db.Queries.CountEditableImportTargets(ctx, postgres.CountEditableImportTargetsParams{ViewerID: user})
+		count, err := db.Queries.CountEditableImportTargets(ctx, postgres.CountEditableImportTargetsParams{EventIds: args.EventIds, ModuleIds: args.ModuleIds})
 		require.NoError(t, err)
 		require.EqualValues(t, 1, count)
 	}
-	rows, err := db.Queries.ListEditableImportTargets(ctx, postgres.ListEditableImportTargetsParams{ViewerID: viewer, LimitVal: 20})
+	rows, err := db.Queries.ListEditableImportTargets(ctx, postgres.ListEditableImportTargetsParams{LimitVal: 20})
 	require.NoError(t, err)
 	require.Empty(t, rows)
 	rows, err = db.Queries.ListEditableImportTargets(ctx, postgres.ListEditableImportTargetsParams{WriterAll: true, LimitVal: 2})

@@ -47,22 +47,22 @@ FROM (SELECT CASE $1::text
           OR v.name ILIKE '%' || $3::text || '%'
           OR u.email ILIKE '%' || $3::text || '%'
           OR (u.first_name || ' ' || u.last_name) ILIKE '%' || $3::text || '%')
-        AND ($1::text = 'status' OR $4::text = ''
-          OR ($4::text = 'active' AND d.expires_at > $2::timestamptz)
-          OR ($4::text = 'expired' AND d.expires_at <= $2::timestamptz))
-        AND ($1::text = 'author' OR $5::uuid IS NULL OR d.created_by = $5::uuid)
-        AND ($1::text = 'exercise' OR $6::uuid IS NULL OR v.exercise_id = $6::uuid)) x
+        AND ($1::text = 'status' OR coalesce(cardinality($4::text[]), 0) = 0
+          OR ('active' = ANY ($4::text[]) AND d.expires_at > $2::timestamptz)
+          OR ('expired' = ANY ($4::text[]) AND d.expires_at <= $2::timestamptz))
+        AND ($1::text = 'author' OR coalesce(cardinality($5::uuid[]), 0) = 0 OR d.created_by = ANY ($5::uuid[]))
+        AND ($1::text = 'exercise' OR coalesce(cardinality($6::uuid[]), 0) = 0 OR v.exercise_id = ANY ($6::uuid[]))) x
 WHERE x.key IS NOT NULL
 GROUP BY x.key
 `
 
 type FacetPlatformTestLabsParams struct {
-	Field      string        `json:"field"`
-	Now        time.Time     `json:"now"`
-	Search     string        `json:"search"`
-	Status     string        `json:"status"`
-	AuthorID   uuid.NullUUID `json:"author_id"`
-	ExerciseID uuid.NullUUID `json:"exercise_id"`
+	Field       string      `json:"field"`
+	Now         time.Time   `json:"now"`
+	Search      string      `json:"search"`
+	Statuses    []string    `json:"statuses"`
+	AuthorIds   []uuid.UUID `json:"author_ids"`
+	ExerciseIds []uuid.UUID `json:"exercise_ids"`
 }
 
 type FacetPlatformTestLabsRow struct {
@@ -77,9 +77,9 @@ func (q *Queries) FacetPlatformTestLabs(ctx context.Context, arg FacetPlatformTe
 		arg.Field,
 		arg.Now,
 		arg.Search,
-		arg.Status,
-		arg.AuthorID,
-		arg.ExerciseID,
+		arg.Statuses,
+		arg.AuthorIds,
+		arg.ExerciseIds,
 	)
 	if err != nil {
 		return nil, err
@@ -152,11 +152,11 @@ WHERE NOT (d.group_name = '' AND d.lab_name = '' AND d.event_id IS NULL)
     OR v.name ILIKE '%' || $1::text || '%'
     OR u.email ILIKE '%' || $1::text || '%'
     OR (u.first_name || ' ' || u.last_name) ILIKE '%' || $1::text || '%')
-  AND ($2::text = ''
-    OR ($2::text = 'active' AND d.expires_at > $3::timestamptz)
-    OR ($2::text = 'expired' AND d.expires_at <= $3::timestamptz))
-  AND ($4::uuid IS NULL OR d.created_by = $4::uuid)
-  AND ($5::uuid IS NULL OR v.exercise_id = $5::uuid)
+  AND (coalesce(cardinality($2::text[]), 0) = 0
+    OR ('active' = ANY ($2::text[]) AND d.expires_at > $3::timestamptz)
+    OR ('expired' = ANY ($2::text[]) AND d.expires_at <= $3::timestamptz))
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0 OR d.created_by = ANY ($4::uuid[]))
+  AND (coalesce(cardinality($5::uuid[]), 0) = 0 OR v.exercise_id = ANY ($5::uuid[]))
 ORDER BY
   CASE WHEN $6::text = 'exercise' AND $7::text = 'asc' THEN lower(v.name) END ASC,
   CASE WHEN $6::text = 'exercise' AND $7::text = 'desc' THEN lower(v.name) END DESC,
@@ -175,15 +175,15 @@ LIMIT $9 OFFSET $8
 `
 
 type ListPlatformTestLabsParams struct {
-	Search     string        `json:"search"`
-	Status     string        `json:"status"`
-	Now        time.Time     `json:"now"`
-	AuthorID   uuid.NullUUID `json:"author_id"`
-	ExerciseID uuid.NullUUID `json:"exercise_id"`
-	SortBy     string        `json:"sort_by"`
-	SortDir    string        `json:"sort_dir"`
-	OffsetVal  int32         `json:"offset_val"`
-	LimitVal   int32         `json:"limit_val"`
+	Search      string      `json:"search"`
+	Statuses    []string    `json:"statuses"`
+	Now         time.Time   `json:"now"`
+	AuthorIds   []uuid.UUID `json:"author_ids"`
+	ExerciseIds []uuid.UUID `json:"exercise_ids"`
+	SortBy      string      `json:"sort_by"`
+	SortDir     string      `json:"sort_dir"`
+	OffsetVal   int32       `json:"offset_val"`
+	LimitVal    int32       `json:"limit_val"`
 }
 
 type ListPlatformTestLabsRow struct {
@@ -211,10 +211,10 @@ type ListPlatformTestLabsRow struct {
 func (q *Queries) ListPlatformTestLabs(ctx context.Context, arg ListPlatformTestLabsParams) ([]ListPlatformTestLabsRow, error) {
 	rows, err := q.db.Query(ctx, listPlatformTestLabs,
 		arg.Search,
-		arg.Status,
+		arg.Statuses,
 		arg.Now,
-		arg.AuthorID,
-		arg.ExerciseID,
+		arg.AuthorIds,
+		arg.ExerciseIds,
 		arg.SortBy,
 		arg.SortDir,
 		arg.OffsetVal,

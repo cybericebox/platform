@@ -77,10 +77,31 @@ func (q *Queries) CountActiveAssistantRunsOfActor(ctx context.Context, actorID u
 	return column_1, err
 }
 
+const countOtherActiveAssistantRunsOnDeploy = `-- name: CountOtherActiveAssistantRunsOnDeploy :one
+SELECT count(*)::bigint
+FROM assistant_runs
+WHERE deploy_id = $1
+  AND id <> $2
+  AND state IN ('starting', 'running', 'closing')
+`
+
+type CountOtherActiveAssistantRunsOnDeployParams struct {
+	DeployID uuid.UUID `json:"deploy_id"`
+	ID       uuid.UUID `json:"id"`
+}
+
+// The active runs of a lab other than one of them (the runs of several opponents share one lab).
+func (q *Queries) CountOtherActiveAssistantRunsOnDeploy(ctx context.Context, arg CountOtherActiveAssistantRunsOnDeployParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countOtherActiveAssistantRunsOnDeploy, arg.DeployID, arg.ID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createAssistantRun = `-- name: CreateAssistantRun :exec
-INSERT INTO assistant_runs (id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, opponent, request_id, state, created_at, updated_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        'starting', $10::timestamptz, $10::timestamptz, $11::timestamptz)
+INSERT INTO assistant_runs (id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, opponent, tools_index, request_id, spec_id, state, created_at, updated_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+        'starting', $12::timestamptz, $12::timestamptz, $13::timestamptz)
 `
 
 type CreateAssistantRunParams struct {
@@ -92,7 +113,9 @@ type CreateAssistantRunParams struct {
 	ActorID    uuid.UUID `json:"actor_id"`
 	Role       string    `json:"role"`
 	Opponent   int32     `json:"opponent"`
+	ToolsIndex int32     `json:"tools_index"`
 	RequestID  string    `json:"request_id"`
+	SpecID     string    `json:"spec_id"`
 	Now        time.Time `json:"now"`
 	ExpiresAt  time.Time `json:"expires_at"`
 }
@@ -108,7 +131,9 @@ func (q *Queries) CreateAssistantRun(ctx context.Context, arg CreateAssistantRun
 		arg.ActorID,
 		arg.Role,
 		arg.Opponent,
+		arg.ToolsIndex,
 		arg.RequestID,
+		arg.SpecID,
 		arg.Now,
 		arg.ExpiresAt,
 	)
@@ -139,7 +164,7 @@ func (q *Queries) FinishAssistantRun(ctx context.Context, arg FinishAssistantRun
 }
 
 const getAssistantLabByRequest = `-- name: GetAssistantLabByRequest :one
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
 FROM assistant_runs
 WHERE request_id = $1
   AND role IN ('lab', 'tools')
@@ -174,12 +199,14 @@ func (q *Queries) GetAssistantLabByRequest(ctx context.Context, requestID string
 		&i.Opponent,
 		&i.LabReadyAt,
 		&i.LabActivity,
+		&i.SpecID,
+		&i.ToolsIndex,
 	)
 	return i, err
 }
 
 const getAssistantRun = `-- name: GetAssistantRun :one
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
 FROM assistant_runs
 WHERE id = $1
 `
@@ -212,6 +239,8 @@ func (q *Queries) GetAssistantRun(ctx context.Context, id uuid.UUID) (AssistantR
 		&i.Opponent,
 		&i.LabReadyAt,
 		&i.LabActivity,
+		&i.SpecID,
+		&i.ToolsIndex,
 	)
 	return i, err
 }
@@ -308,7 +337,7 @@ func (q *Queries) InsertAssistantRunEvent(ctx context.Context, arg InsertAssista
 }
 
 const listActiveAssistantRuns = `-- name: ListActiveAssistantRuns :many
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
 FROM assistant_runs
 WHERE state IN ('starting', 'running', 'closing')
 ORDER BY created_at
@@ -350,6 +379,8 @@ func (q *Queries) ListActiveAssistantRuns(ctx context.Context, maxRows int32) ([
 			&i.Opponent,
 			&i.LabReadyAt,
 			&i.LabActivity,
+			&i.SpecID,
+			&i.ToolsIndex,
 		); err != nil {
 			return nil, err
 		}
@@ -362,7 +393,7 @@ func (q *Queries) ListActiveAssistantRuns(ctx context.Context, maxRows int32) ([
 }
 
 const listAssistantOpponentRunsOfVariant = `-- name: ListAssistantOpponentRunsOfVariant :many
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
 FROM assistant_runs
 WHERE variant_id = $1
   AND opponent > 0
@@ -410,6 +441,8 @@ func (q *Queries) ListAssistantOpponentRunsOfVariant(ctx context.Context, arg Li
 			&i.Opponent,
 			&i.LabReadyAt,
 			&i.LabActivity,
+			&i.SpecID,
+			&i.ToolsIndex,
 		); err != nil {
 			return nil, err
 		}
@@ -510,7 +543,7 @@ func (q *Queries) ListAssistantRunEvents(ctx context.Context, arg ListAssistantR
 }
 
 const listAssistantRunsOfVariant = `-- name: ListAssistantRunsOfVariant :many
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
 FROM assistant_runs
 WHERE variant_id = $1
   AND role = 'grader'
@@ -558,7 +591,60 @@ func (q *Queries) ListAssistantRunsOfVariant(ctx context.Context, arg ListAssist
 			&i.Opponent,
 			&i.LabReadyAt,
 			&i.LabActivity,
+			&i.SpecID,
+			&i.ToolsIndex,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIdleOpponentLabs = `-- name: ListIdleOpponentLabs :many
+SELECT d.id AS deploy_id, d.created_by AS actor_id
+FROM exercise_test_deployments d
+WHERE d.expires_at > $1::timestamptz
+  AND EXISTS (SELECT 1
+              FROM assistant_runs r
+              WHERE r.deploy_id = d.id
+                AND r.actor_id = d.created_by
+                AND r.opponent > 0)
+  AND NOT EXISTS (SELECT 1
+                  FROM assistant_runs a
+                  WHERE a.deploy_id = d.id
+                    AND a.state IN ('starting', 'running', 'closing'))
+ORDER BY d.expires_at, d.id
+LIMIT $2
+`
+
+type ListIdleOpponentLabsParams struct {
+	Now     time.Time `json:"now"`
+	MaxRows int32     `json:"max_rows"`
+}
+
+type ListIdleOpponentLabsRow struct {
+	DeployID uuid.UUID `json:"deploy_id"`
+	ActorID  uuid.UUID `json:"actor_id"`
+}
+
+// The live test labs of opponent runs in which no run is active any more: a teardown that was cut short (the destroy after the
+// last run failed, or the leader stopped between finishing the run and destroying its lab). A lab handed to removal (its lease
+// ended, which DestroyDeployTest does at once) is the expiry's and removal check's, never listed again. Read from the test deploys
+// (few, live ones only), each probed by its runs; oldest lease first, so a lab is never starved by newer ones.
+func (q *Queries) ListIdleOpponentLabs(ctx context.Context, arg ListIdleOpponentLabsParams) ([]ListIdleOpponentLabsRow, error) {
+	rows, err := q.db.Query(ctx, listIdleOpponentLabs, arg.Now, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIdleOpponentLabsRow{}
+	for rows.Next() {
+		var i ListIdleOpponentLabsRow
+		if err := rows.Scan(&i.DeployID, &i.ActorID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -647,6 +733,17 @@ func (q *Queries) ListUnsentAssistantRunAnswers(ctx context.Context, runID uuid.
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAssistantRunsOfActor = `-- name: LockAssistantRunsOfActor :exec
+SELECT pg_advisory_xact_lock(hashtextextended('cybericebox.assistant-runs:' || $1::uuid::text, 0))
+`
+
+// Serializes the creation of the runs of one user until the end of the transaction, so the cap of active runs is checked and
+// the runs are inserted as one step (two requests at once cannot both pass the cap).
+func (q *Queries) LockAssistantRunsOfActor(ctx context.Context, actorID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockAssistantRunsOfActor, actorID)
+	return err
 }
 
 const setAssistantRunAccessClient = `-- name: SetAssistantRunAccessClient :execrows

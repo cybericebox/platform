@@ -156,7 +156,7 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsProgressMatrix(ctx context.Cont
 		known := map[uuid.UUID]bool{}
 		for _, c := range challenges {
 			known[c.ID] = true
-			view.Tasks = append(view.Tasks, MatrixTaskView{ChallengeID: c.ID, Name: c.Name, GroupName: c.GroupName})
+			view.Tasks = append(view.Tasks, MatrixTaskView{ChallengeID: c.ID, Name: c.Name, ModuleName: c.ModuleName})
 		}
 		view.Teams = matrixTeams(teams)
 		shown := map[uuid.UUID]bool{}

@@ -3,6 +3,7 @@ package challengeAttempt
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofrs/uuid"
 )
@@ -57,6 +58,12 @@ func (d Decision) EffectiveCorrect(automatic bool) bool {
 	}
 }
 
+// NoReason is what the table keeps for an accepted answer given without a reason (the table refuses an empty one).
+const NoReason = "(no reason)"
+
+// MaxDecisionReasonRunes is the longest reason of a verdict. The log of the organizers' actions keeps it, so it is a short note.
+const MaxDecisionReasonRunes = 1000
+
 // ManualDecision is append-only audit data. A later decision supersedes the
 // earlier effective verdict but never erases it.
 type ManualDecision struct {
@@ -73,8 +80,15 @@ func NewManualDecision(attemptID uuid.UUID, decision Decision, reason string, de
 	if attemptID == uuid.Nil || decidedBy == uuid.Nil || decidedAt.IsZero() || !decision.Valid() {
 		return ManualDecision{}, ErrDecisionInvalid.Err()
 	}
+	if reason == "" && decision == DecisionAccepted {
+		// Accepting needs no words: the table keeps a mark, and readers show the reason as empty.
+		reason = NoReason
+	}
 	if reason == "" {
 		return ManualDecision{}, ErrDecisionReasonRequired.Err()
+	}
+	if utf8.RuneCountInString(reason) > MaxDecisionReasonRunes {
+		return ManualDecision{}, ErrDecisionReasonTooLong.Err()
 	}
 	return ManualDecision{ID: uuid.Must(uuid.NewV7()), AttemptID: attemptID, Decision: decision, Reason: reason, DecidedBy: decidedBy, DecidedAt: decidedAt}, nil
 }

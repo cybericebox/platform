@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,8 +18,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
@@ -33,6 +36,8 @@ import (
 
 // fakeUC satisfies exerciseHandler.IUseCase.
 type fakeUC struct {
+	// secretsErr refuses what is secret-level in an export.
+	secretsErr error
 	runChecks string
 	reimport  previewCalls
 	// deployLength is the run length the last deploy asked for.
@@ -46,9 +51,9 @@ type fakeUC struct {
 	archiveExport         archiveExportCalls
 	elevation             exerciseUseCase.ElevationView
 	elevationReason       string
-	elevationAuthor       uuid.UUID
+	elevationAuthors      []uuid.UUID
 	freeCapacity          calendarUseCase.FreeCapacityView
-	elevationStatus       string
+	elevationStatuses     []string
 	elevationDecision     exerciseUseCase.DecideElevationInput
 	deviceCall            string
 	flagPolicy            exerciseUseCase.FlagPolicy
@@ -58,7 +63,6 @@ type fakeUC struct {
 	catalogColumns        []exerciseUseCase.CatalogColumn
 	tagPrefix             string
 	tagLimit              int
-	accessInput           exerciseUseCase.SetAccessInput
 	tagSuggestions        []exerciseUseCase.ExerciseTagSuggestion
 	versionView           exerciseUseCase.VersionView
 	versionList           []exerciseUseCase.VersionListItem
@@ -101,6 +105,7 @@ type fakeUC struct {
 	// capture what the handler actually sent, so SaveDraft's "don't reuse the
 	// request DTO afterwards" contract can be asserted.
 	savedVariants []exerciseModel.Variant
+	kernelLog     bool
 	savedCopyOf   []uuid.NullUUID
 
 	// files
@@ -133,7 +138,6 @@ type fakeUC struct {
 	bulkResults  []exerciseUseCase.BulkResult
 	bulkIDs      []uuid.UUID
 	bulkArchived *bool
-	bulkAccess   *exerciseUseCase.SetAccessInput
 }
 
 func (f *fakeUC) CreateExercise(_ context.Context, _ exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error) {
@@ -163,10 +167,6 @@ func (f *fakeUC) UnarchiveExercise(_ context.Context, id, _ uuid.UUID) (exercise
 }
 func (f *fakeUC) BulkSetArchived(_ context.Context, _ exerciseUseCase.Actor, ids []uuid.UUID, archived bool) ([]exerciseUseCase.BulkResult, error) {
 	f.bulkIDs, f.bulkArchived = ids, &archived
-	return f.bulkResults, f.err
-}
-func (f *fakeUC) BulkSetAccess(_ context.Context, _ exerciseUseCase.Actor, ids []uuid.UUID, in exerciseUseCase.SetAccessInput) ([]exerciseUseCase.BulkResult, error) {
-	f.bulkIDs, f.bulkAccess = ids, &in
 	return f.bulkResults, f.err
 }
 func (f *fakeUC) GetVariantStats(_ context.Context, _ uuid.UUID) ([]exerciseUseCase.VersionVariantStats, error) {
@@ -251,6 +251,10 @@ func (f *fakeUC) GetFile(_ context.Context, id uuid.UUID) (mediaModel.File, erro
 	}
 	return f.streamedFile, nil
 }
+func (f *fakeUC) OpenExerciseFileSeek(context.Context, uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
+}
+
 func (f *fakeUC) StreamFile(_ context.Context, id uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
 	f.streamedFileID = id
 	if f.err != nil {
@@ -282,6 +286,11 @@ func (f *fakeUC) AbortUpload(context.Context, uuid.UUID, uuid.UUID) error { retu
 func (f *fakeUC) InfrastructureAvailable() bool                           { return f.laboratoriesAvailable }
 func (f *fakeUC) MaxActiveTestDeploys() int                               { return 2 }
 func (f *fakeUC) DevicePersistenceAllowed() bool                          { return true }
+func (f *fakeUC) ConsoleCablesAvailable() bool                            { return false }
+func (f *fakeUC) KernelLogAvailable() bool                                { return f.kernelLog }
+func (f *fakeUC) TestDeployDossier(context.Context, exerciseUseCase.Actor, uuid.UUID) (exerciseUseCase.DossierView, error) {
+	return exerciseUseCase.DossierView{}, nil
+}
 func (f *fakeUC) DraftDocument(_ context.Context, _ uuid.UUID, withFlags bool) ([]byte, error) {
 	f.documentFlags = withFlags
 	return []byte("schema: cib-exercise/1.0\n"), f.err
@@ -293,6 +302,9 @@ func (f *fakeUC) Policy() resourcesModel.Policy          { return resourcesModel
 func (f *fakeUC) FlagPolicy() exerciseUseCase.FlagPolicy { return f.flagPolicy }
 func (f *fakeUC) DeployVariantTest(_ context.Context, _, _, _ uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
 	f.deployLength = length
+	return f.deployHandle, f.err
+}
+func (f *fakeUC) DeployVariantWalkthrough(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (exerciseModel.DeployHandle, error) {
 	return f.deployHandle, f.err
 }
 func (f *fakeUC) TestRunLengths(context.Context) ([]int, int) { return []int{15, 30, 45, 60, 120}, 120 }
@@ -315,7 +327,7 @@ func (f *fakeUC) ListTestDeploys(_ context.Context, _, exerciseID uuid.UUID) ([]
 func (f *fakeUC) ExtendTestDeploy(_ context.Context, _, _ uuid.UUID) (exerciseModel.TestDeploy, error) {
 	return exerciseModel.TestDeploy{}, f.err
 }
-func (f *fakeUC) CheckTestFlag(_ context.Context, _, _, taskID uuid.UUID, flag string) (bool, error) {
+func (f *fakeUC) CheckTestAnswer(_ context.Context, _, _, taskID uuid.UUID, flag string, _ eventChallengeModel.Choice) (bool, error) {
 	f.checked = flag
 	return flag == "ICE{ok}" && taskID != uuid.Nil, f.err
 }
@@ -327,6 +339,10 @@ func (f *fakeUC) OpenTestDeployLink(_ context.Context, _, _ uuid.UUID, _ string,
 	return f.sessionLink, f.err
 }
 func (f *fakeUC) OpenTestDeployConsoleLink(_ context.Context, _, _ uuid.UUID, device string) (labaccess.Link, error) {
+	f.consoleDevice = device
+	return f.sessionLink, f.err
+}
+func (f *fakeUC) OpenTestDeployScreenLink(_ context.Context, _, _ uuid.UUID, device string) (labaccess.Link, error) {
 	f.consoleDevice = device
 	return f.sessionLink, f.err
 }
@@ -357,7 +373,7 @@ type roleProt struct{ role rbac.Role }
 
 func (p roleProt) RequirePermission(permission rbac.Permission) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if !p.role.HasPermission(permission) {
+		if !roleHolds(p.role, permission) {
 			c.AbortWithStatus(http.StatusForbidden)
 			return
 		}
@@ -455,8 +471,9 @@ func TestListVersions_SerializesLabel(t *testing.T) {
 }
 
 // W4: event managers edit exercises too, so capabilities and the flag policy
-// are available to every authenticated caller (PermSelf); the deploy itself
-// stays authorized per exercise.
+// are available to every author (exercises.write or an event owner/manager, as
+// TestAuthoringSettingsAreForAuthorsOnly checks); the deploy itself stays
+// authorized per exercise.
 func TestExerciseCapabilities_OnlyExposesLaboratoryAvailability(t *testing.T) {
 	for _, tc := range []struct {
 		role      rbac.Role
@@ -471,7 +488,7 @@ func TestExerciseCapabilities_OnlyExposesLaboratoryAvailability(t *testing.T) {
 		gin.SetMode(gin.TestMode)
 		r := gin.New()
 		r.Use(response.WithErrorHandler)
-		exerciseHandler.NewExerciseAPIHandler(&fakeUC{laboratoriesAvailable: tc.available}, roleProt{role: tc.role}).Init(r.Group("api"))
+		exerciseHandler.NewExerciseAPIHandler(&fakeUC{laboratoriesAvailable: tc.available, managedEvent: uuid.Must(uuid.NewV7())}, roleProt{role: tc.role}).Init(r.Group("api"))
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/exercises/capabilities", nil))
 		if w.Code != tc.want {
@@ -501,14 +518,14 @@ func TestExerciseCapabilities_OnlyExposesLaboratoryAvailability(t *testing.T) {
 	}
 }
 
-func TestExerciseFlagPolicy_ReturnsRuntimeValuesToAuthenticatedCallers(t *testing.T) {
+func TestExerciseFlagPolicy_ReturnsRuntimeValuesToAuthors(t *testing.T) {
 	for _, tc := range []struct {
 		role rbac.Role
 		want int
 	}{
 		{rbac.RoleAdmin, http.StatusOK},
-		{rbac.RoleAdminViewer, http.StatusOK},
-		{rbac.RoleUser, http.StatusOK},
+		{rbac.RoleAdminViewer, http.StatusForbidden},
+		{rbac.RoleUser, http.StatusForbidden}, // manages no event; an event manager passes (TestAuthoringSettingsAreForAuthorsOnly)
 		{rbac.RolePublic, http.StatusForbidden},
 	} {
 		gin.SetMode(gin.TestMode)
@@ -1894,7 +1911,7 @@ func TestDelete_InUseIsConflict(t *testing.T) {
 // data-dependent membership rules are covered by use-case tests).
 func fakeActionPermission(action exerciseUseCase.Action) rbac.Permission {
 	switch action {
-	case exerciseUseCase.ActionWrite:
+	case exerciseUseCase.ActionWrite, exerciseUseCase.ActionArchive:
 		return rbac.PermExercisesWrite
 	case exerciseUseCase.ActionPublish:
 		return rbac.PermExercisesPublish
@@ -1905,41 +1922,45 @@ func fakeActionPermission(action exerciseUseCase.Action) rbac.Permission {
 	}
 }
 
-func (f *fakeUC) AuthorizeExercise(_ context.Context, actor exerciseUseCase.Actor, _ uuid.UUID, action exerciseUseCase.Action) (exerciseUseCase.Access, error) {
+func (f *fakeUC) AuthorizeExercise(ctx context.Context, actor exerciseUseCase.Actor, _ uuid.UUID, action exerciseUseCase.Action) (exerciseUseCase.Access, error) {
 	if f.authErr != nil {
 		return exerciseUseCase.Access{}, f.authErr
 	}
 	if f.access != nil {
 		return *f.access, nil
 	}
-	if !actor.Role.HasPermission(fakeActionPermission(action)) {
+	if !roleHolds(roleOf(ctx), fakeActionPermission(action)) {
 		return exerciseUseCase.Access{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
 	return exerciseUseCase.Access{Full: true, Flags: true}, nil
 }
-func (f *fakeUC) AuthorizeFileUpload(_ context.Context, actor exerciseUseCase.Actor) error {
-	if !actor.Role.HasPermission(rbac.PermExercisesWrite) {
+func (f *fakeUC) AuthorizeFileUpload(ctx context.Context, actor exerciseUseCase.Actor) error {
+	if !roleHolds(roleOf(ctx), rbac.PermExercisesWrite) {
 		return exerciseModel.ErrExerciseForbidden.Err()
 	}
 	return nil
 }
 
 // RequireAuthor, AuthorizeImport and AuthorizeExport mirror the use case policy: RBAC, else the managed event.
-func (f *fakeUC) RequireAuthor(_ context.Context, actor exerciseUseCase.Actor) error {
-	if actor.Role.HasPermission(rbac.PermExercisesWrite) || f.managedEvent != uuid.Nil {
+func (f *fakeUC) RequireAuthor(ctx context.Context, actor exerciseUseCase.Actor) error {
+	if roleHolds(roleOf(ctx), rbac.PermExercisesWrite) || f.managedEvent != uuid.Nil {
 		return nil
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
 }
-func (f *fakeUC) AuthorizeImport(_ context.Context, actor exerciseUseCase.Actor, owner *uuid.UUID) error {
+func (f *fakeUC) AuthorizeImport(ctx context.Context, actor exerciseUseCase.Actor, owner *uuid.UUID) error {
 	f.importTargets = append(f.importTargets, owner)
-	if actor.Role.HasPermission(rbac.PermExercisesWrite) || (owner != nil && *owner == f.managedEvent && f.managedEvent != uuid.Nil) {
+	if roleHolds(roleOf(ctx), rbac.PermExercisesWrite) || (owner != nil && *owner == f.managedEvent && f.managedEvent != uuid.Nil) {
 		return nil
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
 }
-func (f *fakeUC) AuthorizeExport(_ context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {
-	if actor.Role.HasPermission(rbac.PermExercisesExport) {
+func (f *fakeUC) AuthorizeExportSecrets(context.Context, exerciseUseCase.Actor, []uuid.UUID) error {
+	return f.secretsErr
+}
+
+func (f *fakeUC) AuthorizeExport(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {
+	if roleHolds(roleOf(ctx), rbac.PermExercisesExport) {
 		return nil
 	}
 	for _, id := range ids {
@@ -1953,8 +1974,8 @@ func (f *fakeUC) ListExerciseAuthors(_ context.Context, _ exerciseUseCase.Actor,
 	f.authorSearch, f.authorIDs, f.authorLimit = search, ids, limit
 	return f.authors, f.err
 }
-func (f *fakeUC) AuthorizeFileDownload(_ context.Context, actor exerciseUseCase.Actor, _ mediaModel.File) error {
-	if !actor.Role.HasPermission(rbac.PermExercisesRead) {
+func (f *fakeUC) AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, _ mediaModel.File) error {
+	if !roleHolds(roleOf(ctx), rbac.PermExercisesRead) {
 		return mediaModel.ErrFileNotFound.Err()
 	}
 	return nil
@@ -1966,9 +1987,13 @@ func (f *fakeUC) AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.
 func (f *fakeUC) RedactFlags(_ context.Context, _ exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error) {
 	return v, nil
 }
-func (f *fakeUC) GetAccessSummary(_ context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
-	return exerciseUseCase.AccessSummary{IsAdmin: actor.Role.HasPermission(rbac.PermExercisesRead)}, f.err
+func (f *fakeUC) GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
+	return exerciseUseCase.AccessSummary{IsAdmin: roleHolds(roleOf(ctx), rbac.PermExercisesRead)}, f.err
 }
+func (f *fakeUC) DuplicateExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, string) (exerciseUseCase.ExerciseView, error) {
+	return exerciseUseCase.ExerciseView{}, nil
+}
+
 func (f *fakeUC) CreateExerciseFor(ctx context.Context, _ exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error) {
 	return f.CreateExercise(ctx, in)
 }
@@ -1985,10 +2010,6 @@ func (f *fakeUC) SetCatalogColumns(_ context.Context, _ exerciseUseCase.Actor, c
 	f.catalogColumns = columns
 	return f.err
 }
-func (f *fakeUC) SetExerciseAccess(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, in exerciseUseCase.SetAccessInput) (exerciseUseCase.ExerciseView, error) {
-	f.accessInput = in
-	return f.exerciseView, f.err
-}
 func (f *fakeUC) RequestElevation(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, reason string) (exerciseUseCase.ElevationView, error) {
 	f.elevationReason = reason
 	return f.elevation, f.err
@@ -2002,11 +2023,11 @@ func (f *fakeUC) GetElevation(_ context.Context, _ uuid.UUID) (exerciseUseCase.E
 
 func (f *fakeUC) ListElevations(
 	_ context.Context,
-	status string,
-	author uuid.UUID,
+	statuses []string,
+	authors []uuid.UUID,
 ) ([]exerciseUseCase.ElevationView, error) {
-	f.elevationStatus = status
-	f.elevationAuthor = author
+	f.elevationStatuses = statuses
+	f.elevationAuthors = authors
 	return []exerciseUseCase.ElevationView{f.elevation}, f.err
 }
 func (f *fakeUC) CountPendingElevations(context.Context) (int64, error) { return 3, f.err }
@@ -2028,22 +2049,6 @@ func (f *fakeUC) ApproveProposal(_ context.Context, _ exerciseUseCase.Actor, _ u
 }
 func (f *fakeUC) RejectProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) (exerciseUseCase.ProposalView, error) {
 	return exerciseUseCase.ProposalView{}, f.err
-}
-
-func TestSetExerciseAccess_NoneLevel(t *testing.T) {
-	exID := uuid.Must(uuid.NewV7())
-	uc := &fakeUC{exerciseView: exerciseUseCase.ExerciseView{ID: exID, ExerciseScopeView: exerciseUseCase.ExerciseScopeView{Scope: "catalog", AccessLevel: "none"}}}
-	r := newEngine(uc, uuid.Must(uuid.NewV7()))
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/exercises/"+exID.String()+"/access", strings.NewReader(`{"AccessLevel":"none","EventIDs":[]}`)))
-	if w.Code != http.StatusOK || uc.accessInput.AccessLevel != exerciseModel.AccessNone || !strings.Contains(w.Body.String(), `"AccessLevel":"none"`) {
-		t.Fatalf("none access: status=%d input=%+v body=%s", w.Code, uc.accessInput, w.Body.String())
-	}
-	w = httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/exercises/"+exID.String()+"/access", strings.NewReader(`{"AccessLevel":"nobody"}`)))
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("unknown level: status=%d", w.Code)
-	}
 }
 
 func TestDeployLink_ReturnsTheLinkAndSetsNoCookie(t *testing.T) {
@@ -2088,7 +2093,7 @@ func TestDeployLink_AccessTerminalOpensTheConsole(t *testing.T) {
 	if code := post(`{"Device":"db","Access":"terminal"}`); code != http.StatusOK || uc.consoleDevice != "db" {
 		t.Fatalf("terminal: status %d device %q", code, uc.consoleDevice)
 	}
-	if code := post(`{"Device":"db","Access":"vnc"}`); code != http.StatusBadRequest {
+	if code := post(`{"Device":"db","Access":"rdp"}`); code != http.StatusBadRequest {
 		t.Fatalf("an access kind with no link: status %d", code)
 	}
 }
@@ -2155,7 +2160,7 @@ func TestExerciseCapabilitiesCarryThePlatformResourceSettings(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(response.WithErrorHandler)
-	exerciseHandler.NewExerciseAPIHandler(&fakeUC{}, roleProt{role: rbac.RoleUser}).Init(r.Group("api"))
+	exerciseHandler.NewExerciseAPIHandler(&fakeUC{managedEvent: uuid.Must(uuid.NewV7())}, roleProt{role: rbac.RoleUser}).Init(r.Group("api"))
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/exercises/capabilities", nil))
 	if w.Code != http.StatusOK {
@@ -2232,8 +2237,11 @@ func TestResourceElevationRoutes(t *testing.T) {
 	}
 
 	super := build(rbac.RoleSuperAdmin, uc)
-	if w := do(super, http.MethodGet, "/api/exercises/elevations?status=pending", ""); w.Code != http.StatusOK || uc.elevationStatus != "pending" {
-		t.Fatalf("list: %d status=%q %s", w.Code, uc.elevationStatus, w.Body.String())
+	if w := do(super, http.MethodGet, "/api/exercises/elevations?status=pending", ""); w.Code != http.StatusOK || !slices.Equal(uc.elevationStatuses, []string{"pending"}) {
+		t.Fatalf("list: %d status=%q %s", w.Code, uc.elevationStatuses, w.Body.String())
+	}
+	if w := do(super, http.MethodGet, "/api/exercises/elevations?status=approved&status=rejected", ""); w.Code != http.StatusOK || !slices.Equal(uc.elevationStatuses, []string{"approved", "rejected"}) {
+		t.Fatalf("list of two statuses: %d status=%q", w.Code, uc.elevationStatuses)
 	}
 	w := do(super, http.MethodPost, "/api/exercises/elevations/"+elevationID.String()+"/approve",
 		`{"Note":"ok","Devices":[{"DeviceID":"`+uc.elevation.Requested[0].DeviceID.String()+`","Blocks":64}]}`)
@@ -2469,8 +2477,8 @@ func TestElevationCardCapacityHistoryAndPendingCount(t *testing.T) {
 	if w = get(
 		"/api/exercises/elevations?author=" + author.String(),
 	); w.Code != http.StatusOK ||
-		uc.elevationAuthor != author {
-		t.Fatalf("history: %d author=%s", w.Code, uc.elevationAuthor)
+		!slices.Equal(uc.elevationAuthors, []uuid.UUID{author}) {
+		t.Fatalf("history: %d authors=%s", w.Code, uc.elevationAuthors)
 	}
 	if w = get("/api/exercises/elevations?author=nope"); w.Code != http.StatusBadRequest {
 		t.Fatalf("a bad author id is refused: %d", w.Code)
@@ -2553,4 +2561,31 @@ func TestGetDraftDocument_IsYAMLWithoutTheEnvelope(t *testing.T) {
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("a missing exercise: status %d", w.Code)
 	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (fakeProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (p roleProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+// roleOf is the account role of the caller of the request: the fake decides by it, as the use case decides by rights.
+func roleOf(ctx context.Context) rbac.Role {
+	if g, ok := ctx.(*gin.Context); ok {
+		ctx = g.Request.Context()
+	}
+	claims, _ := rbac.CurrentUserSessionFromContext(ctx)
+	return claims.Role
 }

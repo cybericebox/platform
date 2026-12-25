@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -51,7 +52,7 @@ func (f fakeUseCase) GetLiveScreen(ctx context.Context, eventID uuid.UUID, token
 	}
 	opens := time.Date(2026, 10, 19, 10, 0, 0, 0, time.UTC)
 	return eventUseCase.LiveScreenView{Event: eventUseCase.EventInfoView{EventID: eventID, Name: "Screen"}, ScreenID: fakeScreenID, ScreenName: "Foyer", Layout: eventContentModel.DefaultLiveLayout(),
-		Stages: []eventUseCase.LiveScreenStageView{{Name: "Stage 1", OpensAt: opens, ClosesAt: opens.Add(2 * time.Hour)}}}, nil
+		Stages: []eventUseCase.LiveScreenStageView{{Number: 1, Name: "Stage 1", OpensAt: opens, ClosesAt: opens.Add(2 * time.Hour)}}}, nil
 }
 
 func (f fakeUseCase) GetLiveScreenVersion(ctx context.Context, eventID uuid.UUID, token string) (eventUseCase.LiveScreenVersionView, error) {
@@ -119,13 +120,9 @@ type sessionProtection struct{}
 
 func (sessionProtection) RequirePermission(permission rbac.Permission) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		claims, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+		_, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 		if permission.RequireAuthentication() && !found {
 			ctx.AbortWithStatus(http.StatusUnauthorized)
-			return
-		}
-		if found && !claims.Role.HasPermission(permission) {
-			ctx.AbortWithStatus(http.StatusForbidden)
 			return
 		}
 		ctx.Next()
@@ -174,7 +171,7 @@ func TestLiveScreenReturnsTheEventLayoutAndStages(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/live-screen?token="+fakeScreenToken, nil))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"Name":"Screen"`) || !strings.Contains(w.Body.String(), `"widgets"`) ||
-		!strings.Contains(w.Body.String(), `"Stages":[{"Name":"Stage 1","OpensAt":"2026-10-19T10:00:00Z","ClosesAt":"2026-10-19T12:00:00Z"}]`) ||
+		!strings.Contains(w.Body.String(), `"Stages":[{"Number":1,"Name":"Stage 1","OpensAt":"2026-10-19T10:00:00Z","ClosesAt":"2026-10-19T12:00:00Z"}]`) ||
 		!strings.Contains(w.Body.String(), `"Screen":{"ID":"`+fakeScreenID.String()+`","Name":"Foyer"}`) {
 		t.Fatalf("live screen = %d %s", w.Code, w.Body.String())
 	}
@@ -404,6 +401,51 @@ func TestLiveScreenAnswersAreNeverStored(t *testing.T) {
 		}
 		if got := w.Header().Get("Referrer-Policy"); got != "no-referrer" {
 			t.Fatalf("%s Referrer-Policy = %q", path, got)
+		}
+	}
+}
+
+// Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.
+func (sessionProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if legacy != nil {
+			legacy(c)
+		}
+	}
+}
+
+// The bearer credential of the live screens is marked where its token is resolved before the handler: by the private
+// event gate (an unpublished event) and by the results access layer. The enforcement admits bearer(live-screen) only
+// with the mark (plan P2).
+func TestLiveScreenMarksTheBearerCredentialWhereTheTokenIsResolved(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	bearer := string(authz.SourceBearer(authz.BearerLiveScreen))
+	marked := false
+	router := screenRouter(NewEventSelfAPIHandler(fakeUseCase{}, nil), func(ctx *gin.Context) {
+		marked = middleware.CredentialChecked(ctx, bearer)
+		ctx.Status(http.StatusNoContent)
+	})
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/live-screen/results?token="+fakeScreenToken, nil))
+	if w.Code != http.StatusNoContent || !marked {
+		t.Fatalf("results with a valid link: status %d, marked %v", w.Code, marked)
+	}
+
+	h := NewEventSelfAPIHandler(fakeUseCase{}, nil)
+	r := gin.New()
+	resolve := middleware.ResolveEventTenant(unpublishedResolver{eventID: fakeScreenEvent}, config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"})
+	r.GET("/api/events/self/live-screen", h.liveScreenGate, resolve, func(ctx *gin.Context) {
+		marked = middleware.CredentialChecked(ctx, bearer)
+		ctx.Status(http.StatusNoContent)
+	})
+	for token, want := range map[string]bool{fakeScreenToken: true, "revoked-token": false} {
+		marked = false
+		req := httptest.NewRequest(http.MethodGet, "/api/events/self/live-screen?token="+token, nil)
+		req.Header.Set("Origin", "https://khctf.example.test")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if marked != want {
+			t.Errorf("unpublished event, token %q: status %d, marked %v, want %v", token, w.Code, marked, want)
 		}
 	}
 }

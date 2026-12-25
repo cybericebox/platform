@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
@@ -20,7 +20,8 @@ import (
 func TestListExercisesFor_AdminGetsStatusAndAccessEvents(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	eventA, eventB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	selected := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), AccessLevel: 1}
 	open := postgres.Exercise{ID: uuid.Must(uuid.NewV7())}
@@ -35,13 +36,13 @@ func TestListExercisesFor_AdminGetsStatusAndAccessEvents(t *testing.T) {
 		})
 	q.EXPECT().CountExercisesPage(gomock.Any(), gomock.Any()).Return(int64(3), nil)
 	q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseCardExtrasRow{{ID: owned.ID, OwnerEventName: "Event A"}}, nil)
-	q.EXPECT().ListUserEventMemberships(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().IsModuleAuthor(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListExercisesEventAccess(gomock.Any(), []uuid.UUID{selected.ID}).Return([]postgres.ListExercisesEventAccessRow{
 		{ExerciseID: selected.ID, EventID: eventA, EventName: "Event A"}, {ExerciseID: selected.ID, EventID: eventB, EventName: "Event B"},
 	}, nil)
 
-	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleSuperAdmin},
+	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())},
 		exercise.ExercisesFilter{Page: 1, PageSize: 20, Status: "changed", EventIDs: []uuid.UUID{eventA, eventB}})
 	if err != nil {
 		t.Fatal(err)
@@ -62,10 +63,8 @@ func TestListExercisesFor_AdminGetsStatusAndAccessEvents(t *testing.T) {
 // viewer, never learns the selected events, and a catalog row they read
 // published-only does not reveal that a working copy exists.
 func TestListExercisesFor_ManagerSeesNoCatalogWorkingCopy(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
 	managerID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	uc, q := rightsUseCase(t, rightsCase{role: rights.RoleEventManager, at: eventID})
 	some := uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true}
 	catalog := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), AccessLevel: 1, DraftVersionID: some, PublishedVersionID: some}
 	owned := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 1, OwnerEventID: uuid.NullUUID{UUID: eventID, Valid: true}, DraftVersionID: some}
@@ -79,10 +78,10 @@ func TestListExercisesFor_ManagerSeesNoCatalogWorkingCopy(t *testing.T) {
 		})
 	q.EXPECT().CountExercisesPage(gomock.Any(), gomock.Any()).Return(int64(2), nil)
 	q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().IsModuleAuthor(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil)
-	q.EXPECT().ListUserEventMemberships(gomock.Any(), managerID).Return([]postgres.ListUserEventMembershipsRow{{EventID: eventID, Role: 1}}, nil)
 
-	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: managerID, Role: rbac.RoleUser}, exercise.ExercisesFilter{Page: 1})
+	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: managerID}, exercise.ExercisesFilter{Page: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +96,8 @@ func TestListExercisesFor_ManagerSeesNoCatalogWorkingCopy(t *testing.T) {
 func TestListExercises_StatusArchivedListsArchived(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	q.EXPECT().ListExercisesPage(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.ListExercisesPageParams) ([]postgres.ListExercisesPageRow, error) {
 			if !slices.Equal(arg.Statuses, []string{"archived"}) || arg.Archived != "only" {
@@ -126,19 +126,21 @@ func TestListExercises_StatusArchivedListsArchived(t *testing.T) {
 func TestListExerciseTags_TopTagsAndViewer(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	managerID := uuid.Must(uuid.NewV7())
 
 	q.EXPECT().ListExerciseTags(gomock.Any(), postgres.ListExerciseTagsParams{Prefix: "", LimitVal: 50}).
 		Return([]postgres.ListExerciseTagsRow{{Tag: "web", ExerciseCount: 4}}, nil)
-	items, err := uc.ListExerciseTags(context.Background(), exercise.Actor{Role: rbac.RoleSuperAdmin}, "  ", 0)
+	items, err := uc.ListExerciseTags(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, "  ", 0)
 	if err != nil || len(items) != 1 || items[0].Tag != "web" || items[0].Count != 4 {
 		t.Fatalf("an empty prefix returns the most used tags: %+v err=%v", items, err)
 	}
 
 	q.EXPECT().ListExerciseTags(gomock.Any(), postgres.ListExerciseTagsParams{Prefix: "cr", LimitVal: 200,
 		ViewerID: uuid.NullUUID{UUID: managerID, Valid: true}}).Return(nil, nil)
-	if _, err = uc.ListExerciseTags(context.Background(), exercise.Actor{UserID: managerID, Role: rbac.RoleUser}, "Cr", 1000); err != nil {
+	viewer := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	if _, err = viewer.ListExerciseTags(context.Background(), exercise.Actor{UserID: managerID}, "Cr", 1000); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -147,7 +149,8 @@ func TestListExerciseTags_TopTagsAndViewer(t *testing.T) {
 func TestListExercisesFor_ItemsCarryTheTotalResourcesOfThePublishedVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	published := uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true}
 	with := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), PublishedVersionID: published}
 	without := postgres.Exercise{ID: uuid.Must(uuid.NewV7())}
@@ -155,8 +158,8 @@ func TestListExercisesFor_ItemsCarryTheTotalResourcesOfThePublishedVersion(t *te
 	q.EXPECT().ListExercisesPage(gomock.Any(), gomock.Any()).Return([]postgres.ListExercisesPageRow{{Exercise: with, Status: "published"}, {Exercise: without, Status: "draft_only"}}, nil)
 	q.EXPECT().CountExercisesPage(gomock.Any(), gomock.Any()).Return(int64(2), nil)
 	q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
-	q.EXPECT().ListUserEventMemberships(gomock.Any(), gomock.Any()).Return(nil, nil)
 	small, large := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	q.EXPECT().IsModuleAuthor(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return([]postgres.ListVisibleVariantDevicesRow{{
 		ExerciseID: with.ID,
 		Variants: []byte(`[{"id":"` + small + `","topology":{"devices":[{"id":"` + uuid.Must(uuid.NewV7()).String() + `","name":"web","type":"container","resource_preset":null,"resources":null}]}},
@@ -164,7 +167,7 @@ func TestListExercisesFor_ItemsCarryTheTotalResourcesOfThePublishedVersion(t *te
 			{"id":"` + uuid.Must(uuid.NewV7()).String() + `","name":"sw","type":"unmanaged-switch"}]}}]`),
 	}}, nil)
 
-	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleSuperAdmin}, exercise.ExercisesFilter{Page: 1, PageSize: 20})
+	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, exercise.ExercisesFilter{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +218,8 @@ func TestListExercises_TableFilters(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 			tc.filter.Page = 1
 			tc.filter.TagsAll, tc.filter.TagsNone, tc.filter.AuthorIDs = []string{" Web ", ""}, []string{"Legacy"}, []uuid.UUID{author}
 			check := func(statuses, tagsAll, tagsNone []string, authors []uuid.UUID, archived string, minLevel, maxLevel int32) {
@@ -263,19 +267,21 @@ func TestListExercises_TableFilters(t *testing.T) {
 func TestListExerciseAuthors_ViewerAndLimit(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	managerID, authorID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 
 	q.EXPECT().ListExerciseAuthors(gomock.Any(), postgres.ListExerciseAuthorsParams{Search: "ada", Ids: []uuid.UUID{authorID}, LimitVal: 50}).
 		Return([]postgres.ListExerciseAuthorsRow{{ID: authorID, Name: "Ada Lovelace", ExerciseCount: 3}}, nil)
-	items, err := uc.ListExerciseAuthors(context.Background(), exercise.Actor{Role: rbac.RoleAdminViewer}, " ada ", []uuid.UUID{authorID}, 0)
+	items, err := uc.ListExerciseAuthors(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, " ada ", []uuid.UUID{authorID}, 0)
 	if err != nil || len(items) != 1 || items[0].ID != authorID || items[0].Name != "Ada Lovelace" || items[0].Count != 3 {
 		t.Fatalf("items=%+v err=%v", items, err)
 	}
 
 	q.EXPECT().ListExerciseAuthors(gomock.Any(), postgres.ListExerciseAuthorsParams{LimitVal: 200, Ids: []uuid.UUID{},
 		ViewerID: uuid.NullUUID{UUID: managerID, Valid: true}}).Return(nil, nil)
-	if _, err = uc.ListExerciseAuthors(context.Background(), exercise.Actor{UserID: managerID, Role: rbac.RoleUser}, "", nil, 1000); err != nil {
+	limited := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: noRights(), Repo: q, Media: newFakeMedia()})
+	if _, err = limited.ListExerciseAuthors(context.Background(), exercise.Actor{UserID: managerID}, "", nil, 1000); err != nil {
 		t.Fatal(err)
 	}
 }

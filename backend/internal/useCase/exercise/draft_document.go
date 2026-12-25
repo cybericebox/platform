@@ -19,7 +19,7 @@ import (
 const MaxDraftDocumentBytes = 8 << 20
 
 // DraftDocument is the working copy of an exercise (the draft, else the published content) as the exercise document, in
-// YAML: the same document the archive carries (schema cib-exercise/1.0, one version, the keys in the order of the
+// YAML: the same document the archive carries (schema cib-exercise/1.0; one version, the keys in the order of the
 // specification), for the editor's "Document" dialog. It reads, never writes:
 //   - secret env values are empty (secret: true stays), as everywhere in a response;
 //   - a reader who may not see flags gets the document without answer values and conditions, like GetWorkingCopy;
@@ -40,7 +40,7 @@ func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUI
 	version := exerciseModel.ExerciseVersion{
 		ID: view.ID, ExerciseID: view.ExerciseID, Status: exerciseModel.VersionStatus(view.Status),
 		Name: view.Name, Description: view.Description, Tags: view.Tags, AdminNote: view.AdminNote, Label: view.Label,
-		Variants: maskSecrets(view.Variants),
+		Narrative: view.Narrative, Variants: maskSecrets(view.Variants),
 	}
 	document, err := buildV2DocumentWithImages(e, []exerciseModel.ExerciseVersion{version}, draftFilePaths(version, view.FileHashes), nil)
 	if err != nil {
@@ -50,7 +50,7 @@ func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	return text, checkArchiveSize(int64(len(text)), MaxDraftDocumentBytes)
+	return text, CheckArchiveSize(int64(len(text)), MaxDraftDocumentBytes)
 }
 
 // draftFilePaths gives every file of the version the archive path the export would give it, without reading any bytes: the
@@ -64,9 +64,17 @@ func draftFilePaths(version exerciseModel.ExerciseVersion, hashes map[uuid.UUID]
 	}
 	var uses []fileUse
 	files := map[uuid.UUID]string{}
+	if cover := version.Narrative.CoverFileID; cover != nil {
+		files[*cover] = hashOf(*cover)
+		uses = append(uses, fileUse{Hash: hashOf(*cover), Name: "cover", Version: 1})
+	}
+	for _, ref := range version.Narrative.Files {
+		files[ref.FileID] = hashOf(ref.FileID)
+		uses = append(uses, fileUse{Hash: hashOf(ref.FileID), Name: ref.Name, Version: 1})
+	}
 	for xi, variant := range version.Variants {
 		for ti, task := range variant.Tasks {
-			for ai, ref := range task.Attachments {
+			for ai, ref := range task.FileRefs() {
 				files[ref.FileID] = hashOf(ref.FileID)
 				uses = append(uses, fileUse{Hash: hashOf(ref.FileID), Name: ref.Name, Version: 1, Variant: xi + 1, Task: ti + 1, Attachment: ai + 1})
 			}

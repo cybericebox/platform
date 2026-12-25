@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"reflect"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,8 +14,12 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/backend/internal/delivery/repository/draftKeyRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventSignInRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/googleLinkTicketRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/passkeyRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/tablePrefsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
@@ -21,6 +27,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/userExportRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -28,8 +35,11 @@ import (
 	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/session"
+	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
+	appError "github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/oauth"
 	"github.com/cybericebox/backend/pkg/password"
+	"github.com/cybericebox/backend/pkg/secret"
 )
 
 // IRepository is the narrow data port: the User, Session and TemporalCode repos'
@@ -40,9 +50,15 @@ type IRepository interface {
 	sessionRepo.Queries
 	temporalCodeRepo.Queries
 	passkeyRepo.Queries
+	secondFactorRepo.Queries
 	userExportRepo.Queries
 	tablePrefsRepo.Queries
+	draftKeyRepo.Queries
 	googleLinkTicketRepo.Queries
+	eventSignInRepo.Queries
+	LockFullAccess(context.Context) error
+	PermanentFullAccessExists(context.Context) (bool, error)
+	RemoveAccountAccess(context.Context, postgres.RemoveAccountAccessParams) error
 }
 
 // ITokenClient is the crypto port (satisfied by *token.Client).
@@ -92,12 +108,27 @@ type IAvatarStorage interface {
 }
 
 type AuthUseCase struct {
-	sessions   *sessionRepo.Repository
+	accounts AccountRule
+	holders  holderReader
+	sessions *sessionRepo.Repository
+	// entryCodes and entryKeys are the sign-in by the entry code of an event.
+	entryCodes *eventSignInRepo.Repository
+	entryKeys  authModel.EntryCodeKeys
 	users      *userRepo.Repository
 	codes      *temporalCodeRepo.Repository
 	passkeys   *passkeyRepo.Repository
+	factors    *secondFactorRepo.Repository
+	// factorCipher seals the authenticator secrets at rest; nil when PLATFORM_SECRETS_KEY is unset.
+	factorCipher *secret.Cipher
+	// factorJournal records the second-factor events (the log until the grant journal lands).
+	factorJournal IFactorJournal
+	// factorUnit gives the factor changes their transaction (nil: none, isolated tests).
+	factorUnit postgres.IUnitOfWorker[IRepository]
 	exports    *userExportRepo.Repository
 	tablePrefs *tablePrefsRepo.Repository
+	draftKeys  *draftKeyRepo.Repository
+	// draftCipher seals the draft keys at rest; nil when PLATFORM_SECRETS_KEY is unset.
+	draftCipher *secret.Cipher
 	// webauthn is the relying party of passkey sign-in; nil when the hosts do not allow one.
 	webauthn           *webauthn.WebAuthn
 	googleTickets      *googleLinkTicketRepo.Repository
@@ -111,8 +142,12 @@ type AuthUseCase struct {
 	avatar             IAvatarStorage
 	cfg                config.AuthConfig
 	rt                 *session.Runtime
-	inboxRequests      IInboxRequests // nil until wired
+	inboxRequests      IInboxRequests         // nil until wired
+	staffInvitations   StaffInvitationClaimer // nil until wired
+	headedEvents       func(ctx context.Context, userID uuid.UUID) ([]string, error)
 	limits             *authLimits
+	attempts           attemptCoalescer
+	attemptAsync       func(func())
 	background         func(func())
 	delivery           *authDeliveryQueue
 	pendingRevocations *[]sessionRepo.Revoked
@@ -127,6 +162,46 @@ type AuthUseCase struct {
 // every Event manager (satisfied by inbox.RequestRouter).
 type IInboxRequests interface {
 	UserDeleted(ctx context.Context, userID uuid.UUID) error
+}
+
+// StaffInvitationClaimer turns the staff invitations of a signed-in person's address into grants (the event staff page).
+type StaffInvitationClaimer interface {
+	ClaimInvitations(ctx context.Context, userID uuid.UUID) error
+}
+
+// SetStaffInvitations wires the claim of staff invitations that runs when a person signs in.
+func (u *AuthUseCase) SetStaffInvitations(c StaffInvitationClaimer) { u.staffInvitations = c }
+
+// SetHeadedEvents wires the names of the events that are not archived whose head a person is: such an account is not
+// removed (the database holds the same rule).
+func (u *AuthUseCase) SetHeadedEvents(f func(ctx context.Context, userID uuid.UUID) ([]string, error)) {
+	u.headedEvents = f
+}
+
+// requireNoHeadedEvents refuses with the given error, naming the events in its context.
+func (u *AuthUseCase) requireNoHeadedEvents(ctx context.Context, userID uuid.UUID, refusal appError.ErrorCreator) error {
+	if u.headedEvents == nil {
+		return nil
+	}
+	names, err := u.headedEvents(ctx, userID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the events of the head").Err()
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return refusal.WithPublicContext("events", strings.Join(names, ", ")).Err()
+}
+
+// claimStaffInvitations runs the claim of the invitations of the signed-in person's address. A failure never fails the
+// sign-in; the next sign-in tries again.
+func (u *AuthUseCase) claimStaffInvitations(ctx context.Context, userID uuid.UUID) {
+	if u.staffInvitations == nil {
+		return
+	}
+	if err := u.staffInvitations.ClaimInvitations(ctx, userID); err != nil {
+		log.Warn().Err(err).Str("user_id", userID.String()).Msg("Failed to claim the staff invitations of a signed-in person")
+	}
 }
 
 // SetInboxRequests wires the inbox request router after the dispatcher exists.
@@ -147,8 +222,12 @@ type Dependencies struct {
 	Sessions *session.Runtime
 	// Background is an executor seam for isolated auth tests. Production public mail uses the durable delivery queue; nil runs inline.
 	Background func(func())
+	// AttemptLog runs the write of a sign-in attempt record off the request path (production: a goroutine); nil runs it inline.
+	AttemptLog func(func())
 	// SetupTokens is shared with the event invitations; nil builds one from Repo and Token.
 	SetupTokens *SetupTokenStore
+	// Accounts is the rule of what may be done to the account of somebody else; nil refuses all of it.
+	Accounts AccountRule
 }
 
 // isOAuthConfigured returns true only when deps.OAuth is a non-nil interface
@@ -172,13 +251,19 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 		setupTokens = NewSetupTokenStore(deps.Repo, deps.Token)
 	}
 	uc := &AuthUseCase{
+		accounts:          deps.Accounts,
+		holders:           deps.Repo,
 		setupTokens:       setupTokens,
 		sessions:          sessionRepo.New(deps.Repo),
+		entryCodes:        eventSignInRepo.New(deps.Repo),
 		users:             userRepo.New(deps.Repo),
 		codes:             temporalCodeRepo.New(deps.Repo),
 		passkeys:          passkeyRepo.New(deps.Repo),
+		factors:           secondFactorRepo.New(deps.Repo),
+		factorJournal:     logFactorJournal{},
 		exports:           userExportRepo.New(deps.Repo),
 		tablePrefs:        tablePrefsRepo.New(deps.Repo),
+		draftKeys:         draftKeyRepo.New(deps.Repo),
 		googleTickets:     googleLinkTicketRepo.New(deps.Repo),
 		token:             deps.Token,
 		password:          deps.Password,
@@ -192,6 +277,7 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 		rt:                deps.Sessions,
 		limits:            newAuthLimits(),
 		background:        deps.Background,
+		attemptAsync:      deps.AttemptLog,
 	}
 	if rp, err := newWebAuthn(deps.Config.Hosts); err != nil {
 		log.Warn().Err(err).Msg("Passkeys are unavailable: the relying party could not be built")
@@ -237,7 +323,18 @@ func (u *AuthUseCase) mutateUserReturning(
 	notFound error,
 	mutate func(*userModel.User) error,
 ) (userModel.User, error) {
-	user, err := u.users.GetByID(ctx, userID)
+	return mutateUserIn(ctx, u.users, userID, notFound, mutate)
+}
+
+// mutateUserIn is mutateUserReturning over the given repository (a transaction's, for the removals).
+func mutateUserIn(
+	ctx context.Context,
+	users *userRepo.Repository,
+	userID uuid.UUID,
+	notFound error,
+	mutate func(*userModel.User) error,
+) (userModel.User, error) {
+	user, err := users.GetByID(ctx, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return userModel.User{}, notFound
@@ -251,17 +348,65 @@ func (u *AuthUseCase) mutateUserReturning(
 	if actor, ok := rbac.CurrentUserSessionFromContext(ctx); ok {
 		user.UpdatedBy = uuid.NullUUID{UUID: actor.UserID, Valid: true}
 	}
-	affected, err := u.users.Update(ctx, user, expectedUpdatedAt)
+	affected, err := users.Update(ctx, user, expectedUpdatedAt)
 	if err != nil {
 		return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update user").Err()
 	}
 	if affected == 0 {
-		if _, err := u.users.GetByID(ctx, userID); err != nil {
+		if _, err := users.GetByID(ctx, userID); err != nil {
 			return userModel.User{}, notFound
 		}
 		return userModel.User{}, userModel.ErrUserModified.Err()
 	}
 	return user, nil
+}
+
+// keepingFullAccess runs a change that takes an account out of use in one transaction and refuses it when nobody would
+// be left with full access, their own or through a group. Without a unit of work (isolated tests) it only runs the change.
+func (u *AuthUseCase) keepingFullAccess(ctx context.Context, change func(ctx context.Context, users *userRepo.Repository, repo IRepository) error) error {
+	if u.factorUnit == nil {
+		return change(ctx, u.users, nil)
+	}
+	txCtx, repo, unit, err := u.factorUnit.UnitOfWork(ctx)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to begin the change of the account").Err()
+	}
+	defer func() { _ = unit.Restore() }()
+	if err = accessUseCase.KeepFullAccess(txCtx, repo, func() error { return change(txCtx, userRepo.New(repo), repo) }); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the change of the account").Err()
+	}
+	return nil
+}
+
+// mayGiveAccountRole refuses an actor who may not make role the one role of the account: they give it and take away every
+// role this removes. The grant tables say what is removed, not the role column of the account.
+func (u *AuthUseCase) mayGiveAccountRole(ctx context.Context, users *userRepo.Repository, actorID, userID uuid.UUID, role rbac.Role) error {
+	held, err := users.DirectRoles(ctx, userID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
+	changed := []rbac.Role{}
+	for _, key := range held {
+		if key != string(role) {
+			changed = append(changed, rbac.Role(key))
+		}
+	}
+	if !slices.Contains(held, string(role)) {
+		changed = append(changed, role)
+	}
+	return u.requireMayGive(ctx, actorID, changed...)
+}
+
+// setAccountRole writes the role in the transaction of users. It is safe to repeat: only real changes are written and
+// journaled.
+func setAccountRole(ctx context.Context, users *userRepo.Repository, userID uuid.UUID, role rbac.Role) error {
+	if err := users.SetPlatformRole(ctx, userID, role); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+	}
+	return nil
 }
 
 // deleteUserCascade is the single removal path shared by self-service
@@ -273,18 +418,29 @@ func (u *AuthUseCase) mutateUserReturning(
 func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, authorize func(*userModel.User) error) error {
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
-	if err := u.mutateUser(ctx, userID, func(user *userModel.User) error {
-		if authorize != nil {
-			if err := authorize(user); err != nil {
+	// The roles and group memberships of the account go in the same transaction.
+	if err := u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, repo IRepository) error {
+		if _, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(user *userModel.User) error {
+			if authorize != nil {
+				if err := authorize(user); err != nil {
+					return err
+				}
+			}
+			if err := u.guardLastSuperAdmin(ctx, users, user); err != nil {
 				return err
 			}
+			return user.SoftDelete(time.Now())
+		}); err != nil || repo == nil {
+			return err
 		}
-		if user.Role == rbac.RoleSuperAdmin {
-			if err := u.guardLastSuperAdmin(ctx, user); err != nil {
-				return err
-			}
+		actor := userID
+		if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID != uuid.Nil {
+			actor = claims.UserID
 		}
-		return user.SoftDelete(time.Now())
+		if err := repo.RemoveAccountAccess(ctx, postgres.RemoveAccountAccessParams{ActorID: actor, UserID: userID}); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the access of the account").Err()
+		}
+		return nil
 	}); err != nil {
 		return err
 	}
@@ -302,8 +458,14 @@ func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, a
 	if err := u.tablePrefs.DeleteAll(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete user table views").Err()
 	}
+	if err := u.forgetAllDraftKeys(ctx, userID); err != nil {
+		return err
+	}
 	if _, err := u.passkeys.DeleteAll(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete user passkeys").Err()
+	}
+	if err := u.factors.DeleteAll(ctx, userID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete user second factor").Err()
 	}
 	u.removeAvatars(ctx, userID)
 	if u.inboxRequests != nil {

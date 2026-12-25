@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
@@ -45,17 +44,18 @@ func TestFrozenResultsVersionDescribesOnlyVisibleProjection(t *testing.T) {
 		q.EXPECT().ListEventScoreboard(gomock.Any(), params).Return([]postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Renamed", Points: 100, Solved: 1}}, nil),
 	)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil).Times(3)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	ctx := context.Background()
-	first, err := uc.GetResultsSnapshot(ctx, eventID, event.ResultsAccess{}, false)
+	first, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first.Revision <= 0 || first.Revision > 1<<53-1 {
 		t.Fatalf("version must be an exact positive JavaScript integer: %d", first.Revision)
 	}
-	stream := uc.OpenLiveResults(eventID, event.ResultsAccess{}, false)
+	stream := uc.OpenLiveResults(eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	clock.advance(2 * time.Second)
-	second, err := uc.GetResultsSnapshot(ctx, eventID, event.ResultsAccess{}, false)
+	second, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil || second.Revision != first.Revision {
 		t.Fatalf("hidden changes altered frozen version: %d -> %d, %v", first.Revision, second.Revision, err)
 	}
@@ -82,7 +82,6 @@ func TestPersonalResultsKeepFrozenRankAndFullyLivePoints(t *testing.T) {
 	cutoff := pgtype.Timestamptz{Time: started.FinishAt.Time.Add(-90 * time.Minute), Valid: true}
 	ownParam := uuid.NullUUID{UUID: own, Valid: true}
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: ownParam, CreatedAt: now}, nil).Times(3)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(frozenConfig(eventID, now, 10), nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return([]postgres.ListEventScoreboardRow{{TeamID: leader, Points: 200}, {TeamID: own, Points: 100, Solved: 1}}, nil)

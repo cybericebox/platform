@@ -89,9 +89,12 @@ func (d Device) HasBootstrapList() bool {
 }
 
 // NeedsServiceCommand reports whether the laboratory must be told what to run: the device has a bootstrap list (the
-// launcher replaces itself with the service) or the author set a command or arguments.
+// launcher replaces itself with the service), console or serial ports (the launcher starts the port keeper before the
+// service, and the laboratory refuses such a device without a service command and its user) or the author set a command or
+// arguments.
 func (d Device) NeedsServiceCommand() bool {
-	return d.IsNode() && (d.HasBootstrapList() || len(d.Command) > 0 || len(d.Args) > 0)
+	// A vm runs no service of the platform's: its guest starts its own.
+	return d.IsNode() && !d.IsVM() && (d.HasBootstrapList() || d.HasPorts() || len(d.Command) > 0 || len(d.Args) > 0)
 }
 
 // LabService resolves the service command of the device: the author's command and args when set, else the values of the
@@ -325,6 +328,16 @@ type LabNeeds struct {
 	// Registries are the registries the device images come from, canonical, sorted, without repeats; images of the platform itself
 	// ("platform:..." and the node's own forwarder) are not in it. The laboratory must allow each one.
 	Registries []string
+	// ConsoleLines: some device has a console or serial port, or the lab has a console cable; ConsoleCables counts the cables.
+	// The laboratory must serve console lines (FeaturesResponse.console_cables, contract 3.1).
+	ConsoleLines  bool
+	ConsoleCables int
+	// StartOrder is the most devices one device of the lab starts after (0: the lab has no start order). The laboratory must
+	// say it holds a start order (FeaturesResponse.start_order, contract 3.8): an older one drops the key without a word.
+	StartOrder int
+	// KernelLog: some device puts the guest kernel's log on a console port. The laboratory must offer it (contract 3.2,
+	// FeaturesResponse.console_cables.kernel_log).
+	KernelLog bool
 }
 
 // RegistryOf is the canonical registry an image reference is pulled from: docker.io for a reference that names none (and for
@@ -388,6 +401,11 @@ func NeedsOf(t Topology, checks []LabCheck) LabNeeds {
 		}
 	}
 	slices.Sort(n.Registries)
+	n.ConsoleLines, n.ConsoleCables = t.UsesConsoleLines(), t.ConsoleCables()
+	for _, d := range t.Devices {
+		n.StartOrder = max(n.StartOrder, len(d.StartAfter))
+	}
+	n.KernelLog = slices.ContainsFunc(t.Devices, func(d Device) bool { return d.KernelLogPort() != "" })
 	n.Checks = len(checks) > 0
 	n.ChecksPerLab = len(checks)
 	kinds := map[string]struct{}{}

@@ -11,21 +11,25 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 	"unsafe"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // This test is the authorization map of the HTTP API. It builds the REAL route
 // tree (every handler's Init, with a recording protector), reads each route's
 // middleware chain back out of gin and compares the result with
-// testdata/routes.golden: for every route, the permissions that gate it and the
+// testdata/routes.golden: for every route, the permissions that gate it, the
 // other layers (tenant resolution, per-resource policy, rate limits) in front
-// of the handler.
+// of the handler, and the keys @ scope it declares for the access model
+// (plan P1b; "?" while the route declares nothing yet).
 //
 // Adding or re-gating a route therefore shows up as a diff of the golden file
 // that a reviewer has to read. Run `go test ./internal/delivery/controller/http/handler -run
@@ -36,6 +40,8 @@ var updateGolden = flag.Bool("update", false, "rewrite testdata/routes.golden")
 const (
 	probeGateKey      = "probe.gate"
 	probeRecaptchaKey = "probe.recaptcha"
+	probeDeclKey      = "probe.decl"
+	probeLegacyKey    = "probe.legacy"
 	goldenPath        = "testdata/routes.golden"
 )
 
@@ -44,17 +50,34 @@ const (
 type probeProtector struct{}
 
 func (probeProtector) Authenticate(*gin.Context, string) {}
-func (probeProtector) DeAuthenticate(*gin.Context)       {}
+
+func (probeProtector) AuthenticateEventSession(*gin.Context, string) {}
+func (probeProtector) DeAuthenticate(*gin.Context)                   {}
 func (probeProtector) RequireCaptcha(action string) gin.HandlerFunc {
 	return func(c *gin.Context) { c.Set(probeRecaptchaKey, action) }
 }
 func (probeProtector) RequirePermission(required rbac.Permission) gin.HandlerFunc {
 	return func(c *gin.Context) { c.Set(probeGateKey, required); c.Abort() }
 }
+func (probeProtector) Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(probeDeclKey, decl)
+		if legacy != nil {
+			c.Set(probeLegacyKey, legacy)
+			legacy(c)
+		}
+	}
+}
+
+// stepUpLayer stands for protection.RequireStepUp: it asks for a recent confirmation, it decides nobody's access.
+func stepUpLayer(*gin.Context) {}
+
+func (probeProtector) RequireStepUp(time.Duration, bool) gin.HandlerFunc { return stepUpLayer }
 
 type routeSummary struct {
 	method, path string
 	gates        []rbac.Permission
+	decl         *authz.Decl // nil: the route declares no keys yet
 	recaptcha    bool
 	layers       []string // named middlewares between the gate(s) and the handler
 }
@@ -110,19 +133,27 @@ func layerName(fn gin.HandlerFunc) string {
 }
 
 // probe runs one middleware on an empty context and reports what it did.
-func probe(fn gin.HandlerFunc) (gate *rbac.Permission, recaptcha bool) {
+// A Route around something that is not a permission gate returns it as legacy: it is a layer of the route.
+func probe(fn gin.HandlerFunc) (gate *rbac.Permission, decl *authz.Decl, legacy gin.HandlerFunc, recaptcha bool) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", "/", nil)
 	func() {
 		defer func() { _ = recover() }() // a middleware that needs its use case panics on the nil one: it is a layer
 		fn(c)
 	}()
+	if v, ok := c.Get(probeDeclKey); ok {
+		d := v.(authz.Decl)
+		decl = &d
+	}
 	if v, ok := c.Get(probeGateKey); ok {
 		p := v.(rbac.Permission)
-		return &p, false
+		return &p, decl, nil, false
+	}
+	if v, ok := c.Get(probeLegacyKey); ok {
+		legacy = v.(gin.HandlerFunc)
 	}
 	_, recaptcha = c.Get(probeRecaptchaKey)
-	return nil, recaptcha
+	return nil, decl, legacy, recaptcha
 }
 
 func buildRoutePolicy(t *testing.T) []routeSummary {
@@ -140,8 +171,20 @@ func buildRoutePolicy(t *testing.T) []routeSummary {
 			if i == len(chain)-1 {
 				break // the handler itself
 			}
-			gate, recaptcha := probe(fn)
+			gate, decl, legacy, recaptcha := probe(fn)
+			if decl != nil {
+				if s.decl != nil {
+					t.Errorf("%s: declared twice (%s, %s)", key, s.decl, decl)
+				}
+				s.decl = decl
+			}
 			switch {
+			case legacy != nil:
+				// Route wraps only a permission gate (or nil); another check stays visible as a layer, and fails.
+				s.layers = append(s.layers, layerName(legacy))
+				t.Errorf("%s: Route wraps %s, which is not a RequirePermission gate: pass the gate or nil, keep the check as its own middleware", key, layerName(legacy))
+			case decl != nil && gate == nil:
+				// a declaration without a legacy gate (a public flow, a service) is not a layer
 			case gate != nil:
 				s.gates = append(s.gates, *gate)
 			case recaptcha:
@@ -165,7 +208,7 @@ func (s routeSummary) line() string {
 	gates := make([]string, len(s.gates))
 	for i, g := range s.gates {
 		gates[i] = string(g)
-		if rbac.RolePublic.HasPermission(g) {
+		if !g.RequireAuthentication() {
 			gates[i] += "(public)"
 		}
 	}
@@ -181,7 +224,11 @@ func (s routeSummary) line() string {
 	if len(extra) > 0 {
 		layers = strings.Join(extra, ",")
 	}
-	return fmt.Sprintf("%-6s %s | gate: %s | layers: %s", s.method, s.path, gate, layers)
+	keys := "?"
+	if s.decl != nil {
+		keys = s.decl.String()
+	}
+	return fmt.Sprintf("%-6s %s | gate: %s | layers: %s | keys: %s", s.method, s.path, gate, layers, keys)
 }
 
 func TestRoutePolicy(t *testing.T) {
@@ -232,30 +279,37 @@ func TestRoutePolicy(t *testing.T) {
 // Each carries the reason it is safe. A route missing from this map that has no
 // gate fails TestRouteInvariants; so does an entry that got a gate (stale).
 var publicRoutes = map[string]string{
-	"POST /api/auth/sign-in":                 "credential entry; recaptcha, failure lockout",
-	"POST /api/auth/sign-up":                 "registration entry; recaptcha, per-recipient mail quota",
-	"GET /api/auth/last-email":               "answers with the browser's own last-sign-in cookie, nothing else",
-	"DELETE /api/auth/last-email":            "clears the browser's own last-sign-in cookie",
-	"POST /api/auth/passkeys/sign-in/begin":  "passkey sign-in start; recaptcha, one-time server challenge",
-	"POST /api/auth/passkeys/sign-in/finish": "passkey sign-in: the signed assertion over the one-time challenge is the credential",
-	"GET /api/auth/setup":                    "setup-token flow: the token is the credential",
-	"POST /api/auth/setup":                   "setup-token flow: the token is the credential",
-	"POST /api/auth/password/reset-request":  "recaptcha; neutral answer; per-recipient mail quota",
-	"POST /api/auth/password/reset":          "single-use emailed code is the credential",
-	"GET /api/auth/password/policy":          "static complexity policy (config, no user data)",
-	"POST /api/auth/account/email/confirm":   "single-use emailed code is the credential",
-	"GET /api/auth/avatar/:id":               "public avatar proxy; the bucket stays private",
-	"GET /api/auth/google":                   "OAuth sign-in redirect",
-	"GET /api/auth/google/register":          "OAuth registration redirect",
-	"GET /api/auth/google/setup":             "OAuth setup-link redirect; the email must match the account",
-	"GET /api/auth/google/callback":          "OAuth callback; state cookie double-submit",
-	"GET /api/auth/google/pending":           "pending Google link: the ticket cookie (set at the OAuth callback, single-use, 10 minutes) is the credential",
-	"POST /api/auth/google/pending/code":     "pending Google link: ticket cookie; per-recipient mail quota (60 s, 5 per hour)",
-	"POST /api/auth/google/pending/confirm":  "pending Google link: ticket cookie plus the password or the mailed code; failure lockout, attempt limit",
-	"DELETE /api/auth/google/pending":        "pending Google link: ticket cookie; gives the link up",
-	"GET /api/render/key":                    "event-frontend server only: the render secret is the credential, 404 without it",
-	"GET /api/render/events/:tag/manifest":   "event-frontend server only: the render secret is the credential, 404 without it",
-	"GET /api/render/events/:tag/page":       "event-frontend server only: the render secret is the credential, 404 without it",
+	"POST /api/auth/sign-in":                           "credential entry; recaptcha, failure lockout",
+	"GET /api/auth/sign-in/second-step":                "what the second step of a sign-in takes; the mark cookie of the first step",
+	"POST /api/auth/sign-in/second-step/totp":          "second step: the mark cookie, limited answers, account lockout",
+	"POST /api/auth/sign-in/second-step/passkey/begin": "second step: the mark cookie; a challenge for the person's own keys",
+	"POST /api/auth/sign-in/second-step/passkey":       "second step: the mark cookie, a signed challenge, limited answers",
+	"POST /api/auth/sign-in/second-step/recovery":      "second step: the mark cookie, a one-time code, limited answers, account lockout",
+	"POST /api/auth/sign-up":                           "registration entry; recaptcha, per-recipient mail quota",
+	"GET /api/auth/last-email":                         "answers with the browser's own last-sign-in cookie, nothing else",
+	"DELETE /api/auth/last-email":                      "clears the browser's own last-sign-in cookie",
+	"POST /api/auth/passkeys/sign-in/begin":            "passkey sign-in start; recaptcha, one-time server challenge",
+	"POST /api/auth/passkeys/sign-in/finish":           "passkey sign-in: the signed assertion over the one-time challenge is the credential",
+	"GET /api/auth/setup":                              "setup-token flow: the token is the credential",
+	"POST /api/auth/setup":                             "setup-token flow: the token is the credential",
+	"POST /api/auth/password/reset-request":            "recaptcha; neutral answer; per-recipient mail quota",
+	"POST /api/auth/password/reset":                    "single-use emailed code is the credential",
+	"GET /api/auth/password/policy":                    "static complexity policy (config, no user data)",
+	"POST /api/auth/account/email/confirm":             "single-use emailed code is the credential",
+	"GET /api/auth/avatar/:id":                         "public avatar proxy; the bucket stays private",
+	"GET /api/auth/google":                             "OAuth sign-in redirect",
+	"GET /api/auth/google/register":                    "OAuth registration redirect",
+	"GET /api/auth/google/setup":                       "OAuth setup-link redirect; the email must match the account",
+	"GET /api/auth/google/callback":                    "OAuth callback; state cookie double-submit",
+	"GET /api/auth/google/pending":                     "pending Google link: the ticket cookie (set at the OAuth callback, single-use, 10 minutes) is the credential",
+	"POST /api/auth/google/pending/code":               "pending Google link: ticket cookie; per-recipient mail quota (60 s, 5 per hour)",
+	"POST /api/auth/google/pending/confirm":            "pending Google link: ticket cookie plus the password or the mailed code; failure lockout, attempt limit",
+	"DELETE /api/auth/google/pending":                  "pending Google link: ticket cookie; gives the link up",
+	"GET /api/events/self/sign-in-code":                "whether the event takes an entry code: one switch, rate limited",
+	"POST /api/events/self/sign-in-code":               "the organizer's single-use entry code is the credential; wrong tries limited per browser, address and event",
+	"GET /api/render/key":                              "event-frontend server only: the render secret is the credential, 404 without it",
+	"GET /api/render/events/:tag/manifest":             "event-frontend server only: the render secret is the credential, 404 without it",
+	"GET /api/render/events/:tag/page":                 "event-frontend server only: the render secret is the credential, 404 without it",
 }
 
 // selfWithoutLayerPrefixes are the areas where PermSelf alone is the whole route
@@ -263,16 +317,21 @@ var publicRoutes = map[string]string{
 // per-exercise policy lives in the exercise use case (actor-scoped).
 var selfWithoutLayerPrefixes = map[string]string{
 	"/api/auth/":                            "the caller's own account and sessions",
+	"/api/access/me":                        "what the caller holds and the roles given to them: keyed on the caller in the use case",
+	"/api/access/rights":                    "the catalogue of rights, the same for everybody",
+	"/api/me/":                              "the caller's own data: every query is keyed on the caller in the use case",
 	"/api/exercises":                        "per-exercise policy in the exercise use case",
 	"/api/events/:id/teams":                 "participant routes: every query is keyed (event, caller) in the event use case",
 	"/api/events/:id/forms":                 "participant routes: every query is keyed (event, caller) in the event use case",
+	"/api/events/:id/pages":                 "participant routes: a confirmation is always the caller's own, keyed (event, caller) in the event use case",
 	"/api/events/:id/results/team":          "participant routes: every query is keyed (event, caller) in the event use case",
 	"/api/events/:id/results/participation": "participant routes: every query is keyed (event, caller) in the event use case",
+	"/api/events/:id/run/live":              "participant route: WatchRun checks the caller against the event before it joins the stream",
 }
 
 // notAuthzLayers are middlewares that are in front of a handler but decide
 // nothing about who may call it (presence bookkeeping, request-rate limits).
-var notAuthzLayers = []string{"touchPresence", "RateLimit", "windowLimiter"}
+var notAuthzLayers = []string{"touchPresence", "RateLimit", "windowLimiter", "stepUpLayer", "SameSiteResource"}
 
 func authzLayers(s routeSummary) []string {
 	var out []string
@@ -317,7 +376,7 @@ func TestRouteInvariants(t *testing.T) {
 		id := s.method + " " + s.path
 		var real, public []rbac.Permission
 		for _, g := range s.gates {
-			if rbac.RolePublic.HasPermission(g) {
+			if !g.RequireAuthentication() {
 				public = append(public, g)
 			} else {
 				real = append(real, g)
@@ -348,13 +407,14 @@ func TestRouteInvariants(t *testing.T) {
 		// (tenant / manager / per-resource policy) unless the area is
 		// self-service by design.
 		onlySelf := len(real) == 1 && real[0] == rbac.PermSelf
-		if onlySelf && len(authzLayers(s)) == 0 && !hasPrefix(s.path, selfWithoutLayerPrefixes) {
+		_, byRight := routerights.Of(s.method, s.path)
+		if onlySelf && !byRight && len(authzLayers(s)) == 0 && !hasPrefix(s.path, selfWithoutLayerPrefixes) {
 			t.Errorf("%s: PermSelf is the only gate: add a second layer or list its area in selfWithoutLayerPrefixes", id)
 		}
 
-		// 3. The event manage area is only for the event's managers.
-		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requirePreviewCleanup") {
-			t.Errorf("%s: a /manage/ route without a manager-membership layer (requireManage/requireRead/requireSections)", id)
+		// 3. The event manage area opens by rights only.
+		if strings.Contains(s.path, "/manage/") && !byRight {
+			t.Errorf("%s: a /manage/ route without a line in routerights", id)
 		}
 	}
 	for id := range publicRoutes {
@@ -374,7 +434,7 @@ func TestPublicMediaRoutesMatchTheMiddlewareSet(t *testing.T) {
 				t.Errorf("%s %s: public media is read-only", s.method, s.path)
 			}
 			for _, g := range s.gates {
-				if !rbac.RolePublic.HasPermission(g) {
+				if g.RequireAuthentication() {
 					t.Errorf("%s: public media must be unauthenticated, it has the real gate %v", s.path, g)
 				}
 			}
@@ -427,7 +487,7 @@ func TestPublicReadRoutesMatchTheMountedRouter(t *testing.T) {
 		}
 		public := true
 		for _, g := range s.gates {
-			if !rbac.RolePublic.HasPermission(g) {
+			if g.RequireAuthentication() {
 				public = false
 			}
 		}

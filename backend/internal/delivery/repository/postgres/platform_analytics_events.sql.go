@@ -38,6 +38,7 @@ WITH days AS (
     WHERE p.created_at >= $1::timestamptz AND p.created_at < $2::timestamptz
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY 1
 )
 SELECT days.day::date                        AS day,
@@ -64,7 +65,8 @@ type ListPlatformAnalyticsEventSeriesRow struct {
 }
 
 // Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
-// across events; the moderators team is never counted. Period bounds are
+// across events; the moderators team and hidden teams are never counted, and the competing
+// figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
 // [from_at, to_at), aligned to UTC days. Lifecycle status codes match
 // eventModel.LifecycleStatus: 0 not published, 1 published, 2 started,
 // 3 finished, 4 withdrawn.
@@ -103,7 +105,7 @@ WITH scoped AS (
                 WHEN NOT e.lifecycle_configured THEN 0
                 WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= $1::timestamptz THEN 4
                 WHEN $1::timestamptz < e.publish_at THEN 0
-                WHEN $1::timestamptz < e.start_at THEN 1
+                WHEN NOT event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz) THEN 1
                 WHEN (e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= $1::timestamptz)
                      OR (e.finish_at IS NOT NULL AND e.finish_at <= $1::timestamptz) THEN 3
                 ELSE 2
@@ -175,17 +177,18 @@ WITH scoped AS (
     WHERE p.event_id IN (SELECT id FROM scoped)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 ), teams AS (
     SELECT t.event_id, count(*) AS n
     FROM event_teams t
-    WHERE t.event_id IN (SELECT id FROM scoped) AND NOT t.moderators
+    WHERE t.event_id IN (SELECT id FROM scoped) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     GROUP BY t.event_id
 ), solves AS (
     SELECT tc.event_id, count(*) AS n, count(DISTINCT tc.event_team_id) AS teams
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM scoped)
     GROUP BY tc.event_id
 )
@@ -240,8 +243,8 @@ type ListPlatformAnalyticsEventsRow struct {
 
 // The events of the period (same scope as the status counts), newest start
 // first, at most row_limit. total is the size of the whole scope. The figures
-// are aggregates per event: registered participants, teams (the moderators
-// team excluded), solves and the teams with at least one solve. The
+// are aggregates per event: registered participants, competing teams (not hidden,
+// not the moderators team, admitted), solves and the teams with at least one solve. The
 // effective finish is the earlier of the scheduled and the manual finish
 // (the epoch when there is none).
 func (q *Queries) ListPlatformAnalyticsEvents(ctx context.Context, arg ListPlatformAnalyticsEventsParams) ([]ListPlatformAnalyticsEventsRow, error) {
@@ -288,11 +291,11 @@ WITH scoped AS (
            e.publish_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at
     FROM events e
     WHERE ((e.lifecycle_configured
-           AND e.start_at < $6::timestamptz
-           AND COALESCE(LEAST(e.finish_at, e.manual_finished_at), 'infinity'::timestamptz) > $7::timestamptz)
+           AND e.start_at < $7::timestamptz
+           AND COALESCE(LEAST(e.finish_at, e.manual_finished_at), 'infinity'::timestamptz) > $8::timestamptz)
        OR (NOT e.lifecycle_configured
-           AND e.created_at >= $7::timestamptz AND e.created_at < $6::timestamptz))
-      AND ($8::text = '' OR e.tag ILIKE '%' || $8::text || '%' OR e.name ILIKE '%' || $8::text || '%')
+           AND e.created_at >= $8::timestamptz AND e.created_at < $7::timestamptz))
+      AND ($9::text = '' OR e.tag ILIKE '%' || $9::text || '%' OR e.name ILIKE '%' || $9::text || '%')
 ), participants AS (
     SELECT p.event_id, count(*) AS n
     FROM event_participants p
@@ -300,17 +303,18 @@ WITH scoped AS (
     WHERE p.event_id IN (SELECT id FROM scoped)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 ), teams AS (
     SELECT t.event_id, count(*) AS n
     FROM event_teams t
-    WHERE t.event_id IN (SELECT id FROM scoped) AND NOT t.moderators
+    WHERE t.event_id IN (SELECT id FROM scoped) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     GROUP BY t.event_id
 ), solves AS (
     SELECT tc.event_id, count(*) AS n, count(DISTINCT tc.event_team_id) AS teams
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM scoped)
     GROUP BY tc.event_id
 )
@@ -338,14 +342,24 @@ FROM scoped s
 LEFT JOIN participants pa ON pa.event_id = s.id
 LEFT JOIN teams te ON te.event_id = s.id
 LEFT JOIN solves so ON so.event_id = s.id
+WHERE COALESCE(cardinality($2::smallint[]), 0) = 0
+   OR (CASE
+            WHEN NOT s.lifecycle_configured THEN 0
+            WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
+            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.start_at THEN 1
+            WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
+                 OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
+            ELSE 2
+        END)::smallint = ANY ($2::smallint[])
 ORDER BY
-  CASE WHEN $2::text = 'start' AND $3::text = 'asc' THEN s.start_at END ASC,
-  CASE WHEN $2::text = 'start' AND $3::text = 'desc' THEN s.start_at END DESC,
-  CASE WHEN $2::text = 'name' AND $3::text = 'asc' THEN lower(s.name) END ASC,
-  CASE WHEN $2::text = 'name' AND $3::text = 'desc' THEN lower(s.name) END DESC,
-  CASE WHEN $2::text = 'tag' AND $3::text = 'asc' THEN lower(s.tag) END ASC,
-  CASE WHEN $2::text = 'tag' AND $3::text = 'desc' THEN lower(s.tag) END DESC,
-  CASE WHEN $2::text = 'status' AND $3::text = 'asc' THEN (CASE
+  CASE WHEN $3::text = 'start' AND $4::text = 'asc' THEN s.start_at END ASC,
+  CASE WHEN $3::text = 'start' AND $4::text = 'desc' THEN s.start_at END DESC,
+  CASE WHEN $3::text = 'name' AND $4::text = 'asc' THEN lower(s.name) END ASC,
+  CASE WHEN $3::text = 'name' AND $4::text = 'desc' THEN lower(s.name) END DESC,
+  CASE WHEN $3::text = 'tag' AND $4::text = 'asc' THEN lower(s.tag) END ASC,
+  CASE WHEN $3::text = 'tag' AND $4::text = 'desc' THEN lower(s.tag) END DESC,
+  CASE WHEN $3::text = 'status' AND $4::text = 'asc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
             WHEN $1::timestamptz < s.publish_at THEN 0
@@ -354,7 +368,7 @@ ORDER BY
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
             ELSE 2
         END) END ASC,
-  CASE WHEN $2::text = 'status' AND $3::text = 'desc' THEN (CASE
+  CASE WHEN $3::text = 'status' AND $4::text = 'desc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
             WHEN $1::timestamptz < s.publish_at THEN 0
@@ -363,20 +377,21 @@ ORDER BY
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
             ELSE 2
         END) END DESC,
-  CASE WHEN $2::text = 'participants' AND $3::text = 'asc' THEN COALESCE(pa.n, 0) END ASC,
-  CASE WHEN $2::text = 'participants' AND $3::text = 'desc' THEN COALESCE(pa.n, 0) END DESC,
-  CASE WHEN $2::text = 'teams' AND $3::text = 'asc' THEN COALESCE(te.n, 0) END ASC,
-  CASE WHEN $2::text = 'teams' AND $3::text = 'desc' THEN COALESCE(te.n, 0) END DESC,
-  CASE WHEN $2::text = 'solves' AND $3::text = 'asc' THEN COALESCE(so.n, 0) END ASC,
-  CASE WHEN $2::text = 'solves' AND $3::text = 'desc' THEN COALESCE(so.n, 0) END DESC,
-  CASE WHEN $2::text = 'teamsSolved' AND $3::text = 'asc' THEN COALESCE(so.teams, 0) END ASC,
-  CASE WHEN $2::text = 'teamsSolved' AND $3::text = 'desc' THEN COALESCE(so.teams, 0) END DESC,
+  CASE WHEN $3::text = 'participants' AND $4::text = 'asc' THEN COALESCE(pa.n, 0) END ASC,
+  CASE WHEN $3::text = 'participants' AND $4::text = 'desc' THEN COALESCE(pa.n, 0) END DESC,
+  CASE WHEN $3::text = 'teams' AND $4::text = 'asc' THEN COALESCE(te.n, 0) END ASC,
+  CASE WHEN $3::text = 'teams' AND $4::text = 'desc' THEN COALESCE(te.n, 0) END DESC,
+  CASE WHEN $3::text = 'solves' AND $4::text = 'asc' THEN COALESCE(so.n, 0) END ASC,
+  CASE WHEN $3::text = 'solves' AND $4::text = 'desc' THEN COALESCE(so.n, 0) END DESC,
+  CASE WHEN $3::text = 'teamsSolved' AND $4::text = 'asc' THEN COALESCE(so.teams, 0) END ASC,
+  CASE WHEN $3::text = 'teamsSolved' AND $4::text = 'desc' THEN COALESCE(so.teams, 0) END DESC,
   s.start_at DESC, s.id DESC
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListPlatformAnalyticsEventsPageParams struct {
 	AsOf      time.Time `json:"as_of"`
+	Statuses  []int16   `json:"statuses"`
 	SortBy    string    `json:"sort_by"`
 	SortDir   string    `json:"sort_dir"`
 	OffsetVal int32     `json:"offset_val"`
@@ -403,13 +418,14 @@ type ListPlatformAnalyticsEventsPageRow struct {
 
 // The events of the period (same scope as the status counts), filtered by a search over the tag and the name,
 // sorted by a column of the table and cut to one page. total is the size of the filtered scope. The figures
-// are aggregates per event: registered participants, teams (the moderators
-// team excluded), solves and the teams with at least one solve. The
+// are aggregates per event: registered participants, competing teams (not hidden,
+// not the moderators team, admitted), solves and the teams with at least one solve. The
 // effective finish is the earlier of the scheduled and the manual finish
 // (the epoch when there is none).
 func (q *Queries) ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error) {
 	rows, err := q.db.Query(ctx, listPlatformAnalyticsEventsPage,
 		arg.AsOf,
+		arg.Statuses,
 		arg.SortBy,
 		arg.SortDir,
 		arg.OffsetVal,
@@ -465,6 +481,7 @@ WITH next AS (
     WHERE p.event_id IN (SELECT id FROM next)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 )
 SELECT n.id                                  AS event_id,

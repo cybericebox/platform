@@ -9,8 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/model/usertext"
@@ -32,15 +34,15 @@ type IntegrityUseCase interface {
 // (other teams' names): owner, write moderators and platform admins only (§7).
 func (h *Handler) initIntegrity(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
-	analytics.GET("integrity", h.requireSensitive, h.integrity)
-	analytics.GET("integrity/export.csv", h.requireSensitive, h.exportIntegrity)
-	analytics.GET("integrity/flags", h.requireSensitive, h.integrityFlags)
+	analytics.GET("integrity", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.integrity)
+	analytics.GET("integrity/export.csv", h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventExport, authz.EventStatsSensitiveRead), nil), h.exportIntegrity)
+	analytics.GET("integrity/flags", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.integrityFlags)
 	// Marks and dismissals are writes: an archived event refuses them like every other manage write.
-	analytics.PUT("integrity/solves/:teamChallengeID/review", h.requireSensitive, h.requireWritable, h.reviewSolve)
-	analytics.DELETE("integrity/solves/:teamChallengeID/review", h.requireSensitive, h.requireWritable, h.unreviewSolve)
-	analytics.GET("integrity/dismissals", h.requireSensitive, h.integrityDismissals)
-	analytics.POST("integrity/dismissals", h.requireSensitive, h.requireWritable, h.dismissPattern)
-	analytics.DELETE("integrity/dismissals/:dismissalID", h.requireSensitive, h.requireWritable, h.removeDismissal)
+	analytics.PUT("integrity/solves/:teamChallengeID/review", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveUpdate), nil), h.requireWritable, h.reviewSolve)
+	analytics.DELETE("integrity/solves/:teamChallengeID/review", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveUpdate), nil), h.requireWritable, h.unreviewSolve)
+	analytics.GET("integrity/dismissals", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.integrityDismissals)
+	analytics.POST("integrity/dismissals", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveUpdate), nil), h.requireWritable, h.dismissPattern)
+	analytics.DELETE("integrity/dismissals/:dismissalID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveUpdate), nil), h.requireWritable, h.removeDismissal)
 }
 
 // requireWritable is the archived-event guard of the manage writes (middleware.CheckEventWritable).
@@ -186,16 +188,15 @@ type (
 // @Param id path string true "event ID"
 // @Param from query string false "period start (RFC 3339)"
 // @Param to query string false "period end, exclusive (RFC 3339)"
-// @Param signal query string false "only solves with this signal"
-// @Param teamId query string false "only this team"
-// @Param challengeId query string false "only this task"
+// @Param signal query []string false "only solves with this signal (repeat: any of them)"  collectionFormat(multi)
+// @Param teamId query []string false "only this team (repeat: any of them)"  collectionFormat(multi)
+// @Param challengeId query []string false "only this task (repeat: any of them)"  collectionFormat(multi)
 // @Param reviewed query string false "yes or no; default both"
 // @Param floorElementary query int false "shortest plausible time from the first open, seconds (0-3600, default 0 = off)"
-// @Param floorTrivial query int false "same for trivial (default 5)"
 // @Param floorEasy query int false "same for easy (default 20)"
 // @Param floorMedium query int false "same for medium (default 60)"
 // @Param floorHard query int false "same for hard (default 120)"
-// @Param floorInsane query int false "same for insane (default 240)"
+// @Param floorExpert query int false "same for expert (default 240)"
 // @Param bruteForceAttempts query int false "attempts making a brute_force (3-1000, default 15)"
 // @Param bruteForceWindow query int false "brute_force window, seconds (10-3600, default 60)"
 // @Param followGap query int false "follows_solve gap, seconds (5-3600, default 60)"
@@ -293,8 +294,8 @@ func toThresholdsResponse(t eventAnalyticsModel.IntegrityThresholds) integrityTh
 
 // floorParams maps a level to its query parameter.
 var floorParams = map[string]string{
-	"elementary": "floorElementary", "trivial": "floorTrivial", "easy": "floorEasy",
-	"medium": "floorMedium", "hard": "floorHard", "insane": "floorInsane",
+	"elementary": "floorElementary", "easy": "floorEasy",
+	"medium": "floorMedium", "hard": "floorHard", "expert": "floorExpert",
 }
 
 // parseThresholds reads the optional threshold parameters over the defaults;
@@ -333,22 +334,20 @@ func parseThresholds(ctx *gin.Context) (eventAnalyticsModel.IntegrityThresholds,
 
 func parseIntegrityFilter(ctx *gin.Context) (eventAnalyticsUseCase.IntegrityFilter, bool) {
 	var filter eventAnalyticsUseCase.IntegrityFilter
-	if raw := ctx.Query("signal"); raw != "" {
+	for _, raw := range utils.QueryValues(ctx, "signal") {
 		if !eventAnalyticsModel.ValidIntegrityKind(raw) {
 			response.AbortWithBadRequest(ctx)
 			return filter, false
 		}
-		filter.Signal = eventAnalyticsModel.IntegrityKind(raw)
+		filter.Signals = append(filter.Signals, eventAnalyticsModel.IntegrityKind(raw))
 	}
-	for name, target := range map[string]*uuid.UUID{"teamId": &filter.TeamID, "challengeId": &filter.ChallengeID} {
-		if raw := ctx.Query(name); raw != "" {
-			id, err := uuid.FromString(raw)
-			if err != nil {
-				response.AbortWithBadRequest(ctx, err)
-				return filter, false
-			}
-			*target = id
+	for name, target := range map[string]*[]uuid.UUID{"teamId": &filter.TeamIDs, "challengeId": &filter.ChallengeIDs} {
+		ids, err := utils.ParseIDs(ctx.QueryArray(name))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return filter, false
 		}
+		*target = ids
 	}
 	switch raw := ctx.Query("reviewed"); raw {
 	case "":

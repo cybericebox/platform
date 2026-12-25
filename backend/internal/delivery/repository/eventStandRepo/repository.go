@@ -17,6 +17,8 @@ import (
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 )
 
@@ -36,7 +38,7 @@ type Queries interface {
 	ListEventTeamLabGroups(ctx context.Context, eventID uuid.UUID) ([]string, error)
 	ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventStandLabsRow, error)
 	ListModeratorsTeamChallenges(ctx context.Context, eventID uuid.UUID) ([]postgres.ListModeratorsTeamChallengesRow, error)
-	ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	ListEventStandRecipients(ctx context.Context, arg postgres.ListEventStandRecipientsParams) ([]uuid.UUID, error)
 	GetEventTeamStand(ctx context.Context, eventTeamID uuid.UUID) (postgres.EventTeamStand, error)
 }
 
@@ -88,6 +90,8 @@ type Lab struct {
 type Assignment struct {
 	TeamID          uuid.UUID
 	EventExerciseID uuid.UUID
+	// Formed is false for a team that forms by itself at the start: only its static tasks are prepared ahead.
+	Formed bool
 }
 
 // ModeratorsChallenge is one assignment of the moderators team.
@@ -149,7 +153,7 @@ func (r *Repository) ListMissingAssignments(ctx context.Context, eventID uuid.UU
 	}
 	out := make([]Assignment, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Assignment{TeamID: row.EventTeamID, EventExerciseID: row.EventExerciseID})
+		out = append(out, Assignment{TeamID: row.EventTeamID, EventExerciseID: row.EventExerciseID, Formed: row.Formed})
 	}
 	return out, nil
 }
@@ -258,7 +262,9 @@ func (r *Repository) ListModeratorsChallenges(ctx context.Context, eventID uuid.
 }
 
 func (r *Repository) ListRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	return r.q.ListEventStandRecipients(ctx, eventID)
+	return r.q.ListEventStandRecipients(ctx, postgres.ListEventStandRecipientsParams{
+		EventID: eventID, EventRight: string(inboxModel.EventStaffRight(string(signalModel.TypeEventLabFailed))),
+	})
 }
 
 func timePtr(value pgtype.Timestamptz) *time.Time {

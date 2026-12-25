@@ -19,7 +19,7 @@ func TestCalibrate(t *testing.T) {
 		{"band edge is ok", "medium", 10, 3, eventAnalyticsModel.CalibrationOK},
 		{"too few teams", "easy", 2, 0, eventAnalyticsModel.CalibrationInsufficient},
 		{"unknown difficulty", "", 10, 5, eventAnalyticsModel.CalibrationUnknown},
-		{"insane solved by half", "insane", 10, 5, eventAnalyticsModel.CalibrationTooEasy},
+		{"expert solved by half", "expert", 10, 5, eventAnalyticsModel.CalibrationTooEasy},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -64,6 +64,7 @@ func (f *fakeImageAccess) PrepareDeployImages(_ context.Context, scope imageRegi
 func imageFixture(t *testing.T, exerciseID uuid.UUID, image string) (*postgresMocks.MockQuerier, uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(
 		uuid.NewV7(),
@@ -90,6 +91,7 @@ func imageFixture(t *testing.T, exerciseID uuid.UUID, image string) (*postgresMo
 		},
 	)
 	require.NoError(t, err)
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 	return q, variantID, versionID, ownerID
 }
@@ -110,7 +112,7 @@ func TestDeployVariantTest_UnavailableImageRefusesBeforeAnythingIsCreated(t *tes
 	images := &fakeImageAccess{unavailable: []imageRegistryModel.Availability{{
 		Image: "platform:web@sha256:" + strings.Repeat("2", 64), Status: imageRegistryModel.StatusUnavailable, Reason: imageRegistryModel.ReasonNotFound,
 	}}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetTestLabGate(gate)
 	uc.SetImageAccess(images)
 
@@ -127,7 +129,7 @@ func TestDeployVariantTest_SendsTheRewrittenTopologyAndThePlatformCredential(t *
 	createdDeploy(q)
 	infra := &fakeInfra{}
 	images := &fakeImageAccess{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetImageAccess(images)
 
 	_, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
@@ -153,7 +155,7 @@ func TestDeployVariantTest_UsesTheExerciseImageScope(t *testing.T) {
 			q, variantID, versionID, ownerID := imageFixture(t, exerciseID, "nginx:1")
 			createdDeploy(q)
 			images := &fakeImageAccess{ownerEvent: tc.owner}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 			uc.SetImageAccess(images)
 
 			_, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
@@ -172,7 +174,7 @@ func TestEventPreviewDeploy_UsesTheEventScope(t *testing.T) {
 	createdDeploy(q)
 	infra := &eventPreviewInfra{fakeInfra: fakeInfra{status: exerciseModel.LabDeployStatus{VPNConfig: "event-config"}}}
 	images := &fakeImageAccess{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
 	uc.SetTestLabGate(&eventPreviewGate{until: time.Now().Add(time.Hour)})
 	uc.SetImageAccess(images)
 
@@ -191,6 +193,7 @@ func TestEventPreviewDeploy_UsesTheEventScope(t *testing.T) {
 func TestDeployVariantTest_LinkedVariantRunsItsOwnImage(t *testing.T) {
 	exerciseID := uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	baseID, linkedID, versionID, ownerID, deviceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	version := exerciseModel.ExerciseVersion{Variants: []exerciseModel.Variant{
@@ -200,11 +203,12 @@ func TestDeployVariantTest_LinkedVariantRunsItsOwnImage(t *testing.T) {
 	require.NoError(t, version.SyncLinkedVariants())
 	variants, err := json.Marshal(version.Variants)
 	require.NoError(t, err)
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 	createdDeploy(q)
 	infra := &fakeInfra{}
 	images := &fakeImageAccess{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetImageAccess(images)
 
 	_, err = uc.DeployVariantTest(context.Background(), ownerID, versionID, linkedID, 0)

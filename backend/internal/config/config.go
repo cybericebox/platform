@@ -15,6 +15,7 @@ import (
 	"github.com/caarlos0/env/v11"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
@@ -60,8 +61,13 @@ type (
 	// connection for that endpoint, the daemon enrolls once at start-up. The token is ignored afterwards. Without an
 	// Endpoint the assistant is off and its routes answer 503.
 	BrainConfig struct {
-		// Endpoint is host:port of cyber-brain (HTTPS). Empty switches the feature off.
+		// Endpoint is host:port of cyber-brain's HTTPS endpoint: the authoring chat (/v1/assistant/*), the enrollment and the
+		// renewal. Empty switches the feature off.
 		Endpoint string `env:"ENDPOINT"`
+		// GRPCEndpoint is host:port of cyber-brain's gRPC control plane (pkg/brainapi/v1): the runs, the outbox, the statistics,
+		// the task archives and the opponents, over mutual TLS with the same certificate. It is stored with the connection.
+		// Empty: the chat works, the machine control plane is off.
+		GRPCEndpoint string `env:"GRPC_ENDPOINT"`
 		// EnrollmentToken is the one-time enrollment token of the platform's tenant at the brain.
 		EnrollmentToken string `env:"ENROLLMENT_TOKEN"`
 		// CAFile verifies the brain's server certificate for the first enrollment only; empty means the system roots. The
@@ -76,8 +82,9 @@ type (
 		// RunMaxDuration is the longest a run may last, the start of its lab included; then it is torn down as failed.
 		RunMaxDuration time.Duration `env:"RUN_MAX_DURATION" envDefault:"30m"`
 		// ToolsImage is the image of the platform tools device an automated actor works from (a container with the tools and
-		// the runner, reached over the lab network). It has no default: unset, provide_device for tools and the opponent runs
-		// answer not_supported_yet.
+		// the runner, reached over the lab network). Deprecated: an opponent run deploys the image the brain gives (GetOpponent);
+		// this one is only the fallback while the brain answers GetOpponent with Unimplemented, and the image of a provide_device
+		// tools lab. It has no default: unset, those answer not_supported_yet.
 		ToolsImage string `env:"TOOLS_IMAGE"`
 		// OpponentActions, OpponentTokens and OpponentSeconds are the budget every opponent run gets (the author never sets
 		// one): how many actions and tokens it may spend and for how long (seconds).
@@ -143,8 +150,13 @@ type (
 	// fine (catalog, event setup, exercise authoring), but whatever needs to deploy a lab fails with
 	// ErrInfrastructureUnavailable.
 	AgentConfig struct {
-		// Endpoint is host:443 of the agent. Dial it by its certificate hostname.
+		// Endpoint is the host:port the agent is dialed at: its public name, or, inside the cluster, its
+		// Kubernetes Service (laboratory-agent.laboratory-agent.svc:5454).
 		Endpoint string `env:"ENDPOINT"`
+		// ServerName is the host name the agent's server certificate is verified against (and sent as SNI),
+		// e.g. ctl.<domain> while Endpoint is the Service address. Empty means the host of Endpoint. It applies to
+		// this agent only; agents added in the admin are verified against the host of their own endpoint.
+		ServerName string `env:"SERVER_NAME"`
 		// EnrollmentToken is the one-time enrollment token of the agent's tenant (from the cluster
 		// administrator's kit).
 		EnrollmentToken string `env:"ENROLLMENT_TOKEN"`
@@ -165,6 +177,11 @@ type (
 	TunablesConfig struct {
 		// EventStandDeployTimeout fails a Lab the agent accepted but never reported ready.
 		EventStandDeployTimeout time.Duration `env:"EVENT_STAND_DEPLOY_TIMEOUT" envDefault:"20m"`
+		// EventLabRevealTimeout is how long an all_ready task set waits, after it would have opened (the event start,
+		// its stage opening or the freeze of its cohort, whichever is last), for every team's lab to be Ready. Then it
+		// opens for the teams whose labs are Ready, each stuck team gets the tasks once its own lab is Ready, and the
+		// organizers get one alarm naming the stuck teams.
+		EventLabRevealTimeout time.Duration `env:"EVENT_LAB_REVEAL_TIMEOUT" envDefault:"5m"`
 		// SSEMaxLifetime bounds one event stream; the client reconnects with Last-Event-ID.
 		SSEMaxLifetime time.Duration `env:"SSE_MAX_LIFETIME" envDefault:"30m"`
 		// LongOperationTimeout is how long a route that works on a whole big file on the server (assembling and
@@ -201,6 +218,9 @@ type (
 
 		// FlagAnswerMaxBytes is the longest answer to a task that is accepted; a longer one is refused before it is stored.
 		FlagAnswerMaxBytes int `env:"FLAG_ANSWER_MAX_BYTES" envDefault:"512"`
+		// TextAnswerMaxBytes is the longest answer to a task whose answer is a text (checked by value or by a person):
+		// a flag stays short, a text is read by a person and may be a few paragraphs. It is not smaller than the flag one.
+		TextAnswerMaxBytes int `env:"TEXT_ANSWER_MAX_BYTES" envDefault:"8192"`
 
 		// ImageMaxPixels is the most pixels (width times height) an uploaded picture may have.
 		ImageMaxPixels int64 `env:"IMAGE_MAX_PIXELS" envDefault:"16000000"`
@@ -211,6 +231,11 @@ type (
 		EventPreviewPictureMaxBytes int   `env:"EVENT_PREVIEW_PICTURE_MAX_BYTES" envDefault:"5242880"`
 		EventContentImageMaxBytes   int   `env:"EVENT_CONTENT_IMAGE_MAX_BYTES"   envDefault:"5242880"`
 		LiveLogoMaxBytes            int   `env:"LIVE_LOGO_MAX_BYTES"             envDefault:"1048576"`
+		// Participant answer files still waiting for an answer: the uploads of one question, and their bytes per person
+		// in one event (256 MiB) and in all events together (512 MiB).
+		AnswerFilePendingPerField         int   `env:"ANSWER_FILE_PENDING_PER_FIELD"           envDefault:"5"`
+		AnswerFileMaxPendingBytesPerEvent int64 `env:"ANSWER_FILE_MAX_PENDING_BYTES_PER_EVENT" envDefault:"268435456"`
+		AnswerFileMaxPendingBytesPerUser  int64 `env:"ANSWER_FILE_MAX_PENDING_BYTES_PER_USER"  envDefault:"536870912"`
 		// Email template images: the raw upload, the processed image, its width and the decoded pixels.
 		EmailImageUploadMaxBytes int `env:"EMAIL_IMAGE_UPLOAD_MAX_BYTES" envDefault:"10485760"`
 		EmailImageMaxBytes       int `env:"EMAIL_IMAGE_MAX_BYTES"        envDefault:"307200"`
@@ -328,6 +353,8 @@ type (
 		Recaptcha           RecaptchaConfig `                                            envPrefix:"RECAPTCHA_"`
 		Turnstile           TurnstileConfig `                                            envPrefix:"TURNSTILE_"`
 		Password            PasswordConfig  `                                            envPrefix:"PASSWORD_"`
+		// Authz are the switches of the access-control rollout (AUTHZ_*).
+		Authz AuthzConfig `envPrefix:"AUTHZ_"`
 	}
 
 	// PasswordConfig is the password complexity policy enforced on
@@ -340,6 +367,16 @@ type (
 		MinSmallLetters      int `env:"MIN_SMALL_LETTERS"      envDefault:"1"`
 		MinDigits            int `env:"MIN_DIGITS"             envDefault:"1"`
 		MinSpecialCharacters int `env:"MIN_SPECIAL_CHARACTERS" envDefault:"0"`
+	}
+
+	// AuthzConfig switches the confirmations of the access model (AUTHZ_*). Both are on by default.
+	AuthzConfig struct {
+		// StepUpRequired (AUTHZ_STEP_UP_REQUIRED): grant, role, group and owner changes need a step-up made on the
+		// session in the last 5 minutes (protection.RequireStepUp). Off: those routes do not ask for one.
+		StepUpRequired bool `env:"STEP_UP_REQUIRED" envDefault:"true"`
+		// SecondFactorRequired (AUTHZ_SECOND_FACTOR_REQUIRED): rights that need a second factor (a passkey or an
+		// authenticator app) sleep until the person adds one. It can be turned off in development only.
+		SecondFactorRequired bool `env:"SECOND_FACTOR_REQUIRED" envDefault:"true"`
 	}
 
 	// OAuthConfig keeps the historical flat env names (GOOGLE_CLIENT_ID,
@@ -390,6 +427,10 @@ type (
 		HealthBind string `env:"HEALTH_BIND" envDefault:"0.0.0.0"`
 		// MaxBodyBytes caps every request body; an upload route states its own larger cap.
 		MaxBodyBytes int64 `env:"MAX_REQUEST_BODY_BYTES" envDefault:"10485760"`
+		// ClientIPTrust (CLIENT_IP_TRUST) lists the rules "who -> header" that say when a forwarding header gives the
+		// client address: see clientaddr.Parse. Empty means clientaddr.DefaultTrust (a verified client certificate
+		// -> CF-Connecting-IP), applied by clientaddr.Parse; "none" trusts no header.
+		ClientIPTrust string `env:"CLIENT_IP_TRUST"`
 	}
 
 	HTTPServerConfig struct {
@@ -535,6 +576,12 @@ type (
 		FramePreset string `env:"FRAME_PRESET" envDefault:"large"`
 		// CeilingPreset is the largest size an approved elevation may give a device.
 		CeilingPreset string `env:"CEILING_PRESET" envDefault:"max"`
+		// VMPresets are the sizes of vm devices as id=vcpus/memory separated by commas, with their own default, frame
+		// and ceiling.
+		VMPresets       string `env:"VM_PRESETS"        envDefault:"vm-small=1/2Gi,vm-medium=2/4Gi,vm-large=4/8Gi,vm-max=8/16Gi"`
+		VMDefaultPreset string `env:"VM_DEFAULT_PRESET" envDefault:"vm-medium"`
+		VMFramePreset   string `env:"VM_FRAME_PRESET"   envDefault:"vm-large"`
+		VMCeilingPreset string `env:"VM_CEILING_PRESET" envDefault:"vm-max"`
 	}
 
 	// CalendarConfig is the resource calendar (CALENDAR_*): how an event reservation is sized and windowed, and
@@ -549,7 +596,7 @@ type (
 		// LeadMargin is added before the stand deploy lead: the capacity must be connected that much earlier.
 		LeadMargin time.Duration `env:"LEAD_MARGIN" envDefault:"30m"`
 		// SearchHorizon is how far ahead the nearest free window of a test laboratory is looked for.
-		SearchHorizon time.Duration `env:"SEARCH_HORIZON" envDefault:"168h"`
+		SearchHorizon time.Duration `env:"SEARCH_HORIZON" envDefault:"48h"`
 		// AgentFresh is how recent the capacity read of an agent must be for it to count as connected (agents
 		// are read at least every 5 minutes).
 		AgentFresh time.Duration `env:"AGENT_FRESH" envDefault:"15m"`
@@ -635,6 +682,11 @@ type LimitsConfig struct {
 	// LiveScreenPerMinute requests per minute of one screen link, shared by
 	// every screen opened with it (about 10 screens at the fastest refresh).
 	LiveScreenPerMinute int `env:"LIVE_SCREEN_PER_MINUTE" envDefault:"600"`
+	// Wrong entry codes of an event accepted in one minute: from one browser, from one address (a hall shares one) and
+	// for the whole event. Counted across instances.
+	EventCodePerBrowser int `env:"EVENT_CODE_PER_BROWSER" envDefault:"5"`
+	EventCodePerAddress int `env:"EVENT_CODE_PER_ADDRESS" envDefault:"30"`
+	EventCodePerEvent   int `env:"EVENT_CODE_PER_EVENT"   envDefault:"100"`
 }
 
 func (c LimitsConfig) Validate() error {
@@ -645,6 +697,8 @@ func (c LimitsConfig) Validate() error {
 		"LIMIT_STREAMS_PER_SCREEN": c.StreamsPerScreen, "LIMIT_STREAMS_ANONYMOUS_PER_EVENT": c.StreamsAnonymousPerEvent,
 		"LIMIT_ATTEMPT_STREAMS_PER_USER": c.AttemptStreamsPerUser, "LIMIT_ERROR_STREAMS_PER_USER": c.ErrorStreamsPerUser,
 		"LIMIT_LIVE_SCREEN_PER_MINUTE": c.LiveScreenPerMinute,
+		"LIMIT_EVENT_CODE_PER_BROWSER": c.EventCodePerBrowser, "LIMIT_EVENT_CODE_PER_ADDRESS": c.EventCodePerAddress,
+		"LIMIT_EVENT_CODE_PER_EVENT": c.EventCodePerEvent,
 	} {
 		if v < 1 {
 			return fmt.Errorf("limits: %s must be at least 1", name)
@@ -765,6 +819,11 @@ func (c BrainConfig) Validate() error {
 	if err != nil || host == "" || port == "" {
 		return errors.New("cyber-brain: BRAIN_ENDPOINT must be host:port")
 	}
+	if grpc := strings.TrimSpace(c.GRPCEndpoint); grpc != "" {
+		if host, port, err = net.SplitHostPort(grpc); err != nil || host == "" || port == "" {
+			return errors.New("cyber-brain: BRAIN_GRPC_ENDPOINT must be host:port")
+		}
+	}
 	if c.OpponentActions < 0 || c.OpponentTokens < 0 || c.OpponentSeconds < 0 {
 		return errors.New("cyber-brain: BRAIN_OPPONENT_ACTIONS, BRAIN_OPPONENT_TOKENS and BRAIN_OPPONENT_SECONDS must not be negative")
 	}
@@ -776,10 +835,18 @@ func (c BrainConfig) Validate() error {
 
 var instanceIDPattern = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$`)
 
-// Validate checks the instance id is a valid Kubernetes label value: it is used as one.
+// serverNamePattern is a DNS host name (or an IPv4 address, which matches the same shape): dot-separated labels of
+// letters, digits and '-', no label starting or ending with '-'.
+var serverNamePattern = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?)*$`)
+
+// Validate checks the instance id is a valid Kubernetes label value (it is used as one) and the server name, when
+// set, is a host name without a port.
 func (c AgentConfig) Validate() error {
 	if !instanceIDPattern.MatchString(c.InstanceID) {
 		return errors.New("infrastructure agent: AGENT_INSTANCE_ID must be a label value (1-63 characters of letters, digits, '-', '_' or '.', starting and ending with a letter or digit)")
+	}
+	if c.ServerName != "" && (len(c.ServerName) > 253 || !serverNamePattern.MatchString(c.ServerName)) {
+		return errors.New("infrastructure agent: AGENT_SERVER_NAME must be a host name without a port or scheme (the name in the agent's certificate, e.g. ctl.<domain>)")
 	}
 	return nil
 }
@@ -788,6 +855,9 @@ func (c AgentConfig) Validate() error {
 func (c HTTPControllerConfig) Validate() error {
 	if c.MaxBodyBytes < 1 {
 		return errors.New("MAX_REQUEST_BODY_BYTES must be at least 1")
+	}
+	if _, err := clientaddr.Parse(c.ClientIPTrust); err != nil {
+		return fmt.Errorf("CLIENT_IP_TRUST: %w", err)
 	}
 	return c.Server.validate()
 }
@@ -864,7 +934,7 @@ func (c HTTPServerConfig) validate() error {
 // Validate rejects values that would turn a limit off by accident.
 func (c TunablesConfig) Validate() error {
 	durations := map[string]time.Duration{
-		"EVENT_STAND_DEPLOY_TIMEOUT": c.EventStandDeployTimeout, "SSE_MAX_LIFETIME": c.SSEMaxLifetime, "LONG_OPERATION_TIMEOUT": c.LongOperationTimeout,
+		"EVENT_STAND_DEPLOY_TIMEOUT": c.EventStandDeployTimeout, "EVENT_LAB_REVEAL_TIMEOUT": c.EventLabRevealTimeout, "SSE_MAX_LIFETIME": c.SSEMaxLifetime, "LONG_OPERATION_TIMEOUT": c.LongOperationTimeout,
 		"LIVE_SCREEN_LINK_MAX_TTL": c.LiveScreenLinkMaxTTL, "MAIL_MAX_RATE_WAIT": c.MailMaxRateWait,
 		"MAIL_QUOTA_RETRY_AFTER": c.MailQuotaRetryAfter, "MAIL_QUOTA_RECHECK": c.MailQuotaRecheck,
 		"MAIL_QUOTA_WINDOW": c.MailQuotaWindow, "JOB_COMPLETED_RETENTION": c.JobCompletedRetention, "JOB_FAILED_RETENTION": c.JobFailedRetention,
@@ -877,17 +947,23 @@ func (c TunablesConfig) Validate() error {
 	sizes := map[string]int64{
 		"IMAGE_MAX_PIXELS":            c.ImageMaxPixels,
 		"FLAG_ANSWER_MAX_BYTES":       int64(c.FlagAnswerMaxBytes),
+		"TEXT_ANSWER_MAX_BYTES":       int64(c.TextAnswerMaxBytes),
 		"EVENT_DEFAULT_MAX_TEAM_SIZE": int64(c.EventDefaultMaxTeamSize), "MAIL_DAILY_QUOTA_LIMIT": int64(c.MailDailyQuotaLimit),
 		"AVATAR_MAX_BYTES": c.AvatarMaxBytes, "EVENT_LOGO_MAX_BYTES": int64(c.EventLogoMaxBytes),
 		"EVENT_PREVIEW_PICTURE_MAX_BYTES": int64(c.EventPreviewPictureMaxBytes),
 		"EVENT_CONTENT_IMAGE_MAX_BYTES":   int64(c.EventContentImageMaxBytes), "LIVE_LOGO_MAX_BYTES": int64(c.LiveLogoMaxBytes),
 		"EMAIL_IMAGE_UPLOAD_MAX_BYTES": int64(c.EmailImageUploadMaxBytes), "EMAIL_IMAGE_MAX_BYTES": int64(c.EmailImageMaxBytes),
 		"EMAIL_IMAGE_MAX_WIDTH": int64(c.EmailImageMaxWidth), "EMAIL_IMAGE_MAX_PIXELS": int64(c.EmailImageMaxPixels),
+		"ANSWER_FILE_PENDING_PER_FIELD": int64(c.AnswerFilePendingPerField), "ANSWER_FILE_MAX_PENDING_BYTES_PER_EVENT": c.AnswerFileMaxPendingBytesPerEvent,
+		"ANSWER_FILE_MAX_PENDING_BYTES_PER_USER": c.AnswerFileMaxPendingBytesPerUser,
 	}
 	for name, v := range sizes {
 		if v < 1 {
 			return fmt.Errorf("%s must be at least 1", name)
 		}
+	}
+	if c.TextAnswerMaxBytes < c.FlagAnswerMaxBytes {
+		return errors.New("TEXT_ANSWER_MAX_BYTES must not be smaller than FLAG_ANSWER_MAX_BYTES")
 	}
 	if (c.EventLabSnapshotMode != "skip" && c.EventLabSnapshotMode != "required") || c.EventLabMaxActive < 0 || c.EventLabMaxActive > 1000 || c.EventLabRetentionMinutes < 0 || c.EventLabRetentionMinutes > 10080 {
 		return errors.New("invalid event lab policy defaults")
@@ -953,6 +1029,12 @@ func (c ResourcesConfig) Policy() (resourcesModel.Policy, error) {
 	policy, err := resourcesModel.ParsePolicy(c.Presets, c.DefaultPreset, c.FramePreset, c.CeilingPreset)
 	if err != nil {
 		return resourcesModel.Policy{}, fmt.Errorf("resources: RESOURCES_*: %w", err)
+	}
+	if c.VMPresets != "" {
+		policy.VM, err = resourcesModel.ParseVMSizes(c.VMPresets, c.VMDefaultPreset, c.VMFramePreset, c.VMCeilingPreset, policy.Block)
+		if err != nil {
+			return resourcesModel.Policy{}, fmt.Errorf("resources: RESOURCES_VM_*: %w", err)
+		}
 	}
 	return policy, nil
 }
@@ -1182,6 +1264,8 @@ func MustGetConfig() *Config {
 		return nil
 	}
 	instance := &cfg
+	// A host name is case-insensitive: compared and sent as SNI in lower case.
+	instance.Infrastructure.Agent.ServerName = strings.ToLower(strings.TrimSpace(instance.Infrastructure.Agent.ServerName))
 
 	if err = instance.Auth.Hosts.Validate(); err != nil {
 		log.Fatal().Err(err).Msg("Config: invalid host configuration")
@@ -1212,6 +1296,9 @@ func MustGetConfig() *Config {
 	}
 	if err = instance.Auth.ValidateSession(); err != nil {
 		log.Fatal().Err(err).Msg("Config: invalid session configuration")
+	}
+	if !instance.Auth.Authz.SecondFactorRequired && instance.Environment != Development {
+		log.Fatal().Msg("Config: AUTHZ_SECOND_FACTOR_REQUIRED=false is allowed in development only")
 	}
 	for _, weakness := range instance.Auth.Weaknesses() {
 		if instance.Environment == Production {

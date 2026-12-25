@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/inboxRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
@@ -29,16 +30,14 @@ type Notifier interface {
 // satisfies it structurally.
 type RequestQueries interface {
 	inboxRepo.Queries
-	ListEventWriteManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
-	ListPlatformAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
-	ListSuperAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
+	ListRightHolderUserIDs(ctx context.Context, rightKey string) ([]uuid.UUID, error)
+	ListEventRightHolderUserIDs(ctx context.Context, arg postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (postgres.User, error)
 }
 
 // RequestRouter owns the inbox requests that are not a plain signal delivery:
-// it fans a request out to every person who may act on it (the Event managers
-// with write access, all platform admins) and resolves every copy once the
-// object is decided. As a signal hook it handles the registration application signals;
+// it fans a request out to every person who holds the right to act on it (at the
+// Event, or on everything) and resolves every copy once the object is decided. As a signal hook it handles the registration application signals;
 // the exercise and stand use cases call it directly.
 type RequestRouter struct {
 	queries  RequestQueries
@@ -50,6 +49,16 @@ type RequestRouter struct {
 
 func NewRequestRouter(queries RequestQueries, dispatch Notifier) *RequestRouter {
 	return &RequestRouter{queries: queries, inbox: inboxRepo.New(queries), dispatch: dispatch}
+}
+
+// holders are the people who hold the right on everything.
+func (r *RequestRouter) holders(ctx context.Context, right rights.Right) ([]uuid.UUID, error) {
+	return r.queries.ListRightHolderUserIDs(ctx, string(right))
+}
+
+// eventHolders are the people who hold the right through a role at the event.
+func (r *RequestRouter) eventHolders(ctx context.Context, eventID uuid.UUID, right rights.Right) ([]uuid.UUID, error) {
+	return r.queries.ListEventRightHolderUserIDs(ctx, postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(right)})
 }
 
 // SetAdminURL sets the admin site root the resource requests link to.
@@ -95,7 +104,7 @@ func (r *RequestRouter) Handle(ctx context.Context, signal signalModel.Signal) e
 }
 
 func (r *RequestRouter) applicationSubmitted(ctx context.Context, p signalModel.ParticipantPayload, ref string, raisedAt time.Time) error {
-	managers, err := r.queries.ListEventWriteManagerUserIDs(ctx, p.ScopeEventID)
+	managers, err := r.eventHolders(ctx, p.ScopeEventID, inboxModel.EventStaffRight(inboxModel.TypeApplicationSubmitted))
 	if err != nil {
 		return fmt.Errorf("inbox requests: list event managers: %w", err)
 	}
@@ -128,10 +137,10 @@ type Proposal struct {
 	CatalogExerciseID *uuid.UUID
 }
 
-// ProposalSubmitted asks every platform admin (but the proposer) to review
+// ProposalSubmitted asks everyone who decides on proposals (but the proposer) to review
 // the proposal.
 func (r *RequestRouter) ProposalSubmitted(ctx context.Context, p Proposal) error {
-	admins, err := r.queries.ListPlatformAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.ModuleProposalsDecide)
 	if err != nil {
 		return fmt.Errorf("inbox requests: list platform admins: %w", err)
 	}
@@ -176,10 +185,9 @@ type Elevation struct {
 	Devices string
 }
 
-// ElevationRequested asks every super admin (but the author) to decide the request.
+// ElevationRequested asks everyone who decides on resource requests (but the author) to decide it.
 func (r *RequestRouter) ElevationRequested(ctx context.Context, e Elevation) error {
-	// Infrastructure is decided by super admins only.
-	admins, err := r.queries.ListSuperAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.ModuleElevationDecide)
 	if err != nil {
 		return fmt.Errorf("inbox requests: list super admins: %w", err)
 	}

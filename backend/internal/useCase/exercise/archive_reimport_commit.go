@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	"slices"
 	"time"
+
+	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
+	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -15,7 +16,6 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/gofrs/uuid"
 )
@@ -57,7 +57,7 @@ func (u *ExerciseUseCase) CommitArchiveImport(ctx context.Context, actor Actor, 
 		return ArchiveImportStart{}, err
 	}
 	lim := u.ArchiveLimits(ctx)
-	if err = checkArchiveSize(size, lim.WithImagesBytes()); err != nil {
+	if err = CheckArchiveSize(size, lim.WithImagesBytes()); err != nil {
 		return ArchiveImportStart{}, err
 	}
 	entries, protected, err := openZipAt(r, size, in.Password, lim)
@@ -76,7 +76,7 @@ func (u *ExerciseUseCase) CommitArchiveImport(ctx context.Context, actor Actor, 
 		if id == uuid.Nil {
 			source, id = exerciseModel.ImportSourceFile, in.FileID
 		}
-		jobID, err := u.QueueArchiveImport(ctx, QueueImportInput{Source: source, SourceID: id, Password: in.Password, CreatedBy: actor.UserID, OwnerEventID: in.OwnerEventID, Options: ImportOptions{Targets: in.Targets, FixedExerciseID: in.FixedExerciseID, ConfirmedUpdates: in.ConfirmedUpdates}})
+		jobID, err := u.QueueArchiveImport(ctx, QueueImportInput{Source: source, SourceID: id, Password: in.Password, CreatedBy: actor.UserID, OwnerEventID: in.OwnerEventID, Options: ImportOptions{Targets: in.Targets, FixedExerciseID: in.FixedExerciseID, ConfirmedUpdates: in.ConfirmedUpdates, RestoreKeptSecrets: in.RestoreKeptSecrets}})
 		return ArchiveImportStart{JobID: jobID}, err
 	}
 	result, err := u.commitArchiveRead(ctx, actor, in, read, nil, nil)
@@ -99,7 +99,7 @@ func (u *ExerciseUseCase) currentImportActor(ctx context.Context, q interface {
 	if row.Status == string(userModel.UserStatusBlocked) || row.Status == string(userModel.UserStatusDeleted) {
 		return Actor{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
-	return Actor{UserID: id, Role: rbac.Role(row.Role)}, nil
+	return Actor{UserID: id}, nil
 }
 
 // confirmImportTargets performs no writes and is repeated under sorted parent
@@ -237,6 +237,24 @@ func (u *ExerciseUseCase) commitArchiveRead(ctx context.Context, actor Actor, in
 			}
 			if report, err = u.importReport(ctx, &target, staged[i].Versions[0], diff, warnings, false); err != nil {
 				return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
+			}
+			if in.RestoreKeptSecrets {
+				// The edited task comes back into the task it came from: its kept secrets are put back. Only an editor who may
+				// also see the flags of the task has them.
+				access, accessErr := u.AuthorizeExercise(ctx, actor, choice.ExerciseID, ActionWrite)
+				if accessErr == nil && !(access.Full && access.Flags) {
+					accessErr = exerciseModel.ErrExerciseForbidden.Err()
+				}
+				if accessErr != nil {
+					return ArchiveImportStart{}, importItemError(accessErr, staged[i].ItemKey, "target")
+				}
+				// The editor was given no sources either: an edit that brings none keeps them.
+				if len(staged[i].Sources) == 0 {
+					staged[i].Versions[0].Sources = stored.Sources
+				}
+				if err = u.restoreKeptSecrets(&staged[i].Versions[0], stored); err != nil {
+					return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
+				}
 			}
 		} else if report, err = u.importReport(ctx, nil, staged[i].Versions[0], newImportDiff(staged[i].Versions[0]), nil, staged[i].SourceExerciseID == uuid.Nil); err != nil {
 			return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
@@ -379,10 +397,13 @@ func (u *ExerciseUseCase) storeStagedUpdate(ctx context.Context, id uuid.UUID, s
 	if err != nil {
 		return ExerciseView{}, err
 	}
-	if err = u.requireFilesClaimable(ctx, id, by, exerciseModel.CollectFileIDs(source.Variants)); err != nil {
+	if err = exerciseModel.ValidateConsoleLines(source.Variants); err != nil {
 		return ExerciseView{}, err
 	}
-	if err = u.adoptFiles(ctx, id, source.Variants); err != nil {
+	if err = u.requireFilesClaimable(ctx, id, by, source.FileIDs()); err != nil {
+		return ExerciseView{}, err
+	}
+	if err = u.adoptFiles(ctx, id, exerciseModel.WithNarrativeFiles(source.Variants, source.Narrative)); err != nil {
 		return ExerciseView{}, err
 	}
 	saved, err := u.exercises.UpsertDraft(ctx, id, freshID(), source, u.timeNow(), uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, expected)
@@ -399,7 +420,7 @@ func (u *ExerciseUseCase) storeStagedUpdate(ctx context.Context, id uuid.UUID, s
 	if err != nil {
 		return ExerciseView{}, classifyExerciseWriteError(err, "import draft metadata")
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, exerciseModel.CollectFileIDs(saved.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, saved.FileIDs()); err != nil {
 		return ExerciseView{}, err
 	}
 	e, err = u.exercises.GetByID(ctx, id)

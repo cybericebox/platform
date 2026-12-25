@@ -14,18 +14,18 @@ import (
 )
 
 const exportUserEventStaffRoles = `-- name: ExportUserEventStaffRoles :many
-SELECT e.id AS event_id, e.name AS event_name, m.role, m.created_at
-FROM event_managers m
-         JOIN events e ON e.id = m.event_id
-WHERE m.user_id = $1
-ORDER BY m.created_at, e.id
+SELECT e.id AS event_id, e.name AS event_name, h.role_key, h.granted_at
+FROM access_granted h
+         JOIN events e ON e.id = h.event_id
+WHERE h.user_id = $1
+ORDER BY h.granted_at, e.id, h.role_key
 `
 
 type ExportUserEventStaffRolesRow struct {
 	EventID   uuid.UUID `json:"event_id"`
 	EventName string    `json:"event_name"`
-	Role      int16     `json:"role"`
-	CreatedAt time.Time `json:"created_at"`
+	RoleKey   string    `json:"role_key"`
+	GrantedAt time.Time `json:"granted_at"`
 }
 
 func (q *Queries) ExportUserEventStaffRoles(ctx context.Context, userID uuid.UUID) ([]ExportUserEventStaffRolesRow, error) {
@@ -40,7 +40,110 @@ func (q *Queries) ExportUserEventStaffRoles(ctx context.Context, userID uuid.UUI
 		if err := rows.Scan(
 			&i.EventID,
 			&i.EventName,
-			&i.Role,
+			&i.RoleKey,
+			&i.GrantedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportUserFairPlayDecisions = `-- name: ExportUserFairPlayDecisions :many
+SELECT e.id AS event_id, e.name AS event_name, d.kind, d.outcome, d.team_message, d.decided_at
+FROM event_participants p
+         JOIN fair_play_cases c ON c.event_id = p.event_id
+         JOIN fair_play_case_decisions d ON d.case_id = c.id
+         JOIN events e ON e.id = p.event_id
+WHERE p.user_id = $1
+  -- Told of: it had a message, or had one before it was erased (every outcome but "nothing", and every revision).
+  AND (d.team_message <> '' OR (c.texts_erased_at IS NOT NULL AND (d.outcome <> 0 OR d.kind = 'revision')))
+  AND (d.target_user_id = p.user_id
+    OR (d.target_user_id IS NULL AND p.team_id = ANY (d.notify_team_ids) AND p.created_at <= d.decided_at))
+ORDER BY d.decided_at, d.id
+LIMIT 5000
+`
+
+type ExportUserFairPlayDecisionsRow struct {
+	EventID     uuid.UUID `json:"event_id"`
+	EventName   string    `json:"event_name"`
+	Kind        string    `json:"kind"`
+	Outcome     int16     `json:"outcome"`
+	TeamMessage string    `json:"team_message"`
+	DecidedAt   time.Time `json:"decided_at"`
+}
+
+// The decisions the person was told of: about them, or about the team they are in (not about another person of it). Only
+// the outcome and the message the team got: no reason, no facts, no case.
+func (q *Queries) ExportUserFairPlayDecisions(ctx context.Context, userID uuid.UUID) ([]ExportUserFairPlayDecisionsRow, error) {
+	rows, err := q.db.Query(ctx, exportUserFairPlayDecisions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportUserFairPlayDecisionsRow{}
+	for rows.Next() {
+		var i ExportUserFairPlayDecisionsRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.EventName,
+			&i.Kind,
+			&i.Outcome,
+			&i.TeamMessage,
+			&i.DecidedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportUserFairPlayReports = `-- name: ExportUserFairPlayReports :many
+SELECT e.id AS event_id, e.name AS event_name, r.kind, r.body, r.status, r.answer, r.answered_at, r.created_at
+FROM fair_play_reports r
+         JOIN events e ON e.id = r.event_id
+WHERE r.author_id = $1
+ORDER BY r.created_at, r.id
+LIMIT 5000
+`
+
+type ExportUserFairPlayReportsRow struct {
+	EventID    uuid.UUID          `json:"event_id"`
+	EventName  string             `json:"event_name"`
+	Kind       string             `json:"kind"`
+	Body       string             `json:"body"`
+	Status     string             `json:"status"`
+	Answer     string             `json:"answer"`
+	AnsweredAt pgtype.Timestamptz `json:"answered_at"`
+	CreatedAt  time.Time          `json:"created_at"`
+}
+
+// What the person wrote and what they were answered, as their team page shows it; never the context or who answered.
+func (q *Queries) ExportUserFairPlayReports(ctx context.Context, authorID uuid.NullUUID) ([]ExportUserFairPlayReportsRow, error) {
+	rows, err := q.db.Query(ctx, exportUserFairPlayReports, authorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportUserFairPlayReportsRow{}
+	for rows.Next() {
+		var i ExportUserFairPlayReportsRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.EventName,
+			&i.Kind,
+			&i.Body,
+			&i.Status,
+			&i.Answer,
+			&i.AnsweredAt,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -57,12 +160,12 @@ const exportUserFlagAttempts = `-- name: ExportUserFlagAttempts :many
 SELECT a.id,
        e.id                                            AS event_id,
        e.name                                          AS event_name,
-       COALESCE(t.name, '')::text                      AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        COALESCE(ec.snapshot ->> 'name', '')::text      AS challenge_name,
        a.answer,
        a.correct,
-       a.practice,
-       a.received_at
+       a.received_at,
+       a.ip
 FROM challenge_attempts a
          JOIN events e ON e.id = a.event_id
          LEFT JOIN event_teams t ON t.id = a.event_team_id
@@ -74,15 +177,15 @@ LIMIT 20000
 `
 
 type ExportUserFlagAttemptsRow struct {
-	ID            uuid.UUID `json:"id"`
-	EventID       uuid.UUID `json:"event_id"`
-	EventName     string    `json:"event_name"`
-	TeamName      string    `json:"team_name"`
-	ChallengeName string    `json:"challenge_name"`
-	Answer        string    `json:"answer"`
-	Correct       bool      `json:"correct"`
-	Practice      bool      `json:"practice"`
-	ReceivedAt    time.Time `json:"received_at"`
+	ID            uuid.UUID   `json:"id"`
+	EventID       uuid.UUID   `json:"event_id"`
+	EventName     string      `json:"event_name"`
+	TeamName      string      `json:"team_name"`
+	ChallengeName string      `json:"challenge_name"`
+	Answer        string      `json:"answer"`
+	Correct       bool        `json:"correct"`
+	ReceivedAt    time.Time   `json:"received_at"`
+	Ip            pgtype.Text `json:"ip"`
 }
 
 func (q *Queries) ExportUserFlagAttempts(ctx context.Context, userID uuid.UUID) ([]ExportUserFlagAttemptsRow, error) {
@@ -102,8 +205,8 @@ func (q *Queries) ExportUserFlagAttempts(ctx context.Context, userID uuid.UUID) 
 			&i.ChallengeName,
 			&i.Answer,
 			&i.Correct,
-			&i.Practice,
 			&i.ReceivedAt,
+			&i.Ip,
 		); err != nil {
 			return nil, err
 		}
@@ -252,7 +355,7 @@ SELECT e.id                                  AS event_id,
        p.invited,
        p.invited_to_team,
        p.invitation_sent_at,
-       COALESCE(t.name, '')::text            AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        COALESCE(it.name, '')::text           AS invited_team_name,
        p.team_role,
        COALESCE(t.captain_id = p.user_id, false)::boolean AS is_captain,
@@ -308,6 +411,48 @@ func (q *Queries) ExportUserParticipations(ctx context.Context, userID uuid.UUID
 			&i.TeamRole,
 			&i.IsCaptain,
 			&i.Pseudonym,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportUserTheoryReads = `-- name: ExportUserTheoryReads :many
+SELECT e.id AS event_id, e.name AS event_name, COALESCE(ec.snapshot ->> 'name', '')::text AS challenge_name, r.read_at
+FROM event_theory_reads r
+         JOIN events e ON e.id = r.event_id
+         JOIN event_challenges ec ON ec.id = r.event_challenge_id
+WHERE r.user_id = $1
+ORDER BY r.read_at, r.event_challenge_id
+LIMIT 20000
+`
+
+type ExportUserTheoryReadsRow struct {
+	EventID       uuid.UUID `json:"event_id"`
+	EventName     string    `json:"event_name"`
+	ChallengeName string    `json:"challenge_name"`
+	ReadAt        time.Time `json:"read_at"`
+}
+
+func (q *Queries) ExportUserTheoryReads(ctx context.Context, userID uuid.UUID) ([]ExportUserTheoryReadsRow, error) {
+	rows, err := q.db.Query(ctx, exportUserTheoryReads, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportUserTheoryReadsRow{}
+	for rows.Next() {
+		var i ExportUserTheoryReadsRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.EventName,
+			&i.ChallengeName,
+			&i.ReadAt,
 		); err != nil {
 			return nil, err
 		}

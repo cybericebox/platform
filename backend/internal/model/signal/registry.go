@@ -3,6 +3,8 @@ package signalModel
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 )
 
 // Constructor creates an empty payload suitable for JSON decoding.
@@ -24,6 +26,11 @@ func (r *Registry) Register(t Type, constructor Constructor) {
 func (r *Registry) Has(t Type) bool {
 	_, ok := r.constructors[t]
 	return ok
+}
+
+// Types lists every registered signal type, in a stable order.
+func (r *Registry) Types() []Type {
+	return slices.Sorted(maps.Keys(r.constructors))
 }
 
 // Decode restores the typed payload registered for t.

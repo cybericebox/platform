@@ -38,6 +38,7 @@ type Store interface {
 	ExerciseVersions(ctx context.Context, visit func(versionID uuid.UUID, variants []byte) error) error
 	FileBlobKeys(ctx context.Context, visit func(contentHash, ciphertext string) error) error
 	UploadKeys(ctx context.Context, visit func(id uuid.UUID, ciphertext string) error) error
+	TOTPSecrets(ctx context.Context, visit func(userID uuid.UUID, ciphertext string) error) error
 }
 
 // ShortLivedStore is a Store that can also count the sealed values in places that expire or finish by themselves. Check
@@ -45,6 +46,7 @@ type Store interface {
 type ShortLivedStore interface {
 	TemporalCodeKeys(ctx context.Context, visit func(keyID string) error) error
 	QueuedJobKeys(ctx context.Context, visit func(keyID string) error) error
+	DraftKeys(ctx context.Context, visit func(keyID string) error) error
 }
 
 // Ciphers are the loaded keyrings; a nil one means the family has no key configured.
@@ -308,6 +310,12 @@ func (u *UseCase) Check(ctx context.Context, open bool) (Report, error) {
 	}); err != nil {
 		return Report{}, fmt.Errorf("read the wrapped upload keys: %w", err)
 	}
+	if err := u.store.TOTPSecrets(ctx, func(userID uuid.UUID, ct string) error {
+		record(FamilyPlatform, "user_totp.secret_ciphertext", userID.String(), ct, secretctx.TOTPSecret(userID))
+		return nil
+	}); err != nil {
+		return Report{}, fmt.Errorf("read the authenticator secrets: %w", err)
+	}
 
 	if sl, ok := u.store.(ShortLivedStore); ok {
 		for _, place := range []struct {
@@ -316,6 +324,7 @@ func (u *UseCase) Check(ctx context.Context, open bool) (Report, error) {
 		}{
 			{"temporal_codes.data (not expired)", sl.TemporalCodeKeys},
 			{"river_job.args (not finished)", sl.QueuedJobKeys},
+			{"user_draft_keys.key_ciphertext (not stale)", sl.DraftKeys},
 		} {
 			entry := ShortLived{Family: FamilyPlatform, Name: place.name, ByKey: map[string]int{}}
 			if err := place.count(ctx, func(id string) error { entry.ByKey[secret.SafeKeyID(id)]++; return nil }); err != nil {

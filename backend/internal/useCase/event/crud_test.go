@@ -128,7 +128,7 @@ func TestCreateEvent_WritesRow(t *testing.T) {
 	})
 	adminID := uuid.Must(uuid.NewV7())
 	availableFrom := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
-	archiveAt := time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC)
+	archiveAt := time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC)
 
 	q.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -156,14 +156,6 @@ func TestCreateEvent_WritesRow(t *testing.T) {
 		func(_ context.Context, arg postgres.CreateEventConfigParams) (postgres.EventConfig, error) {
 			return postgres.EventConfig{EventID: arg.EventID, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
-	q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg postgres.CreateEventManagerParams) (postgres.EventManager, error) {
-			if arg.EventID == uuid.Nil || arg.UserID != adminID || arg.Role != 0 || arg.CreatedAt.IsZero() {
-				t.Fatalf("unexpected owner membership: %+v", arg)
-			}
-			return postgres.EventManager{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
-		})
-
 	v, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "myevent", Name: "My Event", AvailableFrom: availableFrom, ArchiveAt: archiveAt, CreatedBy: adminID,
 	})
@@ -178,6 +170,18 @@ func TestCreateEvent_WritesRow(t *testing.T) {
 	}
 }
 
+// A new event is not born archived; the strict mock fails on any query of it.
+func TestCreateEvent_ArchiveDateInThePast_IsRefused(t *testing.T) {
+	uc := newUC(newFormGateMock(gomock.NewController(t)))
+
+	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
+		Tag: "pastend", Name: "Past", AvailableFrom: time.Now().Add(-48 * time.Hour), ArchiveAt: time.Now().Add(-time.Hour),
+	})
+	if !errors.Is(err, eventModel.ErrEventDatesInvalid.Err()) {
+		t.Fatalf("want ErrEventDatesInvalid, got %v", err)
+	}
+}
+
 // Events inherit notification subscriptions and templates from the platform:
 // creation must not copy anything (the strict mocks fail on any copy query).
 func TestCreateEvent_DoesNotCopyNotificationDefaults(t *testing.T) {
@@ -189,7 +193,7 @@ func TestCreateEvent_DoesNotCopyNotificationDefaults(t *testing.T) {
 		Repo: outer, UoW: testUnitOfWorker{repo: tx, unit: unit},
 	})
 	adminID := uuid.Must(uuid.NewV7())
-	start := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	start := time.Date(2126, 9, 25, 10, 0, 0, 0, time.UTC)
 
 	outer.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	tx.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -199,7 +203,6 @@ func TestCreateEvent_DoesNotCopyNotificationDefaults(t *testing.T) {
 				UpdatedAt: arg.UpdatedAt, UpdatedBy: arg.UpdatedBy}, nil
 		})
 	tx.EXPECT().CreateEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil)
-	tx.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 
 	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "nocopy", Name: "No Copy", AvailableFrom: start,
@@ -225,7 +228,7 @@ func TestCreateEvent_DuplicateTag_Returns409(t *testing.T) {
 	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "duptag", Name: "n",
 		AvailableFrom: time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC),
-		ArchiveAt:     time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC),
+		ArchiveAt:     time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC),
 	})
 	if !errors.Is(err, eventModel.ErrEventExists.Err()) {
 		t.Fatalf("want ErrEventExists, got %v", err)
@@ -341,7 +344,7 @@ func TestCreateEvent_DuplicateLiveTag_Returns409(t *testing.T) {
 	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "livetag", Name: "n",
 		AvailableFrom: time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC),
-		ArchiveAt:     time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC),
+		ArchiveAt:     time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC),
 	})
 	if !errors.Is(err, eventModel.ErrEventExists.Err()) {
 		t.Fatalf("want ErrEventExists, got %v", err)
@@ -374,6 +377,14 @@ func TestArchiveEvent_PendingEventUsesCanonicalArchiveWrite(t *testing.T) {
 				t.Fatalf("archive must persist a valid withdrawn lifecycle: %+v", arg)
 			}
 			return 1, nil
+		})
+	q.EXPECT().SaveEventArchiveSnapshot(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg postgres.SaveEventArchiveSnapshotParams) error {
+			if arg.EventID != id || !arg.ArchiveAt.Valid || !arg.ArchiveAt.Time.Equal(end) || !arg.StartAt.Equal(start) ||
+				!arg.FinishAt.Valid || !arg.FinishAt.Time.Equal(end) || arg.ArchivedBy.UUID != actor {
+				t.Fatalf("the snapshot must hold the schedule from before the archive: %+v", arg)
+			}
+			return nil
 		})
 	v, err := uc.ArchiveEvent(context.Background(), id, actor)
 	if err != nil || v.Status != eventModel.EventArchivedStatus {
@@ -542,7 +553,9 @@ func TestDeleteEvent_Success(t *testing.T) {
 	})
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(1), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err != nil {
+	// A finished event, deleted by its name.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 }
@@ -559,7 +572,9 @@ func TestDeleteEvent_WakesTheLabCleanupAfterTheCommit(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(2), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(1), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err != nil {
+	// A finished event, deleted by its name.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 	if wakes != 1 {
@@ -582,7 +597,9 @@ func TestDeleteEvent_CancelsTheQueuedNoticesAfterTheCommit(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(1), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err != nil {
+	// A finished event, deleted by its name.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 	if len(cancelled) != 1 || cancelled[0] != id {
@@ -601,7 +618,8 @@ func TestDeleteEvent_NotFound_DoesNotCancelNotices(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err == nil {
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err == nil {
 		t.Fatal("want not found")
 	}
 }
@@ -617,7 +635,8 @@ func TestDeleteEvent_NotFound_DoesNotWakeTheLabCleanup(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err == nil {
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err == nil {
 		t.Fatal("want not found")
 	}
 }
@@ -632,7 +651,8 @@ func TestDeleteEvent_NotFound_Returns404(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 
-	err := uc.DeleteEvent(context.Background(), id)
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	err := uc.DeleteEvent(context.Background(), id, "Spring cup")
 	if !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
 		t.Fatalf("want ErrEventNotFound, got %v", err)
 	}
@@ -666,7 +686,6 @@ func TestCreateEvent_InfrastructureFlagIsDecidedAtCreation(t *testing.T) {
 					return postgres.Event{ID: arg.ID, Tag: arg.Tag, Name: arg.Name, AvailableFrom: arg.AvailableFrom, CreatedAt: arg.CreatedAt, InfrastructureAllowed: arg.InfrastructureAllowed}, nil
 				})
 				q.EXPECT().CreateEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil)
-				q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 			}
 			view, err := uc.CreateEvent(context.Background(), event.CreateEventInput{Tag: "infra", Name: "Infra", AvailableFrom: start, CreatedBy: uuid.Must(uuid.NewV7()), InfrastructureAllowed: tc.requested})
 			if tc.wantErr != nil {

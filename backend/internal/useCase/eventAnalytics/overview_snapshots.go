@@ -39,13 +39,14 @@ func leadersOf(teams []eventAnalyticsRepo.RankedTeam, limit int) ([]LeaderView, 
 	return out, place
 }
 
-// engagementOf counts how many admitted teams solved anything and the mean
-// solves per admitted team. The active counters come from the overview counts.
+// engagementOf counts how many competing teams (the same rule as the scoreboard: not
+// hidden, admitted) solved anything and the mean solves per competing team. The active
+// counters come from the overview counts.
 func engagementOf(teams []eventAnalyticsRepo.RankedTeam) EngagementView {
 	var v EngagementView
 	var solves int64
 	for _, t := range teams {
-		if !t.Admitted {
+		if !ranked(t) {
 			continue
 		}
 		v.Teams++

@@ -32,7 +32,7 @@ func itVariants() []exerciseModel.Variant {
 		Tasks: []exerciseModel.Task{{
 			ID:          uuid.Must(uuid.NewV7()),
 			Name:        "Find the flag",
-			Description: json.RawMessage(`{"blocks":[]}`),
+			Description: json.RawMessage(`{"root":{"type":"root","children":[]}}`),
 			Difficulty:  exerciseModel.DifficultyEasy,
 			Check:       exerciseModel.FlagCheck("ICE{x}"),
 		}},
@@ -366,7 +366,7 @@ func TestUpdateExercise_OptimisticLock(t *testing.T) {
 	}
 
 	stale := created
-	_ = stale.SetAccess(exerciseModel.AccessAllEvents, false, uuid.Nil, itNow.Add(2*time.Hour))
+	_ = stale.SetAccess(exerciseModel.AccessNone, false, uuid.Nil, itNow.Add(2*time.Hour))
 	affected, err = repo.Update(ctx, stale, created.UpdatedAt)
 	if err != nil || affected != 0 {
 		t.Fatalf("stale snapshot must hit 0 rows: affected=%d err=%v", affected, err)
@@ -654,7 +654,7 @@ func TestListExerciseUsageEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	active := mustCreateEvent(t, events, "usageactive", "Active CTF", itNow.Add(-48*time.Hour), itNow.Add(48*time.Hour), uuid.Nil, itNow)
-	archived := mustCreateEvent(t, events, "usagearchived", "Archived CTF", itNow.Add(-48*time.Hour), itNow.Add(-24*time.Hour), uuid.Nil, itNow)
+	archived := mustCreateEvent(t, events, "usagearchived", "Archived CTF", itNow.Add(-48*time.Hour), itNow.Add(-24*time.Hour), uuid.Nil, itNow.Add(-48*time.Hour))
 	for revision, eventID := range []uuid.UUID{active.ID, archived.ID, archived.ID} {
 		if _, err := db.Queries.CreateEventExercise(ctx, postgres.CreateEventExerciseParams{
 			ID: uuid.Must(uuid.NewV7()), EventID: eventID, ExerciseID: ex.ID, ExerciseVersionID: draft.ID,

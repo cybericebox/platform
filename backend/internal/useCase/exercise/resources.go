@@ -10,7 +10,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 )
 
@@ -67,13 +66,50 @@ type VersionResources struct {
 // frame) and the exercise's elevation request.
 func (u *ExerciseUseCase) versionView(ctx context.Context, v exerciseModel.ExerciseVersion) VersionView {
 	view := toVersionView(v)
+	// Best effort: a version is read without its cover rather than not at all.
+	if e, err := u.exercises.GetByID(ctx, v.ExerciseID); err == nil {
+		view.Cover = cover(e, v.Name, v.Tags, v.Description)
+	}
 	view.Resources = u.versionResources(ctx, v.ExerciseID, v.Variants)
 	view.Elevation = u.elevationView(ctx, v.ExerciseID, "")
 	names := u.authorNames(ctx, v.CreatedBy, v.UpdatedBy)
 	view.AuthorName, view.UpdatedByName = names[v.CreatedBy.UUID], names[v.UpdatedBy.UUID]
 	view.SecretGroups = u.secretValueGroups(v.Variants)
-	view.FileHashes = u.attachmentHashes(ctx, v.Variants)
+	view.FileHashes = u.attachmentHashes(ctx, exerciseModel.WithNarrativeFiles(v.Variants, v.Narrative))
+	view.FileSizes = u.contentFileSizes(ctx, v.Variants)
 	return view
+}
+
+// moduleAuthors says who the author of each module is: who owns a catalog module now, and who created a module of an
+// event. A module left without an author is not in the map. Best effort, as the names are.
+func (u *ExerciseUseCase) moduleAuthors(ctx context.Context, modules ...exerciseModel.Exercise) map[uuid.UUID]uuid.NullUUID {
+	out := make(map[uuid.UUID]uuid.NullUUID, len(modules))
+	var catalog []uuid.UUID
+	for _, m := range modules {
+		if m.IsEventScoped() {
+			out[m.ID] = m.CreatedBy
+			continue
+		}
+		catalog = append(catalog, m.ID)
+	}
+	if len(catalog) == 0 {
+		return out
+	}
+	owners, err := u.exercises.AuthorsOf(ctx, catalog)
+	if err != nil {
+		log.Warn().Err(err).Msg("module authors unavailable")
+		return out
+	}
+	for id, owner := range owners {
+		out[id] = uuid.NullUUID{UUID: owner, Valid: true}
+	}
+	return out
+}
+
+// moduleAuthorName is the first and last name of the author of the module; "" without one.
+func (u *ExerciseUseCase) moduleAuthorName(ctx context.Context, e exerciseModel.Exercise) string {
+	author := u.moduleAuthors(ctx, e)[e.ID]
+	return u.authorNames(ctx, author)[author.UUID]
 }
 
 // authorNames resolves the first and last names of the given authors (never an email). Best effort: a failed
@@ -185,15 +221,21 @@ func (u *ExerciseUseCase) requireResourcesAllowed(ctx context.Context, exerciseI
 	if len(outside) == 0 {
 		return nil
 	}
+	// The limits named are those of the kind of the first device that passes them.
+	limitsVM := false
 	var above []DeviceOutside
 	for _, o := range outside {
 		if o.AboveCeiling {
+			if len(above) == 0 {
+				limitsVM = o.VM
+			}
 			above = append(above, DeviceOutside{VariantID: o.VariantID, DeviceID: o.DeviceID, Name: o.Name, Blocks: o.Blocks, CPUMillicores: o.CPUMillicores, MemoryBytes: o.MemoryBytes, AboveCeiling: true})
 		}
 	}
 	if len(above) > 0 {
+		_, ceiling := policy.LimitsFor(limitsVM)
 		return exerciseModel.ErrDeviceResourcesAboveCeiling.WithPublicContext("devices", describeOutside(above)).
-			WithPublicContext("ceilingCpuMillicores", policy.Ceiling.CPUMillicores).WithPublicContext("ceilingMemoryBytes", policy.Ceiling.MemoryBytes).Err()
+			WithPublicContext("ceilingCpuMillicores", ceiling.CPUMillicores).WithPublicContext("ceilingMemoryBytes", ceiling.MemoryBytes).Err()
 	}
 	approved, err := u.approvals(ctx, exerciseID)
 	if err != nil {
@@ -202,12 +244,16 @@ func (u *ExerciseUseCase) requireResourcesAllowed(ctx context.Context, exerciseI
 	var uncovered []DeviceOutside
 	for _, o := range outside {
 		if !resourcesModel.Covered(o, approved) {
+			if len(uncovered) == 0 {
+				limitsVM = o.VM
+			}
 			uncovered = append(uncovered, DeviceOutside{VariantID: o.VariantID, DeviceID: o.DeviceID, Name: o.Name, Blocks: o.Blocks, CPUMillicores: o.CPUMillicores, MemoryBytes: o.MemoryBytes})
 		}
 	}
 	if len(uncovered) > 0 {
+		frame, _ := policy.LimitsFor(limitsVM)
 		return exerciseModel.ErrDevicesNeedElevation.WithPublicContext("devices", describeOutside(uncovered)).
-			WithPublicContext("frameCpuMillicores", policy.Frame.CPUMillicores).WithPublicContext("frameMemoryBytes", policy.Frame.MemoryBytes).Err()
+			WithPublicContext("frameCpuMillicores", frame.CPUMillicores).WithPublicContext("frameMemoryBytes", frame.MemoryBytes).Err()
 	}
 	return nil
 }
@@ -233,9 +279,9 @@ type visibleResource struct {
 
 // visibleResources reads the same working/public snapshot as the catalog metadata and statistics.
 func (u *ExerciseUseCase) visibleResources(ctx context.Context, actor Actor, ids []uuid.UUID) (map[uuid.UUID]visibleResource, error) {
-	viewer := uuid.NullUUID{}
-	if !actor.has(rbac.PermExercisesRead) {
-		viewer = uuid.NullUUID{UUID: actor.UserID, Valid: true}
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	variants, err := u.exercises.VisibleVariants(ctx, ids, viewer)
 	if err != nil {

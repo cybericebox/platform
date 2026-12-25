@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // publishSetVersion publishes the next version of the set's exercise after mutate changed a copy of the pinned one.
@@ -140,16 +142,13 @@ func TestUpdateEventExercise_LabsNotStartedAreResetInPlace(t *testing.T) {
 	require.NotZero(t, updated, "the labs were deployed from the new version")
 }
 
-// khctf 2026-10-26: the update recreated 20 event_challenges without their group. A version whose tasks have new
+// khctf 2026-10-26: the update recreated 20 event_challenges. A version whose tasks have new
 // ids but the same names keeps every board row.
 func TestUpdateEventExercise_ReissuedTaskIdsKeepTheBoardRows(t *testing.T) {
 	f, set := readySetFixture(t)
 	ctx := context.Background()
-	groupID := uuid.Must(uuid.NewV7())
-	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_challenge_groups(id,event_id,name,order_index,created_at) VALUES($1,$2,'Web',0,now())`, groupID, f.eventID)
-	require.NoError(t, err)
 	for i, challenge := range set.challenges {
-		_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET group_id=$2, points=$3, snapshot=jsonb_build_object('name', $4::text) WHERE id=$1`, challenge, groupID, 100+int32(i)*50, "Task "+set.vars[i])
+		_, err := f.db.Pool.Exec(ctx, `UPDATE event_challenges SET points=$2, points_manual=true, snapshot=jsonb_build_object('name', $3::text) WHERE id=$1`, challenge, 100+int32(i)*50, "Task "+set.vars[i])
 		require.NoError(t, err)
 	}
 	copiesBefore := f.count(t, `SELECT count(*) FROM team_challenges WHERE event_challenge_id=ANY($1)`, set.challenges)
@@ -161,17 +160,15 @@ func TestUpdateEventExercise_ReissuedTaskIdsKeepTheBoardRows(t *testing.T) {
 		}
 		changeText(v)
 	})
-	_, err = f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, false)
+	_, err := f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, false)
 	require.NoError(t, err)
 
 	for i, challenge := range set.challenges {
-		var group uuid.NullUUID
 		var points int32
 		var published bool
 		var task uuid.UUID
-		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT group_id, points, published, task_id FROM event_challenges WHERE id=$1`, challenge).Scan(&group, &points, &published, &task),
+		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT points, published, task_id FROM event_challenges WHERE id=$1`, challenge).Scan(&points, &published, &task),
 			"the board row of the task survived the update")
-		require.True(t, group.Valid && group.UUID == groupID, "the group is kept")
 		require.Equal(t, 100+int32(i)*50, points)
 		require.True(t, published)
 		require.NotEqual(t, set.tasks[i], task, "the row points at the new task")
@@ -203,7 +200,7 @@ func TestRecreateTeamStand_TakesTheNextFreeGeneration(t *testing.T) {
 // The dry run says what the update would do and changes nothing.
 func TestPreviewEventExerciseUpdate(t *testing.T) {
 	f, set := readySetFixture(t)
-	ctx := context.Background()
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: f.ownerID})
 	_, gensBefore, _ := f.bindings(t, f.blueID, set.challenges)
 
 	text := publishSetVersion(t, f, set, changeText)
@@ -224,4 +221,39 @@ func TestPreviewEventExerciseUpdate(t *testing.T) {
 	_, gensAfter, _ := f.bindings(t, f.blueID, set.challenges)
 	require.Equal(t, gensBefore, gensAfter, "a preview changes nothing")
 	require.Empty(t, f.agent.deleted)
+}
+
+// A new version moves the values with the difficulty, before and after the start: the points of the solves follow.
+func TestUpdateEventExercise_PointsFollowTheTable(t *testing.T) {
+	for _, started := range []bool{false, true} {
+		t.Run(fmt.Sprintf("started=%t", started), func(t *testing.T) {
+			f, set := readySetFixture(t)
+			ctx := context.Background()
+			if started {
+				f.shiftLifecycle(t, -time.Minute, time.Hour)
+			} else {
+				f.shiftLifecycle(t, time.Hour, 2*time.Hour)
+			}
+			_, err := f.db.Pool.Exec(ctx, `UPDATE event_challenges SET points = 7, points_manual = false WHERE id = ANY($1)`, set.challenges)
+			require.NoError(t, err)
+			added := uuid.Must(uuid.NewV7())
+			next := publishSetVersion(t, f, set, func(v *exerciseModel.ExerciseVersion) {
+				for i := range v.Variants {
+					tasks := v.Variants[i].Tasks
+					for j := range tasks {
+						tasks[j].Difficulty = exerciseModel.DifficultyHard
+					}
+					extra := tasks[0]
+					extra.ID, extra.Name, extra.Key, extra.Difficulty, extra.Requires = added, "Extra", "extra", exerciseModel.DifficultyEasy, nil
+					v.Variants[i].Tasks = append(tasks, extra)
+				}
+			})
+			_, err = f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, true)
+			require.NoError(t, err)
+			require.Equal(t, len(set.challenges), f.count(t, `SELECT count(*) FROM event_challenges WHERE id = ANY($1) AND points = 500`, set.challenges))
+			// The journal says what each value was and what it is.
+			require.Equal(t, len(set.challenges), f.count(t, `SELECT count(*) FROM event_journal WHERE action = 'tasks.challenge_updated' AND before->>'points' = '7' AND after->>'points' = '500'`))
+			require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_challenges WHERE task_id = $1 AND points = 200`, added))
+		})
+	}
 }

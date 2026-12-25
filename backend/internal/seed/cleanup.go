@@ -56,7 +56,11 @@ func (s *Seeder) Cleanup(ctx context.Context, opts Options) (CleanupReport, erro
 				continue
 			}
 			if !opts.DryRun {
-				if err = s.eventUC.DeleteEvent(ctx, event.ID); err != nil {
+				// A published event that has not finished is archived first; the delete then asks for the event's name.
+				if _, err = s.eventUC.ArchiveEvent(ctx, event.ID, uuid.Nil); err != nil {
+					return report, fmt.Errorf("archive event %s: %w", event.Tag, err)
+				}
+				if err = s.eventUC.DeleteEvent(ctx, event.ID, event.DeleteConfirmationName()); err != nil {
 					return report, fmt.Errorf("delete event %s: %w", event.Tag, err)
 				}
 			}
@@ -109,7 +113,11 @@ func (s *Seeder) Cleanup(ctx context.Context, opts Options) (CleanupReport, erro
 	}
 	sessions := sessionRepo.New(s.deps.Queries)
 	for _, user := range users {
-		if user.Role == rbac.RoleSuperAdmin {
+		role, err := s.users.RoleOf(ctx, user.ID)
+		if err != nil {
+			return report, fmt.Errorf("read the role of %s: %w", user.Email, err)
+		}
+		if role == rbac.RoleSuperAdmin {
 			report.Kept = append(report.Kept, user.Email+": a super admin is never removed")
 			continue
 		}
