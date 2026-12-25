@@ -173,6 +173,8 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   const gone = dropped instanceof ApiError && (dropped.status === 404 || dropped.status === 410)
   const closed = state.status === "closed"
   const busy = assistantBusy(state)
+  // A conversation that is over or unknown and left nothing to read: the page says so in the middle, with the only way on.
+  const blank = gone || (closed && state.messages.length === 0 && state.spec === null)
   const until = expiryTime(state.expiresAt)
   const hasWork = state.spec !== null
   // On a phone the pane takes the place of the conversation; the same buttons bring the conversation back.
@@ -187,8 +189,8 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   // The panel fills the page at every width, so the message field stays in view and only the lists scroll.
   return <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
     <PageHeader title={t("exercises.assistant.title")} onTitleLine="always"
-      badge={sessionId && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
-      actions={(scenario || sessionId) && <>
+      badge={sessionId && !blank && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
+      actions={(scenario || (sessionId && !blank)) && <>
         {scenario && <Segmented value={scenario} ariaLabel={t("exercises.assistant.demo")}
           onChange={(value) => router.replace(`/assistant/?demo=${value}`)}
           options={SCENARIOS.map((value) => ({ value, label: t(`exercises.assistant.demo.${value}`) }))} />}
@@ -196,11 +198,11 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
           <Button type="button" size="icon" variant={shown === item.value ? "secondary" : "ghost"} aria-label={item.label} aria-pressed={shown === item.value}
             onClick={() => setPane(shown === item.value ? null : item.value)}>{item.icon}</Button>
         </HoverTooltip>)}
-        {sessionId && <Button variant="outline" onClick={() => closed || state.messages.length === 0 ? void startNew() : setConfirmNew(true)}>{t("exercises.assistant.new")}</Button>}
+        {sessionId && !blank && <Button variant="outline" onClick={() => closed || state.messages.length === 0 ? void startNew() : setConfirmNew(true)}>{t("exercises.assistant.new")}</Button>}
       </>} />
     {scenario && <p className="rounded-md bg-[var(--ib-warn-bg)] px-3 py-2 text-sm text-[var(--ib-warn)]">{t("exercises.assistant.demo.notice")}</p>}
 
-    {gone
+    {blank
       ? <EmptyState className="flex-1" picture="doc" message={t("exercises.assistant.closed")} action={<Button onClick={() => router.replace(href(null))}>{t("exercises.assistant.new")}</Button>} />
       : offerSeed
         ? <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center">

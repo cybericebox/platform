@@ -7,7 +7,7 @@
  * with total/sort/filter options for the platform admin catalog.
  */
 import type { ModuleCoverData } from "@/lib/moduleCover"
-import { apiGet, apiPost, apiPatch, apiPut, apiDelete, apiKeepalive } from "@/api/client"
+import { apiGet, apiPost, apiPatch, apiDelete, apiKeepalive } from "@/api/client"
 import type { OffsetPage } from "@/api/pagination"
 
 const BASE = "/api/exercises"
@@ -120,8 +120,6 @@ export type Exercise = ExerciseOwnership & {
   DraftUpdatedByName?: string
 }
 
-export type ArchivedFilter = "exclude" | "only"
-
 export type ExerciseIdentityInput = {
   Name: string
   Description: string
@@ -165,15 +163,10 @@ export type ExercisesPageFilter = {
   /** Any of these server statuses (published, changed, draft_only, archived, none). */
   statuses?: string[]
   authors?: string[]
-  /** Rounded average difficulty level bounds 1..5, inclusive. */
-  difficultyMin?: number
-  difficultyMax?: number
-  archived?: ArchivedFilter
   scope?: ScopeFilter
   /** Up to 100 events: catalog scope = available to any, event scope = owned by any, "" = union. */
   events?: string[]
   infrastructure?: InfrastructureFilter
-  suitability?: SuitabilityFilter
   /** Any of these levels 1..5 of the rounded average. */
   difficulties?: number[]
   suitabilities?: Exclude<SuitabilityFilter, "">[]
@@ -246,13 +239,9 @@ export async function listExercisesPage(filter: ExercisesPageFilter): Promise<Of
   for (const tag of filter.withoutTags ?? []) p.append("withoutTag", tag)
   for (const status of filter.statuses ?? []) p.append("status", status)
   for (const author of filter.authors ?? []) p.append("author", author)
-  if (filter.difficultyMin) p.set("difficultyMin", String(filter.difficultyMin))
-  if (filter.difficultyMax) p.set("difficultyMax", String(filter.difficultyMax))
-  if (filter.archived === "only") p.set("archived", "only")
   if (filter.scope) p.set("scope", filter.scope)
   for (const event of filter.events ?? []) p.append("event", event)
   if (filter.infrastructure) p.set("infrastructure", filter.infrastructure)
-  if (filter.suitability) p.set("suitability", filter.suitability)
   for (const level of filter.difficulties ?? []) p.append("difficulty", String(level))
   for (const suitability of filter.suitabilities ?? []) p.append("suitability", suitability)
   p.set("page", String(filter.page))
@@ -319,19 +308,3 @@ export async function getExerciseUsage(id: string): Promise<ExerciseUsage> {
   return { Events: raw?.Events ?? [] }
 }
 
-
-/** Defaults for an exercise without W4 ownership data (a plain catalog exercise). */
-export const DEFAULT_OWNERSHIP: ExerciseOwnership = normalizeOwnership({})
-
-/** One column of the user's catalog table (the frontend owns what the keys mean). */
-export type StoredCatalogColumn = { key: string; visible: boolean; width?: number }
-
-/** GET /api/exercises/preferences/catalog-columns — null until the user arranged the columns once. */
-export async function getCatalogColumns(): Promise<StoredCatalogColumn[] | null> {
-  return (await apiGet<StoredCatalogColumn[] | null>(`${BASE}/preferences/catalog-columns`)) ?? null
-}
-
-/** PUT /api/exercises/preferences/catalog-columns — the whole list in order. */
-export async function saveCatalogColumns(columns: StoredCatalogColumn[]): Promise<void> {
-  await apiPut<StoredCatalogColumn[]>(`${BASE}/preferences/catalog-columns`, columns)
-}

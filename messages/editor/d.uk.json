@@ -304,7 +304,7 @@
   "ed.d.cable.reason.WaitingForDevice": "Чекає на пристрій",
   "ed.d.cable.reason.PortDown": "Порт не відповідає",
   "ed.d.cable.reason.PeerUnreachable": "Другий кінець недосяжний",
-  "ed.d.cable.reason.NodeLineLimit": "Вузол досяг ліміту ліній",
+  "ed.d.cable.reason.NodeLineLimit": "Пристрій досяг ліміту ліній",
   "ed.d.cable.reason.Unknown": "Лінія не працює",
   "ed.d.dossier.loading": "Завантажуємо досьє",
   "ed.d.dossier.loadFailed": "Не вдалося завантажити досьє оборонця",

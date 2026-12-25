@@ -63,12 +63,12 @@ describe('listExercisesPage', () => {
     expect(page).toMatchObject({ Total: 51, Page: 2, PageSize: 25, Items: [{ Tags: [], Status: null, AuthorID: null, AuthorName: '', AvgDifficulty: null, TaskCount: null }] })
   })
 
-  it('sends the table filters: all of / none of the tags, authors, the difficulty range', async () => {
+  it('sends the table filters: all of / none of the tags, authors', async () => {
     mockApiGet.mockResolvedValueOnce({ Items: [{ ...rawListItem, AuthorID: 'u1', AuthorName: 'Ада', AvgDifficulty: 3.5, TaskCount: 3 }], Total: 1, Page: 1, PageSize: 50 })
     const page = await listExercisesPage({
-      withTags: ['web', 'sqli'], withoutTags: ['old'], authors: ['u1', 'u2'], difficultyMin: 2, difficultyMax: 4, page: 1, pageSize: 50, sortBy: 'difficulty', sortDir: 'desc',
+      withTags: ['web', 'sqli'], withoutTags: ['old'], authors: ['u1', 'u2'], page: 1, pageSize: 50, sortBy: 'difficulty', sortDir: 'desc',
     })
-    expect(mockApiGet).toHaveBeenCalledWith('/api/exercises?withTag=web&withTag=sqli&withoutTag=old&author=u1&author=u2&difficultyMin=2&difficultyMax=4&page=1&pageSize=50&sortBy=difficulty&sortDir=desc')
+    expect(mockApiGet).toHaveBeenCalledWith('/api/exercises?withTag=web&withTag=sqli&withoutTag=old&author=u1&author=u2&page=1&pageSize=50&sortBy=difficulty&sortDir=desc')
     expect(page.Items[0]).toMatchObject({ AuthorID: 'u1', AuthorName: 'Ада', AvgDifficulty: 3.5, TaskCount: 3 })
   })
 
@@ -164,12 +164,6 @@ describe('archive, usage and working-copy status', () => {
     mockApiGet.mockResolvedValueOnce(rawExercise)
     const exercise = await getExercise(EX_ID)
     expect(exercise).toMatchObject({ ArchivedAt: null, HasChanges: false })
-  })
-
-  it('asks only for archived exercises with archived=only', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [], Total: 0, Page: 1, PageSize: 50 })
-    await listExercisesPage({ page: 1, pageSize: 50, sortBy: 'updated', sortDir: 'desc', archived: 'only' })
-    expect(new URL(mockApiGet.mock.calls[0][0] as string, 'https://x').searchParams.get('archived')).toBe('only')
   })
 
   it('archives and unarchives through dedicated routes', async () => {
