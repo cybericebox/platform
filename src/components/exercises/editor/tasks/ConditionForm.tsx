@@ -200,6 +200,7 @@ function CustomFields({ base, variantIndex, condition, disabled }: { base: strin
 
 /** The fields of a condition's kind: exactly the keys of the schema. */
 export function ConditionFields({ base, variantIndex, condition, disabled }: { base: string; variantIndex: number; condition: ConditionFormValues; disabled: boolean }) {
+  if (condition.Kind === "") return null
   if (condition.Kind === "file") return <FileFields base={base} variantIndex={variantIndex} condition={condition} disabled={disabled} />
   if (condition.Kind === "custom") return <CustomFields base={base} variantIndex={variantIndex} condition={condition} disabled={disabled} />
   return <PlainFields spec={KIND_SPEC[condition.Kind]} base={base} variantIndex={variantIndex} condition={condition} disabled={disabled} />
@@ -207,7 +208,7 @@ export function ConditionFields({ base, variantIndex, condition, disabled }: { b
 
 /** Switches the kind of a condition; every kind keeps what was typed in it, only the chosen one is saved. */
 export function withKind(condition: ConditionFormValues, kind: ConditionFormValues["Kind"]): ConditionFormValues {
-  if (kind === condition.Kind) return condition
+  if (kind === condition.Kind || kind === "") return condition
   const fresh = emptyCondition(kind, condition.DeviceID)
   const key = OBSERVATION_WIRE_KEY[kind]
   return { ...condition, Kind: kind, [key]: condition[key] ?? fresh[key] }

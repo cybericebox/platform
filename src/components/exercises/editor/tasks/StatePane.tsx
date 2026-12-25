@@ -147,7 +147,7 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
         ? <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm" onClick={(event) => event.stopPropagation()}>
           <span className="subtasks-num order-1 shrink-0" aria-hidden="true">{n}</span>
           <span className="order-2 min-w-32 flex-1 sm:min-w-40 sm:max-w-56"><ChoiceControl path={`${base}.DeviceID`} ariaLabel={t("ed.b.cond.deviceN", { n })} disabled={disabled} options={deviceOptions} /></span>
-          <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind}
+          <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind} placeholder={t("ed.b.cond.kind.notChosen")}
             onChoose={(kind) => setValue(base as never, withKind(getValues(base as never) as unknown as ConditionFormValues, kind as ConditionFormValues["Kind"]) as never, { shouldDirty: true })} /></span>
           <span className="order-5 sm:order-4"><FieldHelp help={{
             intro: [t("ed.b.cond.kind.help"), t("ed.b.cond.device.help"), t("ed.b.cond.kind.readOnly")],
