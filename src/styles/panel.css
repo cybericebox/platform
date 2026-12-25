@@ -26,3 +26,9 @@
 .general-aside { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
 .general-cover { display: flex; flex-direction: column; gap: 8px; }
 .subtasks-pane { padding: 16px; border: 1px solid var(--ib-line); border-radius: 8px; background: var(--card); }
+
+/* The strips above the catalog table: an unsaved new module, a background import (a failed one is red). */
+.catalog-strips { display: flex; flex: none; flex-direction: column; gap: 8px; }
+.catalog-strip { display: flex; flex: none; align-items: center; gap: 12px; padding: 4px 4px 4px 12px; border: 1px solid var(--ib-line); border-radius: var(--ib-r-lg); background: var(--card); font-size: var(--ib-fs-14); }
+.catalog-strip-warn { border-color: color-mix(in srgb, var(--ib-warn) 30%, var(--ib-line)); background: var(--ib-warn-bg); }
+.catalog-strip-danger { border-color: color-mix(in srgb, var(--ib-danger) 30%, var(--ib-line)); background: var(--ib-danger-bg); }
