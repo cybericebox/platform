@@ -82,7 +82,7 @@ ${terms([
   ["File", lines("“Contains”, “Matches the pattern” and the checksum need a regular file.", "Text is read up to 256 KiB: a bigger file is a check error.", `Permissions are written in octal: ${c("0640")}.`)],
   ["Process", "At least a name (the command without the path) or a command line pattern is needed."],
   ["Kernel parameter", "“Equals” or a pattern is needed."],
-  ["Service request", lines("The only network check. It is made from inside the device: it shows what is reachable from that very device.", "TCP succeeds when the connection opens.", "HTTP(S) succeeds when the response code is the expected one (200 by default) and the body matches.", "Method: GET (default) or HEAD. The host is 127.0.0.1 by default.", "Redirects are not followed, the HTTPS certificate is not verified, the body is read up to 64 KiB.")],
+  ["Service request", lines("The only network check. It is made from inside the device: it shows what is reachable from that very device (<a href=\"/guide/merezha/#reach\">who reaches whom</a>).", "TCP succeeds when the connection opens.", "HTTP(S) succeeds when the response code is the expected one (200 by default) and the body matches.", "Method: GET (default) or HEAD. The host is 127.0.0.1 by default.", "Redirects are not followed, the HTTPS certificate is not verified, the body is read up to 64 KiB.")],
   ["Permissions", lines("Checked without changing the system.", "At least one of the three actions (read, write, execute) is needed; the written value must match the real one.")],
 ])}
 <h2>The “Command” condition</h2>
@@ -101,7 +101,7 @@ ${ul([
   "The laboratory must have the checks capability turned on. Otherwise a start of such a task is rejected; in a test this shows as a missing capability.",
   "A condition must look at a node (a device with an image), not at a switch or hub.",
   "The kind of check of a task is the same in all variants.",
-  "Checks for Windows devices will come later: for now they are for Linux only.",
+  "Checks read only Linux devices with the “Container” or “microVM” profile: they do not read virtual machines, neither Linux nor Windows.",
 ])}
 `
 export const lead = "The laboratory checks the devices itself: eight kinds of conditions, modes, the author's command and what cannot be trusted."
