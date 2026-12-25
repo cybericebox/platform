@@ -15,7 +15,8 @@ import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { type NetworkIPRefDTO, type NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { isGatewayType } from "@/lib/gatewayTypes"
 import { emptyInterface, interfaceNameError, isConsoleCable } from "@/lib/editor/schemas/infra"
-import { dhcpUnserved, inPlatformRange, PLATFORM_RANGE } from "@/lib/editor/schemaWarnings"
+import { dhcpUnserved, platformRangeOf } from "@/lib/editor/schemaWarnings"
+import { useLabNetworks } from "../../labCapabilities"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { shortForwardingPort } from "@/lib/topologyPorts"
 import { pluralKey } from "@/lib/presetLabels"
@@ -259,6 +260,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
   const gatewayError = firstOf(useFieldError(`${path}.IP.Gateway`), useFieldError(`${path}.IP.GatewayRef`))
   const addressPath = `${path}.IP.Addresses.0`
   const typed = useWatch({ control, name: `${path}.IP.Addresses` })?.[0] ?? ""
+  const range = platformRangeOf(typed, useLabNetworks())
   const gatewayPath = `${path}.IP.Gateway`
   const { fields, append, remove } = useFieldArray({ control, name: `${path}.IP.Routes` })
 
@@ -271,7 +273,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
           manualInput={<Controller control={control} name={`${path}.IP.Addresses`} render={({ field }) => <Input {...fieldProps(addressPath, addressError)} value={field.value[0] ?? ""} onChange={(event) => field.onChange([event.target.value])} disabled={disabled} placeholder="10.0.0.2/24" className="font-mono text-[13px]" autoComplete="off" />} />}
           onChange={(ref) => { refField.onChange(ref); setValue(`${path}.IP.Addresses`, ref ? [] : [""], { shouldDirty: true }) }} />} />
         {overlap && <p role="note" data-ip-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("admin.exTopo.ref.dhcpOverlap")}</p>}
-        {!addressRef && inPlatformRange(typed) && <p role="note" data-range-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("ed.c.warn.platformRange", { range: PLATFORM_RANGE })}</p>}
+        {!addressRef && range && <p role="note" data-range-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("ed.c.warn.platformRange", { range })}</p>}
         <FieldError path={addressPath} message={addressError} />
       </div>
       <div className="min-w-0">

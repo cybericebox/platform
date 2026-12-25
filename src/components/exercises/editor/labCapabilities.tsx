@@ -12,6 +12,11 @@ export function LabCapabilitiesProvider({ value, children }: { value: LabCapabil
   return <LabCapabilitiesContext.Provider value={value}>{children}</LabCapabilitiesContext.Provider>
 }
 
+/** The ranges the laboratories take their own networks from (absent: none says). */
+export function useLabNetworks(): string[] | undefined {
+  return useContext(LabCapabilitiesContext)?.LabNetworks
+}
+
 /** `const support = useLabSupport(); support({ access: "terminal" })` -> `{ state, reason }`. */
 export function useLabSupport(): (kind: LabKind) => LabSupport {
   useLang()
