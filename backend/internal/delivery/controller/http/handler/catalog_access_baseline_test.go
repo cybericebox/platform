@@ -1,12 +1,15 @@
 package handler
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -72,6 +75,7 @@ func TestCatalogAccessBaseline(t *testing.T) {
 	out.WriteString("# Written by TestCatalogAccessBaseline (-update-catalog-access).\n")
 	w.routes(t, &out)
 	w.reads(t, &out)
+	w.direct(t, &out)
 
 	if *updateCatalogAccess {
 		if err := os.WriteFile(catalogAccessPath, []byte(out.String()), 0o644); err != nil {
@@ -161,7 +165,12 @@ type catalogWorld struct {
 	hosts      config.HostsConfig
 	// deploys, jobs, exports and uploads by their owner; other is the owner of what is nobody's of the callers.
 	deploys, imports, exports, uploads map[uuid.UUID]uuid.UUID
-	other                              uuid.UUID
+	// archives are complete uploads of the example archive, ready to be imported.
+	archives map[uuid.UUID]uuid.UUID
+	example  []byte
+	// stored are the same archive kept as a file of its owner.
+	stored map[uuid.UUID]uuid.UUID
+	other  uuid.UUID
 	// guard is what the gate and the use cases ask.
 	guard               *guard.Guard
 	proposal, elevation uuid.UUID
@@ -186,6 +195,12 @@ type catalogUseCases struct {
 
 // absent fills what nothing above provides, one level deeper so that it never hides a real method.
 type absent struct{ exerciseHandler.IUseCase }
+
+// keeping is a storage that forgets nothing: a request is rolled back in the database, so what it removed from the
+// storage has to be there for the next one.
+type keeping struct{ *testhelpers.MemoryStorage }
+
+func (keeping) Remove(context.Context, string) error { return nil }
 
 // signIn is the real sign-in of requests without the journal of actions, and with no session ever confirmed afresh.
 type signIn struct{ *authUseCase.AuthUseCase }
@@ -246,7 +261,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	conns := &rollback{pool: db.Pool}
 	q := postgres.New(conns)
 	w := &catalogWorld{t: t, conns: conns, q: q, events: map[string]uuid.UUID{}, markers: map[string]string{},
-		deploys: map[uuid.UUID]uuid.UUID{}, imports: map[uuid.UUID]uuid.UUID{}, exports: map[uuid.UUID]uuid.UUID{}, uploads: map[uuid.UUID]uuid.UUID{}}
+		deploys: map[uuid.UUID]uuid.UUID{}, imports: map[uuid.UUID]uuid.UUID{}, exports: map[uuid.UUID]uuid.UUID{}, uploads: map[uuid.UUID]uuid.UUID{}, archives: map[uuid.UUID]uuid.UUID{}, stored: map[uuid.UUID]uuid.UUID{}}
 	number := 0
 	person := func(name string, status userModel.UserStatus) uuid.UUID {
 		t.Helper()
@@ -336,6 +351,12 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	noFactor := caller("admin-without-factor")
 	w.exec(`INSERT INTO access_grants (subject_id, role_key, reason) VALUES ($1, $2, 'fixture')`, noFactor, rights.RoleAdministrator)
 	w.callers[len(w.callers)-1].noFactor = true
+	// A role of the platform's own making: edits the catalog module and creates nothing.
+	w.exec(`INSERT INTO access_roles (key, name, kind) VALUES ('custom_editor', 'Custom editor', 'module')`)
+	for _, right := range []rights.Right{rights.ModuleList, rights.ModuleOpenFull, rights.ModuleFlagsView, rights.ModuleEdit} {
+		w.exec(`INSERT INTO access_role_rights (role_key, right_key) VALUES ('custom_editor', $1)`, string(right))
+	}
+	w.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, 'custom_editor')`, w.modules[0].id, caller("custom-editor"))
 	caller("nobody")
 	// A participant of the own event: the only kind of person the sign-in code of an event lets in.
 	participant := caller("participant")
@@ -369,7 +390,15 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		w.must(err)
 		w.deploys[owner] = deploy.ID
 		job := exerciseModel.NewImportJob(uuid.Must(uuid.NewV7()), owner, uuid.Must(uuid.NewV7()), exerciseModel.ImportSource("upload"), uuid.NullUUID{}, now)
-		_, err = repo.StartImportJob(ctx, job)
+		job, err = repo.StartImportJob(ctx, job)
+		w.must(err)
+		// It has finished, having made every seeded module: what of it the owner is told depends on what they read now.
+		job.State, job.Progress.Stage = exerciseModel.ImportJobDone, exerciseModel.ImportStageDone
+		for _, m := range w.modules {
+			job.ExerciseIDs = append(job.ExerciseIDs, m.id)
+			job.Results = append(job.Results, exerciseModel.ImportResult{ExerciseID: m.id, ItemKey: m.name, Mode: "new"})
+		}
+		_, err = repo.SaveImportJob(ctx, job)
 		w.must(err)
 		w.imports[owner] = job.ID
 		export := exerciseModel.NewExportJob(uuid.Must(uuid.NewV7()), owner, []uuid.UUID{w.modules[0].id}, "mark-export-"+who+".zip", now)
@@ -379,6 +408,20 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		_, err = media.CreateUpload(ctx, upload)
 		w.must(err)
 		w.uploads[owner] = upload.ID
+	}
+	// The ids tell whose row an answer showed.
+	names := map[uuid.UUID]string{w.other: "somebody-else"}
+	for _, c := range w.callers {
+		if c.event == uuid.Nil {
+			names[c.id] = c.name
+		}
+	}
+	for owner, name := range names {
+		w.markers[w.deploys[owner].String()] = "deploy-of:" + name
+		w.markers[w.uploads[owner].String()] = "upload-of:" + name
+	}
+	for _, m := range w.modules {
+		w.markers[m.id.String()] = "id:" + m.name
 	}
 	for _, who := range []string{"own", "foreign"} {
 		w.markers["mark-export-"+who], w.markers["mark-upload-"+who] = "export:"+who, "upload:"+who
@@ -398,8 +441,8 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	w.guard = guard.New(store, factors)
 	key, err := secret.New("1:" + catalogSessionKey)
 	w.must(err)
-	mediaUC := mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: q, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer(),
-		Config: config.MediaConfig{MaxUploadBytes: 1 << 20}})
+	mediaUC := mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: q, Storage: keeping{testhelpers.NewMemoryStorage()}, FilesSealer: testhelpers.FilesSealer(),
+		Config: config.MediaConfig{MaxUploadBytes: 1 << 24, UploadChunkBytes: 1 << 24, UploadTTL: 240 * time.Hour}})
 	uows := postgres.NewUoWFactory(conns)
 	w.uc = exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Repo: q, Cipher: key, Media: mediaUC,
 		Rights: rights.NewChecker(store, factors, nil), Access: w.guard,
@@ -411,6 +454,19 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		Queue: func(context.Context, jobsModel.ExerciseImportArgs) error { return nil }})
 	w.uc.SetArchiveExport(exerciseUseCase.ArchiveExportDependencies{Files: mediaUC, Sealer: key,
 		Queue: func(context.Context, jobsModel.ExerciseExportArgs) error { return nil }})
+
+	w.example, err = exerciseUseCase.ExampleArchive()
+	w.must(err)
+	for _, owner := range owners {
+		upload, err := mediaUC.StartUpload(ctx, "tasks.zip", "application/zip", int64(len(w.example)), owner, mediaModel.UploadPurposeExerciseArchive)
+		w.must(err)
+		_, err = mediaUC.PutChunk(ctx, upload.ID, owner, 0, bytes.NewReader(w.example))
+		w.must(err)
+		w.archives[owner] = upload.ID
+		stored, err := mediaUC.UploadFile(ctx, "tasks.zip", "application/zip", bytes.NewReader(w.example), owner)
+		w.must(err)
+		w.stored[owner] = stored.ID
+	}
 
 	w.hosts = config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: catalogSessionKey, Hosts: w.hosts, SessionIdleTTL: 240 * time.Hour}
@@ -434,7 +490,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 }
 
 // answer runs one request of the caller and throws away what it did.
-func (w *catalogWorld) answer(router *gin.Engine, c catalogCaller, method, path, body string) string {
+func (w *catalogWorld) answer(router *gin.Engine, c catalogCaller, method, path, body, contentType string) string {
 	w.t.Helper()
 	ctx := context.Background()
 	ticket := session.NewTicket(uuid.Must(uuid.NewV7()), c.id, time.Now(), session.Lifetimes{Idle: time.Hour})
@@ -451,7 +507,7 @@ func (w *catalogWorld) answer(router *gin.Engine, c catalogCaller, method, path,
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Host = w.hosts.API
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", cmp.Or(contentType, "application/json"))
 	req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: url.QueryEscape(cookie)})
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -514,7 +570,7 @@ func (w *catalogWorld) line(out *strings.Builder, what string, ask func(catalogC
 
 // variant is one request of a route.
 type variant struct {
-	label, path, body string
+	label, path, body, contentType string
 }
 
 // variants are the requests of a route: per module for what is about a module or its file, own and foreign for what
@@ -530,7 +586,8 @@ func (w *catalogWorld) variants(method, route string) []func(catalogCaller) vari
 			owned[":jobID"] = w.exports
 		}
 	}
-	hasOwner := slices.ContainsFunc(segments, func(s string) bool { return owned[s] != nil })
+	hasOwner := slices.ContainsFunc(segments, func(s string) bool { return owned[s] != nil }) ||
+		strings.HasPrefix(route, "/api/exercises/import/") && method == http.MethodPost
 	modules := w.modules[:1]
 	if perModule {
 		modules = w.modules
@@ -580,7 +637,11 @@ func (w *catalogWorld) variants(method, route string) []func(catalogCaller) vari
 							path[i] = uuid.Nil.String()
 						}
 					}
-					return variant{label: label, path: strings.Join(path, "/"), body: body.body}
+					by := c.id
+					if strings.Contains(label, "(foreign)") {
+						by = w.other
+					}
+					return variant{label: label, path: strings.Join(path, "/"), body: strings.NewReplacer("{{archive}}", w.archives[by].String(), "{{stored}}", w.stored[by].String()).Replace(body.body), contentType: body.contentType}
 				})
 			}
 		}
@@ -608,8 +669,23 @@ func (w *catalogWorld) bodies(method, route string, m catalogModule) []variant {
 	case "POST /bulk/archive", "POST /bulk/unarchive":
 		return []variant{{label: " of every module", body: `{"IDs":["` + w.modules[0].id.String() + `","` + w.modules[1].id.String() + `","` +
 			w.modules[2].id.String() + `","` + w.modules[3].id.String() + `"]}`}}
-	case "POST /import", "POST /import/preview", "POST /import/uploaded", "POST /import/upload":
-		return one(`{"UploadID":"` + uuid.Nil.String() + `"` + owner + `}`)
+	case "POST /import":
+		var form bytes.Buffer
+		parts := multipart.NewWriter(&form)
+		w.must(parts.SetBoundary("catalog-access"))
+		archive, err := parts.CreateFormFile("archive", "tasks.zip")
+		w.must(err)
+		_, err = archive.Write(w.example)
+		w.must(err)
+		if event != uuid.Nil {
+			w.must(parts.WriteField("OwnerEventID", event.String()))
+		}
+		w.must(parts.Close())
+		return []variant{{body: form.String(), contentType: parts.FormDataContentType()}}
+	case "POST /import/uploaded":
+		return one(`{"FileID":"{{stored}}"` + owner + `}`)
+	case "POST /import/preview", "POST /import/upload":
+		return one(`{"UploadID":"{{archive}}"` + owner + `}`)
 	case "PUT /preferences/catalog-columns":
 		return one(`{"Columns":[]}`)
 	case "POST /uploads":
@@ -636,7 +712,7 @@ func (w *catalogWorld) routes(t *testing.T, out *strings.Builder) {
 			ask := func(router *gin.Engine) func(catalogCaller) string {
 				return func(c catalogCaller) string {
 					v := build(c)
-					return w.answer(router, c, r.Method, v.path, v.body)
+					return w.answer(router, c, r.Method, v.path, v.body, v.contentType)
 				}
 			}
 			plain := map[string]string{}
@@ -656,6 +732,32 @@ func (w *catalogWorld) routes(t *testing.T, out *strings.Builder) {
 				out.WriteString(changed.String())
 			}
 		}
+	}
+}
+
+// direct records the operations that no route of the catalog reaches: the assistant calls them for a person.
+func (w *catalogWorld) direct(t *testing.T, out *strings.Builder) {
+	t.Helper()
+	for _, m := range w.modules {
+		w.line(out, "assistant export-for-edit ["+m.name+"]", func(c catalogCaller) string {
+			if c.event != uuid.Nil {
+				return ""
+			}
+			ctx, actor := w.request(c)
+			_, err := w.uc.ExportTaskVersionForEdit(ctx, actor, m.id, m.version)
+			if err == nil {
+				return "ok"
+			}
+			switch {
+			case errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()):
+				return ""
+			case errors.Is(err, exerciseModel.ErrExerciseNotFound.Err()):
+				return "not-found"
+			case errors.Is(err, exerciseModel.ErrExerciseArchived.Err()):
+				return "archived"
+			}
+			return "error"
+		})
 	}
 }
 
