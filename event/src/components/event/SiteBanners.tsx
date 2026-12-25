@@ -14,7 +14,6 @@ import { keepBrand } from "@/i18n/brand";
 import "@/styles/event-site-banners.css";
 import {siteBannerDismissedKey} from "@/utils/storageKeys";
 import {subscribePulse} from "@/utils/pulse";
-import {safeLinkHref} from "@/utils/safeUrl";
 
 export type SiteBannerData = Pick<VisibleBanner, "Text" | "TextEn" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">;
 
@@ -22,9 +21,22 @@ const tones = {info: "info", warning: "warning", critical: "danger"} as const;
 const icons = {info: Info, warning: TriangleAlert, critical: CircleAlert} as const;
 const priorities = {critical: 0, warning: 1, info: 2} as const;
 
-// Only a site path or an http(s) address may be a banner link.
+/**
+ * The one rule of a banner link (the same in id, admin, exercises, event and backend SafeLink): a site path or an http(s)
+ * address. No whitespace, control characters or backslashes (a browser drops or rewrites them), no "//" in a site path,
+ * no credentials. Anything else gives null: the banner is shown without the link.
+ */
+export function bannerHref(url: string | null | undefined): string | null {
+    const value = (url ?? "").trim()
+    if (/[\s\p{Cc}\\]/u.test(value)) return null
+    if (value.startsWith("/")) return value.split(/[?#]/, 1)[0].includes("//") ? null : value
+    const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1]
+    if (!authority || authority.includes("@")) return null
+    try { return new URL(value).hostname ? value : null } catch { return null }
+}
+
 export function safeBannerLink(url: string): boolean {
-    return safeLinkHref(url, {schemes: ["https:", "http:"]}) !== null;
+    return bannerHref(url) !== null;
 }
 
 // The banner row of the site: a calm tinted line above the navbar with the text,
@@ -35,7 +47,7 @@ export function SiteBanner({banner, onDismiss, actions}: {banner: SiteBannerData
     const t = useT()
     const lang = useLang();
     const Icon = icons[banner.Level];
-    const link = safeLinkHref(banner.LinkURL, {schemes: ["https:", "http:"]});
+    const link = bannerHref(banner.LinkURL);
     const label = keepBrand(banner.LinkLabel.trim() || t("siteBanner.more"));
     return <div className={`ib-banner ib-banner--${tones[banner.Level]}`} role={banner.Level === "critical" ? "alert" : "status"} data-level={banner.Level}>
         <span className="ib-banner__icon"><Icon aria-hidden="true" /></span>

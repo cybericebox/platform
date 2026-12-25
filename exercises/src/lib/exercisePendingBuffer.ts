@@ -25,6 +25,7 @@ import { currentDraftKey, getDraftKey, subscribeDraftKey, type DraftKey } from "
 import { consolePortToForm, serialPortToForm } from "@/lib/editor/consolePorts"
 import type { DefenderForm } from "@/lib/editor/defender"
 import { emptyDraft, type DeviceFormValues, type DraftFormValues, type IdentityFormValues } from "@/lib/exerciseSchemas"
+import { PENDING_MAX_AGE_MS } from "@/lib/pendingExpiry"
 import { exercisePendingKey } from "@/lib/storageKeys"
 import { normalizeWeight } from "@/lib/variantWeights"
 
@@ -56,8 +57,7 @@ export type PendingChanges = {
 
 export type OpenedSecrets = { status: "none" } | { status: "open"; secrets: PendingSecrets } | { status: "later" }
 
-/** A draft nobody touched for this long is deleted (on read, and by the sweep when the editor opens). */
-export const PENDING_MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000
+export { PENDING_MAX_AGE_MS }
 /** How long a restore waits for the draft key before it shows the editor (the values are filled in when the key arrives). */
 export const RESTORE_KEY_TIMEOUT_MS = 5000
 
@@ -485,21 +485,6 @@ export async function openPendingSecrets(key: string, pending: PendingChanges, t
     store(key, rest)
   }
   return { status: "none" }
-}
-
-/** Deletes the expired entries of a user (the editor opened). */
-export function sweepPendingChanges(userId: string): void {
-  const prefix = exercisePendingKey(userId, "")
-  const keys: string[] = []
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i)
-      if (key?.startsWith(prefix)) keys.push(key)
-    }
-  } catch {
-    return
-  }
-  for (const key of keys) readPendingChanges(key)
 }
 
 /** Tests only: forgets what this tab keeps in memory (a new page load). */

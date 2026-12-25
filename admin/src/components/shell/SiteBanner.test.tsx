@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { forgetHeldBanners, SiteBanner, SiteBannerBar } from "./SiteBanner"
+import { bannerHref, forgetHeldBanners, SiteBanner, SiteBannerBar } from "./SiteBanner"
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), dismiss: vi.fn() }))
 const pulse = vi.hoisted(() => ({ listeners: new Set<(value: unknown) => void>(), initial: "1" }))
@@ -14,6 +14,52 @@ vi.mock("@/lib/pulse", () => ({
 
 const critical = { ID: "b1", Kind: "site", Text: "Планові роботи", LinkURL: "/status", LinkLabel: "Деталі", Level: "critical", Dismissible: true, Version: "v1" }
 const info = { ID: "b2", Kind: "site", Text: "Нова функція", LinkURL: "", LinkLabel: "", Level: "info", Dismissible: false, Version: "v1" }
+
+// The same table as in the other apps and in the backend (siteBanner/banner_test.go).
+const GOOD_LINKS = [
+  "/",
+  "/help",
+  "/events?tab=1#top",
+  "/a/b/",
+  "/search?next=//x",
+  "https://example.test",
+  "https://example.test/a?b=1#c",
+  "HTTP://Example.test/path",
+  "https://example.test:8443/x",
+  "https://приклад.укр/шлях",
+]
+const BAD_LINKS = [
+  "",
+  "javascript:alert(1)",
+  "JaVaScRiPt:alert(1)",
+  "data:text/html,x",
+  "vbscript:x",
+  "mailto:a@example.test",
+  "//evil.example",
+  "///evil.example",
+  "/\\evil.example",
+  "\\\\evil.example",
+  "/\t/evil.example",
+  "/\n/evil.example",
+  "/\r/evil.example",
+  "/ /evil.example",
+  "/..//evil.example",
+  "/.//evil.example",
+  "/a\u00a0b",
+  "help",
+  "#top",
+  "https:evil.example",
+  "https:/evil.example",
+  "https:///evil.example",
+  "https://",
+  "https://user@evil.example",
+  "https://user:pass@evil.example",
+  "https://exa mple.test",
+  "https://example.test\\@evil.example",
+  "java\tscript:alert(1)",
+  "\u0001https://example.test",
+  "https://example.test/\u0000",
+]
 
 describe("site banner bar", () => {
   beforeEach(() => {
@@ -172,4 +218,22 @@ describe("site banner bar", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
+})
+
+describe("banner links", () => {
+  it.each(GOOD_LINKS)("keeps %j", (link) => {
+    expect(bannerHref(link)).toBe(link)
+  })
+
+  it.each(BAD_LINKS)("drops %j", (link) => {
+    expect(bannerHref(link)).toBeNull()
+  })
+})
+
+describe("a banner saved with a bad link", () => {
+  it("is shown without the link", () => {
+    render(<SiteBanner banner={{ Text: "Текст", LinkURL: "/\t/evil.example", LinkLabel: "Тут", Level: "info", Dismissible: false }} />)
+    expect(screen.getByText("Текст")).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
 })

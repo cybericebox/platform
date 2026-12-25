@@ -15,7 +15,7 @@ vi.mock("@/utils/pulse", () => ({
 }));
 const emitPulse = (Banners: string) => act(async () => {for (const listener of [...pulses.listeners]) listener({Banners, Inbox: null});});
 
-import {SiteBanner, SiteBannerBar, safeBannerLink} from "./SiteBanners";
+import {SiteBanner, SiteBannerBar, bannerHref, safeBannerLink} from "./SiteBanners";
 
 const EVENT_ID = "01a0d498-32b3-7a38-8355-30cc209f56ab";
 const banner = (patch: Record<string, unknown> = {}) => ({ID: "b1", Kind: "site", Title: "", Text: "Сервери недоступні до 18:00", LinkURL: "", LinkLabel: "", Level: "info", Dismissible: true, Version: 1, ...patch});
@@ -40,6 +40,61 @@ function renderBar() {
     return render(<QueryClientProvider client={new QueryClient()}><SiteBannerBar eventID={EVENT_ID} /></QueryClientProvider>);
 }
 
+// The same table as in the other apps and in the backend (siteBanner/banner_test.go).
+const GOOD_LINKS = [
+    "/",
+    "/help",
+    "/events?tab=1#top",
+    "/a/b/",
+    "/search?next=//x",
+    "https://example.test",
+    "https://example.test/a?b=1#c",
+    "HTTP://Example.test/path",
+    "https://example.test:8443/x",
+    "https://приклад.укр/шлях",
+]
+const BAD_LINKS = [
+    "",
+    "javascript:alert(1)",
+    "JaVaScRiPt:alert(1)",
+    "data:text/html,x",
+    "vbscript:x",
+    "mailto:a@example.test",
+    "//evil.example",
+    "///evil.example",
+    "/\\evil.example",
+    "\\\\evil.example",
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r/evil.example",
+    "/ /evil.example",
+    "/..//evil.example",
+    "/.//evil.example",
+    "/a\u00a0b",
+    "help",
+    "#top",
+    "https:evil.example",
+    "https:/evil.example",
+    "https:///evil.example",
+    "https://",
+    "https://user@evil.example",
+    "https://user:pass@evil.example",
+    "https://exa mple.test",
+    "https://example.test\\@evil.example",
+    "java\tscript:alert(1)",
+    "\u0001https://example.test",
+    "https://example.test/\u0000",
+]
+describe("banner link table", () => {
+    it.each(GOOD_LINKS)("keeps %j", (link) => {
+        expect(bannerHref(link)).toBe(link);
+    });
+
+    it.each(BAD_LINKS)("drops %j", (link) => {
+        expect(bannerHref(link)).toBeNull();
+    });
+});
+
 describe("banner link check", () => {
     it("lets a banner go to a site path or a web address only", () => {
         for (const link of ["/manage", "https://example.com/a", "http://10.0.0.1:8080/x"]) expect(safeBannerLink(link), link).toBe(true);
@@ -48,6 +103,7 @@ describe("banner link check", () => {
     it("draws no link for an address that would leave the site as a relative one", () => {
         const {container} = render(<SiteBanner banner={{Text: "t", LinkURL: "/\\evil.example", LinkLabel: "x", Level: "info", Dismissible: false}} />);
         expect(container.querySelector("a")).toBeNull();
+        expect(container.textContent).toContain("t");
     });
 });
 

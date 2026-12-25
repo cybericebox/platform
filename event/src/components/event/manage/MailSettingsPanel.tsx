@@ -10,7 +10,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorText} from "@/api/apiErrors";
 import {
     classifySMTPError, defaultPortByTLSMode, deleteEventMailSMTP, getEventMailSettings, identityError, identityFieldErrors, identityForm, identityInput,
-    mailTransportLabel, maxMailNameLength, withLimitSource, withSource, putEventMailIdentity, putEventMailSMTP, smtpError, smtpFieldErrors, smtpForm, smtpInput,
+    mailTransportLabel, maxMailNameLength, withLimitSource, withSource, putEventMailIdentity, putEventMailSMTP, smtpDraftValue, smtpError, smtpFieldErrors, smtpForm, smtpInput,
     testEventMailSMTP, tlsModeOptions, type EventMailSettings, type IdentityForm, type MailTestResult,
     type MailTLSMode, type SMTPForm,
 } from "@/api/manageMail";
@@ -37,7 +37,7 @@ export function MailSettingsPanel() {
     const queryKey = ["event-manage-mail", eventID];
     const query = useQuery({queryKey, queryFn: () => getEventMailSettings(eventID), refetchOnWindowFocus: false});
     const [identityDraft, setIdentityDraft] = useSessionDraftState<IdentityForm | null>("mail-identity", null, {reconcile: "storage", dirty: value => !query.data ? undefined : !!value && JSON.stringify(identityInput(value)) !== JSON.stringify(identityInput(identityForm(query.data.Identity)))});
-    const [smtpDraft, setSMTPDraft] = useSessionDraftState<SMTPForm | null>("mail-smtp", null, {reconcile: "storage", dirty: value => !query.data ? undefined : !!value && (smtpError(value) ? JSON.stringify(value) !== JSON.stringify(smtpForm(query.data.SMTP)) : JSON.stringify(smtpInput(value)) !== JSON.stringify(smtpInput(smtpForm(query.data.SMTP))))});
+    const [smtpDraft, setSMTPDraft] = useSessionDraftState<SMTPForm | null>("mail-smtp", null, {reconcile: "storage", serialize: smtpDraftValue, restore: smtpDraftValue, dirty: value => !query.data ? undefined : !!value && (smtpError(value) ? JSON.stringify(value) !== JSON.stringify(smtpForm(query.data.SMTP)) : JSON.stringify(smtpInput(value)) !== JSON.stringify(smtpInput(smtpForm(query.data.SMTP))))});
     // Each action busies only its own button: a pending save never disables a field
     // or another action, so editing carries on while the server answers.
     const [busy, setBusyState] = useState({identity: false, smtp: false, test: false, reset: false});
@@ -63,6 +63,8 @@ export function MailSettingsPanel() {
     const smtpDirty = smtpError(form) ? JSON.stringify(form) !== JSON.stringify(savedSMTP) : JSON.stringify(smtpInput(form)) !== JSON.stringify(smtpInput(savedSMTP));
     const smtpValidation = smtpError(form);
     const smtpErrors = smtpDirty ? smtpFieldErrors(form) : {};
+    // The password of a restored draft is gone: say so until one is typed or the stored one is removed.
+    const retypePassword = !!form.passwordDropped && !form.password && !form.clearPassword;
     const disabled = !canManage;
     const canTest = canManage && ((!smtpDirty && !!settings.SMTP) || !smtpValidation);
 
@@ -110,7 +112,7 @@ export function MailSettingsPanel() {
             setSMTPDraft(current => {
                 if (!current || JSON.stringify(current) === JSON.stringify(submitted)) return null;
                 // Acknowledged secret operations stop being pending intent, while newer fields stay.
-                return {...current, password: current.password === submitted.password ? "" : current.password,
+                return {...current, passwordDropped: false, password: current.password === submitted.password ? "" : current.password,
                     clearPassword: current.clearPassword === submitted.clearPassword ? false : current.clearPassword};
             });
             toast.success(t("manage.mail.smtp.saved"));
@@ -203,7 +205,8 @@ export function MailSettingsPanel() {
                 </div>
                 <div className="event-manage-field">
                     <ManageFieldLabel htmlFor="mail-smtp-password" title={t("manage.mail.smtp.password")} help={t("manage.mail.smtp.passwordHelp")} />
-                    <PasswordInput id="mail-smtp-password" value={form.password} autoComplete="new-password" placeholder={settings.SMTP?.PasswordSet && !form.clearPassword ? t("manage.mail.smtp.passwordSaved") : ""} disabled={disabled || form.clearPassword} onChange={change => changeSMTP({password: change.target.value})} />
+                    <PasswordInput id="mail-smtp-password" aria-describedby={retypePassword ? "mail-smtp-password-retype" : undefined} value={form.password} autoComplete="new-password" placeholder={settings.SMTP?.PasswordSet && !form.clearPassword ? t("manage.mail.smtp.passwordSaved") : ""} disabled={disabled || form.clearPassword} onChange={change => changeSMTP({password: change.target.value})} />
+                    {retypePassword && <p id="mail-smtp-password-retype" className="event-manage-validation event-manage-validation--warning" role="status">{t("manage.mail.smtp.passwordRetype")}</p>}
                     {settings.SMTP?.PasswordSet && <div className="event-manage-mail__password">
                         <small>{t(form.clearPassword ? "manage.mail.smtp.passwordWillClear" : "manage.mail.smtp.passwordKeep")}</small>
                         {canManage && <button className="ib-btn ib-btn--sm ib-btn--ghost" type="button" disabled={disabled} onClick={() => changeSMTP({clearPassword: !form.clearPassword, password: ""})}>{t(form.clearPassword ? "manage.mail.smtp.keepPassword" : "manage.mail.smtp.clearPassword")}</button>}

@@ -57,3 +57,61 @@ func TestInputValidateDropsLabelWithoutLink(t *testing.T) {
 		t.Fatalf("label %q kept without a link", in.LinkLabel)
 	}
 }
+
+// The same table as in the sites (bannerHref in id, admin, exercises and event).
+func TestSafeLink(t *testing.T) {
+	good := []string{
+		"/",
+		"/help",
+		"/events?tab=1#top",
+		"/a/b/",
+		"/search?next=//x",
+		"https://example.test",
+		"https://example.test/a?b=1#c",
+		"HTTP://Example.test/path",
+		"https://example.test:8443/x",
+		"https://приклад.укр/шлях",
+	}
+	for _, link := range good {
+		if !siteBannerModel.SafeLink(link) {
+			t.Errorf("SafeLink(%q) = false, want true", link)
+		}
+	}
+	bad := []string{
+		"",
+		"javascript:alert(1)",
+		"JaVaScRiPt:alert(1)",
+		"data:text/html,x",
+		"vbscript:x",
+		"mailto:a@example.test",
+		"//evil.example",
+		"///evil.example",
+		"/\\evil.example",
+		"\\\\evil.example",
+		"/\t/evil.example",
+		"/\n/evil.example",
+		"/\r/evil.example",
+		"/ /evil.example",
+		"/..//evil.example",
+		"/.//evil.example",
+		"/a\u00a0b",
+		"help",
+		"#top",
+		"https:evil.example",
+		"https:/evil.example",
+		"https:///evil.example",
+		"https://",
+		"https://user@evil.example",
+		"https://user:pass@evil.example",
+		"https://exa mple.test",
+		"https://example.test\\@evil.example",
+		"java\tscript:alert(1)",
+		"\u0001https://example.test",
+		"https://example.test/\u0000",
+	}
+	for _, link := range bad {
+		if siteBannerModel.SafeLink(link) {
+			t.Errorf("SafeLink(%q) = true, want false", link)
+		}
+	}
+}

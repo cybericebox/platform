@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+vi.mock("next/navigation", () => ({usePathname: () => "/manage/mail", useRouter: () => ({push: () => undefined, replace: () => undefined})}));
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
@@ -7,6 +8,7 @@ vi.mock("./ManagerShell", () => ({useManager: () => ({event: {EventID: "01a0d498
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
 import {MailSettingsPanel} from "./MailSettingsPanel";
+import {ManualDraftProvider} from "./manualDraft";
 
 const party = {Name: "", Address: ""};
 function settings(patch: Record<string, unknown> = {}) {
@@ -169,4 +171,50 @@ it("links simultaneous SMTP errors to their own fields and clears only corrected
     fireEvent.change(host, {target: {value: "smtp.example.test"}});
     expect(host.getAttribute("aria-invalid")).toBeNull();
     expect(port.getAttribute("aria-invalid")).toBe("true");
+});
+
+describe("Event mail: the SMTP password and the browser draft", () => {
+    beforeEach(cleanup); // the tests above this block leave their forms mounted
+    afterEach(() => {cleanup(); window.sessionStorage.clear();});
+
+    const retype = "Пароль не зберігається в чернетці. Введіть його ще раз.";
+    const renderDrafted = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
+        <ManualDraftProvider userID="user-a" eventID="event-a"><MailSettingsPanel /></ManualDraftProvider>
+    </QueryClientProvider>);
+    const stored = () => Object.entries({...window.sessionStorage}).filter(([key]) => key.includes("mail-smtp"));
+    const password = () => document.getElementById("mail-smtp-password") as HTMLInputElement;
+
+    it("never writes the typed password and says after a reload that it has to be typed again", async () => {
+        mockApi(settings());
+        const first = renderDrafted();
+        fireEvent.change(await screen.findByLabelText(/^Хост/), {target: {value: "smtp.other.edu"}});
+        fireEvent.change(password(), {target: {value: "typed-secret"}});
+        expect(password().value).toBe("typed-secret");
+        expect(stored()).toHaveLength(1);
+        expect(JSON.stringify({...window.sessionStorage})).not.toContain("typed-secret");
+        expect(screen.queryByText(retype)).toBeNull();
+        first.unmount();
+
+        renderDrafted();
+        expect((await screen.findByLabelText(/^Хост/) as HTMLInputElement).value).toBe("smtp.other.edu");
+        expect(password().value).toBe("");
+        expect(screen.getByText(retype)).toBeTruthy();
+        fireEvent.change(password(), {target: {value: "again"}});
+        expect(screen.queryByText(retype)).toBeNull();
+    });
+
+    it("cleans a record written before, which still holds the password", async () => {
+        mockApi(settings());
+        const first = renderDrafted();
+        fireEvent.change(await screen.findByLabelText(/^Хост/), {target: {value: "smtp.other.edu"}});
+        const [key, raw] = stored()[0];
+        first.unmount();
+        const record = JSON.parse(raw);
+        window.sessionStorage.setItem(key, JSON.stringify({...record, value: {...record.value, password: "old-secret"}}));
+
+        renderDrafted();
+        expect(await screen.findByText(retype)).toBeTruthy();
+        expect(password().value).toBe("");
+        expect(JSON.stringify({...window.sessionStorage})).not.toContain("old-secret");
+    });
 });

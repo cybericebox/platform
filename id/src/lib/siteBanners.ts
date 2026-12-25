@@ -39,12 +39,18 @@ export function bannerLevel(level: string | undefined): BannerLevel {
   return level === "critical" || level === "warning" ? level : "info"
 }
 
-/** Only in-app paths and http(s) links are rendered; javascript:, data:, protocol-relative etc. are dropped. */
-export function bannerHref(url: string | undefined): string | null {
+/**
+ * The one rule of a banner link (the same in id, admin, exercises, event and backend SafeLink): a site path or an http(s)
+ * address. No whitespace, control characters or backslashes (a browser drops or rewrites them), no "//" in a site path,
+ * no credentials. Anything else gives null: the banner is shown without the link.
+ */
+export function bannerHref(url: string | null | undefined): string | null {
   const value = (url ?? "").trim()
-  if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")) return value
-  if (/^https?:\/\//i.test(value)) return value
-  return null
+  if (/[\s\p{Cc}\\]/u.test(value)) return null
+  if (value.startsWith("/")) return value.split(/[?#]/, 1)[0].includes("//") ? null : value
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1]
+  if (!authority || authority.includes("@")) return null
+  try { return new URL(value).hostname ? value : null } catch { return null }
 }
 
 /** Most severe first; the server order is kept within one level. */
