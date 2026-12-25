@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createMockSource } from "@/api/assistant/mockSource"
-import type { AssistantSource } from "@/api/assistant/types"
+import type { AssistantEvent, AssistantSource } from "@/api/assistant/types"
+import { ApiError } from "@/api/client"
 
 const nav = vi.hoisted(() => ({ search: "", replace: vi.fn() }))
 const access = vi.hoisted(() => ({ use: true as boolean | null }))
@@ -101,6 +102,25 @@ describe("AssistantScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "exercises.assistant.seed.start" }))
     await waitFor(() => expect(service.source!.open).toHaveBeenCalledWith({ exerciseId: "ex-1", versionId: "v-2" }))
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/assistant\/\?session=/)))
+  })
+
+  it.each([404, 410])("leaves only the middle button when the session is not found (%i)", async (status) => {
+    service.source = { ...fastSource(), subscribe: (_id, _after, _onEvent, onError) => { onError(new ApiError(status, "gone")); return () => {} } }
+    nav.search = "session=old"
+    render(<AssistantScreen />)
+    expect(await screen.findByText("exercises.assistant.closed")).toBeInTheDocument()
+    expect(screen.queryByText(/^exercises\.assistant\.status\./)).toBeNull()
+    expect(screen.getAllByRole("button", { name: "exercises.assistant.new" })).toHaveLength(1)
+  })
+
+  it("leaves only the middle button for a closed session with nothing in it", async () => {
+    service.source = { ...fastSource(), subscribe: (_id, _after, onEvent) => { onEvent({ type: "status", status: "closed", seq: 1 } as AssistantEvent); return () => {} } }
+    nav.search = "session=old"
+    render(<AssistantScreen />)
+    expect(await screen.findByText("exercises.assistant.closed")).toBeInTheDocument()
+    expect(screen.queryByText(/^exercises\.assistant\.status\./)).toBeNull()
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.getAllByRole("button", { name: "exercises.assistant.new" })).toHaveLength(1)
   })
 
   it("asks before deleting a conversation to start a new task", async () => {
