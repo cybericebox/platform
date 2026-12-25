@@ -2140,6 +2140,8 @@
   "exercises.assistant.replying": "Асистент відповідає",
   "exercises.assistant.tooLong": "Не більше {limit} символів",
   "exercises.assistant.ideas.title": "З чого почати",
+  "exercises.assistant.ideas.loading": "Підбираємо ідеї…",
+  "exercises.assistant.attach.busy": "Додаємо файл…",
   "exercises.assistant.ideas.kind": "Вид модуля",
   "exercises.assistant.ideas.all": "Усі",
   "exercises.assistant.ideas.empty": "Ідей такого виду немає",

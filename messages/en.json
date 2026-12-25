@@ -2140,6 +2140,8 @@
   "exercises.assistant.replying": "The assistant is replying",
   "exercises.assistant.tooLong": "No more than {limit} characters",
   "exercises.assistant.ideas.title": "Where to start",
+  "exercises.assistant.ideas.loading": "Picking ideas…",
+  "exercises.assistant.attach.busy": "Adding the file…",
   "exercises.assistant.ideas.kind": "Kind of module",
   "exercises.assistant.ideas.all": "All",
   "exercises.assistant.ideas.empty": "No ideas of this kind",
