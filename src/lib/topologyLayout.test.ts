@@ -139,3 +139,13 @@ describe("placeBeside", () => {
     for (const point of points.values()) expect(point.x >= 70 && point.x <= 610).toBe(true)
   })
 })
+
+describe("a network with a single machine", () => {
+  it.each([[["vpn", "sw", "app"]], [["app", "sw", "vpn"]], [["app", "vpn", "sw"]]])("reads from the gateway down in the order %s", (order) => {
+    const nodes = { vpn: gw("vpn"), sw: sw("sw"), app: pc("app") }
+    const at = checked(order.map((key) => nodes[key as keyof typeof nodes]), [net("vpn", "sw"), net("sw", "app")])
+    expect(at("vpn").y).toBeLessThan(at("sw").y)
+    expect(at("sw").y).toBeLessThan(at("app").y)
+    expect(new Set([at("vpn").x, at("sw").x, at("app").x]).size).toBe(1)
+  })
+})
