@@ -42,6 +42,17 @@ ${ul([
   `У шлюзу один порт ${c("eth0")}, він використовується в одному зʼєднанні.`,
   "Інтерфейси, образ та інші налаштування вузла в шлюзу — помилка.",
 ])}
+${note("warn", "<strong>У шлюзу один порт: одне зʼєднання.</strong> Два пристрої, підʼєднані прямо до eth0 шлюзу, — помилка. Коли в периметрі кілька пристроїв, поставте між шлюзом і ними комутатор: <a href=\"/guide/pryklady/#three-networks\">Приклад із двома пристроями в периметрі</a>.")}
+${pre(`vpn-1.eth0 ── sw1 ──┬── web.eth0
+                   └── jump.eth0`)}
+${pre(`devices:
+  - {name: vpn-1, type: vpn_gateway}
+  - {name: sw1, type: unmanaged-switch}
+  # web, jump ...
+connections:
+  - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/1}]
+  - endpoints: [{kind: device, device: web, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/2}]
+  - endpoints: [{kind: device, device: jump, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/3}]`)}
 ${fieldTable([
   [field("Назва"), c("devices[].name"), "Назва шлюзу на схемі й у посиланнях на нього: адреси, шлюзи за замовчуванням і маршрути інтерфейсів, підстановки завдань.", lines("Малі латинські літери, цифри, дефіси; не повторює назви інших пристроїв.", "Типово vpn-1, vpn-2, internet-1.", "Перейменування оновлює всі посилання на шлюз.")],
   [field("DHCP-сервер"), c("devices[].dhcp"), "Шлюз видає IP, маску і шлюз інтерфейсам у режимі DHCP. Вимкнено — адреси задаються вручну.", "Типово ввімкнено для нового шлюзу."],

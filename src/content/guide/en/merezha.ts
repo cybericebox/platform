@@ -47,6 +47,7 @@ ${terms([
   ["Cable", "Two interfaces joined directly are a network of their own too."],
 ])}
 <p>Inside one network this is plain layer 2: devices see each other’s broadcasts. The ports of a switch or hub are GigabitEthernet0/1 – 0/48.</p>
+<p><strong>A VPN gateway has one port.</strong> Two devices of the perimeter are joined through a switch: <code>vpn-1 ── sw1 ── web, jump</code>; a file example is on the “<a href="/guide/infrastruktura/">Infrastructure</a>” page.</p>
 <h2 id="routes">Routes and routers</h2>
 ${ul([
   `The laboratory adds the route back to the participant to every static interface on the network of a VPN gateway. You write nothing by hand.`,
@@ -56,6 +57,15 @@ ${ul([
 <p>A router is a device with interfaces in two or more networks that forwards packets between them.</p>
 ${pre(`on 10.10.0.10:  routes: [{dst: 10.20.0.0/24, via: 10.10.0.1}]
 on 10.20.0.10:  routes: [{dst: 10.10.0.0/24, via: 10.20.0.1}]     router: 10.10.0.1 and 10.20.0.1`)}
+<h3>Several routers</h3>
+${pre(`vpn-1 ── sw1 ──┬── desk .10          perimeter
+               └── router1 .20 ── 10.10.0.0/24 ── router2 ── 10.20.0.0/24 ── server`)}
+${ul([
+  "Every device on the way needs a route in both directions: there and back.",
+  `<code>via</code> is the literal address of the next hop, on inner networks; <code>via_ref</code> is a next hop in a gateway network by host number, because the full address is not known beforehand; <code>dst_ref</code> is the whole gateway subnet as a destination.`,
+  "Far routers and servers need a route back to the perimeter. They need no route to the participant: the participant never reaches deeper directly, the perimeter device takes the answer.",
+])}
+${note("warn", `<strong>Reachability by routes is judged by nothing.</strong> Not by the import, not by the publication, not by the document check: a wrong via or a forgotten return route passes and shows up only in a test laboratory. A complete example: <a href="/guide/pryklady/#three-networks">three networks</a>.`)}
 ${note("note", `<strong>A container as a router.</strong> In the standard laboratory a container device forwards packets between its networks; it cannot switch that on or off itself. With a microVM and other setups check in a test laboratory. NAT and filtering rules need the “Extended” capability set.`)}
 <h2 id="names">How devices find each other</h2>
 <p>There are no device names on the network and no substitution that writes an address into the settings of a device. The gateway subnet is different every time.</p>
