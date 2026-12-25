@@ -87,6 +87,7 @@ describe("platform analytics: task catalog", () => {
     await addFilter("Теги", "web")
     await waitFor(() => expect(tableCalls().at(-1)).toMatch(/category=web/))
     fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     await addFilter("Рівень", "Складний")
     await waitFor(() => expect(tableCalls().at(-1)).toMatch(/category=web&level=hard/))
   })
