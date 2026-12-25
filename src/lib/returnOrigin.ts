@@ -1,5 +1,6 @@
 import { eventDomain, platformHosts } from "@/lib/origins"
 import { functionalAllowed } from "@/lib/consent"
+import { stripQueryParams } from "@/lib/stripQueryParams"
 import { STORAGE_RETURN_EVENT } from "@/lib/storageKeys"
 
 // Where an admin session came from: only an event's /manage counts (the catalog and the profile are
@@ -52,6 +53,17 @@ export function readEventReturn(search: string, storage: Pick<Storage, "getItem"
   } catch {
     return null
   }
+}
+
+/**
+ * Keeps a valid `?from=` for the tab and takes it out of the address. It stays when it cannot be kept (no functional
+ * consent, blocked storage). Another meaning of `from` (a date in a filter) is never touched.
+ */
+export function cleanEventReturn(search: string, storage: Pick<Storage, "getItem" | "setItem"> | null, domain: string = eventDomain, hosts: string[] = platformHosts): void {
+  const url = validEventReturn(new URLSearchParams(search).get(FROM_PARAM), domain, hosts)
+  if (!url) return
+  readEventReturn(search, storage, domain, hosts)
+  if (readEventReturn("", storage, domain, hosts)?.url === url) stripQueryParams([FROM_PARAM, FROM_NAME_PARAM])
 }
 
 // The link to an event's /manage from admin carries this page, so the event can offer the way back.
