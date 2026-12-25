@@ -24,6 +24,7 @@ afterEach(() => { dirs.forEach((dir) => rmSync(dir, { recursive: true, force: tr
 describe("cloudflare assets", () => {
   it("reads inline scripts only", () => {
     expect(inlineScripts(page("one()"))).toEqual(["one()"])
+    expect(inlineScripts('<SCRIPT>two()</SCRIPT ><script SRC="/a.js">x</script>')).toEqual(["two()"])
   })
 
   it("is the policy of deploy/csp.sh, without frame-ancestors (a header)", () => {

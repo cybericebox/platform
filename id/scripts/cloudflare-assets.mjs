@@ -25,8 +25,8 @@ export const hash = (text) => `'sha256-${createHash("sha256").update(text, "utf8
 
 /** The text of every inline script of a page (no src, not empty), as csp.sh reads them. */
 export function inlineScripts(html) {
-  return [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
-    .filter(([, attrs, body]) => body !== "" && !/\ssrc=/.test(attrs))
+  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
+    .filter(([, attrs, body]) => body !== "" && !/\ssrc=/i.test(attrs))
     .map(([, , body]) => body)
 }
 
