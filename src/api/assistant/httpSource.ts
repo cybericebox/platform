@@ -40,6 +40,10 @@ export function createHttpSource(): AssistantSource {
     async save(id) {
       await apiPost(session(id, "/save"), {})
     },
+    async saveRunning(id) {
+      const data = await apiGet<{ State: string }>(session(id, "/save"))
+      return data.State === "pending"
+    },
     async download(id) {
       const file = await apiGetBlob(session(id, "/archive"))
       return { blob: file.blob, filename: file.filename ?? "task.zip" }

@@ -134,6 +134,10 @@ export function createMockSource(scenario: DemoScenario = "auto", speed = 1): As
       target.files = target.files.filter((file) => file.id !== attachmentId)
       emit(target, { type: "attachments", files: target.files })
     },
+    async saveRunning() {
+      // The scripted save ends within its own call.
+      return false
+    },
     async save(sessionId) {
       const target = session(sessionId)
       await new Promise((resolve) => window.setTimeout(resolve, 900 / speed))

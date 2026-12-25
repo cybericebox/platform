@@ -91,12 +91,12 @@ describe("AssistantScreen", () => {
   })
 
   /** A session with a finished module, the save replaced; emit sends the page an event after all of the session's. */
-  async function toSave(save: AssistantSource["save"]) {
+  async function toSave(save: AssistantSource["save"], saveRunning: AssistantSource["saveRunning"] = async () => false, pressed = true) {
     const source = fastSource()
     let emit: (event: Record<string, unknown>) => void = () => {}
     let last = 0
     service.source = {
-      ...source, save: vi.fn(save),
+      ...source, save: vi.fn(save), saveRunning: vi.fn(saveRunning),
       subscribe: (id, after, onEvent, onDrop) => {
         emit = (event) => act(() => onEvent({ ...event, seq: last + 100 } as AssistantEvent))
         return source.subscribe(id, after, (event) => { last = event.seq; onEvent(event) }, onDrop)
@@ -108,7 +108,7 @@ describe("AssistantScreen", () => {
     nav.search = `session=${id}`
     render(<AssistantScreen />)
     fireEvent.click(await screen.findByRole("button", { name: "exercises.assistant.start" }, { timeout: 3000 }))
-    const button = await screen.findByRole("button", { name: "exercises.assistant.save" }, { timeout: 4000 })
+    const button = await screen.findByRole("button", { name: pressed ? "exercises.assistant.save" : /exercises\.assistant\.(save|saving)$/ }, { timeout: 4000 })
     return { button, emit: (event: Record<string, unknown>) => emit(event) }
   }
 
@@ -151,6 +151,26 @@ describe("AssistantScreen", () => {
     fireEvent.click(saveButton())
     await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
     expect(saveButton()).toBeDisabled()
+  })
+
+  it("shows a save that still runs when the page is opened again", async () => {
+    let running = true
+    const { emit } = await toSave(async () => {}, async () => running, false)
+    await waitFor(() => expect(saveButton()).toBeDisabled())
+    expect(saveButton()).toHaveTextContent("exercises.assistant.saving")
+    running = false
+    emit({ type: "save_failed", code: "20102" })
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(1))
+    expect(saveButton()).toBeEnabled()
+    expect(service.source!.saveRunning).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the button busy over a failure from a try before the one that runs", async () => {
+    const { emit } = await toSave(async () => {}, async () => true, false)
+    emit({ type: "save_failed", code: "20102" })
+    await waitFor(() => expect(service.source!.saveRunning).toHaveBeenCalledTimes(2))
+    expect(saveButton()).toBeDisabled()
+    expect(screen.queryByText(reason)).toBeNull()
   })
 
   it("puts the pane beside the conversation away and brings it back", async () => {

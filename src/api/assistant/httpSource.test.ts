@@ -23,6 +23,17 @@ function collect(afterSeq: number) {
   })
 }
 
+describe("http source: a save that still runs", () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it.each([["pending", true], ["none", false], ["done", false], ["failed", false]])("reads the state %s of the session's save", async (state, running) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ Status: { Code: 0 }, Data: { State: state } }), { headers: { "Content-Type": "application/json" } }))
+    vi.stubGlobal("fetch", fetchMock)
+    await expect(createHttpSource().saveRunning("s 1")).resolves.toBe(running)
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.localhost/api/assistant/sessions/s%201/save")
+  })
+})
+
 describe("http source: the event stream", () => {
   const fetchMock = vi.fn()
   beforeEach(() => { vi.stubGlobal("fetch", fetchMock); fetchMock.mockReset(); redirect.mockReset() })
