@@ -190,7 +190,7 @@ function ElevationDialog({ exerciseId, issues, config, onPickBlock, isVm, flush,
             : <span className="shrink-0 text-muted-foreground">{blockHint(issue.Blocks, issue.CPUMillicores, issue.MemoryBytes)}</span>}
         </li>)}
       </ul>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <Label htmlFor="elevation-reason">{t("exercises.res.dialog.reason")}</Label>
         <Textarea id="elevation-reason" rows={4} value={reason} aria-invalid={tooLong} aria-describedby={tooLong ? "elevation-reason-error" : undefined} onChange={(event) => setReason(event.target.value)} />
         {tooLong && <p id="elevation-reason-error" role="alert" className="text-xs text-destructive">{t("exercises.res.dialog.reasonTooLong")}</p>}

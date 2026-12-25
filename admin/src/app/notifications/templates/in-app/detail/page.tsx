@@ -63,7 +63,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
 import { PageMenu } from "@/components/ui/page-menu"
 import { TemplateFrame } from "@/components/notifications/editor/TemplateFrame"
-import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { toast } from "@/components/ui/toast"
 
 // ── Detail inner component (needs Suspense for useSearchParams) ───────────────
@@ -504,10 +504,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
             {/* Link */}
             <div>
-              <div className="mb-1 flex items-center gap-1.5">
-                <label className="block text-sm font-medium text-foreground">{t("admin.notif.tpl.link")}</label>
-                <FieldHelp text={t("admin.notif.inapp.linkHelp")} />
-              </div>
+              <FieldLabel help={t("admin.notif.inapp.linkHelp")}>{t("admin.notif.tpl.link")}</FieldLabel>
               <VariableRichText
                 key={`link-${loadNonce}`}
                 error={rejectedLinks && !validTemplateLink(link) ? t("admin.notif.inapp.linkInvalid") : templateFieldError(link, inAppVariables)}
@@ -525,10 +522,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             {surface !== "inbox" && <p className="text-xs text-[var(--ib-warn)]">{t("admin.notif.inapp.legacySurface")}</p>}
 
             {surface === "inbox" && <div>
-              <div className="mb-1 flex items-center gap-1.5">
-                <label htmlFor="notification-popin-seconds" className="block text-sm font-medium text-foreground">{t("admin.notif.inapp.autoDismissMs")}</label>
-                <FieldHelp text={t("admin.notif.inapp.popInHelp")} />
-              </div>
+              <FieldLabel htmlFor="notification-popin-seconds" help={t("admin.notif.inapp.popInHelp")}>{t("admin.notif.inapp.autoDismissMs")}</FieldLabel>
               <Input
                 id="notification-popin-seconds"
                 type="number"
@@ -552,10 +546,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             {/* Actions */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
-                  <label className="block text-sm font-medium text-foreground">{t("admin.notif.inapp.actions")}</label>
-                  <FieldHelp text={t("admin.notif.inapp.actionsHelp")} />
-                </div>
+                <FieldLabel help={t("admin.notif.inapp.actionsHelp")} inRow>{t("admin.notif.inapp.actions")}</FieldLabel>
                 <Button
                   variant="outline"
                   onClick={addAction}

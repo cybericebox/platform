@@ -8,7 +8,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { FilePicker } from "@/components/ui/file-picker"
 import { toast } from "@/components/ui/toast"
 import EmailTagInput, { addChips, type EmailChip } from "./EmailTagInput"
@@ -168,12 +168,9 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
             </p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5">
-                <label htmlFor={`${id}-csv`} className="text-sm font-medium">{t("admin.users.invite.csv.label")}</label>
-                <FieldHelp text={columnsHelp} />
-              </div>
+              <FieldLabel htmlFor={`${id}-csv`} help={columnsHelp} inRow>{t("admin.users.invite.csv.label")}</FieldLabel>
               <Button type="button" variant="link" className="h-auto px-0 pointer-coarse:h-auto" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>
             </div>
             <FilePicker id={`${id}-csv`} fileName={fileName} onFile={(file) => void onFile(file)} accept=".csv,text/csv" disabled={busy} describedBy={csvIssues.length ? `${id}-csv-issues` : undefined} />

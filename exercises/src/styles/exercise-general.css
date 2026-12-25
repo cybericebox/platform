@@ -95,7 +95,6 @@
   .exercise-general-fields:not(:has(.general-private-field)) .general-primary-fields { max-width:800px; }
 }
 @media(max-width:767px) {
-  .general-field>div:first-child { min-height:32px; }
   .general-field input,.general-field textarea { font-size:16px; min-height:44px; }
 }
 

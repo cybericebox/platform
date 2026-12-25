@@ -136,7 +136,7 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
               placeholder={t("admin.mail.footer.placeholder")}
             /></FieldValidation>
           </div>
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-1">
             <span className="block text-sm font-medium">{t("admin.mail.footer.preview")}</span>
             <div data-testid="mail-footer-preview" className="flex min-h-40 flex-col justify-center overflow-hidden rounded-md border border-border bg-card">
               {preview.status === "loading" ? (

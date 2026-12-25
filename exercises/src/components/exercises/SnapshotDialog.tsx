@@ -20,7 +20,7 @@ export function SnapshotDialog({ busy, onCancel, onConfirm }: { busy: boolean; o
         <DialogTitle>{t("admin.exPage.snapshot.title")}</DialogTitle>
         <DialogDescription>{t("admin.exPage.snapshot.description")}</DialogDescription>
       </DialogHeader>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <Label htmlFor="snapshot-note">{t("admin.exPage.snapshot.note")}</Label>
         <Textarea id="snapshot-note" rows={3} value={note} aria-invalid={tooLong} aria-describedby={tooLong ? "snapshot-note-error" : undefined} onChange={(event) => setNote(event.target.value)} />
         {tooLong && <p id="snapshot-note-error" role="alert" className="text-xs text-destructive">{t("admin.exPage.snapshot.noteTooLong")}</p>}

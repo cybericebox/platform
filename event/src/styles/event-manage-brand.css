@@ -8,10 +8,10 @@
 .event-manage-details>summary strong{font-size:var(--ib-fs-16)}
 .event-manage-details>summary small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-manage-details[open]>summary svg{transform:rotate(180deg)}
-.event-brand-field{display:grid;gap:var(--ib-2);min-width:0;font-size:var(--ib-fs-13)}
+.event-brand-field{display:grid;gap:var(--ib-1);min-width:0;font-size:var(--ib-fs-13)}
 .event-brand-field__head{display:inline-flex;align-items:center;gap:var(--ib-1);font-weight:var(--ib-w-medium)}
 .event-field-required{color:var(--ib-danger);font-weight:var(--ib-w-semibold)}
-.event-brand-help{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:help}
+.event-brand-help{display:inline-grid;place-items:center;width:20px;height:20px;margin-block:-4px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:help}
 .event-brand-help:hover{color:var(--ib-ink)}
 .ib-tip__bubble:has(.event-brand-tooltip-copy){max-width:300px;padding:10px 12px}
 .event-brand-tooltip-copy{white-space:pre-line;line-height:1.5}
