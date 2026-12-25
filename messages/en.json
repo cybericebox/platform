@@ -2113,7 +2113,7 @@
   "exercises.nav.assistant": "Cyber Brain",
   "exercises.assistant.meta": "Cyber Brain · Cyber ICE Box",
   "exercises.assistant.title": "Cyber Brain",
-  "exercises.assistant.lead": "Describe the module in your own words. Cyber Brain asks for the details, builds it, checks it and rates its difficulty.",
+  "exercises.assistant.lead": "Describe the module in your own words. Cyber Brain asks for the details and puts it together.",
   "exercises.assistant.chat": "Conversation",
   "exercises.assistant.work": "Module",
   "exercises.assistant.pane.hide": "Hide: {name}",
