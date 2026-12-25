@@ -76,7 +76,7 @@ export type DeployQueue = { Position: number; Length: number; Reason: QueueReaso
 
 export type SchedulingFailureReason = "ImagePull" | "CrashLoop" | "Unschedulable" | "StartupTimeout" | "DoesNotFit"
 
-export type SchedulingFailure = { Reason: SchedulingFailureReason | string; Message: string; RestartCount: number; At: string | null }
+export type SchedulingFailure = { Reason: SchedulingFailureReason | string; Message: string; RestartCount: number; At: string | null; /** Reason "DependencyFailed": the device that did not start. */ Dependency?: string }
 
 /** A device pod on its way through the scheduler; Failure clears when the pod starts. */
 export type DeviceScheduling = {
@@ -97,6 +97,8 @@ export type DeployDeviceStatus = {
   Name: string
   Ready: boolean
   Reason?: string
+  /** The devices this one still waits for before it starts. */
+  WaitingFor?: string[]
   /** The code of a resource limit the device hits ("device_cpu_limit"); absent when none. */
   Limit?: string
   Bootstrap?: DeviceBootstrapStatus | null

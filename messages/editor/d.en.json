@@ -369,5 +369,7 @@
   "ed.d.web.popup": "The browser blocked the new window. Allow pop-ups for this site.",
   "ed.d.web.refused": "The page of {device} cannot be shown here",
   "ed.d.web.refusedHelp": "The link does not lead to the laboratory.",
-  "ed.d.web.region": "Web {device}"
+  "ed.d.web.region": "Web {device}",
+  "ed.d.dev.waitingFor": "Waits for {devices}",
+  "ed.d.dev.dependencyFailed": "Did not start because {device} did not start"
 }

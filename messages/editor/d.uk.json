@@ -369,5 +369,7 @@
   "ed.d.web.popup": "Браузер заблокував нове вікно. Дозвольте спливні вікна для цього сайту.",
   "ed.d.web.refused": "Сторінку {device} не можна показати тут",
   "ed.d.web.refusedHelp": "Посилання веде не на лабораторію.",
-  "ed.d.web.region": "Веб {device}"
+  "ed.d.web.region": "Веб {device}",
+  "ed.d.dev.waitingFor": "Чекає на {devices}",
+  "ed.d.dev.dependencyFailed": "Не запустився, бо не запустився {device}"
 }

@@ -24,6 +24,10 @@ import { cn } from "@/utils/cn"
 
 /** The words for where a device is on its way up. */
 export function stageText(stage: DeviceStage, device: DeployDeviceStatus | undefined): string {
+  const after = device?.Scheduling?.Failure?.Dependency
+  if (stage.kind === "failed" && after) return t("ed.d.dev.dependencyFailed", { device: after })
+  const waits = device?.WaitingFor ?? []
+  if (waits.length && (stage.kind === "waiting" || stage.kind === "queued" || stage.kind === "starting")) return t("ed.d.dev.waitingFor", { devices: waits.join(", ") })
   switch (stage.kind) {
     case "ready": return t("ed.d.dev.ready")
     case "failed": return t("ed.d.dev.failed", { reason: failureReasonLabel(device?.Scheduling?.Failure?.Reason ?? "") })

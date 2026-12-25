@@ -25,7 +25,8 @@ export function DeviceFailure({ device }: { device: DeployDeviceStatus }) {
       <span>{t("admin.exLive.failure.title", { reason: failureReasonLabel(failure.Reason) })}</span>
     </div>
     {failure.RestartCount > 0 && <div className="text-muted-foreground">{t("admin.exLive.failure.restarts", { n: failure.RestartCount })}</div>}
-    {failure.Message && <div className="break-words font-mono text-muted-foreground">{t("admin.exLive.failure.message", { message: failure.Message })}</div>}
+    {failure.Dependency && <div className="break-words text-muted-foreground">{t("admin.exLive.failure.dependency", { device: failure.Dependency })}</div>}
+    {failure.Message && !failure.Dependency && <div className="break-words font-mono text-muted-foreground">{t("admin.exLive.failure.message", { message: failure.Message })}</div>}
   </div>
 }
 
