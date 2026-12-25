@@ -1,0 +1,166 @@
+"use client";
+
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
+import {EventLoadError} from "@/components/event/EventLoadError";
+import {Search} from "lucide-react";
+import type {PublicEventInfo} from "@/types/publicEventInfo";
+import {EventBrandLogo} from "@/components/event/EventBrandLogo";
+import {EventLoading} from "@/components/event/EventLoading";
+import {EmptyState} from "@/components/ui/EmptyState";
+import {EventSelect} from "@/components/ui/EventSelect";
+import {t} from "@/i18n/t";
+import "./manageTable.css";
+
+// The admin table pattern for manage lists: a toolbar, a fixed-height scroll
+// area with a sticky header, and a footer with the total, the page and the
+// page size. Loading, error and empty states render centered in the scroll
+// area, so the block never changes size.
+
+export const MANAGE_PAGE_SIZES = [25, 50, 100];
+
+// Cursor paging with a known total: pages are walked one by one, and the
+// total gives "page X of Y". Any filter change restarts from the first page.
+type CursorPages = {cursors: Array<string | null>; index: number; pageSize: number};
+
+export function useCursorPages(initialPageSize = MANAGE_PAGE_SIZES[0]) {
+    const [state, setState] = useState<CursorPages>({cursors: [null], index: 0, pageSize: initialPageSize});
+    const next = useCallback((nextCursor: string | undefined) => {
+        if (nextCursor) setState(current => ({...current, cursors: [...current.cursors.slice(0, current.index + 1), nextCursor], index: current.index + 1}));
+    }, []);
+    const previous = useCallback(() => setState(current => ({...current, index: Math.max(0, current.index - 1)})), []);
+    const reset = useCallback(() => setState(current => current.index === 0 && current.cursors.length === 1 ? current : {...current, cursors: [null], index: 0}), []);
+    const setPageSize = useCallback((pageSize: number) => setState({cursors: [null], index: 0, pageSize}), []);
+    return {cursor: state.cursors[state.index] ?? null, page: state.index + 1, pageSize: state.pageSize, next, previous, reset, setPageSize};
+}
+
+export function ManageTableSearch({value, onChange, label}: {value: string; onChange: (value: string) => void; label: string}) {
+    return <label className="ib-input-wrap ib-input-wrap--search event-manage-table__search">
+        <Search aria-hidden="true" />
+        <input className="ib-input" type="search" placeholder={label} aria-label={label} autoComplete="off" value={value} maxLength={100}
+            onChange={event => onChange(event.target.value)}
+            onKeyDown={event => {if (event.key === "Escape" && value) {event.stopPropagation(); onChange("");}}} />
+    </label>;
+}
+
+export type ManageTableState = "loading" | "error" | "empty" | "ready";
+
+// The table, its header row and the footer always render; loading, error and
+// empty states fill the body area under the header, centered.
+export function ManageTable({event, state, loadingLabel, emptyMessage, errorMessage, onRetry, error, busy = false, cards = false, label, toolbar, footer, head, children}: {
+    event: PublicEventInfo;
+    state: ManageTableState;
+    loadingLabel: string;
+    emptyMessage: string;
+    errorMessage: string;
+    onRetry: () => void;
+    error?: unknown;
+    busy?: boolean;
+    // On a narrow block every row becomes a card: each cell under its column name (see manageTable.css).
+    cards?: boolean;
+    // Names the scroll region; the loading line stands in until a page gives its own.
+    label?: string;
+    toolbar?: ReactNode;
+    footer?: ReactNode;
+    head: ReactNode;
+    children?: ReactNode;
+}) {
+    const ready = state === "ready";
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const sectionRef = useRef<HTMLElement>(null);
+    // Full height: the block fills the page's scroll area below whatever sits
+    // above it (page header, tabs), so rows scroll inside while the column
+    // headers, toolbar and pagination stay in view. The CSS min-height keeps
+    // short viewports usable (the page scrolls then).
+    useEffect(() => {
+        const section = sectionRef.current;
+        const page = section?.closest<HTMLElement>(".ib-admin-shell__scroll");
+        if (!section || !page || typeof ResizeObserver === "undefined") return;
+        const update = () => {
+            const pageStyle = getComputedStyle(page);
+            const holder = section.parentElement;
+            const after = holder ? parseFloat(getComputedStyle(holder).paddingBottom) || 0 : 0;
+            const top = section.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+            const height = Math.floor(page.clientHeight - top - (parseFloat(pageStyle.paddingBottom) || 0) - after);
+            const value = `${Math.max(0, height)}px`;
+            if (section.style.getPropertyValue("--event-manage-table-fill") !== value) section.style.setProperty("--event-manage-table-fill", value);
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(page);
+        if (section.parentElement) observer.observe(section.parentElement);
+        return () => observer.disconnect();
+    }, []);
+    // States sit in a sticky layer as wide as the visible scroll area, so
+    // they stay centered when a narrow screen scrolls the table sideways.
+    useEffect(() => {
+        const scroll = scrollRef.current;
+        if (!scroll || typeof ResizeObserver === "undefined") return;
+        const update = () => scroll.style.setProperty("--event-manage-table-view", `${scroll.clientWidth}px`);
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(scroll);
+        return () => observer.disconnect();
+    }, []);
+    // Card rows label each cell with its column header; the labels follow every render of the rows.
+    useLayoutEffect(() => {
+        const table = scrollRef.current?.querySelector("table");
+        if (!cards || !table) return;
+        // A header's help bubble is not part of its name; a column named only for screen readers (actions, a toggle)
+        // gets no label, its cell takes the whole card width.
+        const names = [...table.querySelectorAll("thead tr:last-child th")].map(cell => {
+            const copy = cell.cloneNode(true) as Element;
+            copy.querySelectorAll(".ib-tip__bubble,[role='tooltip'],.sr-only").forEach(bubble => bubble.remove());
+            return (copy.textContent ?? "").trim();
+        });
+        for (const row of table.querySelectorAll("tbody tr")) {
+            [...row.children].forEach((cell, index) => {
+                const name = names[index] ?? "";
+                if (cell.getAttribute("data-label") !== name) cell.setAttribute("data-label", name);
+            });
+        }
+    });
+    return <section ref={sectionRef} className={cards ? "event-manage-table event-manage-table--cards" : "event-manage-table"}>
+        {toolbar && <div className="event-manage-table__toolbar">{toolbar}</div>}
+        <div ref={scrollRef} className="event-manage-table__scroll" role="region" tabIndex={0} aria-label={label ?? loadingLabel} aria-busy={state === "loading" || busy}>
+            <table className={ready ? busy ? "is-busy" : undefined : "is-state"}>
+                <thead>{head}</thead>
+                {ready ? children : <tbody><tr><td className="event-manage-table__state" colSpan={1000}><div className="event-manage-table__state-view">
+                    {state === "loading" ? <EventLoading event={event} label={loadingLabel} />
+                        : state === "error" ? <EventLoadError message={errorMessage} onRetry={onRetry} error={error} />
+                            : <EmptyState message={emptyMessage} />}
+                </div></td></tr></tbody>}
+            </table>
+        </div>
+        {footer}
+    </section>;
+}
+
+export function ManageTablePagination({event, page, pageSize, total, hasNext, busy = false, onPrevious, onNext, onPageSize}: {
+    event: PublicEventInfo;
+    page: number;
+    pageSize: number;
+    total: number;
+    hasNext: boolean;
+    busy?: boolean;
+    onPrevious: () => void;
+    onNext: () => void;
+    onPageSize: (size: number) => void;
+}) {
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    return <div className="event-manage-table__footer">
+        <div className="event-manage-table__meta">
+            <span>{t("manage.table.total", {count: total})}</span>
+            <span>{t("manage.table.page", {page, pages})}</span>
+            <span className="event-manage-table__busy">{busy && <span role="status" aria-label={t("manage.table.updating")}><EventBrandLogo event={event} className="event-loading-logo" size={16} /></span>}</span>
+        </div>
+        <div className="event-manage-table__pager">
+            <button className="ib-btn ib-btn--sm" type="button" disabled={busy || page <= 1} onClick={onPrevious}>{t("manage.table.previous")}</button>
+            <button className="ib-btn ib-btn--sm" type="button" disabled={busy || !hasNext} onClick={onNext}>{t("manage.table.next")}</button>
+        </div>
+        <div className="event-manage-table__size">
+            <span>{t("manage.table.perPage")}</span>
+            <EventSelect className="event-manage-table__size-select" ariaLabel={t("manage.table.perPage")} value={String(pageSize)} disabled={busy}
+                options={MANAGE_PAGE_SIZES.map(size => ({value: String(size), label: String(size)}))} onValueChange={value => onPageSize(Number(value))} />
+        </div>
+    </div>;
+}

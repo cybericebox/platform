@@ -1,0 +1,77 @@
+/* Event inbox uses the same notification layout as the platform administration UI. */
+.event-notifications__trigger{position:relative;flex:none}
+.event-notifications__count{position:absolute;top:-3px;right:-5px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 3px;border-radius:var(--ib-r-pill);background:var(--ib-action);color:var(--ib-on-action);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold);line-height:1}
+.event-notifications__panel{z-index:80;display:flex;flex-direction:column;width:min(32rem,calc(100vw - 24px));max-height:min(28rem,calc(100dvh - 6rem));overflow:hidden;padding:0;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised);color:var(--ib-ink)}
+.event-notifications__head{display:flex;flex:none;align-items:center;justify-content:space-between;gap:var(--ib-2);padding:var(--ib-3) var(--ib-4);border-bottom:1px solid var(--ib-line)}
+/* With tabs the head and the tab row share one border (the row draws it). */
+.event-notifications__head:has(+.event-notifications__tabs-wrap){padding-bottom:var(--ib-2);border-bottom:0}
+.event-notifications__head h2{margin:0;color:var(--ib-dim);line-height:1}
+.event-notifications__sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.event-notifications__head>div{display:flex;align-items:center;gap:var(--ib-2);flex:none}
+.event-notifications__head button,.event-notification-card__actions a,.event-notification-card__actions button{border:0;border-radius:var(--ib-r);background:transparent;color:var(--ib-action);font:var(--ib-w-medium) var(--ib-fs-12)/1.3 var(--ib-font);cursor:pointer}
+.event-notifications__head button:not(.event-notifications__icon-btn){min-height:28px;padding:var(--ib-1) var(--ib-2)}
+.event-notifications__head button:hover,.event-notification-card__actions a:hover,.event-notification-card__actions button:hover{text-decoration:underline}
+.event-notifications__head button:disabled{opacity:.4;cursor:not-allowed;text-decoration:none}
+.event-notifications__head .event-notifications__icon-btn{display:grid;place-items:center;width:32px;height:32px;padding:0;color:var(--ib-dim)}
+.event-notifications__head .event-notifications__icon-btn:hover{background:var(--ib-soft);color:var(--ib-ink);text-decoration:none}
+.event-notifications__trigger:focus-visible,.event-notifications__head button:focus-visible,.event-notification-card__actions a:focus-visible,.event-notification-card__actions button:focus-visible,.event-notification-popin button:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+.event-notifications__scroll{display:flex;min-height:160px;flex-direction:column;overflow-y:auto}
+/* Loading older messages: a short crest row under the list. */
+.event-notifications__older .event-block-state{--event-block-state-h:72px;flex:none;padding:var(--ib-3)}
+.event-notifications__list{margin:0;padding:0;list-style:none}
+.event-notifications__list li+li{border-top:1px solid var(--ib-line)}
+.event-notifications__list li{padding:var(--ib-3) var(--ib-4)}
+.event-notifications__list li:hover{background:var(--ib-soft)}
+/* A card with a link is clickable as a whole: the link's pseudo-element covers the row (keyboard and screen readers use the link itself). */
+.event-notifications__list li.is-linked{position:relative;cursor:pointer}
+.event-notifications__list li.is-linked .event-notification-card__actions a::after{content:"";position:absolute;inset:0}
+.event-notifications__list li.is-linked .event-notifications__resolve{position:relative}
+.event-notifications__error{margin:var(--ib-3);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);background:var(--ib-danger-bg);color:var(--ib-danger);font-size:var(--ib-fs-12)}
+.event-notification-card{display:flex;align-items:flex-start;gap:var(--ib-3);min-width:0;text-align:left}
+.event-notification-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:var(--ib-r)}
+.event-notification-icon.is-compact{width:32px;height:32px}
+.event-notification-card__content{min-width:0;flex:1}
+.event-notification-card__heading{display:flex;align-items:flex-start;gap:var(--ib-2);min-width:0}
+.event-notification-card__heading p{min-width:0;flex:1;margin:0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium);line-height:1.35;overflow-wrap:anywhere}
+.event-notification-card__heading p.is-unread{font-weight:var(--ib-w-semibold)}
+/* Unread = semibold title plus the word “New”; an open request = “Needs action” (a typographic chip, no dot or edge). */
+.event-notification-card__tag{flex:none;padding:1px 6px;border-radius:4px;font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium);line-height:1.4;white-space:nowrap}
+.event-notification-card__tag.is-new{background:var(--ib-soft);color:var(--ib-action)}
+.event-notification-card__tag.is-action{background:var(--ib-warn-bg);color:var(--ib-warn)}
+.event-notification-card__body{margin-top:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:1.5;overflow-wrap:anywhere}
+.event-notification-card.is-compact .event-notification-card__body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.event-notification-card__time{margin-top:6px;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-notification-card__actions{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-top:var(--ib-3)}
+.event-notification-card__actions a,.event-notification-card__actions button{display:inline-flex;align-items:center;min-height:24px;padding:0 var(--ib-1);font-size:var(--ib-fs-14);text-decoration:none}
+.event-notifications__popins{position:fixed;top:64px;right:16px;z-index:90;display:grid;gap:var(--ib-3);max-height:calc(100dvh - 80px);overflow-y:auto}
+.event-notification-popin{position:relative;width:min(360px,calc(100vw - 32px));padding:var(--ib-4) var(--ib-4) var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised);color:var(--ib-ink)}
+.event-notification-popin__content{padding-right:var(--ib-5)}
+.event-notification-popin__close{position:absolute;top:var(--ib-2);right:var(--ib-2);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--ib-r);background:transparent;color:var(--ib-dim);cursor:pointer}
+.event-notification-popin__close:hover{background:var(--ib-soft);color:var(--ib-ink)}
+.event-notification-popin__track{position:absolute;right:var(--ib-4);bottom:var(--ib-2);left:var(--ib-4);height:3px;overflow:hidden;border-radius:var(--ib-r-pill);background:var(--ib-soft)}
+.event-notification-popin__track span{display:block;width:100%;height:100%;transform-origin:left;animation:event-notification-countdown linear forwards}
+@keyframes event-notification-countdown{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.event-notification-popin__track span{animation:none}}
+/* Category tabs: the segmented control of the catalog's “Scope” switch (exercises-frontend). */
+.event-notifications__tabs-wrap{flex:none;padding:0 var(--ib-3) var(--ib-3);border-bottom:1px solid var(--ib-line)}
+.event-notifications__tabs{display:flex;align-items:center;width:100%;height:40px;padding:4px;border-radius:var(--ib-r);background:var(--ib-hero)}
+.event-notifications__tabs button{display:inline-flex;flex:1 1 auto;min-width:0;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 var(--ib-2);border:0;border-radius:calc(var(--ib-r) - 2px);background:transparent;color:var(--ib-dim);font:var(--ib-w-regular) var(--ib-fs-14)/1 var(--ib-font);cursor:pointer}
+.event-notifications__tabs button:hover{color:var(--ib-ink)}
+.event-notifications__tabs button[aria-selected="true"]{background:var(--ib-surface);color:var(--ib-ink);font-weight:var(--ib-w-medium)}
+.event-notifications__tabs button:focus-visible{outline:2px solid var(--ib-action);outline-offset:0}
+.event-notifications__tab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-notifications__tab-count{color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums}
+/* Row meta: time (or who resolved it) on the left, the event label on the right. */
+.event-notifications__meta{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:var(--ib-2)}
+.event-notifications__meta>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-notifications__event{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 6px;border-radius:4px;background:var(--ib-soft);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
+/* Resolved requests stay in the list, greyed. */
+.event-notifications__list li.is-resolved .event-notification-card__heading p{color:var(--ib-dim);font-weight:var(--ib-w-regular)}
+.event-notification-card__actions .event-notifications__resolve{display:inline-flex;align-items:center;gap:4px;font-size:var(--ib-fs-12)}
+.event-notification-card__actions .event-notifications__resolve:disabled{color:var(--ib-faint);cursor:not-allowed;text-decoration:none}
+.event-notifications__resolve .event-block-state{--event-block-state-h:0;flex:none;padding:0}
+.event-notifications__resolve .event-loading-logo{width:14px;height:14px}
+/* Event-site footer: “N more in other events →” to the landing inbox. */
+.event-notifications__other{display:flex;flex:none;align-items:center;justify-content:center;gap:4px;padding:10px var(--ib-4);border-top:1px solid var(--ib-line);color:var(--ib-action);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium);text-decoration:none}
+.event-notifications__other:hover{background:var(--ib-soft)}
+.event-notifications__other:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}

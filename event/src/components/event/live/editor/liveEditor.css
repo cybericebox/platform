@@ -1,0 +1,284 @@
+/* Live editor (/manage/live): toolbar, palette of widget previews, the scaled
+   screen, and the settings panel (screen or selected widget). */
+.event-live-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-4)}
+.event-live-editor__heading{display:flex;justify-content:space-between;align-items:center;gap:var(--ib-3);flex-wrap:wrap}
+.event-live-editor__heading h1{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-24)}
+.event-live-editor__title{display:flex;align-items:center;gap:var(--ib-2)}
+.event-live-editor__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--ib-2);flex-wrap:wrap;margin-left:auto}
+.event-live-editor__status{display:inline-flex;align-items:center;gap:var(--ib-2);padding-right:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-editor__status.is-problem{color:var(--ib-danger)}
+.event-live-editor__status button{padding:0;border:0;background:none;color:var(--ib-ink);font:inherit;text-decoration:underline;cursor:pointer}
+.event-live-field__label{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3}
+
+/* Scenes: one tab per event state, its name over its status (“now”, “own”, “as “In progress””). */
+/* The state tabs: a one-line segmented control in the toolbar row, at the height of its fields. */
+.event-live-scenes__tabs{display:flex;flex-wrap:wrap;align-self:flex-end;gap:2px;max-width:100%;padding:3px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-seg-bg,var(--ib-paper));scrollbar-width:none}
+/* The mode select is as wide as its longer option. */
+.event-live-editor__tool--mode .event-select{width:auto;min-width:14rem}
+/* Row 1: the screen mode and the state tabs; row 2: templates, copy, grid, undo. */
+.event-live-editor__break{flex-basis:100%;height:0}
+.event-live-scene-cell{position:relative;display:inline-flex}
+.event-live-scene{padding:6px var(--ib-3);border:1px solid transparent;border-radius:var(--ib-r);background:transparent;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-14,14px);font-weight:var(--ib-w-semibold,600);line-height:1.2;white-space:nowrap;cursor:pointer}
+.event-live-scene-cell.is-now .event-live-scene{padding-right:calc(var(--ib-3) + 12px)}
+.event-live-scene:hover{color:var(--ib-ink)}
+.event-live-scene[aria-selected="true"]{border-color:var(--ib-line);background:var(--ib-raised);color:var(--ib-ink)}
+.event-live-scene:focus-visible{outline:2px solid var(--ib-action);outline-offset:0}
+/* The live state's dot (owner's choice); its hit area is larger than the dot for a tap. */
+.event-live-scene__now{position:absolute;top:50%;right:4px;width:20px;height:20px;transform:translateY(-50%);cursor:help}
+.event-live-scene__now::after{content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;border-radius:50%;background:var(--ib-ok);transform:translate(-50%,-50%)}
+.event-live-editor__toolbar{display:flex;align-items:flex-start;gap:var(--ib-3);flex-wrap:wrap}
+.event-live-editor__tool{display:flex;align-items:center;gap:6px;min-width:0}
+.event-live-editor__tool>.event-brand-field__head{flex:none;white-space:nowrap}
+.event-live-editor__tool .event-select{width:170px}
+.event-live-editor__template{align-self:start;white-space:nowrap}
+.event-live-editor__applied{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+/* “Layout template” dialog: a grid of live template cards. */
+.event-dialog:has(.event-live-templates){--ib-modal-w:820px}
+.event-live-templates{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:var(--ib-3)}
+.event-live-template{display:grid;align-content:start;gap:6px;padding:8px;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-paper);color:var(--ib-ink);font:inherit;text-align:left;cursor:pointer}
+.event-live-template:hover{border-color:var(--ib-dim)}
+.event-live-template[aria-checked="true"]{border-color:var(--ib-action);outline:1px solid var(--ib-action)}
+.event-live-template:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+.event-live-template strong{font-size:var(--ib-fs-14,14px);font-weight:var(--ib-w-semibold,600)}
+.event-live-template>span:last-child{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35}
+.event-live-template strong em{margin-left:6px;color:var(--ib-dim);font-size:var(--ib-fs-12);font-style:normal;font-weight:var(--ib-w-medium,500)}
+/* “Full show”: the three scenes of the chain side by side, across the whole row. */
+.event-live-template--show{grid-column:1/-1}
+.event-live-template__scenes{display:flex;gap:var(--ib-2);flex-wrap:wrap}
+.event-live-template__scenes>span{display:grid;gap:4px}
+.event-live-template__scenes small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-live-templates__warning{margin:0;color:var(--ib-warn);font-size:var(--ib-fs-13)}
+.event-live-editor__history{display:flex;gap:4px;align-self:flex-end;margin-left:auto}
+.event-live-editor__icon{justify-content:center;width:36px;padding:0}
+.event-live-editor__custom-grid>div{display:flex;align-items:center;gap:6px;color:var(--ib-dim)}
+.event-live-editor__custom-grid input{width:72px}
+.event-live-editor__custom-grid small{color:var(--ib-danger);font-size:var(--ib-fs-12)}
+
+.event-live-editor__workspace{display:grid;grid-template-columns:220px minmax(0,1fr) 360px;gap:var(--ib-3);align-items:start;min-width:0}
+.event-live-editor__palette,.event-live-editor__properties{display:grid;align-content:start;gap:var(--ib-2);min-width:0;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
+
+.event-live-editor__palette h2{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16)}
+.event-live-editor__palette>p{margin:0 0 var(--ib-1,4px);color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-live-palette-item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;padding:6px;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-13);text-align:left;cursor:grab}
+.event-live-palette-item:hover{border-color:var(--ib-dim)}
+.event-live-palette-item:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+.event-live-palette-item:active{cursor:grabbing}
+.event-live-palette-item:disabled{opacity:.5;cursor:not-allowed}
+.event-live-palette-item>span:last-child{display:grid;gap:1px;min-width:0}
+.event-live-palette-item b{font-weight:var(--ib-w-medium,500)}
+.event-live-palette-item small{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3}
+.event-live-palette-group{display:grid;gap:6px}
+.event-live-palette-group h3{margin:var(--ib-2) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold,600);letter-spacing:.04em;text-transform:uppercase}
+.event-live-palette-search{width:100%}
+.event-live-palette-preview{display:grid;justify-items:center;gap:var(--ib-2)}
+.event-live-palette-preview p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-palette-preview .event-live-palette-preview__blocked{color:var(--ib-warn)}
+
+/* “Preview”: the screen over the whole window, scaled to fit, on black like a
+   switched-off projector around it; the controls in the corner. */
+.event-live-show{position:fixed;inset:0;z-index:300;display:grid;background:#000}
+.event-live-show__stage{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
+.event-live-show__frame{position:relative;overflow:hidden}
+.event-live-show__controls{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px);opacity:.92}
+.event-live-show__data{display:flex;gap:4px}
+.event-live-show__data button[aria-pressed="true"]{background:var(--ib-brand-hover)}
+.event-live-show__data button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Scaled miniature of a live canvas (palette and theme previews). */
+.live-mini{display:grid;place-items:center;overflow:hidden;border-radius:4px;background:var(--ev-brand,#211a52);pointer-events:none}
+.live-mini--light{background:#F7F7F9;outline:1px solid var(--ib-line);outline-offset:-1px}
+.live-mini__view{position:relative;display:block;overflow:hidden}
+.live-mini__view--light{background:#F7F7F9}
+.live-mini__native{position:absolute;top:0;left:0;display:block;transform-origin:0 0}
+
+.event-live-editor__stage{display:grid;gap:var(--ib-2);min-width:0;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
+.event-live-editor__stage-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);flex-wrap:wrap}
+.event-live-editor__formats{display:flex;align-items:center;gap:var(--ib-2);flex-wrap:wrap}
+/* Shape tabs use the segmented look; the selected tab is raised like a pressed button. */
+.event-live-editor__formats .ib-seg>button[aria-selected="true"]{background:var(--ib-raised);border-color:var(--ib-line);color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
+.event-live-editor__format-mode{display:flex;align-items:center;gap:4px}
+.event-live-editor__format-note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-live-editor__stage-note{color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums}
+/* “Preview”: the target resolution of the preview (K1). */
+.event-live-editor__preview{display:flex;align-items:center;gap:var(--ib-2)}
+.event-live-editor__preview>span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-live-editor__stage-meta{position:relative;display:flex;align-items:center;justify-content:space-between;gap:var(--ib-2);min-height:24px;flex-wrap:wrap}
+/* Text warnings: a counter by the stage; the list opens on demand, so the canvas does not move. */
+.event-live-editor__warnings-toggle{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid var(--ib-warn);border-radius:999px;background:var(--ib-warn-bg);color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-12);cursor:pointer}
+.event-live-editor__warnings-toggle svg{color:var(--ib-warn)}
+/* Only floor notes (the screen raises small text itself): quiet, not a warning. */
+.event-live-editor__warnings-toggle.is-quiet{border-color:var(--ib-line);background:transparent;color:var(--ib-dim)}
+.event-live-editor__warnings-toggle:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+.event-live-editor__custom-size{display:flex;align-items:flex-end;gap:var(--ib-2);flex-wrap:wrap}
+.event-live-editor__custom-size label{display:grid;gap:5px}
+.event-live-editor__custom-size input{width:120px}
+.event-live-editor__screen-box{display:grid;justify-items:center;min-width:0}
+.event-live-editor__screen{position:relative;justify-self:center;width:min(100%,calc(70vh * var(--live-aspect)));aspect-ratio:var(--live-aspect);overflow:hidden;border:1px solid var(--ib-line)}
+.event-live-editor__native{position:absolute;top:0;left:0;box-sizing:border-box;background:var(--ev-brand,#211a52);transform:scale(var(--live-preview-scale,1));transform-origin:0 0}
+.event-live-editor__native.is-light{background:#F7F7F9}
+.event-live-editor__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+
+.event-live-editor__back{justify-self:start;padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-13);cursor:pointer}
+.event-live-editor__back:hover{color:var(--ib-ink)}
+.event-live-settings{display:grid;gap:var(--ib-3);min-width:0}
+.event-live-settings h3{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16)}
+.event-live-settings__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-field{display:grid;gap:5px;min-width:0}
+.event-live-field .event-brand-field__head{display:flex;align-items:center;flex-wrap:nowrap;gap:var(--ib-1);min-width:0;font-size:var(--ib-fs-13);line-height:1.3}
+.event-live-field .event-brand-field__head>label,.event-live-field .event-brand-field__head>span:first-child{min-width:0;overflow-wrap:anywhere}
+.event-live-field .event-brand-help{flex:none}
+.event-live-field>small{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35}
+.event-live-field .event-select,.event-live-field input,.event-live-field textarea{width:100%}
+.event-live-field textarea{min-height:calc(3lh + 14px);max-height:60vh;resize:vertical}
+.event-live-settings__slider{display:flex;align-items:center;gap:var(--ib-3)}
+.event-live-settings__slider output{min-width:4ch;color:var(--ib-ink);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums;text-align:right}
+.event-live-settings__freeze{display:grid;gap:4px}
+.event-live-settings__freeze .ib-switch{align-items:flex-start}
+.event-live-settings__freeze>small{padding-left:40px;color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35}
+.event-live-settings__place{display:grid;gap:var(--ib-2)}
+.event-live-settings__cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-3) var(--ib-3);align-items:start}
+.event-live-settings__distribute{display:grid;gap:6px}
+.event-live-settings__distribute>.ib-tip{display:flex;min-width:0}
+.event-live-settings__distribute .ib-btn{flex:1;justify-content:flex-start;min-width:0;white-space:normal;text-align:left}
+.event-live-settings__head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ib-2)}
+.event-live-settings__head h3{min-width:0}
+.event-live-settings__remove{flex:none;color:var(--ib-danger)}
+.event-live-settings__remove:hover:not(:disabled){background:color-mix(in srgb,var(--ib-danger) 10%,transparent);color:var(--ib-danger)}
+.event-live-settings__section{display:grid;gap:var(--ib-3);min-width:0}
+.event-live-settings__section h4{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.event-live-settings__section+.event-live-settings__section{padding-top:var(--ib-3);border-top:1px solid var(--ib-line)}
+.event-live-switch{display:flex;align-items:flex-start;gap:6px}
+.event-live-switch .ib-switch{flex:1;min-width:0}
+.event-live-field__warning{color:var(--ib-warn)}
+.event-live-logos-editor .event-block-state{--event-block-state-h:96px}
+.event-live-logo-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.event-live-logo-row{display:grid;grid-template-columns:24px 44px 44px minmax(0,1fr) repeat(2,28px);align-items:center;gap:4px;padding:4px;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper)}
+.event-live-logo-row.is-dragging{opacity:.4}
+.event-live-logo-row button{display:inline-grid;grid-auto-flow:column;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-dim);cursor:pointer}
+.event-live-logo-row button:hover:not(:disabled){background:var(--ib-soft);color:var(--ib-ink)}
+.event-live-logo-row button:disabled{opacity:.35;cursor:default}
+.event-live-logo-row__grip{cursor:grab;touch-action:none}
+.event-live-logo-row__preview{display:grid;place-items:center;height:28px;border-radius:3px;overflow:hidden}
+.event-live-logo-row__preview.is-light{background:#F7F7F9;outline:1px solid var(--ib-line);outline-offset:-1px}
+.event-live-logo-row__preview.is-dark{background:var(--ev-brand,#211a52)}
+.event-live-logo-row__preview img{max-width:90%;max-height:80%;object-fit:contain}
+.event-live-logo-row__name{display:grid;min-width:0;overflow:hidden;color:var(--ib-ink);font-size:var(--ib-fs-12);text-overflow:ellipsis;white-space:nowrap}
+.event-live-logo-row__name small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+
+.event-live-themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-2)}
+.event-live-theme{display:grid;gap:6px;justify-items:start;padding:6px;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-12);text-align:left;cursor:pointer}
+.event-live-theme:hover{border-color:var(--ib-dim)}
+.event-live-theme[aria-checked="true"]{border-color:var(--ib-action);outline:1px solid var(--ib-action)}
+.event-live-theme:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+.event-live-theme:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* A problem of the screen: a bar over the top edge of the canvas, out of the flow, so the canvas never moves. */
+.event-live-editor__error{position:absolute;top:8px;left:8px;right:8px;z-index:5;display:flex;align-items:flex-start;gap:var(--ib-2);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-danger);border-radius:var(--ib-r);background:var(--ib-surface);color:var(--ib-danger);font-size:var(--ib-fs-13)}
+.event-live-editor__error>span{flex:1;min-width:0}
+.event-live-editor__error button{display:grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:inherit;cursor:pointer}
+.event-live-editor__error button:hover{background:var(--ib-soft)}
+.event-live-editor__error button:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+/* The open list lies over the stage, so the canvas never moves. */
+.event-live-editor__warnings{position:absolute;top:calc(100% + 4px);right:0;z-index:5;display:block;width:min(560px,100%);max-height:50vh;margin:0;overflow-y:auto;padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-warn);border-radius:var(--ib-r);background:var(--ib-paper);color:var(--ib-ink);list-style:none}
+.event-live-editor__warnings.is-quiet{border-color:var(--ib-line)}
+.event-live-editor__warnings ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.event-live-editor__warnings button{display:inline-flex;align-items:flex-start;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:var(--ib-fs-13);text-align:left;cursor:pointer}
+.event-live-editor__warnings button svg{flex:none;margin-top:2px}
+.event-live-editor__warnings button:hover{text-decoration:underline}
+/* A problem carries the warning colour; a note stays neutral. */
+.event-live-editor__warnings li.is-fit svg,.event-live-editor__legend .is-fit svg{color:var(--ib-warn)}
+.event-live-editor__warnings li.is-floor button{color:var(--ib-dim)}
+.event-live-editor__warnings li.is-floor svg,.event-live-editor__legend .is-floor svg{color:var(--ib-dim)}
+.event-live-editor__legend{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 var(--ib-2);padding-bottom:var(--ib-2);border-bottom:1px solid var(--ib-line);font-size:var(--ib-fs-12)}
+.event-live-editor__legend dt{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.event-live-editor__legend dd{margin:0;color:var(--ib-dim)}
+/* Fact chips: several numbers on or off. */
+.event-live-chips{display:flex;flex-wrap:wrap;gap:6px}
+.event-live-chips>button{min-height:30px;padding:0 10px;border:1px solid var(--ib-line);border-radius:999px;background:var(--ib-paper);color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-13);cursor:pointer}
+.event-live-chips>button[aria-pressed="true"]{border-color:var(--ib-action);background:color-mix(in srgb,var(--ib-action) 12%,var(--ib-paper));color:var(--ib-ink)}
+.event-live-chips>button:disabled{opacity:.5;cursor:not-allowed}
+.event-live-chips>button:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+
+@media(max-width:1100px){
+  .event-live-editor__workspace{grid-template-columns:220px minmax(0,1fr)}
+  .event-live-editor__properties{grid-column:1/-1}
+}
+@media(max-width:760px){
+  .event-live-editor__workspace{grid-template-columns:minmax(0,1fr)}
+  /* E8: on a phone the editor previews and publishes; building happens on a wider screen. */
+  .event-live-editor__palette,.event-live-editor__note{display:none}
+  .event-live-editor__stage{padding:6px}
+  .event-live-editor__actions{margin-left:0}
+  .event-live-scene{min-width:0}
+}
+
+/* “Screen link” dialog. */
+.event-dialog:has(.event-live-links){--ib-modal-w:640px}
+.event-live-links{display:grid;gap:var(--ib-4)}
+.event-live-links__create{display:flex;align-items:flex-end;gap:var(--ib-2);flex-wrap:wrap}
+.event-live-links__create .event-live-field{flex:1 1 200px}
+.event-live-links__fresh{display:grid;gap:6px;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
+.event-live-links__fresh small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-live-links__url{display:flex;gap:var(--ib-2)}
+.event-live-links__url input{flex:1;min-width:0;font-family:var(--font-geist-mono,ui-monospace,monospace);font-size:var(--ib-fs-12)}
+.event-live-links>.event-block-state{--event-block-state-h:140px}
+.event-live-links__state{display:grid;gap:var(--ib-3)}
+.event-live-links__status{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-13)}
+.event-live-links__hidden{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-links__actions{display:flex;gap:var(--ib-2);flex-wrap:wrap}
+
+.event-live-logo-row>.event-manage-validation{grid-column:1/-1;min-width:0}
+
+/* “Own pictures” of places 1–3: three square pickers in a row. */
+.event-live-place-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ib-2)}
+.event-live-place-image{position:relative;display:grid;gap:4px;color:var(--ib-dim);font-size:var(--ib-fs-12);cursor:pointer}
+.event-live-place-image__box{display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border:1px dashed var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-dim)}
+.event-live-place-image__box img{width:100%;height:100%;object-fit:contain}
+.event-live-place-image input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.event-live-place-image input:disabled{cursor:not-allowed}
+.event-live-place-image:has(input:focus-visible) .event-live-place-image__box{outline:2px solid var(--ib-action);outline-offset:1px}
+
+/* A wide window: the editor fills the visible shell exactly, so the page never
+   scrolls. The palette and the settings scroll by themselves; the screen takes
+   the room left in the middle column and is always seen whole. */
+@media(min-width:1101px){
+  .event-live-editor{height:calc(var(--ib-shell-h,100dvh) - var(--ib-topbar-h,56px) - var(--ib-6) * 2);grid-template-rows:auto auto minmax(0,1fr);gap:var(--ib-3)}
+  .event-live-editor__workspace{grid-template-columns:240px minmax(0,1fr) 340px;align-items:stretch;min-height:0}
+  .event-live-editor__palette,.event-live-editor__properties{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .event-live-editor__stage{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .event-live-editor__screen-box{flex:1 1 0;min-height:0;container-type:size;align-content:center}
+  .event-live-editor__screen{width:min(100cqw,calc(100cqh * var(--live-aspect)))}
+}
+
+/* The settings tabs of a block: one row over the panel. */
+.event-live-settings__tabs{margin-bottom:var(--ib-2)}
+.event-live-settings__panel{display:grid;gap:var(--ib-3)}
+
+/* “Screen”: the select of the event's screens and the actions on the open one, in the header. */
+.event-live-screens{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ib-2);min-width:0}
+.event-live-screens__label{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-screens .event-select{width:auto;min-width:12rem;max-width:20rem}
+.event-live-screens>.event-manage-validation{flex-basis:100%}
+
+/* A compact editor (owner, 2026-10-22): one header row (title, screen, status,
+   undo and the icon actions, “Publish”), one toolbar row with the labels
+   beside their fields, the screen at the top of its column. */
+.event-live-editor__heading{flex-wrap:nowrap}
+.event-live-editor__heading>.event-live-screens{margin-right:auto}
+.event-live-editor__actions{flex-wrap:nowrap}
+.event-live-editor__toolbar{align-items:center;row-gap:var(--ib-2)}
+.event-live-editor__toolbar .event-live-scenes__tabs{align-self:center}
+.event-live-editor__toolbar>.event-live-editor__history{margin-left:auto}
+.event-live-editor__stage-meta{gap:var(--ib-2);justify-content:flex-start}
+.event-live-editor__stage-meta>.event-live-editor__warnings-toggle{margin-left:auto}
+@media(min-width:1101px){.event-live-editor__screen-box{align-content:start}}
+.event-live-palette-item b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-live-palette-item small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* The «⋯» menu of the screen: its actions, the delete one in the danger colour. */
+.event-live-screens__menu{min-width:220px}
+.event-live-screens__menu .ib-listbox__opt{display:flex;align-items:center;gap:8px}
+.event-live-screens__danger{color:var(--ib-danger)}
+.event-live-screens__separator{height:1px;margin:4px 0;background:var(--ib-line)}
+.event-live-screens__note{margin:2px 10px 4px;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-live-screens__busy{display:inline-flex;align-items:center;gap:6px;color:var(--ib-dim);font-size:var(--ib-fs-13)}

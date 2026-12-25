@@ -1,0 +1,34 @@
+/* EventDateTimePicker: trigger + calendar popover (1px border, no shadow). */
+.event-date-picker__trigger{display:flex;align-items:center;gap:var(--ib-2);text-align:left;cursor:pointer}
+.event-date-picker__trigger>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-date-picker__trigger svg{flex:none;color:var(--ib-dim)}
+.event-date-picker__trigger:disabled{cursor:not-allowed}
+.event-date-picker__placeholder{color:var(--ib-dim)}
+.event-date-picker__value{font-variant-numeric:tabular-nums}
+.event-date-picker__zone{flex:none;color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums;white-space:nowrap}
+.event-date-picker__popover{z-index:1200;display:grid;gap:var(--ib-2);width:min(340px,calc(100vw - 16px));max-height:var(--radix-popover-content-available-height);overflow-y:auto;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised);color:var(--ib-ink);outline:0}
+.event-date-picker__month{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-2)}
+.event-date-picker__month strong{font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold);text-transform:capitalize}
+.event-date-picker__month button,.event-date-picker__day{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:var(--ib-r);background:transparent;color:var(--ib-ink);cursor:pointer}
+.event-date-picker__month button:hover,.event-date-picker__day:hover{background:var(--ib-soft)}
+.event-date-picker__month button:focus-visible,.event-date-picker__day:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+.event-date-picker__weekdays,.event-date-picker__days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));justify-items:center;gap:2px;text-align:center}
+.event-date-picker__weekdays{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-date-picker__day{width:100%;max-width:34px;font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums}
+.event-date-picker__day.is-other-month{color:var(--ib-dim)}
+.event-date-picker__day.is-today{font-weight:var(--ib-w-semibold);text-decoration:underline;text-underline-offset:3px}
+.event-date-picker__day.is-selected,.event-date-picker__day.is-selected:hover{background:var(--ib-action);color:var(--ib-on-action)}
+.event-date-picker__footer{display:grid;gap:var(--ib-3);padding-top:var(--ib-3)}
+.event-date-picker__time{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ib-2);font-size:var(--ib-fs-13)}
+.event-date-picker__part{display:inline-flex;align-items:center;gap:var(--ib-1)}
+.event-date-picker__time input{width:40px;height:32px;padding:0 var(--ib-1);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface);color:var(--ib-ink);font:inherit;font-variant-numeric:tabular-nums;text-align:center}
+.event-date-picker__time input:focus-visible{outline:2px solid var(--ib-action);outline-offset:0;border-color:transparent}
+.event-date-picker__time .event-date-picker__zone{margin-left:auto}
+.event-date-picker__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--ib-2)}
+.event-date-picker__actions .ib-btn{min-height:32px;padding:0 var(--ib-3);font-size:var(--ib-fs-12)}
+/* Phones: the short date keeps the time visible; the zone offset stays in the popover footer. */
+.event-date-picker__short{display:none}
+@media(max-width:480px){
+  .event-date-picker__long,.event-date-picker__trigger .event-date-picker__zone,.event-date-picker__trigger>.ib-tip{display:none}
+  .event-date-picker__short{display:inline}
+}

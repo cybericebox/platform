@@ -1,0 +1,11 @@
+/* LiveStatus: the “Live” / “Auto-refresh” chip with the last update time. */
+.event-live-status{display:flex;flex:none;align-items:center;gap:var(--ib-2)}
+.event-live-status__body{display:grid;justify-items:end;gap:2px;border-radius:var(--ib-r-sm);text-align:right}
+.event-live-status__body:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+.event-live-status__state{display:inline-flex;align-items:center;gap:var(--ib-1);color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+.event-live-status.is-live .event-live-status__state{color:var(--ib-ok)}
+.event-live-status.is-reconnecting .event-live-status__state{color:var(--ib-dim)}
+.event-live-status.is-offline .event-live-status__state{color:var(--ib-warn)}
+.event-live-status__updated{color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:640px){.event-live-status{align-self:flex-start}.event-live-status__body{justify-items:start;text-align:left}}
+.event-manage-heading__actions:has(.event-live-status){align-items:center;gap:var(--ib-4)}

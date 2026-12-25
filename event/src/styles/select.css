@@ -1,0 +1,36 @@
+/* Select
+   1) Native: <span class="ib-select"><select class="ib-input">…</select><svg chevron/></span>  (--sm for 32)
+   2) Custom listbox look: button.ib-select__trigger[aria-haspopup=listbox] + ul.ib-listbox[role=listbox] > li.ib-listbox__opt[role=option]
+      Selected option: [aria-selected=true] (check icon), keyboard-highlighted: .is-active. Overlay: hairline + overlay shadow. */
+
+.ib-select{position:relative;display:inline-flex;width:100%}
+.ib-select>select.ib-input{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer}
+.ib-select>svg{position:absolute;right:10px;top:50%;width:16px;height:16px;margin-top:-8px;color:var(--ib-dim);pointer-events:none;
+  stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib-select--sm>select.ib-input{height:var(--ib-control-h);font-size:var(--ib-fs-13)}
+.ib-select--inline{width:auto}
+.ib-select>select:disabled{cursor:not-allowed}
+.ib-select>select:disabled~svg{color:var(--ib-faint)}
+
+/* custom trigger — same box as input */
+.ib-select__trigger{display:flex;align-items:center;gap:var(--ib-2);text-align:left;cursor:pointer;padding-right:10px}
+.ib-select__trigger>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib-select__trigger>.ib-select__ph{color:var(--ib-faint)}
+.ib-select__trigger>svg{width:16px;height:16px;flex:none;color:var(--ib-dim);stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib-select__trigger[aria-expanded="true"]{outline:2px solid var(--ib-action);outline-offset:-1px;border-color:var(--ib-action)}
+
+.ib-listbox{list-style:none;margin:var(--ib-1) 0 0;padding:var(--ib-1);min-width:200px;max-height:264px;overflow:auto;
+  background:var(--ib-raised);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);box-shadow:var(--ib-shadow-overlay)}
+.ib-listbox__opt{display:flex;align-items:center;gap:var(--ib-2);height:var(--ib-control-h);padding:0 var(--ib-2) 0 10px;border-radius:var(--ib-r-sm);
+  color:var(--ib-ink);font-size:var(--ib-fs-14);cursor:pointer}
+.ib-listbox__opt>svg{width:16px;height:16px;margin-left:auto;flex:none;visibility:hidden;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib-listbox__opt:hover,.ib-listbox__opt.is-active,.ib-listbox__opt[data-highlighted]{background:var(--ib-soft)}
+.ib-listbox__opt[aria-selected="true"],.ib-listbox__opt[data-state="checked"]{font-weight:var(--ib-w-semibold)}
+.ib-listbox__opt[aria-selected="true"]>svg,.ib-listbox__opt[data-state="checked"]>svg{visibility:visible}
+.ib-listbox__opt[aria-disabled="true"],.ib-listbox__opt[data-disabled]{color:var(--ib-faint);cursor:not-allowed;background:none}
+.ib-listbox__opt .ib-num{margin-left:auto;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.ib-listbox__opt .ib-num+svg{margin-left:var(--ib-2)}
+.ib-listbox__opt:hover .ib-num,.ib-listbox__opt.is-active .ib-num{color:var(--ib-body)}
+
+/* Portal menus must clear sticky board headers and form fields, including in native dialogs. */
+.event-select__menu{z-index:80}

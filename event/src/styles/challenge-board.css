@@ -1,0 +1,19 @@
+/* Participant board: a single task grid grouped by the organizer, with URL-owned filters. */
+
+.ib-board{--ib-board-bg:var(--ib-paper);display:flex;flex-direction:column;min-height:0;background:var(--ib-board-bg)}
+.ib-board--surface{--ib-board-bg:var(--ib-surface)}   /* board inside a card/panel on --ib-surface (landing demo, admin preview): sticky headers match the panel */
+.ib-board__bar{display:flex;align-items:center;gap:var(--ib-3);flex-wrap:wrap;padding:0 0 var(--ib-3);border-bottom:1px solid var(--ib-line)}
+.ib-board__body{min-height:0;overflow:auto;padding-bottom:var(--ib-6)}
+.ib-board__cat{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;gap:10px;padding:var(--ib-3) 0 var(--ib-2);background:var(--ib-board-bg)}
+.ib-board__cat .ib-tip{min-width:6ch}
+.ib-board__cat h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:var(--ib-w-semibold)}
+.ib-board__count{flex:none}
+.ib-board__count{font:var(--ib-fs-12) var(--ib-mono);color:var(--ib-dim)}
+.ib-board__rest{flex:0 1 auto;min-width:0;margin-left:auto;text-align:right;font-size:var(--ib-fs-12);color:var(--ib-faint)}
+.ib-board__rest .ib-num{color:var(--ib-dim)}
+
+.ib-board__empty{padding:56px 0;text-align:center;color:var(--ib-dim)}
+.ib-board__empty b{display:block;color:var(--ib-ink);font-size:15px;font-weight:var(--ib-w-semibold);margin-bottom:var(--ib-1)}
+.ib-board__empty .ib-btn{margin-top:14px}
+/* Empty filter result: EmptyState centered in the board, action below it. */
+.ib-board__state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:var(--ib-6)}

@@ -1,0 +1,21 @@
+/* Event-owned additions to the DS tooltip (tooltip.css is a verbatim copy). */
+/* Local (event): rich bubble content (.ib-tip__copy) */
+.ib-tip__bubble:has(.ib-tip__copy){max-width:min(320px,calc(100vw - 24px));padding:10px 12px;line-height:1.45}
+.ib-tip__copy{display:grid;gap:6px;min-width:0;white-space:normal}
+.ib-tip__point{position:relative;padding-left:12px;font-weight:var(--ib-w-regular)}
+.ib-tip__point::before{content:"•";position:absolute;left:0}
+
+/* Local: a closed bubble is scaled to a point so it never widens the page (horizontal scroll on phones).
+   The point is the bubble's untranslated left edge = the trigger's centre line, on the edge that faces the trigger,
+   so it always sits inside the page (with the default centre origin it landed half a bubble right of the trigger).
+   EventTooltip rebuilds the box from that point. */
+.ib-tip__bubble{scale:0;transform-origin:0 100%}
+.ib-tip--bottom>.ib-tip__bubble{transform-origin:0 0}
+@media (hover:hover){.ib-tip:hover>.ib-tip__bubble{scale:1}}
+.ib-tip:not(.ib-tip--help):has(:focus-visible)>.ib-tip__bubble,.ib-tip.is-open>.ib-tip__bubble{scale:1}
+.ib-tip.is-dismissed>.ib-tip__bubble{scale:0}
+
+/* Optional top-layer bubbles for controls inside clipped native dialogs. */
+.ib-tip--floating>.ib-tip__bubble[popover]{position:fixed;inset:auto;margin:0;transform:none;scale:1;max-width:min(280px,calc(100vw - 24px))}
+.ib-tip--floating>.ib-tip__bubble[popover]:not(:popover-open){display:none}
+.ib-tip--floating>.ib-tip__bubble[popover]:popover-open{opacity:1;visibility:visible;pointer-events:auto;transition:none}

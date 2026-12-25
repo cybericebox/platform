@@ -1,0 +1,358 @@
+/* Live screen (LIVE-CONSTRUCTOR.md, EVENT-THEME §3.4). Sizes are in --live-u
+   (canvas height / 36 × text scale) with LED floors, see liveText.ts. */
+.live-canvas{--live-bg:var(--ev-brand,#211a52);--live-ink:#fff;--live-dim:color-mix(in srgb,var(--ev-brand,#211a52),#fff 86%);--live-faint:color-mix(in srgb,var(--ev-brand,#211a52),#fff 60%);--live-line:color-mix(in srgb,var(--ev-brand,#211a52),#fff 17%);--live-lead:color-mix(in srgb,var(--ev-brand,#211a52),#fff 4%);--live-tile:color-mix(in srgb,var(--ev-brand,#211a52),#fff 13%);--live-accent:var(--ev-accent-live,#fff);--live-logo-filter:brightness(0) invert(1);--live-logo-ink:rgba(255,255,255,.88);--live-pad:max(6px,calc(var(--live-u) * .4));container-type:size;display:grid;grid-template-columns:repeat(var(--live-cols),minmax(0,1fr));grid-template-rows:repeat(var(--live-rows),minmax(0,1fr));gap:0;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--live-bg);color:var(--live-ink);font-family:var(--font-geist-sans,var(--ib-font,Arial,sans-serif))}
+.live-canvas--light{--live-bg:#F7F7F9;--live-ink:#16152B;--live-dim:#5A5A70;--live-faint:#66667A;--live-line:#E4E4EC;--live-lead:color-mix(in srgb,#fff,var(--ev-accent-light,#211a52) 8%);--live-tile:#E4E4EC;--live-accent:var(--ev-accent-light,#211a52);--live-logo-filter:brightness(0);--live-logo-ink:rgba(22,21,43,.85)}
+/* “Classic light”: a brand band across the first grid row. */
+.live-canvas--light::before{content:"";grid-column:1/-1;grid-row:1;background:var(--ev-brand,#211a52)}
+.live-widget--band{--live-ink:#fff;--live-dim:color-mix(in srgb,var(--ev-brand,#211a52),#fff 86%);--live-faint:color-mix(in srgb,var(--ev-brand,#211a52),#fff 60%);--live-line:color-mix(in srgb,var(--ev-brand,#211a52),#fff 17%);--live-tile:color-mix(in srgb,var(--ev-brand,#211a52),#fff 13%);--live-accent:var(--ev-accent-live,#fff);--live-logo-filter:brightness(0) invert(1);--live-logo-ink:rgba(255,255,255,.88)}
+.live-widget--masked{background:var(--live-bg)}
+.live-canvas--grid{background-image:linear-gradient(to right,var(--live-line) 1px,transparent 1px),linear-gradient(to bottom,var(--live-line) 1px,transparent 1px);background-size:calc(100% / var(--live-cols)) calc(100% / var(--live-rows))}
+.live-widget{position:relative;display:block;min-width:0;min-height:0;overflow:hidden;padding:var(--live-pad);border:0;border-radius:0;background:transparent;color:var(--live-ink);text-align:left;font:inherit;cursor:default}
+.live-widget>.event-block-state{--event-block-state-h:0;height:100%;padding:0}
+.live-widget h2{flex:none;height:calc(var(--live-fs-caption) * 1.8);margin:0;overflow:hidden;color:var(--live-faint);font-size:var(--live-fs-caption);font-weight:500;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+/* A list caption holds the title and, for a paged table, “11–17 of 47” with
+   a thin bar that fills over the page time. */
+.live-list h2{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:.8em}
+.live-list h2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.live-list__range{flex:none;color:var(--live-dim);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums}
+.live-list__progress{position:absolute;left:0;bottom:calc(var(--live-fs-caption) * .3);width:100%;height:2px;background:var(--live-accent);opacity:.7;transform-origin:0 50%;animation:live-page-progress linear forwards}
+@keyframes live-page-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* Title, timer: sizes come from liveFit (the largest that fits the widget). */
+.live-title{display:flex;align-items:center;gap:calc(var(--live-u) * .6);height:100%;min-width:0}
+.live-title__logo{display:grid;place-items:center;flex:none;aspect-ratio:1;border-radius:calc(var(--live-u) * .25);background:var(--live-tile)}
+.live-title__logo img{width:78%;height:78%;object-fit:contain}
+.live-title>div{display:grid;gap:.1em;min-width:0}
+.live-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:1.1}
+.live-title span{overflow:hidden;color:var(--live-faint);line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.live-timer{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;height:100%;min-width:0;text-align:right}
+.live-timer small{max-width:100%;overflow:hidden;color:var(--live-faint);line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+.live-timer strong{color:var(--live-accent);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.08;white-space:nowrap}
+/* A word in place of the digits (“Finished”): the target passed or there is none. */
+.live-timer strong.live-timer__word{font-family:inherit;letter-spacing:-.01em}
+/* “Frozen at 10:59”: under the timer digits, or in the title subtitle line. */
+.live-freeze{display:inline-flex;align-items:center;gap:.35em;max-width:100%;padding:.08em .45em;border:1px solid currentColor;border-radius:.3em;color:var(--live-accent);font-weight:600;line-height:1.25;white-space:nowrap}
+.live-freeze svg{flex:none;width:1em;height:1em}
+/* The connection note: the same place, the ink colour, quieter than the accent. */
+.live-freeze--offline{color:var(--live-ink);border-color:var(--live-faint)}
+.live-title span .live-freeze{font-size:inherit}
+.live-chart,.live-list,.live-logos{display:flex;flex-direction:column;height:100%;min-height:0}
+/* Table and recent solves: the caption, then N rows that split the rest
+   exactly (liveListGeometry). Row heights and text are set inline. */
+.live-table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.live-table th,.live-table td{padding:0 .45em;border-bottom:1px solid var(--live-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+/* A name that needs two lines wraps (liveTableFit); past two lines it ends with «…». */
+.live-table td.live-table__name{padding-inline:calc(var(--live-row-font) * .45)}
+.live-table td.is-wrap{white-space:normal;line-height:1.15}
+.live-table td.is-wrap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.live-table th{color:var(--live-faint);font-size:var(--live-fs-caption);font-weight:500;text-align:left}
+.live-table td{font-weight:500;line-height:1.2}
+/* Rank and points columns are as wide as their digits (the <col> widths from
+   liveTableFit), so a larger row text never takes the name's room. */
+.live-table th:first-child,.live-table td:first-child{color:var(--live-faint);font-family:var(--font-geist-mono,ui-monospace,monospace)}
+.live-table th:last-child,.live-table td:last-child{text-align:right}
+.live-table td:last-child{font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:600}
+.live-table tr.is-lead{background:var(--live-lead)}
+.live-table tr.is-lead td:nth-child(2),.live-table tr.is-lead td:last-child{color:var(--live-accent)}
+/* Places 1–3 carry the accent on their rank. */
+.live-table tr.is-top td:first-child{color:var(--live-accent);font-weight:600}
+/* The last pinned row: a stronger rule above the scrolling rows. */
+.live-table tr.is-pinned-last td{border-bottom:2px solid var(--live-faint)}
+.live-solves{margin:0;padding:0;list-style:none}
+.live-solves li{display:flex;gap:.6em;align-items:center;border-bottom:1px solid var(--live-line);line-height:1.2}
+.live-solves li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-solves li span strong{font-weight:600}
+.live-solves li span em{color:var(--live-dim);font-style:normal;font-weight:400}
+.live-solves li b{font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:600}
+.live-solves li time{color:var(--live-faint);font-size:.75em;font-family:var(--font-geist-mono,ui-monospace,monospace)}
+/* Empty widget: the shared EmptyState fills the tile under its caption, centered. */
+.live-chart .event-block-state,.live-list .event-block-state,.live-podium .event-block-state{--event-block-state-h:0px;flex:1;min-height:0;padding:var(--ib-4)}
+.live-chart__plot>.event-block-state{position:absolute;inset:0}
+.live-chart .ib-empty__text,.live-list .ib-empty__text,.live-podium .ib-empty__text{max-width:28ch;font-size:var(--live-fs-body)}
+.live-chart .ib-empty svg,.live-list .ib-empty svg,.live-podium .ib-empty svg{width:1.6em;height:1.6em;font-size:var(--live-fs-body)}
+.live-widget p{margin:0;color:var(--live-faint);font-size:var(--live-fs-caption)}
+.live-chart__plot{position:relative;flex:1;min-height:0;font-size:var(--live-fs-caption)}
+.live-chart__plot>svg{position:absolute;inset:0;overflow:visible}
+.live-chart__probe{position:absolute;visibility:hidden;line-height:1.2}
+.live-chart__grid{stroke:var(--live-line);stroke-width:1}
+.live-chart__axis,.live-chart__time{position:absolute;color:var(--live-faint);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
+.live-chart__axis{left:0;text-align:right}
+.live-chart__label{position:absolute;display:flex;align-items:center;gap:.4em;overflow:hidden;color:var(--live-ink);font-size:var(--live-fs-body);font-weight:600;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+/* The freeze moment: the lines stop at this vertical rule. */
+.live-chart__freeze{stroke:var(--live-accent);stroke-width:2;stroke-dasharray:6 5}
+.live-chart__freeze-label{position:absolute;display:inline-flex;align-items:center;gap:.3em;padding:0 .35em;transform:translateX(-50%) translateY(-110%);background:var(--live-bg);color:var(--live-accent);font-weight:600;line-height:1.2;white-space:nowrap}
+.live-chart__freeze-label svg{width:1em;height:1em}
+.live-chart__label span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.live-chart__label i{flex:none;width:.9em;height:.2em;border-radius:999px}
+.live-announcement{display:grid;place-items:center;height:100%;overflow:hidden;font-size:var(--live-fs-display);font-weight:600;line-height:1.2;text-align:center}
+.live-announcement>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-announcement>span.is-wrap{display:-webkit-box;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* Logos: monochrome, quieter than the numbers (§3). */
+.live-qr{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3em;height:100%;min-height:0;text-align:center}
+/* The code keeps its square at most 12 units wide, with the caption right under it. */
+.live-qr img{display:block;flex:0 1 auto;width:auto;height:auto;min-height:0;max-width:min(100%,calc(var(--live-u) * 12));max-height:100%;aspect-ratio:1;object-fit:contain;border-radius:calc(var(--live-u) * .15)}
+.live-qr span{max-width:100%;overflow:hidden;color:var(--live-ink);font-size:var(--live-fs-caption);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.live-qr strong{color:var(--live-faint);font-size:var(--live-fs-caption)}
+/* Logos: equal-height boxes, contain-fit up to 4:1; spacing follows the
+   count (a fixed row spreads them evenly). Quieter than the numbers (§3). */
+.live-logos__track{flex:1;min-height:0;overflow:hidden}
+.live-logos__track>div{display:flex;align-items:center;justify-content:space-evenly;gap:calc(var(--live-u) * max(.6, 2.4 - var(--live-logo-count, 1) * .2));height:100%}
+.live-logo{display:inline-flex;flex:none;align-items:center;justify-content:center;height:72%;max-height:calc(var(--live-u) * 3)}
+.live-logo img{display:block;height:100%;max-width:calc(var(--live-u) * 12);max-height:100%;object-fit:contain;opacity:.88}
+/* “Single colour”: the logo itself recoloured by a filter (white on the dark
+   theme, near-black on the light one). A CSS mask would need the image over
+   CORS, which an unpublished event's logo does not allow. */
+.live-logos--mono .live-logo img{filter:var(--live-logo-filter)}
+.live-logos--carousel .live-logos__track>div{justify-content:flex-start;width:max-content;animation:live-logo-scroll 50s linear infinite}
+@keyframes live-logo-scroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - calc(var(--live-u) * .6)))}}
+@media(prefers-reduced-motion:reduce){.live-logos--carousel .live-logos__track>div{animation:none}}
+/* Alignment of the title, timer, clock and announcement (“Alignment”). */
+.live-title[data-align="center"]{justify-content:center;text-align:center}
+.live-title[data-align="right"]{justify-content:flex-end;text-align:right}
+.live-timer[data-align="left"]{align-items:flex-start;text-align:left}
+.live-timer[data-align="center"]{align-items:center;text-align:center}
+.live-announcement[data-align="left"]{place-items:center start;text-align:left}
+.live-announcement[data-align="right"]{place-items:center end;text-align:right}
+/* “Last minutes”: the digits turn into an accent tile; in the last minute the label steps aside. */
+.live-timer--urgent strong,.live-timer--final strong{padding:0 .14em;border-radius:.1em;background:var(--live-urgent,var(--live-accent));color:var(--live-urgent-ink,var(--live-bg))}
+.live-timer--urgent small{color:var(--live-urgent,var(--live-accent))}
+/* “Capital letters”: every text of the screen in capitals. */
+.live-canvas--upper{text-transform:uppercase}
+/* “At zero → Hide”: the editor keeps a quiet hint in the empty block. */
+.live-timer--hidden strong{color:var(--live-faint);font-weight:500}
+.live-clock strong{color:var(--live-ink)}
+/* A wide table: two columns side by side, one page split between them. */
+.live-table-columns{display:flex;min-width:0}
+.live-table-columns>.live-table{flex:1 1 0;min-width:0}
+/* A fixed logos block in 2–3 rows (a sponsors' wall). */
+.live-logos--rows .live-logos__track>div{display:grid;grid-template-columns:repeat(var(--live-logo-cols),minmax(0,1fr));grid-template-rows:repeat(var(--live-logo-rows),minmax(0,1fr));place-items:center;gap:calc(var(--live-u) * .5) calc(var(--live-u) * .8)}
+.live-logos--rows .live-logo{max-width:100%}
+/* “Podium”: places 2-1-3 as tiles on a common baseline; the winner taller, tinted with the accent. */
+.live-podium,.live-facts-block{display:flex;flex-direction:column;height:100%;min-height:0}
+.live-podium__stage{display:flex;flex:1;align-items:flex-end;min-height:0}
+.live-podium__stage>.event-block-state{flex:1;align-self:stretch}
+.live-podium__tile{display:flex;flex:1 1 0;flex-direction:column;justify-content:flex-end;gap:.2em;box-sizing:border-box;min-width:0;overflow:hidden;border-radius:calc(var(--live-u) * .3);background:var(--live-tile)}
+.live-podium__tile.is-lead{background:color-mix(in srgb,var(--live-tile),var(--live-accent) 20%)}
+.live-podium__place{color:var(--live-accent);font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:600;line-height:1.2}
+.live-podium__tile strong{display:-webkit-box;overflow:hidden;font-weight:600;line-height:1.15;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+.live-podium__points{color:var(--live-dim);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.2}
+/* “Facts”: a large value over its label, side by side. */
+.live-facts{display:flex;flex:1;align-items:center;min-height:0;margin:0}
+.live-facts>div{display:flex;flex:1 1 0;flex-direction:column-reverse;min-width:0}
+.live-facts dd{margin:0;overflow:hidden;color:var(--live-ink);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
+.live-facts .is-text dd{font-family:inherit}
+.live-facts dt{overflow:hidden;color:var(--live-faint);line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+/* “Stages”: done ones quiet, the running one on the lead row in the accent. */
+.live-stages{margin:0;padding:0;list-style:none}
+.live-stages li{display:flex;flex-direction:column;justify-content:center;gap:.15em;padding-inline:.4em;border-bottom:1px solid var(--live-line);line-height:1.2}
+.live-stages li span{min-width:0;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.live-stages small{display:flex;align-items:baseline;gap:.8em;color:var(--live-faint);white-space:nowrap}
+.live-stages time{font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums}
+.live-stages b{font-weight:600}
+.live-stages li.is-now{background:var(--live-lead)}
+.live-stages li.is-now span,.live-stages li.is-now b{color:var(--live-accent)}
+.live-stages li.is-now small{color:var(--live-dim)}
+.live-stages li.is-done span{color:var(--live-faint)}
+.live-retired{display:grid;align-content:center;gap:.3em;height:100%;color:var(--live-faint);font-size:var(--live-fs-caption)}
+/* “Colours” of a block (liveColors.ts): a rounded fill with a small gap to
+   its neighbours; the quieter text shades and lines follow the block's own
+   ink over the fill instead of the theme. */
+.live-widget--fill{margin:calc(var(--live-u) * .12);border-radius:calc(var(--live-u) * .3);background:var(--live-widget-bg,var(--live-tile))}
+.live-widget--fill-tile{background:var(--live-tile)}
+.live-widget--fill>*,.live-widget--inked>*{--live-dim:color-mix(in srgb,var(--live-ink) 84%,transparent);--live-faint:color-mix(in srgb,var(--live-ink) 64%,transparent);--live-line:color-mix(in srgb,var(--live-ink) 18%,transparent);--live-lead:color-mix(in srgb,var(--live-ink) 7%,transparent);--live-tile:color-mix(in srgb,var(--live-ink) 11%,transparent)}
+.live-canvas--edit .live-widget.live-widget--fill{background:var(--live-widget-bg,var(--live-tile))}
+.live-canvas--edit .live-widget.live-widget--fill-tile{background:var(--live-tile)}
+/* “Place marks” (LiveMarks.tsx): one centred box for every place, so 1–3 and 4+ line up. */
+.live-mark{display:inline-grid;place-items:center;width:1.7em;height:1.7em;vertical-align:middle;line-height:1;font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums}
+.live-mark--medal{width:1.5em;height:1.5em;border-radius:50%;font-size:.86em;font-weight:700}
+.live-mark--medal.is-place-1{background:var(--live-place-1);color:var(--live-place-ink-1)}
+.live-mark--medal.is-place-2{background:var(--live-place-2);color:var(--live-place-ink-2)}
+.live-mark--medal.is-place-3{background:var(--live-place-3);color:var(--live-place-ink-3)}
+.live-mark svg{display:block;width:100%;height:100%;overflow:visible}
+.live-mark.is-place-1 .live-mark__fill{fill:var(--live-place-1)}
+.live-mark.is-place-2 .live-mark__fill{fill:var(--live-place-2)}
+.live-mark.is-place-3 .live-mark__fill{fill:var(--live-place-3)}
+.live-mark__ribbon-a{fill:color-mix(in srgb,var(--live-accent) 70%,#6b74ff)}
+.live-mark__ribbon-b{fill:color-mix(in srgb,var(--live-accent) 40%,#ff6b8a)}
+.live-mark text{fill:#16152B;font-size:8.5px;font-weight:800}
+.live-mark--image img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.live-table td:first-child{text-align:center}
+.live-table--medals tr.is-place-1{background:color-mix(in srgb,var(--live-place-1) 16%,transparent)}
+.live-table--medals tr.is-place-2{background:color-mix(in srgb,var(--live-place-2) 13%,transparent)}
+.live-table--medals tr.is-place-3{background:color-mix(in srgb,var(--live-place-3) 13%,transparent)}
+.live-table--medals tr.is-top td:first-child{color:var(--live-ink)}
+.live-table tr.is-top td:first-child .live-mark--icon,.live-table tr.is-top td:first-child .live-mark--image{width:1.35em;height:1.35em}
+.live-table--medals tr.is-lead td:nth-child(2),.live-table--medals tr.is-lead td:last-child{color:var(--live-ink)}
+/* “No highlight”: the top three read like any other row. */
+.live-table--plain tr.is-lead{background:none}
+.live-table--plain tr.is-lead td:nth-child(2),.live-table--plain tr.is-lead td:last-child{color:var(--live-ink)}
+.live-table--plain tr.is-top td:first-child{color:var(--live-faint);font-weight:500}
+/* “Chart legend”: the team's line colour before its name. */
+.live-table__legend{display:inline-block;width:.55em;height:.55em;margin-right:.45em;border-radius:50%;vertical-align:.08em}
+/* “Points bars”: a thin bar under the name, as long as the share of the maximum. */
+.live-table td.live-table__name{position:relative}
+.live-table__bar{position:absolute;left:calc(var(--live-row-font) * .45);right:calc(var(--live-row-font) * .45);bottom:.12em;height:.14em;border-radius:999px;background:var(--live-line);pointer-events:none}
+.live-table__bar>i{display:block;width:calc(var(--live-bar) * 100%);height:100%;border-radius:inherit;background:var(--live-accent);transition:width .6s}
+.live-table--medals tr.is-place-1 .live-table__bar>i{background:var(--live-place-1)}
+.live-table--medals tr.is-place-2 .live-table__bar>i{background:var(--live-place-2)}
+.live-table--medals tr.is-place-3 .live-table__bar>i{background:var(--live-place-3)}
+/* Podium places in medal colours. */
+.live-podium--medals .live-podium__tile.is-place-1{background:color-mix(in srgb,var(--live-tile),var(--live-place-1) 26%)}
+.live-podium--medals .live-podium__tile.is-place-2{background:color-mix(in srgb,var(--live-tile),var(--live-place-2) 20%)}
+.live-podium--medals .live-podium__tile.is-place-3{background:color-mix(in srgb,var(--live-tile),var(--live-place-3) 20%)}
+.live-podium--medals .is-place-1 .live-podium__place{color:var(--live-place-1)}
+.live-podium--medals .is-place-2 .live-podium__place{color:var(--live-place-2)}
+.live-podium--medals .is-place-3 .live-podium__place{color:var(--live-place-3)}
+.live-podium--plain .live-podium__tile.is-lead{background:var(--live-tile)}
+.live-podium--plain .live-podium__place{color:var(--live-faint)}
+/* “Podium → Cards”: places 1, 2, 3 as equal cards — a place badge, the name,
+   the points and, when on, a ring with the share of the maximum points. */
+.live-cards{display:flex;flex:1;align-items:stretch;min-height:0}
+.live-cards>.event-block-state{flex:1}
+.live-cards--column{flex-direction:column}
+.live-cards--column .live-card{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:none;align-items:center}
+.live-cards--column .live-card__body{justify-content:flex-end}
+.live-card{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);flex:1 1 0;box-sizing:border-box;min-width:0;overflow:hidden;border-radius:calc(var(--live-u) * .3);background:var(--live-tile)}
+.live-card__head{display:flex;align-items:flex-start;gap:.5em;min-width:0}
+.live-card__head strong{flex:1;min-width:0;overflow:hidden;font-weight:600;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+.live-card.is-lead .live-card__head strong{color:var(--live-accent)}
+.live-card__badge{display:inline-grid;flex:none;place-items:center;min-width:1.9em;height:1.9em;padding:0 .3em;border-radius:0 0 .5em .5em;background:var(--live-accent);color:var(--live-bg);font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:700;line-height:1}
+.live-card__mark{flex:none;padding-top:.15em;line-height:1}
+.live-card__body{display:flex;align-items:center;justify-content:center;gap:.6em;min-height:0}
+.live-card__points{display:grid;gap:.1em;min-width:0;text-align:center}
+.live-card__points b{font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.1;white-space:nowrap}
+.live-card__points small{overflow:hidden;color:var(--live-faint);line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.live-card__ring{display:block;flex:none;height:100%;max-height:100%;aspect-ratio:1}
+.live-card__ring circle{fill:none}
+.live-card__ring .is-track{stroke:var(--live-line)}
+.live-card__ring .is-value{stroke:var(--live-accent);stroke-linecap:round;transition:stroke-dasharray .6s}
+.live-card__ring text{fill:var(--live-ink);font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:600}
+.live-cards--medals .live-card.is-place-1 .live-card__badge{background:var(--live-place-1);color:var(--live-place-ink-1)}
+.live-cards--medals .live-card.is-place-2 .live-card__badge{background:var(--live-place-2);color:var(--live-place-ink-2)}
+.live-cards--medals .live-card.is-place-3 .live-card__badge{background:var(--live-place-3);color:var(--live-place-ink-3)}
+.live-cards--medals .live-card.is-place-1 .live-card__ring .is-value{stroke:var(--live-place-1)}
+.live-cards--medals .live-card.is-place-2 .live-card__ring .is-value{stroke:var(--live-place-2)}
+.live-cards--medals .live-card.is-place-3 .live-card__ring .is-value{stroke:var(--live-place-3)}
+.live-cards--medals .live-card.is-lead .live-card__head strong{color:var(--live-ink)}
+.live-cards--medals .live-card.is-place-1{border-top:calc(var(--live-u) * .12) solid var(--live-place-1)}
+.live-cards--plain .live-card__badge{background:var(--live-line);color:var(--live-ink)}
+.live-cards--plain .live-card.is-lead .live-card__head strong{color:var(--live-ink)}
+@media(prefers-reduced-motion:reduce){.live-card__ring .is-value{transition:none}}
+.live-drop-ghost{z-index:3;border:2px dashed #7e85ff;background:color-mix(in srgb,#7e85ff 18%,transparent);pointer-events:none}
+.live-drop-ghost.is-blocked{border-color:#fd929d;background:color-mix(in srgb,#fd929d 18%,transparent)}
+
+/* The live page: the whole window, or a fixed W×H area at the top left that
+   the LED processor crops (anchor mode). */
+.live-fullscreen{position:fixed;inset:0;z-index:200;overflow:hidden;background:var(--ev-brand,#211a52)}
+/* Around the canvas (safe area, burn-in shift) the screen keeps the canvas colour. */
+.live-fullscreen--light{background:#F7F7F9}
+/* Loading, error and closed-link states: the event colour, centered, sized
+   for the hall (the logo about a fifth of the screen height). */
+.live-fullscreen--state{--ib-paper:var(--ev-brand,#211a52);display:grid;place-items:center;background:var(--ev-brand,#211a52)}
+.live-fullscreen--state>.event-block-state,.live-fullscreen--state>.ib-error{width:100%;height:100%;min-height:0}
+.live-fullscreen--state .event-loading-logo{width:20vh;height:20vh}
+.live-fullscreen--state .ib-empty__icon svg{width:max(40px,8vh);height:max(40px,8vh)}
+.live-fullscreen--state .ib-empty__text{max-width:32ch;font-size:max(20px,3.6vh)}
+.live-fullscreen--state .ib-empty__hint,.live-fullscreen--state .ib-empty__code{font-size:max(16px,2.4vh)}
+.live-fullscreen--state .ib-empty__action .ib-btn{min-height:max(36px,5vh);padding-inline:1.2em;font-size:max(15px,2.2vh)}
+.live-fullscreen--state .ib-error__code{font-size:max(72px,14vh)}
+.live-fullscreen--state .ib-error__title{max-width:28ch;font-size:max(22px,4.2vh)}
+.live-fullscreen--state .ib-error__text{max-width:40ch;font-size:max(16px,2.6vh)}
+.live-fullscreen.is-idle,.live-fullscreen.is-idle *{cursor:none!important}
+.live-area{position:absolute;inset:0;box-sizing:border-box}
+.live-fullscreen--anchor .live-area{inset:auto;top:0;left:0;width:var(--live-screen-width);height:var(--live-screen-height)}
+.live-controls{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--ib-brand-line);border-radius:8px;background:var(--ib-brand);color:var(--ib-on-brand);font:14px/1.3 var(--font-geist-sans,Arial,sans-serif);transition:opacity .2s}
+.live-fullscreen.is-idle .live-controls:not(:focus-within){opacity:0;pointer-events:none}
+.live-controls button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--ib-brand-line);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.live-controls button:focus-visible{outline:2px solid var(--ib-on-brand);outline-offset:2px}
+.live-controls button:hover,.live-controls button[aria-pressed="true"]{background:var(--ib-brand-hover)}
+.live-controls>span:not(.ib-tip){padding:0 6px;color:var(--ib-on-brand-3)}
+/* Screen test: a frame on the area edges shows what the processor crops. */
+.live-test{position:absolute;inset:0;z-index:4;display:grid;place-items:center;border:4px solid #fd929d;background:repeating-linear-gradient(45deg,transparent 0 22px,color-mix(in srgb,#fd929d 8%,transparent) 22px 24px);color:var(--ib-on-brand);pointer-events:none}
+.live-test__corner{position:absolute;padding:4px 8px;background:#fd929d;color:#16152B;font:600 14px/1.2 var(--font-geist-mono,ui-monospace,monospace)}
+.live-test__corner:nth-child(1){top:0;left:0}.live-test__corner:nth-child(2){top:0;right:0}.live-test__corner:nth-child(3){bottom:0;left:0}.live-test__corner:nth-child(4){right:0;bottom:0}
+.live-test__panel{display:grid;gap:10px;max-width:calc(100% - 32px);padding:16px 20px;border:1px solid var(--ib-brand-line);background:var(--ib-brand);font-family:var(--font-geist-sans,Arial,sans-serif)}
+.live-test__panel strong{font:600 34px/1.1 var(--font-geist-mono,ui-monospace,monospace)}
+.live-test__panel dl{display:grid;grid-template-columns:auto auto;gap:4px 16px;margin:0;font-size:14px}
+.live-test__panel dt{color:var(--ib-on-brand-3)}
+.live-test__panel dd{margin:0;font-family:var(--font-geist-mono,ui-monospace,monospace)}
+.live-test__samples{display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--ib-brand-line)}
+.live-test__samples span{white-space:nowrap}
+/* 5% and the chosen safe area: what a TV with overscan may crop. */
+.live-test__safe{position:absolute;border:2px dashed #fd929d;pointer-events:none}
+.live-test__safe b{position:absolute;right:8px;bottom:4px;color:#fd929d;font:600 14px/1.2 var(--font-geist-sans,Arial,sans-serif)}
+
+.live-canvas--edit{gap:calc(4px / var(--live-preview-scale,1));padding:calc(4px / var(--live-preview-scale,1))}
+.live-canvas--edit .live-widget{border-radius:calc(4px / var(--live-preview-scale,1));background:color-mix(in srgb,var(--live-bg) 90%,#fff);cursor:grab}
+.live-canvas--light.live-canvas--edit .live-widget{background:#fff}
+.live-canvas--light.live-canvas--edit .live-widget--band{background:color-mix(in srgb,var(--ev-brand,#211a52) 88%,#fff)}
+.live-canvas--edit .live-widget.is-selected{z-index:1;outline:calc(2px / var(--live-preview-scale,1)) solid #7e85ff;outline-offset:calc(-2px / var(--live-preview-scale,1))}
+.live-canvas--edit .live-widget.is-warned{outline:calc(2px / var(--live-preview-scale,1)) dashed #e8b45e;outline-offset:calc(-2px / var(--live-preview-scale,1))}
+.live-canvas--edit .live-widget.is-conflict{z-index:2;outline:calc(3px / var(--live-preview-scale,1)) solid #fd929d;outline-offset:calc(-3px / var(--live-preview-scale,1));background:color-mix(in srgb,#fd929d 22%,var(--live-bg))}
+.live-canvas--edit .live-widget.is-selected.is-conflict,.live-canvas--edit .live-widget.is-selected.is-warned{outline-style:solid}
+.live-canvas--edit .live-widget:active{cursor:grabbing}
+.live-canvas--edit .live-widget:focus-visible{z-index:1;outline:calc(3px / var(--live-preview-scale,1)) solid var(--live-ink);outline-offset:calc(-3px / var(--live-preview-scale,1))}
+/* Corner handles: hidden until the block is hovered, focused or selected;
+   each resizes toward its corner. The hit area is a square in the corner;
+   the mark is a short bracket along the two edges, never a dot. */
+.live-widget__corner{--live-corner-hit:calc(24px / var(--live-preview-scale,1));--live-corner-mark:calc(12px / var(--live-preview-scale,1));--live-corner-line:calc(3px / var(--live-preview-scale,1));position:absolute;z-index:2;width:var(--live-corner-hit);height:var(--live-corner-hit);opacity:0;transition:opacity .12s}
+.live-widget__corner::after{content:"";position:absolute;width:var(--live-corner-mark);height:var(--live-corner-mark);border:0 solid #aeb3ff}
+.live-widget__corner--nw{top:0;left:0;cursor:nwse-resize}.live-widget__corner--nw::after{top:0;left:0;border-top-width:var(--live-corner-line);border-left-width:var(--live-corner-line)}
+.live-widget__corner--ne{top:0;right:0;cursor:nesw-resize}.live-widget__corner--ne::after{top:0;right:0;border-top-width:var(--live-corner-line);border-right-width:var(--live-corner-line)}
+.live-widget__corner--sw{bottom:0;left:0;cursor:nesw-resize}.live-widget__corner--sw::after{bottom:0;left:0;border-bottom-width:var(--live-corner-line);border-left-width:var(--live-corner-line)}
+.live-widget__corner--se{right:0;bottom:0;cursor:nwse-resize}.live-widget__corner--se::after{right:0;bottom:0;border-bottom-width:var(--live-corner-line);border-right-width:var(--live-corner-line)}
+.live-canvas--edit .live-widget:hover .live-widget__corner,.live-canvas--edit .live-widget:focus-visible .live-widget__corner,.live-canvas--edit .live-widget.is-selected .live-widget__corner{opacity:1}
+.live-widget__corner:hover::after{border-color:#7e85ff}
+/* Touch: no hover, so the handles show on the selected block only, with 44 px hit areas. */
+@media(pointer:coarse){
+  .live-widget__corner{--live-corner-hit:calc(44px / var(--live-preview-scale,1))}
+  .live-canvas--edit .live-widget:hover:not(.is-selected) .live-widget__corner{opacity:0;pointer-events:none}
+  .live-canvas--edit .live-widget:not(.is-selected) .live-widget__corner{pointer-events:none}
+}
+
+@media(max-width:720px){
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-area{position:static;min-height:100%}
+  .live-fullscreen:not(.live-fullscreen--anchor){overflow:hidden auto}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-canvas{container-type:normal;display:flex;flex-direction:column;gap:0;height:auto;min-height:100%;overflow:visible}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget{flex:none;min-height:96px;padding:12px 16px}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--chart{height:280px}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--table,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--ad_table,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--solves,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--stages,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--podium{min-height:180px}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--logos{min-height:110px}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-table{font-size:16px;table-layout:fixed}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-table th,.live-fullscreen:not(.live-fullscreen--anchor) .live-table td{padding:.45em .3em}
+  .live-fullscreen:not(.live-fullscreen--anchor) .live-title strong{white-space:normal;font-size:22px}
+}
+.live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.live-controls .live-controls__help{min-height:0;padding:2px;border:0;border-radius:999px;color:var(--ib-on-brand-3)}
+.live-controls .live-controls__help:hover{background:transparent;color:var(--ib-on-brand)}
+
+/* The neutral error page of /live (no event data): the platform page, above everything, on the page colour. */
+.live-neutral{position:fixed;inset:0;z-index:200;overflow:auto;background:var(--ib-paper)}
+
+/* “Progress” of a table row: avatars, the «1600/2100» cell and the flags strip. */
+.live-table th.live-table__points,.live-table td.live-table__points{text-align:right}
+.live-table td.live-table__points{font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:600}
+.live-table tr.is-lead td.live-table__points{color:var(--live-accent)}
+.live-table__avatar{display:inline-grid;place-items:center;width:1.45em;height:1.45em;margin-right:.3em;border:2px solid var(--live-avatar);border-radius:50%;background:color-mix(in srgb,var(--live-avatar) 28%,var(--live-tile));color:var(--live-ink);font-size:.62em;font-style:normal;font-weight:700;line-height:1;vertical-align:middle;letter-spacing:0}
+.live-table td.live-table__progress{text-align:left;font-family:inherit;font-weight:500;color:var(--live-ink)}
+.live-table__line{display:flex;align-items:center;gap:.4em;margin-bottom:.35em;line-height:1.1}
+.live-table__line svg{flex:none;width:1em;height:1em;color:var(--live-faint)}
+.live-table__line b{margin-left:auto;font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.live-table__track{display:block;height:calc(var(--live-row-font) * .32);border-radius:calc(var(--live-row-font) * .16);background:var(--live-line);overflow:hidden}
+.live-table__track>i{display:block;width:calc(var(--live-bar) * 100%);height:100%;border-radius:inherit;background:var(--live-accent);transition:width .6s}
+.live-table__flags{display:flex;justify-content:space-between;align-items:center}
+.live-table__flags>i{flex:none;background:var(--live-line);transition:background-color .6s}
+.live-table__flags>i.is-done{background:var(--live-accent)}
+.live-table__flags.is-squares>i{width:var(--live-flag);height:var(--live-flag);border-radius:calc(var(--live-flag) * .18)}
+.live-table__flags.is-segments{gap:2px;height:calc(var(--live-row-font) * .45)}
+.live-table__flags.is-segments>i{flex:1 1 0;height:100%;border-radius:1px}
+.live-table--medals tr.is-place-1 .live-table__track>i,.live-table--medals tr.is-place-1 .live-table__flags>i.is-done{background:var(--live-place-1)}
+.live-table--medals tr.is-place-2 .live-table__track>i,.live-table--medals tr.is-place-2 .live-table__flags>i.is-done{background:var(--live-place-2)}
+.live-table--medals tr.is-place-3 .live-table__track>i,.live-table--medals tr.is-place-3 .live-table__flags>i.is-done{background:var(--live-place-3)}
+.live-card__gauge{display:grid;flex:none;justify-items:center;gap:.25em;margin:0}
+.live-card__gauge .live-card__ring{height:auto}
+.live-card__gauge figcaption{max-width:100%;overflow:hidden;color:var(--live-faint);line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.live-table__track>i,.live-table__bar>i,.live-table__flags>i{transition:none}}
+.live-table tr.is-lead td.live-table__progress{color:var(--live-ink)}
+
+/* ?preview: the controls say the screen shows sample results. */
+.live-controls__preview{padding:2px 8px;border-radius:4px;background:var(--live-accent,#ffd166);color:var(--live-bg,#211a52);font-weight:600}

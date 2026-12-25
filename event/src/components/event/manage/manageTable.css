@@ -1,0 +1,110 @@
+/* Manage list table — the admin table pattern on ds-v2 tokens.
+   Full height: ManageTable measures the room left in the page scroll area
+   (--event-manage-table-fill), never below --event-manage-table-min. The
+   scroll area owns vertical and horizontal scroll, so loading → empty → data
+   never changes the block size. */
+.event-manage-table{min-width:0;max-width:100%;display:flex;flex-direction:column;height:max(var(--event-manage-table-min,360px),var(--event-manage-table-fill,calc(100dvh - var(--event-manage-table-offset,300px))));min-height:0;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface);overflow:hidden}
+.event-manage-table__toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3);padding:var(--ib-4);border-bottom:1px solid var(--ib-line)}
+.event-manage-table__search{min-width:0;flex:1 1 240px;max-width:360px}
+.event-manage-table__toolbar .event-select{width:auto;min-width:min(180px,100%);max-width:100%}
+.event-manage-table__scroll{position:relative;flex:1 1 auto;min-height:0;overflow:auto}
+.event-manage-table__scroll>table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.event-manage-table__scroll:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
+.event-manage-table__scroll>table.is-busy{opacity:.6;pointer-events:none}
+.event-manage-table__scroll>table.is-state{height:100%}
+.event-manage-table td.event-manage-table__state,.event-participants-table td.event-manage-table__state{height:100%;padding:0;border-bottom:0;vertical-align:middle}
+.event-manage-table tbody tr:hover td.event-manage-table__state,.event-participants-table tbody tr:hover td.event-manage-table__state{background:transparent}
+.event-manage-table__state-view{position:sticky;left:0;display:flex;width:var(--event-manage-table-view,100%);height:100%;min-height:var(--event-block-state-h,240px);flex-direction:column}
+/* Numeric columns keep tabular figures in the cells; the column names stay in the table's own font. */
+.event-manage-table thead th.ib-num{font-family:inherit}
+.event-manage-table thead th{position:sticky;top:0;z-index:1;padding:var(--ib-3) var(--ib-4);border-bottom:1px solid var(--ib-line);background:var(--ib-surface);color:var(--ib-dim);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);text-align:left;white-space:nowrap}
+.event-manage-table td{height:var(--ib-row-h);padding:var(--ib-2) var(--ib-4);border-bottom:1px solid var(--ib-line);vertical-align:middle}
+.event-manage-table tbody tr:hover td{background:var(--ib-hover)}
+.event-manage-table tr.is-clickable{cursor:pointer}
+.event-manage-table tr.is-clickable:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
+.event-manage-table__person{display:grid;gap:var(--ib-1);min-width:160px}
+.event-manage-table__person strong{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-manage-table__name{display:flex;align-items:center;gap:var(--ib-2)}
+.event-manage-table__hidden{display:inline-flex;color:var(--ib-dim)}
+tr.is-locked{background:var(--ib-soft)}
+.event-manage-table__person small,.event-manage-table__dim{color:var(--ib-dim);font-size:var(--ib-fs-12);overflow-wrap:anywhere}
+.event-manage-table__nowrap{white-space:nowrap}
+.event-manage-table__answer{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-manage-table__tags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1);max-width:280px}
+.event-manage-table__count{margin-right:var(--ib-1);font-weight:var(--ib-w-semibold)}
+.event-manage-table__actions-col{width:1%}
+.event-manage-table__actions{display:flex;justify-content:flex-end;gap:var(--ib-2);white-space:nowrap}
+.event-manage-table__footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--ib-3);padding:var(--ib-3) var(--ib-4);border-top:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-manage-table__meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1) var(--ib-3)}
+.event-manage-table__meta>span{white-space:nowrap}
+.event-manage-table__busy{display:inline-flex;width:16px;justify-content:center}
+.event-manage-table__busy .event-loading-logo{width:16px;height:16px}
+.event-manage-table__pager{display:flex;gap:var(--ib-2)}
+.event-manage-table__size{display:flex;align-items:center;justify-content:flex-end;gap:var(--ib-2)}
+.event-manage-table__size .event-select{width:84px}
+.event-manage-table__pager .ib-btn,.event-manage-table__size .event-select{height:var(--ib-control-h-lg);min-height:var(--ib-control-h-lg);border-radius:var(--ib-r);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium)}
+@media(max-width:760px){
+  .event-manage-table__search{max-width:none}
+  /* Phones: totals on their own line, then the pager and the page size side by side. */
+  .event-manage-table__footer{grid-template-columns:auto minmax(0,1fr)}
+  .event-manage-table__meta{grid-column:1/-1}
+}
+@media(max-width:400px){.event-manage-table__size>span{display:none}}
+/* A phone scrolls a wide table sideways: the row actions stay pinned to the right edge, always in reach. */
+@media(max-width:760px){
+  .event-manage-table :is(th,td).event-manage-table__sticky-end{position:sticky;right:0;z-index:1;background:var(--ib-surface);border-left:1px solid var(--ib-line)}
+  .event-manage-table thead th.event-manage-table__sticky-end{z-index:2}
+  .event-manage-table tbody tr:hover td.event-manage-table__sticky-end{background:linear-gradient(var(--ib-hover),var(--ib-hover)),var(--ib-surface)}
+}
+.event-manage-team-details{display:grid;gap:var(--ib-4)}
+/* Toolbar popovers: “Columns” and “Filters”. DS surface, 1px line, no shadow. */
+.event-manage-table__tool{gap:var(--ib-2)}
+.event-manage-table__tool-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 var(--ib-1);border-radius:var(--ib-r-sm);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.event-manage-table__reset{margin-left:auto}
+.event-manage-table__popover{z-index:50;display:grid;gap:var(--ib-3);width:min(var(--ib-popover-w,376px),calc(100vw - 24px));max-height:min(70dvh,560px);padding:var(--ib-3);overflow:auto;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised);color:var(--ib-ink);outline:none}
+.event-manage-table__popover-head{display:grid;gap:var(--ib-1)}
+.event-manage-table__popover-head strong{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-manage-table__popover-head small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-manage-table__popover-foot{display:flex;justify-content:flex-end}
+/* Column cards: a 1px bordered soft card per column; the whole card drags
+   (grab cursor), its buttons and switch stay clickable. While dragging, the
+   card's slot is the drop indicator and the lifted copy gets a stronger
+   border (ui/sortable.css), never a shadow. */
+.event-manage-table__columns{display:grid;gap:var(--ib-2);margin:0;padding:0;list-style:none}
+.event-manage-table__columns li{display:flex;align-items:center;gap:var(--ib-2);min-height:44px;padding:var(--ib-1) var(--ib-2) var(--ib-1) var(--ib-1);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft);transition:border-color var(--ib-dur-fast) var(--ib-ease)}
+.event-manage-table__columns li.is-movable{cursor:grab}
+.event-manage-table__columns li.is-movable:hover,.event-manage-table__columns li:focus-within{border-color:var(--ib-control)}
+.event-manage-table__columns li:active{cursor:grabbing}
+.event-manage-table__columns li :is(button,[role="switch"],label){cursor:pointer}
+.event-manage-table__columns li button:disabled{cursor:default}
+.event-manage-table__grip{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-faint);cursor:grab;touch-action:none}
+.event-manage-table__grip:focus-visible{outline:2px solid var(--ib-action);outline-offset:0}
+.event-manage-table__grip.is-disabled{visibility:hidden}
+.event-manage-table__column-label{flex:1;min-width:0;overflow:hidden;color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);text-overflow:ellipsis;white-space:nowrap}
+.event-manage-table__column-move{display:inline-flex;gap:2px}
+.event-manage-table__filters{display:grid;gap:var(--ib-3)}
+.event-manage-table__filter{display:grid;gap:var(--ib-2);min-width:0;margin:0;padding:0;border:0}
+.event-manage-table__filter legend{margin-bottom:var(--ib-2);padding:0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.event-manage-table__filter .event-select{width:100%}
+.event-manage-table__filter-options{display:grid;gap:var(--ib-2)}
+/* Data freshness at the top right of the page header (“Live”, “Updated …”). */
+
+/* Card rows (ManageTable cards): a block narrower than a phone screen shows every row as a card, each cell under
+   its column name; the row actions take the full width at the bottom. Loading, empty and error stay centered. */
+.event-manage-table--cards{container:event-manage-table/inline-size}
+@container event-manage-table (max-width:560px){
+  .event-manage-table__scroll>table:not(.is-state){min-width:0}
+  .event-manage-table__scroll>table:not(.is-state) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .event-manage-table__scroll>table:not(.is-state),.event-manage-table__scroll>table:not(.is-state)>tbody{display:block}
+  .event-manage-table__scroll>table:not(.is-state)>tbody>tr{display:grid;gap:var(--ib-2);padding:var(--ib-3) var(--ib-4);border-bottom:1px solid var(--ib-line)}
+  .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);align-items:baseline;justify-items:start;gap:var(--ib-3);height:auto;min-width:0;max-width:none;padding:0;border:0;white-space:normal;position:static;background:none}
+  .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td::before{content:attr(data-label);color:var(--ib-dim);font-family:var(--ib-font);font-size:var(--ib-fs-12)}
+  .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:is([data-label=""],:not([data-label])){grid-template-columns:minmax(0,1fr)}
+  .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:is([data-label=""],:not([data-label]))::before{display:none}
+  .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:has(.event-manage-table__actions) .event-manage-table__actions{justify-content:flex-start}
+}
+/* On a phone card rows scroll with the page: a fixed-height block under a tall toolbar would show one card. */
+@media(max-width:640px){
+  .event-manage-table.event-manage-table--cards{height:auto}
+  .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
+}

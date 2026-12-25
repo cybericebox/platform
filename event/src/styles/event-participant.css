@@ -1,0 +1,284 @@
+/* Participant pages (W3): local glue around the copied ds-v2 components
+   (challenge-board, challenge-tile, challenge-modal, banner, modal).
+   Only tokens; no shadows, no left-border accents, no dots. */
+
+/* ── page frame ───────────────────────────────────────────────────────────── */
+.event-challenges,.event-participation{display:flex;flex-direction:column;min-width:0}
+/* A state under the page header (preparing, join, no team, loading) fills the page and centers in it. */
+.event-page-content>.event-challenges{flex:1 0 auto;width:100%}
+.event-challenges>.event-block-state{align-self:stretch;width:100%}
+.event-challenges__banners,.event-participation__banners{gap:var(--ib-2);margin-bottom:var(--ib-5)}
+.event-challenges__banners .ib-banner,.event-participation__banners .ib-banner{--ib-banner-px:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg)}
+.event-results{display:flex;flex-direction:column;gap:var(--ib-4);min-width:0;width:100%}
+/* ds-v2 ranking-table: the frozen board note under the table */
+.ib-ranking-note{margin:calc(var(--ib-2) - var(--ib-4)) 0 0;font-size:var(--ib-fs-12);color:var(--ib-faint)}
+
+/* The page scrolls, not the board: category headers stick under the 60px navbar. */
+.event-board .ib-board__cat{top:var(--event-navbar-h)}
+.event-board{flex:1 1 auto}
+.event-board .ib-board__body{display:flex;flex:1 1 auto;flex-direction:column;overflow:visible}
+.event-board .ib-board__sec{flex:none}
+.event-board .ib-board__state{flex:1 1 auto}
+.event-board .ib-board__bar{position:relative;z-index:3}
+
+/* ── challenge window extras ─────────────────────────────────────────────── */
+.event-cmodal__hints{margin:0;padding:0;list-style:none;border:1px solid var(--ib-line);border-radius:var(--ib-r);overflow:hidden}
+.event-cmodal__hints li{padding:var(--ib-2) 10px}
+.event-cmodal__hints li+li{border-top:1px solid var(--ib-line)}
+.event-cmodal__hints p{margin-top:var(--ib-1);color:var(--ib-body);overflow-wrap:anywhere;white-space:pre-line}
+.event-cmodal__hints .event-rich-text-view p{white-space:normal}
+.event-cmodal__hint-title{min-width:0;overflow-wrap:anywhere;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+.event-cmodal__hint-title .ib-num{font-weight:var(--ib-w-regular);color:var(--ib-dim)}
+.event-cmodal__hint-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);min-height:28px}
+.event-cmodal__hint-head .ib-btn{flex:none}
+.event-cmodal__hints .ib-cmodal__hint{margin-top:var(--ib-1)}
+.event-cmodal__hint-text{margin-top:var(--ib-1)}
+/* The sticky answer footer stacks the field, its inline feedback and the submit action at every width. */
+.ib-cmodal__flag .ib-cmodal__row{align-items:stretch}
+.ib-cmodal__flag .ib-cmodal__field{width:100%}
+.ib-cmodal__field{display:flex;flex:1 1 auto;flex-direction:column;min-width:0}
+.ib-cmodal__row .ib-cmodal__field .ib-input{flex:none;width:100%}
+@media (max-width:560px){
+  .ib-cmodal__flag .ib-cmodal__row{align-items:stretch}
+  .ib-cmodal__field{flex:none}
+}
+/* Running text with an inline number: a block, not the flex row of .ib-cmodal__hint (its gap split “points”). */
+.event-cmodal__hint-mode{display:block;margin:0 0 var(--ib-2)}
+.event-cmodal__note{margin-top:18px}
+.event-cmodal__mods{margin-top:18px;padding:12px 14px;border-radius:var(--ib-r);background:var(--ib-warn-bg);color:var(--ib-ink);font-size:var(--ib-fs-13);line-height:1.5}
+.event-cmodal__mods p{margin:0}
+.event-cmodal__mods p+p{margin-top:4px}
+.event-cmodal__mods .event-cmodal__mods-caption{margin-bottom:6px;color:var(--ib-warn);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.event-cmodal__closed{margin-top:18px;padding:var(--ib-3) 14px;border-radius:var(--ib-r-lg);background:var(--ib-soft);color:var(--ib-body)}
+.event-cmodal__closed b{color:var(--ib-ink)}
+
+/* ── generic dialog: ds-v2 .ib-modal on a native <dialog> (top layer) ───── */
+dialog.ib-modal{margin:auto;padding:0;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:hidden}
+dialog.ib-modal:not([open]){display:none}
+dialog.ib-modal::backdrop{background:var(--ib-backdrop)}
+dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
+
+/* ── VPN ─────────────────────────────────────────────────────────────────── */
+.event-vpn-button.is-connected{--_fg:var(--ib-ok)}
+.event-vpn-button.is-available{--_fg:var(--ib-info)}
+.event-vpn-button.is-failed{--_fg:var(--ib-danger)}
+.event-vpn-stand{display:flex;align-items:flex-start;gap:var(--ib-3);padding:var(--ib-3) 14px;border-radius:var(--ib-r-lg);background:var(--ib-soft)}
+.event-vpn-stand>svg{width:20px;height:20px;flex:none;margin-top:1px;color:var(--ib-dim)}
+.event-vpn-stand.is-ready>svg{color:var(--ib-ok)}
+.event-vpn-stand.is-failed>svg{color:var(--ib-danger)}
+.event-vpn-stand.is-creating>svg,.event-vpn-stand.is-not_deployed>svg{color:var(--ib-warn)}
+.event-vpn-stand b{display:block;color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
+.event-vpn-stand span{display:block;margin-top:2px;font-size:var(--ib-fs-13);color:var(--ib-dim)}
+.event-vpn-steps{list-style:decimal;margin:0;padding-left:20px;display:grid;gap:var(--ib-2);color:var(--ib-body);line-height:var(--ib-lh-body)}
+.event-vpn-steps code{font:var(--ib-fs-13) var(--ib-mono);color:var(--ib-ink)}
+.event-vpn-methods{display:grid;gap:var(--ib-3)}
+.event-vpn-methods p{margin:var(--ib-1) 0 0}
+.event-vpn-note{font-size:var(--ib-fs-12);color:var(--ib-dim)}
+.event-inline-icon{display:inline-block;width:14px;height:14px;vertical-align:-2px}
+
+/* ── “My participation” ────────────────────────────────────────────────────────── */
+.event-participation{width:100%}
+.event-part{padding:var(--ib-6) 0;border-top:1px solid var(--ib-line)}
+.event-part:first-of-type{border-top:0;padding-top:var(--ib-2)}
+.event-part__head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-4);margin-bottom:var(--ib-4)}
+.event-part__head h2{font-size:var(--ib-fs-18,18px);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+.event-part__head p{font-size:var(--ib-fs-13);color:var(--ib-dim)}
+.event-part__rows{display:grid;grid-template-columns:minmax(140px,200px) minmax(0,1fr);border-top:1px solid var(--ib-line)}
+.event-part__rows>dt,.event-part__rows>dd{min-height:44px;padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line);display:flex;align-items:center;gap:var(--ib-2);min-width:0}
+.event-part__rows>dt{font-size:var(--ib-fs-13);color:var(--ib-dim)}
+.event-part__rows>dd{color:var(--ib-ink);flex-wrap:wrap}
+.event-part__rows>dd .event-part__end{margin-left:auto;display:flex;gap:var(--ib-2)}
+.event-part__muted{color:var(--ib-dim)}
+.event-part__missing{margin-inline-start:8px;vertical-align:middle}
+.event-part__note{margin-top:var(--ib-3);font-size:var(--ib-fs-13);color:var(--ib-dim)}
+.event-part__actions{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-top:var(--ib-4)}
+.event-part__inline{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-2);width:100%}
+/* Only a direct input grows along the row; one inside a column .ib-field would turn the basis into its height. */
+.event-part__inline>.ib-input{flex:1 1 220px;min-width:0}
+.event-part__form{display:grid;gap:var(--ib-4)}
+.event-part__choice{display:grid;grid-template-columns:1fr 1fr;gap:var(--ib-4)}
+.event-part__choice>section{padding:var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-part__choice h3{font-size:var(--ib-fs-16);color:var(--ib-ink);margin-bottom:var(--ib-1)}
+.event-part__choice p{font-size:var(--ib-fs-13);color:var(--ib-dim);margin-bottom:var(--ib-4)}
+.event-part__code{font:var(--ib-fs-14) var(--ib-mono);letter-spacing:.2em;color:var(--ib-ink)}
+.event-part__link{display:grid;flex:1 1 320px;gap:var(--ib-1);min-width:0}
+.event-part__link .ib-input{width:100%}
+.event-part__link small{font-size:var(--ib-fs-12)}
+.event-part__warn{color:var(--ib-danger)}
+.event-members{width:100%;border-collapse:collapse;font-size:var(--ib-fs-14)}
+.event-members th{padding:0 var(--ib-2) var(--ib-2) 0;border-bottom:1px solid var(--ib-line);text-align:left;font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium);color:var(--ib-dim)}
+.event-members td{height:44px;padding:0 var(--ib-2) 0 0;border-bottom:1px solid var(--ib-line);color:var(--ib-ink)}
+.event-members tr.is-own td{font-weight:var(--ib-w-semibold)}
+.event-members td.is-actions{text-align:right;white-space:nowrap}
+.event-members td.is-actions .ib-btn+.ib-btn{margin-left:var(--ib-1)}
+.event-part__field-value{white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:640px){
+  .event-part__rows{grid-template-columns:1fr}
+  .event-part__rows>dt{min-height:0;padding-bottom:0;border-bottom:0}
+  .event-part__choice{grid-template-columns:1fr}
+}
+.event-part__subhead{margin:var(--ib-6) 0 var(--ib-3);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+.event-part .ib-btn svg{width:14px;height:14px}
+
+/* ── countdown at the top of “Task” / “Results” ───────────────────────
+   Compact block in the event theme: label left, large digits right. It takes
+   its own height only (flex:none), so the empty state below keeps filling and
+   centring the rest of the page. */
+.event-countdown{display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-3) var(--ib-6);padding:var(--ib-4) var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:color-mix(in srgb,var(--ib-surface),var(--ev-brand) 6%)}
+.event-challenges>.event-countdown{margin-bottom:var(--ib-5)}
+.event-countdown--finish{border-color:var(--ib-warn)}
+.event-countdown--finished{justify-content:center;background:var(--ib-surface)}
+.event-countdown__text{display:grid;gap:var(--ib-1);min-width:0}
+.event-countdown__label{color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-countdown__hint{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-countdown__clock{display:flex;flex-wrap:wrap;gap:var(--ib-5)}
+.event-countdown__cell{display:grid;justify-items:center;gap:var(--ib-1);min-width:56px}
+.event-countdown__cell strong{color:var(--ib-ink);font:var(--ib-w-semibold) clamp(30px,5vw,48px)/1 var(--ib-mono);font-variant-numeric:tabular-nums}
+.event-countdown__cell span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-countdown--finish .event-countdown__cell strong{color:var(--ib-warn)}
+@media (max-width:640px){
+  .event-countdown{flex-direction:column;align-items:stretch;text-align:center;padding:var(--ib-4)}
+  .event-countdown__clock{justify-content:center;gap:var(--ib-4)}
+}
+.event-participation__tabs{margin-bottom:var(--ib-5)}
+
+/* Stage timers sit beside the event timer; the board filters stay in one row with the category chips. */
+.event-challenges__timers{display:grid;gap:var(--ib-3);margin-bottom:var(--ib-5)}
+.event-challenges__timers>.event-countdown{margin-bottom:0}
+.event-board-filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2)}
+.event-board-filters__select{min-width:150px}
+.event-challenges__timers:empty{display:none}
+
+.event-score-chart__head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--ib-2);margin-bottom:var(--ib-2)}
+.event-score-chart__head .event-results__chart-title{flex:1 1 220px;margin:0;padding-block:var(--ib-1);min-width:0}
+.event-score-chart__actions{display:flex;align-items:center;flex:none;gap:var(--ib-1);margin-left:auto;opacity:0;pointer-events:none}
+.event-score-chart__zoom{min-width:5ch;color:var(--ib-dim);font-size:var(--ib-fs-12);text-align:center;font-variant-numeric:tabular-nums}
+.event-score-chart:hover .event-score-chart__actions,.event-score-chart:focus-within .event-score-chart__actions{opacity:1;pointer-events:auto}
+@media (hover:none){.event-score-chart__actions{opacity:1;pointer-events:auto}}
+.event-cmodal__solved{align-items:flex-start}
+.event-cmodal__solved-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.event-cmodal__solved-main small{flex-basis:100%;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+
+/* VPN keeps readiness distinct from the caller's connection. */
+.event-vpn-connection-state{display:flex;align-items:center;gap:var(--ib-2);color:var(--ib-dim)}
+.event-vpn-connection-state svg{width:24px;height:24px;flex:none}
+.event-vpn-connection-state strong{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+.event-vpn-connection-state.is-available{color:var(--ib-info)}
+.event-vpn-connection-state.is-connected{color:var(--ib-ok)}
+.event-vpn-wait{display:grid;gap:var(--ib-2);line-height:var(--ib-lh-body);text-wrap:pretty}
+.event-vpn-wait p{margin:0}
+.event-vpn-instructions__body{display:grid;gap:var(--ib-3);padding:var(--ib-1) 0 var(--ib-4);text-wrap:pretty}
+
+.event-vpn-instructions[open]>.ib-accordion__q .ib-accordion__icon{transform:rotate(180deg)}
+
+.event-part__inline>.ib-field{flex:1 1 220px;min-width:0}
+
+/* Copyable VPN commands: a quiet action beside the command; ping remains inline. */
+.vpn-command{position:relative}
+.vpn-command__block{display:flex;align-items:center;gap:var(--ib-2);margin-top:var(--ib-2);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);min-width:0}
+.vpn-command__block pre{flex:1;min-width:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.vpn-command code{font:var(--ib-fs-13)/var(--ib-lh-body) var(--ib-mono);color:var(--ib-ink)}
+.vpn-command__button{display:inline-flex;align-items:center;justify-content:center;gap:var(--ib-1);width:32px;height:32px;flex:none;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-dim);cursor:pointer;vertical-align:middle}
+.vpn-command__button svg{width:16px;height:16px;flex:none}
+.vpn-command__button--inline{width:auto;height:auto;min-height:28px;padding:0 var(--ib-1);margin:0 calc(-1 * var(--ib-1));color:var(--ib-ink);text-align:left}
+.vpn-command__button--inline code{overflow-wrap:anywhere}
+.vpn-command__button:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+@media(hover:hover){.vpn-command__button:hover{background:var(--ib-hover);color:var(--ib-action)}}
+.vpn-command__button.is-copied,.vpn-command__button--inline.is-copied code{color:var(--ib-ok)}
+.vpn-command__feedback{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vpn-command__error{display:block;margin-top:var(--ib-1);font-size:var(--ib-fs-12);color:var(--ib-danger)}
+
+/* Test-lab cap: the running labs, each with its own “Stop”; nothing is replaced on its own. */
+.event-cmodal__limit{display:grid;gap:var(--ib-2);margin-top:var(--ib-2);font-size:var(--ib-fs-13);color:var(--ib-body)}
+.event-cmodal__limit p{margin:0}
+.event-cmodal__limit ul{display:grid;gap:var(--ib-2);margin:0;padding:0;list-style:none}
+.event-cmodal__limit li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-2);min-width:0}
+.event-cmodal__limit li>span{min-width:0;overflow-wrap:anywhere}
+
+.event-board-summary{margin:0 0 0 auto}
+.event-board-stats{display:flex;gap:28px;margin:0}
+.event-board-stats>div{display:flex;flex-direction:column;gap:2px}
+.event-board-stats dt{font-size:12px;color:var(--ib-dim)}
+.event-board-stats dd{margin:0;font:600 20px/1.1 var(--ib-mono);font-variant-numeric:tabular-nums;color:var(--ib-ink);white-space:nowrap}
+.event-board-stats dd small{font-size:13px;font-weight:400;color:var(--ib-faint)}
+.event-board__group-label{font-size:inherit;color:var(--ib-faint)}
+.event-board-filters{flex-wrap:nowrap;width:100%;gap:8px}
+.event-board__select,.event-board-filters__select{height:36px;min-height:36px;max-width:320px;font-size:var(--ib-fs-13)}
+.event-board__select{display:flex;align-items:center;gap:8px;min-width:180px;padding:0 10px;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-raised);color:var(--ib-ink)}
+.event-board__select>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;flex:1}
+.event-board__select .ib-num{font-size:12px;color:var(--ib-dim);white-space:nowrap}
+.event-board__groups{z-index:80;box-shadow:none;width:min(340px,calc(100vw - 32px));max-height:min(360px,var(--radix-popover-content-available-height));overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:6px}
+.event-board__groups>.ib-input{height:36px;min-height:36px;flex:none;width:100%;margin:0}
+.event-board__group-options{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.event-board__group{display:flex;flex:none;width:100%;gap:8px;text-align:left;appearance:none;border:0;background:transparent;color:var(--ib-ink);font:inherit;font-size:13px}
+.event-board__group:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
+.event-board__group[aria-pressed="true"]>svg{visibility:visible}
+.event-board__group-check{display:flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;border:1px solid var(--ib-control);border-radius:3px}
+.event-board__group-check svg{width:12px;height:12px;visibility:visible}
+.event-board__group[aria-checked="true"] .event-board__group-check{background:var(--ib-action);border-color:var(--ib-action);color:var(--ib-on-action)}
+.event-board__group[role="checkbox"]>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.event-board__group>span:first-child:not(.event-board__group-check){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.event-board__group .ib-num{color:var(--ib-faint);font-size:12px;white-space:nowrap}
+.event-board__group[aria-checked="true"]{background:var(--ib-soft)}
+.event-board .ib-board__sec.is-done .ib-board__cat{color:var(--ib-faint);padding:14px 0}
+.event-board .ib-board__sec.is-done h3{font-weight:var(--ib-w-medium)}
+.event-cmodal__lab-tag svg{height:13px;width:13px}
+.event-cmodal__lab-status{display:flex;align-items:center;gap:6px;font-size:var(--ib-fs-13);color:var(--ib-dim);margin:0}
+.event-cmodal__vpn .ib-banner{--ib-banner-px:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);font-size:var(--ib-fs-13)}
+.event-cmodal__vpn .ib-banner__title{color:var(--ib-warn);font-weight:var(--ib-w-medium)}
+.event-cmodal__lab-status .ib-busy-mark{flex:none}
+.event-cmodal__lab-error.event-block-state{flex:0 0 auto;min-height:44px;padding:8px;gap:6px;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;text-align:left;font-size:13px}
+.event-cmodal__lab-error .ib-empty__icon{height:18px;width:18px;margin:0}
+.event-cmodal__lab-error .ib-empty__icon svg{height:18px;width:18px}
+.event-cmodal__lab-error .ib-empty__text{font-size:13px}
+.event-cmodal__lab-error .ib-empty__action{margin:0}
+.event-cmodal__note,.event-cmodal__mods,.event-cmodal__closed,.event-cmodal__solved{margin-top:0}
+.event-cmodal__hint-open svg{width:16px;height:16px}
+.event-cmodal__hint-open.is-busy{width:auto;padding:0 8px}
+@media(max-width:560px){
+ .event-challenges .ib-page-header__top{flex-wrap:wrap;gap:16px}
+ .event-board-summary{width:100%;margin:0}
+ .event-board-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:10px 14px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised)}
+ .event-board-stats dd{font-size:18px}
+ .event-board-filters{flex-wrap:wrap}
+ .event-board-filters>.ib-seg{width:100%}
+ .event-board-filters>.ib-seg>button{flex:1;justify-content:center;padding-inline:7px}
+ .event-board__select,.event-board-filters__select{width:100%;max-width:none}
+}
+@media(max-width:359px){.event-cmodal__lab-tag>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+
+/* Shared CopyBlock renderer, mapped to the event's design tokens. */
+[data-copy-block]{display:flex;height:36px;min-width:0;max-width:100%;align-items:center;gap:4px;margin:8px 0;padding:0 8px;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-paper);color:var(--ib-ink)}
+[data-copy-block]>code{flex:1;min-width:0;overflow-x:auto;white-space:pre;font:13px var(--ib-mono);padding:0;background:none}
+[data-copy-block]>.ib-tip{display:inline-flex;flex:none}
+[data-copy-block]>.ib-tip>button{display:inline-flex;width:28px;height:28px;flex:none;align-items:center;justify-content:center;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-dim);cursor:pointer}
+[data-copy-block]>.ib-tip>button:hover{background:var(--ib-hover);color:var(--ib-ink)}
+[data-copy-block]>.ib-tip>button:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+[data-copy-block]>.ib-tip>button>svg{width:14px;height:14px}
+[data-copy-block]>[role="status"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.event-cmodal__hints-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.event-cmodal__hints-toggle svg{width:16px;height:16px;color:var(--ib-dim);transition:transform var(--ib-dur-fast)}
+.event-cmodal__hints-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.event-cmodal__hints-toggle:focus-visible{outline:2px solid var(--ib-action);outline-offset:4px;border-radius:var(--ib-r-sm)}
+
+.event-cmodal__hints-count{display:flex;align-items:center;gap:8px;flex:none;color:var(--ib-dim);font-size:12px;font-weight:var(--ib-w-regular)}
+
+.event-cmodal__hints-count .ib-num{white-space:nowrap}
+.event-cmodal__hint-toggle{display:flex;width:100%;min-width:0;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.event-cmodal__hint-toggle>svg{width:16px;height:16px;flex:none;color:var(--ib-dim);transition:transform var(--ib-dur-fast)}
+.event-cmodal__hint-toggle[aria-expanded="false"]>svg{transform:rotate(-90deg)}
+.event-cmodal__hint-toggle:focus-visible,.event-cmodal__hint-body:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}
+.event-cmodal__hint-body{max-height:min(144px,35dvh);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px}
+.event-cmodal__hint-body[hidden]{display:none}
+[data-theme="dark"] .ib-cmodal__files,[data-theme="dark"] .ib-cmodal__files>li+li,[data-theme="dark"] .event-cmodal__hints,[data-theme="dark"] .event-cmodal__hints li+li{border-color:var(--ib-control)}
+@media(hover:hover){.event-cmodal__hint-toggle:hover .event-cmodal__hint-title{color:var(--ib-action)}}
+
+/* Stable narrow native scrollbars: hover changes contrast only, never width or track fill. */
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu){scrollbar-width:thin;scrollbar-color:var(--ib-control) transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu):hover{scrollbar-color:var(--ib-dim) transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar-track{background:transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar-thumb{background:var(--ib-control);border:0;border-radius:999px}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar-thumb:hover{background:var(--ib-dim)}
+@media(forced-colors:active){:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu){scrollbar-color:auto}}

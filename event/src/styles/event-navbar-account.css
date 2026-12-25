@@ -1,0 +1,65 @@
+/* Event navigation uses the platform administration topbar action rhythm. */
+/* Header symbols use one size and stroke across every VPN state. */
+.event-vpn-button>svg,.event-notifications__trigger>svg{width:20px;height:20px;flex:none;stroke-width:2}
+.event-navbar .ib-navbar__actions,
+.event-manage-shell .ib-topbar__actions{gap:12px}
+.event-header-divider{display:block;width:1px;height:20px;flex:none;background:var(--ib-line)}
+.event-account__trigger,
+.event-account__avatar{width:36px;height:36px}
+.event-account__trigger{padding:0;background:transparent}
+.event-account__trigger:hover{background:transparent}
+.event-account__avatar{font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium);line-height:1;text-align:center}
+.event-manage-brand{display:flex;align-items:center;gap:var(--ib-3);min-width:0;flex:1;color:inherit;text-decoration:none}
+.event-manage-brand:hover{color:inherit;text-decoration:none}
+.event-manage-brand .ib-admin-side__title{flex:1}
+.event-manage-brand:focus-visible{outline:2px solid var(--ib-on-brand);outline-offset:2px;border-radius:var(--ib-r)}
+.event-manage-frame>.event-manage-shell{height:100dvh}
+.event-manage-shell .ib-topbar__crumbs{font-size:var(--ib-fs-14)}
+.event-account__theme{display:none}
+@media(max-width:640px){.event-account__menu{width:min(320px,calc(100vw - 32px))}.event-account__theme{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);padding:var(--ib-2) var(--ib-3);border-top:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-13)}.event-account__theme .event-theme-toggle{flex:none}.event-account__theme .event-theme-toggle button{width:32px;height:32px;min-height:0;padding:0;justify-content:center}.event-header-theme--account{display:none}}
+@container ib-navbar (max-width:480px){.event-navbar .ib-navbar__actions .event-header-theme:not(.event-header-theme--account){display:none}}
+@media(max-width:760px){
+  .event-navbar .ib-navbar__actions .event-header-theme--desktop{display:none}
+  .event-header-divider{display:none}
+  .event-account__menu{width:min(320px,calc(100vw - 32px))}
+  .event-account__theme{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);padding:var(--ib-2) var(--ib-3);border-top:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+  .event-account__theme .event-theme-toggle{flex:none}
+  .event-account__theme .event-theme-toggle button{width:32px;height:32px;min-height:0;padding:0;justify-content:center}
+}
+@media(max-width:760px){.event-header-divider{display:none}}
+/* Pinned right items (VPN, team, profile): icon + short label, like CTFd. */
+.event-pin{--_fg:var(--ib-dim);flex:none}
+.event-pin:hover{--_fg:var(--ib-ink)}
+.event-pin[aria-current="page"]{--_fg:var(--ib-ink);background:var(--ib-soft)}
+.event-vpn-button.is-connected:hover{--_fg:var(--ib-ok)}
+.event-vpn-button.is-available:hover{--_fg:var(--ib-info)}
+.event-vpn-button.is-failed:hover{--_fg:var(--ib-danger)}
+.event-navbar .event-pin-tip{display:inline-flex}
+@container ib-navbar (min-width:1101px){.event-pin-tip .ib-tip__bubble{display:none}}
+
+@container ib-navbar (max-width:760px){.event-pin--page{display:none}.event-vpn-button{padding:0;width:var(--ib-control-h)}.event-vpn-button .event-pin__label{display:none}}
+.event-navbar__panel-pin{gap:var(--ib-3)}
+.event-navbar__panel-pin svg{width:18px;height:18px;flex:none;color:var(--ib-dim)}
+/* Footer: the theme switch sits at the right end of the row, after the links. */
+.ib-footer__end{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-3) var(--ib-6)}
+@media(max-width:760px){.ib-footer--event .ib-footer__end{justify-content:flex-start}}
+
+/* One collapsed theme row in the account menu at every width. */
+.event-account__menu .event-account__theme{display:block;padding:0;border:0;color:var(--ib-body);font-size:var(--ib-fs-13)}
+.event-account__theme>summary{display:flex;align-items:center;gap:var(--ib-2);min-height:40px;padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);list-style:none;cursor:pointer}
+.event-account__theme>summary::-webkit-details-marker{display:none}
+.event-account__theme>summary:hover{background:var(--ib-soft);color:var(--ib-ink)}
+.event-account__theme>summary:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
+.event-account__theme>summary>span{flex:1}
+.event-account__theme>summary>small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-account__theme[open]>summary>svg:last-child{transform:rotate(180deg)}
+.event-account__theme .event-theme-toggle--menu{display:grid;width:100%;gap:2px;padding:var(--ib-1);border:0;background:none}
+.event-account__theme .event-theme-toggle--menu button{justify-content:flex-start;width:100%;height:auto;min-height:40px;padding:var(--ib-2) var(--ib-3);gap:var(--ib-2);font:inherit;color:var(--ib-body)}
+@media (hover:hover) and (pointer:fine){.event-account__theme .event-theme-toggle--menu button:hover{color:var(--ib-ink)}}
+.event-account__theme .event-theme-toggle--menu button[aria-checked="true"]{background:var(--ib-soft);color:var(--ib-ink)}
+
+/* Long account menus stay inside short phone viewports, including expanded theme choices. */
+.event-account__menu{max-height:min(calc(100dvh - 24px),var(--radix-popover-content-available-height,calc(100dvh - 24px)));overflow-y:auto;overscroll-behavior:contain}
+
+/* Keep sign-in directly available on phones when there are no event sections to open. */
+.event-navbar--no-menu .ib-navbar__signin{display:inline-flex}

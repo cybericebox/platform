@@ -1,0 +1,18 @@
+/* Organizer preview of the registration: the join page's steps with nothing saved. */
+.event-join-preview__tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
+.event-join-preview__tools>span{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-join-result{display:flex;min-height:var(--event-block-state-h,240px);flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-3);padding:var(--ib-8) var(--ib-4);text-align:center}
+.event-join-result h2,.event-join-result p{margin:0}
+.event-join-result p{max-width:52ch;color:var(--ib-dim);font-size:var(--ib-fs-14)}
+.event-join-result__acts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ib-3);margin-top:var(--ib-2)}
+.event-join-preview__team{display:grid;gap:var(--ib-4)}
+.event-join-result__icon{display:grid;width:72px;height:72px;place-items:center;border-radius:50%;background:var(--join-tone-bg);color:var(--join-tone)}
+.event-join-result--approved{--join-tone:var(--ib-ok);--join-tone-bg:var(--ib-ok-bg)}
+.event-join-result--pending{--join-tone:var(--ib-warn);--join-tone-bg:var(--ib-warn-bg)}
+.event-join-result--rejected{--join-tone:var(--ib-danger);--join-tone-bg:var(--ib-danger-bg)}
+
+.event-join-dialog__status{display:flex;align-items:flex-start;gap:var(--ib-3)}
+.event-join-dialog__status>svg{flex:none;color:var(--join-tone)}
+.event-join-dialog__status>p{margin:0;color:var(--ib-body);line-height:var(--ib-lh-body);white-space:pre-line;text-wrap:pretty}
+
+.ib-modal__head>.event-dialog__actions{display:flex;align-items:center;gap:var(--ib-2);flex:none;margin-left:auto}

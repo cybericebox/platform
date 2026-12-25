@@ -1,0 +1,326 @@
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+
+@layer base {
+    :root {
+        --background: 207 77% 95%;
+        --foreground: 230 65% 12%;
+
+        --card: 0 0% 100%;
+        --card-foreground: 230 65% 12%;
+
+        --popover: 0 0% 100%;
+        --popover-foreground: 230 65% 12%;
+
+        --primary: 231 56% 27%;
+        --primary-foreground: 0 0% 100%;
+
+        --secondary: 210 82% 91%;
+        --secondary-foreground: 225 61% 18%;
+
+        --muted: 208 74% 93%;
+        --muted-foreground: 212 30% 38%;
+        --placeholder: 212 20% 47%;
+
+        --accent: 209 85% 90%;
+        --accent-foreground: 203 83% 16%;
+
+        --destructive: 347 77% 50%;
+        --destructive-foreground: 0 0% 100%;
+
+        --border: 207 59% 82%;
+        --input: 206 56% 78%;
+        --ring: 203 100% 46%;
+
+        --cyan: 203 100% 46%;
+        --radius: 0.75rem;
+        --success: 152 60% 40%;
+        --warning: 38 92% 55%;
+    }
+
+    /* Mirror the same tokens for now — light-first slice (REDESIGN ships light). */
+    .dark {
+        --background: 207 77% 95%;
+        --foreground: 230 65% 12%;
+
+        --card: 0 0% 100%;
+        --card-foreground: 230 65% 12%;
+
+        --popover: 0 0% 100%;
+        --popover-foreground: 230 65% 12%;
+
+        --primary: 231 56% 27%;
+        --primary-foreground: 0 0% 100%;
+
+        --secondary: 210 82% 91%;
+        --secondary-foreground: 225 61% 18%;
+
+        --muted: 208 74% 93%;
+        --muted-foreground: 212 30% 38%;
+        --placeholder: 212 20% 47%;
+
+        --accent: 209 85% 90%;
+        --accent-foreground: 203 83% 16%;
+
+        --destructive: 347 77% 50%;
+        --destructive-foreground: 0 0% 100%;
+
+        --border: 207 59% 82%;
+        --input: 206 56% 78%;
+        --ring: 203 100% 46%;
+
+        --cyan: 203 100% 46%;
+        --radius: 0.75rem;
+        --success: 152 60% 40%;
+        --warning: 38 92% 55%;
+    }
+
+    * {
+        @apply border-border;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        color: hsl(var(--placeholder));
+        opacity: 1;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+}
+
+/*!* latin-ext *!*/
+@font-face {
+    font-family: 'Bungee';
+    /*font-style: normal;*/
+    /*font-weight: 400;*/
+    /*font-display: swap;*/
+    src: url('/assets/fonts/BungeeInline-Regular.ttf') format('woff');
+    /*unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;*/
+}
+
+/*!* latin *!*/
+/*@font-face {*/
+/*    font-family: 'Audiowide';*/
+/*    font-style: normal;*/
+/*    font-weight: 400;*/
+/*    font-display: swap;*/
+/*    src: url('assets/fonts/audiowide-latin.woff2') format('woff2');*/
+/*    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;*/
+/*}*/
+
+
+.hover-underline-animation-light {
+    display: inline-block;
+    position: relative;
+    color: #dfdfe3;
+}
+
+.hover-underline-animation-light ::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    transform: scaleX(0);
+    height: 2px;
+    bottom: -2px;
+    left: 0;
+    background-color: #dfdfe3;
+    transform-origin: center;
+    transition: transform 0.25s ease-out;
+}
+
+.hover-underline-animation-light :hover::after {
+    transform: scaleX(1);
+    transform-origin: center;
+}
+
+.hover-underline-animation {
+    display: inline-block;
+    position: relative;
+    color: #211a52;
+}
+
+.hover-underline-animation::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    transform: scaleX(0);
+    height: 2px;
+    bottom: -2px;
+    left: 0;
+    background-color: #211a52;
+    transform-origin: center;
+    transition: transform 0.25s ease-out;
+}
+
+.hover-underline-animation:hover::after {
+    transform: scaleX(1);
+    transform-origin: center;
+}
+
+
+/* css */
+html {
+    -webkit-background-size: cover;
+    -moz-background-size: cover;
+    -o-background-size: cover;
+    background-size: cover;
+    background: #f7fafc url("/assets/background.png") no-repeat fixed center center;
+    height: 100% !important
+}
+
+
+body {
+    background: #00000000 !important;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+}
+
+main {
+    flex-grow: 1;
+    overflow-x: auto;
+}
+
+.App {
+    font-family: Roboto, sans-serif;
+    background-color: #dfdfe300;
+}
+
+#root {
+    height: 100%;
+}
+
+.container {
+    padding: 16px 16px 16px 16px;
+    width: 100%;
+    background-color: white;
+    border-radius: 15px;
+}
+
+.container-header {
+    width: 100%;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.container-header-text {
+    line-height: 2.5;
+    font-weight: bold;
+}
+
+.metric-title {
+    font-weight: bold;
+    font-size: 1.5em;
+}
+
+.metric-value {
+    font-size: 1.3em;
+}
+
+.agent-table-item:hover {
+    background-color: #211a52;
+}
+
+::-webkit-scrollbar-track {
+    border-radius: 10px;
+    background-color: #F5F5F5;
+}
+
+::-webkit-scrollbar {
+    height: 7px;
+    width: 7px;
+    background-color: #F5F5F5;
+}
+
+
+.ProseMirror {
+    padding: 10px;
+    background: transparent;
+    border-radius: 0 0 5px 5px;
+    min-height: 10px;
+    padding-bottom: 30px;
+}
+
+.ProseMirror > * + * {
+    margin-top: 0.75em;
+}
+
+.ProseMirror ul {
+    padding: 0 1rem;
+    list-style: disc !important;
+}
+.ProseMirror ol {
+    padding: 0 2rem;
+    list-style: decimal !important;
+}
+
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror h4,
+.ProseMirror h5,
+.ProseMirror h6 {
+    line-height: 1.1;
+}
+
+.ProseMirror code {
+    background-color: rgba(#616161, 0.1);
+    color: #616161;
+}
+
+.ProseMirror pre {
+    background: #0d0d0d;
+    color: #fff;
+    font-family: 'JetBrainsMono', monospace;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+}
+.ProseMirror code {
+    color: inherit;
+    padding: 0;
+    background: none;
+    font-size: 0.8rem;
+}
+
+.ProseMirror blockquote {
+    padding-left: 1rem;
+    border-left: 3px solid #999999;
+}
+
+.ProseMirror hr {
+    border: none;
+    border-top: 3px solid #999999;
+    margin: 2rem 0;
+}
+
+.ProseMirror p {
+    margin: 0;
+}
+
+.ProseMirror a {
+    color: #0000EF;
+    cursor: pointer;
+
+    &:hover {
+        color: #211a52;
+    }
+
+}
+
+.ProseMirror h1 {
+    font-size: 1.4rem;
+}
+
+.ProseMirror h2 {
+    font-size: 1.2rem;
+}
+
+.ProseMirror h3 {
+    font-size: 1.1rem;
+}
+
+.ProseMirror h4, .ProseMirror h5, .ProseMirror h6 {
+    font-size: 1rem;
+}

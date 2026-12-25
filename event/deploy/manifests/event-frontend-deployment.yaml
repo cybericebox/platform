@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: event-frontend
+  namespace: cybericebox
+  labels:
+    app: event-frontend
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 3
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: event-frontend
+  template:
+    metadata:
+      name: event-frontend
+      namespace: cybericebox
+      labels:
+        app: event-frontend
+    spec:
+      containers:
+        - name: event-frontend
+          image: cybericebox/event-frontend:v0.1.0 # the release tag: an exact version, never latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NEXT_PUBLIC_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: event-frontend-config
+                  key: DOMAIN
+            - name: NEXT_PUBLIC_SUPPORT_EMAIL
+              valueFrom:
+                configMapKeyRef:
+                  name: config
+                  key: SUPPORT_EMAIL
+            - name: NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: config
+                  key: GOOGLE_ANALYTICS_ID
+          ports:
+            - containerPort: 8080
+              protocol:  TCP
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+          readinessProbe:
+            httpGet:
+              port: 8080
+              path: /api/health
+            initialDelaySeconds: 20
+          livenessProbe:
+            httpGet:
+              port: 8080
+              path: /api/health
+            initialDelaySeconds: 20
+            periodSeconds: 30

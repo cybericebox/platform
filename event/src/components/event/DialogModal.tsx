@@ -1,0 +1,52 @@
+"use client";
+
+import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
+import {useEffect, useId, useRef, type ReactNode} from "react";
+import {X} from "lucide-react";
+import {t} from "@/i18n/t";
+
+// ds-v2 modal (components/modal) on a native <dialog>: it lands in the top
+// layer, so it stacks correctly over the challenge window. Esc and a click on
+// the backdrop close it; focus returns to the opener.
+export function DialogModal({open, onClose, title, description, size = "sm", footer, headerActions, children}: {
+    open: boolean;
+    onClose: () => void;
+    title: string;
+    description?: ReactNode;
+    size?: "sm" | "md" | "lg";
+    footer?: ReactNode;
+    headerActions?: ReactNode;
+    children: ReactNode;
+}) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const titleID = useId();
+    const opener = useRef<Element | null>(null);
+    useEffect(() => {
+        const dialog = ref.current;
+        if (!dialog) return;
+        if (open && !dialog.open) {
+            opener.current = document.activeElement;
+            dialog.showModal();
+        } else if (!open && dialog.open) {
+            dialog.close();
+        }
+    }, [open]);
+    const releaseDialogLayer = useNativeDialogLayer(ref, open);
+    return <dialog ref={ref} className={`ib-modal event-dialog${size === "sm" ? " ib-modal--sm" : size === "lg" ? " event-dialog--lg" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleID}
+        onClose={event => { if (event.target !== ref.current) return; releaseDialogLayer(); onClose(); if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus(); }}
+        onCancel={event => { if (event.target !== ref.current) return; event.preventDefault(); onClose(); }}
+        onClick={event => {
+            if (event.target !== ref.current) return;
+            const box = ref.current.getBoundingClientRect();
+            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
+        }}>
+        {open && <>
+            <header className="ib-modal__head">
+                <div><h2 className="ib-modal__title" id={titleID}>{title}</h2>{description && <p className="ib-modal__desc">{description}</p>}</div>
+                <div className="event-dialog__actions">{headerActions}<button className="ib-icon-btn ib-icon-btn--sm ib-modal__close" type="button" aria-label={t("common.close")} onClick={onClose}><X aria-hidden="true" /></button></div>
+            </header>
+            <div className="ib-modal__body">{children}</div>
+            {footer && <footer className="ib-modal__foot">{footer}</footer>}
+        </>}
+    </dialog>;
+}

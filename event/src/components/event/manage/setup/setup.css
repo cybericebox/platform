@@ -1,0 +1,33 @@
+.event-setup__list{display:grid;gap:var(--ib-2);margin:0;padding:0;list-style:none}
+.event-setup__row{display:flex;align-items:center;gap:var(--ib-3);min-width:0;padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-setup__row.is-blocked{border-color:var(--ib-danger);background:var(--ib-danger-bg)}
+.event-setup__number{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:var(--ib-r-sm);background:var(--ib-soft);color:var(--ib-dim);font:var(--ib-w-semibold) var(--ib-fs-12)/1 var(--ib-mono)}
+.event-setup__row.is-done .event-setup__number{background:var(--ib-action);color:var(--ib-on-action)}
+.event-setup__icon{flex:none;color:var(--ib-accent)}
+.event-setup__body{display:grid;gap:var(--ib-1);min-width:0;flex:1}
+.event-setup__body strong{font-size:var(--ib-fs-14)}
+.event-setup__body span{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:var(--ib-lh-ui)}
+.event-setup__status{flex:none;padding:2px var(--ib-2);border-radius:var(--ib-r-pill);background:var(--ib-soft);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.event-setup__status.is-done{color:var(--ib-action)}
+.event-setup__status.is-todo,.event-setup__status.is-review{background:var(--ib-warn-bg);color:var(--ib-warn)}
+.event-setup__status.is-blocked{background:var(--ib-danger);color:var(--ib-btn-on-danger)}
+/* Phones: the whole row is the link and the status stays on the title's line; the button would only repeat it. */
+@media(max-width:640px){
+  .event-setup__row{position:relative;align-items:flex-start}
+  .event-setup__row:has(.event-setup__open:focus-visible){outline:2px solid var(--ib-action);outline-offset:2px}
+  .event-setup__open{position:absolute;inset:0;width:auto;height:auto;padding:0;border:0;background:transparent;color:transparent;overflow:hidden;opacity:0}
+}
+/* The progress sits on the brand card: the brand accent would vanish on it, so the fill is the on-brand ink. */
+.event-setup .event-manage-setup__progress-track{background:color-mix(in srgb,var(--ib-on-brand) 25%,transparent)}
+.event-setup .event-manage-setup__progress-track span{background:var(--ib-on-brand)}
+
+.event-setup-chip{display:inline-flex;align-items:center;gap:var(--ib-2);height:28px;padding:0 var(--ib-3);border-radius:var(--ib-r-pill);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold);text-decoration:none;white-space:nowrap}
+.event-setup-chip:hover{text-decoration:none;background:var(--ib-line)}
+.event-setup-chip.is-blocked{background:var(--ib-danger-bg);color:var(--ib-danger)}
+.event-setup-chip.is-done{background:transparent;color:var(--ib-dim);font-weight:var(--ib-w-regular)}
+.event-setup-chip__track{display:block;width:36px;height:4px;border-radius:var(--ib-r-pill);background:var(--ib-line);overflow:hidden}
+.event-setup-chip__track span{display:block;height:100%;border-radius:inherit;background:var(--ib-accent);transition:width var(--ib-dur-move) var(--ib-ease)}
+.event-setup-chip.is-blocked .event-setup-chip__track span{background:var(--ib-danger)}
+@media(max-width:640px){.event-setup-chip__track{display:none}}
+.event-setup__body .event-setup__warning{display:flex;align-items:flex-start;gap:var(--ib-2);color:var(--ib-warn)}
+.event-setup__warning svg{flex:none;margin-top:2px}

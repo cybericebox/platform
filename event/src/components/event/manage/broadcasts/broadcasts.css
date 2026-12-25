@@ -1,0 +1,33 @@
+/* “Broadcasts” and banners of an event: history, compose form, picker, banner form. No shadows, no accent borders. */
+.event-broadcast-heading-actions{display:flex;align-items:center;gap:var(--ib-2)}
+.event-broadcast-audience{display:grid;gap:var(--ib-3);min-width:0}
+.event-broadcast-picker{display:grid;gap:var(--ib-2);min-width:0}
+.event-broadcast-picker__list{height:240px;overflow:auto;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface);display:grid}
+.event-broadcast-picker__list>.event-block-state{min-height:0;height:100%}
+.event-broadcast-picker__list ul{list-style:none;margin:0;padding:var(--ib-2);display:grid;align-content:start;gap:2px}
+.event-broadcast-picker__row{display:grid;min-width:0}
+.event-broadcast-picker__row small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-broadcast-picked{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--ib-2)}
+.event-broadcast-picked li{display:inline-flex;align-items:center;gap:var(--ib-1)}
+.event-broadcast-picked__remove{display:inline-flex;align-items:center;border:0;background:transparent;color:inherit;padding:0;cursor:pointer}
+.event-broadcast-count{display:flex;align-items:center;gap:var(--ib-2);min-height:24px;color:var(--ib-body);font-size:var(--ib-fs-14)}
+.event-broadcast-channels{display:flex;flex-wrap:wrap;gap:var(--ib-4)}
+.event-broadcast-section{display:grid;gap:var(--ib-3);min-width:0}
+.event-broadcast-section>h2{margin:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-broadcast-preview{display:grid;gap:var(--ib-5)}
+.event-broadcast-details{display:grid;gap:var(--ib-5)}
+.event-broadcast-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:var(--ib-3);margin:0}
+.event-broadcast-facts div{display:grid;gap:2px}
+.event-broadcast-facts dt{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-broadcast-facts dd{margin:0;color:var(--ib-ink)}
+.event-broadcast-deliveries{min-width:0;min-height:280px}
+/* The recipients table needs the full width below a wide desktop: the message preview moves under it. */
+@media(max-width:1280px){.event-template-grid.event-broadcast-details-grid{grid-template-columns:minmax(0,1fr)}.event-broadcast-details-grid>.event-template-grid__preview{position:static}}
+.event-banner-form{display:grid;gap:var(--ib-4)}
+.event-banner-form__two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:var(--ib-3)}
+.event-banner-preview{display:grid;gap:var(--ib-2)}
+.event-banner-preview>.ib-banner{border:1px solid var(--ib-line);border-radius:var(--ib-r-lg)}
+.event-broadcast-template{max-width:360px}
+.event-broadcast-template__loading{display:flex;align-items:center;min-height:40px}
+.event-broadcast-preview .event-manage-warning ul{margin:0;padding:0;list-style:none}
+.event-banner-table__text{min-width:220px;max-width:360px;white-space:normal;overflow-wrap:anywhere}

@@ -1,0 +1,60 @@
+/* One content frame for every participant-facing page (both shells): the navbar bar and
+   the footer row use the same 1280px width and 24px gutter, 16px on phones.
+   Mirrors src/styles/event.css; versioned because the development edge caches Next's CSS chunk. */
+.event-page-content{width:100%;max-width:1280px;margin:0 auto;padding:var(--ib-8) var(--ib-6) var(--ib-12)}
+.event-page-content:has(.ib-blocks){padding:0}
+/* The frame fills the height between the navbar and the footer, and so does the page in it:
+   empty, loading and error states centre in that whole area, not at its top. */
+.event-guest-main{display:flex;flex-direction:column}
+.event-page-content{display:flex;flex:1 0 auto;flex-direction:column}
+.event-page-content>:last-child{flex:1 0 auto}
+.event-page-content>.event-private-preview-banner:last-child{flex:none}
+.event-page-content .ib-board__empty,.event-challenges__countdown{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center}
+/* The event footer is the platform credit alone. */
+.ib-footer--event .ib-footer__org>span:first-child{margin:0}
+.event-page-content>.event-shell-state{min-height:max(60dvh,240px);padding-inline:0;background:none}
+/* Constructor blocks keep their backgrounds to the 1280px frame, and their text on the navbar gutter. */
+.event-page-content .ib-blocks>.ib-block{--ib-block-px:var(--ib-6);--ib-block-max:none}
+@media(max-width:760px){.event-page-content .ib-blocks>.ib-block{--ib-block-px:var(--ib-4)}}
+.event-join-banner{max-width:none;margin:0 0 var(--ib-5)}
+.event-join-page{max-width:880px;margin:0 auto;padding:0}
+.event-join-card{padding:var(--ib-6)}
+.event-forms-page{max-width:none;margin:0}
+.event-results{max-width:none;margin:0;padding:0}
+.event-participation{max-width:none;margin:0}
+.event-private-preview-banner{padding:.75rem max(var(--ib-6),calc((100% - 1280px) / 2 + var(--ib-6)))}
+@media(max-width:760px){
+  .event-page-content{padding:var(--ib-6) var(--ib-4) var(--ib-10)}
+  .event-page-content:has(.ib-blocks){padding:0}
+  .event-landing,.event-page-content>.ib-blocks{padding:var(--ib-4) 0 var(--ib-8)}
+  .event-landing>.ib-blocks{padding:0}
+  .event-private-preview-banner{padding-inline:var(--ib-4)}
+  .ib-footer--event .ib-footer__inner{padding-inline:var(--ib-4)}
+}
+@media(max-width:600px){.event-join-banner{margin:0 0 var(--ib-4)}.event-join-page{padding:0}.event-join-card{padding:var(--ib-5)}}
+
+/* Event-specific signature and service-link spacing; the shared DS footer stays unchanged. */
+.ib-footer--event .ib-footer__org{min-width:0}
+.ib-footer--event .ib-footer__org span{margin-left:0}
+.ib-footer__signature{overflow-wrap:anywhere}
+.ib-footer__signature a{color:var(--ib-ink);font-weight:var(--ib-w-medium);text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover) and (pointer:fine){.ib-footer__signature a:hover{color:var(--ib-accent)}}
+.ib-footer__signature a:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+@container ib-footer (max-width:639px){
+  .ib-footer--event .ib-footer__org>span{margin:0}
+  .ib-footer--event .ib-footer__end{justify-content:flex-start;gap:var(--ib-3)}
+  .ib-footer--event .ib-footer__links{row-gap:0;column-gap:var(--ib-4)}
+}
+
+/* A compact site-wide test-mode bar; optional registration choices live in its one menu. */
+.event-private-preview-banner.event-participant-preview{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:var(--ib-3);padding-block:var(--ib-2);min-height:48px}
+.event-participant-preview__title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-participant-preview__trigger{flex:none;color:inherit}
+/* While a dialog carries its own copy of the menu (registration), the bar's copy under it is inert: hide it, not a dead button. */
+body:has(dialog[open] .event-participant-preview__trigger) .event-participant-preview>.event-participant-preview__trigger{visibility:hidden}
+.event-participant-preview__menu{min-width:min(240px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:var(--radix-dropdown-menu-content-available-height);overflow:auto;z-index:100}
+.event-participant-preview__option{display:flex;align-items:center;gap:var(--ib-2)}
+.event-participant-preview__option>svg,.event-participant-preview__indicator{width:16px;height:16px;flex:none}
+.event-participant-preview__option>svg{visibility:visible;margin-left:0}
+.event-participant-preview__label{padding:var(--ib-2) var(--ib-3);font-size:var(--ib-fs-12);color:var(--ib-dim)}
+.event-participant-preview__separator{height:1px;margin:var(--ib-1) 0;background:var(--ib-line)}
