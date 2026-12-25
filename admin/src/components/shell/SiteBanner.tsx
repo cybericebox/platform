@@ -35,17 +35,24 @@ const TONE: Record<BannerLevel, string> = {
 
 export type SiteBannerView = Pick<SiteBannerDTO, "Text" | "TextEn" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">
 
-function safeHref(href: string): string | null {
-  const trimmed = href.trim()
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed
-  if (/^https?:\/\//i.test(trimmed)) return trimmed
-  return null
+/**
+ * The one rule of a banner link (the same in id, admin, exercises, event and backend SafeLink): a site path or an http(s)
+ * address. No whitespace, control characters or backslashes (a browser drops or rewrites them), no "//" in a site path,
+ * no credentials. Anything else gives null: the banner is shown without the link.
+ */
+export function bannerHref(url: string | null | undefined): string | null {
+  const value = (url ?? "").trim()
+  if (/[\s\p{Cc}\\]/u.test(value)) return null
+  if (value.startsWith("/")) return value.split(/[?#]/, 1)[0].includes("//") ? null : value
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1]
+  if (!authority || authority.includes("@")) return null
+  try { return new URL(value).hostname ? value : null } catch { return null }
 }
 
 /** Pure presentation of one banner; also used by the admin banner editor preview. */
 export function SiteBanner({ banner, onDismiss, extraAction, className }: { banner: SiteBannerView; onDismiss?: () => void; extraAction?: ReactNode; className?: string }) {
   const t = useT()
-  const href = safeHref(banner.LinkURL ?? "")
+  const href = bannerHref(banner.LinkURL)
   const external = href ? /^https?:\/\//i.test(href) : false
   return (
     <div role="status" aria-live="polite" data-level={banner.Level} className={cn("flex items-start gap-3 border-b px-4 py-2.5 md:px-6", TONE[banner.Level] ?? TONE.info, className)}>

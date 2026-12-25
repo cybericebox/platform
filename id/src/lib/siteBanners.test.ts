@@ -12,6 +12,52 @@ const brokenStorage = {
   setItem: () => { throw new Error("blocked") },
 }
 
+// The same table as in the other apps and in the backend (siteBanner/banner_test.go).
+const GOOD_LINKS = [
+  "/",
+  "/help",
+  "/events?tab=1#top",
+  "/a/b/",
+  "/search?next=//x",
+  "https://example.test",
+  "https://example.test/a?b=1#c",
+  "HTTP://Example.test/path",
+  "https://example.test:8443/x",
+  "https://приклад.укр/шлях",
+]
+const BAD_LINKS = [
+  "",
+  "javascript:alert(1)",
+  "JaVaScRiPt:alert(1)",
+  "data:text/html,x",
+  "vbscript:x",
+  "mailto:a@example.test",
+  "//evil.example",
+  "///evil.example",
+  "/\\evil.example",
+  "\\\\evil.example",
+  "/\t/evil.example",
+  "/\n/evil.example",
+  "/\r/evil.example",
+  "/ /evil.example",
+  "/..//evil.example",
+  "/.//evil.example",
+  "/a\u00a0b",
+  "help",
+  "#top",
+  "https:evil.example",
+  "https:/evil.example",
+  "https:///evil.example",
+  "https://",
+  "https://user@evil.example",
+  "https://user:pass@evil.example",
+  "https://exa mple.test",
+  "https://example.test\\@evil.example",
+  "java\tscript:alert(1)",
+  "\u0001https://example.test",
+  "https://example.test/\u0000",
+]
+
 describe("site banner model", () => {
   it("parses tolerantly: no list or no text yields nothing", () => {
     expect(parseBanners(null)).toEqual([])
@@ -72,4 +118,14 @@ it("a personal banner has its English text in the English interface, else the te
   expect([bannerText(both, true), bannerText(both, false)]).toEqual(["Letter", "Лист"])
   expect([bannerText(titled, true), bannerText(titled, false)]).toEqual(["Request", "Заявка"])
   expect(bannerText(plain, true)).toBe("Планові роботи")
+})
+
+describe("banner links", () => {
+  it.each(GOOD_LINKS)("keeps %j", (link) => {
+    expect(bannerHref(link)).toBe(link)
+  })
+
+  it.each(BAD_LINKS)("drops %j", (link) => {
+    expect(bannerHref(link)).toBeNull()
+  })
 })
