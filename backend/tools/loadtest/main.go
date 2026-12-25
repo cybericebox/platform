@@ -91,7 +91,7 @@ func parseFlags(args []string) (config, error) {
 	fs.StringVar(&c.teamFieldsJSON, "team-fields", "", "JSON object of extra team fields the event requires")
 	fs.StringVar(&c.flagsPath, "flags", "", "JSON {\"<task name or challenge id>\": \"<flag>\"} of flags to submit as correct")
 	fs.StringVar(&c.teamFlagsPath, "team-flags", "", "JSON {\"<team name>\": {\"<challenge id>\": \"<flag>\"}} of each team's own flags (a test event's)")
-	fs.StringVar(&c.csvPath, "csv", "", "csv stage: write the teams as the CSV of «Команди» → «З CSV-файлу» here")
+	fs.StringVar(&c.csvPath, "csv", "", "csv stage: write the teams here as the CSV that the organizer panel imports (Teams, From a CSV file)")
 	fs.BoolVar(&c.strength, "strength", true, "teams get a strength (seeded, strongest to weakest): the chance to submit a known flag follows it and the task's points")
 	fs.StringVar(&c.liveToken, "live-token", "", "live-screen link token (enables --live-viewers)")
 	fs.IntVar(&c.liveViewers, "live-viewers", 3, "anonymous live-screen viewers (needs --live-token)")
@@ -347,7 +347,7 @@ func execute(ctx context.Context, cfg config, out, logw io.Writer) error {
 		if err = writeTeamsCSV(cfg.csvPath, teams); err != nil {
 			return err
 		}
-		logf("teams CSV written to %s: import it in «Команди» → «З CSV-файлу» (without letters), then «Сформувати всі команди»", cfg.csvPath)
+		logf("teams CSV written to %s: import it in the organizer panel (Teams, From a CSV file, without letters), then form all teams", cfg.csvPath)
 		return nil
 	}
 	if cfg.dryRun {

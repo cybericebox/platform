@@ -219,7 +219,10 @@ The order matters: accounts are not hard-deleted while teams and attempts refere
 | `--creds` | none | file from `loadtest-users create` |
 | `--teams`, `--members`, `--members-min` | 14, 15, equal to `--members` | teams and size (the size is random within the range, depends on `--seed`) |
 | `--account-offset` | 0 | skip the file's first accounts |
-| `--stage` | all | `prepare`, `run`, `all` |
+| `--stage` | all | `prepare`, `run`, `all`; for an event with closed registration: `csv` (write `--csv`, no requests), then, after the organizers imported it and formed the teams, `accept` (sign in and accept the invitation) |
+| `--csv` | empty | where the `csv` and `register` stages write the participants to import |
+| `--team-flags` | empty | JSON of each team's own flags (team name, challenge id, flag) |
+| `--strength` | true | teams get a seeded strength: the chance to submit a known flag follows it and the task's points |
 | `--ramp-up` | 2m | spread out the participants' start |
 | `--prewarm` | 0 | minimum wait on the page before the start (otherwise until `StartTime`) |
 | `--max-start-wait` | 3h | the script does not wait longer than this before the start |
