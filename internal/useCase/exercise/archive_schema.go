@@ -57,6 +57,7 @@ var schemaRequired = map[string][]string{
 	"archiveVariableV2":      {"name"},
 	"archiveConnectionV2":    {"endpoints"},
 	"archiveEndpointV2":      {"kind"},
+	"archiveConditionV2":     {"device"},
 	"archiveFileCheckV2":     {"path"},
 	"archiveCustomCheckV2":   {"run"},
 	"Placeholder":            {"kind"},

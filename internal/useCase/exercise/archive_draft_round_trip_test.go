@@ -3,8 +3,11 @@ package exercise_test
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -101,12 +104,30 @@ func TestExportOfAnUnfinishedDraftImportsAgain(t *testing.T) {
 	}
 }
 
-// What the platform itself writes satisfies the schema of the version it declares.
-func TestExportsSatisfyTheSchema(t *testing.T) {
+// exportOfTheExample is the export of the example module, the finished module with every kind of content.
+func exportOfTheExample(t *testing.T) []byte {
+	t.Helper()
+	document, err := os.ReadFile(example2File)
+	require.NoError(t, err)
+	parsed, err := importDocument(t, document)
+	require.NoError(t, err)
+	media := &exportMedia{fakeMedia: newFakeMedia(), files: map[uuid.UUID]storedFile{}}
+	for id, path := range parsed.FilePaths {
+		media.files[id] = storedFile{name: filepath.Base(path), body: parsed.Files[path]}
+	}
+	for i := range parsed.Versions {
+		exercise.NormalizeContentIDs(parsed.Versions[i].Variants)
+		parsed.Versions[i].ID = exportID(940 + i)
+	}
+	return exportVersions(t, parsed.Versions, media)
+}
+
+// The export of a finished module satisfies the schema of the version it declares. An unfinished draft need not.
+func TestExportsOfFinishedModulesSatisfyTheSchema(t *testing.T) {
 	for name, data := range map[string][]byte{
-		"unfinished": exportVersions(t, unfinishedVersions(), richMedia()),
-		"fixture":    exportFixture(t),
-		"rich":       exportVersions(t, richVersions(), richMedia()),
+		"the example": exportOfTheExample(t),
+		"fixture":     exportFixture(t),
+		"rich":        exportVersions(t, richVersions(), richMedia()),
 	} {
 		t.Run(name, func(t *testing.T) {
 			document := exportedDocument(t, data)

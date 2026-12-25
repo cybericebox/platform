@@ -751,6 +751,9 @@
           "type": "string"
         }
       },
+      "required": [
+        "device"
+      ],
       "type": "object"
     },
     "archiveConnectionV2": {

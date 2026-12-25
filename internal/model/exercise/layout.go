@@ -148,7 +148,8 @@ func (d layoutDevices) stored(name string) string {
 }
 
 // written is the name a stored key is written under; ok is false for an entry a document cannot carry: of a device that
-// is gone, or whose name is not its own.
+// is gone, or whose name is not its own. Two devices of one name cannot be published anyway, so an export of such a
+// draft leaves their places out without a warning.
 func (d layoutDevices) written(key string) (string, bool) {
 	if device, ok := d.byID[key]; ok {
 		return device.Name, d.byName[device.Name] == key

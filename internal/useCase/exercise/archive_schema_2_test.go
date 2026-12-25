@@ -78,7 +78,7 @@ func TestExample2ImportsAndSatisfiesTheSchema(t *testing.T) {
 	require.NoError(t, parsed.Versions[0].ValidateForPublish(), "the example can be published as it is")
 }
 
-// What breaks a rule both the schema and the import hold is refused by both.
+// What the document format itself does not allow is refused by both.
 func TestSchema2AndImportRefuseTheSameDocuments(t *testing.T) {
 	schema := compileSchemaFile(t, archiveSchema2File)
 	document := func(task string) []byte {
@@ -106,12 +106,13 @@ func TestSchema2AndImportRefuseTheSameDocuments(t *testing.T) {
 	}
 }
 
-// What is unfinished or wrong in the content is the publication's to say: the import and the schema take it.
-func TestSchema2AndImportAcceptAnUnfinishedDraft(t *testing.T) {
+// The schema describes a finished module; what is unfinished or wrong in the content is imported as a draft all the same.
+func TestSchema2IsStricterThanTheImportOfADraft(t *testing.T) {
 	schema := compileSchemaFile(t, archiveSchema2File)
 	answer := func(body string) string { return `{"name":"task","check":{"answer":` + body + `}}` }
 	theory := func(extra string) string { return `{"name":"task","kind":"theory",` + extra + `}` }
 	block := func(body string) string { return theory(`"content":[` + body + `]`) }
+
 	for name, task := range map[string]string{
 		"a theory task with a check":         theory(`"check":{"answer":{"type":"flag"}}`),
 		"a theory task with a difficulty":    theory(`"difficulty":"easy"`),
@@ -140,9 +141,9 @@ func TestSchema2AndImportAcceptAnUnfinishedDraft(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := []byte(`{"schema":"cib-exercise/2.0","exercise":{"name":"Draft"},"versions":[{"variants":[{"tasks":[` + task + `]}]}]}`)
+			require.Error(t, validateDocument(t, schema, raw), "the schema")
 			_, err := importDocument(t, raw)
 			require.NoError(t, err, "the import")
-			require.NoError(t, validateDocument(t, schema, raw), "the schema")
 		})
 	}
 }
@@ -183,18 +184,26 @@ func TestSchema2AcceptsWhatTheImportAccepts(t *testing.T) {
 	}
 }
 
-// A linked variant takes the type of its base: naming one is refused by both.
-func TestSchema2AndImportRefuseTheSameLinkedAnswers(t *testing.T) {
+// The own lists of a linked variant are held to the limits of any answer by the schema; the import takes them as a draft
+// and refuses only a type of their own.
+func TestSchema2OfLinkedAnswers(t *testing.T) {
 	schema := compileSchemaFile(t, archiveSchema2File)
 	for name, pair := range map[string][2]string{
-		"a type of its own": {`{"type":"text","accept":["a"]}`, `{"type":"text","accept":["b"]}`},
+		"one option":           {`{"type":"one","options":[{"text":"a","correct":true},{"text":"b"}]}`, `{"options":[{"text":"c","correct":true}]}`},
+		"a blank spelling":     {`{"type":"text","accept":["a"]}`, `{"accept":[" "]}`},
+		"values beside accept": {`{"type":"text","accept":["a"]}`, `{"values":["b"],"accept":["c"]}`},
+		"a type of its own":    {`{"type":"text","accept":["a"]}`, `{"type":"text","accept":["b"]}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := []byte(`{"schema":"cib-exercise/2.0","exercise":{"name":"Refused"},"versions":[{"variants":[{"tasks":[{"name":"task","check":{"answer":` +
 				pair[0] + `}}]},{"linked_to":1,"tasks":[{"check":{"answer":` + pair[1] + `}}]}]}]}`)
 			require.Error(t, validateDocument(t, schema, raw), "the schema")
 			_, err := importDocument(t, raw)
-			require.Error(t, err, "the import")
+			if name == "a type of its own" {
+				require.Error(t, err, "the import")
+				return
+			}
+			require.NoError(t, err, "the import")
 		})
 	}
 }
