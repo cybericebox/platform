@@ -421,13 +421,41 @@ func (f *Fleet) DeployLab(ctx context.Context, group, lab string, meta infraMode
 	return err
 }
 
+// RequireStartOrder refuses a topology with a start order that no agent in use can hold. The event pre-flight asks it for
+// every task, so an event fails when it is prepared; a deploy asks the agent the lab goes to again (requireLabOptions).
+func (f *Fleet) RequireStartOrder(topo exerciseModel.Topology) error {
+	needs := exerciseModel.LabNeeds{StartOrder: exerciseModel.NeedsOf(topo, nil).StartOrder}
+	if needs.StartOrder == 0 {
+		return nil
+	}
+	var refusal error = exerciseModel.ErrLabOptionUnavailable.WithPublicContext("options", "start order").Err()
+	for _, m := range f.eligible() {
+		if feat := m.Features.Get(); feat != nil {
+			err := feat.RequireLabOptions(needs)
+			if err == nil {
+				return nil
+			}
+			if feat.ServesStartOrder() {
+				refusal = err // a limit is more telling than the absence
+			}
+		}
+	}
+	return refusal
+}
+
 // requireLabOptions refuses a lab that needs an option of the laboratory the agent does not offer. An agent that has not
-// reported is not refused here (it refuses on its own). The cached report may be old (an option can be switched on after
+// reported is not refused here (it refuses on its own), except for a start order, which an older agent would drop without
+// a word. The cached report may be old (an option can be switched on after
 // the agent started): it is read again, once per window, before a refusal stands.
 func (f *Fleet) requireLabOptions(ctx context.Context, m *Member, needs exerciseModel.LabNeeds) error {
 	feat := m.Features.Get()
 	if feat == nil {
-		return nil
+		if needs.StartOrder == 0 {
+			return nil
+		}
+		if feat = refreshOnRefusal(ctx, m.Features, time.Now(), featuresReader(m)); feat == nil {
+			return status.Error(codes.Unavailable, "the features of the laboratory agent are not known yet")
+		}
 	}
 	err := feat.RequireLabOptions(needs)
 	if err == nil {

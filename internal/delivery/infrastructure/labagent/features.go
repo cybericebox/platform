@@ -112,7 +112,15 @@ func FeaturesOf(r *labpb.FeaturesResponse) infraModel.AgentFeatures {
 		AllowedRegistries:      allowedRegistriesOf(r.GetAllowedRegistries()),
 		Activity:               activityFeatureOf(r.GetActivity()),
 		ConsoleCables:          consoleCablesFeatureOf(r.GetConsoleCables()),
+		StartOrder:             startOrderFeatureOf(r.GetStartOrder()),
 	}
+}
+
+func startOrderFeatureOf(s *labpb.StartOrderFeature) *infraModel.StartOrderFeature {
+	if s == nil {
+		return nil
+	}
+	return &infraModel.StartOrderFeature{Enabled: s.GetEnabled(), MaxDependencies: s.GetMaxDependencies()}
 }
 
 func consoleCablesFeatureOf(c *labpb.ConsoleCablesFeature) *infraModel.ConsoleCablesFeature {
@@ -504,6 +512,9 @@ func (c *Client) lifecycleFeature(ctx context.Context) (*labpb.LifecycleFeature,
 
 func (f *Fleet) RequireLabLifecyclePreparation(ctx context.Context, group string, policy eventLabModel.Policy, topology exerciseModel.Topology) error {
 	if err := f.RequireConsoleLines(topology); err != nil {
+		return err
+	}
+	if err := f.RequireStartOrder(topology); err != nil {
 		return err
 	}
 	if err := policy.ValidatePreparation(topology, true); err != nil {

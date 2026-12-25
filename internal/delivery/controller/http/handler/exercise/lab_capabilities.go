@@ -30,6 +30,8 @@ type labCapabilitiesResponse struct {
 	VPNReverse string `json:"VPNReverse"`
 	// ConsoleCables: console ports, serial ports and console cables are served (a test lab with them starts only where they are).
 	ConsoleCables string `json:"ConsoleCables"`
+	// StartOrder: a device can be set to start after others (a lab with a start order starts only where it can).
+	StartOrder string `json:"StartOrder"`
 }
 
 func toLabCapabilities(v exerciseUseCase.LabCapabilitiesView) labCapabilitiesResponse {
@@ -42,6 +44,6 @@ func toLabCapabilities(v exerciseUseCase.LabCapabilitiesView) labCapabilitiesRes
 	}
 	return labCapabilitiesResponse{
 		Known: v.Known, Observations: words(v.Observations), Access: words(v.Access), Profiles: words(v.Profiles), PlatformProfiles: v.PlatformProfiles,
-		Bootstrap: string(v.Bootstrap), Checks: string(v.Checks), VPNReverse: string(v.VPNReverse), ConsoleCables: string(v.ConsoleCables),
+		Bootstrap: string(v.Bootstrap), Checks: string(v.Checks), VPNReverse: string(v.VPNReverse), ConsoleCables: string(v.ConsoleCables), StartOrder: string(v.StartOrder),
 	}
 }

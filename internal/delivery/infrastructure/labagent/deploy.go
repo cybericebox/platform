@@ -977,6 +977,7 @@ func mapLabStatus(l *labpb.Lab) exerciseModel.LabDeployStatus {
 			Ready:               d.GetReady(),
 			Reason:              d.GetPodReason(),
 			CPUThrottledPercent: d.GetCpuThrottledPercent(),
+			WaitingFor:          d.GetWaitingFor(),
 		}
 		if sn := d.GetSnapshot(); sn != nil {
 			device.Snapshot = &exerciseModel.DeviceSnapshot{
@@ -1072,6 +1073,7 @@ func mapPodScheduling(p *labpb.PodScheduling) *exerciseModel.PodScheduling {
 			Reason:       f.GetReason(),
 			Message:      f.GetMessage(),
 			RestartCount: f.GetRestartCount(),
+			Dependency:   f.GetDependency(),
 			At:           unixMilli(f.GetAtUnixMs()),
 		}
 	}
@@ -1104,8 +1106,12 @@ func agentErr(op string, err error) error {
 	}
 	// Console ports or cables the laboratory refuses (contract 3.1): the platform checks the same rules first, so the two disagree.
 	// The agent's message (it names the variant, the device and the port) goes to the log, not to the user.
-	if isConsoleCableInvalid(err) {
+	if isRefusedSpec(err, labclient.ReasonConsoleCableInvalid) {
 		return fmt.Errorf("%s: %w: %s", op, exerciseModel.ErrConsoleSpecRefused.Err(), status.Convert(err).Message())
+	}
+	// The same for a start order (contract 3.8): the platform checks the same rules first.
+	if isRefusedSpec(err, labclient.ReasonStartOrderInvalid) {
+		return fmt.Errorf("%s: %w: %s", op, exerciseModel.ErrStartOrderInvalid.Err(), status.Convert(err).Message())
 	}
 	if labclient.IsTerminating(err) {
 		return &infraModel.TerminatingError{
@@ -1117,15 +1123,15 @@ func agentErr(op string, err error) error {
 	return fmt.Errorf("%s: %w", op, err)
 }
 
-// isConsoleCableInvalid reports whether err is the refusal of a spec whose console ports, serial ports or console cables break a
-// rule of the laboratory (InvalidArgument with the ErrorInfo reason CONSOLE_CABLE_INVALID).
-func isConsoleCableInvalid(err error) bool {
+// isRefusedSpec reports whether err is the refusal of a lab spec that breaks a rule of the laboratory (InvalidArgument with
+// that ErrorInfo reason: console ports and cables, or the start order).
+func isRefusedSpec(err error, reason string) bool {
 	st, ok := status.FromError(err)
 	if !ok || st.Code() != codes.InvalidArgument {
 		return false
 	}
 	for _, d := range st.Details() {
-		if info, isInfo := d.(*errdetails.ErrorInfo); isInfo && info.GetDomain() == labclient.ErrorDomain && info.GetReason() == labclient.ReasonConsoleCableInvalid {
+		if info, isInfo := d.(*errdetails.ErrorInfo); isInfo && info.GetDomain() == labclient.ErrorDomain && info.GetReason() == reason {
 			return true
 		}
 	}

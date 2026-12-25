@@ -332,6 +332,9 @@ type LabNeeds struct {
 	// The laboratory must serve console lines (FeaturesResponse.console_cables, contract 3.1).
 	ConsoleLines  bool
 	ConsoleCables int
+	// StartOrder is the most devices one device of the lab starts after (0: the lab has no start order). The laboratory must
+	// say it holds a start order (FeaturesResponse.start_order, contract 3.8): an older one drops the key without a word.
+	StartOrder int
 	// KernelLog: some device puts the guest kernel's log on a console port. The laboratory must offer it (contract 3.2,
 	// FeaturesResponse.console_cables.kernel_log).
 	KernelLog bool
@@ -399,6 +402,9 @@ func NeedsOf(t Topology, checks []LabCheck) LabNeeds {
 	}
 	slices.Sort(n.Registries)
 	n.ConsoleLines, n.ConsoleCables = t.UsesConsoleLines(), t.ConsoleCables()
+	for _, d := range t.Devices {
+		n.StartOrder = max(n.StartOrder, len(d.StartAfter))
+	}
 	n.KernelLog = slices.ContainsFunc(t.Devices, func(d Device) bool { return d.KernelLogPort() != "" })
 	n.Checks = len(checks) > 0
 	n.ChecksPerLab = len(checks)

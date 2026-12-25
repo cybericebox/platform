@@ -127,6 +127,8 @@ type AgentFeatures struct {
 	// ConsoleCables is the console lines of the laboratory (contract 3.1): nil for an agent older than the field, which serves
 	// no console port, serial port or console cable.
 	ConsoleCables *ConsoleCablesFeature `json:"console_cables,omitempty"`
+	// StartOrder is nil for an agent older than contract 3.8.
+	StartOrder *StartOrderFeature `json:"start_order,omitempty"`
 	// PersistenceUnavailable and LifecycleUnavailable say why a feature the cluster is configured for is held back
 	// (nil: nothing is). Only a fixed code and a count of nodes: never node names, paths or text of the agent.
 	PersistenceUnavailable *UnavailableReason `json:"persistence_unavailable,omitempty"`
@@ -144,6 +146,16 @@ type ConsoleCablesFeature struct {
 	// microvm profile is offered). False for an older agent.
 	KernelLog bool `json:"kernel_log"`
 }
+
+// StartOrderFeature: Enabled says the laboratory starts a device only after those its startAfter names, MaxDependencies the
+// most names of one device (0: not reported).
+type StartOrderFeature struct {
+	Enabled         bool  `json:"enabled"`
+	MaxDependencies int32 `json:"max_dependencies"`
+}
+
+// ServesStartOrder reports whether the laboratory holds a start order of devices.
+func (f AgentFeatures) ServesStartOrder() bool { return f.StartOrder != nil && f.StartOrder.Enabled }
 
 // ServesConsoleCables reports whether the laboratory serves console lines.
 func (f AgentFeatures) ServesConsoleCables() bool {
@@ -351,6 +363,13 @@ func (f AgentFeatures) RequireLabOptions(n exerciseModel.LabNeeds) error {
 	}
 	if f.VPN != nil {
 		over("gateways", n.Gateways, f.VPN.MaxGateways)
+	}
+	if n.StartOrder > 0 {
+		if !f.ServesStartOrder() {
+			refused = append(refused, "start order")
+		} else {
+			over("start_order.max_dependencies", n.StartOrder, f.StartOrder.MaxDependencies)
+		}
 	}
 	if n.VPN && !f.ServesVPN() {
 		refused = append(refused, "vpn")

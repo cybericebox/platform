@@ -37,6 +37,8 @@ type LabCapabilities struct {
 	VPNReverse Availability
 	// ConsoleCables: console ports, serial ports and console cables are served.
 	ConsoleCables Availability
+	// StartOrder: a device can be set to start after others.
+	StartOrder Availability
 	// NodeProfiles: per profile that needs special nodes (microvm, vm), how many laboratories can run it now. Filled by
 	// the fleet from the capacity reports; a profile it says nothing of is unknown.
 	NodeProfiles map[string]Availability
@@ -101,5 +103,6 @@ func CapabilitiesOf(labs []*AgentFeatures) LabCapabilities {
 	out.Checks = pick(func(f *AgentFeatures) bool { return f.Checks != nil && f.Checks.Enabled })
 	out.VPNReverse = pick(func(f *AgentFeatures) bool { return f.EnforcesVPNReverse() })
 	out.ConsoleCables = pick(func(f *AgentFeatures) bool { return f.ServesConsoleCables() })
+	out.StartOrder = pick(func(f *AgentFeatures) bool { return f.ServesStartOrder() })
 	return out
 }

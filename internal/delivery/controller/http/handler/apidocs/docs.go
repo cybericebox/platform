@@ -55376,6 +55376,13 @@ const docTemplate = `{
                 "stopped": {
                     "description": "Stopped: the device was switched off by StopDevices and keeps no pod (contract 3.6). It is not ready then, and the lab does not wait for it.",
                     "type": "boolean"
+                },
+                "waitingFor": {
+                    "description": "WaitingFor are the names of the devices this one still waits for before it starts (contract 3.8).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -55534,6 +55541,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "at": {
+                    "type": "string"
+                },
+                "dependency": {
+                    "description": "Dependency (Reason DependencyFailed) is the name of the device that did not start and so kept this one from starting.",
                     "type": "string"
                 },
                 "message": {
@@ -57144,6 +57155,13 @@ const docTemplate = `{
                 "Type": {
                     "description": "Type is the device type: container, unmanaged-switch, hub, vpn or internet; empty when unknown.",
                     "type": "string"
+                },
+                "WaitingFor": {
+                    "description": "WaitingFor are the devices this one still waits for before it starts; absent when it waits for none.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -57151,6 +57169,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "At": {
+                    "type": "string"
+                },
+                "Dependency": {
+                    "description": "Dependency (Reason DependencyFailed): the device that did not start, so this one did not either.",
                     "type": "string"
                 },
                 "Message": {
