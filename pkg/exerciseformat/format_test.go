@@ -146,7 +146,7 @@ func TestGuideLanguagesMatch(t *testing.T) {
 		_, after, found := strings.Cut(exerciseformat.Guide(lang), rules)
 		require.True(t, found, lang)
 		list, _, _ := strings.Cut(after, "===")
-		for i := 1; i <= 21; i++ {
+		for i := 1; i <= 22; i++ {
 			assert.Contains(t, list, n(i)+" ", "%s: rule %d", lang, i)
 		}
 	}
