@@ -407,7 +407,7 @@ export function SetupScreen() {
             >
               {/* Email — read-only / locked */}
               <div className="space-y-1">
-                <label htmlFor="setup-email" className="text-sm font-medium leading-[1.35] text-ink">
+                <label htmlFor="setup-email" className="block text-sm font-medium leading-[1.35] text-ink">
                   {t("setup.email")}
                 </label>
                 <Input
