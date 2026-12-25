@@ -146,7 +146,7 @@ var (
 	ErrEndpointUnresolved = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
 				WithMessage("Connection endpoint references a missing device or interface").WithDetailCode(20)
 	ErrPortInUse = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-			WithMessage("A port may be used by at most one connection").WithDetailCode(21)
+			WithMessage("A port may be used by at most one connection; a gateway has one port, so several devices reach it through a switch").WithDetailCode(21)
 	// ErrDevicePersistenceInvalid: state persistence is a property of a container device and its
 	// debounce is a positive duration of at most a day (context reason: device_type or debounce).
 	ErrDevicePersistenceInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).

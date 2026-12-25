@@ -38,6 +38,6 @@ func TestArchive_DefenderBlock(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, parsed.Versions[0].Variants[0].Defender, again.Versions[0].Variants[0].Defender)
 
-	_, err = parseDoc(t, defenderDoc(archiveSchema, `{"seat":"r1"}`))
-	require.ErrorIs(t, err, exerciseModel.ErrDefenderInvalid.Err(), "the seat has no serial port")
+	wrong := publishFailure(t, defenderDoc(archiveSchema, `{"seat":"r1"}`), exerciseModel.ErrDefenderInvalid.Err())
+	require.Error(t, wrong, "the seat has no serial port")
 }

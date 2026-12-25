@@ -28,11 +28,10 @@ func WorkingImportVersion(versions []ExerciseVersion) int {
 	return -1
 }
 
-// ImportContentFailures is what an import refuses the content of a version for: the lists of its linked variants, the
+// ImportContentFailures is what an import refuses the content of a version for, the same a draft save refuses: the
 // device names and the console lines.
 func (v ExerciseVersion) ImportContentFailures() iter.Seq[error] {
 	return every(func(f *failures) {
-		v.linkedAnswerFailures(f)
 		deviceNameFailures(f, v.Variants)
 		consoleLinesFailures(f, v.Variants)
 	})

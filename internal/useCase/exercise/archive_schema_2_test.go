@@ -64,7 +64,7 @@ func importDocument(t *testing.T, document []byte) (exercise.ParsedExerciseArchi
 	if err != nil {
 		return parsed, err
 	}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), })
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight()})
 	return parsed, exercise.ValidateImportContentForTest(context.Background(), uc, &parsed, false)
 }
 
@@ -78,7 +78,7 @@ func TestExample2ImportsAndSatisfiesTheSchema(t *testing.T) {
 	require.NoError(t, parsed.Versions[0].ValidateForPublish(), "the example can be published as it is")
 }
 
-// What breaks a rule both the schema and the import hold is refused by both.
+// What the document format itself does not allow is refused by both.
 func TestSchema2AndImportRefuseTheSameDocuments(t *testing.T) {
 	schema := compileSchemaFile(t, archiveSchema2File)
 	document := func(task string) []byte {
@@ -89,21 +89,43 @@ func TestSchema2AndImportRefuseTheSameDocuments(t *testing.T) {
 	block := func(body string) string { return theory(`"content":[` + body + `]`) }
 
 	for name, task := range map[string]string{
+		"a block of an unknown type": block(`{"type":"audio"}`),
+		"a reviewed check":           `{"name":"task","check":{"reviewed":{}}}`,
+		"ignore_case on a flag":      answer(`{"type":"flag","ignore_case":false}`),
+		"an unknown kind":            `{"name":"task","kind":"lecture"}`,
+		"an unknown answer type":     answer(`{"type":"number"}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := document(task)
+			var probe any
+			require.NoError(t, json.Unmarshal(raw, &probe), "the case itself is JSON")
+			require.Error(t, validateDocument(t, schema, raw), "the schema")
+			_, err := importDocument(t, raw)
+			require.Error(t, err, "the import")
+		})
+	}
+}
+
+// The schema describes a finished module; what is unfinished or wrong in the content is imported as a draft all the same.
+func TestSchema2IsStricterThanTheImportOfADraft(t *testing.T) {
+	schema := compileSchemaFile(t, archiveSchema2File)
+	answer := func(body string) string { return `{"name":"task","check":{"answer":` + body + `}}` }
+	theory := func(extra string) string { return `{"name":"task","kind":"theory",` + extra + `}` }
+	block := func(body string) string { return theory(`"content":[` + body + `]`) }
+
+	for name, task := range map[string]string{
 		"a theory task with a check":         theory(`"check":{"answer":{"type":"flag"}}`),
 		"a theory task with a difficulty":    theory(`"difficulty":"easy"`),
 		"a theory task with a description":   theory(`"description":"text"`),
 		"a theory task with a hint":          theory(`"hints":[{"text":"h"}]`),
 		"content of a practice task":         `{"name":"task","content":[{"type":"text","doc":"a"}]}`,
-		"a block of an unknown type":         block(`{"type":"audio"}`),
 		"a text block without a document":    block(`{"type":"text"}`),
 		"an image block without a file":      block(`{"type":"image"}`),
 		"a title on an image":                block(`{"type":"image","file":"files/diagram.png","title":"t"}`),
 		"an embed without a video":           block(`{"type":"embed","provider":"youtube"}`),
 		"an embed with an address":           block(`{"type":"embed","provider":"youtube","video_id":"https://x"}`),
 		"two checks":                         `{"name":"task","check":{"answer":{"type":"flag"},"state":{"conditions":[]}}}`,
-		"a reviewed check":                   `{"name":"task","check":{"reviewed":{}}}`,
 		"an answer without a type":           answer(`{"values":["a"]}`),
-		"ignore_case on a flag":              answer(`{"type":"flag","ignore_case":false}`),
 		"values beside accept":               answer(`{"type":"text","values":["a"],"accept":["b"]}`),
 		"values beside a pattern":            answer(`{"type":"text","values":["a"],"pattern":"b"}`),
 		"a text without what is right":       answer(`{"type":"text"}`),
@@ -114,16 +136,14 @@ func TestSchema2AndImportRefuseTheSameDocuments(t *testing.T) {
 		"values on a choice":                 answer(`{"type":"one","values":["a"],"options":[{"text":"a","correct":true},{"text":"b"}]}`),
 		"one pair":                           answer(`{"type":"match","pairs":[{"left":"a","right":"b"}]}`),
 		"a state without conditions":         `{"name":"task","check":{"state":{"mode":"once"}}}`,
-		"a condition without an observation": `{"name":"task","check":{"state":{"conditions":[{"device":"d"}]}}}`,
+		"a condition without an observation": `{"name":"task","check":{"state":{"conditions":[{}]}}}`,
 		"a task key with a dash":             `{"name":"task","key":"a-b"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			raw := document(task)
-			var probe any
-			require.NoError(t, json.Unmarshal(raw, &probe), "the case itself is JSON")
+			raw := []byte(`{"schema":"cib-exercise/2.0","exercise":{"name":"Draft"},"versions":[{"variants":[{"tasks":[` + task + `]}]}]}`)
 			require.Error(t, validateDocument(t, schema, raw), "the schema")
 			_, err := importDocument(t, raw)
-			require.Error(t, err, "the import")
+			require.NoError(t, err, "the import")
 		})
 	}
 }
@@ -153,7 +173,7 @@ func TestSchema2AcceptsWhatTheImportAccepts(t *testing.T) {
 		"a linked variant without tasks": tasks(`{"name":"task"}`) + `,{"linked_to":1}`,
 		"a linked variant with lists of its own": tasks(`{"name":"task","check":{"answer":{"type":"text","accept":["a"]}}}`) +
 			`,{"linked_to":1,"tasks":[{"check":{"answer":{"accept":["b"],"pattern":"c","options":[]}}}]}`,
-		"linked_to null":                 `{"linked_to":null,"tasks":[{"name":"task"}]}`,
+		"linked_to null": `{"linked_to":null,"tasks":[{"name":"task"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := document(variants)
@@ -164,8 +184,9 @@ func TestSchema2AcceptsWhatTheImportAccepts(t *testing.T) {
 	}
 }
 
-// The own lists of a linked variant are held to the limits of any answer, by both.
-func TestSchema2AndImportRefuseTheSameLinkedAnswers(t *testing.T) {
+// The own lists of a linked variant are held to the limits of any answer by the schema; the import takes them as a draft
+// and refuses only a type of their own.
+func TestSchema2OfLinkedAnswers(t *testing.T) {
 	schema := compileSchemaFile(t, archiveSchema2File)
 	for name, pair := range map[string][2]string{
 		"one option":           {`{"type":"one","options":[{"text":"a","correct":true},{"text":"b"}]}`, `{"options":[{"text":"c","correct":true}]}`},
@@ -178,7 +199,11 @@ func TestSchema2AndImportRefuseTheSameLinkedAnswers(t *testing.T) {
 				pair[0] + `}}]},{"linked_to":1,"tasks":[{"check":{"answer":` + pair[1] + `}}]}]}]}`)
 			require.Error(t, validateDocument(t, schema, raw), "the schema")
 			_, err := importDocument(t, raw)
-			require.Error(t, err, "the import")
+			if name == "a type of its own" {
+				require.Error(t, err, "the import")
+				return
+			}
+			require.NoError(t, err, "the import")
 		})
 	}
 }

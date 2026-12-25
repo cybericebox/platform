@@ -1,10 +1,13 @@
 package exercise
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/gofrs/uuid"
@@ -173,15 +176,23 @@ func TestToParsed_ImageFileFormReserved(t *testing.T) {
 	}
 }
 
-func TestToParsed_VisualRenderOpaque(t *testing.T) {
-	const render = `{"nodes":[{"x":1.50,"y":2}],  "z":null}`
-	doc := mustDecodeV2(t, v2Header+`"exercise":{"name":"x"},"versions":[{"status":"draft","variants":[{"topology":{"visual_render":`+render+`}}]}]}`)
+// The picture of the schema is written by name and stored by id; a name that is nothing is kept.
+func TestToParsed_VisualRenderByName(t *testing.T) {
+	const render = `{"icons":{"web":"database","gone":"web"},"positions":{"web":{"x":0.5,"y":0.25}},"port_label_offsets":{"web":{"eth9":{"x":1,"y":2}}},"canvas":{"width":960,"height":560}}`
+	doc := mustDecodeV2(t, v2Header+`"exercise":{"name":"x"},"versions":[{"status":"draft","variants":[{"topology":{"devices":[{"name":"web","type":"node"}],"visual_render":`+render+`}}]}]}`)
 	parsed, err := toParsed(doc, nil)
-	if err != nil {
-		t.Fatalf("toParsed: %v", err)
-	}
-	if got := string(parsed.Versions[0].Variants[0].Topology.VisualRender); got != render {
-		t.Fatalf("visual_render = %s, want %s", got, render)
+	require.NoError(t, err)
+	topology := parsed.Versions[0].Variants[0].Topology
+	id := topology.Devices[0].ID.String()
+	require.JSONEq(t, `{"version":1,"icons":{"`+id+`":"database","gone":"web"},"positions":{"`+id+`":{"x":0.5,"y":0.25}},"portLabelOffsets":{"[\"`+id+`\",\"eth9\"]":{"x":1,"y":2}},"canvas":{"width":960,"height":560}}`, string(topology.VisualRender))
+	require.Equal(t, []exerciseModel.LayoutProblem{{Section: "icons", Device: "gone"}, {Section: "port_label_offsets", Device: "web", Port: "eth9"}}, topology.LayoutProblems())
+	written, err := json.Marshal(exerciseModel.DocumentLayout(topology.VisualRender, topology.Devices))
+	require.NoError(t, err)
+	require.JSONEq(t, render, string(written), "the export writes what was written")
+
+	for name, render := range map[string]string{"an id as the key": `{"labelOffsets":{}}`, "the former shape": `{"nodes":[]}`} {
+		_, err := decodeArchiveV2([]byte(v2Header + `"exercise":{"name":"x"},"versions":[{"variants":[{"topology":{"visual_render":` + render + `}}]}]}`))
+		require.Error(t, err, name)
 	}
 }
 

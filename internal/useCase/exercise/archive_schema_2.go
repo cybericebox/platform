@@ -31,11 +31,11 @@ const (
 
 type object = map[string]any
 
-// ArchiveDocumentSchema2 is the JSON Schema (draft 2020-12) of an exercise document that declares cib-exercise/2.0. It is
-// the shape of ArchiveDocumentSchema narrowed by the rules the import itself enforces and JSON Schema can say without
-// guessing: it refuses only what the import refuses (but for one thing: names are trimmed by the import before they
-// are counted). What only publication requires is not an error here; the descriptions of the keys and
-// testdata/brain/create/README.md say it. Numbers come from the model (exerciseModel.Limits).
+// ArchiveDocumentSchema2 is the JSON Schema (draft 2020-12) of an exercise document that declares cib-exercise/2.0: the
+// description of a finished module, for people, editors and the assistant. It is the shape of ArchiveDocumentSchema
+// narrowed by the content rules JSON Schema can say without guessing. It is stricter than the import, which also takes
+// an unfinished draft: pkg/exercisecheck decides what is accepted and what can be published. Numbers come from the model
+// (exerciseModel.Limits).
 func ArchiveDocumentSchema2() ([]byte, error) {
 	g := &schemaGenerator{defs: object{}, names: map[reflect.Type]string{}}
 	root := g.ref(reflect.TypeFor[archiveDocV2]())
@@ -66,7 +66,7 @@ func ArchiveDocumentSchema2() ([]byte, error) {
 	doc := object{
 		"$schema":     "https://json-schema.org/draft/2020-12/schema",
 		"title":       archiveSchemaTheory,
-		"description": "The exercise document of a task archive (exercise.json), schema cib-exercise/2.0. Generated from the structs and limits of the platform. It holds what the import refuses; publication asks for more (see testdata/brain/create/README.md).",
+		"description": "The exercise document of a task archive (exercise.json), schema cib-exercise/2.0. Generated from the structs and limits of the platform. It describes a finished module. The import also accepts unfinished drafts; pkg/exercisecheck decides what is accepted and what can be published.",
 		"$ref":        root["$ref"],
 		"$defs":       g.defs,
 	}
@@ -80,6 +80,17 @@ func ArchiveDocumentSchema2() ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// describe adds a description to the schema of a key, keeping its constraints.
+func describe(properties object, key, text string) {
+	out := object{"description": text}
+	if own, ok := properties[key].(object); ok {
+		for k, v := range own {
+			out[k] = v
+		}
+	}
+	properties[key] = out
+}
+
 // schemaVariant2 splits a variant: a linked one (linked_to) holds only its own parts and its tasks only their own
 // answer values and attachments, so nothing about a task of its base is required of it.
 func schemaVariant2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
@@ -87,6 +98,7 @@ func schemaVariant2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	own := full["properties"].(object)
 	own["weight"] = object{"type": "integer", "minimum": 1, "maximum": limits.VariantWeight}
 	own["linked_to"] = object{"type": "null"}
+	describe(own, "index", "ignored: the number of a variant is its position")
 	delete(own, "device_images")
 
 	linkedTask := object{"type": "object", "additionalProperties": false, "properties": object{
@@ -119,6 +131,7 @@ func schemaTask2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	own := task["properties"].(object)
 	own["key"] = object{"type": "string", "pattern": "^$|" + limits.KeyPattern}
 	own["name"] = object{"type": "string", "description": "required to publish: trimmed, within the name limits of the exercise"}
+	describe(own, "difficulty", "required to publish a practice task; a draft may leave it out, and nothing fills it in")
 	own["description"] = schemaRichText
 	own["requires"] = object{"type": "array", "maxItems": limits.Requires, "uniqueItems": true,
 		"items": object{"type": "string", "pattern": limits.KeyPattern}}

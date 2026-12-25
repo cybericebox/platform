@@ -84,7 +84,8 @@ const (
 	ImportWarnRemovedHasAttempts = "removed_task_has_attempts"
 	// ImportWarnRunningLabs: laboratories of the exercise are running.
 	ImportWarnRunningLabs = "running_labs"
-	// WarnAttachmentsInSomeVariants (content_warnings.go) is reported here too, one per subtask.
+	// WarnAttachmentsInSomeVariants (content_warnings.go) is reported here too, one per subtask, and the warnings of
+	// ExerciseVersion.Warnings (warnings.go), each with the place it names in Context.
 )
 
 // ImportWarning is something to know before applying. A warning never forbids. A content warning of the result

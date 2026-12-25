@@ -58,8 +58,9 @@ func exportLinkedVariantV2(variant exerciseModel.Variant, variants []exerciseMod
 			Attachments: exportAttachmentRefsV2(task.Attachments, paths),
 		}
 		if task.Check.Answer != nil {
-			linkedTask.Check = &archiveCheckV2{
-				Answer: linkedAnswer(*task.Check.Answer),
+			// A variant that takes everything from its base writes no check.
+			if answer := linkedAnswer(*task.Check.Answer); answer != nil {
+				linkedTask.Check = &archiveCheckV2{Answer: answer}
 			}
 		}
 		out.Tasks = append(out.Tasks, linkedTask)

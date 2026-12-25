@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -208,7 +209,20 @@ func (v archiveVariantV2) toDomain(path string, number int, id uuid.UUID, links 
 	if err != nil {
 		return exerciseModel.Variant{}, err
 	}
-	variant := exerciseModel.Variant{ID: id, Index: v.Index, Note: v.Note, Weight: weightValue(v.Weight), Topology: topology, Opponents: exerciseModel.CopyOpponents(v.Opponents), Defender: exerciseModel.CopyDefender(v.Defender)}
+	for i, opponent := range v.Opponents {
+		if err := knownValue(fmt.Sprintf("%s.opponents[%d].role", path, i+1), opponent.Role,
+			exerciseModel.OpponentAttack, exerciseModel.OpponentDefense, exerciseModel.OpponentAttackDefense); err != nil {
+			return exerciseModel.Variant{}, err
+		}
+	}
+	if v.Defender != nil {
+		if err := knownValue(path+".defender.topology", v.Defender.Topology,
+			exerciseModel.DefenderTopologyFull, exerciseModel.DefenderTopologyOperates, exerciseModel.DefenderTopologyNone); err != nil {
+			return exerciseModel.Variant{}, err
+		}
+	}
+	// The number of a variant is its position.
+	variant := exerciseModel.Variant{ID: id, Index: int32(number), Note: v.Note, Weight: weightValue(v.Weight), Topology: topology, Opponents: exerciseModel.CopyOpponents(v.Opponents), Defender: exerciseModel.CopyDefender(v.Defender)}
 	for ti, task := range v.Tasks {
 		value, taskErr := task.toDomain(fmt.Sprintf("%s.tasks[%d]", path, ti+1), deviceIDs, links)
 		if taskErr != nil {
@@ -217,10 +231,9 @@ func (v archiveVariantV2) toDomain(path string, number int, id uuid.UUID, links 
 		variant.Tasks = append(variant.Tasks, value)
 	}
 	variant.NormalizeTaskKeys()
-	// The document is strict: a generator learns here, with the path of the variant, what breaks the contract.
+	// Only what a draft save refuses too is refused here: what is unfinished or wrong in the content is a problem of the
+	// draft, which the publication names.
 	for _, failures := range []iter.Seq[error]{
-		variant.Topology.DeviceRuntimeFailures(),
-		variant.DocumentFailures(),
 		variant.RichTextFailures(),
 		variant.BootstrapSizeFailures(links.sourceSize),
 	} {
@@ -240,6 +253,18 @@ func (t archiveTaskV2) toDomain(path string, deviceIDs map[string]uuid.UUID, lin
 	}
 	if t.Difficulty != "" && !t.Difficulty.Valid() {
 		return exerciseModel.Task{}, unknownEnum(path+".difficulty", string(t.Difficulty))
+	}
+	if err = knownValue(path+".kind", t.Kind, exerciseModel.TaskKindPractice, exerciseModel.TaskKindTheory); err != nil {
+		return exerciseModel.Task{}, err
+	}
+	for i, block := range t.Content {
+		at := fmt.Sprintf("%s.content[%d]", path, i+1)
+		if err = knownValue(at+".type", block.Type, exerciseModel.ContentText, exerciseModel.ContentImage, exerciseModel.ContentVideo, exerciseModel.ContentEmbed, exerciseModel.ContentFile); err != nil {
+			return exerciseModel.Task{}, err
+		}
+		if err = knownValue(at+".provider", block.Provider, exerciseModel.EmbedYouTube, exerciseModel.EmbedVimeo); err != nil {
+			return exerciseModel.Task{}, err
+		}
 	}
 	description, err := descriptionToRaw(t.Description, t.Placeholders, t.Name)
 	if err != nil {
@@ -317,9 +342,8 @@ func (t archiveTaskV2) toDomain(path string, deviceIDs map[string]uuid.UUID, lin
 	return task, nil
 }
 
-// toDomain maps the check of a task: at most one of answer and state here (naming both is refused); a task with
-// none is an incomplete draft, which the publish check refuses. A linked variant's task never goes through this
-// (it carries only the answer values).
+// toDomain maps the check of a task; a task with none, or with both, is an unfinished draft, which the publish
+// check refuses. A linked variant's task never goes through this (it carries only the answer values).
 func (c *archiveCheckV2) toDomain(
 	path string,
 	deviceIDs map[string]uuid.UUID,
@@ -327,24 +351,25 @@ func (c *archiveCheckV2) toDomain(
 	if c == nil || (c.Answer == nil && c.State == nil) {
 		return exerciseModel.Check{}, nil // a draft may be incomplete; the publish check asks for exactly one
 	}
-	if c.Answer != nil && c.State != nil {
-		return exerciseModel.Check{}, archiveInvalid(
-			path + " must hold exactly one of answer and state",
-		)
-	}
+	// Both at once is a draft too: the publication refuses it.
+	var check exerciseModel.Check
+	var err error
 	if c.Answer != nil {
-		answer, err := c.Answer.toDomain(path + ".answer")
-		return exerciseModel.Check{Answer: answer}, err
+		if check.Answer, err = c.Answer.toDomain(path + ".answer"); err != nil {
+			return exerciseModel.Check{}, err
+		}
 	}
-	state, err := c.State.toDomain(path+".state", deviceIDs)
-	return exerciseModel.Check{State: state}, err
+	if c.State != nil {
+		if check.State, err = c.State.toDomain(path+".state", deviceIDs); err != nil {
+			return exerciseModel.Check{}, err
+		}
+	}
+	return check, nil
 }
 
 func (a *archiveAnswerV2) toDomain(path string) (*exerciseModel.AnswerCheck, error) {
-	if a.Type == "" {
-		return nil, archiveInvalid(path + ".type: required")
-	}
-	if !a.Type.Valid() {
+	// A draft may not have chosen the type yet.
+	if a.Type != "" && !a.Type.Valid() {
 		return nil, unknownEnum(path+".type", string(a.Type))
 	}
 	if a.Type == exerciseModel.AnswerTypeFlag && (a.IgnoreCase != nil || a.Trim != nil) {
@@ -384,12 +409,9 @@ func (s *archiveStateV2) toDomain(
 	state := &exerciseModel.StateCheck{Mode: s.Mode, Interval: string(s.Interval), Manual: s.Manual}
 	for ci, c := range s.Conditions {
 		conditionPath := fmt.Sprintf("%s.conditions[%d]", path, ci+1)
-		device, err := resolveDevice(conditionPath+".device", c.Device, "", deviceIDs)
+		device, err := resolveDevice(conditionPath+".device", c.Device, c.DeviceID, deviceIDs)
 		if err != nil {
 			return nil, err
-		}
-		if device == uuid.Nil {
-			return nil, archiveInvalid(conditionPath + ".device: required")
 		}
 		condition := exerciseModel.Condition{DeviceID: device, Timeout: c.Timeout}
 		if f := c.File; f != nil {
@@ -416,9 +438,6 @@ func (s *archiveStateV2) toDomain(
 				OutputMatches:  o.OutputMatches,
 			}
 		}
-		if len(condition.Kinds()) != 1 {
-			return nil, archiveInvalid(conditionPath + " must hold exactly one observation: file, directory, process, port, kernel_param, request, permission or custom")
-		}
 		state.Conditions = append(state.Conditions, condition)
 	}
 	return state, nil
@@ -434,12 +453,31 @@ func withArchivePath(failure error, path string) error {
 	return creator.WithPublicContext("path", path).Err()
 }
 
-// absentIfNull treats a JSON null (visual_render: null) as no value, so it is not stored as the text null.
-func absentIfNull(raw json.RawMessage) json.RawMessage {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+// knownValue refuses a value that is none of the known ones; an absent one passes, a draft may not have chosen it.
+func knownValue[T ~string](path string, value T, known ...T) error {
+	if value == "" || slices.Contains(known, value) {
 		return nil
 	}
-	return raw
+	return unknownEnum(path, string(value))
+}
+
+// knownRuntimeValues refuses an unknown value of the named keys of a device that are not checked elsewhere.
+func knownRuntimeValues(path string, device archiveDeviceV2) error {
+	failures := []error{
+		knownValue(path+".system", device.System, exerciseModel.SystemLinux, exerciseModel.SystemWindows),
+		knownValue(path+".hardware", device.Hardware, exerciseModel.HardwareFast, exerciseModel.HardwareCompatible),
+		knownValue(path+".vm.firmware", device.VM.Firmware, exerciseModel.VMFirmwareBIOS, exerciseModel.VMFirmwareUEFI),
+	}
+	for i, access := range device.Access {
+		failures = append(failures, knownValue(fmt.Sprintf("%s.access[%d].kind", path, i+1), access.Kind,
+			exerciseModel.AccessHTTP, exerciseModel.AccessTerminal, exerciseModel.AccessVNC, exerciseModel.AccessRDP))
+	}
+	for _, failure := range failures {
+		if failure != nil {
+			return failure
+		}
+	}
+	return nil
 }
 
 // unknownEnum names the field and the value an enum name could not be matched for.
@@ -479,9 +517,7 @@ func (t archiveTopologyV2) toDomain(
 	path string,
 	links *archiveLinks,
 ) (exerciseModel.Topology, map[string]uuid.UUID, error) {
-	topology := exerciseModel.Topology{
-		VisualRender: absentIfNull(t.VisualRender),
-	}
+	topology := exerciseModel.Topology{}
 	for _, variable := range t.Variables {
 		topology.Variables = append(
 			topology.Variables,
@@ -518,6 +554,9 @@ func (t archiveTopologyV2) toDomain(
 			if iface.IP.Type != "" && !iface.IP.Type.Valid() {
 				return exerciseModel.Topology{}, nil, unknownEnum(fmt.Sprintf("%s.interfaces[%d].ip.type", devicePath, ii+1), string(iface.IP.Type))
 			}
+		}
+		if err := knownRuntimeValues(devicePath, device); err != nil {
+			return exerciseModel.Topology{}, nil, err
 		}
 		image := device.Image.Ref
 		if strings.HasPrefix(image, exerciseModel.PendingArchiveImagePrefix) {
@@ -583,6 +622,7 @@ func (t archiveTopologyV2) toDomain(
 		}
 		topology.Connections = append(topology.Connections, mapped)
 	}
+	topology.VisualRender = exerciseModel.StoredLayout(t.VisualRender, topology.Devices)
 	return topology, deviceIDs, nil
 }
 
@@ -614,11 +654,6 @@ func (b *archiveBootstrapV2) toDomain(
 	}
 	for fi, file := range b.Files {
 		filePath := fmt.Sprintf("%s.files[%d]", path, fi+1)
-		if (file.Content == "") == (file.Source == "") {
-			return exerciseModel.Bootstrap{}, archiveInvalid(
-				filePath + " must hold exactly one of content and source",
-			)
-		}
 		mapped := exerciseModel.BootstrapFile{
 			Path:    file.Path,
 			Content: file.Content,

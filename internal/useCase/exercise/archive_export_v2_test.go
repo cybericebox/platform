@@ -203,7 +203,7 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 			Connections: []exerciseModel.Connection{{Endpoints: []exerciseModel.Endpoint{
 				{Kind: exerciseModel.EndpointDevice, DeviceID: exportID(base + 90), Interface: "eth0"}, {Kind: exerciseModel.EndpointDevice, DeviceID: exportID(base)},
 			}}},
-			VisualRender: json.RawMessage(`{"nodes":[]}`),
+			VisualRender: json.RawMessage(`{"version":1,"positions":{"` + exportID(base).String() + `":{"x":0.25,"y":0.5}}}`),
 		}
 	}
 	task := func(id int, name string, attachments ...exerciseModel.AttachmentRef) exerciseModel.Task {
@@ -228,7 +228,7 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 			}},
 		}},
 		{ID: exportID(901), ExerciseID: exportExerciseID, Status: exerciseModel.VersionStatusCheckpoint, Label: "Snapshot", Variants: []exerciseModel.Variant{
-			{ID: exportID(3), Topology: topology(200), Tasks: []exerciseModel.Task{
+			{ID: exportID(3), Index: 1, Topology: topology(200), Tasks: []exerciseModel.Task{
 				func() exerciseModel.Task {
 					t := task(12, "three", exerciseModel.AttachmentRef{FileID: fileUnicode, Name: norm.NFD.String("Йод.txt")})
 					return t

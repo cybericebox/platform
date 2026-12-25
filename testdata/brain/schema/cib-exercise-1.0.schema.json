@@ -221,6 +221,66 @@
       },
       "type": "object"
     },
+    "LayoutPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "LayoutSize": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "NamedLayout": {
+      "additionalProperties": false,
+      "properties": {
+        "canvas": {
+          "$ref": "#/$defs/LayoutSize"
+        },
+        "icons": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "label_offsets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LayoutPoint"
+          },
+          "type": "object"
+        },
+        "port_label_offsets": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/LayoutPoint"
+            },
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "positions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LayoutPoint"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "NativeSource": {
       "additionalProperties": false,
       "properties": {
@@ -292,16 +352,24 @@
           "type": "string"
         },
         "start": {
-          "$ref": "#/$defs/OpponentStart"
-        }
-      },
-      "type": "object"
-    },
-    "OpponentStart": {
-      "additionalProperties": false,
-      "properties": {
-        "After": {
-          "type": "string"
+          "oneOf": [
+            {
+              "const": "immediate"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "after": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "after"
+              ],
+              "type": "object"
+            }
+          ]
         }
       },
       "type": "object"
@@ -653,6 +721,9 @@
           "$ref": "#/$defs/archiveCustomCheckV2"
         },
         "device": {
+          "type": "string"
+        },
+        "device_id": {
           "type": "string"
         },
         "directory": {
@@ -1374,7 +1445,9 @@
           },
           "type": "array"
         },
-        "visual_render": {}
+        "visual_render": {
+          "$ref": "#/$defs/NamedLayout"
+        }
       },
       "type": "object"
     },

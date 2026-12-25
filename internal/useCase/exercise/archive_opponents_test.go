@@ -31,6 +31,12 @@ func parseOpponents(t *testing.T, opponents string) ([]exerciseModel.Opponent, e
 	if err != nil {
 		return nil, err
 	}
+	// The import keeps what is wrong with an opponent; the publication names it.
+	for failure := range parsed.Versions[0].PublishFailures() {
+		if errors.Is(failure, exerciseModel.ErrOpponentInvalid.Err()) {
+			return nil, failure
+		}
+	}
 	return parsed.Versions[0].Variants[0].Opponents, nil
 }
 
@@ -67,7 +73,6 @@ func TestADocumentWithoutOpponentsImportsAsBefore(t *testing.T) {
 
 func TestEachOpponentFieldIsCheckedAgainstItsVariantAndNamedWithItsPath(t *testing.T) {
 	cases := []struct{ name, opponents, field, reason string }{
-		{"role", `[{"role":"sniper","band":1,"goal":["recon"]}]`, "opponents[1].role", exerciseModel.OpponentReasonRole},
 		{"no role", `[{"band":1,"goal":["recon"]}]`, "opponents[1].role", exerciseModel.OpponentReasonRole},
 		{"band low", `[{"role":"attack","foothold":"sw","band":0,"goal":["recon"]}]`, "opponents[1].band", exerciseModel.OpponentReasonBand},
 		{"band high", `[{"role":"attack","foothold":"sw","band":7,"goal":["recon"]}]`, "opponents[1].band", exerciseModel.OpponentReasonBand},
@@ -95,7 +100,7 @@ func TestEachOpponentFieldIsCheckedAgainstItsVariantAndNamedWithItsPath(t *testi
 		if ctx["field"] != c.field || ctx["reason"] != c.reason {
 			t.Errorf("%s: field=%v reason=%v, want %s / %s", c.name, ctx["field"], ctx["reason"], c.field, c.reason)
 		}
-		if ctx["variant"] != 1 || ctx["path"] != "versions[1].variants[1]" {
+		if ctx["variant"] != 1 {
 			t.Errorf("%s: the variant is named: %v", c.name, ctx)
 		}
 	}

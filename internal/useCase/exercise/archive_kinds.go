@@ -17,12 +17,15 @@ func exportChoices(a exerciseModel.AnswerCheck, out *archiveAnswerV2) {
 	}
 }
 
-// linkedAnswer is the part of an answer a linked variant writes: its own values and lists. Inherited lists are the
-// base's and are not repeated.
+// linkedAnswer is the part of an answer a linked variant writes: its own values and lists (nil: it has none). Inherited
+// lists are the base's and are not repeated.
 func linkedAnswer(a exerciseModel.AnswerCheck) *archiveAnswerV2 {
 	out := &archiveAnswerV2{Values: a.Values}
 	if !a.Inherited {
 		exportChoices(a, out)
+	}
+	if len(out.Values) == 0 && len(out.Accept) == 0 && out.Pattern == "" && len(out.Options) == 0 && len(out.Pairs) == 0 && len(out.Distractors) == 0 {
+		return nil
 	}
 	return out
 }
