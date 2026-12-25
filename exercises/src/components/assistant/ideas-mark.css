@@ -1,0 +1,24 @@
+/* The mark of «Cyber Brain picks ideas» (IdeasMark.tsx). 1em square, as the crest loader beside which it stands in the
+   design: flat thin lines, no shadows. Colours are the tokens; the ice blue is the one of the state pictures. */
+.ideas-mark{--im-ice:#1070A0;--im-time:3.6s;width:1em;height:1em;overflow:visible;flex:none}
+[data-theme="dark"] .ideas-mark{--im-ice:#7FD0FA}
+.ideas-mark :is(path,circle){stroke-linecap:round;stroke-linejoin:round;stroke-width:1.5}
+.ideas-mark .im-line{fill:none;stroke:var(--ib-action)}
+.ideas-mark .im-ice{fill:none;stroke:var(--im-ice);stroke-width:1.75}
+.ideas-mark .im-faint{fill:none;stroke:var(--ib-action);stroke-opacity:.35}
+.ideas-mark .im-node{fill:var(--ib-surface);stroke:var(--ib-action)}
+.ideas-mark .im-core{fill:var(--im-ice);stroke:var(--im-ice)}
+.ideas-mark .im-dot{fill:var(--ib-action);stroke:none}
+
+/* one cycle: the parts come one after another, stand together, and leave */
+.ideas-mark .im-draw{stroke-dasharray:1;animation:im-draw var(--im-time) calc(var(--step) * .16s) ease-in-out infinite both}
+.ideas-mark .im-pop{transform-box:fill-box;transform-origin:center;animation:im-pop var(--im-time) calc(var(--step) * .18s) ease-out infinite both}
+.ideas-mark .im-light{transform-box:fill-box;transform-origin:center;animation:im-light var(--im-time) ease-in-out infinite both}
+.ideas-mark .im-gather{animation:im-gather var(--im-time) calc(var(--step) * .07s) cubic-bezier(.45,0,.2,1) infinite both}
+@keyframes im-draw{0%,8%{stroke-dashoffset:1;opacity:0}12%{opacity:1}42%,78%{stroke-dashoffset:0;opacity:1}94%,100%{stroke-dashoffset:0;opacity:0}}
+@keyframes im-pop{0%{opacity:0;transform:scale(.3)}14%,78%{opacity:1;transform:scale(1)}92%,100%{opacity:0;transform:scale(.6)}}
+@keyframes im-light{0%,40%{opacity:.25;transform:scale(.6)}56%{opacity:1;transform:scale(1.18)}66%,78%{opacity:1;transform:scale(1)}94%,100%{opacity:.25;transform:scale(.6)}}
+@keyframes im-gather{0%{opacity:0;transform:translate(var(--dx),var(--dy))}14%{opacity:1}44%,80%{opacity:1;transform:none}96%,100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+
+.ideas-mark.is-paused *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.ideas-mark *{animation:none!important}}

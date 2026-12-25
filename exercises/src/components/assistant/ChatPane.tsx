@@ -15,6 +15,7 @@ import { FailureNote } from "./FailureNote"
 import type { ChatMessage } from "@/lib/assistant/session"
 import { cn } from "@/utils/cn"
 import { Markdown } from "./Markdown"
+import { IdeasLoading } from "./IdeasMark"
 
 /** The longest message the field accepts. */
 export const MESSAGE_LIMIT = 4000
@@ -50,7 +51,7 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
     <div className="flex min-h-44 items-center justify-center">
       {state.error
         ? <LoadError compact message={t("exercises.assistant.ideas.loadError")} error={state.error} onRetry={onRetry} />
-        : <LoadingArea compact message={t("exercises.assistant.ideas.loading")} />}
+        : <IdeasLoading message={t("exercises.assistant.ideas.loading")} />}
     </div>
   </div>
   const kinds = [...new Set(state.items.map((idea) => idea.kind))]
