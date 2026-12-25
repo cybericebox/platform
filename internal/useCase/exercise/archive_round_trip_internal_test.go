@@ -53,7 +53,7 @@ func TestRoundTripOfAModuleWithEveryKindAndItsFiles(t *testing.T) {
 
 	// trip imports a document and exports what was imported.
 	trip := func(document []byte, files map[string][]byte) ([]byte, map[string][]byte, any) {
-		parsed, err := mustDecodeV2(t, string(document)).toParsed(files)
+		parsed, err := toParsed(mustDecodeV2(t, string(document)), files)
 		require.NoError(t, err)
 		out, err := buildV2DocumentWithImages(parsed.Exercise, parsed.Versions, parsed.FilePaths, nil)
 		require.NoError(t, err)

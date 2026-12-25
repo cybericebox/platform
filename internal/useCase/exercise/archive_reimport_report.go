@@ -141,6 +141,28 @@ func (u *ExerciseUseCase) importReport(
 	return report, nil
 }
 
+// documentFailures is the part of publishIssues that needs nothing but the version: the publication check of the whole
+// version and of each variant on its own, with its position (0: the whole). The check is the one of the publication and
+// of pkg/exercisecheck (exerciseModel.ExerciseVersion.ValidateForPublish, the first of PublishFailures).
+func documentFailures(version exerciseModel.ExerciseVersion, add func(failure error, variantPosition int)) {
+	whole := version
+	if err := whole.ValidateForPublish(); err != nil {
+		add(err, 0)
+	}
+	for i, variant := range version.Variants {
+		single := exerciseModel.ExerciseVersion{
+			Name:        version.Name,
+			Description: version.Description,
+			Tags:        version.Tags,
+			Variants:    []exerciseModel.Variant{variant},
+		}
+		single.Variants[0].LinkedTo = uuid.NullUUID{}
+		if err := single.ValidateForPublish(); err != nil {
+			add(err, i+1)
+		}
+	}
+}
+
 // publishIssues lists what keeps the version from being published: the errors of the whole version, then those of
 // each variant on its own (so a second broken variant is not hidden behind the first), then the platform gates
 // (profiles, infrastructure, resources). Each carries the path of what it names. Two issues that say the same about
@@ -163,22 +185,7 @@ func (u *ExerciseUseCase) publishIssues(
 			issues = append(issues, issue)
 		}
 	}
-	whole := version
-	if err := whole.ValidateForPublish(); err != nil {
-		add(err, 0)
-	}
-	for i, variant := range version.Variants {
-		single := exerciseModel.ExerciseVersion{
-			Name:        version.Name,
-			Description: version.Description,
-			Tags:        version.Tags,
-			Variants:    []exerciseModel.Variant{variant},
-		}
-		single.Variants[0].LinkedTo = uuid.NullUUID{}
-		if err := single.ValidateForPublish(); err != nil {
-			add(err, i+1)
-		}
-	}
+	documentFailures(version, add)
 	if err := u.requireProfilesSupported(ctx, version.Variants); err != nil {
 		add(err, 0)
 	}

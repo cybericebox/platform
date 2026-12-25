@@ -1,0 +1,239 @@
+{
+ "schema": "cib-exercise/2.0",
+ "exercise": {
+  "name": "Two machines"
+ },
+ "versions": [
+  {
+   "status": "draft",
+   "variants": [
+    {
+     "tasks": [
+      {
+       "key": "task_1",
+       "name": "Task one",
+       "difficulty": "easy",
+       "description": {
+        "root": {
+         "type": "root",
+         "children": [
+          {
+           "type": "paragraph",
+           "children": [
+            {
+             "type": "text",
+             "text": "x"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "check": {
+        "answer": {
+         "type": "flag"
+        }
+       }
+      },
+      {
+       "key": "task_2",
+       "name": "Task two",
+       "difficulty": "easy",
+       "description": {
+        "root": {
+         "type": "root",
+         "children": [
+          {
+           "type": "paragraph",
+           "children": [
+            {
+             "type": "text",
+             "text": "x"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "check": {
+        "answer": {
+         "type": "flag"
+        }
+       }
+      }
+     ],
+     "topology": {
+      "devices": [
+       {
+        "name": "web1",
+        "type": "node",
+        "profile": "container",
+        "image": {
+         "file": "images/task_1.tar"
+        },
+        "resource_preset": "micro",
+        "bootstrap": {
+         "env": [
+          {
+           "name": "FLAG",
+           "value": "{{task.task_1}}"
+          }
+         ]
+        },
+        "access": [
+         {
+          "kind": "http",
+          "port": 8080
+         }
+        ],
+        "interfaces": [
+         {
+          "name": "eth0",
+          "ip": {
+           "type": "static",
+           "address_ref": {
+            "gateway": "vpn1",
+            "host": 10
+           },
+           "gateway_ref": {
+            "gateway": "vpn1",
+            "host": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "name": "sw1",
+        "type": "unmanaged-switch"
+       },
+       {
+        "name": "vpn1",
+        "type": "vpn_gateway",
+        "dhcp": true,
+        "dhcp_ranges": [
+         {
+          "start": 100,
+          "end": 150
+         }
+        ]
+       },
+       {
+        "name": "web2",
+        "type": "node",
+        "profile": "container",
+        "image": {
+         "file": "images/task_2.tar"
+        },
+        "resource_preset": "micro",
+        "bootstrap": {
+         "env": [
+          {
+           "name": "FLAG",
+           "value": "{{task.task_2}}"
+          }
+         ]
+        },
+        "access": [
+         {
+          "kind": "http",
+          "port": 8080
+         }
+        ],
+        "interfaces": [
+         {
+          "name": "eth0",
+          "ip": {
+           "type": "static",
+           "address_ref": {
+            "gateway": "vpn2",
+            "host": 10
+           },
+           "gateway_ref": {
+            "gateway": "vpn2",
+            "host": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "name": "sw2",
+        "type": "unmanaged-switch"
+       },
+       {
+        "name": "vpn2",
+        "type": "vpn_gateway",
+        "dhcp": true,
+        "dhcp_ranges": [
+         {
+          "start": 100,
+          "end": 150
+         }
+        ]
+       }
+      ],
+      "connections": [
+       {
+        "endpoints": [
+         {
+          "kind": "device",
+          "device": "vpn1",
+          "interface": "eth0"
+         },
+         {
+          "kind": "device",
+          "device": "sw1",
+          "interface": "GigabitEthernet0/1"
+         }
+        ]
+       },
+       {
+        "endpoints": [
+         {
+          "kind": "device",
+          "device": "sw1",
+          "interface": "GigabitEthernet0/2"
+         },
+         {
+          "kind": "device",
+          "device": "web1",
+          "interface": "eth0"
+         }
+        ]
+       },
+       {
+        "endpoints": [
+         {
+          "kind": "device",
+          "device": "vpn2",
+          "interface": "eth0"
+         },
+         {
+          "kind": "device",
+          "device": "sw2",
+          "interface": "GigabitEthernet0/1"
+         }
+        ]
+       },
+       {
+        "endpoints": [
+         {
+          "kind": "device",
+          "device": "sw2",
+          "interface": "GigabitEthernet0/2"
+         },
+         {
+          "kind": "device",
+          "device": "web2",
+          "interface": "eth0"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

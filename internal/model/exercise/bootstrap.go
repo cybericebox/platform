@@ -2,6 +2,7 @@ package exerciseModel
 
 import (
 	"fmt"
+	"iter"
 	"regexp"
 	"strings"
 	"time"
@@ -358,51 +359,55 @@ func validateBootstrap(d Device, bad func(string) error) error {
 
 // validateVariables checks the variables of a topology: unique valid names, exactly one of value and template.
 func validateVariables(vars []Variable) error {
+	return firstFailure(func(f *failures) { variableFailures(f, vars) })
+}
+
+func variableFailures(f *failures, vars []Variable) {
 	if len(vars) > MaxVariables {
-		return ErrVariableInvalid.WithPublicContext("field", "variables").Err()
+		f.add(ErrVariableInvalid.WithPublicContext("field", "variables").Err())
 	}
 	seen := make(map[string]struct{}, len(vars))
 	for i, v := range vars {
-		bad := func(key string) error {
-			return ErrVariableInvalid.WithPublicContext("field", fmt.Sprintf("variables[%d].%s", i+1, key)).
-				Err()
-		}
-		if !ValidKey(v.Name) {
-			return bad("name")
-		}
-		if _, duplicate := seen[v.Name]; duplicate {
-			return bad("name")
-		}
+		_, duplicate := seen[v.Name]
 		seen[v.Name] = struct{}{}
-		if (v.Value == "") == (v.Template == "") {
-			return bad("value")
-		}
-		if v.Template != "" {
-			if _, err := flagpattern.ParseVariable(
-				v.Template,
-			); err != nil ||
-				utf8.RuneCountInString(v.Template) > MaxTextAnswerRunes {
-				return bad("template")
-			}
-		} else if len(v.Value) > MaxVariableValueBytes || strings.ContainsFunc(v.Value, unicode.IsControl) {
-			return bad("value")
+		if key := variableInvalid(v, duplicate); key != "" {
+			f.add(ErrVariableInvalid.WithPublicContext("field", fmt.Sprintf("variables[%d].%s", i+1, key)).Err())
 		}
 	}
-	return nil
+}
+
+// variableInvalid names the key of the variable that is wrong, "" when none is.
+func variableInvalid(v Variable, duplicate bool) string {
+	if !ValidKey(v.Name) || duplicate {
+		return "name"
+	}
+	if (v.Value == "") == (v.Template == "") {
+		return "value"
+	}
+	if v.Template != "" {
+		if _, err := flagpattern.ParseVariable(v.Template); err != nil || utf8.RuneCountInString(v.Template) > MaxTextAnswerRunes {
+			return "template"
+		}
+	} else if len(v.Value) > MaxVariableValueBytes || strings.ContainsFunc(v.Value, unicode.IsControl) {
+		return "value"
+	}
+	return ""
 }
 
 // ValidateDeviceRuntime checks the runtime keys (command, args, system, hardware, terminal, bootstrap) of every
 // device of the topology on their own.
 func (t Topology) ValidateDeviceRuntime() error {
-	if err := t.validateGateways(); err != nil {
-		return err
-	}
+	return firstFailure(t.deviceRuntimeFailures)
+}
+
+// DeviceRuntimeFailures is every failure of ValidateDeviceRuntime, one per device.
+func (t Topology) DeviceRuntimeFailures() iter.Seq[error] { return every(t.deviceRuntimeFailures) }
+
+func (t Topology) deviceRuntimeFailures(f *failures) {
+	t.gatewayFailures(f)
 	for _, device := range t.Devices {
-		if err := validateDeviceRuntime(device); err != nil {
-			return err
-		}
+		f.add(validateDeviceRuntime(device))
 	}
-	return nil
 }
 
 // ValidateBootstrapSizes checks the sizes a bootstrap takes in the lab: a file over MaxBootstrapFileBytes, or a script
@@ -410,28 +415,41 @@ func (t Topology) ValidateDeviceRuntime() error {
 // for a file, its path in the device (file). The size of a file of the archive is asked through size (its stored or imported
 // bytes); a file whose size is unknown is an error of size itself.
 func (v Variant) ValidateBootstrapSizes(size func(AttachmentRef) (int64, error)) error {
+	return firstFailure(func(f *failures) { v.bootstrapSizeFailures(f, size) })
+}
+
+// BootstrapSizeFailures is every failure of ValidateBootstrapSizes, one per device.
+func (v Variant) BootstrapSizeFailures(size func(AttachmentRef) (int64, error)) iter.Seq[error] {
+	return every(func(f *failures) { v.bootstrapSizeFailures(f, size) })
+}
+
+func (v Variant) bootstrapSizeFailures(f *failures, size func(AttachmentRef) (int64, error)) {
 	for _, d := range v.Topology.Devices {
-		total := int64(len(d.Bootstrap.Script))
-		for i, f := range d.Bootstrap.Files {
-			field := fmt.Sprintf("bootstrap.files[%d]", i+1)
-			n := int64(len(f.Content))
-			if f.Source != nil {
-				var err error
-				if n, err = size(*f.Source); err != nil {
-					return err
-				}
-				field += ".source"
+		f.add(bootstrapSizeFailure(d, size))
+	}
+}
+
+func bootstrapSizeFailure(d Device, size func(AttachmentRef) (int64, error)) error {
+	total := int64(len(d.Bootstrap.Script))
+	for i, f := range d.Bootstrap.Files {
+		field := fmt.Sprintf("bootstrap.files[%d]", i+1)
+		n := int64(len(f.Content))
+		if f.Source != nil {
+			var err error
+			if n, err = size(*f.Source); err != nil {
+				return err
 			}
-			if n > MaxBootstrapFileBytes {
-				return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", field).
-					WithPublicContext("file", f.Path).WithPublicContext("limit", MaxBootstrapFileBytes).Err()
-			}
-			total += n
+			field += ".source"
 		}
-		if total > MaxBootstrapDeviceBytes {
-			return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", "bootstrap").
-				WithPublicContext("limit", MaxBootstrapDeviceBytes).Err()
+		if n > MaxBootstrapFileBytes {
+			return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", field).
+				WithPublicContext("file", f.Path).WithPublicContext("limit", MaxBootstrapFileBytes).Err()
 		}
+		total += n
+	}
+	if total > MaxBootstrapDeviceBytes {
+		return ErrBootstrapTooLarge.WithPublicContext("device", d.Name).WithPublicContext("field", "bootstrap").
+			WithPublicContext("limit", MaxBootstrapDeviceBytes).Err()
 	}
 	return nil
 }

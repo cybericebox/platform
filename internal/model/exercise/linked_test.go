@@ -262,7 +262,7 @@ func TestValidateStructure_LinkedFlagsDistinct(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateLinkedFlags(tc.variants)
+			err := firstFailure(func(f *failures) { linkedFlagFailures(f, tc.variants) })
 			if !tc.wantErr {
 				require.NoError(t, err)
 				return

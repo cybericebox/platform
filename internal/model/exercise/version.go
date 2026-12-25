@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 	"strings"
 	"time"
@@ -303,45 +304,46 @@ func validFlag(flag []string) bool {
 // ValidateForPublish (publish and import of a published version); working-copy
 // saves skip it — an incomplete draft is legal until publication.
 func (v *ExerciseVersion) ValidateStructure() error {
-	if len(v.Variants) == 0 {
-		return ErrVersionNoVariants.Err()
-	}
-	if err := v.Narrative.Validate(); err != nil {
-		return err
-	}
-	if err := ValidateDeviceNames(v.Variants); err != nil {
-		return err
-	}
-	canonicalTasks := v.Variants[0].Tasks
-	for variantIndex, variant := range v.Variants {
-		if err := validateVariantStructure(variantIndex, variant, canonicalTasks); err != nil {
-			return InVariant(err, variantIndex+1)
-		}
-	}
-	if err := validateChecksAcross(v.Variants); err != nil {
-		return err
-	}
-	return validateLinkedFlags(v.Variants)
+	return firstFailure(v.structureFailures)
 }
 
-// validateVariantStructure is the per-item shape check of one variant against the first one (its tasks line up with the
-// first variant's). The caller names the variant (InVariant) on the error.
-func validateVariantStructure(variantIndex int, variant Variant, canonicalTasks []Task) error {
-	if len(variant.Tasks) != len(canonicalTasks) {
-		return ErrTaskCountMismatch.Err()
+func (v *ExerciseVersion) structureFailures(f *failures) {
+	if len(v.Variants) == 0 {
+		f.add(ErrVersionNoVariants.Err())
+		return
+	}
+	f.add(v.Narrative.Validate())
+	deviceNameFailures(f, v.Variants)
+	canonicalTasks := v.Variants[0].Tasks
+	for variantIndex, variant := range v.Variants {
+		variantStructureFailures(f.inVariant(variantIndex+1), variantIndex, variant, canonicalTasks)
+	}
+	checksAcrossFailures(f, v.Variants)
+	linkedFlagFailures(f, v.Variants)
+}
+
+// variantStructureFailures is the per-item shape check of one variant against the first one (its tasks line up with the
+// first variant's). The caller names the variant (inVariant).
+func variantStructureFailures(f *failures, variantIndex int, variant Variant, canonicalTasks []Task) {
+	mismatch := len(variant.Tasks) != len(canonicalTasks)
+	if mismatch {
+		f.add(ErrTaskCountMismatch.Err())
 	}
 	for taskIndex, task := range variant.Tasks {
-		if err := validateTaskShape(variantIndex, task, canonicalTasks[taskIndex]); err != nil {
-			return err
+		// What is wrong with the task by itself; with other numbers of tasks nothing lines up, so that is all there is.
+		alone := validateTaskShape(variantIndex, task, task)
+		if !mismatch {
+			lined := validateTaskShape(variantIndex, task, canonicalTasks[taskIndex])
+			f.add(lined)
+			if sameFailure(lined, alone) {
+				continue
+			}
 		}
+		f.add(alone)
 	}
-	if err := variant.Topology.validateStructure(); err != nil {
-		return err
-	}
-	if err := validateImageOverrides(variantIndex, variant); err != nil {
-		return err
-	}
-	return variant.ValidateDocument()
+	variant.Topology.structureFailures(f)
+	imageOverrideFailures(f, variantIndex, variant)
+	variant.documentFailures(f)
 }
 
 // validateTaskShape is the per-item shape check of one task against the task at its position in the first variant.
@@ -461,67 +463,58 @@ func (v *ExerciseVersion) MissingSecrets() []MissingSecret { return MissingSecre
 // topology graph rules and placeholder resolution. It is the only business
 // validation a working copy ever meets.
 func (v *ExerciseVersion) ValidateForPublish() error {
-	if err := v.ValidateStructure(); err != nil {
-		return err
-	}
-	for variantIndex, variant := range v.Variants {
-		if err := validateVariantForPublish(variant); err != nil {
-			return InVariant(err, variantIndex+1)
-		}
-		if err := variant.Topology.validatePlaceholders(v.Narrative.Placeholders); err != nil {
-			return InVariant(err, variantIndex+1)
-		}
-	}
-	if err := validateLinkedContent(v.Variants); err != nil {
-		return err
-	}
-	// Last: everything else is the structure of what is there, this is what is still to be entered.
-	if missing := v.MissingSecrets(); len(missing) > 0 {
-		return ErrSecretValueMissing.WithPublicContext("secrets", missing).WithPublicContext("count", len(missing)).Err()
-	}
-	return nil
+	return firstFailure(v.publishFailures)
 }
 
-// validateVariantForPublish is the publish check of one variant: its graph, its checks and the content of its tasks.
-func validateVariantForPublish(variant Variant) error {
-	if err := variant.Topology.validateGraph(); err != nil {
-		return err
+// PublishFailures is every failure ValidateForPublish can find, in the order it looks; its first is the one
+// ValidateForPublish returns.
+func (v *ExerciseVersion) PublishFailures() iter.Seq[error] { return every(v.publishFailures) }
+
+func (v *ExerciseVersion) publishFailures(f *failures) {
+	v.structureFailures(f)
+	for variantIndex, variant := range v.Variants {
+		named := f.inVariant(variantIndex + 1)
+		variantPublishFailures(named, variant)
+		variant.Topology.placeholderFailures(named, v.Narrative.Placeholders)
 	}
+	linkedContentFailures(f, v.Variants)
+	// Last: everything else is the structure of what is there, this is what is still to be entered.
+	if missing := v.MissingSecrets(); len(missing) > 0 {
+		f.add(ErrSecretValueMissing.WithPublicContext("secrets", missing).WithPublicContext("count", len(missing)).Err())
+	}
+}
+
+// variantPublishFailures is the publish check of one variant: its graph, its checks and the content of its tasks.
+func variantPublishFailures(f *failures, variant Variant) {
+	variant.Topology.graphFailures(f)
 	// Before the delivery rule: a Windows device that cannot take a value says why.
-	if err := variant.validateVM(); err != nil {
-		return err
-	}
-	if err := variant.RequireChecks(); err != nil {
-		return err
-	}
+	variant.vmFailures(f)
+	variant.requireCheckFailures(f)
 	delivered := variant.DeliveredTaskKeys()
+	// A substitution that cannot be read hides what it delivers: the delivery rule would then blame a sound task.
+	readable := variant.ValidateSubstitutions() == nil
 	for _, task := range variant.Tasks {
 		if task.IsTheory() {
 			if !hasTheoryContent(task.Content) {
-				return forTask(ErrTheoryContentInvalid, task).WithPublicContext("field", "content").Err()
+				f.add(forTask(ErrTheoryContentInvalid, task).WithPublicContext("field", "content").Err())
 			}
 			continue
 		}
 		if !hasTaskDescriptionContent(task.Description) {
-			return forTask(ErrTaskDescriptionRequired, task).WithPublicContext("field", "description").Err()
+			f.add(forTask(ErrTaskDescriptionRequired, task).WithPublicContext("field", "description").Err())
 		}
 		for hintIndex, hint := range task.Hints {
 			if !hasHintTextContent(hint.Text) {
-				return forTask(ErrHintTextRequired, task).
-					WithPublicContext("field", fmt.Sprintf("hints[%d].text", hintIndex+1)).Err()
+				f.add(forTask(ErrHintTextRequired, task).
+					WithPublicContext("field", fmt.Sprintf("hints[%d].text", hintIndex+1)).Err())
 			}
 		}
-		if err := requireSingleValueWithoutDelivery(task, delivered); err != nil {
-			return err
+		if readable {
+			f.add(requireSingleValueWithoutDelivery(task, delivered))
 		}
-		if err := variant.Topology.validatePlaceholders(task.Placeholders); err != nil {
-			return err
-		}
-		if err := validateInlinePlaceholderRefs(task.Description, task.Placeholders); err != nil {
-			return err
-		}
+		variant.Topology.placeholderFailures(f, task.Placeholders)
+		f.add(validateInlinePlaceholderRefs(task.Description, task.Placeholders))
 	}
-	return nil
 }
 
 // requireSingleValueWithoutDelivery: a task whose value does not reach a lab (no bootstrap names its

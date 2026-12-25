@@ -27,7 +27,7 @@ func parseOpponents(t *testing.T, opponents string) ([]exerciseModel.Opponent, e
 	if err != nil {
 		return nil, err
 	}
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func TestOpponentsSurviveTheExportAndImportUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestOpponentsSurviveTheExportAndImportUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the exported document is read again: %v\n%s", err, again)
 	}
-	reparsed, err := reread.toParsed(nil)
+	reparsed, err := toParsed(reread, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestOpponentsSurviveTheExportAndImportUnchanged(t *testing.T) {
 
 func TestAVariantWithoutOpponentsExportsWithoutTheKey(t *testing.T) {
 	doc, _ := decodeArchiveV2([]byte(opponentDoc("")))
-	parsed, _ := doc.toParsed(nil)
+	parsed, _ := toParsed(doc, nil)
 	raw, _ := json.Marshal(exportVariantV2(parsed.Versions[0].Variants[0], nil, nil))
 	if strings.Contains(string(raw), "opponents") {
 		t.Fatalf("old shape kept: %s", raw)
