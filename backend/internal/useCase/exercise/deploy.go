@@ -273,6 +273,7 @@ func (u *ExerciseUseCase) InfrastructureAvailable() bool {
 // resolved values for its write-only env Secret. length is the run length the author chose (one of
 // AllowedTestLengths; zero takes the lease in force); it is the lease and the window of the run's reservation.
 func (u *ExerciseUseCase) DeployVariantTest(ctx context.Context, ownerID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
+	u.observeVersion(ctx, "DeployVariantTest", versionID)
 	return u.deployVariantTest(ctx, nil, ownerID, versionID, variantID, length, nil)
 }
 
@@ -330,6 +331,7 @@ func (u *ExerciseUseCase) DeployEventPreviewVariantTest(ctx context.Context, eve
 // DeployVariantWalkthrough is the test of a variant without its laboratory, even when it has one: the author walks through
 // the module as a participant reads it and tries the answers. What a task asks of the laboratory is not checked.
 func (u *ExerciseUseCase) DeployVariantWalkthrough(ctx context.Context, ownerID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
+	u.observeVersion(ctx, "DeployVariantWalkthrough", versionID)
 	lease, err := u.testLength(ctx, length)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err

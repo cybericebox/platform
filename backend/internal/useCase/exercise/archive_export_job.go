@@ -86,6 +86,9 @@ func exportPasswordContext(jobID uuid.UUID) []byte { return secretctx.ArchiveExp
 
 // StartArchiveExport records the background export of the tasks "with images" and queues it; it returns the job id.
 func (u *ExerciseUseCase) StartArchiveExport(ctx context.Context, in StartExportInput) (uuid.UUID, error) {
+	for _, id := range in.IDs {
+		u.observeModule(ctx, "StartArchiveExport", id)
+	}
 	if u.imageExporter == nil || u.exportFiles == nil || u.exportQueue == nil {
 		return uuid.Nil, model.ErrPlatform.WithMessage("Image export is not wired").Err()
 	}
@@ -169,6 +172,9 @@ func (u *ExerciseUseCase) RunArchiveExport(ctx context.Context, args jobsModel.E
 		return nil
 	}
 	ctx = u.asJobOf(ctx, job.CreatedBy)
+	for _, id := range job.ExerciseIDs {
+		u.observeModule(ctx, "RunArchiveExport", id)
+	}
 	file, runErr := u.runArchiveExport(ctx, job, args)
 	if runErr != nil {
 		log.Warn().Err(runErr).Str("job", job.ID.String()).Msg("archive export failed")

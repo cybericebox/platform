@@ -16,9 +16,6 @@ type Object struct {
 	module uuid.UUID
 }
 
-// EventID is the event of the object (of a module, the event that owns it); uuid.Nil when it has none.
-func (o Object) EventID() uuid.UUID { return o.event }
-
 // All is every object, and the platform itself.
 func All() Object { return Object{} }
 

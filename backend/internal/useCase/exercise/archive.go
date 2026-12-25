@@ -522,6 +522,7 @@ type mediaArchiveReader interface {
 // secrets the archive is AES-protected and secret values are written in plain text only inside it. lim are the
 // archive limits of the whole export (several tasks of one request share one set).
 func (u *ExerciseUseCase) ExportExerciseArchive(ctx context.Context, id uuid.UUID, opts ExportOptions, lim exerciseModel.ArchiveLimits) ([]byte, error) {
+	u.observeModule(ctx, "ExportExerciseArchive", id)
 	if opts.IncludeImages {
 		return nil, model.ErrPlatform.WithMessage("An export with images runs as a background job").Err()
 	}

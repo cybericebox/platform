@@ -16,6 +16,7 @@ import (
 // zeros where nothing was counted. Counters of a variant id the version does not have are dropped. Route gate:
 // exercises.read.
 func (u *ExerciseUseCase) GetVariantStats(ctx context.Context, exerciseID uuid.UUID) ([]VersionVariantStats, error) {
+	u.observeModule(ctx, "GetVariantStats", exerciseID)
 	versions, err := u.exercises.ListVersions(ctx, exerciseID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list exercise versions").Err()

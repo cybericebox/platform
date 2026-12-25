@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
@@ -50,6 +51,7 @@ func (u *ExerciseUseCase) CreateExercise(ctx context.Context, in CreateExerciseI
 // CreateExerciseFor checks where the caller may create (catalog: admins;
 // event: its managers) and creates.
 func (u *ExerciseUseCase) CreateExerciseFor(ctx context.Context, actor Actor, in CreateExerciseInput) (ExerciseView, error) {
+	u.observeAt(ctx, "CreateExerciseFor", in.OwnerEventID)
 	if err := u.requireCreateScope(ctx, actor, in.OwnerEventID); err != nil {
 		return ExerciseView{}, err
 	}
@@ -223,6 +225,12 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 		return ExercisesListResult{}, err
 	}
 	applySources(views, ids, extras)
+	for i := range result.Exercises {
+		entity := listItemEntity(result.Exercises[i])
+		guard.Observe(ctx, "ListExercisesFor", catalogNeeds["ListExercisesFor"], func(context.Context) (rights.Object, string, error) {
+			return moduleOf(entity), "module " + entity.ID.String(), nil
+		})
+	}
 	return result, nil
 }
 
@@ -240,6 +248,7 @@ func listItemEntity(item ExerciseListItem) exerciseModel.Exercise {
 
 // GetExercise returns the identity card. Route gate: exercises.read.
 func (u *ExerciseUseCase) GetExercise(ctx context.Context, id uuid.UUID) (ExerciseView, error) {
+	u.observeModule(ctx, "GetExercise", id)
 	e, err := u.exercises.GetByID(ctx, id)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -505,6 +514,7 @@ func (u *ExerciseUseCase) editsModules(ctx context.Context, actor Actor) (bool, 
 // UpdateExerciseIdentity preserves the PATCH DTO while editing the full draft
 // snapshot. The public identity projection changes only in Publish's SQL CTE.
 func (u *ExerciseUseCase) UpdateExerciseIdentity(ctx context.Context, in UpdateExerciseInput) (ExerciseView, error) {
+	u.observeModule(ctx, "UpdateExerciseIdentity", in.ID)
 	expectedDraft, err := exerciseModel.ParseRevision(in.Revision)
 	if err != nil {
 		return ExerciseView{}, err
@@ -540,6 +550,7 @@ func (u *ExerciseUseCase) UpdateExerciseIdentity(ctx context.Context, in UpdateE
 // ArchiveExercise hides the exercise from the catalog and freezes it; event
 // attachments keep working. Idempotent. Route gate: exercises.write.
 func (u *ExerciseUseCase) ArchiveExercise(ctx context.Context, id, by uuid.UUID) (ExerciseView, error) {
+	u.observeModule(ctx, "ArchiveExercise", id)
 	e, err := u.mutateExercise(ctx, id, func(e *exerciseModel.Exercise) error {
 		e.Archive(by, time.Now())
 		return nil
@@ -553,6 +564,7 @@ func (u *ExerciseUseCase) ArchiveExercise(ctx context.Context, id, by uuid.UUID)
 // UnarchiveExercise returns the exercise to the catalog. Idempotent. Route
 // gate: exercises.write.
 func (u *ExerciseUseCase) UnarchiveExercise(ctx context.Context, id, by uuid.UUID) (ExerciseView, error) {
+	u.observeModule(ctx, "UnarchiveExercise", id)
 	e, err := u.mutateExercise(ctx, id, func(e *exerciseModel.Exercise) error {
 		e.Unarchive(by, time.Now())
 		return nil
@@ -566,6 +578,7 @@ func (u *ExerciseUseCase) UnarchiveExercise(ctx context.Context, id, by uuid.UUI
 // GetExerciseUsage lists the events using the exercise. Route gate:
 // exercises.read.
 func (u *ExerciseUseCase) GetExerciseUsage(ctx context.Context, id uuid.UUID) (ExerciseUsage, error) {
+	u.observeModule(ctx, "GetExerciseUsage", id)
 	if _, err := u.exercises.GetByID(ctx, id); err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return ExerciseUsage{}, exerciseModel.ErrExerciseNotFound.Err()
@@ -591,6 +604,7 @@ func (u *ExerciseUseCase) GetExerciseUsage(ctx context.Context, id uuid.UUID) (E
 // until an operator retries — never the other way around (premature GC). Route
 // gate: exercises.delete.
 func (u *ExerciseUseCase) DeleteExercise(ctx context.Context, id uuid.UUID) error {
+	u.observeModule(ctx, "DeleteExercise", id)
 	if err := u.ensureUnused(ctx, id); err != nil {
 		return err
 	}

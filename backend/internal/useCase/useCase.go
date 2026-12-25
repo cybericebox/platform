@@ -327,6 +327,10 @@ func NewUseCase(deps Dependencies) *UseCase {
 		jobFactors = rights.FactorsOff
 	}
 	jobRights := rights.NewChecker(rightsRepo.New(deps.Repo), jobFactors, nil)
+	jobAccess := guard.New(rightsRepo.New(deps.Repo), jobFactors)
+	if deps.AuthConfig.Authz.Compare {
+		jobAccess.CompareTo(guard.LogDisagreement)
+	}
 
 	// The same issuer signs the test-deploy tokens; nil when no proxy key is set.
 	testSessions, _ := deps.LabSessions.(exerciseUseCase.ITestSessions)
@@ -334,7 +338,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		exerciseUseCase.Dependencies{
 			Repo:   deps.Repo,
 			Cipher: deps.ExerciseCipher,
-			Access: guard.New(rightsRepo.New(deps.Repo), jobFactors),
+			Access: jobAccess,
 			Media:  mediaUC,
 			// deps.LabAgent is a nil interface when infrastructure is absent, so
 			// the exercise use case reports the test deploy as unavailable.

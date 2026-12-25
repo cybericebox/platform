@@ -26,6 +26,7 @@ const (
 // catalog. Authorization (publish right on the exercise) happened in the
 // route; one pending proposal per exercise.
 func (u *ExerciseUseCase) ProposeExercise(ctx context.Context, actor Actor, id uuid.UUID, note string) (ProposalView, error) {
+	u.observeModule(ctx, "ProposeExercise", id)
 	e, err := u.loadEditable(ctx, id)
 	if err != nil {
 		return ProposalView{}, err
@@ -52,6 +53,7 @@ func (u *ExerciseUseCase) ProposeExercise(ctx context.Context, actor Actor, id u
 
 // ListProposals lists catalog proposals (admin route); status "" = all.
 func (u *ExerciseUseCase) ListProposals(ctx context.Context, status string) ([]ProposalView, error) {
+	u.observeAt(ctx, "ListProposals", nil)
 	var filter *int16
 	switch status {
 	case "pending":
@@ -80,6 +82,7 @@ func (u *ExerciseUseCase) ListProposals(ctx context.Context, status string) ([]P
 // then marks the proposal approved. A failure after the copy was created
 // removes the copy again.
 func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, proposalID uuid.UUID, in ApproveProposalInput) (ProposalView, error) {
+	u.observeAt(ctx, "ApproveProposal", nil)
 	proposal, err := u.pendingProposal(ctx, proposalID)
 	if err != nil {
 		return ProposalView{}, err
@@ -148,6 +151,7 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 
 // RejectProposal closes a pending proposal with an optional note.
 func (u *ExerciseUseCase) RejectProposal(ctx context.Context, actor Actor, proposalID uuid.UUID, note string) (ProposalView, error) {
+	u.observeAt(ctx, "RejectProposal", nil)
 	proposal, err := u.pendingProposal(ctx, proposalID)
 	if err != nil {
 		return ProposalView{}, err

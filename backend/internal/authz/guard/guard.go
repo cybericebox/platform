@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 	"time"
 
@@ -36,8 +35,11 @@ var ErrEventSession = fmt.Errorf("%w outside the event of the session", ErrNotAP
 type State struct {
 	// Version grows with every change of the roles and groups the person holds.
 	Version int64
-	// InUse: the account is active and not deleted.
-	InUse bool
+	// Admitted: the account is one the gate lets in, neither blocked nor removed. An account whose set-up is not finished
+	// is admitted and has its own rows.
+	Admitted bool
+	// Active: the set-up is finished, so the roles of the account count.
+	Active bool
 }
 
 // Source reads what a person holds.
@@ -73,6 +75,8 @@ type Guard struct {
 	factors rights.Factors
 	maxAge  time.Duration
 	now     func() time.Time
+	// report receives the differences of the comparison (CompareTo); nil: off.
+	report func(Disagreement)
 }
 
 // New builds a guard; factors says who has a second factor (nil: nobody).
@@ -110,12 +114,13 @@ func (g *Guard) Person(userID uuid.UUID, via Via, alive func() bool) *Caller {
 	return &Caller{kind: KindPerson, guard: g, userID: userID, via: via, alive: alive}
 }
 
-// EventSession is a person signed in with the code of one event: nothing outside that event is theirs.
+// EventSession is a person signed in with the code of one event: a participant of it. No role of theirs counts, and only
+// their own rows of that event are theirs.
 func (g *Guard) EventSession(userID, eventID uuid.UUID, alive func() bool) *Caller {
 	return &Caller{kind: KindPerson, guard: g, userID: userID, via: ViaEventCode, event: eventID, alive: alive}
 }
 
-// inside: the object is one this caller may ask about at all.
+// inside: the event is one this caller has own rows in.
 func (c *Caller) inside(eventID uuid.UUID) bool {
 	return c.via != ViaEventCode || (eventID != uuid.Nil && eventID == c.event)
 }
@@ -184,7 +189,8 @@ func Can(ctx context.Context, r rights.Right, on rights.Object) (bool, error) {
 	case KindPlatform:
 		return c.own.Has(r), nil
 	case KindPerson:
-		if !c.inside(on.EventID()) {
+		// A sign-in code proves less than a sign-in: it opens what a participant has, never what a role gives.
+		if c.via == ViaEventCode {
 			return false, nil
 		}
 		checker, userID, err := c.checker(ctx)
@@ -217,6 +223,9 @@ func Where(ctx context.Context, r rights.Right) (rights.Scopes, error) {
 	case KindPlatform:
 		return rights.Scopes{All: c.own.Has(r)}, nil
 	case KindPerson:
+		if c.via == ViaEventCode {
+			return rights.Scopes{}, nil
+		}
 		checker, userID, err := c.checker(ctx)
 		if err != nil || checker == nil {
 			return rights.Scopes{}, err
@@ -227,11 +236,6 @@ func Where(ctx context.Context, r rights.Right) (rights.Scopes, error) {
 			return rights.Scopes{}, nil
 		case err != nil:
 			return rights.Scopes{}, err
-		case c.via == ViaEventCode:
-			if c.event != uuid.Nil && (scopes.All || slices.Contains(scopes.Events, c.event)) {
-				return rights.Scopes{Events: []uuid.UUID{c.event}}, nil
-			}
-			return rights.Scopes{}, nil
 		}
 		return scopes, nil
 	}
@@ -277,7 +281,7 @@ func person(ctx context.Context, admits func(*Caller) error) (uuid.UUID, error) 
 	switch {
 	case err != nil:
 		return uuid.Nil, err
-	case !now.state.InUse:
+	case !now.state.Admitted:
 		return uuid.Nil, ErrNotAPerson
 	}
 	return c.userID, nil
@@ -330,7 +334,7 @@ func (c *Caller) snapshot(ctx context.Context) (snapshot, error) {
 	out := snapshot{state: state, grants: c.grants}
 	if !c.loaded || state != c.state {
 		out.grants = rights.Grants{}
-		if state.InUse {
+		if state.Active {
 			if out.grants, err = c.guard.source.Grants(ctx, c.userID); err != nil {
 				return snapshot{}, err
 			}

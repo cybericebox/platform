@@ -37,6 +37,7 @@ func (u *ExerciseUseCase) fileGraceCutoff(now time.Time) time.Time {
 // are searched: the answer never reveals that another task (or anyone else) holds the content. A stored file the
 // media GC may already delete reads as not found. Route gate: exercises write on the task.
 func (u *ExerciseUseCase) LookupExerciseFile(ctx context.Context, exerciseID uuid.UUID, sha256 string) (FileLookup, error) {
+	u.observeModule(ctx, "LookupExerciseFile", exerciseID)
 	stored, err := u.exercises.FileByHash(ctx, exerciseID, sha256, u.fileGraceCutoff(time.Now()))
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {

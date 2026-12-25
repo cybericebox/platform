@@ -125,6 +125,7 @@ func formatBytes(b int64) string {
 // frame (and are not covered by an earlier approval) go above it. One request is open per exercise. Route
 // gate: write access to the exercise.
 func (u *ExerciseUseCase) RequestElevation(ctx context.Context, actor Actor, exerciseID uuid.UUID, reason string) (ElevationView, error) {
+	u.observeModule(ctx, "RequestElevation", exerciseID)
 	if u.elevations == nil {
 		return ElevationView{}, model.ErrPlatform.WithMessage("Resource elevations are not configured").Err()
 	}
@@ -172,6 +173,7 @@ func (u *ExerciseUseCase) RequestElevation(ctx context.Context, actor Actor, exe
 // LatestElevation is the exercise's open request, else its latest decided one; nil when it never had one.
 // Route gate: read access to the exercise.
 func (u *ExerciseUseCase) LatestElevation(ctx context.Context, exerciseID uuid.UUID) (*ElevationView, error) {
+	u.observeModule(ctx, "LatestElevation", exerciseID)
 	if u.elevations == nil {
 		return nil, nil
 	}
@@ -192,6 +194,7 @@ func (u *ExerciseUseCase) LatestElevation(ctx context.Context, exerciseID uuid.U
 
 // GetElevation is one request. Route gate: exercises.elevations.read.
 func (u *ExerciseUseCase) GetElevation(ctx context.Context, id uuid.UUID) (ElevationView, error) {
+	u.observeAt(ctx, "GetElevation", nil)
 	if u.elevations == nil {
 		return ElevationView{}, exerciseModel.ErrElevationNotFound.Err()
 	}
@@ -216,6 +219,7 @@ func (u *ExerciseUseCase) ListElevations(
 	statuses []string,
 	authors []uuid.UUID,
 ) ([]ElevationView, error) {
+	u.observeAt(ctx, "ListElevations", nil)
 	if u.elevations == nil {
 		return []ElevationView{}, nil
 	}
@@ -241,6 +245,7 @@ func (u *ExerciseUseCase) ListElevations(
 // CountPendingElevations is how many requests wait for a decision, for the menu badge.
 // Route gate: exercises.elevations.read.
 func (u *ExerciseUseCase) CountPendingElevations(ctx context.Context) (int64, error) {
+	u.observeAt(ctx, "CountPendingElevations", nil)
 	if u.elevations == nil {
 		return 0, nil
 	}
@@ -285,6 +290,7 @@ type DecideElevationInput struct {
 // block count the platform does not offer, or one larger than requested, is refused as invalid.
 // Route gate: exercises.elevations.write.
 func (u *ExerciseUseCase) DecideElevation(ctx context.Context, actor Actor, id uuid.UUID, in DecideElevationInput) (ElevationView, error) {
+	u.observeAt(ctx, "DecideElevation", nil)
 	if u.elevations == nil {
 		return ElevationView{}, model.ErrPlatform.WithMessage("Resource elevations are not configured").Err()
 	}
