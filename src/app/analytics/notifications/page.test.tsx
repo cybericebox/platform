@@ -106,6 +106,7 @@ describe("notifications analytics page", () => {
     expect(screen.queryByText("Найчастіші помилки")).not.toBeInTheDocument()
     // The transport belongs to email: it is not offered as a filter any more.
     fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     fireEvent.click(screen.getAllByRole("button", { name: "Фільтр" })[0])
     const fields = await screen.findByRole("dialog")
     expect(within(fields).queryByRole("button", { name: /^Транспорт/ })).not.toBeInTheDocument()

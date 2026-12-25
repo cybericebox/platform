@@ -578,15 +578,9 @@ export function BlockEditor({
         </div>
         <div className="flex flex-wrap gap-2 mb-4">
           {ADD_BLOCK_TYPES.filter((type) => !hiddenBlockTypes.includes(type)).map((type) => (
-            <button
-              key={type}
-              type="button"
-              aria-label={t(ADD_BLOCK_ARIA_KEYS[type])}
-              onClick={() => addBlock(type)}
-              className="px-2.5 py-1 rounded text-xs font-medium border border-border bg-card hover:bg-muted transition-colors"
-            >
+            <Button key={type} type="button" variant="outline" aria-label={t(ADD_BLOCK_ARIA_KEYS[type])} onClick={() => addBlock(type)}>
               {t(BLOCK_LABEL_KEYS[type])}
-            </button>
+            </Button>
           ))}
         </div>
 

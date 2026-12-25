@@ -9,6 +9,14 @@ const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((name) 
 const CONTROL = /<(Button|SaveButton|Input|NumberInput|PasswordInput|Select|SelectMenu|DateTimePicker|Segmented|SearchInput)\b(?:[^<>]|=>|<[^>]*>)*?>/g
 const OTHER_HEIGHT = /(?<![\w:-])(?:min-)?h-(?:[5-7]|9|1[0-2]|\[)/
 
+/** The control's own attributes: elements passed inside it (an icon) keep their sizes. */
+const ownText = (tag: string) =>
+  tag
+    .split("<")
+    .slice(1)
+    .map((part, index) => (index === 0 ? part : part.slice(part.indexOf(">") + 1)))
+    .join(" ")
+
 describe("control size", () => {
   it("has no small or large button", () => {
     const button = readFileSync(join(SRC, "components/ui/button.tsx"), "utf8")
@@ -18,7 +26,7 @@ describe("control size", () => {
 
   it.each(files)("%s sets no height of its own on a control", (name) => {
     const text = readFileSync(join(SRC, name), "utf8")
-    const wrong = [...text.matchAll(CONTROL)].map((match) => match[0]).filter((tag) => OTHER_HEIGHT.test(tag.replace(/<[A-Z]?[a-z][^>]*>(?=[\s\S]*<)/g, "")))
+    const wrong = [...text.matchAll(CONTROL)].map((match) => match[0]).filter((tag) => OTHER_HEIGHT.test(ownText(tag)))
     expect(wrong.map((tag) => tag.slice(0, 160))).toEqual([])
   })
 })
