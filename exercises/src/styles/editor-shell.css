@@ -8,7 +8,7 @@
 /* "Variant N ▾" and its two tabs: one group, no backing; the grouping is shown only by the divider before it. */
 .editor-tab-group { display:flex; align-items:stretch; flex:none; }
 .editor-tab-group .editor-tab { --tab-pad:10px; }
-.editor-vsel { position:relative; display:inline-flex; align-items:center; gap:6px; height:100%; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--ib-ink); font-size:14px; line-height:20px; white-space:nowrap; flex:none; }
+.editor-vsel { position:relative; display:inline-flex; align-items:center; gap:6px; height:100%; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--ib-ink); font-size:13px; line-height:20px; white-space:nowrap; flex:none; }
 .editor-vsel:hover { background:var(--ib-hover); }
 .editor-vsel:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
 .editor-vsel-cap { color:var(--ib-dim); }

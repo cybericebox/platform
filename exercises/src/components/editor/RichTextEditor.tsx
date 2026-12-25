@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
 import {
   createContext,
   useCallback,
@@ -8,6 +9,7 @@ import {
   useRef,
   useState,
   type JSX,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -32,6 +34,7 @@ import {
   type LexicalNode,
   type SerializedElementNode,
   DecoratorNode,
+  type Klass,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
   SELECTION_CHANGE_COMMAND,
@@ -133,7 +136,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
-import { t } from "@/i18n/t";
 import { type VariableDef } from "./variableUtils";
 import { VariablePickerMenu } from "./VariablePickerMenu";
 import {
@@ -184,7 +186,14 @@ export interface RichTextEditorProps {
   invalid?: boolean;
   disabled?: boolean;
   showVariableNames?: boolean;
+  /** Node classes of the caller's own content; read once, when the editor mounts. */
+  extraNodes?: Klass<LexicalNode>[];
+  /** Plugins and controls of the caller, inside the composer and the scroll body (positioned against it). */
+  contentChildren?: ReactNode;
 }
+
+/** An update tagged to be merged into the last undo step is not reported to onChange; with this tag too, it is. */
+export const EMIT_MERGED_TAG = "emit-merged";
 
 // A copy block stays an ordinary editable element with the existing inline variables.
 export class CopyBlockNode extends ElementNode {
@@ -194,7 +203,7 @@ export class CopyBlockNode extends ElementNode {
   createDOM(): HTMLElement {
     const element = document.createElement("div");
     element.dataset.copyBlockEditor = "";
-    element.className = "my-2 min-h-9 overflow-x-auto whitespace-pre rounded-md border border-border bg-muted/50 px-2 py-1.5 font-mono text-sm";
+    element.className = "my-2 min-h-8 overflow-x-auto whitespace-pre rounded-md border border-border bg-muted/50 px-2 py-1.5 font-mono text-sm";
     return element;
   }
   updateDOM(): boolean { return false; }
@@ -277,6 +286,7 @@ function $copyBlockClipboardNodes(editor: LexicalEditor, clipboard: DataTransfer
 }
 
 function CopyBlockPlugin({ variables }: { variables: VariableDef[] }): null {
+  useLang()
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
     const currentBlock = () => {
@@ -404,6 +414,7 @@ export class VariableNode extends DecoratorNode<JSX.Element> {
 }
 
 function VariablePreview({ name, formats }: { name: string; formats: TextFormatType[] }): JSX.Element {
+  const t = useT()
   const { definitions, unavailableLabels, onEdit, highlight, showNames } = useContext(VariablePreviewContext);
   const definition = definitions.get(name);
   const missing = name.startsWith("ph_") && !definition;
@@ -503,6 +514,7 @@ function ToolbarPlugin({
   highlightVariables: boolean;
   onToggleVariableHighlight: () => void;
 }): JSX.Element {
+  const t = useT()
   const [editor] = useLexicalComposerContext();
   const [formats, setFormats] = useState<Set<FormatType>>(new Set());
   const [blockType, setBlockType] = useState<string>("paragraph");
@@ -716,7 +728,7 @@ function ToolbarPlugin({
     "text-foreground hover:bg-accent hover:text-accent-foreground"
   );
   const btnActive = cn(btnBase, "bg-primary text-primary-foreground");
-  const group = "flex items-center gap-0.5 pr-1.5 mr-1 border-r border-input";
+  const group = "flex items-center gap-0.5 pr-1.5 mr-1 border-r border-border";
 
   const toolButton = (label: string, active: boolean, onPress: () => void, icon: JSX.Element) => (
     <Tooltip label={label}>
@@ -754,7 +766,7 @@ function ToolbarPlugin({
   const markerLabel = t(highlightVariables ? "admin.exPh.cleanView" : "admin.exPh.showMarkers");
 
   return (
-    <div className="rounded-t-lg border-b border-input">
+    <div className="rounded-t-md border-b border-border">
       <div role="toolbar" aria-label={t("admin.notif.editor.toolbar")} className="exercise-editor-toolbar flex flex-wrap items-center gap-0.5 p-1.5">
         <div className={group}>
           {toolButton(t("admin.notif.editor.bold"), formats.has("bold"), () => formatText("bold"), <Bold size={16} aria-hidden />)}
@@ -856,7 +868,7 @@ function ToolbarPlugin({
       </div>
 
       {showLinkInput && (
-        <div className="border-t border-input px-3 py-2">
+        <div className="border-t border-border px-3 py-2">
         <div className="flex gap-2">
           <input
             ref={linkInputRef}
@@ -912,6 +924,7 @@ interface VariablePluginProps {
 }
 
 function VariablePlugin({ variables }: VariablePluginProps): JSX.Element | null {
+  useLang()
   const [editor] = useLexicalComposerContext();
   const { showNames } = useContext(VariablePreviewContext);
   const [queryString, setQueryString] = useState<string | null>(null);
@@ -1147,6 +1160,7 @@ function variableTransformer(known: Set<string>): TextMatchTransformer {
 }
 
 function MarkdownPastePlugin({ variables }: { variables: VariableDef[] }): null {
+  useLang()
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -1234,7 +1248,10 @@ export function RichTextEditor({
   invalid = false,
   disabled = false,
   showVariableNames = false,
+  extraNodes = [],
+  contentChildren,
 }: RichTextEditorProps): JSX.Element {
+  useLang()
   const [highlightVariables, setHighlightVariables] = useState(!onInsertVariable);
   const lastEmitted = useRef<string | null>(null);
   const initialConfig = {
@@ -1249,6 +1266,7 @@ export function RichTextEditor({
       ListItemNode,
       LinkNode,
       VariableNode,
+      ...extraNodes,
     ],
     onError: (error: Error) => {
       console.error("Lexical editor error:", error);
@@ -1257,7 +1275,9 @@ export function RichTextEditor({
   };
 
   const handleChange = useCallback(
-    (editorState: EditorState) => {
+    (editorState: EditorState, _editor: LexicalEditor, tags: Set<string>) => {
+      // Loading a value is tagged so and is no edit.
+      if (tags.has(HISTORY_MERGE_TAG) && !tags.has(EMIT_MERGED_TAG)) return;
       const json = editorState.toJSON() as unknown as LexicalState;
       const serialized = JSON.stringify(json);
       if (serialized === lastEmitted.current) return;
@@ -1272,8 +1292,8 @@ export function RichTextEditor({
     <LexicalComposer initialConfig={initialConfig}>
       <div
         className={cn(
-          "relative rounded-lg overflow-visible bg-background border",
-          invalid ? "border-destructive" : "border-input",
+          "relative rounded-md overflow-visible bg-card border",
+          invalid ? "border-destructive" : "border-border",
           className
         )}
       >
@@ -1299,14 +1319,14 @@ export function RichTextEditor({
                 />
               ) : (
                 <ContentEditable className="px-4 py-3 text-sm text-foreground outline-none" aria-label={ariaLabel} aria-describedby={ariaDescribedBy} data-field-name={fieldName} aria-invalid={invalid || undefined} />
-              )}</div>
+              )}{contentChildren}</div>
             }
             ErrorBoundary={LexicalErrorBoundary}
           />
         </div>
 
         <CopyBlockPlugin variables={variables} />
-        <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+        <OnChangePlugin onChange={handleChange} ignoreSelectionChange ignoreHistoryMergeTagChange={false} />
         <HistoryPlugin />
         <ListPlugin />
         <LinkPlugin />

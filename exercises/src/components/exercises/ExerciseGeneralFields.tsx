@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { useFormState, useWatch, type UseFormReturn } from "react-hook-form"
 import { listExerciseTags, type ExerciseTagSuggestion } from "@/api/exercises/catalog"
@@ -7,6 +8,7 @@ import { t } from "@/i18n/t"
 import { FieldLabel } from "@/components/ui/field-label"
 import type { HelpContent } from "@/components/ui/help-content"
 import { FieldError } from "@/components/exercises/editor/fieldErrors"
+import { NarrativeFields } from "@/components/exercises/NarrativeFields"
 import { TagInput } from "@/components/exercises/TagInput"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -21,6 +23,7 @@ function helpOf(key: FieldKey): HelpContent {
 
 /** Read sections participate in heading navigation; edit fields use the one label rule. */
 function GeneralSectionHeading({ field }: { field: FieldKey }) {
+  const t = useT()
   return <FieldLabel as="h3" text={t(`ed.a.general.${field}.label`)} help={helpOf(field)} />
 }
 
@@ -38,9 +41,12 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
   showNotes?: boolean
   readOnly?: boolean
 }) {
+  const t = useT()
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
   const description = useWatch({ control: identityForm.control, name: "Description" })
   const adminNote = useWatch({ control: draftForm.control, name: "AdminNote" })
+  // Read mode leaves empty fields out; one line stands for the whole part when nothing is filled in.
+  const nothing = !description && !tags.length && !(showNotes && adminNote)
   const { errors } = useFormState({ control: identityForm.control })
   const [pendingTag, setPendingTag] = useState("")
   const [tagSuggestions, setTagSuggestions] = useState<ExerciseTagSuggestion[]>([])
@@ -67,30 +73,35 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
     : tagError?.message ?? (tagError as { 0?: { message?: string } } | undefined)?.[0]?.message
 
   return <div className="exercise-general-fields">
+    {/* Two parts, by who it is for: the authors' own and what the participant reads. The cover stands beside them (GeneralView). */}
+    <section className="general-section" aria-labelledby="general-authors">
+    <h2 id="general-authors" className="general-section-title">{t("ed.a.general.section.authors")}</h2>
     {!readOnly && <div className="general-field">
       <FieldLabel text={t("ed.a.general.name.label")} htmlFor="exercise-name" required help={helpOf("name")} />
       <Input disabled={disabled} id="exercise-name" autoFocus={autoFocusName} aria-invalid={Boolean(errors.Name)} aria-describedby={errors.Name ? "fe-Name-error" : undefined} {...identityForm.register("Name", { onChange: () => { if (errors.Name?.type === "server") identityForm.clearErrors("Name") } })} />
       <FieldError path="Name" message={errors.Name?.message} />
     </div>}
-    <div className="general-field">
+    {(!readOnly || description || nothing) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="description" /> : <FieldLabel text={t("ed.a.general.description.label")} htmlFor="exercise-description" help={helpOf("description")} />}
       {readOnly ? <p className="general-read-value general-read-box" data-read-field>{description || <span className="text-muted-foreground">{t("ed.a.general.description.empty")}</span>}</p> : <>
         <Textarea disabled={disabled} id="exercise-description" rows={4} className="general-editor" aria-invalid={Boolean(errors.Description)} aria-describedby={errors.Description ? "fe-Description-error" : undefined} {...identityForm.register("Description", { onChange: () => { if (errors.Description?.type === "server") identityForm.clearErrors("Description") } })} />
         <FieldError path="Description" message={errors.Description?.message} />
       </>}
-    </div>
-    <div className="general-field">
+    </div>}
+    {(!readOnly || tags.length > 0) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="tags" /> : <FieldLabel text={t("ed.a.general.tags.label")} htmlFor="exercise-tags" help={helpOf("tags")} />}
-      {readOnly ? <div className="general-read-box general-read-tags" data-read-field>{tags.length ? tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>) : <span className="text-sm text-muted-foreground">{t("ed.a.general.tags.empty")}</span>}</div> : <>
+      {readOnly ? <div className="general-read-box general-read-tags" data-read-field>{tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>)}</div> : <>
         <TagInput disabled={disabled} id="exercise-tags" value={tags} onChange={(nextTags) => identityForm.setValue("Tags", nextTags, { shouldValidate: true })} aria-invalid={Boolean(tagErrorMessage)} aria-describedby={tagErrorMessage ? "fe-Tags-error" : undefined}
-          draftValue={pendingTag} suggestions={tagSuggestions} onDraftValueChange={setPendingTag}
+          draftValue={pendingTag} serverMatched suggestions={tagSuggestions} onDraftValueChange={setPendingTag}
           createLabel={(tag) => t("ed.a.general.tags.create", { tag })} onFocusChange={(focused) => { if (focused) setTagsTouched(true) }} />
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
-    </div>
-    {showNotes && <div className="general-field">
-      {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
-      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
     </div>}
+    {showNotes && (!readOnly || adminNote) && <div className="general-field">
+      {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
+      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
+    </div>}
+    </section>
+    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} />
   </div>
 }

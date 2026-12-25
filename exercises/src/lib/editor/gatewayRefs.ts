@@ -8,6 +8,7 @@
  */
 import type { UseFormReturn } from "react-hook-form"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
+import { renameDeviceOpponentsInForm } from "./opponentRefs"
 
 type Variant = DraftFormValues["Variants"][number]
 type Devices = Variant["Topology"]["Devices"]
@@ -66,6 +67,13 @@ export function rewriteGatewayRefs(devices: Devices, tasks: Tasks, from: string,
   }
 }
 
+/** The story of the module follows the gateways of the first variant, the one its placeholders are picked from. */
+export function rewriteStoryGateway(form: Pick<UseFormReturn<DraftFormValues>, "getValues" | "setValue">, variantIndex: number, from: string, to: string | null): void {
+  const placeholders = variantIndex === 0 ? form.getValues("Narrative.Placeholders") ?? [] : []
+  if (!placeholders.some((placeholder) => placeholder.Gateway === from)) return
+  form.setValue("Narrative.Placeholders", placeholders.map((placeholder) => placeholder.Gateway === from ? { ...placeholder, Gateway: to ?? "" } : placeholder), { shouldDirty: true, shouldValidate: true })
+}
+
 /**
  * Renames a gateway device and, in the same write, every reference to it in the variant (interface addresses, default
  * gateways, routes, placeholders of the tasks). The caller has already checked the name.
@@ -74,7 +82,9 @@ export function renameGatewayInForm(form: Pick<UseFormReturn<DraftFormValues>, "
   const variant = form.getValues(`Variants.${variantIndex}`)
   const current = variant.Topology.Devices.find((device) => device.ID === deviceId)
   if (!current || current.Name === name) return
+  renameDeviceOpponentsInForm(form, variantIndex, deviceId, current.Name, name)
   const rewritten = rewriteGatewayRefs(variant.Topology.Devices, variant.Tasks, current.Name, name)
+  rewriteStoryGateway(form, variantIndex, current.Name, name)
   form.setValue(`Variants.${variantIndex}.Topology.Devices`, rewritten.devices.map((device) => device.ID === deviceId ? { ...device, Name: name } : device), { shouldDirty: true, shouldValidate: true })
   if (rewritten.tasks.some((task, index) => task !== variant.Tasks[index])) form.setValue(`Variants.${variantIndex}.Tasks`, rewritten.tasks, { shouldDirty: true, shouldValidate: true })
 }

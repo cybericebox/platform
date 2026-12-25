@@ -6,18 +6,25 @@ import {
 } from './exerciseRights'
 
 const ev = (ID: string, CanWrite = true, InfrastructureAllowed = true) => ({ ID, Name: `Event ${ID}`, Tag: ID, CanWrite, InfrastructureAllowed })
-const admin: ExerciseAccess = { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, Events: [] }
-const manager: ExerciseAccess = { IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, Events: [ev('a'), ev('b', false), ev('c', true, false)] }
+const admin: ExerciseAccess = { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, HasModuleGrants: false, Events: [] }
+const manager: ExerciseAccess = { IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, HasModuleGrants: false, Events: [ev('a'), ev('b', false), ev('c', true, false)] }
 const viewer: ExerciseAccess = { ...manager, Events: [ev('b', false)] }
-const nobody: ExerciseAccess = { ...manager, Events: [] }
 const allow = () => true
 const deny = () => false
 
+const none: ExerciseAccess = { IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, HasModuleGrants: false, Events: [] }
+
 describe('exercise rights', () => {
-  it('opens the app for admins and event members only', () => {
-    expect(hasCatalogAccess(admin)).toBe(true)
-    expect(hasCatalogAccess(viewer)).toBe(true)
-    expect(hasCatalogAccess(nobody)).toBe(false)
+  it('keeps the catalog closed without a single right about modules', () => {
+    expect(hasCatalogAccess(none)).toBe(false)
+  })
+
+  it.each(['IsAdmin', 'CanCreateCatalog', 'CanPublish', 'CanDelete', 'CanExport', 'CanImport', 'HasModuleGrants'] as const)('opens the catalog for %s alone', (right) => {
+    expect(hasCatalogAccess({ ...none, [right]: true })).toBe(true)
+  })
+
+  it('opens the catalog for a place in an event, also one that only reads', () => {
+    expect(hasCatalogAccess({ ...none, Events: [ev('a', false)] })).toBe(true)
   })
 
   it('derives admin rights from RBAC when /access is unavailable', () => {
@@ -48,18 +55,19 @@ describe('exercise rights', () => {
   })
 
   it('shows catalog exercises read-only to non-admins', () => {
-    expect(isReadOnlyCatalogView(manager, { Scope: 'catalog' })).toBe(true)
-    expect(isReadOnlyCatalogView(manager, { Scope: 'event' })).toBe(false)
-    expect(isReadOnlyCatalogView(admin, { Scope: 'catalog' })).toBe(false)
-    expect(isReadOnlyCatalogView(null, { Scope: 'catalog' })).toBe(false)
+    expect(isReadOnlyCatalogView(manager, { Scope: 'catalog', Permissions: null })).toBe(true)
+    expect(isReadOnlyCatalogView(manager, { Scope: 'event', Permissions: null })).toBe(false)
+    expect(isReadOnlyCatalogView(admin, { Scope: 'catalog', Permissions: null })).toBe(false)
+    expect(isReadOnlyCatalogView(null, { Scope: 'catalog', Permissions: null })).toBe(false)
   })
 
   it('uses server permissions, then RBAC', () => {
-    const Permissions = { CanRead: true, CanEdit: true, CanPublish: false, CanDelete: false, CanManageAccess: false, CanPropose: true, CanExport: false }
+    const Permissions = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: false, CanDelete: false, CanManageAccess: false, CanPropose: true, CanExport: false }
     expect(editorPermissions({ Scope: 'event', Permissions }, manager, deny)).toEqual({
-      write: true, publish: false, delete: false, export: false, manageAccess: false, propose: true,
+      write: true, publish: false, delete: false, export: false, manageAccess: false, propose: true, archive: true, test: true, requestResources: true, downloadFiles: true, viewUsage: true,
     })
-    expect(editorPermissions({ Scope: 'catalog', Permissions: { ...Permissions, CanEdit: true } }, manager, allow).write).toBe(false)
+    // What the person holds on a catalog module decides, admin or not.
+    expect(editorPermissions({ Scope: 'catalog', Permissions }, manager, deny).write).toBe(true)
     expect(editorPermissions({ Scope: 'catalog', Permissions: null }, null, allow)).toMatchObject({ write: true, publish: true, manageAccess: true, propose: false })
     expect(editorPermissions(null, manager, deny)).toMatchObject({ write: true, publish: false })
     expect(editorPermissions(null, viewer, allow).write).toBe(false)

@@ -1,6 +1,8 @@
+"use client"
+
+import { useT } from "@/i18n/useT"
 import * as React from "react"
 import Link from "next/link"
-import { t } from "@/i18n/t"
 
 /* eslint-disable @next/next/no-img-element -- The static crest has fixed dimensions and needs no image optimization. */
 
@@ -21,6 +23,7 @@ export interface LogoProps {
 }
 
 export function Logo({ size = 64, className, href }: LogoProps) {
+  const t = useT()
   const img = (
     <img
       src={CREST_SRC}

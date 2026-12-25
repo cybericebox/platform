@@ -10,9 +10,12 @@ import type { ExerciseOwnership, ExercisePermissions } from "@/api/exercises/cat
 
 export type RbacCheck = (permission: string) => boolean
 
-/** The app opens for admins and for anyone with at least one event membership. */
+/**
+ * The catalog opens for whoever holds at least one right about modules: a role over the whole catalog, an event's
+ * modules, or a module given to them. Without any there is nothing here for the person.
+ */
 export function hasCatalogAccess(access: ExerciseAccess): boolean {
-  return access.IsAdmin || access.Events.length > 0
+  return access.IsAdmin || access.CanCreateCatalog || access.CanPublish || access.CanDelete || access.CanExport || access.CanImport || access.Events.length > 0 || access.HasModuleGrants
 }
 
 /** Rights derived from RBAC only — used when /exercises/access is unavailable. */
@@ -24,12 +27,21 @@ export function accessFromRbac(can: RbacCheck): ExerciseAccess {
     CanDelete: can("exercises.delete"),
     CanExport: can("exercises.export"),
     CanImport: can("exercises.write"),
+    HasModuleGrants: false,
     Events: [],
   }
 }
 
 export function writableEvents(access: ExerciseAccess): AccessEvent[] {
   return access.Events.filter((event) => event.CanWrite)
+}
+
+/**
+ * A copy of a module: for whoever reads it in full and may create modules where it lives (the server checks the same).
+ */
+export function canDuplicate(exercise: Pick<ExerciseOwnership, "Scope" | "OwnerEventID" | "Permissions">, access: ExerciseAccess): boolean {
+  if (isReadOnlyCatalogView(access, exercise) || exercise.Permissions?.CanCopy === false) return false
+  return exercise.Scope === "event" ? writableEvents(access).some((event) => event.ID === exercise.OwnerEventID) : access.CanCreateCatalog
 }
 
 export function canCreateExercise(access: ExerciseAccess): boolean {
@@ -66,11 +78,11 @@ export function infrastructureAllowed(access: ExerciseAccess | null, ownerEventI
 }
 
 /**
- * Non-admins read catalog exercises only through their published version
+ * A catalog module the person may not edit is read only through its published version
  * (no working copy, history or usage).
  */
-export function isReadOnlyCatalogView(access: ExerciseAccess | null, exercise: Pick<ExerciseOwnership, "Scope">): boolean {
-  return access !== null && !access.IsAdmin && exercise.Scope === "catalog"
+export function isReadOnlyCatalogView(access: ExerciseAccess | null, exercise: Pick<ExerciseOwnership, "Scope" | "Permissions">): boolean {
+  return access !== null && !access.IsAdmin && exercise.Scope === "catalog" && !exercise.Permissions?.CanEdit
 }
 
 export type EditorPermissions = {
@@ -80,9 +92,14 @@ export type EditorPermissions = {
   export: boolean
   manageAccess: boolean
   propose: boolean
+  archive: boolean
+  test: boolean
+  requestResources: boolean
+  downloadFiles: boolean
+  viewUsage: boolean
 }
 
-const NONE: EditorPermissions = { write: false, publish: false, delete: false, export: false, manageAccess: false, propose: false }
+const NONE: EditorPermissions = { write: false, publish: false, delete: false, export: false, manageAccess: false, propose: false, archive: false, test: false, requestResources: false, downloadFiles: false, viewUsage: false }
 
 function fromServer(permissions: ExercisePermissions): EditorPermissions {
   return {
@@ -92,6 +109,11 @@ function fromServer(permissions: ExercisePermissions): EditorPermissions {
     export: permissions.CanExport,
     manageAccess: permissions.CanManageAccess,
     propose: permissions.CanPropose,
+    archive: permissions.CanArchive,
+    test: permissions.CanTest,
+    requestResources: permissions.CanRequestResources,
+    downloadFiles: permissions.CanDownloadFiles,
+    viewUsage: permissions.CanViewUsage,
   }
 }
 
@@ -101,13 +123,20 @@ export function editorPermissions(
   access: ExerciseAccess | null,
   can: RbacCheck,
 ): EditorPermissions {
-  if (exercise && isReadOnlyCatalogView(access, exercise)) return NONE
   if (exercise?.Permissions) return fromServer(exercise.Permissions)
+  if (exercise && isReadOnlyCatalogView(access, exercise)) return NONE
   if (!exercise && access) {
-    return { ...NONE, write: canCreateExercise(access) }
+    const write = canCreateExercise(access)
+    return { ...NONE, write, requestResources: write, downloadFiles: write }
   }
+  const write = can("exercises.write")
   return {
-    write: can("exercises.write"),
+    write,
+    archive: write,
+    test: write,
+    requestResources: write,
+    downloadFiles: true,
+    viewUsage: true,
     publish: can("exercises.publish"),
     delete: can("exercises.delete"),
     export: can("exercises.export"),

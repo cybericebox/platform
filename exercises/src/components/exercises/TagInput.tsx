@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, useState, useRef, useLayoutEffect, type Ref } from "react"
 import { createPortal } from "react-dom"
 import { keepOwnScroll } from "@/components/ui/keep-own-scroll"
 import { X } from "lucide-react"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 /**
@@ -23,6 +23,7 @@ export function TagInput({
   onDraftValueChange,
   suggestions,
   createLabel,
+  serverMatched = false,
   onFocusChange,
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
@@ -39,11 +40,14 @@ export function TagInput({
   draftValue?: string
   onDraftValueChange?: (value: string) => void
   suggestions?: { Tag: string; Count: number }[]
+  /** The suggestions are already the answer for the typed text (the server also matches synonyms and topics). */
+  serverMatched?: boolean
   /** Label of the «new tag» row that ends the list when the typed text is not an existing tag. */
   createLabel?: (tag: string) => string
   /** The field gained or lost focus: the owner loads the list of existing tags on the first focus. */
   onFocusChange?: (focused: boolean) => void
 }) {
+  const t = useT()
   const [focused, setFocused] = useState(false)
   const [internalDraft, setInternalDraft] = useState("")
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
@@ -56,7 +60,7 @@ export function TagInput({
   // An empty field in focus lists the existing tags (most used first); typing narrows the list to the tags that start with it.
   const typed = draft.trim().toLocaleLowerCase()
   const matchingSuggestions = suggestions?.filter(({ Tag }) =>
-    (typed ? Tag.toLocaleLowerCase().startsWith(typed) : focused) &&
+    (typed ? serverMatched || Tag.toLocaleLowerCase().startsWith(typed) : focused) &&
     !value.some((selected) => selected.toLocaleLowerCase() === Tag.toLocaleLowerCase())) ?? []
   const canCreate = Boolean(createLabel && typed && !value.some((selected) => selected.toLocaleLowerCase() === typed) &&
     !suggestions?.some(({ Tag }) => Tag.toLocaleLowerCase() === typed))
@@ -92,7 +96,7 @@ export function TagInput({
 
   return (
     <div ref={anchor} className="relative min-w-0">
-    <div className={cn("flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 pointer-coarse:min-h-11 focus-within:border-[var(--ib-action)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ib-action)]", className)}>
+    <div className={cn("flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-[3px] pointer-coarse:min-h-11 focus-within:border-[var(--ib-action)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ib-action)]", className)}>
       {value.map((tag) => (
         <span
           key={tag}
@@ -156,7 +160,7 @@ export function TagInput({
       {matchingSuggestions.map(({ Tag, Count }, index) => <div key={Tag} id={`${listId}-${index}`} role="option" aria-selected={activeSuggestion === index}
         onPointerDown={(event) => { event.preventDefault(); commit(Tag) }}
         className={cn("flex cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-sm hover:bg-[var(--ib-hover)]", activeSuggestion === index && "bg-[var(--ib-soft)]")}
-      ><span>{Tag}</span><span className="text-xs text-muted-foreground">· {Count}</span></div>)}
+      ><span>{Tag}</span>{Count > 0 && <span className="text-xs text-muted-foreground">· {Count}</span>}</div>)}
       {canCreate && createLabel && <div id={`${listId}-${matchingSuggestions.length}`} role="option" aria-selected={activeSuggestion === matchingSuggestions.length}
         onPointerDown={(event) => { event.preventDefault(); commit() }}
         className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-[var(--ib-hover)]", matchingSuggestions.length > 0 && "border-t border-border", activeSuggestion === matchingSuggestions.length && "bg-[var(--ib-soft)]")}

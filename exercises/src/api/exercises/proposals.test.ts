@@ -24,12 +24,12 @@ describe('proposals client', () => {
     expect(mockGet).toHaveBeenCalledWith('/api/exercises/proposals?status=pending')
   })
 
-  it('approves with a name override and access events only for «selected»', async () => {
+  it('approves with a name override; access is not chosen here', async () => {
     mockPost.mockResolvedValue({ ID: 'p1', Status: 'approved', CatalogExerciseID: 'c9' })
-    await approveProposal('p1', { Name: ' ', AccessLevel: 'own', EventIDs: ['ev1'], Note: '' })
-    expect(mockPost).toHaveBeenLastCalledWith('/api/exercises/proposals/p1/approve', { AccessLevel: 'own', EventIDs: [], Note: '' })
-    const approved = await approveProposal('p1', { Name: 'Web 2', AccessLevel: 'selected', EventIDs: ['ev1'], Note: 'ok' })
-    expect(mockPost).toHaveBeenLastCalledWith('/api/exercises/proposals/p1/approve', { Name: 'Web 2', AccessLevel: 'selected', EventIDs: ['ev1'], Note: 'ok' })
+    await approveProposal('p1', { Name: ' ', Note: '' })
+    expect(mockPost).toHaveBeenLastCalledWith('/api/exercises/proposals/p1/approve', { AccessLevel: 'none', Note: '' })
+    const approved = await approveProposal('p1', { Name: 'Web 2', Note: 'ok' })
+    expect(mockPost).toHaveBeenLastCalledWith('/api/exercises/proposals/p1/approve', { Name: 'Web 2', AccessLevel: 'none', Note: 'ok' })
     expect(approved.CatalogExerciseID).toBe('c9')
   })
 

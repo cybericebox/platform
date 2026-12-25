@@ -45,6 +45,14 @@ describe("ConsolePanel", () => {
     expect(screen.queryByText(t("ed.d.console.blocked", { device: "r1" }))).toBeNull()
   })
 
+  it("shows the screen of a virtual machine through the same panel", async () => {
+    vi.mocked(openDeployLink).mockResolvedValue(link)
+    render(<ConsolePanel {...props} device="win" access="vnc" />)
+    expect(await screen.findByTitle(t("ed.d.screen.frame", { device: "win" }))).toBeTruthy()
+    expect(openDeployLink).toHaveBeenCalledWith("d1", "win", 0, "vnc")
+    expect(screen.getByRole("button", { name: t("ed.d.screen.close") })).toBeTruthy()
+  })
+
   it("closes from its header", async () => {
     vi.mocked(openDeployLink).mockResolvedValue(link)
     render(<ConsolePanel {...props} />)
@@ -111,11 +119,33 @@ describe("ConsolePanel", () => {
     expect(screen.getAllByRole("button", { name: t("ed.d.console.newTab") }).length).toBeGreaterThan(0)
   })
 
-  it(`keeps "Terminal not showing?" with the new-tab button next to a loaded frame`, async () => {
+  it("opens a web page of the device by its port, in its own words", async () => {
+    vi.mocked(openDeployLink).mockResolvedValue(link)
+    render(<ConsolePanel {...props} device="srv" access="http" port={8080} />)
+    expect(await screen.findByTitle(t("ed.d.web.frame", { device: "srv" }))).toBeTruthy()
+    expect(openDeployLink).toHaveBeenCalledWith("d1", "srv", 8080, "http")
+    expect(screen.getByRole("button", { name: t("ed.d.web.close") })).toBeTruthy()
+  })
+
+  it("reload asks for a fresh link", async () => {
     vi.mocked(openDeployLink).mockResolvedValue(link)
     render(<ConsolePanel {...props} />)
     await screen.findByTitle(t("ed.d.console.frame", { device: "r1" }))
-    expect(screen.getByText(t("ed.d.console.notShown"))).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: t("ed.d.console.reload") }))
+    await waitFor(() => expect(openDeployLink).toHaveBeenCalledTimes(2))
+    await screen.findByTitle(t("ed.d.console.frame", { device: "r1" }))
+  })
+
+  it("covers the whole laboratory and goes back; without the handler there is no such button", async () => {
+    vi.mocked(openDeployLink).mockResolvedValue(link)
+    const onFull = vi.fn()
+    const view = render(<ConsolePanel {...props} onFull={onFull} />)
+    fireEvent.click(screen.getByRole("button", { name: t("ed.d.win.full") }))
+    expect(onFull).toHaveBeenCalled()
+    view.rerender(<ConsolePanel {...props} onFull={onFull} full />)
+    expect(screen.getByRole("button", { name: t("ed.d.win.restore") }).getAttribute("aria-pressed")).toBe("true")
+    view.rerender(<ConsolePanel {...props} />)
+    expect(screen.queryByRole("button", { name: t("ed.d.win.full") })).toBeNull()
   })
 
   it("a blocked pop-up is said so", async () => {

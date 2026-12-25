@@ -1,4 +1,5 @@
 import { STORAGE_BACK } from "@/lib/storageKeys"
+import { functionalAllowed } from "@/lib/consent"
 /**
  * backLink.ts — where the "back" arrow leads, one copy per app (id, exercises; keep them identical).
  *
@@ -77,10 +78,17 @@ export function resolveBack(
 ): BackLink | null {
   const fromReturnTo = classifyBack(returnTo, hosts)
   const fromReferrer = classifyBack(referrer, hosts)
-  const fresh = fromReturnTo ?? (fromReferrer && new URL(fromReferrer.href).hostname !== currentHost.toLowerCase() ? fromReferrer : null)
+  let fresh = fromReturnTo ?? (fromReferrer && new URL(fromReferrer.href).hostname !== currentHost.toLowerCase() ? fromReferrer : null)
   try {
+    // The referrer is mostly the bare origin (referrer policy): what is already kept for that site is finer. This matters
+    // once return_to has left the address: a reload or a later page must not fall back to the site's root.
+    if (fresh && !fromReturnTo) {
+      const kept = classifyBack(storage?.getItem(STORAGE_BACK), hosts)
+      const from = new URL(fresh.href)
+      if (kept && from.pathname === "/" && !from.search && new URL(kept.href).hostname === from.hostname) fresh = kept
+    }
     if (fresh) {
-      storage?.setItem(STORAGE_BACK, fresh.href)
+      if (functionalAllowed()) storage?.setItem(STORAGE_BACK, fresh.href)
       return fresh
     }
     return classifyBack(storage?.getItem(STORAGE_BACK), hosts)

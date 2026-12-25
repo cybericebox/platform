@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { X } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { CheckMenu } from "@/components/ui/check-menu"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -12,6 +12,7 @@ import { eligibleRequires, setSharedTaskValue } from "./taskShared"
 
 /** “Opens after” — the tasks that must be solved first; several may be chosen, offered by name. */
 export function RequiresSection({ variantIndex, taskIndex, disabled }: { variantIndex: number; taskIndex: number; disabled: boolean }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const tasks = useWatch({ control: form.control, name: `Variants.${variantIndex}.Tasks` }) ?? []
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Requires`
@@ -26,7 +27,7 @@ export function RequiresSection({ variantIndex, taskIndex, disabled }: { variant
     set(tasks.filter((candidate) => keys.has(candidate.Key)).map((candidate) => candidate.Key))
   }
   const previous = taskIndex > 0 && selected.length === 0 && eligible.includes(taskIndex - 1) ? tasks[taskIndex - 1] : null
-  return <section className="space-y-2" aria-labelledby={`${base}-title`}>
+  return <section className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-labelledby={`${base}-title`}>
     <FieldLabel as="h4" id={`${base}-title`} text={t("ed.b.requires.title")} help={{ intro: [t("ed.b.requires.help1"), t("ed.b.requires.help2")], default: t("ed.b.requires.default") }} labelClassName="text-sm" />
     <div className="flex flex-wrap items-center gap-1.5">
       {selected.map((key) => {
@@ -42,7 +43,7 @@ export function RequiresSection({ variantIndex, taskIndex, disabled }: { variant
       {!disabled && <>
         <CheckMenu label={t("ed.b.requires.add")} values={selected} disabled={eligible.length === 0 && selected.length === 0} className="h-8 w-auto gap-2" menuClassName="min-w-72 max-h-72 overflow-y-auto" onToggle={toggle}
           options={eligible.map((position) => ({ value: tasks[position].Key, label: `${position + 1}. ${nameOf(position)}` }))} />
-        {previous && <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => toggle(previous.Key, true)}>{t("ed.b.requires.afterPrevious")}</Button>}
+        {previous && <Button type="button" variant="outline" className="h-8" onClick={() => toggle(previous.Key, true)}>{t("ed.b.requires.afterPrevious")}</Button>}
       </>}
     </div>
     <RequiresErrors variantIndex={variantIndex} taskIndex={taskIndex} count={selected.length} />

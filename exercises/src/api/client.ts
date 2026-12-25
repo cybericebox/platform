@@ -4,7 +4,10 @@
 // and the browser stores/sends the host-scoped __Host-session cookie. No
 // silent-auth bootstrap — a plain credentialed fetch is authoritative.
 
-import { apiOrigin, idOrigin } from "@/lib/origins"
+import { actionToConfirm, confirmIdentity } from "@/lib/identityConfirm"
+import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
+import { needSecondFactor, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
+import { apiOrigin, idOrigin, SECOND_FACTOR_ENROLMENT_REQUIRED, secondFactorURL } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { fetchWithOverloadRetry, parseRetryAfterSeconds } from "./retry"
 import { COOKIE_RETURN_TO } from "@/lib/storageKeys"
@@ -45,6 +48,24 @@ export class ApiError extends Error {
 //       never repeat. retry: false returns the first answer (chunked downloads).
 export type ApiOptions = { required?: boolean; silentOutage?: boolean; retry?: boolean }
 
+// STEP_UP_REQUIRED (HTTP 401): the action needs a fresh confirmation, the session is alive. It never goes to sign-in:
+// request() asks for the confirmation (lib/identityConfirm) and repeats the request once; a caller sees this code only
+// when the person cancelled.
+export const STEP_UP_REQUIRED = 53801
+export { SECOND_FACTOR_NEEDED }
+
+// The confirmation itself never asks for a confirmation.
+const STEP_UP_PATH = "/api/auth/step-up"
+
+const mayAskStepUp = (res: Response) => res.status === 401 && Boolean(res.headers.get("content-type")?.includes("application/json"))
+
+async function asksStepUp(res: Response): Promise<boolean> {
+  if (!mayAskStepUp(res)) return false
+  // an answer that cannot be read again is no step-up answer
+  const body = await Promise.resolve().then(() => res.clone().json()).catch(() => null) as { Status?: { Code?: number } } | null
+  return body?.Status?.Code === STEP_UP_REQUIRED
+}
+
 // portless strips the port from a URL and forces https:, matching the backend's
 // expectations for return_to (port-free, https-only). Returns the input unchanged
 // in non-browser contexts (SSR/static export safety).
@@ -80,6 +101,15 @@ function redirectToSignInPage(signInUrl: string | null): void {
   window.location.replace(signInUrl || `${idOrigin}/sign-in/`)
 }
 
+// A super admin without a second factor is held at enrolment: the backend answers 403 with
+// SECOND_FACTOR_ENROLMENT_REQUIRED. The browser goes to the ID second-factor page and comes
+// back to the current page afterwards. replace() keeps the held page out of the history.
+export function redirectToSecondFactor(): void {
+  if (typeof window === "undefined") return
+  const target = secondFactorURL(portless(window.location.href))
+  if (target) window.location.replace(target)
+}
+
 /** Shared by JSON requests and the progress-reporting multipart upload. */
 export function redirectRequiredAuth(signInUrl: string | null): void {
   writeReturnToCookie()
@@ -89,14 +119,15 @@ export function redirectRequiredAuth(signInUrl: string | null): void {
 // Shared by request() and apiPostMultipart(): 401 redirect, then envelope
 // unwrap into ApiError/Data. Split out so the multipart path can skip the
 // JSON-only fetch() call above without duplicating this logic.
-async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
+// byPerson: the answer to something the person did (a change, a download), not to a page reading its data.
+async function finishRequest<T>(res: Response, opts: ApiOptions, byPerson = true): Promise<T> {
   if (!opts.silentOutage && isUnreachableResponse(res.status, res.headers.get("X-Request-ID"), res.headers.get("Retry-After"))) reportServiceUnavailable()
 
   // Centralized auth handling: required (default true) → write cib_return_to cookie
   // and redirect to sign-in. Returning a never-resolving promise stops the
   // caller's success/catch paths from running while the browser navigates away.
   // required:false → fall through to throw ApiError so callers treat it as anon.
-  if (res.status === 401 && (opts.required ?? true)) {
+  if (res.status === 401 && (opts.required ?? true) && !(mayAskStepUp(res) && await asksStepUp(res))) {
     redirectRequiredAuth(res.headers.get("X-Sign-In-URL"))
     return new Promise<never>(() => {})
   }
@@ -121,6 +152,15 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
       ? (parsed as { Status?: { Code?: number; Message?: string }; Data?: unknown })
       : undefined
 
+  if (res.status === 403 && envelope?.Status?.Code === SECOND_FACTOR_ENROLMENT_REQUIRED) {
+    redirectToSecondFactor()
+    return new Promise<never>(() => {})
+  }
+
+  // A page that cannot be read says so in its own place (LoadError); the dialog answers an action only.
+  if (byPerson && res.status === 403 && envelope?.Status?.Code === SECOND_FACTOR_NEEDED) needSecondFactor()
+  if (res.status === 403 && typeof window !== "undefined") window.dispatchEvent(new Event(ACCESS_REFUSED_EVENT))
+
   if (!res.ok) {
     throw new ApiError(
       res.status,
@@ -140,7 +180,8 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  opts: ApiOptions = {}
+  opts: ApiOptions = {},
+  confirmed = false
 ): Promise<T> {
   const url = `${BASE_URL}${path}`
 
@@ -165,7 +206,11 @@ async function request<T>(
     throw error
   }
 
-  return finishRequest<T>(res, opts)
+  if (!confirmed && !path.startsWith(STEP_UP_PATH) && mayAskStepUp(res) && await asksStepUp(res) && await confirmIdentity(actionToConfirm(await res.clone().json()))) {
+    return request<T>(path, init, opts, true)
+  }
+
+  return finishRequest<T>(res, opts, (init.method ?? "GET") !== "GET")
 }
 
 // apiPostMultipart — POST a FormData body (e.g. a file upload) with the same

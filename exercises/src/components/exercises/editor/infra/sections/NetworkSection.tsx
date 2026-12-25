@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { Controller, get, useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form"
 import { Plus, Trash2 } from "lucide-react"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
-import { TableHeadHelp } from "../TableHeadHelp"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -14,7 +14,9 @@ import { Input } from "@/components/ui/input"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { type NetworkIPRefDTO, type NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { isGatewayType } from "@/lib/gatewayTypes"
-import { emptyInterface, interfaceNameError } from "@/lib/editor/schemas/infra"
+import { emptyInterface, interfaceNameError, isConsoleCable } from "@/lib/editor/schemas/infra"
+import { dhcpUnserved, platformRangeOf } from "@/lib/editor/schemaWarnings"
+import { useLabNetworks } from "../../labCapabilities"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { shortForwardingPort } from "@/lib/topologyPorts"
 import { pluralKey } from "@/lib/presetLabels"
@@ -57,6 +59,7 @@ const GRID = "grid min-w-0 text-sm grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] ite
 
 /** “Network”: interfaces as rows. A closed row is a plain text summary, an open row is the form; one is open at a time. */
 export function NetworkSection({ variantIndex, deviceIndex, disabled }: SectionProps) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
   const { fields, append, remove } = useFieldArray({ control, name: `${base}.Interfaces` })
@@ -84,7 +87,7 @@ export function NetworkSection({ variantIndex, deviceIndex, disabled }: SectionP
     return `${device?.Name || t("admin.exTopo.unnamedDevice")} · ${endpoint.Interface ? shortForwardingPort(endpoint.Interface) : "—"}`
   }
   const linksOf = (name: string): string[] => connections
-    .filter((connection) => connection.Endpoints.some((endpoint) => endpoint.Kind === "device" && endpoint.DeviceID === deviceId && endpoint.Interface === name))
+    .filter((connection) => !isConsoleCable(connection) && connection.Endpoints.some((endpoint) => endpoint.Kind === "device" && endpoint.DeviceID === deviceId && endpoint.Interface === name))
     .map((connection) => endLabel(connection.Endpoints.find((endpoint) => !(endpoint.Kind === "device" && endpoint.DeviceID === deviceId && endpoint.Interface === name)) ?? connection.Endpoints[0]))
 
   function addInterface() {
@@ -108,17 +111,19 @@ export function NetworkSection({ variantIndex, deviceIndex, disabled }: SectionP
   }
 
   return <div className="space-y-3">
+    {/* Column headers are not fields: the columns are said in one line, and each field of an open interface has its own help. */}
+    <p className="text-sm text-muted-foreground">{t("ed.c.desc.interfaces")}</p>
     {fields.length === 0
-      ? <EmptyState compact message={t("ed.c.net.empty")} />
+      ? <EmptyState picture="list" message={t("ed.c.net.empty")} />
       : <div role="group" aria-label={t("ed.c.net.title")} className="min-w-0 rounded-lg border border-border bg-background">
-        <div className="flex bg-background text-[13px] font-semibold text-muted-foreground @max-lg:hidden">
+        <div data-table-head className="flex bg-background text-[13px] font-semibold text-muted-foreground @max-lg:hidden">
           <span className="w-8 shrink-0" />
           <div className={cn(GRID, "flex-1 py-2")}>
-            <TableHeadHelp text={t("ed.c.net.colName")} help={{ intro: [t("ed.c.h.ifaceName1"), t("ed.c.h.ifaceName2")] }} />
-            <TableHeadHelp text={t("ed.c.net.colMode")} help={{ intro: t("ed.c.h.ifMode"), items: IP_TYPES.map((type) => ({ term: t(type.label), text: t(MODE_HELP[type.value]) })) }} />
-            <TableHeadHelp text={t("ed.c.net.colGateway")} help={{ intro: [t("ed.c.h.gateway1"), t("ed.c.h.gateway2")], default: t("ed.c.h.optional") }} />
-            <TableHeadHelp text={t("ed.c.net.colRoutes")} help={{ intro: t("ed.c.h.routesCount") }} />
-            <TableHeadHelp text={t("ed.c.net.colLinks")} help={{ intro: [t("ed.c.h.links1"), t("ed.c.h.links2")] }} />
+            <span>{t("ed.c.net.colName")}</span>
+            <span>{t("ed.c.net.colMode")}</span>
+            <span>{t("ed.c.net.colGateway")}</span>
+            <span>{t("ed.c.net.colRoutes")}</span>
+            <span>{t("ed.c.net.colLinks")}</span>
           </div>
           <span className="w-10 shrink-0" />
         </div>
@@ -172,6 +177,7 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
   links: string[]
   otherNames: string[]
 }) {
+  const t = useT()
   const { control, setValue, getValues } = useFormContext<DraftFormValues>()
   const variantIndex = Number(base.split(".")[1])
   const path = `${base}.Interfaces.${index}` as const
@@ -188,7 +194,8 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
     setDraft(next)
     if (interfaceNameError(next, otherNames)) return
     const connectionsPath = `Variants.${variantIndex}.Topology.Connections` as const
-    const updated = getValues(connectionsPath).map((connection) => ({
+    // A console cable names console and serial ports, never an interface: it is left as it is.
+    const updated = getValues(connectionsPath).map((connection) => isConsoleCable(connection) ? connection : ({
       ...connection,
       Endpoints: connection.Endpoints.map((endpoint) => endpoint.Kind === "device" && endpoint.DeviceID === deviceId && endpoint.Interface === name ? { ...endpoint, Interface: next } : endpoint),
     }))
@@ -197,6 +204,9 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
     setDraft(null)
   }
 
+  const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []
+  const connections = useWatch({ control, name: `Variants.${variantIndex}.Topology.Connections` }) ?? []
+  const noServer = (ipType === "dhcp" || ipType === "dhcp-preset") && dhcpUnserved({ Devices: devices, Connections: connections }, deviceId, name)
   const previousType = useRef<string>(ipType)
   useEffect(() => { previousType.current = ipType }, [ipType])
 
@@ -225,6 +235,7 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
       <SelectField name={`${path}.IP.Type`} label={t("ed.c.net.mode")} required options={typeOptions} disabled={disabled} menuClassName="w-[30rem] max-w-[90vw]" onValue={changeType}
         help={{ intro: t("ed.c.h.ifMode"), items: IP_TYPES.map((type) => ({ term: t(type.label), text: t(MODE_HELP[type.value]) })) }} />
     </div>
+    {noServer && <p role="note" data-dhcp-warning className="text-xs leading-5 text-[var(--ib-warn)]">{t("ed.c.warn.dhcpNoServer")}</p>}
     {ipType === "static" && <StaticFields path={path} disabled={disabled} gateways={gateways} />}
     <InputField name={`${path}.MAC`} label={t("ed.c.net.mac")} mono disabled={disabled} placeholder={t("admin.exTopo.macPlaceholder")} className=""
       help={{ intro: t("ed.c.h.mac"), default: t("ed.c.h.macDefault") }} />
@@ -241,12 +252,15 @@ function firstOf(...messages: (string | undefined)[]): string | undefined {
 
 /** One static address, a gateway and explicit routes; each source is the app's own choice (typed or from a lab network). */
 function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.Topology.Devices.${number}.Interfaces.${number}`; disabled: boolean; gateways: GatewaySource[] }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const addressRef = useWatch({ control, name: `${path}.IP.AddressRef` }) ?? null
   const overlap = addressRef && addressReferenceOverlapsDHCP(addressRef, gateways)
   const addressError = firstOf(useFieldError(`${path}.IP.Addresses`), useFieldError(`${path}.IP.Addresses.0`), useFieldError(`${path}.IP.AddressRef`))
   const gatewayError = firstOf(useFieldError(`${path}.IP.Gateway`), useFieldError(`${path}.IP.GatewayRef`))
   const addressPath = `${path}.IP.Addresses.0`
+  const typed = useWatch({ control, name: `${path}.IP.Addresses` })?.[0] ?? ""
+  const range = platformRangeOf(typed, useLabNetworks())
   const gatewayPath = `${path}.IP.Gateway`
   const { fields, append, remove } = useFieldArray({ control, name: `${path}.IP.Routes` })
 
@@ -259,6 +273,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
           manualInput={<Controller control={control} name={`${path}.IP.Addresses`} render={({ field }) => <Input {...fieldProps(addressPath, addressError)} value={field.value[0] ?? ""} onChange={(event) => field.onChange([event.target.value])} disabled={disabled} placeholder="10.0.0.2/24" className="font-mono text-[13px]" autoComplete="off" />} />}
           onChange={(ref) => { refField.onChange(ref); setValue(`${path}.IP.Addresses`, ref ? [] : [""], { shouldDirty: true }) }} />} />
         {overlap && <p role="note" data-ip-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("admin.exTopo.ref.dhcpOverlap")}</p>}
+        {!addressRef && range && <p role="note" data-range-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("ed.c.warn.platformRange", { range })}</p>}
         <FieldError path={addressPath} message={addressError} />
       </div>
       <div className="min-w-0">
@@ -273,12 +288,13 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
     <div className="min-w-0 space-y-2">
       <FieldLabel as="span" text={t("admin.exTopo.routes")} help={{ intro: t("ed.c.h.routes"), default: t("ed.c.h.optional") }} className="min-h-0" labelClassName="font-semibold" />
       {fields.map((route, index) => <RouteRow key={route.id} path={path} index={index} disabled={disabled} gateways={gateways} onRemove={() => remove(index)} />)}
-      {!disabled && <div><Button type="button" variant="outline" size="sm" onClick={() => append({ Dst: "", Via: "" })}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addRoute")}</Button></div>}
+      {!disabled && <div><Button type="button" variant="outline" onClick={() => append({ Dst: "", Via: "" })}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addRoute")}</Button></div>}
     </div>
   </div>
 }
 
 function RouteRow({ path, index, disabled, gateways, onRemove }: { path: string; index: number; disabled: boolean; gateways: GatewaySource[]; onRemove: () => void }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const routePath = `${path}.IP.Routes.${index}`
   const dstError = firstOf(useFieldError(`${routePath}.Dst`), useFieldError(`${routePath}.DstRef`))
@@ -306,6 +322,6 @@ function RouteRow({ path, index, disabled, gateways, onRemove }: { path: string;
       </div>
     </div>
     {!disabled && <HoverTooltip text={t("admin.exTopo.removeRoute")}><Button type="button" variant="ghost" size="icon" aria-label={t("admin.exTopo.removeRoute")} onClick={onRemove}
-      className="mt-6 h-9 w-8 text-destructive opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
+      className="mt-6 h-8 w-8 text-destructive opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
   </div>
 }

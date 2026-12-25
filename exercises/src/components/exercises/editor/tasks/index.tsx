@@ -1,9 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { Plus } from "lucide-react"
-import { t } from "@/i18n/t"
-import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { useMediaQuery } from "@/components/shell/useMediaQuery"
@@ -11,8 +9,11 @@ import "@/styles/editor-tasks.css"
 import { useEditorPosition } from "../../EditorPosition"
 import { useEditor } from "../context"
 import { TaskFormView } from "./TaskFormView"
-import { TaskRail } from "./TaskRail"
+import { AddButtons, TaskRail } from "./TaskRail"
 import { useTaskList } from "./taskList"
+import { useFormContext } from "react-hook-form"
+import type { DraftFormValues } from "@/lib/exerciseSchemas"
+import { opponentsNamingTask } from "@/lib/editor/opponentRefs"
 
 
 /**
@@ -21,11 +22,13 @@ import { useTaskList } from "./taskList"
  * moving or removing here.
  */
 export function TasksView() {
+  const t = useT()
   const { variantIndex, disabled, baseIndex } = useEditor()
   const { fields, rows, add, moveTo, removeAt, dependentsOf } = useTaskList(variantIndex)
   const [selected, setSelected] = useEditorPosition("task")
   const [removing, setRemoving] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  const { getValues } = useFormContext<DraftFormValues>()
   // A phone shows the subtasks as one select instead of the rail beside the form.
   const phone = useMediaQuery("(max-width: 639px)", false)
   const editable = !disabled && baseIndex < 0
@@ -33,21 +36,24 @@ export function TasksView() {
 
   if (fields.length === 0) {
     return <div className="flex flex-1 flex-col items-center justify-center gap-2">
-      <EmptyState message={t("ed.b.rail.empty")} />
-      {editable && <Button type="button" variant="outline" size="sm" onClick={() => setSelected(add())}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.rail.add")}</Button>}
+      <EmptyState picture="list" message={t(editable ? "ed.b.rail.emptyEditable" : "ed.b.rail.empty")} />
+      {editable && <AddButtons onAdd={(kind) => setSelected(add(kind))} />}
     </div>
   }
   const removingTask = removing === null ? null : rows[removing]
   const dependents = removing === null ? [] : dependentsOf(removing)
+  // A task is removed from every variant: count the opponents of all of them that name it. A linked variant holds a copy of its
+  // base's opponents, so it is skipped (each opponent counts once).
+  const opponents = removingTask?.Key ? getValues("Variants").filter((variant) => !variant.LinkedTo).reduce((sum, variant) => sum + opponentsNamingTask(variant, removingTask.Key), 0) : 0
   return <section className="subtasks">
     <TaskRail rows={rows} selected={active} onSelect={setSelected} editable={editable} phone={phone}
-      onAdd={() => setSelected(add())} onMove={(from, to) => { moveTo(from, to); setSelected(to) }} onRemove={setRemoving} />
+      onAdd={(kind) => setSelected(add(kind))} onMove={(from, to) => { moveTo(from, to); setSelected(to) }} onRemove={setRemoving} />
     <div key={fields[active].id} className="subtasks-pane">
       <TaskFormView variantIndex={variantIndex} taskIndex={active} />
     </div>
     <ConfirmDialog open={removing !== null} tone="danger" busy={busy} onCancel={() => setRemoving(null)}
       title={t("ed.b.rail.removeTitle", { name: removingTask?.Name.trim() || t("ed.b.unnamed") })}
-      description={`${t("ed.b.rail.removeDescription")}${dependents.length ? ` ${t("ed.b.rail.removeDependents", { names: dependents.map((name) => `«${name}»`).join(", ") })}` : ""}`}
+      description={`${t("ed.b.rail.removeDescription")}${dependents.length ? ` ${t("ed.b.rail.removeDependents", { names: dependents.map((name) => `«${name}»`).join(", ") })}` : ""}${opponents ? ` ${t("ed.b.rail.removeOpponents", { n: opponents })}` : ""}`}
       confirmLabel={t("ed.b.rail.remove")} busyLabel={t("ed.b.rail.removing")}
       onConfirm={() => {
         if (removing === null) return

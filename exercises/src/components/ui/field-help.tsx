@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { HelpCircle } from "lucide-react"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { HelpBody, helpPlain, type HelpContent } from "@/components/ui/help-content"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 /** Help lines: one sentence per block, small spacing. */
@@ -19,6 +19,7 @@ export function HelpLines({ lines }: { lines: string[] }) {
  * A tap or Enter/Space toggles the bubble, hover opens it after a delay, focus alone does not.
  */
 export function FieldHelp({ text, lines, content, help, className }: { text?: string; lines?: string[]; content?: ReactNode; help?: HelpContent; className?: string }) {
+  const t = useT()
   const label = help ? helpPlain(help) : text ?? lines?.join(" ") ?? ""
   return <HoverTooltip help text={label} content={help ? <HelpBody help={help} /> : content ?? (lines && lines.length > 1 ? <HelpLines lines={lines} /> : undefined)}>
     <button type="button" aria-label={t("ui.help")} className={cn("inline-flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:h-8 pointer-coarse:w-8", className)}>

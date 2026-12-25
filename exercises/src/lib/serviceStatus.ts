@@ -30,7 +30,8 @@ export function reportServiceAvailable(): void {
   if (status === "up") return
   status = "up"
   listeners.forEach((listener) => listener(status))
-  restoredListeners.forEach((listener) => listener())
+  // A copy: a listener that re-subscribes while running must not be called again in this pass.
+  Array.from(restoredListeners).forEach((listener) => listener())
 }
 
 export function subscribeServiceStatus(listener: (status: ServiceStatus) => void): () => void {

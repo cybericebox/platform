@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { ChevronDown } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { listArchiveImportTargets, type ImportTarget, type ImportTargetExercise } from "@/api/exercises/archiveImport"
@@ -19,6 +20,7 @@ export function ImportTargetPicker({ itemKey, selected, onChange, disabled, ...c
   itemKey: string; selected: ImportTargetExercise | null; disabled?: boolean
   onChange: (target: ImportTarget, exercise?: ImportTargetExercise) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [items, setItems] = useState<ImportTargetExercise[]>([])

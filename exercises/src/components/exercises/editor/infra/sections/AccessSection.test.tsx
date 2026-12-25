@@ -43,15 +43,22 @@ describe("device access", () => {
     expect(readValues()).toMatchObject([{ Kind: "http", Port: "8080", Protocol: "http" }, { Kind: "terminal", User: "" }])
   })
 
-  it("offers VNC and RDP as unavailable rows: visible, off, focusable, with the reason", () => {
+  it("offers a container neither a screen nor RDP", () => {
     renderAccess()
-    for (const kind of ["vnc", "rdp"]) {
-      const row = screen.getByRole("group", { name: new RegExp(`ed.c.access.${kind}.*ed.c.access.unavailable`) })
-      expect(row).toHaveAttribute("tabindex", "0")
-      expect(row).toHaveTextContent("ed.c.access.unavailable")
-    }
-    expect(screen.getByRole("switch", { name: "ed.c.access.vnc" })).toBeDisabled()
-    expect(readValues()).toEqual([])
+    expect(screen.queryByRole("switch", { name: "ed.c.vm.screen" })).toBeNull()
+    expect(screen.queryByRole("switch", { name: "ed.c.access.rdp" })).toBeNull()
+  })
+
+  it("offers a virtual machine only its screen and the clipboard", () => {
+    render(<FormHarness draft={draftWith([device({ Profile: "vm" })])}>
+      <AccessSection variantIndex={0} deviceIndex={0} disabled={false} />
+      <Values path="Variants.0.Topology.Devices.0" />
+    </FormHarness>)
+    expect(screen.queryByRole("switch", { name: "ed.c.access.web" })).toBeNull()
+    expect(screen.queryByRole("switch", { name: "ed.c.access.terminal" })).toBeNull()
+    fireEvent.click(screen.getByRole("switch", { name: "ed.c.vm.screen" }))
+    fireEvent.click(screen.getByRole("switch", { name: "ed.c.vm.clipboard" }))
+    expect(readValues()).toMatchObject({ Access: [{ Kind: "vnc", Port: "" }], VM: { ClipboardAgent: true } })
   })
 
   it("disables an option no laboratory supports and warns when only some do", () => {

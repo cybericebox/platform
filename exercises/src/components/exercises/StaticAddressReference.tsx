@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import type { NetworkIPRefDTO, NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { t } from "@/i18n/t"
 
 /** A gateway of the lab as a source of addresses: its name, and the DHCP ranges its hosts are served from. */
 export type GatewaySource = { Name: string; DHCP: boolean; DHCPRanges?: { Start: number; End: number }[] }
@@ -38,6 +38,7 @@ const prefix = "gateway:"
  * there stays in the list, marked, so it can be seen and replaced.
  */
 export function StaticAddressReference(props: Props) {
+  const t = useT()
   const { kind, reference, disabled, gateways } = props
   const hostReference = reference && "Host" in reference ? reference : null
   const selected = reference ? `${prefix}${reference.Gateway}` : MANUAL
@@ -63,12 +64,12 @@ export function StaticAddressReference(props: Props) {
   return <div className={hostReference ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" : props.manualInput ? "grid grid-cols-[minmax(8rem,0.55fr)_minmax(0,1fr)] items-center gap-2" : ""}>
     <SelectMenu value={selected} onChange={choose} options={options} disabled={disabled}
       aria-invalid={props.invalid} aria-describedby={props.describedBy}
-      ariaLabel={t(`admin.exTopo.ref.choice.${kind}`)} className="h-9 min-w-0 w-full" menuClassName="w-[22rem] max-w-[90vw]" />
+      ariaLabel={t(`admin.exTopo.ref.choice.${kind}`)} className="h-8 min-w-0 w-full" menuClassName="w-[22rem] max-w-[90vw]" />
     {hostReference && kind !== "destination" && <div className="flex shrink-0 items-center gap-1">
       <Input type="number" min={kind === "address" ? 2 : 1} max={254} step={1}
         value={hostReference.Host} disabled={disabled} aria-invalid={props.invalid} aria-describedby={props.describedBy} aria-label={t("admin.exTopo.ref.host")}
         onChange={(event) => props.onChange({ Gateway: hostReference.Gateway, Host: Number(event.target.value) })}
-        className="h-9 w-20" />
+        className="h-8 w-20" />
       {kind === "address" && <span className={`text-sm font-normal text-foreground ${disabled ? "opacity-50" : ""}`}>/24</span>}
     </div>}
     {!reference && props.manualInput}

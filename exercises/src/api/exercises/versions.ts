@@ -19,19 +19,21 @@
  *    is stored; an empty Value on save means "keep the stored one";
  *  - VisualRender is opaque backend JSON; the editor preserves its canvas layout.
  */
-import { apiDelete, apiGet, apiPost, apiPut, apiKeepalive } from "@/api/client"
+import type { ModuleCoverData } from "@/lib/moduleCover"
+import { apiGet, apiPost, apiPut, apiKeepalive } from "@/api/client"
 import { normalizeElevation, type Elevation } from "./elevation"
+import { readPublishWarnings, type PublishWarning } from "./publishWarnings"
 import type { ResourceAmount } from "./capabilities"
 import { HINT_LEVELS, type HintLevel } from "@/lib/hintLevels"
 import { normalizeWeight } from "@/lib/variantWeights"
 import type {
-  AccessDTO, BootstrapDTO, BootstrapFileDTO, CheckDTO, ConditionDTO, DeviceHardware, DeviceProfile, DeviceSystem, EnvVarDTO, StateCheckDTO, VariableDTO,
+  AccessDTO, BootstrapDTO, BootstrapFileDTO, CheckDTO, ConditionDTO, DeviceHardware, DeviceVMDTO, DeviceProfile, DeviceSystem, EnvVarDTO, StateCheckDTO, VariableDTO, ContentDTO, TaskKind,
 } from "./model"
 
 const BASE = "/api/exercises"
 
 export type VersionStatus = "draft" | "published" | "unpublished" | "checkpoint"
-export type Difficulty = "elementary" | "trivial" | "easy" | "medium" | "hard" | "insane"
+export type Difficulty = "elementary" | "easy" | "medium" | "hard" | "expert"
 /**
  * "node" is a device with an image; the former value "container" is read as a node with the container profile.
  * A VPN or an Internet gateway is a device of its own kind: one implicit port (eth0) and its own small settings.
@@ -126,12 +128,15 @@ export type DeviceDTO = {
   Args?: string[]
   /** vm profile only. */
   System?: DeviceSystem
+  VM?: DeviceVMDTO
   Hardware?: DeviceHardware
   /** What happens to a clean device before its service starts; Env are the service's variables. */
   Bootstrap?: BootstrapDTO
   Persistence?: PersistenceDTO
   /** The device counts as ready only once the app creates /run/ready. Absent = off (exercises saved before it). */
   WaitReadyFile?: boolean
+  /** Nodes only: ids of the nodes this one is started after. */
+  StartAfter?: string[]
   /** Gateways only (vpn_gateway, internet_gateway); any of these keys on another device is an error. */
   DHCP?: boolean
   DHCPRanges?: DHCPRangeDTO[]
@@ -139,10 +144,23 @@ export type DeviceDTO = {
   DNS?: string
   /** VPN gateway only: devices of the lab may start connections to the participants' machines. Default false. */
   ReverseConnections?: boolean
+  /** Nodes only (not Windows): the management lines (console0..., aux0...; at most 4) and the terminal lines (serial0...; at most 16), the ends of a console cable. Absent when none. */
+  ConsolePorts?: ConsolePortDTO[]
+  SerialPorts?: SerialPortDTO[]
+  /** microvm nodes only: the guest kernel's log on the first console port that is not native. Absent when off. */
+  KernelLog?: boolean
 }
 
+/** A console port: at most one of Command and Native; neither runs /bin/login as root. */
+export type ConsolePortDTO = { Name: string; Command?: string[]; User?: string; Native?: NativeSourceDTO }
+/** stdio: the service's own terminal; tcp: Port on the device's loopback. */
+export type NativeSourceDTO = { Kind: string; Port?: number }
+/** A serial port; an empty Path is /dev/ttyCON<n> for serial<n>. */
+export type SerialPortDTO = { Name: string; Path?: string }
+
 export type EndpointDTO = { Kind: EndpointKind; DeviceID?: string; Interface?: string }
-export type ConnectionDTO = { Endpoints: EndpointDTO[] } // exactly 2
+/** Kind: absent for a network connection, "console" for a console cable (one serial and one console port end; the endpoints' Interface name the ports). */
+export type ConnectionDTO = { Kind?: string; Endpoints: EndpointDTO[] } // exactly 2
 export type DHCPRangeDTO = { Start: number; End: number }
 export type TopologyDTO = {
   /** Variables of the infrastructure ({{var.<Name>}}): exactly one of Value and Template each. */
@@ -165,7 +183,11 @@ export type TaskDTO = {
   ID?: string
   Name: string
   Description?: LexicalDoc | null
-  Difficulty: Difficulty
+  /** Absent on a theory task. */
+  Difficulty?: Difficulty
+  /** Empty = practice. A theory task has Content and no Difficulty, Check, Description, Placeholders or Hints. */
+  Kind?: TaskKind
+  Content?: ContentDTO[]
   /** Name of the task in its variant (^[a-z][a-z0-9_]{0,31}$). Empty on save: the backend sets task_<position>. Send it back unchanged. */
   Key?: string
   /** Keys of the tasks of the same variant that must be done first. */
@@ -196,11 +218,59 @@ export type VariantDTO = {
   CopyOf?: string
   Tasks: TaskDTO[]
   Topology: TopologyDTO
+  /**
+   * The automated attackers and defenders of the variant (author content). A request that omits them removes them: the editor
+   * sends back what it loaded, with the seats it edits.
+   */
+  Opponents?: OpponentDTO[]
+  /**
+   * What the defender of the lab is told (its dossier). A request that omits it removes it. A secret credential's Value is
+   * always empty in a response; an empty secret Value in a request keeps the stored one. A linked variant takes its base's.
+   */
+  Defender?: DefenderDTO
 }
+
+/** The topology the defender's dossier shows: full (the default, also when empty), operates (only its own devices) or none. */
+export type DefenderTopology = "" | "full" | "operates" | "none"
+
+/**
+ * The defender block of a variant. Seat: the node with serial ports the human defender sits at; OffLimits: devices the defender
+ * must not console into (empty: every device with a console port the defender does not operate); Credentials: operator logins.
+ */
+export type DefenderDTO = {
+  Seat?: string
+  Topology?: DefenderTopology
+  OffLimits?: string[]
+  Credentials?: DefenderCredentialDTO[]
+}
+
+/** One operator credential: a device, optionally one of its console ports, a user and the value (empty for a stored secret). */
+export type DefenderCredentialDTO = { Device: string; Port?: string; User?: string; Value: string; Secret?: boolean }
+
+/** One opponent of a variant; Seat (defense, attack-defense) is the node with serial ports a human defender sits at. */
+export type OpponentDTO = {
+  Role: string
+  Band: number
+  Goal: string[]
+  StartAfter?: string
+  Operates?: string[]
+  Foothold?: string
+  Seat?: string
+  Brief?: string
+}
+
+/** The cover (the id of a stored picture), the story (a rich-text document) and the files of a whole module; null or
+ *  empty is none. A save without Files removes them. */
+export type NarrativeDTO = { CoverFileID: string | null; Story: LexicalDoc | null; Placeholders?: PlaceholderDTO[]; Files: { FileID: string; Name: string; ContentHash?: string }[] }
+
+/** The story as its JSON document may take no more than this (the backend's limit). */
+export const MAX_STORY_BYTES = 64 * 1024
 
 export type SaveDraftInput = {
   AdminNote: string
   Variants: VariantDTO[]
+  /** Absent keeps what the working copy has; a null part removes it. */
+  Narrative?: NarrativeDTO
 }
 
 export type VersionListItem = {
@@ -222,7 +292,11 @@ export type NormalizedTask = {
   Key: string
   Name: string
   Description: LexicalDoc | null
-  Difficulty: Difficulty
+  /** "" = the author has not chosen one. */
+  Difficulty: Difficulty | ""
+  /** Present on a theory task only. */
+  Kind?: TaskKind
+  Content?: ContentDTO[]
   Requires: string[]
   Check: CheckDTO
   Attachments: AttachmentDTO[]
@@ -263,18 +337,26 @@ export type NormalizedDevice = {
   Args: string[]
   System: DeviceSystem
   Hardware: DeviceHardware
+  VM?: DeviceVMDTO
   Bootstrap: NormalizedBootstrap
   Persistence?: PersistenceDTO | null
   WaitReadyFile?: boolean
+  StartAfter?: string[]
   /** Gateways only; every device carries them filled (false / [] / ""), a non-gateway never sends them. */
   DHCP: boolean
   DHCPRanges: DHCPRangeDTO[]
   DNS: string
   ReverseConnections: boolean
+  /** As sent: present only when the server sent them (the form gives every device its lists). */
+  ConsolePorts?: ConsolePortDTO[]
+  SerialPorts?: SerialPortDTO[]
+  /** The guest kernel's log on a console port (microvm only); false when absent. */
+  KernelLog?: boolean
 }
 
 export type NormalizedEndpoint = { Kind: EndpointKind; DeviceID: string; Interface: string }
-export type NormalizedConnection = { Endpoints: NormalizedEndpoint[] }
+/** Kind is present only for a console cable ("console"). */
+export type NormalizedConnection = { Kind?: string; Endpoints: NormalizedEndpoint[] }
 
 export type NormalizedTopology = {
   Variables: VariableDTO[]
@@ -294,6 +376,10 @@ export type NormalizedVariant = {
   ImageOverrides?: ImageOverride[]
   Tasks: NormalizedTask[]
   Topology: NormalizedTopology
+  /** Present only when the server sent them. */
+  Opponents?: OpponentDTO[]
+  /** Present only when the variant has a defender block. */
+  Defender?: DefenderDTO
 }
 
 /** Containers only; a variant is one entry of Variants. */
@@ -314,6 +400,8 @@ export type VersionResources = {
 }
 
 export type Version = {
+  /** The drawn cover of this version of the module (absent from an older API). */
+  Cover?: ModuleCoverData | null
   /** Absent only on legacy responses; explicit empty values belong to this snapshot. */
   Name?: string
   Description?: string
@@ -324,6 +412,7 @@ export type Version = {
   AdminNote: string
   Label: string // snapshot caption; "" when none
   Variants: NormalizedVariant[]
+  Narrative?: NarrativeDTO
   /** null while the server has not computed it (an empty working copy). */
   Resources: VersionResources | null
   /** The latest elevation request of the exercise, if any. */
@@ -347,8 +436,9 @@ export type Version = {
 
 export function normalizeCheck(raw: CheckDTO | null | undefined): CheckDTO {
   if (raw?.Answer) {
-    const { Type, Values, InputHint, IgnoreCase, Trim } = raw.Answer
-    return { Answer: { Type, Values: Values ?? [], InputHint: InputHint ?? "", IgnoreCase: IgnoreCase ?? false, Trim: Trim ?? null } }
+    const { Type, Values, InputHint, IgnoreCase, Trim, Accept, Pattern, Options, Pairs, Distractors } = raw.Answer
+    return { Answer: { Type, Values: Values ?? [], InputHint: InputHint ?? "", IgnoreCase: IgnoreCase ?? false, Trim: Trim ?? null,
+      ...(Accept?.length ? { Accept } : {}), ...(Pattern ? { Pattern } : {}), ...(Options?.length ? { Options } : {}), ...(Pairs?.length ? { Pairs } : {}), ...(Distractors?.length ? { Distractors } : {}) } }
   }
   if (raw?.State) {
     const state: StateCheckDTO = { Mode: raw.State.Mode ?? "once", Interval: raw.State.Interval ?? "", Manual: raw.State.Manual ?? false, Conditions: (raw.State.Conditions ?? []) as ConditionDTO[] }
@@ -363,7 +453,9 @@ function normalizeTask(raw: TaskDTO): NormalizedTask {
     Key: raw.Key ?? "",
     Name: raw.Name,
     Description: raw.Description ?? null,
-    Difficulty: raw.Difficulty,
+    // Never filled for the author: a theory task has none, a practice task may not have one yet.
+    Difficulty: raw.Difficulty || "",
+    ...(raw.Kind === "theory" ? { Kind: "theory" as const, Content: raw.Content ?? [] } : {}),
     Requires: raw.Requires ?? [],
     Check: normalizeCheck(raw.Check),
     Attachments: raw.Attachments ?? [],
@@ -416,6 +508,7 @@ function normalizeDevice(raw: DeviceDTO): NormalizedDevice {
     Args: raw.Args ?? [],
     System: raw.System ?? "linux",
     Hardware: raw.Hardware ?? "fast",
+    ...(raw.VM ? { VM: { ...raw.VM } } : {}),
     Bootstrap: {
       Timeout: raw.Bootstrap?.Timeout ?? "",
       Env: (raw.Bootstrap?.Env ?? []).map(normalizeEnvVar),
@@ -425,10 +518,15 @@ function normalizeDevice(raw: DeviceDTO): NormalizedDevice {
     },
     Persistence: raw.Persistence?.Enabled ? { Enabled: true, Debounce: raw.Persistence.Debounce ?? "" } : null,
     WaitReadyFile: raw.WaitReadyFile ?? false,
+    ...(raw.StartAfter?.length ? { StartAfter: raw.StartAfter } : {}),
     DHCP: raw.DHCP ?? false,
     DHCPRanges: (raw.DHCPRanges ?? []).map(({ Start, End }) => ({ Start, End })),
     DNS: raw.DNS ?? "",
     ReverseConnections: raw.ReverseConnections ?? false,
+    // Absent when absent.
+    ...(raw.ConsolePorts ? { ConsolePorts: raw.ConsolePorts } : {}),
+    ...(raw.SerialPorts ? { SerialPorts: raw.SerialPorts } : {}),
+    KernelLog: raw.KernelLog ?? false,
   }
 }
 
@@ -437,6 +535,7 @@ export function normalizeTopology(raw: TopologyDTO | null | undefined): Normaliz
     Variables: (raw?.Variables ?? []).map((variable) => ({ Name: variable.Name, ...(variable.Template ? { Template: variable.Template } : { Value: variable.Value ?? "" }) })),
     Devices: (raw?.Devices ?? []).map(normalizeDevice),
     Connections: (raw?.Connections ?? []).map((c) => ({
+      ...(c.Kind ? { Kind: c.Kind } : {}),
       Endpoints: (c.Endpoints ?? []).map((ep) => ({
         Kind: ep.Kind,
         DeviceID: ep.DeviceID ?? "",
@@ -457,6 +556,8 @@ export function normalizeVariant(raw: VariantDTO): NormalizedVariant {
     ImageOverrides: raw.LinkedTo ? (raw.ImageOverrides ?? []).map(({ DeviceID, Image }) => ({ DeviceID, Image })) : [],
     Tasks: (raw.Tasks ?? []).map(normalizeTask),
     Topology: normalizeTopology(raw.Topology),
+    ...(raw.Opponents ? { Opponents: raw.Opponents } : {}),
+    ...(raw.Defender ? { Defender: raw.Defender } : {}),
   }
 }
 
@@ -477,6 +578,7 @@ function normalizeVersion(raw: RawVersion): Version {
     ...raw,
     Name: raw.Name, Description: raw.Description, Tags: raw.Tags === undefined ? undefined : [...(raw.Tags ?? [])],
     Label: raw.Label ?? "", Variants: (raw.Variants ?? []).map(normalizeVariant),
+    Narrative: { CoverFileID: raw.Narrative?.CoverFileID ?? null, Story: raw.Narrative?.Story ?? null, Placeholders: raw.Narrative?.Placeholders ?? [], Files: raw.Narrative?.Files ?? [] },
     Resources: normalizeResources(raw.Resources), Elevation: raw.Elevation ? normalizeElevation(raw.Elevation) : null,
     Revision: raw.Revision ?? "", UpdatedAt: raw.UpdatedAt ?? "", UpdatedBy: raw.UpdatedBy ?? null, UpdatedByName: raw.UpdatedByName ?? "",
   }
@@ -505,10 +607,13 @@ export async function saveDraft(exerciseId: string, input: SaveDraftInput, revis
   return normalizeVersion(raw)
 }
 
+/** The published version and the warnings of the publish (never blocking; [] from an older backend). */
+export type PublishedVersion = Version & { Warnings: PublishWarning[] }
+
 /** POST /api/exercises/:id/publish */
-export async function publishDraft(exerciseId: string): Promise<Version> {
-  const raw = await apiPost<RawVersion>(`${BASE}/${exerciseId}/publish`, {})
-  return normalizeVersion(raw)
+export async function publishDraft(exerciseId: string): Promise<PublishedVersion> {
+  const raw = await apiPost<RawVersion & { Warnings?: unknown }>(`${BASE}/${exerciseId}/publish`, {})
+  return { ...normalizeVersion(raw), Warnings: readPublishWarnings(raw.Warnings) }
 }
 
 /** ID of the empty working copy (no draft row, nothing published). Never used in version routes. */
@@ -528,10 +633,6 @@ export function saveDraftKeepalive(exerciseId: string, input: SaveDraftInput, re
   return apiKeepalive("PUT", `${BASE}/${exerciseId}/draft`, { ...input, Revision: revision })
 }
 
-/** DELETE /api/exercises/:id/draft?revision= — discards the working copy the caller saw at `revision` (409 when it changed). */
-export async function discardDraft(exerciseId: string, revision: string): Promise<void> {
-  await apiDelete<void>(`${BASE}/${exerciseId}/draft?${new URLSearchParams({ revision })}`)
-}
 /** POST /api/exercises/:id/checkpoints — snapshot of the working copy with an optional caption (≤ 500). */
 export async function createCheckpoint(exerciseId: string, note = ""): Promise<Version> {
   const trimmed = note.trim()

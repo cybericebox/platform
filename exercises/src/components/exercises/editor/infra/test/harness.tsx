@@ -1,7 +1,10 @@
+"use client"
+
 /**
  * Test harness of the infrastructure views: a draft form holding one variant with the given devices, optionally the
  * lab capabilities, and a probe that prints the form values the test asserts on.
  */
+import { useLang } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { FormProvider, useForm, useFormContext, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -41,6 +44,7 @@ export function readValues(): unknown {
 
 /** Renders `children` inside a form with `draft`; `validate` wires the real zod resolver. */
 export function FormHarness({ draft, children, caps = null, validate = false, maxGateways = null }: { draft: DraftFormValues; children: ReactNode; caps?: LabCapabilities | null; validate?: boolean; maxGateways?: number | null }) {
+  useLang()
   const form = useForm<DraftFormValues>({ defaultValues: draft, ...(validate ? { resolver: zodResolver(draftSchema) } : {}) })
   return <FormProvider {...form}>
     <LabCapabilitiesProvider value={caps}><GatewayLimitProvider value={maxGateways}>

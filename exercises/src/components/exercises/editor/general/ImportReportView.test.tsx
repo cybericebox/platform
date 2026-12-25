@@ -71,4 +71,20 @@ describe("ImportReportView", () => {
     expect(warningText({ Code: "running_labs", Context: { labs: 1 } })).toBe('ed.a.import.warn.runningLabs.one{"count":1}')
     expect(warningText({ Code: "removed_task_has_attempts", Context: { event: "E", task: "T", attempts: 5, solves: 1 } })).toBe('ed.a.import.warn.removedHasAttempts{"event":"E","task":"T","attempts":5,"solves":1}')
   })
+
+  it("words the three warnings about the diagram and its networks", () => {
+    const at = { device: "web", interface: "eth0" }
+    expect(warningText({ Code: "own_address_in_platform_range", Context: { ...at, address: "10.200.0.5/24", range: "10.128.0.0/9" } })).toBe('ed.a.import.warn.ownAddress{"device":"web","interface":"eth0","address":"10.200.0.5/24","range":"10.128.0.0/9"}')
+    expect(warningText({ Code: "dhcp_without_server", Context: at })).toBe('ed.a.import.warn.dhcpNoServer{"device":"web","interface":"eth0"}')
+    expect(warningText({ Code: "layout_unknown_name", Context: { field: "visual_render.positions", device: "ghost" } })).toMatch(/^ed\.a\.import\.warn\.layoutDevice/)
+    expect(warningText({ Code: "layout_unknown_name", Context: { field: "visual_render.port_label_offsets", ...at } })).toMatch(/^ed\.a\.import\.warn\.layoutPort/)
+    expect(warningText({ Code: "layout_unknown_name", Context: { field: "visual_render.icons", device: "web", icon: "x" } })).toMatch(/^ed\.a\.import\.warn\.layoutIcon/)
+  })
+
+  // The backend puts attachments_in_some_variants into Report.Warnings with Task/WithFiles/WithoutFiles (no Context).
+  it("words a report's attachments_in_some_variants warning from its own fields, not as a bare code", () => {
+    expect(warningText({ Code: "attachments_in_some_variants", Task: "file", WithFiles: [1], WithoutFiles: [2, 3] }))
+      .toBe('ed.a.import.warn.attachmentsInSomeVariants.few{"task":"file","variants":"2, 3"}')
+    expect(warningText({ Code: "attachments_in_some_variants" })).toBe('ed.a.import.warn.attachmentsInSomeVariants.many{"task":"","variants":""}')
+  })
 })

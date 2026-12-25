@@ -3,7 +3,7 @@
  * variants that are not needed, the one-line summary of what a variant has of its own, and the structural edits
  * (duplicate, detach, delete). Nothing here mutates its input.
  */
-import { copyVariant, dependentsOf, ownImages } from "@/lib/linkedVariants"
+import { copyVariant, dependentsOf, ownImages, withInheritedLists } from "@/lib/linkedVariants"
 import { deliveriesOfTask } from "@/lib/editor/refs"
 import { pluralKey } from "@/lib/presetLabels"
 import type { VariantFormValues } from "@/lib/exerciseSchemas"
@@ -76,12 +76,13 @@ export function variantSummary(variants: VariantFormValues[], index: number, t: 
 export function removeVariantAt(variants: VariantFormValues[], index: number): VariantFormValues[] {
   const removed = variants[index]
   const dependents = new Set(dependentsOf(variants, removed?.ID ?? ""))
-  return variants.flatMap((variant, position) => position === index ? [] : [dependents.has(position) ? { ...variant, LinkedTo: "" } : variant])
+  return variants.flatMap((variant, position) => position === index ? [] : [dependents.has(position) ? { ...withInheritedLists(variant, removed), LinkedTo: "" } : variant])
 }
 
 /** The variant becomes separate: it keeps its content, later changes of the base do not reach it. */
 export function detachVariantAt(variants: VariantFormValues[], index: number): VariantFormValues[] {
-  return variants.map((variant, position) => position === index ? { ...variant, LinkedTo: "", ImageOverrides: [] } : variant)
+  const base = variants[baseIndexOf(variants, index)]
+  return variants.map((variant, position) => position === index ? { ...withInheritedLists(variant, base), LinkedTo: "", ImageOverrides: [] } : variant)
 }
 
 /**
@@ -91,7 +92,7 @@ export function detachVariantAt(variants: VariantFormValues[], index: number): V
 export function duplicateVariantAt(variants: VariantFormValues[], index: number): { variants: VariantFormValues[]; at: number } {
   const source = variants[index]
   const base = baseIndexOf(variants, index)
-  const copy = copyVariant(source, variants.length + 1)
+  const copy = copyVariant(withInheritedLists(source, variants[base]), variants.length + 1)
   if (base >= 0) {
     copy.Tasks.forEach((task, position) => {
       const from = variants[base].Tasks[position]

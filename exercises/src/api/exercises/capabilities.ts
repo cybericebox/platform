@@ -15,9 +15,18 @@ export type ResourcesConfig = {
   CeilingBlocks: number
   Frame: ResourceAmount
   Ceiling: ResourceAmount
+  /** The sizes of a virtual machine, with their own frame and ceiling (older servers do not send them: no virtual machines). */
+  VM?: Pick<ResourcesConfig, "Presets" | "DefaultPreset" | "Frame" | "Ceiling" | "FrameBlocks" | "CeilingBlocks"> & {
+    /** false: the platform has switched virtual machines off (the editor's own mark, from PlatformProfiles). */
+    Offered?: boolean
+  }
   MaxDevicesPerLab: number
   MaxInterfacesPerDevice: number
   MaxPortsPerSwitch: number
+  /** The console-line limits of the laboratory (older servers do not send them: the editor uses 4, 16 and 64). */
+  MaxConsolePortsPerDevice?: number
+  MaxSerialPortsPerDevice?: number
+  MaxConsoleCablesPerLab?: number
   /** Variants of one task differing by more than this percent trigger a warning. */
   VariantSpreadWarnPercent: number
 }
@@ -39,6 +48,14 @@ export type LabCapabilities = {
   Bootstrap: LabSupportValue
   Checks: LabSupportValue
   VPNReverse: LabSupportValue
+  /** Console ports, serial ports and console cables (older servers do not send it: nothing is said). */
+  ConsoleCables?: LabSupportValue
+  /** A device can be set to start after others. */
+  StartOrder?: LabSupportValue
+  /** The ranges the laboratories take their own networks from; absent: the standard one. */
+  LabNetworks?: string[]
+  /** Which profiles the platform offers at all (absent: an older server, no virtual machines). */
+  PlatformProfiles?: { container: boolean; microvm: boolean; vm: boolean }
 }
 
 export type ExerciseCapabilities = {
@@ -52,6 +69,16 @@ export type ExerciseCapabilities = {
   /** The platform can keep a container's state across an unplanned restart (device Persistence). */
   DevicePersistence?: boolean
   Resources: ResourcesConfig
+  /**
+   * A laboratory in use serves console ports and console cables, so a test lab that uses them can start. False: the ports and
+   * cables still save and publish, but a test lab with them is refused. Older servers do not send it (nothing is said).
+   */
+  ConsoleCablesAvailable?: boolean
+  /**
+   * A laboratory in use puts the guest kernel's log on a console port of a microVM device (agent contract 3.2). False: the flag
+   * still saves and publishes, but a test lab with it is refused. Older servers do not send it (nothing is said).
+   */
+  KernelLogAvailable?: boolean
 }
 
 /** Editor-only capability: does not expose agent inventory or monitoring. */

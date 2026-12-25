@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { PlaceholderDialog } from './PlaceholderDialog'
+import { LabCapabilitiesProvider } from './editor/labCapabilities'
+import type { LabCapabilities, LabSupportValue } from '@/api/exercises/capabilities'
 import type { PlaceholderFormValues } from '@/lib/exerciseSchemas'
 
 const unavailable = { gateways: [], externalDevices: [] }
@@ -199,15 +201,45 @@ describe('PlaceholderDialog', () => {
     })
   })
 
-  it('offers the access kinds a device has switched on; vnc and rdp stay disabled with the reason', () => {
+  const vmLab = (vm: boolean, vnc: LabSupportValue, Known = true) => ({
+    Known, Access: { http: 'all', terminal: 'all', vnc, rdp: 'none' }, Profiles: { container: 'all', microvm: 'all', vm: 'all' },
+    PlatformProfiles: { container: true, microvm: true, vm },
+  }) as unknown as LabCapabilities
+  it.each([
+    ['nothing known', null, ''],
+    ['served', vmLab(true, 'all'), ''],
+    ['some laboratories', vmLab(true, 'some'), ''],
+    ['no laboratory has reported', vmLab(true, 'none', false), ''],
+    ['no laboratory serves it', vmLab(true, 'none'), 'Лабораторії платформи зараз цього не підтримують.'],
+    ['machines switched off', vmLab(false, 'all', false), 'Вимкнено на платформі'],
+  ])('offers the screen of a virtual machine only where it is served: %s', (_name, caps, reason) => {
+    const save = vi.fn()
+    render(<LabCapabilitiesProvider value={caps}><PlaceholderDialog open onOpenChange={vi.fn()} value={null}
+      topology={{ ...unavailable, externalDevices: [{ name: 'desk', access: ['vnc'] }] }} onSave={save} /></LabCapabilitiesProvider>)
+    fireEvent.click(screen.getByRole('button', { name: /^Зовнішнє посилання/ }))
+    const insert = screen.getByRole('button', { name: 'Вставити' })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Вид доступу' }), { key: 'ArrowDown' })
+    const item = screen.getByRole('menuitemradio', { name: /Екран віртуальної машини/ })
+    if (reason) {
+      expect(item).toHaveAttribute('aria-disabled', 'true')
+      expect(item).toHaveTextContent(reason)
+      expect(insert).toBeDisabled()
+      return
+    }
+    expect(item).not.toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(item)
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити' }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ Kind: 'external.link', DeviceName: 'desk', Access: 'vnc' }))
+  })
+
+  it('offers the access kinds a device has switched on; RDP is not offered', () => {
     const save = vi.fn()
     render(<PlaceholderDialog open onOpenChange={vi.fn()} value={null}
-      topology={{ ...unavailable, externalDevices: [{ name: 'web', access: ['http', 'terminal', 'vnc'] }, { name: 'db', access: ['terminal'] }] }} onSave={save} />)
+      topology={{ ...unavailable, externalDevices: [{ name: 'web', access: ['http', 'terminal', 'vnc', 'rdp'] }, { name: 'db', access: ['terminal'] }] }} onSave={save} />)
     fireEvent.click(screen.getByRole('button', { name: /^Зовнішнє посилання/ }))
     fireEvent.keyDown(screen.getByRole('button', { name: 'Вид доступу' }), { key: 'ArrowDown' })
     const items = screen.getAllByRole('menuitemradio')
-    expect(items.map((item) => item.textContent)).toEqual([expect.stringContaining('Веб-сторінка'), expect.stringContaining('Консоль'), expect.stringContaining('VNC')])
-    expect(screen.getByRole('menuitemradio', { name: /VNC/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(items.map((item) => item.textContent)).toEqual([expect.stringContaining('Веб-сторінка'), expect.stringContaining('Консоль'), expect.stringContaining('Екран віртуальної машини')])
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Консоль/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Вставити' }))
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ Kind: 'external.link', DeviceName: 'web', Access: 'terminal' }))

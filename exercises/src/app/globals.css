@@ -5,8 +5,15 @@
 @import '../styles/ds-service-down.css';
 @import '../styles/ds-modal-motion.css';
 @import '../styles/layers.css';
+@import '../styles/topology-console.css';
 @import '../styles/touch.css';
 @import '../styles/cfg.css';
+@import '../styles/module-cover.css';
+@import '../styles/ds-table.css';
+@import '../styles/ds-page-header.css';
+@import '../styles/ds-pagination.css';
+@import '../styles/ds-table-app.css';
+@import '../styles/panel.css';
 
 /* Viewing an exercise (no edit mode, a version, a read-only catalog task): the values are read, not typed, so a
    disabled field shows them in full ink, without the dimming that makes them look empty or like placeholders. */
@@ -81,9 +88,9 @@
 	/* Type scale 12/13/14/15/16 (DS --ib-fs-*): nothing in the product is set under 12px. */
 	--text-2xs: 12px;
 	--text-2xs--line-height: 16px;
-	--text-xs: 13px;
-	--text-xs--line-height: 18px;
-	--text-sm: 14px;
+	--text-xs: 12px;
+	--text-xs--line-height: 16px;
+	--text-sm: 13px;
 	--text-sm--line-height: 20px;
 	--text-base: 15px;
 	--text-base--line-height: 1.6;
@@ -95,6 +102,8 @@
 	/* The «ICE» of the wordmark: ice blue of the crest, per theme (not a DS token). */
 	:root, [data-theme="light"] { --ib-ice: #1070A0; }
 	[data-theme="dark"] { --ib-ice: #7FD0FA; }
+	/* The same on the brand-coloured sidebar, which is dark in both themes. */
+	:root { --ib-ice-on-brand: #7FD0FA; }
 
 	html {
 		-webkit-text-size-adjust: 100%;
@@ -247,10 +256,6 @@
 	from {
 		stroke-dashoffset: var(--draw-len, 600);
 	}
-}
-@keyframes notification-countdown {
-	from { transform: scaleX(1); }
-	to { transform: scaleX(0); }
 }
 
 /* Inputs under 16px zoom the page on iOS. Outside the layers, so it beats the text-* utilities. */

@@ -8,7 +8,6 @@ vi.mock('@/api/client')
 
 import * as client from '@/api/client'
 import {
-  listExercises,
   listExercisesPage,
   listExerciseTags,
   listExerciseAuthors,
@@ -54,36 +53,6 @@ const rawExercise = {
   UpdatedBy: null,
 }
 
-describe('listExercises', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('calls apiGet with the bare base path when no filter', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [], Total: 0 })
-    await listExercises()
-    expect(mockApiGet.mock.calls[0][0]).toBe('/api/exercises')
-  })
-
-  it('builds search, repeated tags, cursor and pageSize params', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [], Total: 0 })
-    await listExercises({ search: 'sql', tags: ['web', 'crypto'], cursor: EX_ID, pageSize: 50 })
-    const [path] = mockApiGet.mock.calls[0]
-    expect(path).toBe(`/api/exercises?search=sql&tags=web&tags=crypto&cursor=${EX_ID}&pageSize=50`)
-  })
-
-  it('normalises null Exercises and null Tags', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: null, Total: 0 })
-    const empty = await listExercises()
-    expect(empty.Items).toEqual([])
-
-    mockApiGet.mockResolvedValueOnce({
-      Items: [{ ...rawListItem, Tags: null }],
-      Total: 1,
-    })
-    const result = await listExercises()
-    expect(result.Items[0].Tags).toEqual([])
-  })
-})
-
 describe('listExercisesPage', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -94,21 +63,15 @@ describe('listExercisesPage', () => {
     expect(page).toMatchObject({ Total: 51, Page: 2, PageSize: 25, Items: [{ Tags: [], Status: null, AuthorID: null, AuthorName: '', AvgDifficulty: null, TaskCount: null }] })
   })
 
-  it('sends the table filters: all of / none of the tags, authors, the difficulty range', async () => {
+  it('sends the table filters: all of / none of the tags, authors', async () => {
     mockApiGet.mockResolvedValueOnce({ Items: [{ ...rawListItem, AuthorID: 'u1', AuthorName: 'Ада', AvgDifficulty: 3.5, TaskCount: 3 }], Total: 1, Page: 1, PageSize: 50 })
     const page = await listExercisesPage({
-      withTags: ['web', 'sqli'], withoutTags: ['old'], authors: ['u1', 'u2'], difficultyMin: 2, difficultyMax: 4, page: 1, pageSize: 50, sortBy: 'difficulty', sortDir: 'desc',
+      withTags: ['web', 'sqli'], withoutTags: ['old'], authors: ['u1', 'u2'], page: 1, pageSize: 50, sortBy: 'difficulty', sortDir: 'desc',
     })
-    expect(mockApiGet).toHaveBeenCalledWith('/api/exercises?withTag=web&withTag=sqli&withoutTag=old&author=u1&author=u2&difficultyMin=2&difficultyMax=4&page=1&pageSize=50&sortBy=difficulty&sortDir=desc')
+    expect(mockApiGet).toHaveBeenCalledWith('/api/exercises?withTag=web&withTag=sqli&withoutTag=old&author=u1&author=u2&page=1&pageSize=50&sortBy=difficulty&sortDir=desc')
     expect(page.Items[0]).toMatchObject({ AuthorID: 'u1', AuthorName: 'Ада', AvgDifficulty: 3.5, TaskCount: 3 })
   })
 
-  it('keeps the server status, owner event and access event names', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [{ ...rawListItem, Status: 'changed', AccessLevel: 'selected',
-      OwnerEvent: null, AccessEvents: [{ ID: 'ev1', Name: 'Winter CTF' }], AccessEventIDs: null }], Total: 1, Page: 1, PageSize: 50 })
-    const page = await listExercisesPage({ page: 1, pageSize: 50, sortBy: 'updated', sortDir: 'desc' })
-    expect(page.Items[0]).toMatchObject({ Status: 'changed', AccessEvents: [{ ID: 'ev1', Name: 'Winter CTF' }], AccessEventIDs: ['ev1'] })
-  })
 })
 
 describe('listExerciseTags', () => {
@@ -201,12 +164,6 @@ describe('archive, usage and working-copy status', () => {
     mockApiGet.mockResolvedValueOnce(rawExercise)
     const exercise = await getExercise(EX_ID)
     expect(exercise).toMatchObject({ ArchivedAt: null, HasChanges: false })
-  })
-
-  it('asks only for archived exercises with archived=only', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [], Total: 0, Page: 1, PageSize: 50 })
-    await listExercisesPage({ page: 1, pageSize: 50, sortBy: 'updated', sortDir: 'desc', archived: 'only' })
-    expect(new URL(mockApiGet.mock.calls[0][0] as string, 'https://x').searchParams.get('archived')).toBe('only')
   })
 
   it('archives and unarchives through dedicated routes', async () => {

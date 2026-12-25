@@ -6,20 +6,19 @@
 //
 // errors.uk.json is intentionally partial: codes without a uk entry fall through
 // to the English catalog until translated.
-import errorsUk from "../../messages/errors.uk.json"
 import errorsEn from "../../messages/errors.en.json"
 import { ApiError } from "@/api/client"
 import { isOverloadCode, isOverloadError } from "@/api/retry"
+import { activeCatalog } from "./catalogs"
 import { t } from "./t"
 
-const uk = errorsUk as Record<string, string>
 const en = errorsEn as Record<string, string>
 
 /** The catalog text (uk, else en) of the error's code, or null when the code has none. */
 export function catalogError(err: unknown): string | null {
   if (err instanceof ApiError && err.code != null) {
     const key = String(err.code)
-    return uk[key] ?? en[key] ?? null
+    return activeCatalog().errors[key] ?? en[key] ?? null
   }
   return null
 }
@@ -35,10 +34,19 @@ export function localizedError(err: unknown): string {
   if (err instanceof ApiError && isOverloadCode(err.code)) return t("error.overloaded")
   if (err instanceof ApiError && err.code != null) {
     const key = String(err.code)
-    const msg = uk[key] ?? en[key]
+    const msg = activeCatalog().errors[key] ?? en[key]
     if (msg) return msg
   }
   // The server's overload signal (a 503 with Retry-After, an overload code) without a catalog message; reads were already retried.
   if (err instanceof ApiError && isOverloadError(err)) return t("error.overloaded")
   return t("error.generic")
+}
+
+/** The catalog text of the error, or the page's own words when it has none. */
+export function errorOr(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && (err.code != null || err.status === 429 || isOverloadError(err))) {
+    const message = localizedError(err)
+    if (message !== t("error.generic")) return message
+  }
+  return fallback
 }

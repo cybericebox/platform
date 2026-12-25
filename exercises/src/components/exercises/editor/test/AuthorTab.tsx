@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronRight, TriangleAlert } from "lucide-react"
 
@@ -8,18 +9,19 @@ import type { NormalizedDevice, NormalizedTask } from "@/api/exercises/versions"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FieldLabel } from "@/components/ui/field-label"
-import { t } from "@/i18n/t"
 import { clockTime, deliveredTo, deviceStage, isDeviceFailed, stateTaskView, type StateCheckView } from "@/lib/testLab"
 import { cn } from "@/utils/cn"
 import { taskKindKey } from "./ParticipantTask"
 
 function Verdict({ check }: { check: StateCheckView }) {
+  const t = useT()
   if (!check.known) return <Badge tone="muted">{t("ed.d.author.notChecked")}</Badge>
   return check.passed ? <Badge tone="ok">{t("ed.d.state.solved")}</Badge> : <Badge tone="muted">{t("ed.d.state.notSolved")}</Badge>
 }
 
 /** One state check of a task: the device, the verdict, and the conditions it carries, each named by the kind it observes. */
 function CheckBlock({ check }: { check: StateCheckView }) {
+  const t = useT()
   return <div className="space-y-1.5 border-b border-border py-2 last:border-b-0" data-check={check.id}>
     <div className="flex flex-wrap items-center gap-2">
       <code className="font-mono text-xs text-foreground">{t("ed.d.author.onDevice", { device: check.device || "—" })}</code>
@@ -46,6 +48,7 @@ function TaskSection({ task, number, open, onToggle, status, devices, solved }: 
   devices: readonly NormalizedDevice[]
   solved: boolean
 }) {
+  const t = useT()
   const kind = taskKindKey(task)
   let body: React.ReactNode = null
   if (kind === "state") {
@@ -81,8 +84,9 @@ export function AuthorTab({ tasks, currentId, status, devices, solvedIds }: {
   devices: readonly NormalizedDevice[]
   solvedIds: ReadonlySet<string>
 }) {
+  const t = useT()
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
-  if (tasks.length === 0) return <EmptyState className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
+  if (tasks.length === 0) return <EmptyState picture="list" className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
   // The task on screen stands first and is open unless the author closed it.
   const order = [...tasks].sort((a, b) => Number(b.ID === currentId) - Number(a.ID === currentId))
   return <div className="space-y-2">

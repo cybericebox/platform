@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { LockKeyhole, LockKeyholeOpen, Plus, Upload } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -18,6 +18,8 @@ import { RefField } from "../../kit"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
 import { Block } from "../fields"
 import { SecretInput } from "../../../SecretInput"
+import { useOnline } from "@/lib/useOnline"
+import { useDraftKeyState } from "@/lib/draftKey"
 import type { SectionProps } from "./MainSection"
 
 /** How long the result of an import stays on screen. */
@@ -34,6 +36,7 @@ export function EnvBlock({ variantIndex, deviceIndex, disabled, onOpenVariables,
   onOpenVariables: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const name = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Bootstrap.Env` as const
   const { fields, append, remove, replace } = useFieldArray({ control, name })
@@ -84,7 +87,7 @@ export function EnvBlock({ variantIndex, deviceIndex, disabled, onOpenVariables,
     onDrop={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(false); void importFile(event.dataTransfer.files[0]) }}
     className={cn("min-w-0 rounded-md border-t border-border pt-5", dragging && "outline-2 outline-dashed outline-offset-4 outline-primary")}>
     <Block id="env-block" title={t("ed.c.env.title")} count={fields.length}
-      help={{ intro: [t("ed.c.h.env1"), t("ed.c.h.env2"), t("ed.c.h.env3")], items: [{ term: t("ed.c.h.envSecret"), text: t("ed.c.h.envSecretText") }, { term: t("ed.c.h.envStored"), text: t("ed.c.h.envStoredText") }] }}
+      description={t("ed.c.desc.env")}
       actions={<button type="button" className="text-[13px] text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary" onClick={onOpenVariables}>{t("ed.c.env.schemaVariables")}</button>}>
       {report && <p role="status" className="text-xs text-muted-foreground">
         {report === "read-error" ? t("ed.c.env.readError")
@@ -93,20 +96,20 @@ export function EnvBlock({ variantIndex, deviceIndex, disabled, onOpenVariables,
       </p>}
       <FieldError path={name} />
       {fields.length === 0
-        ? <EmptyState compact message={t("ed.c.env.empty")} />
+        ? <EmptyState picture="list" message={t("ed.c.env.empty")} />
         : <div className="min-w-0 space-y-2.5">
-          <div className="grid grid-cols-[minmax(140px,240px)_minmax(0,1fr)_36px_36px] gap-2 text-[13px] text-muted-foreground max-sm:hidden">
-            <FieldLabel as="span" text={t("ed.c.env.name")} help={{ intro: t("ed.c.h.envName") }} className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><FieldLabel as="span" text={t("ed.c.env.value")} help={{ intro: [t("ed.c.h.envValue1"), t("ed.c.h.envValue2")] }} className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><span /><span />
+          <div className="grid grid-cols-[minmax(140px,240px)_minmax(0,1fr)_32px_32px] gap-2 text-[13px] text-muted-foreground max-sm:hidden">
+            <FieldLabel as="span" text={t("ed.c.env.name")} help={{ intro: t("ed.c.h.envName") }} className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><FieldLabel as="span" text={t("ed.c.env.value")} help={{ intro: [t("ed.c.h.envValue1"), t("ed.c.h.envValue2"), t("ed.c.h.env3")], items: [{ term: t("ed.c.h.envSecret"), text: t("ed.c.h.envSecretText") }, { term: t("ed.c.h.envStored"), text: t("ed.c.h.envStoredText") }] }} className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><span /><span />
           </div>
           {fields.map((field, index) => <EnvRow key={field.id} base={name} variantIndex={variantIndex} index={index} disabled={disabled} onRemove={() => remove(index)} requestVariable={requestVariable} />)}
         </div>}
       {!disabled && <div className="flex flex-wrap gap-2">
         <input ref={inputRef} type="file" accept=".env,text/plain" aria-hidden="true" tabIndex={-1} className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />
         <BlockedTip reason={full ? t("admin.ex.val.envVarsMax", { max: MAX_ENV_VARS }) : null}>
-          <Button type="button" variant="outline" aria-disabled={full || undefined} className="h-7 gap-1.5 px-2.5 text-[13px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          <Button type="button" variant="outline" aria-disabled={full || undefined} className="gap-1.5 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             onClick={() => { if (!full) append({ Name: "", Value: "", Secret: false, HasValue: false }) }}><Plus aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.c.env.add")}</Button>
         </BlockedTip>
-        <Button type="button" variant="outline" className="h-7 gap-1.5 px-2.5 text-[13px]" onClick={() => inputRef.current?.click()}><Upload aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.c.env.import")}</Button>
+        <Button type="button" variant="outline" className="gap-1.5" onClick={() => inputRef.current?.click()}><Upload aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.c.env.import")}</Button>
       </div>}
     </Block>
     <ConfirmDialog open={pending !== null} onCancel={() => setPending(null)} title={t("ed.c.env.updateTitle")}
@@ -131,6 +134,7 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
   onRemove: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const row = useWatch({ control, name: `${base}.${index}` })
   const nameError = useFieldError(`${base}.${index}.Name`)
@@ -140,9 +144,13 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
   const n = index + 1
   const lockTip = disabled ? t("ed.c.env.secretReadOnly") : stored ? t("ed.c.env.secretLocked") : secret ? t("ed.c.env.secretOn") : t("ed.c.env.secretOff")
   const valueProps = fieldProps(`${base}.${index}.Value`, valueError)
+  // Without the draft key the value is not kept in the browser: until it arrives, or at all on a backend without draft keys.
+  const keyState = useDraftKeyState()
+  const online = useOnline()
+  const keyNote = keyState === "waiting" ? t("ed.c.env.keptLater") : keyState === "unsupported" && !online ? t("ed.c.env.notKept") : null
 
   return <div data-env-row role="group" aria-label={t("ed.c.env.rowN", { n })} className="group min-w-0">
-    <div className="grid grid-cols-[minmax(0,1fr)_36px_36px] items-start gap-2 sm:grid-cols-[minmax(140px,240px)_minmax(0,1fr)_36px_36px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_32px_32px] items-start gap-2 sm:grid-cols-[minmax(140px,240px)_minmax(0,1fr)_32px_32px]">
       <div className="min-w-0">
         <Controller control={control} name={`${base}.${index}.Name`} render={({ field }) => <Input {...fieldProps(`${base}.${index}.Name`, nameError)} ref={field.ref} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
           disabled={disabled} aria-label={t("ed.c.env.nameN", { n })} placeholder={t("ed.c.ph.envName")} autoComplete="off" spellCheck={false} className="font-mono text-[13px]" />} />
@@ -154,6 +162,7 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
           : <RefField {...valueProps} variantIndex={variantIndex} value={field.value} onValueChange={field.onChange} mask disabled={disabled}
             aria-label={t("ed.c.env.valueN", { n })} placeholder={t("ed.c.env.valuePlaceholder")} onNewVariable={(insert) => requestVariable(insert)} />} />
         <FieldError path={`${base}.${index}.Value`} />
+        {!disabled && keyNote && (row?.Value ?? "") !== "" && <p className="mt-1 text-xs text-muted-foreground">{keyNote}</p>}
       </div>
       <Controller control={control} name={`${base}.${index}.Secret`} render={({ field }) => <HoverTooltip text={lockTip}>
         <button type="button" aria-label={t("ed.c.env.secretN", { n })} aria-pressed={Boolean(field.value)} aria-disabled={disabled || stored || undefined}

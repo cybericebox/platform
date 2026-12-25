@@ -2,8 +2,10 @@
  * wizardModel.ts — the pure rules of the add-variant wizard (presets, what a preset lets the author change, the typed
  * values of the new variants, their errors, and the variants the wizard builds). Nothing here touches the form.
  */
+import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { answerValueError, emptyVariant, MAX_VARIANT_WEIGHT, MIN_VARIANT_WEIGHT, type VariantFormValues } from "@/lib/exerciseSchemas"
 import { deliveriesOfTask } from "@/lib/editor/refs"
+import { TEMPLATE_PREFIX } from "@/lib/flagPattern"
 import { baseCandidates, newLinkedVariant, withOwnImage } from "@/lib/linkedVariants"
 
 export type PresetId = "files" | "answers" | "image" | "copy" | "empty"
@@ -38,7 +40,7 @@ export type BaseInfo = {
 export function baseInfo(base: VariantFormValues): BaseInfo {
   const info: BaseInfo = { free: [], delivered: [], files: [] }
   base.Tasks.forEach((task, position) => {
-    if (task.Check.Kind === "answer") (deliveriesOfTask(base.Topology, task.Key).length > 0 ? info.delivered : info.free).push(position)
+    if (hasPinnedValues(task.Check)) (deliveriesOfTask(base.Topology, task.Key).length > 0 ? info.delivered : info.free).push(position)
     if (task.Attachments.length > 0) info.files.push(position)
   })
   return info
@@ -67,7 +69,7 @@ export function presetOwn(preset: PresetId, base: VariantFormValues): Own {
     }
     if (preset === "files") {
       const set = info.files.length > 0 ? info.files : info.free
-      if (set.includes(position) && task.Check.Kind === "answer" && !info.delivered.includes(position)) own.ans[position] = true
+      if (set.includes(position) && hasPinnedValues(task.Check) && !info.delivered.includes(position)) own.ans[position] = true
       if (info.files.length > 0 ? task.Attachments.length > 0 : set.includes(position)) own.files[position] = true
     }
   })
@@ -164,10 +166,17 @@ export function buildLinked(variants: VariantFormValues[], baseIdx: number, own:
   return fills.map((fill, k) => {
     const created = newLinkedVariant(base, variants.length + k + 1, {
       Note: "",
-      Tasks: base.Tasks.map((_, position) => ({
-        Check: { Answer: { Values: own.ans[position] ? [fill.ans[position]] : [] } },
-        Attachments: own.files[position] ? (fill.files[position] ?? []) : [],
-      })),
+      // Listed answers stay empty: the variant takes the base's. The server takes neither files nor values from the
+      // base, so what is not the variant's own is copied here: files and templates (a fixed value may not repeat within a
+      // base and its linked variants).
+      Tasks: base.Tasks.map((task, position) => {
+        const { Values } = task.Check.Answer
+        const templates = Values.every((value) => value.startsWith(TEMPLATE_PREFIX)) ? Values : []
+        return {
+          Check: { Answer: { Values: own.ans[position] ? [fill.ans[position]] : templates } },
+          Attachments: own.files[position] ? (fill.files[position] ?? []) : task.Attachments,
+        }
+      }),
     })
     created.Weight = parseWeight(fill.weight ?? "") ?? weight
     let overrides = created.ImageOverrides ?? []

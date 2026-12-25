@@ -28,6 +28,7 @@ import {
   toSaveDraftInput,
   type DraftFormValues,
 } from './exerciseSchemas'
+import { conditionToDTO, conditionToForm, emptyCondition } from '@/lib/editor/schemas/task'
 import { normalizeVariant, type Version } from '@/api/exercises/versions'
 import { normalizedDevice } from '@/test/editorFixtures'
 
@@ -192,6 +193,15 @@ describe('topology operator parity', () => {
     expect(toDraftFormValues(legacy).Variants[0].Topology.Devices[0].WaitReadyFile).toBe(false)
   })
 
+  it('a linked variant with no answer of its own keeps how the base gives a short text', () => {
+    const version = loadedVersion()
+    const base = version.Variants[0]
+    const answer = { Type: 'text' as const, Values: [], Accept: ['ARP'] }
+    base.Tasks = [{ ...base.Tasks[0], Check: { Answer: answer } }]
+    version.Variants = [base, { ...base, ID: 'linked', LinkedTo: base.ID, Tasks: [{ ...base.Tasks[0], Check: { Answer: { ...answer, Accept: [] } } }] }]
+    expect(toDraftFormValues(version).Variants[1].Tasks[0].Check.Answer?.Mode).toBe('accept')
+  })
+
   it('defaults a missing preset and routes when reopening an old draft', () => {
     const legacy = loadedVersion()
     delete (legacy.Variants[0].Topology.Devices[0] as Partial<typeof legacy.Variants[0]['Topology']['Devices'][0]>).ResourcePreset
@@ -268,6 +278,29 @@ describe('topology operator parity', () => {
   })
 
 
+})
+
+describe('a state condition whose device is not chosen yet', () => {
+  it('leaves the device out of the save and reads the empty id back as not chosen', () => {
+    const condition = { ...emptyCondition('file'), Timeout: '5s' }
+    const dto = conditionToDTO(condition)
+    // "" is not a UUID: the server would refuse the whole working copy.
+    expect(dto).not.toHaveProperty('DeviceID')
+    expect(conditionToForm({ ...dto, DeviceID: '00000000-0000-0000-0000-000000000000' }).DeviceID).toBe('')
+    expect(conditionToDTO({ ...condition, DeviceID: 'd1' }).DeviceID).toBe('d1')
+  })
+})
+
+describe('a connection with an end not chosen yet', () => {
+  it('leaves the device out of the save, and publish stays blocked', () => {
+    const draft = validDraft()
+    draft.Variants[0].Topology.Connections = [{ Endpoints: [{ Kind: 'device', DeviceID: '', Interface: '' }, { Kind: 'device', DeviceID: '', Interface: '' }] }]
+    // "" is not a UUID: the server would refuse the whole working copy.
+    expect(toSaveDraftInput(draft).Variants[0].Topology.Connections?.[0].Endpoints).toEqual([{ Kind: 'device' }, { Kind: 'device' }])
+    const parsed = draftSchema.safeParse(draft)
+    // One problem per end: «not chosen», not also «refers to something that is gone».
+    expect(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'))).toEqual(['Variants.0.Topology.Connections.0.Endpoints.0.DeviceID', 'Variants.0.Topology.Connections.0.Endpoints.1.DeviceID'])
+  })
 })
 
 describe('isValidIPv4', () => {
@@ -1009,6 +1042,7 @@ describe('toSaveDraftInput', () => {
     const input = toSaveDraftInput(toDraftFormValues(loadedVersion()))
     expect(input).toEqual({
       AdminNote: 'wip',
+      Narrative: { CoverFileID: null, Story: null, Files: [] },
       Variants: [{
         ID: 'var1',
         Index: 1,

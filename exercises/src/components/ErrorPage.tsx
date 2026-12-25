@@ -1,12 +1,15 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import Link from "next/link"
 import { Check, Copy } from "lucide-react"
 
 import { CREST_SRC } from "@/components/brand/Logo"
 import { FeedbackLink } from "@/components/FeedbackLink"
+import { LoadErrorPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
 
@@ -61,19 +64,20 @@ function reportHref(failure: ApiFailure | null, error: unknown): string {
 }
 
 function CopyRef({ value }: { value: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   return <>
-    <button type="button" className="inline-flex size-6 items-center justify-center rounded-md text-[var(--ib-faint)] hover:text-[var(--ib-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]"
-      aria-label={t("error.page.copy")} title={t("error.page.copy")}
+    <HoverTooltip text={t("error.page.copy")}><button type="button" className="inline-flex size-6 items-center justify-center rounded-md text-[var(--ib-faint)] hover:text-[var(--ib-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]"
+      aria-label={t("error.page.copy")}
       onClick={() => { void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => undefined) }}>
       {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-    </button>
+    </button></HoverTooltip>
     <span role="status" aria-live="polite" className="sr-only">{copied ? t("error.page.copied") : ""}</span>
   </>
 }
 
 /**
- * The one screen for every error and not-found state (DS patterns/error-page): big muted status code, title,
+ * The one screen for every error and not-found state (DS patterns/error-page): the state picture of the status, title,
  * one line, actions and, for an error that carries a platform code, the faint "Error code" line.
  * `page`: the shell could not render (global error, a page outside the shell), centred in the viewport with
  * the thin footer. `block`: the shell is already there and only the page failed; the same column fills the
@@ -81,7 +85,7 @@ function CopyRef({ value }: { value: string }) {
  */
 export function ErrorPage({ mode, status, title, body, error, onRetry, home = status === 404 }: {
   mode: "page" | "block"
-  /** HTTP-like status shown as the big code. */
+  /** HTTP-like status: it picks the picture. */
   status: 404 | 500
   title?: string
   body?: string
@@ -92,6 +96,7 @@ export function ErrorPage({ mode, status, title, body, error, onRetry, home = st
   /** “Go home” as the primary action (default for 404). */
   home?: boolean
 }) {
+  const t = useT()
   const notFound = status === 404
   const failure = notFound ? null : apiFailure(error)
   const heading = title ?? (notFound ? t("error.notFound") : t("error.page.title"))
@@ -100,7 +105,7 @@ export function ErrorPage({ mode, status, title, body, error, onRetry, home = st
   const code = failure ? failure.code || failure.status : undefined
   const Title = mode === "page" ? "h1" : "h2"
   const main = <>
-    <p className="ib-error__code" aria-hidden="true">{status}</p>
+    {notFound ? <NotFoundPicture /> : <LoadErrorPicture />}
     <Title className="ib-error__title">{heading}</Title>
     <p className="ib-error__text">{text}</p>
     <div className="ib-error__actions">

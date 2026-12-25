@@ -23,6 +23,8 @@ export type ExerciseAccess = {
   CanExport: boolean
   /** Import somewhere: the catalog (CanCreateCatalog) or an event the user manages. */
   CanImport: boolean
+  /** Holds a live grant on some catalog module, their own or through a group: enough to open the catalog. */
+  HasModuleGrants: boolean
   Events: AccessEvent[]
 }
 
@@ -37,6 +39,7 @@ export function normalizeAccess(raw: RawAccess | null | undefined): ExerciseAcce
     CanExport: raw?.CanExport ?? false,
     // An older API has no CanImport: import was the catalog's, for exercises.write.
     CanImport: raw?.CanImport ?? raw?.CanCreateCatalog ?? false,
+    HasModuleGrants: raw?.HasModuleGrants ?? false,
     Events: (raw?.Events ?? []).filter((event) => event.ID).map((event) => ({
       ID: event.ID ?? "",
       Name: event.Name ?? "",
@@ -45,6 +48,18 @@ export function normalizeAccess(raw: RawAccess | null | undefined): ExerciseAcce
       InfrastructureAllowed: event.InfrastructureAllowed ?? false,
     })),
   }
+}
+
+const FLAGS = ["IsAdmin", "CanCreateCatalog", "CanPublish", "CanDelete", "CanExport", "CanImport", "HasModuleGrants"] as const
+
+/** Whether `next` lacks something `before` allowed. A new event, a new name or another order takes nothing away. */
+export function losesAccess(before: ExerciseAccess, next: ExerciseAccess): boolean {
+  if (FLAGS.some((flag) => before[flag] && !next[flag])) return true
+  const events = new Map(next.Events.map((event) => [event.ID, event]))
+  return before.Events.some((event) => {
+    const now = events.get(event.ID)
+    return !now || (event.CanWrite && !now.CanWrite) || (event.InfrastructureAllowed && !now.InfrastructureAllowed)
+  })
 }
 
 /** GET /api/exercises/access */

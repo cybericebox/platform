@@ -21,8 +21,14 @@ const BASE = "/api/exercises"
 
 export type DeployPhase = "Pending" | "Queued" | "Provisioning" | "Ready" | "Failed"
 
-/** A task whose flag the author must find in the lab; the value never reaches the browser. */
-export type DeployTask = { TaskID: string; Name: string }
+/** An item of a choice or of a matching table, in the order the server gives. */
+export type DeployAnswerItem = { ID: string; Text: string }
+
+/** How a task that is not a typed value pinned for the test is answered; what is right never reaches the browser. */
+export type DeployAnswer = { Type: "text" | "one" | "many" | "match"; Options: DeployAnswerItem[]; Left: DeployAnswerItem[]; Right: DeployAnswerItem[] }
+
+/** A task the author answers in the run: a flag (Answer null) to find in the lab, or a choice, a matching or a checked text. */
+export type DeployTask = { TaskID: string; Name: string; Answer?: DeployAnswer | null }
 
 /** "static": a test without a lab (no devices), ready at once; absent from an old server = "lab". */
 export type DeployKind = "lab" | "static"
@@ -70,7 +76,7 @@ export type DeployQueue = { Position: number; Length: number; Reason: QueueReaso
 
 export type SchedulingFailureReason = "ImagePull" | "CrashLoop" | "Unschedulable" | "StartupTimeout" | "DoesNotFit"
 
-export type SchedulingFailure = { Reason: SchedulingFailureReason | string; Message: string; RestartCount: number; At: string | null }
+export type SchedulingFailure = { Reason: SchedulingFailureReason | string; Message: string; RestartCount: number; At: string | null; /** Reason "DependencyFailed": the device that did not start. */ Dependency?: string }
 
 /** A device pod on its way through the scheduler; Failure clears when the pod starts. */
 export type DeviceScheduling = {
@@ -91,12 +97,16 @@ export type DeployDeviceStatus = {
   Name: string
   Ready: boolean
   Reason?: string
+  /** The devices this one still waits for before it starts. */
+  WaitingFor?: string[]
   /** The code of a resource limit the device hits ("device_cpu_limit"); absent when none. */
   Limit?: string
   Bootstrap?: DeviceBootstrapStatus | null
   Scheduling?: DeviceScheduling | null
   /** null for a device without state persistence. */
   Snapshot?: DeviceSnapshot | null
+  /** What answers inside a virtual machine; absent until the laboratory has reported. */
+  Guest?: { ClipboardAgent: boolean; GuestAgent: boolean } | null
 }
 
 export type DeployAccess = {
@@ -147,6 +157,18 @@ export type DeployGateway = {
   Reverse?: VPNReverseState | string
 }
 
+/** One port of one device of the lab (the device by its topology name, the port as declared). */
+export type DeployPortRef = { Device: string; Port: string }
+
+/**
+ * Why a console line is down: WaitingForDevice (a device of the line is not running yet), PortDown (a port keeper does not
+ * answer), PeerUnreachable (the far node cannot be reached), NodeLineLimit (the node runs the most lines it may) or Unknown.
+ */
+export type ConsoleLineReason = "WaitingForDevice" | "PortDown" | "PeerUnreachable" | "NodeLineLimit" | "Unknown"
+
+/** One console line of the lab: its serial end, its console end, whether bytes flow and, while it is down, why ("" while up). */
+export type DeployConsoleCable = { Serial: DeployPortRef; Console: DeployPortRef; LineUp: boolean; Reason: ConsoleLineReason | string }
+
 export type DeployStatus = {
   Phase: DeployPhase | string
   Ready: boolean
@@ -176,13 +198,42 @@ export type DeployStatus = {
   Expired?: boolean
   /** When the run's resource reservation deletes the lab unless it is extended; null before that notice. */
   EndingAt?: string | null
+  /** The console lines of the lab, one per console cable the laboratory made; absent for a lab without cables. */
+  ConsoleCables?: DeployConsoleCable[]
+}
+
+/** What is on a console line: a login prompt, the author's program (its base name in Program) or the device's own console. */
+export type DossierConsoleKind = "login" | "program" | "native"
+
+/** One cabled line of the defender's seat: its serial port and device path, and the device and console port at the other end. */
+export type DossierLink = { SerialPort: string; Path: string; Device: string; ConsolePort: string; ConsoleKind: DossierConsoleKind | string; Program: string }
+
+/** One operator credential of the dossier, with its value (show and copy controls). */
+export type DossierCredential = { Device: string; Port: string; User: string; Value: string }
+
+/**
+ * The dossier of the human defender of a test lab, as the lab was deployed. Declared is false when the variant has no defender
+ * block (no dossier tab). Topology: full (the whole schema), operates (only the devices in Operates and their links) or none.
+ */
+export type DeployDossier = {
+  Declared: boolean
+  Links: DossierLink[]
+  Forbidden: string[]
+  Credentials: DossierCredential[]
+  Topology: "full" | "operates" | "none" | string
+  Operates: string[]
+}
+
+/** The dossier of a ready test lab (409 until it is ready); it carries credentials, so it is never cached beyond the page. */
+export function getDeployDossier(group: string): Promise<DeployDossier> {
+  return apiGet<DeployDossier>(`${BASE}/deploys/${encodeURIComponent(group)}/dossier`, { cache: "no-store" })
 }
 
 /** Start a test deploy of one variant for the chosen run length (minutes; absent: the lease in force); resolves with the deploy id to poll. */
-export function deployVariant(exerciseId: string, versionId: string, variantId: string, leaseMinutes?: number): Promise<DeployResponse> {
+export function deployVariant(exerciseId: string, versionId: string, variantId: string, leaseMinutes?: number, noLab?: boolean): Promise<DeployResponse> {
   return apiPost<DeployResponse>(
     `${BASE}/${exerciseId}/versions/${versionId}/variants/${variantId}/deploy`,
-    leaseMinutes ? { LeaseMinutes: leaseMinutes } : {}
+    { ...(leaseMinutes ? { LeaseMinutes: leaseMinutes } : {}), ...(noLab ? { NoLab: true } : {}) }
   )
 }
 
@@ -206,7 +257,7 @@ export function deployStatus(group: string): Promise<DeployStatus> {
 export type DeployLink = { URL: string; Grant: string; ExpiresAt: string }
 
 /** Which way into the device a link opens: its web port or its browser console. */
-export type DeployLinkAccess = "http" | "terminal"
+export type DeployLinkAccess = "http" | "terminal" | "vnc"
 
 /**
  * What opens a web device (or the console of a device) of a ready test deploy: the endpoint
@@ -215,7 +266,7 @@ export type DeployLinkAccess = "http" | "terminal"
  * refused, so an old-shape link fails closed.
  */
 export async function openDeployLink(group: string, device: string, port: number, access: DeployLinkAccess = "http"): Promise<DeployLink> {
-  const link = await apiPost<DeployLink>(`${BASE}/deploys/${encodeURIComponent(group)}/link`, access === "terminal" ? { Device: device, Access: "terminal" } : { Device: device, Port: port })
+  const link = await apiPost<DeployLink>(`${BASE}/deploys/${encodeURIComponent(group)}/link`, access !== "http" ? { Device: device, Access: access } : { Device: device, Port: port })
   if (typeof link?.URL !== "string" || /[?#]/.test(link.URL) || typeof link.Grant !== "string" || link.Grant === "") throw new Error("Invalid lab access answer")
   return link
 }
@@ -233,6 +284,14 @@ export function destroyDeploy(group: string): Promise<void> {
 /** Ask whether a flag the author found is the one injected for a task. */
 export function checkDeployFlag(group: string, taskId: string, flag: string): Promise<{ Correct: boolean }> {
   return apiPost<{ Correct: boolean }>(`${BASE}/deploys/${encodeURIComponent(group)}/check`, { TaskID: taskId, Flag: flag })
+}
+
+/** The chosen options, or the pairs of a matching table. */
+export type DeployChoice = { Options: string[] } | { Matches: { Left: string; Right: string }[] }
+
+/** Ask whether a choice or a matching the author made is the right one. */
+export function checkDeployChoice(group: string, taskId: string, choice: DeployChoice): Promise<{ Correct: boolean }> {
+  return apiPost<{ Correct: boolean }>(`${BASE}/deploys/${encodeURIComponent(group)}/check`, { TaskID: taskId, ...choice })
 }
 
 /** Throw the device back to its initial image (owner only); everything changed on it is lost. */

@@ -8,9 +8,12 @@ vi.mock("@/api/exercises/catalog", () => ({ listExerciseTags: vi.fn().mockResolv
 import { emptyDraft, type DraftFormValues, type IdentityFormValues } from "@/lib/exerciseSchemas"
 import { ExerciseGeneralFields } from "./ExerciseGeneralFields"
 
-function Harness({ disabled, showNotes, nameError }: { disabled: boolean; showNotes?: boolean; nameError?: string }) {
-  const identityForm = useForm<IdentityFormValues>({ defaultValues: { Name: "Web 101", Description: "About", Tags: ["web"] } })
-  const draftForm = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), AdminNote: "Day one" } })
+const story = { root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: "Once upon a time" }] }] } }
+type Filled = { description?: string; tags?: string[]; note?: string; participant?: boolean }
+
+function Harness({ disabled, showNotes, nameError, filled = { description: "About", tags: ["web"], note: "Day one" } }: { disabled: boolean; showNotes?: boolean; nameError?: string; filled?: Filled }) {
+  const identityForm = useForm<IdentityFormValues>({ defaultValues: { Name: "Web 101", Description: filled.description ?? "", Tags: filled.tags ?? [] } })
+  const draftForm = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), AdminNote: filled.note ?? "", ...(filled.participant ? { Narrative: { Cover: "", Story: story, Files: [{ FileID: "f1", Name: "map.pdf" }] } } : {}) } })
   if (nameError && !identityForm.formState.errors.Name) identityForm.setError("Name", { type: "custom", message: nameError })
   return <FormProvider {...draftForm}><ExerciseGeneralFields identityForm={identityForm} draftForm={draftForm} disabled={disabled} showNotes={showNotes} /></FormProvider>
 }
@@ -21,7 +24,7 @@ describe("ExerciseGeneralFields", () => {
     expect(screen.getByDisplayValue("Web 101")).toBeEnabled()
     expect(screen.getByLabelText("ed.a.general.description.label").tagName).toBe("TEXTAREA")
     expect(screen.getByRole("textbox", { name: "ed.a.general.note.label" })).toHaveValue("Day one")
-    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(4)
+    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(6)
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
   })
 
@@ -41,6 +44,7 @@ describe("ExerciseGeneralFields", () => {
 
   it("reads natural selectable values without a duplicate Name or disabled form", () => {
     render(<Harness disabled />)
+    // The name is read in the page header.
     expect(screen.queryByText("Web 101")).not.toBeInTheDocument()
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(screen.getByText("About")).toBeInTheDocument()
@@ -51,13 +55,32 @@ describe("ExerciseGeneralFields", () => {
   it("shows every read field in the same outlined box as its edit field, never as loose text", () => {
     render(<Harness disabled />)
     for (const text of ["About", "Day one", "web"]) expect(screen.getByText(text).closest("[data-read-field]")).toHaveClass("general-read-box")
+    // Only what is filled in is there.
     expect(document.querySelectorAll("[data-read-field]")).toHaveLength(3)
   })
 
+  it("leaves an empty field out in read mode", () => {
+    render(<Harness disabled filled={{ tags: ["web"] }} />)
+    expect(screen.getByText("web")).toBeInTheDocument()
+    expect(screen.queryByText("ed.a.general.description.label")).not.toBeInTheDocument()
+    expect(screen.queryByText("ed.a.general.note.label")).not.toBeInTheDocument()
+    expect(screen.queryByText("ed.a.general.description.empty")).not.toBeInTheDocument()
+  })
+
+  it("keeps one line when description, tags and notes are all empty", () => {
+    render(<Harness disabled filled={{}} />)
+    expect(screen.getByText("ed.a.general.description.empty")).toBeInTheDocument()
+    expect(screen.queryByText("ed.a.general.tags.label")).not.toBeInTheDocument()
+    expect(screen.queryByText("ed.a.general.note.label")).not.toBeInTheDocument()
+    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(1)
+  })
+
   it.each([true, false])("exposes read sections to heading navigation (private notes=%s)", (showNotes) => {
-    render(<Harness disabled showNotes={showNotes} />)
-    const titles = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)
-    expect(titles).toEqual(["ed.a.general.description.label", "ed.a.general.tags.label", ...(showNotes ? ["ed.a.general.note.label"] : [])])
+    render(<Harness disabled showNotes={showNotes} filled={{ description: "About", tags: ["web"], note: "Day one", participant: true }} />)
+    const titles = (level: number) => screen.getAllByRole("heading", { level }).map((heading) => heading.textContent)
+    expect(titles(2)).toEqual(["ed.a.general.section.authors", "ed.a.general.section.participant"])
+    // The administrator's note closes the authors' part.
+    expect(titles(3)).toEqual(["ed.a.general.description.label", "ed.a.general.tags.label", ...(showNotes ? ["ed.a.general.note.label"] : []), "ed.a.general.story.label", "ed.a.general.files.label"])
     expect(screen.queryByRole("heading", { name: "ed.a.general.name.label" })).not.toBeInTheDocument()
   })
 

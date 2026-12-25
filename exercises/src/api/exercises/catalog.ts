@@ -6,14 +6,13 @@
  * Pagination: cursor + pageSize for existing consumers, or page + pageSize
  * with total/sort/filter options for the platform admin catalog.
  */
-import { apiGet, apiPost, apiPatch, apiPut, apiDelete, apiKeepalive } from "@/api/client"
-import type { CursorPage, OffsetPage } from "@/api/pagination"
+import type { ModuleCoverData } from "@/lib/moduleCover"
+import { apiGet, apiPost, apiPatch, apiDelete, apiKeepalive } from "@/api/client"
+import type { OffsetPage } from "@/api/pagination"
 
 const BASE = "/api/exercises"
 
 export type ExerciseScope = "catalog" | "event"
-/** Catalog access level ("none" = no event may use it); "" for event-scoped exercises. */
-export type AccessLevel = "all" | "selected" | "own" | "none" | ""
 export type ForkedFrom = { ExerciseID: string; ExerciseName: string; VersionID: string }
 export type EventRef = { ID: string; Name: string }
 /** Server-derived single status of a list item. */
@@ -26,9 +25,26 @@ export type ExercisePermissions = {
   CanPublish: boolean
   CanDelete: boolean
   CanManageAccess: boolean
+  /** What the person holds on this module. */
+  CanViewFlags: boolean
+  CanCopy: boolean
+  CanArchive: boolean
+  CanTest: boolean
+  CanViewUsage: boolean
+  CanUse: boolean
+  CanRequestResources: boolean
+  CanDownloadFiles: boolean
+  /** May read the working copy; a backend that does not say leaves it to CanEdit. */
+  CanViewDraft?: boolean
+  /** Names of the permissions above that are held and wait for a second factor: their own flag is false. */
+  Inactive?: string[] | null
   CanPropose: boolean
   CanExport: boolean
 }
+
+/** What the published version is fit for: «mixed» has some tasks without a flag; "" while nothing is published. */
+export type Suitability = "competition" | "mixed" | "not_for_events" | ""
+export type SuitabilityFilter = Suitability
 
 /** Ownership / scope fields shared by the list item and the card. */
 export type ExerciseOwnership = {
@@ -36,10 +52,6 @@ export type ExerciseOwnership = {
   OwnerEventID: string | null
   OwnerEventName: string
   OwnerEvent: EventRef | null
-  AccessLevel: AccessLevel
-  AccessEventIDs: string[]
-  /** Names of AccessEventIDs (admins only; empty for others). */
-  AccessEvents: EventRef[]
   OriginEventID: string | null
   ForkedFrom: ForkedFrom | null
   Infrastructure: boolean
@@ -47,9 +59,13 @@ export type ExerciseOwnership = {
   UsesConsole: boolean
   /** An approved resource elevation: the task is marked “Resource-heavy”. */
   ResourceHeavy: boolean
+  /** Absent from an older API. */
+  Suitability?: Suitability
   PendingProposalID: string | null
   /** null when the server sent none (older API) — callers fall back to RBAC. */
   Permissions: ExercisePermissions | null
+  /** The source code the module keeps; sent only to whoever may edit it. */
+  Sources?: { Files: number; Size: number }
 }
 
 export type ExerciseListItem = ExerciseOwnership & {
@@ -68,7 +84,7 @@ export type ExerciseListItem = ExerciseOwnership & {
   AuthorID: string | null
   /** First and last name of the author; "" when unknown. */
   AuthorName: string
-  /** Mean level (1 elementary … 6 insane) of the first variant's subtasks; null without one. */
+  /** Mean level (1 elementary … 5 expert) of the first variant's subtasks; null without one. */
   AvgDifficulty: number | null
   /** Subtasks of that same first variant; null without a variant. */
   TaskCount: number | null
@@ -79,6 +95,8 @@ export type ExerciseListItem = ExerciseOwnership & {
 }
 
 export type Exercise = ExerciseOwnership & {
+  /** The drawn cover the backend chose (absent from an older API). */
+  Cover?: ModuleCoverData | null
   ID: string
   Name: string
   Description: string
@@ -103,8 +121,6 @@ export type Exercise = ExerciseOwnership & {
   DraftUpdatedBy?: string | null
   DraftUpdatedByName?: string
 }
-
-export type ArchivedFilter = "exclude" | "only"
 
 export type ExerciseIdentityInput = {
   Name: string
@@ -135,13 +151,6 @@ export async function listExerciseAuthors(search: string, limit?: number, ids?: 
   return (await apiGet<ExerciseAuthorSuggestion[] | null>(`${BASE}/authors?${params}`)) ?? []
 }
 
-export type ExercisesFilter = {
-  search?: string
-  tags?: string[]
-  cursor?: string
-  pageSize?: number
-}
-
 export type ScopeFilter = "catalog" | "event" | ""
 export type InfrastructureFilter = "yes" | "no" | ""
 
@@ -156,21 +165,20 @@ export type ExercisesPageFilter = {
   /** Any of these server statuses (published, changed, draft_only, archived, none). */
   statuses?: string[]
   authors?: string[]
-  /** Rounded average difficulty level bounds 1..6, inclusive. */
-  difficultyMin?: number
-  difficultyMax?: number
-  archived?: ArchivedFilter
   scope?: ScopeFilter
   /** Up to 100 events: catalog scope = available to any, event scope = owned by any, "" = union. */
   events?: string[]
   infrastructure?: InfrastructureFilter
+  /** Any of these levels 1..5 of the rounded average. */
+  difficulties?: number[]
+  suitabilities?: Exclude<SuitabilityFilter, "">[]
   page: number
   pageSize: number
   sortBy: string
   sortDir: "asc" | "desc"
 }
 
-type RawOwnership = Partial<Omit<ExerciseOwnership, "AccessEventIDs" | "AccessEvents">> & { AccessEventIDs?: string[] | null; AccessEvents?: EventRef[] | null }
+type RawOwnership = Partial<ExerciseOwnership>
 type RawExerciseListItem = Omit<ExerciseListItem, "Tags" | "ArchivedAt" | "Status" | "AuthorID" | "AuthorName" | "AvgDifficulty" | "TaskCount" | "TaskNames" | "VariantCount" | keyof ExerciseOwnership> & RawOwnership & {
   Tags: string[] | null
   ArchivedAt?: string | null
@@ -193,12 +201,10 @@ export function normalizeOwnership(raw: RawOwnership): ExerciseOwnership {
   const scope: ExerciseScope = raw.Scope === "event" ? "event" : "catalog"
   return {
     Scope: scope,
+    ...(raw.Suitability ? { Suitability: raw.Suitability } : {}),
     OwnerEventID: raw.OwnerEventID ?? null,
     OwnerEventName: raw.OwnerEventName || raw.OwnerEvent?.Name || "",
     OwnerEvent: raw.OwnerEvent ?? null,
-    AccessLevel: scope === "event" ? "" : raw.AccessLevel ?? "",
-    AccessEventIDs: raw.AccessEventIDs ?? raw.AccessEvents?.map((event) => event.ID) ?? [],
-    AccessEvents: raw.AccessEvents ?? [],
     OriginEventID: raw.OriginEventID ?? null,
     ForkedFrom: raw.ForkedFrom ?? null,
     Infrastructure: raw.Infrastructure ?? false,
@@ -206,6 +212,7 @@ export function normalizeOwnership(raw: RawOwnership): ExerciseOwnership {
     ResourceHeavy: raw.ResourceHeavy ?? false,
     PendingProposalID: raw.PendingProposalID ?? null,
     Permissions: raw.Permissions ?? null,
+    ...(raw.Sources ? { Sources: raw.Sources } : {}),
   }
 }
 
@@ -226,26 +233,6 @@ export function normalizeExercise(raw: RawExercise): Exercise {
   }
 }
 
-function buildListQuery(filter?: ExercisesFilter): string {
-  const p = new URLSearchParams()
-  if (filter?.search) p.set("search", filter.search)
-  for (const tag of filter?.tags ?? []) p.append("tags", tag)
-  if (filter?.cursor) p.set("cursor", filter.cursor)
-  if (filter?.pageSize) p.set("pageSize", String(filter.pageSize))
-  return p.toString()
-}
-
-/** GET /api/exercises?search=&tags=&cursor=&pageSize= */
-export async function listExercises(filter?: ExercisesFilter): Promise<CursorPage<ExerciseListItem>> {
-  const qs = buildListQuery(filter)
-  const raw = await apiGet<CursorPage<RawExerciseListItem>>(qs ? `${BASE}?${qs}` : BASE)
-  return {
-    Items: (raw.Items ?? []).map(normalizeListItem),
-    Total: raw.Total ?? 0,
-    NextCursor: raw.NextCursor,
-  }
-}
-
 /** Offset-page catalog for the platform admin; the cursor API remains available. */
 export async function listExercisesPage(filter: ExercisesPageFilter): Promise<OffsetPage<ExerciseListItem>> {
   const p = new URLSearchParams()
@@ -255,12 +242,11 @@ export async function listExercisesPage(filter: ExercisesPageFilter): Promise<Of
   for (const tag of filter.withoutTags ?? []) p.append("withoutTag", tag)
   for (const status of filter.statuses ?? []) p.append("status", status)
   for (const author of filter.authors ?? []) p.append("author", author)
-  if (filter.difficultyMin) p.set("difficultyMin", String(filter.difficultyMin))
-  if (filter.difficultyMax) p.set("difficultyMax", String(filter.difficultyMax))
-  if (filter.archived === "only") p.set("archived", "only")
   if (filter.scope) p.set("scope", filter.scope)
   for (const event of filter.events ?? []) p.append("event", event)
   if (filter.infrastructure) p.set("infrastructure", filter.infrastructure)
+  for (const level of filter.difficulties ?? []) p.append("difficulty", String(level))
+  for (const suitability of filter.suitabilities ?? []) p.append("suitability", suitability)
   p.set("page", String(filter.page))
   p.set("pageSize", String(filter.pageSize))
   p.set("sortBy", filter.sortBy)
@@ -278,6 +264,12 @@ export async function getExercise(id: string): Promise<Exercise> {
 /** POST /api/exercises — OwnerEventID omitted/null creates a catalog exercise. */
 export async function createExercise(input: ExerciseCreateInput): Promise<Exercise> {
   const raw = await apiPost<RawExercise>(BASE, input)
+  return normalizeExercise(raw)
+}
+
+/** POST /api/exercises/:id/duplicate — a new closed module with a draft of this one, under the given name. */
+export async function duplicateExercise(id: string, name: string): Promise<Exercise> {
+  const raw = await apiPost<RawExercise>(`${BASE}/${encodeURIComponent(id)}/duplicate`, { Name: name })
   return normalizeExercise(raw)
 }
 
@@ -319,26 +311,3 @@ export async function getExerciseUsage(id: string): Promise<ExerciseUsage> {
   return { Events: raw?.Events ?? [] }
 }
 
-export type AccessInput = { AccessLevel: Exclude<AccessLevel, "">; EventIDs: string[] }
-
-/** PUT /api/exercises/:id/access — admins, catalog exercises only. */
-export async function setExerciseAccess(id: string, input: AccessInput): Promise<Exercise> {
-  const body: AccessInput = { AccessLevel: input.AccessLevel, EventIDs: input.AccessLevel === "selected" ? input.EventIDs : [] }
-  return normalizeExercise(await apiPut<RawExercise>(`${BASE}/${id}/access`, body))
-}
-
-/** Defaults for an exercise without W4 ownership data (a plain catalog exercise). */
-export const DEFAULT_OWNERSHIP: ExerciseOwnership = normalizeOwnership({})
-
-/** One column of the user's catalog table (the frontend owns what the keys mean). */
-export type StoredCatalogColumn = { key: string; visible: boolean; width?: number }
-
-/** GET /api/exercises/preferences/catalog-columns — null until the user arranged the columns once. */
-export async function getCatalogColumns(): Promise<StoredCatalogColumn[] | null> {
-  return (await apiGet<StoredCatalogColumn[] | null>(`${BASE}/preferences/catalog-columns`)) ?? null
-}
-
-/** PUT /api/exercises/preferences/catalog-columns — the whole list in order. */
-export async function saveCatalogColumns(columns: StoredCatalogColumn[]): Promise<void> {
-  await apiPut<StoredCatalogColumn[]>(`${BASE}/preferences/catalog-columns`, columns)
-}

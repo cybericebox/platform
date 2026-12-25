@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { TriangleAlert } from "lucide-react"
-import { t } from "@/i18n/t"
 import { ApiError } from "@/api/client"
 import { checkImages, type ImageAvailability as Availability } from "@/api/exercises/imageCheck"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -50,6 +50,7 @@ export function ImageAvailability({ variantIndex, deviceIndex, enabled = true }:
   /** False for a user who cannot write the exercise: the check is not asked at all. */
   enabled?: boolean
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const exerciseId = useExerciseId()
   const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []

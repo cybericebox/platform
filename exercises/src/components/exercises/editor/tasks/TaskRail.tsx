@@ -1,22 +1,43 @@
 "use client"
 
-import { Activity, ArrowDown, ArrowUp, ChevronDown, Ellipsis, FileText, Flag, Plus, Trash2 } from "lucide-react"
+import { useT } from "@/i18n/useT"
+import { Activity, ArrowDown, ArrowUp, BookOpen, ChevronDown, CircleDot, Ellipsis, FileText, Flag, Link2, ListChecks, Plus, Trash2 } from "lucide-react"
+import { useRef, useState } from "react"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { pluralKey } from "@/lib/presetLabels"
 import type { TaskFormValues } from "@/lib/editor/schemas/task"
-import { checkChoiceOf, type CheckChoice } from "./taskShared"
+import type { TaskKind } from "@/api/exercises/model"
+import { railChoiceOf, type CheckChoice } from "./taskShared"
 
-const KIND_ICON = { flag: Flag, text: FileText, state: Activity } as const
+export const KIND_ICON = { flag: Flag, text: FileText, one: CircleDot, many: ListChecks, match: Link2, state: Activity, theory: BookOpen } as const
 
-export const kindLabel = (choice: CheckChoice) => t(`ed.b.kind.${choice}`)
+export const kindLabel = (choice: CheckChoice | "theory") => t(`ed.b.kind.${choice}`)
+
+/** What can be added: something to do, or something to read. */
+const ADD_KINDS: TaskKind[] = ["practice", "theory"]
+
+/** Both kinds in sight, each saying what it is: a theory task must be as easy to find as a practice one. */
+export function AddButtons({ onAdd }: { onAdd: (kind: TaskKind) => void }) {
+  const t = useT()
+  return <div role="group" aria-label={t("ed.b.rail.add")} className="rail-add-group">
+    <p aria-hidden="true" className="rail-add-title">{t("ed.b.rail.add")}</p>
+    {ADD_KINDS.map((kind) => {
+      const Icon = kind === "theory" ? BookOpen : Flag
+      return <button key={kind} type="button" className="rail-add" aria-label={t("ed.b.rail.addKind", { kind: t(`ed.b.kind.${kind}`) })} onClick={() => onAdd(kind)}>
+        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span className="min-w-0"><span className="block font-medium text-foreground">{t(`ed.b.kind.${kind}`)}</span><span className="block text-xs">{t(`ed.b.rail.addHint.${kind}`)}</span></span>
+      </button>
+    })}
+  </div>
+}
 
 /** "Flag · after 1, 2" — the second line of a rail item. */
 export function railMeta(task: TaskFormValues, tasks: TaskFormValues[]): string {
   const after = task.Requires.map((key) => tasks.findIndex((candidate) => candidate.Key === key) + 1).filter((n) => n > 0)
-  const kind = kindLabel(checkChoiceOf(task))
+  const kind = kindLabel(railChoiceOf(task))
   return after.length ? `${kind} · ${t("ed.b.rail.after", { list: after.join(", ") })}` : kind
 }
 
@@ -32,10 +53,13 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
   onSelect: (index: number) => void
   editable: boolean
   phone: boolean
-  onAdd: () => void
+  onAdd: (kind: TaskKind) => void
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
+  const t = useT()
+  const dragged = useRef<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
   if (phone) {
     const current = rows[selected]
     return <DropdownMenu>
@@ -52,7 +76,7 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
         </DropdownMenuRadioGroup>
         {editable && <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2" onSelect={onAdd}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.add")}</DropdownMenuItem>
+          {ADD_KINDS.map((kind) => <DropdownMenuItem key={kind} className="gap-2" onSelect={() => onAdd(kind)}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.addKind", { kind: t(`ed.b.kind.${kind}`) })}</DropdownMenuItem>)}
         </>}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -61,9 +85,14 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
     <div className="subtasks-rail-head"><h3>{t("ed.b.rail.title", { count: rows.length })}</h3></div>
     <ul>
       {rows.map((task, index) => {
-        const Icon = KIND_ICON[checkChoiceOf(task)]
+        const Icon = KIND_ICON[railChoiceOf(task)]
         const meta = railMeta(task, rows)
-        return <li key={task.Key || index} className="subtasks-item">
+        // Dragged into place with the pointer; the menu moves it from the keyboard.
+        return <li key={task.Key || index} className="subtasks-item" draggable={editable} data-drop={over === index ? "" : undefined}
+          onDragStart={(event) => { dragged.current = index; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)) }}
+          onDragOver={(event) => { if (dragged.current !== null) { event.preventDefault(); setOver(index) } }}
+          onDrop={(event) => { event.preventDefault(); if (dragged.current !== null && dragged.current !== index) onMove(dragged.current, index); dragged.current = null; setOver(null) }}
+          onDragEnd={() => { dragged.current = null; setOver(null) }}>
           <HoverTooltip text={taskName(task, index)} truncated className="subtasks-tip">
             <button type="button" className="subtasks-btn" aria-current={index === selected ? "page" : undefined} onClick={() => onSelect(index)} aria-label={`${taskName(task, index)}. ${meta}`}>
               <span className="subtasks-num" aria-hidden="true">{index + 1}</span>
@@ -91,6 +120,6 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
         </li>
       })}
     </ul>
-    {editable && <button type="button" className="rail-add" onClick={onAdd}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.add")}</button>}
+    {editable && <AddButtons onAdd={onAdd} />}
   </nav>
 }

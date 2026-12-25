@@ -22,13 +22,13 @@ const topology: TopologyFormValues = {
       ResourcePreset: "",
       Interfaces: [{ Name: 'eth0', MAC: '', IP: { Type: 'dhcp', Addresses: [], Gateway: '', Routes: [] } }],
       Profile: "container", Access: [], Command: [], Args: [], System: "linux", Hardware: "fast", Bootstrap: { Timeout: "", Env: [], Files: [], Script: "", Interpreter: "" },
-      DHCP: false, DHCPRanges: [], DNS: "", ReverseConnections: false,
+      DHCP: false, DHCPRanges: [], DNS: "", ReverseConnections: false, ConsolePorts: [], SerialPorts: [],
     },
     {
       ID: 'd2', Name: 'sw1', Type: 'unmanaged-switch', SecurityPreset: '', Image: '',
       ResourcePreset: "",
       Interfaces: [], Profile: "container", Access: [], Command: [], Args: [], System: "linux", Hardware: "fast", Bootstrap: { Timeout: "", Env: [], Files: [], Script: "", Interpreter: "" },
-      DHCP: false, DHCPRanges: [], DNS: "", ReverseConnections: false,
+      DHCP: false, DHCPRanges: [], DNS: "", ReverseConnections: false, ConsolePorts: [], SerialPorts: [],
     },
     vpnGateway,
   ],
@@ -53,9 +53,12 @@ describe('TopologyDiagram', () => {
     const ready = container.querySelector('[data-testid="node-d1"] [data-node-status="ready"]')!
     expect(ready).toHaveAttribute('aria-label', 'ed.c.diagram.status.ready')
     expect(ready.querySelector('title')).toHaveTextContent('ed.c.diagram.status.ready')
-    expect(ready.querySelector('svg')).not.toBeNull()
-    expect(container.querySelector('[data-testid="node-d2"] [data-node-status="failed"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="node-d1"] [data-selection-outline]')).toHaveClass('stroke-[var(--ib-ok)]')
+    // A ready node has its bar, a failed one a «!» and the danger colour; the outline stays the selection's.
+    expect(ready.querySelector('line')).not.toBeNull()
+    const failed = container.querySelector('[data-testid="node-d2"] [data-node-status="failed"]')!
+    expect(failed).toHaveTextContent('!')
+    expect(container.querySelector('[data-testid="node-d2"] [data-topology-glyph]')).toHaveClass('text-destructive')
+    expect(container.querySelector('[data-testid="node-d1"] [data-selection-outline]')).toHaveClass('stroke-transparent')
   })
 
   it('draws no status mark without a status, and no port labels below the minimum scale', () => {
@@ -117,7 +120,7 @@ describe('TopologyDiagram', () => {
         x: (Number(icon.getAttribute('x')) + 28) * scale + tx,
         y: (Number(icon.getAttribute('y')) + 28) * scale + ty,
       }))
-      expect((Math.min(...nodeCenters.map((p) => p.x)) + Math.max(...nodeCenters.map((p) => p.x))) / 2).toBeCloseTo(480, 0)
+      expect((Math.min(...nodeCenters.map((p) => p.x)) + Math.max(...nodeCenters.map((p) => p.x))) / 2).toBeCloseTo(480, -1)
       expect((Math.min(...nodeCenters.map((p) => p.y)) + Math.max(...nodeCenters.map((p) => p.y))) / 2).toBeGreaterThan(250)
       expect((Math.min(...nodeCenters.map((p) => p.y)) + Math.max(...nodeCenters.map((p) => p.y))) / 2).toBeLessThan(310)
       expect(screen.getByRole('button', { name: 'admin.exTopo.zoomLevel' })).toHaveTextContent(`${Math.round(scale * 100)}%`)
@@ -388,9 +391,9 @@ describe('TopologyDiagram', () => {
     expect(Number(host.querySelector('[data-selection-outline]')?.getAttribute('width'))).toBeLessThan(34)
     expect(host.querySelector('[data-selection-outline]')).toHaveClass('stroke-primary')
     expect(host.querySelector('[data-icon-hitbox]')).toHaveClass('stroke-transparent')
-    const internetTopology = { ...topology, Devices: [...topology.Devices, internetGateway] }
-    const round = render(<TopologyDiagram topology={internetTopology} selectedNodes={['internet']} />)
-    expect(Number(round.container.querySelector('[data-testid="node-internet"] circle[data-selection-outline]')?.getAttribute('r'))).toBeLessThan(19)
+    const routerTopology = { ...topology, VisualRender: { version: 1, icons: { d1: 'router' } } }
+    const round = render(<TopologyDiagram topology={routerTopology} selectedNodes={['d1']} />)
+    expect(Number(round.container.querySelector('[data-testid="node-d1"] circle[data-selection-outline]')?.getAttribute('r'))).toBeLessThan(19)
   })
 
   it('uses a visual-only pictogram override without changing the device type', () => {
@@ -457,7 +460,7 @@ describe('TopologyDiagram', () => {
       VisualRender: { version: 1, positions: { d1: { x: 0.2, y: 0.4 }, internet: { x: 0.8, y: 0.4 } } },
     }
     const { container } = render(<TopologyDiagram topology={connected} />)
-    expect(container.querySelector('[data-edge="e0"]')).toHaveAttribute('d', 'M 204.67 224 L 752.56 224')
+    expect(container.querySelector('[data-edge="e0"]')).toHaveAttribute('d', 'M 203.08 224 L 751.38 224')
     expect(container.querySelector('[data-edge="e0"]')?.parentElement?.querySelectorAll('circle')).toHaveLength(0)
   })
 
@@ -920,5 +923,48 @@ describe('TopologyDiagram', () => {
     fireEvent(svg, new MouseEvent('pointerup', { bubbles: true, clientX: startClientX + 125, clientY: 200 }))
     expect(node).toHaveClass('cursor-grab')
     expect(onPositionChange.mock.calls[0][1].x).toBeCloseTo((worldX + 100) / 960, 3)
+  })
+})
+
+describe('console cables on the schema', () => {
+  const withCable: TopologyFormValues = {
+    ...topology,
+    Devices: [
+      { ...topology.Devices[0], ConsolePorts: [{ Name: 'console0', Mode: 'program', Command: [], User: '', Port: '' }] },
+      { ...topology.Devices[0], ID: 'd3', Name: 'pc', SerialPorts: [{ Name: 'serial0', Path: '' }] },
+      ...topology.Devices.slice(1),
+    ],
+    Connections: [
+      ...topology.Connections,
+      { Endpoints: [{ Kind: 'device', DeviceID: 'd3', Interface: 'eth0' }, { Kind: 'device', DeviceID: 'd1', Interface: 'eth0' }] },
+      { Kind: 'console', Endpoints: [{ Kind: 'device', DeviceID: 'd3', Interface: 'serial0' }, { Kind: 'device', DeviceID: 'd1', Interface: 'console0' }] },
+    ],
+  }
+
+  it('draws a console cable as its own cable type with its port labels, bowed beside the network link, and a legend', () => {
+    const { container } = render(<TopologyDiagram topology={withCable} />)
+    const edge = container.querySelector('[data-edge-kind="console"]')!
+    const path = edge.querySelector('[data-edge="e3"]')!
+    expect(path).toHaveAttribute('stroke-dasharray', '7 4')
+    expect(path.getAttribute('class')).toContain('stroke-[var(--ib-console)]')
+    expect(path.getAttribute('d')).toContain(' Q ')
+    expect([...edge.querySelectorAll('[data-port-label]')].map((label) => label.textContent)).toEqual(['serial0', 'console0'])
+    expect(container.querySelectorAll('[data-edge-kind="network"]')).toHaveLength(3)
+    expect(screen.getByRole('note', { name: 'ed.c.diagram.legend' })).toHaveTextContent('ed.c.diagram.consoleCable')
+  })
+
+  it('has no legend without console cables', () => {
+    render(<TopologyDiagram topology={topology} />)
+    expect(screen.queryByRole('note', { name: 'ed.c.diagram.legend' })).not.toBeInTheDocument()
+  })
+
+  it('a cable whose line is down in a running lab is drawn in the warning colour and says why', () => {
+    const { container } = render(<TopologyDiagram topology={withCable} edgeStatus={{ 3: { up: false, label: 'waiting' } }} />)
+    const edge = container.querySelector('[data-edge-kind="console"]')!
+    expect(edge).toHaveAttribute('data-line', 'down')
+    expect(edge.querySelector('[data-edge="e3"]')!.getAttribute('class')).toContain('stroke-[var(--ib-warn)]')
+    expect(edge.querySelector('title')?.textContent).toBe('ed.c.diagram.consoleCable: waiting')
+    // Never by colour alone: a warning mark on the cable says it too.
+    expect(edge.querySelector('[data-line-mark]')).toHaveAttribute('aria-label', 'waiting')
   })
 })

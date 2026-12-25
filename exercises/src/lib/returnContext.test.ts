@@ -9,6 +9,9 @@ vi.mock("@/lib/origins", () => ({
 
 import { readStoredReturnContext, resolveEventId, resolveReturnContext, safeReturnUrl } from "./returnContext"
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeof import("@/lib/consent")>(), functionalAllowed: () => true}))
+
 describe("safeReturnUrl", () => {
   it("accepts https URLs on the platform domain and its subdomains", () => {
     expect(safeReturnUrl("https://cybericebox.local/x")).toBe("https://cybericebox.local/x")

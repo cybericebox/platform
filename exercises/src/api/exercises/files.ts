@@ -1,5 +1,5 @@
 /**
- * files.ts — attachment upload and download URL.
+ * files.ts — attachment upload and URLs.
  *
  * A file up to SINGLE_REQUEST_MAX goes up in one multipart request; a larger one goes up in chunks (chunkedUpload.ts):
  * a request body is limited to 100 MB at the edge, and an interrupted chunked upload resumes.
@@ -19,9 +19,9 @@ export type UploadedFile = { FileID: string; Name: string; Size: number }
 /** Above this a file goes up in chunks. The backend accepts a single request up to one chunk (50 MiB). */
 export const SINGLE_REQUEST_MAX = 32 * 1024 * 1024
 
-/** Download URL (GET /api/exercises/files/:fileID, cookie-auth — suitable for <a href>). The server answers Range. */
-export function exerciseFileURL(fileId: string): string {
-  return `${BASE_URL}${FILES}/${fileId}`
+/** A stored picture or film shown inside the page (png, jpeg, webp, mp4, webm), cookie-auth, with byte ranges. */
+export function exerciseInlineURL(fileId: string): string {
+  return `${BASE_URL}${FILES}/${fileId}/inline`
 }
 
 /**

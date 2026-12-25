@@ -34,6 +34,14 @@ describe("labSupport", () => {
     expect(labSupport(caps(), "vpnReverse").state).toBe("warn")
   })
 
+  it("disables a profile the platform has switched off, also before any laboratory has reported", () => {
+    const off = { container: true, microvm: false, vm: false }
+    for (const Known of [true, false]) {
+      expect(labSupport(caps({ Known, PlatformProfiles: off }), { profile: "microvm" })).toEqual({ state: "disabled", reason: "ed.c.profile.notOffered" })
+      expect(labSupport(caps({ Known, PlatformProfiles: off }), { profile: "container" }).state).toBe("ok")
+    }
+  })
+
   it("enables everything when nothing is known or the server sends no block", () => {
     expect(labSupport(caps({ Known: false }), "checks").state).toBe("ok")
     expect(labSupport(null, { access: "terminal" }).state).toBe("ok")

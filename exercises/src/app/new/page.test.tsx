@@ -183,30 +183,60 @@ describe("new exercise page", () => {
       link.remove()
     })
 
-    it("warns on tab close only while an unnamed draft has content", async () => {
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const reloadKey = () => !fireEvent.keyDown(document.body, { key: "r", code: "KeyR", metaKey: true })
+
+    it("asks nothing while the browser keeps the unnamed draft", async () => {
       render(<NewExercisePage />)
       vi.useFakeTimers()
-      const blank = new Event("beforeunload", { cancelable: true })
-      window.dispatchEvent(blank)
-      expect(blank.defaultPrevented).toBe(false)
+      expect(unload()).toBe(false)
+      fireEvent.change(screen.getByLabelText(/ed.a.general.name.label/), { target: { value: "Qz" } })
+      await act(async () => {})
+      // At once, before the buffer debounce: the check writes what waits.
+      expect(unload()).toBe(false)
+      expect(storage.get(KEY)).toContain("Qz")
+      expect(reloadKey()).toBe(false)
+      expect(screen.queryByText("admin.reload.title")).not.toBeInTheDocument()
+    })
+
+    it("asks on reload and tab close when the browser cannot keep the draft", async () => {
+      const reload = vi.fn()
+      vi.stubGlobal("location", { href: window.location.href, origin: window.location.origin, pathname: "/new", search: "", reload })
+      window.localStorage.setItem = () => { throw new Error("quota") }
+      render(<NewExercisePage />)
+      vi.useFakeTimers()
       fireEvent.change(screen.getByLabelText(/ed.a.general.name.label/), { target: { value: "Qz" } })
       await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
-      const filled = new Event("beforeunload", { cancelable: true })
-      window.dispatchEvent(filled)
-      expect(filled.defaultPrevented).toBe(true)
+      expect(unload()).toBe(true)
+      await act(async () => { expect(reloadKey()).toBe(true) })
+      expect(screen.getByText("admin.reload.title")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "confirm.cancel" })).toHaveFocus()
+      fireEvent.click(screen.getByRole("button", { name: "confirm.cancel" }))
+      expect(reload).not.toHaveBeenCalled()
+      await act(async () => { reloadKey() })
+      fireEvent.click(screen.getByRole("button", { name: "admin.reload.confirm" }))
+      expect(reload).toHaveBeenCalledOnce()
+      // The confirmed reload is not asked about a second time by the browser.
+      expect(unload()).toBe(false)
+      vi.unstubAllGlobals()
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
     })
 
     it("asks to continue or start new when a draft exists; continue keeps it", async () => {
-      storage.set(KEY, JSON.stringify({ version: 2, identity: { Name: "Qz", Description: "", Tags: [] }, draft: { AdminNote: "", Variants: [{ ID: "", Index: 1, Note: "", LinkedTo: "", Tasks: [], Topology: { Devices: [], Connections: [] } }] }, updatedAt: 1 }))
+      storage.set(KEY, JSON.stringify({ version: 2, identity: { Name: "Qz", Description: "", Tags: [] }, draft: { AdminNote: "", Variants: [{ ID: "", Index: 1, Note: "", LinkedTo: "", Tasks: [], Topology: { Devices: [], Connections: [] } }] }, updatedAt: Date.now() }))
       render(<NewExercisePage />)
       expect(await screen.findByText("admin.ex.localDraft.confirmTitle")).toBeInTheDocument()
       fireEvent.click(screen.getByRole("button", { name: "admin.ex.localDraft.resume" }))
       expect(await screen.findByDisplayValue("Qz")).toBeInTheDocument()
-      expect(toast.success).toHaveBeenCalledWith("admin.ex.create.localOmitted")
+      expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
     })
 
     it("start new clears the buffer and opens an empty form", async () => {
-      storage.set(KEY, JSON.stringify({ version: 2, identity: { Name: "Qz", Description: "", Tags: [] }, draft: { AdminNote: "", Variants: [{ ID: "", Index: 1, Note: "", LinkedTo: "", Tasks: [], Topology: { Devices: [], Connections: [] } }] }, updatedAt: 1 }))
+      storage.set(KEY, JSON.stringify({ version: 2, identity: { Name: "Qz", Description: "", Tags: [] }, draft: { AdminNote: "", Variants: [{ ID: "", Index: 1, Note: "", LinkedTo: "", Tasks: [], Topology: { Devices: [], Connections: [] } }] }, updatedAt: Date.now() }))
       render(<NewExercisePage />)
       fireEvent.click(await screen.findByRole("button", { name: "admin.ex.localDraft.startNew" }))
       expect(await screen.findByLabelText(/ed.a.general.name.label/)).toHaveValue("")

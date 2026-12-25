@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ReactElement } from "react"
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { FileText, Maximize2, Minimize2, Plus, RefreshCw, Upload, X } from "lucide-react"
-import { t } from "@/i18n/t"
-import { MAX_BOOTSTRAP_DEVICE_BYTES, MAX_BOOTSTRAP_FILE_BYTES, MAX_BOOTSTRAP_FILES } from "@/api/exercises/model"
+import { MAX_BOOTSTRAP_DEVICE_BYTES, MAX_BOOTSTRAP_FILE_BYTES, MAX_BOOTSTRAP_FILES, MAX_BOOTSTRAP_SCRIPT_BYTES } from "@/api/exercises/model"
 import { uploadExerciseAttachment } from "@/api/exercises/files"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -19,8 +19,11 @@ import { cn } from "@/utils/cn"
 import { useExerciseId } from "../../../ExerciseIdContext"
 import { ConfirmRemoveAction } from "../../../ConfirmRemoveAction"
 import { RefField } from "../../kit"
+import { FromFile } from "../../kit/FromFile"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
+import { useLabSupport } from "../../labCapabilities"
 import { Block, FieldGrid, InputField, SelectField, devicePath } from "../fields"
+import { EnvBlock } from "./EnvBlock"
 import type { SectionProps } from "./MainSection"
 
 const textBytes = (value: string) => new TextEncoder().encode(value).length
@@ -28,9 +31,12 @@ const textBytes = (value: string) => new TextEncoder().encode(value).length
 type Expanded = { kind: "file"; index: number } | { kind: "script" } | null
 
 /** “Initialization”: what is written to the clean device before the service starts: files and a script. */
-export function InitSection({ variantIndex, deviceIndex, disabled, requestVariable }: SectionProps & {
+export function InitSection({ variantIndex, deviceIndex, disabled, requestVariable, onOpenVariables }: SectionProps & {
   requestVariable: (insert: (name: string) => void) => void
+  /** A virtual machine has no “Service” section: its environment variables are edited here. */
+  onOpenVariables?: () => void
 }) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Bootstrap` as const
@@ -45,6 +51,11 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
   const [dragging, setDragging] = useState(false)
   const [dropError, setDropError] = useState("")
   const pendingDrops = useRef<File[]>([])
+  const profile = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile` })
+  const lab = useLabSupport()("bootstrap")
+  const vm = profile === "vm"
+  const system = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.System` })
+  const note = vm && system === "windows" ? t("ed.c.vm.windowsNote") : lab.state === "ok" ? "" : lab.reason
   const full = files.length >= MAX_BOOTSTRAP_FILES
   const lineCount = script.replace(/\n$/, "") === "" ? 0 : script.replace(/\n$/, "").split("\n").length
   const total = textBytes(script) + files.reduce((sum, file) => sum + (file.From === "file" ? sizes[file.Source?.FileID ?? ""] ?? 0 : textBytes(file.Content)), 0)
@@ -66,12 +77,14 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
   const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files")
 
   return <div className="space-y-5">
+    {note && <p role="note" className="text-sm text-muted-foreground">{note}</p>}
+    {vm && onOpenVariables && <div className="border-b border-border pb-5"><EnvBlock variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={disabled} onOpenVariables={onOpenVariables} requestVariable={requestVariable} /></div>}
     <div onDragOver={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(true) }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(false); void addDropped(event.dataTransfer.files) }}
       className={cn("min-w-0 rounded-md", dragging && "outline-2 outline-dashed outline-offset-4 outline-primary")}>
       <Block title={t("ed.c.init.files")} count={fields.length} id="init-files"
-        help={{ intro: [t("ed.c.h.files1"), t("ed.c.h.files2")], items: [{ term: t("ed.c.init.limits"), text: t("ed.c.init.limitsText", { file: formatBytes(MAX_BOOTSTRAP_FILE_BYTES), device: formatBytes(MAX_BOOTSTRAP_DEVICE_BYTES) }) }] }}>
+        description={t("ed.c.desc.files", { file: formatBytes(MAX_BOOTSTRAP_FILE_BYTES), device: formatBytes(MAX_BOOTSTRAP_DEVICE_BYTES) })}>
         <FieldError path={`${base}.Files`} />
         {dropError && <p role="alert" className="text-xs font-medium text-destructive">{dropError}</p>}
         {total > MAX_BOOTSTRAP_DEVICE_BYTES && <p role="alert" className="text-xs font-medium text-destructive">{t("ed.c.init.deviceTooBig", { max: formatBytes(MAX_BOOTSTRAP_DEVICE_BYTES) })}</p>}
@@ -81,7 +94,7 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
             onSize={(id, size) => setSizes((current) => ({ ...current, [id]: size }))}
             onExpand={() => setExpanded({ kind: "file", index })} onRemove={() => remove(index)} requestVariable={requestVariable} />)}</div>}
         {!disabled && <div className="flex flex-wrap gap-2">
-          <label className={cn("flex h-9 min-w-[14rem] flex-1 cursor-pointer items-center gap-2 rounded-md border border-dashed border-[var(--ib-control)] bg-background px-3 text-[13px] text-muted-foreground hover:border-primary hover:text-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary", full && "pointer-events-none opacity-50")}>
+          <label className={cn("flex h-8 min-w-[14rem] flex-1 cursor-pointer items-center gap-2 rounded-md border border-dashed border-[var(--ib-control)] bg-background px-3 text-[13px] text-muted-foreground hover:border-primary hover:text-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary", full && "pointer-events-none opacity-50")}>
             <Upload aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span>{t("ed.c.init.dropZone")}</span>
             <input type="file" multiple disabled={full} aria-label={t("ed.c.init.pickFiles")} className="sr-only"
@@ -95,12 +108,14 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
       </Block>
     </div>
     <div className="border-t border-border pt-5"><Block title={t("ed.c.init.script")} id="init-script" count={lineCount > 0 ? t(pluralKey("ed.c.init.lines", lineCount), { count: lineCount }) : undefined}
-      help={{ intro: t("ed.c.h.script"), items: [{ term: t("ed.c.h.scriptOnly"), text: t("ed.c.h.scriptOnlyText") }] }}>
+      description={t("ed.c.desc.script")}>
       <Controller control={control} name={`${base}.Script`} render={({ field }) => {
         const props = fieldProps(`${base}.Script`, scriptError)
-        return <RefField {...props} variantIndex={variantIndex} value={field.value} onValueChange={field.onChange} multiline rows={6} disabled={disabled} aria-label={t("ed.c.init.script")}
-          placeholder={t("ed.c.init.scriptPlaceholder")} onNewVariable={requestVariable}
-          expandTool={<ExpandButton expanded={false} onClick={() => setExpanded({ kind: "script" })} />} />
+        return <FromFile value={field.value} onText={field.onChange} maxBytes={MAX_BOOTSTRAP_SCRIPT_BYTES} disabled={disabled}>
+          <RefField {...props} variantIndex={variantIndex} value={field.value} onValueChange={field.onChange} multiline rows={6} disabled={disabled} aria-label={t("ed.c.init.script")}
+            placeholder={t("ed.c.init.scriptPlaceholder")} onNewVariable={requestVariable}
+            expandTool={<ExpandButton expanded={false} onClick={() => setExpanded({ kind: "script" })} />} />
+        </FromFile>
       }} />
       <FieldError path={`${base}.Script`} />
       <FieldGrid>
@@ -119,6 +134,7 @@ function BlockedTip({ reason, children }: { reason: string | null; children: Rea
 }
 
 function ExpandButton({ expanded, onClick }: { expanded: boolean; onClick: () => void }) {
+  const t = useT()
   const label = expanded ? t("ed.c.init.collapse") : t("ed.c.init.expand")
   return <HoverTooltip text={label}>
     <button type="button" aria-label={label} onClick={onClick}
@@ -137,6 +153,7 @@ function ExpandDialog({ expanded, base, files, disabled, requestVariable, onClos
   requestVariable: (insert: (name: string) => void) => void
   onClose: () => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const isFile = expanded?.kind === "file"
   const path = expanded === null ? null : expanded.kind === "file" ? `${base}.Files.${expanded.index}.Content` as const : `${base}.Script` as const
@@ -168,6 +185,7 @@ function FileRow({ base, dp, index, disabled, exerciseId, sizes, total, pendingD
   onRemove: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const file = useWatch({ control, name: `${base}.Files.${index}` })
   const pathBase = `${dp}.Bootstrap.Files.${index}`
@@ -213,14 +231,14 @@ function FileRow({ base, dp, index, disabled, exerciseId, sizes, total, pendingD
   const sourceProps = fieldProps(`${pathBase}.Source`, sourceError)
 
   return <div data-file-row role="group" aria-label={t("ed.c.init.fileN", { n })} className="group min-w-0 space-y-2 rounded-lg border border-border bg-background p-2.5">
-    <div className="grid grid-cols-1 items-end gap-x-3 gap-y-2 @lg:grid-cols-[minmax(0,1fr)_170px_170px_150px_36px] @lg:[&_label]:whitespace-nowrap">
+    <div className="grid grid-cols-1 items-end gap-x-3 gap-y-2 @lg:grid-cols-[minmax(0,1fr)_170px_170px_150px_32px] @lg:[&_label]:whitespace-nowrap">
       <InputField name={`${pathBase}.Path`} label={t("ed.c.init.path")} required mono disabled={disabled} placeholder={t("ed.c.ph.filePath")}
         help={{ intro: t("ed.c.h.path") }} />
       <InputField name={`${pathBase}.Owner`} label={t("ed.c.init.owner")} mono disabled={disabled} placeholder={t("ed.c.ph.owner")} help={{ intro: t("ed.c.h.owner"), default: t("ed.c.h.ownerDefault") }} />
       <InputField name={`${pathBase}.Group`} label={t("ed.c.init.group")} mono disabled={disabled} placeholder={t("ed.c.ph.owner")} help={{ intro: t("ed.c.h.group") }} />
       <InputField name={`${pathBase}.Mode`} label={t("ed.c.init.mode")} mono disabled={disabled} placeholder="0400" help={{ intro: t("ed.c.h.mode"), default: t("ed.c.h.modeDefault") }} />
       <div className="flex h-full items-end justify-end">
-        {!disabled && <ConfirmRemoveAction ariaLabel={t("ed.c.init.removeN", { n })} onClick={onRemove} className="h-9 w-9"
+        {!disabled && <ConfirmRemoveAction ariaLabel={t("ed.c.init.removeN", { n })} onClick={onRemove} className="h-8 w-8"
           wrapperClassName="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" />}
       </div>
     </div>
@@ -236,9 +254,9 @@ function FileRow({ base, dp, index, disabled, exerciseId, sizes, total, pendingD
         ? <div className="mt-1">
           <input ref={inputRef} type="file" aria-hidden="true" tabIndex={-1} className="hidden" onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ""; if (chosen) void upload(chosen) }} />
           {progress !== null
-            ? <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm"><Spinner size="sm" /><span>{t("ed.c.init.uploading", { percent: progress })}</span></div>
+            ? <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm"><Spinner size="sm" /><span>{t("ed.c.init.uploading", { percent: progress })}</span></div>
             : file?.Source
-              ? <div {...sourceProps} tabIndex={-1} className="flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
+              ? <div {...sourceProps} tabIndex={-1} className="flex h-8 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
                 <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 truncate font-mono text-[13px]">{file.Source.Name}</span>
                 {size !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(size)}</span>}

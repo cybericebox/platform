@@ -9,7 +9,12 @@
 
 // ── Task check ────────────────────────────────────────────────────────────────
 
-export type AnswerType = "flag" | "text"
+export type AnswerType = "flag" | "text" | "one" | "many" | "match"
+
+/** An item of a choice or of a matching table; without an ID the server makes one, a sent one is kept. */
+export type AnswerOptionDTO = { ID?: string; Text: string; Correct?: boolean }
+export type AnswerPairDTO = { LeftID?: string; Left: string; RightID?: string; Right: string }
+export type AnswerItemDTO = { ID?: string; Text: string }
 
 /** The participant types a value. flag: ICE{…} or template:ICE{…}; none = a random flag per instance. */
 export type AnswerCheckDTO = {
@@ -21,7 +26,39 @@ export type AnswerCheckDTO = {
   IgnoreCase?: boolean
   /** text only; absent = on. */
   Trim?: boolean | null
+  /** text only, instead of Values: every right spelling, and/or a regular expression the whole answer matches. */
+  Accept?: string[]
+  Pattern?: string
+  /** one, many. */
+  Options?: AnswerOptionDTO[]
+  /** match; Distractors are extra items of the right column. */
+  Pairs?: AnswerPairDTO[]
+  Distractors?: AnswerItemDTO[]
 }
+
+export type TaskKind = "practice" | "theory"
+export type ContentType = "text" | "image" | "video" | "embed" | "file"
+export type EmbedProvider = "youtube" | "vimeo"
+/** One block of a theory task. */
+export type ContentDTO = {
+  Type: ContentType
+  Doc?: Record<string, unknown>
+  FileID?: string
+  Name?: string
+  Alt?: string
+  Title?: string
+  Provider?: EmbedProvider
+  VideoID?: string
+  /** image, video, embed: the line shown under the block. */
+  Caption?: string
+  /** video, embed: the picture shown until the film is played. */
+  Poster?: ContentFileDTO
+  /** video: a WebVTT file. */
+  Subtitles?: ContentFileDTO
+  /** file, responses only. */
+  Size?: number
+}
+export type ContentFileDTO = { FileID: string; Name: string }
 
 export type StateMode = "once" | "continuous"
 
@@ -74,7 +111,8 @@ export type CustomObservationDTO = { Run: string; Interpreter?: string; User?: s
 
 /** One condition: a node device of the variant and exactly one observation. */
 export type ConditionDTO = {
-  DeviceID: string
+  /** Absent in a save while no device is chosen. */
+  DeviceID?: string
   /** Go duration, 1s to 1m. */
   Timeout?: string
   File?: FileObservationDTO
@@ -96,8 +134,18 @@ export type StateCheckDTO = {
   Conditions: ConditionDTO[]
 }
 
-/** Exactly one of Answer and State (a draft may have neither). */
+/** Exactly one of Answer and State (a draft may have none). */
 export type CheckDTO = { Answer?: AnswerCheckDTO; State?: StateCheckDTO }
+
+export const MIN_OPTIONS = 2
+export const MAX_OPTIONS = 10
+export const MAX_RIGHT_ITEMS = 12
+export const MAX_ITEM_TEXT = 200
+export const MAX_OPTION_TEXT = 500
+export const MAX_ACCEPT = 20
+export const MAX_PATTERN = 256
+export const MAX_CONTENT_BLOCKS = 100
+export const MAX_BLOCK_CAPTION = 300
 
 export const TASK_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/
 export const MAX_REQUIRES = 32
@@ -110,8 +158,12 @@ export const MAX_INPUT_HINT = 100
 
 export type AccessKind = "http" | "terminal" | "vnc" | "rdp"
 export const ACCESS_KINDS: readonly AccessKind[] = ["http", "terminal", "vnc", "rdp"]
-/** vnc and rdp are accepted and stored, but nothing serves them yet. */
-export const ACCESS_KINDS_SERVED: readonly AccessKind[] = ["http", "terminal"]
+/** What the editor offers. RDP is not a way in from outside (only through the VPN, straight to the host): it stays in the
+ * stored model for documents that hold it. */
+export const ACCESS_KINDS_OFFERED: readonly AccessKind[] = ["http", "terminal", "vnc"]
+/** rdp is accepted and stored, but nothing serves it. vnc (the screen of a VM) also depends on the platform and the
+ * laboratories: ask the lab capabilities before offering it. */
+export const ACCESS_KINDS_SERVED: readonly AccessKind[] = ["http", "terminal", "vnc"]
 export type AccessProtocol = "http" | "https"
 
 export type AccessDTO = {
@@ -131,6 +183,11 @@ export type AccessDTO = {
 export type DeviceProfile = "container" | "microvm" | "vm"
 export type DeviceSystem = "linux" | "windows"
 export type DeviceHardware = "fast" | "compatible"
+export type DeviceFirmware = "bios" | "uefi"
+/** The settings of a virtual machine (vm profile only); an absent key is its default: BIOS, 20 GiB, no clipboard. */
+export type DeviceVMDTO = { Firmware?: DeviceFirmware; DiskSizeGiB?: number; ClipboardAgent?: boolean }
+export const MAX_VM_DISK_GIB = 1024
+export const MAX_VM_INTERFACES = 8
 
 export type EnvVarDTO = {
   Name: string

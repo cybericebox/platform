@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, type ReactNode } from "react"
-import { t } from "@/i18n/t"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/utils/cn"
 
@@ -25,6 +25,7 @@ export function Field({ label, required = false, hint, error, className, childre
   className?: string
   children: (control: FieldControlProps) => ReactNode
 }) {
+  const t = useT()
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined

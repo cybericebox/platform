@@ -9,7 +9,7 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
  * When it cannot add (a limit), it stays focusable and says why in a tooltip, instead of going silently grey.
  */
 export function SectionAddButton({ label, onClick, blockedReason }: { label: string; onClick: () => void; blockedReason?: string | null }) {
-  const button = <Button type="button" variant="outline" size="sm" aria-disabled={blockedReason ? true : undefined}
+  const button = <Button type="button" variant="outline" aria-disabled={blockedReason ? true : undefined}
     className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     onClick={() => { if (!blockedReason) onClick() }}>
     <Plus aria-hidden="true" className="mr-1 h-4 w-4" />{label}

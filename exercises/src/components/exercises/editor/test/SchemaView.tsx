@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { ExternalLink, History, Maximize2, Terminal, X } from "lucide-react"
@@ -9,8 +10,8 @@ import type { NormalizedTopology } from "@/api/exercises/versions"
 import { TopologyDiagram, type TopologyNodeStatus } from "@/components/exercises/TopologyDiagram"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { t } from "@/i18n/t"
 import { labNodeInfo, labTopology } from "@/lib/labTopology"
+import { cableStatusByConnection } from "@/lib/labConsole"
 import { hasConsole, isDeviceFailed, stageFor, type DeviceStage } from "@/lib/testLab"
 import { SidePanel, SummaryList, type SummaryRow } from "../kit/SidePanel"
 import { deviceKindText, initText, stageText, type DeviceActions } from "./DeviceList"
@@ -39,12 +40,15 @@ export function SchemaView({ topology, status, selected, onSelect }: {
   selected: string | null
   onSelect: (key: string | null) => void
 }) {
+  useLang()
   const shown = useMemo(() => labTopology(topology), [topology])
   const statuses = Object.fromEntries(topology.Devices.map((device) => [device.ID, nodeStatusOf(stageFor(device, status))]))
+  // A console line that is down is drawn in the warning colour, with its reason.
+  const lines = useMemo(() => cableStatusByConnection(topology, status), [topology, status])
 
   return <div className="absolute inset-0">
     <TopologyDiagram topology={shown} selectedNodes={selected ? [selected] : []} onNodeSelect={onSelect} onCanvasSelect={() => onSelect(null)}
-      nodeStatus={statuses} minPortLabelScale={PORT_LABEL_MIN_SCALE} />
+      nodeStatus={statuses} edgeStatus={lines} minPortLabelScale={PORT_LABEL_MIN_SCALE} />
   </div>
 }
 
@@ -56,6 +60,7 @@ function NodeCard({ topology, status, nodeKey, actions, onClose }: {
   actions: DeviceActions
   onClose: () => void
 }) {
+  const t = useT()
   const info = labNodeInfo(topology, nodeKey, status)
   if (!info) return null
   if (info.kind !== "device") {
@@ -84,7 +89,7 @@ function NodeCard({ topology, status, nodeKey, actions, onClose }: {
           aria-label={t("ed.d.dev.openConsoleNamed", { device: device.Name })} onClick={() => actions.openConsole(device.Name)}><Terminal aria-hidden="true" size={16} /></Button></span>
       </HoverTooltip>}
     </div>
-    <Button type="button" variant="outline" size="sm" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
+    <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
   </> : undefined}>
     <SummaryList rows={rows} />
   </SidePanel>
@@ -98,6 +103,7 @@ export function SchemaFull({ open, onClose, topology, status, actions }: {
   status: DeployStatus | null
   actions: DeviceActions
 }) {
+  const t = useT()
   const [selected, setSelected] = useState<string | null>(null)
   const ready = topology.Devices.filter((device) => stageFor(device, status).kind === "ready").length
   return <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) { setSelected(null); onClose() } }}>
@@ -128,6 +134,7 @@ export function SchemaTab({ topology, status, selected, onSelect, onFull }: {
   onSelect: (key: string | null) => void
   onFull: () => void
 }) {
+  const t = useT()
   const stages = topology.Devices.map((device) => stageFor(device, status))
   const busy = stages.filter((stage) => stage.kind !== "ready" && !isDeviceFailed(stage)).length
   const failed = stages.filter(isDeviceFailed).length

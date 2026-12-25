@@ -20,13 +20,14 @@ import { downloadInChunks } from "@/api/exercises/chunkedDownload"
 import { forgetChunkedUpload, uploadChunks, uploadInChunks } from "@/api/exercises/chunkedUpload"
 import { normalizeExercise, type Exercise, type RawExercise } from "@/api/exercises/catalog"
 import type { ImportReport } from "@/api/exercises/archiveImport"
+import { readPublishWarnings, type PublishWarning } from "@/api/exercises/publishWarnings"
 
 const BASE = "/api/exercises"
 
 /** Backend limit per export request. */
 export const EXPORT_LIMIT = 100
 
-export type ExportInput = { IDs: string[]; IncludeSecrets: boolean; Password: string; IncludeImages?: boolean }
+export type ExportInput = { IDs: string[]; IncludeSecrets: boolean; Password: string; IncludeImages?: boolean; IncludeSources?: boolean }
 export type ExportedArchive = { blob: Blob; filename: string }
 
 export type StoredExport = { FileID: string; Name: string }
@@ -47,7 +48,10 @@ export async function createExport(input: ExportInput, onStage?: (stage: Archive
   if (input.IDs.length === 0 || input.IDs.length > EXPORT_LIMIT) {
     throw new RangeError(`export accepts 1..${EXPORT_LIMIT} exercises`)
   }
-  const body: ExportInput = input.IncludeSecrets ? { ...input } : { IDs: input.IDs, IncludeSecrets: false, Password: "" }
+  // Secrets and sources both make the archive password-protected.
+  const body: ExportInput = input.IncludeSecrets || input.IncludeSources ? { ...input } : { IDs: input.IDs, IncludeSecrets: false, Password: "" }
+  if (input.IncludeSources) body.IncludeSources = true
+  else delete body.IncludeSources
   if (input.IncludeImages) body.IncludeImages = true
   else delete body.IncludeImages
   const answer = await apiPost<StoredExport | Started>(`${BASE}/export`, body)
@@ -64,10 +68,6 @@ export async function downloadExport(stored: StoredExport, idCount: number, onPr
   return { blob, filename: name || stored.Name || (idCount === 1 ? "exercise.cybericebox.zip" : "exercises.cybericebox.zip") }
 }
 
-export async function exportExercises(input: ExportInput, onProgress?: (percent: number) => void, onStage?: (stage: ArchiveStage) => void): Promise<ExportedArchive> {
-  return downloadExport(await createExport(input, onStage), input.IDs.length, onProgress)
-}
-
 /** A ready-to-import example task archive. */
 export async function downloadImportExample(): Promise<ExportedArchive> {
   const { blob, filename } = await apiGetBlob(`${BASE}/import/example`)
@@ -76,13 +76,14 @@ export async function downloadImportExample(): Promise<ExportedArchive> {
 
 /** What an import start came to: the tasks created at once, or (an archive naming image files) a job to follow. */
 /** «unchanged»: an update the server skipped because the archive brought nothing new. */
-export type ImportResult = { ItemKey: string; Mode: "new" | "update" | "unchanged"; ExerciseID: string; Report?: ImportReport }
-export type ImportAnswer = RawExercise[] | null | { JobID: string } | { Exercises: RawExercise[] | null; Results: ImportResult[]; Created: number; Updated: number; Unchanged?: number }
-export type ImportStart = { kind: "done"; exercises: Exercise[]; results?: ImportResult[]; created?: number; updated?: number; unchanged?: number } | { kind: "job"; jobID: string }
+/** Warnings (never blocking) may come per result or for the whole answer; an older backend sends none. */
+export type ImportResult = { ItemKey: string; Mode: "new" | "update" | "unchanged"; ExerciseID: string; Report?: ImportReport; Warnings?: PublishWarning[] }
+export type ImportAnswer = RawExercise[] | null | { JobID: string } | { Exercises: RawExercise[] | null; Results: ImportResult[]; Created: number; Updated: number; Unchanged?: number; Warnings?: PublishWarning[] }
+export type ImportStart = { kind: "done"; exercises: Exercise[]; results?: ImportResult[]; created?: number; updated?: number; unchanged?: number; warnings?: PublishWarning[] } | { kind: "job"; jobID: string }
 
 export function normalizeImportStart(answer: ImportAnswer): ImportStart {
   if (isJob(answer)) return { kind: "job", jobID: answer.JobID }
-  if (answer && !Array.isArray(answer)) return { kind: "done", exercises: (answer.Exercises ?? []).map(normalizeExercise), results: answer.Results ?? [], created: answer.Created, updated: answer.Updated, unchanged: answer.Unchanged ?? 0 }
+  if (answer && !Array.isArray(answer)) return { kind: "done", exercises: (answer.Exercises ?? []).map(normalizeExercise), results: answer.Results ?? [], created: answer.Created, updated: answer.Updated, unchanged: answer.Unchanged ?? 0, warnings: readPublishWarnings(answer.Warnings) }
   return { kind: "done", exercises: (answer ?? []).map(normalizeExercise) }
 }
 
@@ -128,7 +129,8 @@ export async function startImport(
 }
 
 /** The full example task document in both formats (the real example/exercise.yaml and its JSON form). */
-export type ImportExampleDocument = { Yaml: string; Json: string }
+export type LabExample = { Name: string; TitleUK: string; TitleEN: string; Text: string }
+export type ImportExampleDocument = { Yaml: string; Json: string; Examples?: LabExample[] }
 
 /** The guide's complete example: GET /import/example/document answers {Yaml, Json}; same rights as the example archive. */
 export function getImportExampleDocument(): Promise<ImportExampleDocument> {

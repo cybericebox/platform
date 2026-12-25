@@ -16,6 +16,8 @@ export type LabKind =
   | "bootstrap"
   | "checks"
   | "vpnReverse"
+  | "consoleCables"
+  | "startOrder"
 
 export type LabSupport = { state: "ok" | "warn" | "disabled"; reason: string }
 
@@ -27,6 +29,8 @@ function valueOf(caps: LabCapabilities, kind: LabKind): LabSupportValue {
   if (kind === "bootstrap") return caps.Bootstrap
   if (kind === "checks") return caps.Checks
   if (kind === "vpnReverse") return caps.VPNReverse
+  if (kind === "consoleCables") return caps.ConsoleCables ?? "unknown"
+  if (kind === "startOrder") return caps.StartOrder ?? "unknown"
   if ("observation" in kind) {
     const key = kind.observation === "file.type" || kind.observation === "file.checksum" ? kind.observation : OBSERVATION_WIRE[kind.observation]
     return caps.Observations[key]
@@ -38,6 +42,8 @@ function valueOf(caps: LabCapabilities, kind: LabKind): LabSupportValue {
 const OK: LabSupport = { state: "ok", reason: "" }
 
 export function labSupport(caps: LabCapabilities | null | undefined, kind: LabKind): LabSupport {
+  // The platform setting of node profiles is a fact of its own: it holds before any laboratory has reported.
+  if (typeof kind === "object" && "profile" in kind && caps?.PlatformProfiles?.[kind.profile] === false) return { state: "disabled", reason: t("ed.c.profile.notOffered") }
   if (!caps || !caps.Known) return OK
   const value = valueOf(caps, kind)
   if (value === "none") return { state: "disabled", reason: t("ed.ui.lab.none") }

@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 import { FieldHelp } from "@/components/ui/field-help"
 import type { HelpContent } from "@/components/ui/help-content"
@@ -35,22 +35,25 @@ export function FieldLabel({ text, required = false, help, helpText, helpLines, 
   className?: string
   labelClassName?: string
   /** `span` for a heading or a group caption that is not bound to one control. */
-  as?: "label" | "span" | "h3" | "h4"
+  as?: "label" | "span" | "h2" | "h3" | "h4"
   /** Extra inline content after the «?» (a badge). */
   children?: ReactNode
 }) {
+  const t = useT()
   const [lead, last] = splitLast(text)
   const hasHelp = Boolean(help || helpText || helpLines)
   const textProps = Tag === "label" && htmlFor ? { htmlFor } : {}
-  return <div className={cn("min-h-6 text-sm leading-5", className)}>
+  // A label bound to a control stands over it: the gap is its own, so two fields side by side always line up. A label
+  // in a row (beside a switch) passes mb-0.
+  return <div className={cn("min-h-6 text-sm leading-5", (Tag === "span" || (htmlFor && Tag === "label")) && "mb-1", className)}>
     <Tag id={id} {...textProps} className={cn("inline font-medium text-foreground", labelClassName)}>
       {lead}
       <span className="whitespace-nowrap">
         {last}
-        {required && <>
+        {required && <span data-required-mark>
           <span className="text-destructive" aria-hidden="true">*</span>
           <span className="sr-only">{t("admin.ex.field.required")}</span>
-        </>}
+        </span>}
       </span>
     </Tag>
     {hasHelp && <>{GLUE}<span className="ml-1 inline-flex align-middle"><FieldHelp help={help} text={helpText} lines={helpLines} /></span></>}

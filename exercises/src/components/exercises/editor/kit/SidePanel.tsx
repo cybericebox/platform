@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { X } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { cn } from "@/utils/cn"
@@ -21,6 +21,7 @@ export function SidePanel({ title, subtitle, onClose, footer, children, classNam
   children: ReactNode
   className?: string
 }) {
+  const t = useT()
   return <aside data-side-panel aria-label={title} className={cn("flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-background", className)}>
     <header className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
       <div className="min-w-0">

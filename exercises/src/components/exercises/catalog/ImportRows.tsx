@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { clearImportReplacement, readImportReplacement, type ImportReplacementMarker } from "@/lib/importReplacement"
@@ -7,7 +8,6 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { useRole } from "@/lib/useRole"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { formatBytes } from "@/lib/formatBytes"
 import { dismissImportJob, useImportJobs } from "@/lib/importJobs"
@@ -20,6 +20,7 @@ import { importStagePercent, importStageText } from "@/lib/importStage"
  * dialog on the error. Nothing here blocks the catalog.
  */
 export function ImportRows({ onDetails }: { onDetails: (jobID: string) => void }) {
+  const t = useT()
   const jobs = useImportJobs().filter((job) => job.state !== "done" || Boolean(job.results?.length))
   const { me } = useRole()
   const [recovery, setRecovery] = useState<ImportReplacementMarker | null>(null)
@@ -34,7 +35,7 @@ export function ImportRows({ onDetails }: { onDetails: (jobID: string) => void }
   return <div className="catalog-strips">
     {recovery && !jobs.some(job => job.jobID === recovery.jobID) && <div className="catalog-strip" data-import-recovery>
       <span className="min-w-0 flex-1 truncate">{t(recovery.state === "unknown" ? "admin.exImport.update.unknown" : "admin.exImport.resultTitle")}</span>
-      <Button type="button" size="sm" variant="outline" onClick={() => onDetails(recovery.jobID ?? "")}>{t("admin.exImport.details")}</Button>
+      <Button type="button" variant="outline" onClick={() => onDetails(recovery.jobID ?? "")}>{t("admin.exImport.details")}</Button>
       <DismissButton onClick={() => { if (me?.ID) clearImportReplacement(me.ID, "__catalog__"); setRecovery(null) }} />
     </div>}
     {jobs.map((job) => {
@@ -56,7 +57,7 @@ export function ImportRows({ onDetails }: { onDetails: (jobID: string) => void }
         {!failed && job.stage === "images" && job.bytesTotal > 0
           ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("admin.exImport.bytes", { done: formatBytes(job.bytesPushed), total: formatBytes(job.bytesTotal) })}</span>
           : !failed && percent !== null ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{percent}%</span> : null}
-        <Button type="button" size="sm" variant="outline" onClick={() => onDetails(job.jobID)}>{t("admin.exImport.details")}</Button>
+        <Button type="button" variant="outline" onClick={() => onDetails(job.jobID)}>{t("admin.exImport.details")}</Button>
         {(done || failed) && <DismissButton onClick={() => dismissImportJob(job.jobID)} />}
       </div>
     })}
@@ -65,6 +66,7 @@ export function ImportRows({ onDetails }: { onDetails: (jobID: string) => void }
 
 /** Hides a finished or failed import's strip (nothing is lost: the tasks are in the catalog, the error in the details). */
 function DismissButton({ onClick }: { onClick: () => void }) {
+  const t = useT()
   return <HoverTooltip text={t("admin.exImport.dismiss")}>
     <Button type="button" size="icon" variant="ghost" aria-label={t("admin.exImport.dismiss")} onClick={onClick}><X aria-hidden="true" className="h-4 w-4" /></Button>
   </HoverTooltip>

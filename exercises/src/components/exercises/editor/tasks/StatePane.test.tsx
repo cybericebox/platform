@@ -106,10 +106,10 @@ describe("StatePane: conditions", () => {
     expect(within(rows[1]).queryByLabelText("ed.b.cond.port.port")).toBeNull()
   })
 
-  it("adds a condition on the first node device and opens it; moves and removes", () => {
+  it("adds a condition with no device chosen and opens it; moves and removes", () => {
     const { values } = renderState()
     fireEvent.click(screen.getByRole("button", { name: "ed.b.state.addCondition" }))
-    expect(conditions(values).map((c) => [c.DeviceID, c.Kind])).toEqual([["d1", "file"], ["d1", "file"]])
+    expect(conditions(values).map((c) => [c.DeviceID, c.Kind])).toEqual([["d1", "file"], ["", "file"]])
     expect(screen.getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getAllByLabelText("ed.b.cond.file.path")).toHaveLength(2)
     fireEvent.click(within(screen.getAllByRole("listitem")[1]).getAllByRole("button", { name: "ed.b.state.conditionRemove" })[0])
@@ -122,6 +122,11 @@ describe("StatePane: conditions", () => {
     expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["web", "db"])
     fireEvent.click(screen.getByRole("menuitemradio", { name: "db" }))
     expect(conditions(values)[0].DeviceID).toBe("d2")
+  })
+
+  it("says beside the device that none is chosen, before anything is published", () => {
+    renderState([emptyCondition("file")])
+    expect(screen.getByRole("alert")).toHaveTextContent("ed.b.val.deviceRequired")
   })
 
   it("is empty: one fixed empty state, add button", () => {
@@ -349,7 +354,9 @@ describe("what the laboratories can run", () => {
   it(`without laboratory support for state checks the kind "State" says why and does not switch`, () => {
     const { values } = renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, { caps: { ...caps, Checks: "none" }, variants: [{ tasks: [task("task_1", "T")], devices: devices() }] })
     expect(screen.getByRole("status")).toHaveTextContent("ed.ui.lab.none")
-    fireEvent.click(screen.getByRole("radio", { name: "ed.b.kind.state" }))
+    fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.check.kindAria" }), { button: 0, ctrlKey: false })
+    expect(screen.getByRole("menuitemradio", { name: /ed\.b\.kind\.state(?!Note)/ })).toHaveAttribute("data-disabled")
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /ed\.b\.kind\.state(?!Note)/ }))
     expect(values().Variants[0].Tasks[0].Check.Kind).toBe("answer")
   })
 })

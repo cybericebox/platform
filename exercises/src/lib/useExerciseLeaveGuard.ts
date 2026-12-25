@@ -1,21 +1,19 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 /**
- * Guard in-app navigation. Reload is deliberately left alone, except for `warnOnUnload`
- * (a tab close or reload that would leave work only this browser holds).
+ * Guard in-app navigation. Reload and tab close are left to useReloadGuard.
  * A link with data-allow-leave is an explicit exit and is never held back.
  */
-export function useExerciseLeaveGuard(shouldGuard: boolean | (() => boolean), warnOnUnload?: () => boolean) {
+export function useExerciseLeaveGuard(shouldGuard: boolean | (() => boolean)) {
   const router = useRouter()
   const guardRef = useRef(shouldGuard)
   const [destination, setDestination] = useState<string | null>(null)
   const bypassRef = useRef(false)
 
-  const warnRef = useRef(warnOnUnload)
-  useEffect(() => { guardRef.current = shouldGuard; warnRef.current = warnOnUnload })
+  useEffect(() => { guardRef.current = shouldGuard })
 
   useEffect(() => {
     // Read the location at event time: the page may swap its own address in place
@@ -47,16 +45,9 @@ export function useExerciseLeaveGuard(shouldGuard: boolean | (() => boolean), wa
       if (nav.navigationType === "reload" || nav.navigationType === "replace" || !nav.canIntercept) return
       if (request(nav.destination.url)) event.preventDefault()
     }
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (bypassRef.current || !warnRef.current?.()) return
-      event.preventDefault()
-      event.returnValue = ""
-    }
     document.addEventListener("click", onClick, true)
     navigation?.addEventListener("navigate", onNavigate)
-    window.addEventListener("beforeunload", onBeforeUnload)
     return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload)
       document.removeEventListener("click", onClick, true)
       navigation?.removeEventListener("navigate", onNavigate)
     }
@@ -64,6 +55,8 @@ export function useExerciseLeaveGuard(shouldGuard: boolean | (() => boolean), wa
 
   const cancelLeave = () => setDestination(null)
   const allowNavigation = () => { bypassRef.current = true }
+  /** True once the page itself decided to leave (nothing more to ask). */
+  const bypassed = useCallback(() => bypassRef.current, [])
   const finishLeave = () => {
     if (!destination) return
     allowNavigation()
@@ -71,5 +64,5 @@ export function useExerciseLeaveGuard(shouldGuard: boolean | (() => boolean), wa
     else window.location.assign(destination)
     setDestination(null)
   }
-  return { destination, cancelLeave, finishLeave, allowNavigation }
+  return { destination, cancelLeave, finishLeave, allowNavigation, bypassed }
 }

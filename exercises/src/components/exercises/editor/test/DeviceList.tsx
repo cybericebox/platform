@@ -1,7 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
-import { ChevronRight, CircleCheck, Clock, ExternalLink, History, TriangleAlert, Terminal, MoreHorizontal } from "lucide-react"
+import { ChevronRight, CircleCheck, Clock, ExternalLink, History, TriangleAlert, Terminal, MoreHorizontal, Monitor } from "lucide-react"
 
 import { resetDeployDevice, type DeployDeviceStatus, type DeployStatus } from "@/api/exercises/deploy"
 import type { NormalizedDevice, NormalizedTopology } from "@/api/exercises/versions"
@@ -23,6 +24,10 @@ import { cn } from "@/utils/cn"
 
 /** The words for where a device is on its way up. */
 export function stageText(stage: DeviceStage, device: DeployDeviceStatus | undefined): string {
+  const after = device?.Scheduling?.Failure?.Dependency
+  if (stage.kind === "failed" && after) return t("ed.d.dev.dependencyFailed", { device: after })
+  const waits = device?.WaitingFor ?? []
+  if (waits.length && (stage.kind === "waiting" || stage.kind === "queued" || stage.kind === "starting")) return t("ed.d.dev.waitingFor", { devices: waits.join(", ") })
   switch (stage.kind) {
     case "ready": return t("ed.d.dev.ready")
     case "failed": return t("ed.d.dev.failed", { reason: failureReasonLabel(device?.Scheduling?.Failure?.Reason ?? "") })
@@ -43,6 +48,7 @@ export function initText(stage: DeviceStage): string {
 }
 
 function StageIcon({ stage }: { stage: DeviceStage }) {
+  const t = useT()
   if (stage.kind === "ready") return <CircleCheck aria-hidden="true" size={18} className="text-[var(--ib-ok)]" />
   if (stage.kind === "failed" || stage.kind === "initFailed") return <TriangleAlert aria-hidden="true" size={18} className="text-destructive" />
   if (stage.kind === "waiting" || stage.kind === "queued") return <Clock aria-hidden="true" size={18} className="text-muted-foreground" />
@@ -60,6 +66,7 @@ function Segments({ stage }: { stage: DeviceStage }) {
 
 /** Resets one device to its initial image after a danger confirmation. */
 export function ResetDeviceDialog({ deployId, device, onClose }: { deployId: string; device: string | null; onClose: () => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function reset() {
@@ -84,6 +91,7 @@ export function ResetDeviceDialog({ deployId, device, onClose }: { deployId: str
 export type DeviceActions = {
   openWeb: (device: string, port: number) => void
   openConsole: (device: string) => void
+  openScreen: (device: string) => void
   askReset: (device: string) => void
   openingKey: string | null
   /** Why the console cannot be used in every lab, or "" when it can. */
@@ -92,7 +100,7 @@ export type DeviceActions = {
 
 /** The kind of a device in words: a node is “Node”, a hub “hub”, a switch “switch”. */
 const DEVICE_KIND_KEY: Record<NormalizedDevice["Type"], string> = { node: "node", hub: "hub", "unmanaged-switch": "switch", vpn_gateway: "vpnGateway", internet_gateway: "internetGateway" }
-export const deviceKindText = (device: NormalizedDevice) => t(`ed.d.dev.kind.${DEVICE_KIND_KEY[device.Type]}`)
+export const deviceKindText = (device: NormalizedDevice) => t(`ed.d.dev.kind.${device.Type === "node" && device.Profile === "vm" ? "vm" : DEVICE_KIND_KEY[device.Type]}`)
 
 function DeviceRow({ device, live, status, topology, expanded, onToggle, actions, deployId, author }: {
   device: NormalizedDevice
@@ -105,19 +113,25 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
   deployId: string
   author: boolean
 }) {
+  const t = useT()
   const stage = stageFor(device, status)
   const isNode = device.Type === "node"
   const failed = stage.kind === "failed" || stage.kind === "initFailed"
   const open = isNode && (failed ? !expanded : expanded)
   const web = (status?.Access ?? []).filter((access) => access.Device === device.Name)
   const ready = stage.kind === "ready"
+  const screen = device.Profile === "vm" && device.Access.some((entry) => entry.Kind === "vnc")
   const info = labNodeInfo(topology, device.ID, status)
   const rows: [string, React.ReactNode][] = []
   if (info?.kind === "device" && info.interfaces.length > 0) rows.push([t("ed.d.dev.address"), info.interfaces.map((iface) => <div key={iface.name} className="font-mono">{iface.name} {iface.dhcp ? t("admin.exTest.card.dhcp") : iface.address}</div>)])
   rows.push([t("ed.d.dev.init"), initText(stage)])
   if (author && stage.hasInit && device.Bootstrap.Timeout) rows.push([t("ed.d.dev.limit"), <span key="limit" className="font-mono">{device.Bootstrap.Timeout}</span>])
-  const access = [web.length > 0 ? t("ed.d.dev.accessWeb", { port: web[0].Port, protocol: web[0].Protocol }) : "", hasConsole(device) ? t("ed.d.dev.accessConsole") : ""].filter(Boolean)
+  const access = [web.length > 0 ? t("ed.d.dev.accessWeb", { port: web[0].Port, protocol: web[0].Protocol }) : "", hasConsole(device) ? t("ed.d.dev.accessConsole") : "", screen ? t("ed.d.dev.accessScreen") : ""].filter(Boolean)
   if (access.length > 0) rows.push([t("ed.d.dev.access"), access.join(", ")])
+  if (device.Profile === "vm" && live?.Guest) {
+    rows.push([t("ed.d.dev.guest"), t(live.Guest.GuestAgent ? "ed.d.dev.agentOn" : "ed.d.dev.agentOff")])
+    if (device.VM?.ClipboardAgent) rows.push([t("ed.d.dev.clipboard"), t(live.Guest.ClipboardAgent ? "ed.d.dev.agentOn" : "ed.d.dev.agentOff")])
+  }
 
   return <div data-device={device.Name} data-stage={stage.kind} className="border-b border-border last:border-b-0">
     <div className="group relative flex items-start gap-1 py-2">
@@ -134,6 +148,9 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
       {isNode && <div className="absolute right-7 top-1.5 flex items-center rounded-md bg-background opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
         {hasConsole(device) && <HoverTooltip text={actions.consoleReason || t(ready ? "ed.d.dev.openConsole" : "ed.d.dev.consoleLater")}>
           <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={!ready || Boolean(actions.consoleReason)} aria-label={t("ed.d.dev.openConsoleNamed", { device: device.Name })} onClick={() => actions.openConsole(device.Name)}><Terminal aria-hidden="true" size={16} /></Button></span>
+        </HoverTooltip>}
+        {screen && <HoverTooltip text={t(ready ? "ed.d.dev.openScreen" : "ed.d.dev.screenLater")}>
+          <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={!ready} aria-label={t("ed.d.dev.openScreenNamed", { device: device.Name })} onClick={() => actions.openScreen(device.Name)}><Monitor aria-hidden="true" size={16} /></Button></span>
         </HoverTooltip>}
         {web.length > 0 && <HoverTooltip text={t(ready ? "ed.d.dev.openWeb" : "ed.d.dev.webLater", { device: device.Name })}>
           <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" busy={actions.openingKey === `${web[0].Device}:${web[0].Port}`} disabled={!ready || actions.openingKey !== null}
@@ -163,7 +180,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
       {stage.kind === "initFailed" && <div role="alert" className="space-y-2 rounded-md bg-destructive/10 p-3 text-xs text-foreground">
         <div className="flex items-start gap-2 font-medium"><TriangleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-destructive" />
           <span>{stage.reason ? t("ed.d.dev.initFailedReason", { reason: stage.reason }) : t("ed.d.dev.initFailed")}</span></div>
-        <Button type="button" variant="outline" size="sm" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
+        <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
       </div>}
       {live && stage.kind === "ready" && <DeviceLiveInfo deployId={deployId} device={live} />}
     </div>}
@@ -172,6 +189,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
 
 /** While the lab starts: how long it has been going, plus a calm second line after 30 s. Mounted only while starting. */
 function StartBar({ status }: { status: DeployStatus | null }) {
+  const t = useT()
   const longWait = useLongWait(status)
   const queuedAt = earliestQueuedAt(status?.Devices)
   const [since] = useState(() => Date.now())
@@ -189,6 +207,7 @@ function StartBar({ status }: { status: DeployStatus | null }) {
 
 /** The first stage, before any device is known: the crest in the middle of the block, with the place in the queue. */
 function CreatingBlock({ chip, queueMessage }: { chip: LabChip; queueMessage: string | null }) {
+  const t = useT()
   return <div className="flex min-h-64 flex-1 flex-col items-center justify-center gap-3 text-center">
     <Spinner size="lg" label={t("ed.d.dock.creating")} />
     <p className="text-sm text-muted-foreground">{t(chip.kind === "removing" ? "ed.d.dock.removing" : "ed.d.dock.creating")}</p>
@@ -208,6 +227,7 @@ export function DeviceList({ topology, status, chip, deployId, expanded, onToggl
   actions: DeviceActions
   author: boolean
 }) {
+  const t = useT()
   if (!status || chip.kind === "creating" || chip.kind === "queued" || chip.kind === "removing") {
     const queue = chip.queuePosition !== null ? t("ed.d.dock.queue", { position: chip.queuePosition, length: status?.Queue?.Length ?? chip.queuePosition }) : null
     return <CreatingBlock chip={chip} queueMessage={queue} />

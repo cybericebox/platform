@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { CircleAlert } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useEditor } from "./context"
@@ -11,6 +11,7 @@ import { useEditor } from "./context"
  * navigates; each message also sits beside its own field.
  */
 export function IssuesDialog() {
+  const t = useT()
   const { issues, closeDialog, goToField } = useEditor()
   if (!issues) return null
   const test = issues.mode === "test"
@@ -26,7 +27,7 @@ export function IssuesDialog() {
           <span className="flex min-w-0 items-start gap-2 text-sm text-foreground">
             <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-destructive" /><span className="break-words">{issue.text}</span>
           </span>
-          <Button type="button" variant="outline" size="sm" className="h-8 shrink-0" onClick={() => go(issue.path)}>{t("ed.shell.issues.go")}</Button>
+          <Button type="button" variant="outline" className="h-8 shrink-0" onClick={() => go(issue.path)}>{t("ed.shell.issues.go")}</Button>
         </li>)}
       </ul>
       <DialogFooter>

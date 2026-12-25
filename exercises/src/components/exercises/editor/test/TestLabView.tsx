@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { appPath } from "@/lib/language"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -10,7 +12,8 @@ import { destroyDeploy, extendDeploy, listDeploys, type DeployListItem, type Dep
 import { getExerciseCapabilities, type LabCapabilities } from "@/api/exercises/capabilities"
 import { getExercise, type Exercise } from "@/api/exercises/catalog"
 import { unavailableImagesOf, type ImageAvailability } from "@/api/exercises/imageCheck"
-import { getVersion, type NormalizedVariant, type VersionResources } from "@/api/exercises/versions"
+import { getVersion, type NarrativeDTO, type NormalizedVariant, type VersionResources } from "@/api/exercises/versions"
+import { withInheritedLists } from "@/lib/linkedVariants"
 import { isGatewayType } from "@/lib/gatewayTypes"
 import { DeviceFailure } from "@/components/exercises/DeviceLiveInfo"
 import { NoRoomPanel } from "@/components/exercises/NoRoomPanel"
@@ -21,7 +24,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { formatClock } from "@/lib/bookingFormat"
 import { failedDevices, imageWarningText } from "@/lib/deviceLive"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -32,21 +34,29 @@ import { deviceStage, isDeviceFailed, labChip, stateTaskView, vpnView } from "@/
 import { PopupBlockedError, useDeployTest } from "@/lib/useDeployTest"
 import { useLeaseClock } from "@/lib/useLeaseClock"
 import { useOtherLabsRunning } from "@/lib/useOtherLabsRunning"
+import { useDossier } from "@/lib/useDossier"
+import { humanAttacks } from "@/lib/labConsole"
 import { cn } from "@/utils/cn"
 import { LabCapabilitiesProvider, useLabSupport } from "../labCapabilities"
-import { ConsolePanel } from "./ConsolePanel"
+import { AccessBar } from "./AccessBar"
 import { type DeviceActions, ResetDeviceDialog } from "./DeviceList"
 import { LabDock, type DockTab } from "./LabDock"
 import { LabHeader } from "./LabHeader"
+import { hasIntro, ModuleIntro } from "./ModuleIntro"
 import { ParticipantTask, taskKindKey } from "./ParticipantTask"
 import { SchemaFull } from "./SchemaView"
-import { TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
+import { SplitHandle } from "./SplitHandle"
+import { WindowGrid } from "./WindowGrid"
+import { accessId, labAccess, layoutsFor, MAX_WINDOWS, type LabAccess, type WindowKind, type WindowLayout } from "./windows"
+import { INTRO, TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
 import { CONSOLE_PORT, participantValues, PENDING_STATUS, STATIC_STATUS } from "./taskValues"
+import { functionalAllowed } from "@/lib/consent"
+import { STORAGE_LAB_DOCK_SHOWN } from "@/lib/storageKeys"
 
 /** What the page was opened with: a running deploy, or a variant to start one for (and for how long). */
-export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null }
+export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null; noLab?: boolean }
 
-type Meta = { exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null }
+type Meta = { cover?: Exercise["Cover"]; exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null; narrative?: NarrativeDTO }
 type Load = { state: "loading" } | { state: "error"; cause: unknown } | { state: "ready"; meta: Meta }
 
 /** A deploy the list no longer knows: ended, or its lease ran out. */
@@ -56,7 +66,9 @@ class DeployGoneError extends Error {}
 const ENDING_SOON_MS = 5 * 60000
 /** The panel sits beside the task from this width up; below it, it slides over the page. */
 const WIDE_QUERY = "(min-width: 1100px)"
-const DOCK_SHOWN_KEY = "cib_lab_dock_shown"
+/** From this width up the list of tasks keeps its names beside the open windows; below it, only the numbers stay. */
+const ROOMY_QUERY = "(min-width: 1700px)"
+const DOCK_SHOWN_KEY = STORAGE_LAB_DOCK_SHOWN
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -69,11 +81,12 @@ function useMedia(query: string): boolean {
 /** A value kept in localStorage; storage may be unavailable, then it just lives for the visit. */
 function usePersistedFlag(key: string, initial: boolean): [boolean, (value: boolean) => void] {
   const [value, setValue] = useState(() => { try { const raw = window.localStorage.getItem(key); return raw === null ? initial : raw === "true" } catch { return initial } })
-  return [value, (next) => { setValue(next); try { window.localStorage.setItem(key, String(next)) } catch { /* best effort */ } }]
+  return [value, (next) => { setValue(next); try { if (functionalAllowed()) window.localStorage.setItem(key, String(next)) } catch { /* best effort */ } }]
 }
 
 /** The images a test start could not pull, each with its reason. */
 function UnavailableImages({ images }: { images: ImageAvailability[] }) {
+  const t = useT()
   if (images.length === 0) return null
   return <ul aria-label={t("exercises.image.unavailableList")} className="w-full max-w-xl space-y-2 text-left">
     {images.map((item) => <li key={item.Image} className="min-w-0 rounded-md border border-border px-3 py-2">
@@ -99,6 +112,7 @@ export function TestLabView(props: { exerciseId: string; initial: TestLabInitial
 }
 
 function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial: TestLabInitial }) {
+  const t = useT()
   const router = useRouter()
   const support = useLabSupport()
   // What the page opened with; the address changes under it once the lab exists.
@@ -124,9 +138,20 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const [schemaSelected, setSchemaSelected] = useState<string | null>(null)
   const [schemaFull, setSchemaFull] = useState(false)
   const [resetDevice, setResetDevice] = useState<string | null>(null)
-  const [consoleDevice, setConsoleDevice] = useState<string | null>(null)
-  const consoleRef = useRef<HTMLDivElement>(null)
+  // The windows into the lab, in the order they were opened; the task beside them and its share of the width.
+  const [windows, setWindows] = useState<readonly string[]>([])
+  const [taskShown, setTaskShown] = useState(true)
+  const [taskShare, setTaskShare] = useState(38)
+  const [layouts, setLayouts] = useState<Readonly<Record<string, WindowLayout>>>({})
+  const [fullWindow, setFullWindow] = useState<string | null>(null)
+  // A narrow screen shows the task or one window at a time.
+  const [narrowWindow, setNarrowWindow] = useState<string | null>(null)
+  // The lab panel gives its room to the windows; the person may still open it beside them.
+  const [dockBeside, setDockBeside] = useState(false)
+  const [railOpen, setRailOpen] = useState<boolean | null>(null)
   const wide = useMedia(WIDE_QUERY)
+  const roomy = useMedia(ROOMY_QUERY)
+  const stageRef = useRef<HTMLDivElement>(null)
   // The hook's methods are stable; the whole object changes on every state change.
   const { start, attach } = deploy
 
@@ -149,12 +174,15 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         const index = version.Variants.findIndex((candidate) => candidate.ID === variantId)
         if (index < 0) throw new DeployGoneError()
         if (cancelled) return
-        const variant = version.Variants[index]
-        setSelected(variant.Tasks[0]?.ID ?? null)
+        // A linked variant shows what the participant gets: the answer lists it takes from its base too.
+        const stored = version.Variants[index]
+        const variant = withInheritedLists(stored, stored.LinkedTo ? version.Variants.find((candidate) => candidate.ID === stored.LinkedTo) : undefined)
+        // As on the event site: a module with an intro opens on it.
+        setSelected(hasIntro(version.Narrative) ? INTRO : variant.Tasks[0]?.ID ?? null)
         setItem(running)
-        setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources } })
+        setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources, narrative: version.Narrative, cover: version.Cover ?? exercise.Cover } })
         if (running) attach(running.DeployID, running.Tasks, running.Kind ?? "lab")
-        else void start(exerciseId, versionId, variantId, initial.minutes ?? undefined)
+        else void start(exerciseId, versionId, variantId, initial.minutes ?? undefined, initial.noLab)
       } catch (cause) {
         if (!cancelled) setLoad({ state: "error", cause })
       }
@@ -167,7 +195,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const deployId = deploy.deployId
   useEffect(() => {
     if (!deployId || initial.deploy) return
-    window.history.replaceState(null, "", testLabHref(exerciseId, deployId))
+    window.history.replaceState(null, "", appPath(testLabHref(exerciseId, deployId)))
     let cancelled = false
     listDeploys(exerciseId).then(
       (items) => { if (!cancelled) setItem(items.find((entry) => entry.DeployID === deployId) ?? null) },
@@ -182,7 +210,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const meta = load.state === "ready" ? load.meta : null
   const tasks = useMemo(() => meta?.variant.Tasks ?? [], [meta])
   const devices = meta?.variant.Topology.Devices
-  const task = tasks.find((candidate) => candidate.ID === selected) ?? tasks[0] ?? null
+  const withIntro = meta ? hasIntro(meta.narrative) : false
+  const intro = withIntro && selected === INTRO
+  const task = intro ? null : tasks.find((candidate) => candidate.ID === selected) ?? tasks[0] ?? null
 
   // Solved: what the server remembers (answer tasks and state tasks) plus what was just checked, so the tick shows before the next poll.
   const solvedIds = useMemo(() => new Set([...Object.keys(solvedAtById), ...(status?.SolvedTaskIDs ?? [])]), [solvedAtById, status?.SolvedTaskIDs])
@@ -196,6 +226,8 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   // The VPN button belongs to a lab with a VPN gateway: the status says so, the schema says so until the status arrives.
   const hasVpnGateway = Boolean(status?.Gateways?.some((gateway) => gateway.Kind === "vpn") || devices?.some((device) => device.Type === "vpn_gateway"))
   const vpn = useMemo(() => vpnView(status), [status])
+  // The defender's dossier is read once the lab is ready; its tab is there only when the variant declares one.
+  const dossier = useDossier(isStatic ? null : deploy.deployId, ready && !expired)
 
   const expiresAt = status?.ExpiresAt ?? item?.ExpiresAt ?? null
   const now = useLeaseClock(expiresAt ? [expiresAt] : [], Boolean(expiresAt) && !deploy.gone)
@@ -204,9 +236,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const endsSoon = left !== null && left <= ENDING_SOON_MS
 
   const retry = useCallback(() => {
-    if (load.state === "ready") void start(exerciseId, load.meta.versionId, load.meta.variant.ID ?? "", initial.minutes ?? undefined)
+    if (load.state === "ready") void start(exerciseId, load.meta.versionId, load.meta.variant.ID ?? "", initial.minutes ?? undefined, initial.noLab)
     else setAttempt((n) => n + 1)
-  }, [load, start, exerciseId, initial.minutes])
+  }, [load, start, exerciseId, initial.minutes, initial.noLab])
 
   async function extend() {
     if (!deploy.deployId) return
@@ -238,14 +270,24 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
 
   // The console: the placeholder in the task text and the buttons on a device open the same panel.
   const consoleSupport = support({ access: "terminal" })
-  const openConsole = useCallback((device: string) => {
-    setConsoleDevice(device)
+  const screenSupport = support({ access: "vnc" })
+  const openWindow = useCallback((id: string) => {
+    // A narrow screen shows one window, so a fifth one takes the place of the oldest; a wide one asks the person to close one.
+    setWindows((current) => current.includes(id) ? current : current.length < MAX_WINDOWS ? [...current, id] : wide ? current : [...current.slice(1), id])
+    setNarrowWindow(id)
     setSheetOpen(false)
-    window.setTimeout(() => consoleRef.current?.scrollIntoView?.({ block: "nearest" }), 0)
+  }, [wide])
+  const closeWindow = useCallback((id: string) => {
+    setWindows((current) => current.filter((entry) => entry !== id))
+    setFullWindow((current) => current === id ? null : current)
+    setNarrowWindow((current) => current === id ? null : current)
   }, [])
 
+  const openConsole = useCallback((device: string) => openWindow(accessId("terminal", device)), [openWindow])
+
   const actions: DeviceActions = {
-    openWeb: (device, port) => deploy.openLink(device, port),
+    openScreen: (device) => openWindow(accessId("vnc", device)),
+    openWeb: (device, port) => openWindow(accessId("http", device, port)),
     openConsole,
     askReset: setResetDevice,
     openingKey: deploy.link === "opening" ? deploy.linkKey : null,
@@ -284,9 +326,14 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const { variant } = load.meta
   const taskIdByKey = new Map(tasks.map((entry) => [entry.Key, entry]))
   const unsolvedRequires = (entry: (typeof tasks)[number]) => solvedIds.has(entry.ID) ? [] : entry.Requires.map((key) => taskIdByKey.get(key)).filter((required): required is (typeof tasks)[number] => Boolean(required) && !solvedIds.has(required!.ID))
+  // A theory task is read, not solved: it is not part of the progress.
+  const answerable = tasks.filter((entry) => entry.Kind !== "theory")
   const railTasks: RailTask[] = tasks.map((entry) => ({ id: entry.ID, name: entry.Name, kind: taskKindKey(entry), solved: solvedIds.has(entry.ID), waitsFor: unsolvedRequires(entry).map((required) => tasks.indexOf(required) + 1) }))
   const index = task ? tasks.indexOf(task) : -1
-  const step = (at: number, direction: "prev" | "next") => tasks[at] ? { label: t(direction === "prev" ? "ed.d.task.prev" : "ed.d.task.next"), select: () => setSelected(tasks[at].ID) } : undefined
+  const step = (at: number, direction: "prev" | "next") => {
+    const id = at < 0 && withIntro ? INTRO : tasks[at]?.ID
+    return id ? { label: t(direction === "prev" ? "ed.d.task.prev" : "ed.d.task.next"), select: () => setSelected(id) } : undefined
+  }
   const labReadyForCheck = ready && !expired
   const resolveStatus = isStatic ? STATIC_STATUS : status ?? PENDING_STATUS
   const values = task ? participantValues(task, resolveStatus, labReadyForCheck && !isStatic) : null
@@ -301,14 +348,35 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const failedList = failedDevices(status?.Devices)
   const initFailedList = (status?.Devices ?? []).filter((device) => device.Bootstrap?.Phase === "failed")
   const showDock = !isStatic && !labFailed && !expired && !startFailed && Boolean(deploy.deployId || deploy.busy || status)
-  const dockOpen = wide ? dockShown : sheetOpen
-  const toggleDock = () => (wide ? setDockShown(!dockShown) : setSheetOpen(!sheetOpen))
+  const access = isStatic ? [] : labAccess(variant.Topology, status)
+  // A window lives as long as its device is a part of the lab.
+  const openWindows = labFailed || expired ? [] : windows.flatMap((id) => access.find((item) => item.id === id) ?? [])
+  const beside = openWindows.length > 0
+  const showTask = !beside || taskShown
+  const layoutKey = `${openWindows.length}:${showTask}`
+  const layoutChoices = layoutsFor(openWindows.length, showTask)
+  const layout = layouts[layoutKey] ?? layoutChoices[0]
+  const inView = narrowWindow !== null && openWindows.some((item) => item.id === narrowWindow) ? narrowWindow : null
+  const railCompact = railOpen === null ? beside && !roomy : !railOpen
+  const windowSupport = (kind: WindowKind) => {
+    const state = kind === "http" ? support({ access: "http" }) : kind === "vnc" ? screenSupport : consoleSupport
+    return { allowed: state.state !== "disabled", reason: state.state === "disabled" ? state.reason : "" }
+  }
+  function toggleWindow(item: LabAccess) {
+    const open = windows.includes(item.id)
+    if (!wide) { if (open) setNarrowWindow(item.id); else openWindow(item.id); return }
+    if (open) closeWindow(item.id); else openWindow(item.id)
+  }
+  const dockWide = beside ? dockBeside : dockShown
+  const dockOpen = wide ? dockWide : sheetOpen
+  const setDockWide = (shown: boolean) => (beside ? setDockBeside(shown) : setDockShown(shown))
+  const toggleDock = () => (wide ? setDockWide(!dockWide) : setSheetOpen(!sheetOpen))
   const canEnd = Boolean(deploy.deployId)
   const askEnd = () => { setEndError(""); setEndOpen(true) }
 
   const failure = labFailed ? (
     startFailed && isNoTestLabRoom(deploy.errorCause)
-      ? <NoRoomPanel className="min-h-0 flex-1" error={deploy.errorCause} variant={variant} resources={load.meta.resources} onRetry={retry} />
+      ? <NoRoomPanel className="min-h-0 flex-1" error={deploy.errorCause} variant={variant} resources={load.meta.resources} minutes={initial.minutes ?? undefined} onRetry={retry} />
       : startFailed && unavailableImages
         ? <LoadError className="min-h-0 flex-1" error={deploy.errorCause} message={t("exercises.image.startRefused")} onRetry={retry} details={<UnavailableImages images={unavailableImages} />} />
         : <LoadError className="min-h-0 flex-1" error={deploy.errorCause}
@@ -326,11 +394,12 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const dock = showDock && <LabDock tab={tab} onTab={setTab} topology={variant.Topology} status={status} chip={chip} deployId={deploy.deployId ?? ""} tasks={tasks} currentTaskId={task?.ID ?? null}
     solvedIds={solvedIds} expanded={expanded} onToggleDevice={(name) => setExpanded((current) => { const next = new Set(current); if (!next.delete(name)) next.add(name); return next })}
     actions={actions} schemaSelected={schemaSelected} onSchemaSelect={selectNode} onFull={() => setSchemaFull(true)} author={authorShown} sheet={!wide}
-    onClose={() => (wide ? setDockShown(false) : setSheetOpen(false))} />
+    dossier={dossier} schemaHidden={humanAttacks(variant)}
+    onClose={() => (wide ? setDockWide(false) : setSheetOpen(false))} />
 
   return <div className="flex h-dvh flex-col bg-background" onKeyDown={(event) => { if (event.key === "Escape" && sheetOpen && !wide) setSheetOpen(false) }}>
     <LabHeader title={load.meta.exercise.Name} subtitle={t("ed.d.header.subtitle", { variant: t("admin.exDraft.variantN", { n: load.meta.variantNumber }) })} backHref={exerciseHref(exerciseId)}
-      progress={{ done: tasks.filter((entry) => solvedIds.has(entry.ID)).length, total: tasks.length }} chip={isStatic ? null : chip} isStatic={isStatic} left={left}
+      progress={{ done: answerable.filter((entry) => solvedIds.has(entry.ID)).length, total: answerable.length }} chip={isStatic ? null : chip} isStatic={isStatic} left={left}
       vpn={isStatic || !hasVpnGateway ? null : vpn} onVpn={() => setVpnOpen(true)} authorShown={authorShown} onToggleAuthor={() => setAuthorShown(!authorShown)}
       dockShown={dockOpen} onToggleDock={toggleDock} canExtend={!isStatic && ready && !expired && Boolean(deploy.deployId)} onExtend={() => void extend()} canEnd={canEnd} endBusy={ending || ended} onEnd={askEnd} panel={showDock} />
 
@@ -349,35 +418,45 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
 
       {failure ?? (expired ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-4">
-          <EmptyState className="min-h-0 py-0" message={t("ed.d.expired")} />
+          <EmptyState picture="list" className="min-h-0 py-0" message={t("ed.d.expired")} />
           <Button type="button" variant="destructive" onClick={askEnd}>{t("ed.d.header.end")}</Button>
         </div>
       ) : tasks.length === 0 ? (
-        <EmptyState className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
+        <EmptyState picture="list" className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
       ) : (
         <div className="flex min-h-0 flex-1">
-          <TaskRail tasks={railTasks} selectedId={task?.ID ?? null} onSelect={setSelected} />
+          <TaskRail tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={(id) => { setSelected(id); setTaskShown(true) }} compact={railCompact} onCompact={(compact) => setRailOpen(!compact)} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <TaskSwitcher tasks={railTasks} selectedId={task?.ID ?? null} onSelect={setSelected} />
-            <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} className="@container min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
-              <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
-                <div className="min-w-0 flex-1">
-                  {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} labReady={labReadyForCheck}
+            {access.length > 0 && deploy.deployId && <AccessBar items={access} open={new Set(wide ? openWindows.map((item) => item.id) : inView ? [inView] : [])} taskShown={wide ? showTask : inView === null} narrow={!wide}
+              layouts={layoutChoices} layout={layout} onLayout={(next) => setLayouts((current) => ({ ...current, [layoutKey]: next }))} onToggle={toggleWindow}
+              onTask={() => (wide ? setTaskShown(!taskShown) : setNarrowWindow(null))} />}
+            {(wide || inView === null) && <TaskSwitcher tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />}
+            <div ref={stageRef} className="flex min-h-0 min-w-0 flex-1">
+            <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} style={wide && beside ? { width: `${taskShare}%` } : undefined}
+              className={cn("@container min-h-0 overflow-y-auto bg-card p-4 lg:p-6", wide && beside ? "shrink-0" : "flex-1", (wide ? !showTask : inView !== null) && "hidden")}>
+              <div className="mx-auto max-w-[56rem]">
+                <div className="min-w-0 space-y-6">
+                  {/* The module's intro is its own first screen, as on the event site: cover, legend, files. */}
+                  {intro && meta && <ModuleIntro narrative={meta.narrative} drawn={meta.cover} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
+                    onStart={tasks[0] ? () => setSelected(tasks[0].ID) : undefined}
+                    onOpenExternal={(target, destination) => (target.port === CONSOLE_PORT ? openConsole(target.device) : deploy.openLink(target.device, target.port, destination))} />}
+                  {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} runAnswer={deploy.tasks.find((entry) => entry.TaskID === task.ID)?.Answer} labReady={labReadyForCheck}
                     waitingForLab={!isStatic && !ready} locked={unsolvedRequires(task).map((entry) => ({ key: entry.Key, name: entry.Name }))}
-                    randomFlag={isStatic && taskKindKey(task) !== "state" && (task.Check.Answer?.Values ?? []).length === 0} solvedAt={solvedAt} stateView={stateView}
+                    randomFlag={isStatic && task.Check.Answer?.Type === "flag" && (task.Check.Answer.Values ?? []).length === 0} solvedAt={solvedAt} stateView={stateView}
                     openingKey={openingKey} onSolved={(id) => setSolvedAtById((current) => ({ ...current, [id]: Date.now() }))}
                     onOpenExternal={(target, destination) => (target.port === CONSOLE_PORT ? openConsole(target.device) : deploy.openLink(target.device, target.port, destination))}
                     revealed={revealed} onReveal={(id) => setRevealed((current) => new Set(current).add(id))} onGoTo={(key) => { const target = taskIdByKey.get(key); if (target) setSelected(target.ID) }}
                     prev={step(index - 1, "prev")} next={step(index + 1, "next")} />}
                 </div>
-                {consoleDevice && deploy.deployId && <div ref={consoleRef} className="min-w-0 @[980px]:sticky @[980px]:top-0 @[980px]:w-[46%] @[980px]:shrink-0">
-                  <ConsolePanel key={consoleDevice} deployId={deploy.deployId} device={consoleDevice} allowed={consoleSupport.state !== "disabled"} reason={consoleSupport.state === "disabled" ? consoleSupport.reason : ""}
-                    onClose={() => setConsoleDevice(null)} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background" />
-                </div>}
               </div>
             </section>
+            {wide && beside && showTask && <SplitHandle share={taskShare} onShare={setTaskShare} container={stageRef} label={t("ed.d.win.split")} />}
+            {beside && deploy.deployId && <div className={cn("min-h-0 min-w-0 flex-1 bg-[var(--ib-table-head)]", !wide && inView === null && "hidden")}>
+              <WindowGrid deployId={deploy.deployId} windows={openWindows} layout={layout} full={wide ? fullWindow : null} only={wide ? undefined : inView} onFull={setFullWindow} onClose={closeWindow} support={windowSupport} />
+            </div>}
+            </div>
           </div>
-          {showDock && wide && dockShown && <div className={cn("hidden min-h-0 shrink-0 border-l border-border min-[1100px]:flex", tab === "schema" ? "w-[30rem]" : "w-96")}>{dock}</div>}
+          {showDock && wide && dockWide && <div className={cn("hidden min-h-0 shrink-0 border-l border-border min-[1100px]:flex", tab === "schema" || tab === "dossier" ? "w-[30rem]" : "w-96")}>{dock}</div>}
         </div>
       ))}
 

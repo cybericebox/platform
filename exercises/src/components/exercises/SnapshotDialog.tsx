@@ -1,16 +1,17 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { t } from "@/i18n/t"
 
 /** Backend limit for POST :id/checkpoints { Note }. */
 export const SNAPSHOT_NOTE_LIMIT = 500
 
 export function SnapshotDialog({ busy, onCancel, onConfirm }: { busy: boolean; onCancel: () => void; onConfirm: (note: string) => void }) {
+  const t = useT()
   const [note, setNote] = useState("")
   const tooLong = note.trim().length > SNAPSHOT_NOTE_LIMIT
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel() }}>

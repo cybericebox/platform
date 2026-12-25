@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { X } from "lucide-react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
@@ -44,6 +45,7 @@ export function GatewayDialog({ variantIndex, deviceIndex, disabled, onClose }: 
   disabled: boolean
   onClose: () => void
 }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, setValue } = form
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
@@ -117,7 +119,7 @@ export function GatewayDialog({ variantIndex, deviceIndex, disabled, onClose }: 
                   <span className="shrink-0 text-xs text-muted-foreground">.</span>
                   <Input type="number" min={2} max={254} step={1} value={range.End} disabled={disabled} aria-label={t("admin.exTopo.dhcp.rangeEndN", { n: index + 1 })} aria-invalid={rangesError ? true : undefined}
                     aria-describedby={rangesError ? props["aria-describedby"] : undefined} className="min-w-0" onChange={(event) => field.onChange(ranges.map((item, i) => i === index ? { ...item, End: Number(event.target.value) } : item))} />
-                  {!disabled && <RemoveAction ariaLabel={t("admin.exTopo.dhcp.removeRangeN", { n: index + 1 })} onClick={() => field.onChange(ranges.filter((_, i) => i !== index))} className="h-9 w-9 shrink-0" wrapperClassName={REVEAL_ON_HOVER} />}
+                  {!disabled && <RemoveAction ariaLabel={t("admin.exTopo.dhcp.removeRangeN", { n: index + 1 })} onClick={() => field.onChange(ranges.filter((_, i) => i !== index))} className="h-8 w-8 shrink-0" wrapperClassName={REVEAL_ON_HOVER} />}
                 </div>)}
                 <FieldError path={`${path}.DHCPRanges`} />
               </div>

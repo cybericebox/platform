@@ -14,7 +14,11 @@
  *   ?age=N                             a test lab starts N seconds old
  *   ?shape=needless|rich                 the linked variant differs only by an answer that reaches the lab (needless) / the rich sample
  *   ?serverError=device|variables|access|profile|description|hint|answer|state|variable|unplaced|ambiguous|variant  a document error with its context on publish (&serverErrorAt=save: on the draft save); ?serverError= clears it
+ *   ?room=busy|none                     no free resources now (with / without a later window)
+ *   ?vm=1|nokvm                         a virtual machine «win» in the topology, with its sizes and a screen (nokvm: no node runs it)
+ *   ?booked=1                           the author holds a booked window
  *   ?conflict=1                         the next draft write (PUT draft, PATCH identity) answers 409 70922, as if another author had saved meanwhile
+ *   ?cables=on|unavailable|off          console lines: ports, cables, a defender block and a seated bot (on: the labs serve them; unavailable: none does), default off
  *   ?fx=reset                           forget the switches
  * An import archive named «new» or «blocked» (task-new.zip) previews as a new exercise / with blocked events;
  * uploads (chunks included) are answered, nothing is stored.
@@ -22,8 +26,10 @@
 import errorsEn from "../../../messages/errors.en.json"
 import {
   FIXTURE_ACCESS, FIXTURE_EXERCISE_ID, FIXTURE_IMAGE_SERVICES, FIXTURE_ME,
-  buildCapabilities, buildDeployStatus, gatewaysOfTopology, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
+  buildCapabilities, buildDeployStatus, fixtureConsoleCables, fixtureDossier, gatewaysOfTopology, withConsoleLines, withVirtualMachine, FIXTURE_VM_RESOURCES, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
 } from "./data"
+
+import { labPage, type LabPageKind } from "./labPages"
 
 const MARK = "[editor fixtures]"
 const KEY = "cib-editor-fixtures"
@@ -65,7 +71,7 @@ function firstColonName(variants: unknown): Record<string, string | number> | nu
 }
 
 type DeployMode = "ok" | "fail" | "retry" | "expired" | "ending" | "devfail"
-type Switches = { labs: LabsMode; deploy: DeployMode; console: "ok" | "none" | "fail"; vpnReverse: "blocked" | "allowed" | "not_enforced"; maxGateways: number; shape: DraftShape; serverError: ServerErrorKind | ""; serverErrorAt: "publish" | "save" }
+type Switches = { cables: "on" | "unavailable" | "off"; labs: LabsMode; deploy: DeployMode; console: "ok" | "none" | "fail"; vpnReverse: "blocked" | "allowed" | "not_enforced"; maxGateways: number; shape: DraftShape; serverError: ServerErrorKind | ""; serverErrorAt: "publish" | "save" }
 
 function switches(): Switches {
   let saved: Partial<Switches> = {}
@@ -86,10 +92,12 @@ function switches(): Switches {
   if (Number.isInteger(maxGateways) && maxGateways >= 1) saved.maxGateways = maxGateways
   const serverError = query.get("serverError")
   if (serverError !== null) saved.serverError = serverError in SERVER_ERRORS ? serverError as ServerErrorKind : ""
+  const cables = query.get("cables")
+  if (cables === "on" || cables === "unavailable" || cables === "off") saved.cables = cables
   const serverErrorAt = query.get("serverErrorAt")
   if (serverErrorAt === "save" || serverErrorAt === "publish") saved.serverErrorAt = serverErrorAt
   try { sessionStorage.setItem(KEY, JSON.stringify(saved)) } catch { /* private window */ }
-  return { labs: saved.labs ?? "mixed", deploy: saved.deploy ?? "ok", console: saved.console ?? "ok", vpnReverse: saved.vpnReverse ?? "blocked", maxGateways: saved.maxGateways ?? 10, shape: saved.shape ?? "rich", serverError: saved.serverError ?? "", serverErrorAt: saved.serverErrorAt ?? "publish" }
+  return { cables: saved.cables ?? "off", labs: saved.labs ?? "mixed", deploy: saved.deploy ?? "ok", console: saved.console ?? "ok", vpnReverse: saved.vpnReverse ?? "blocked", maxGateways: saved.maxGateways ?? 10, shape: saved.shape ?? "rich", serverError: saved.serverError ?? "", serverErrorAt: saved.serverErrorAt ?? "publish" }
 }
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ Status: { Code: 0, Message: "OK" }, Data: data }), { status, headers: { "Content-Type": "application/json" } })
@@ -103,6 +111,13 @@ export function installFixtures(): void {
   ;(window as unknown as Record<string, unknown>)[KEY] = true
   const original = window.fetch.bind(window)
   const draft: ReturnType<typeof buildDraft> & { Revision?: string; UpdatedAt?: string; UpdatedBy?: string | null; UpdatedByName?: string } = buildDraft(switches().shape)
+  if (switches().cables !== "off") withConsoleLines(draft)
+  // Kept for the pages reached from the editor (the testing page has a query of its own).
+  const asked = new URLSearchParams(window.location.search).get("vm")
+  if (asked !== null) window.sessionStorage.setItem("cib-editor-fixtures-vm", asked)
+  const machineMode = window.sessionStorage.getItem("cib-editor-fixtures-vm")
+  const machine = Boolean(machineMode)
+  if (machine) withVirtualMachine(draft)
   const exercise: ReturnType<typeof buildExercise> & { DraftRevision?: string; DraftUpdatedAt?: string | null; DraftUpdatedBy?: string | null; DraftUpdatedByName?: string } = buildExercise()
   // The revision of the working copy: UTC with six fractional digits, like the daemon; each write makes a new one.
   let micros = 0
@@ -159,11 +174,44 @@ export function installFixtures(): void {
     const ex = `/api/exercises/${FIXTURE_EXERCISE_ID}`
 
     if (path === "/api/auth/me") return json(FIXTURE_ME)
+    const query = new URLSearchParams(window.location.search)
+    const soon = (hours: number) => new Date(Math.ceil((Date.now() + hours * 3_600_000) / 900_000) * 900_000).toISOString()
+    if (path === "/api/exercises/test-labs/room") {
+      const room = query.get("room")
+      return json({ Available: !room, Via: room ? "" : "pool", NearestFrom: room === "busy" ? soon(1) : null })
+    }
+    if (path === "/api/exercises/test-labs/bookings") {
+      const booking = (from: string) => ({ ID: "fx-booking", From: from, To: new Date(new Date(from).getTime() + 3_600_000).toISOString(), Size: { CPUMillicores: 750, MemoryBytes: 805306368 } })
+      if (method === "POST") return json(booking(String(b.Start)))
+      return json(query.get("booked") ? [booking(soon(3))] : [])
+    }
+    if (path === "/api/access/me") return json({ All: { Active: ["module.create", "brain.use"], Inactive: [] }, Events: [], Modules: [] })
+    if (path === "/api/assistant/status") return json({ Connected: true })
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
-    if (path === "/api/exercises/capabilities") return json(buildCapabilities(sw.labs, sw.maxGateways))
+    if (path === "/api/access/groups") return json([{ ID: "fx-group", Name: "Викладачі кафедри" }])
+    // Who may use the module: the signed-in person is its author, so the dialog can be tried in full.
+    if (path.endsWith("/grants") && method === "GET") {
+      const grant = (ID: string, SubjectID: string, SubjectName: string, SubjectEmail: string, Role: string, extra: object = {}) =>
+        ({ ID, SubjectType: "user", SubjectID, SubjectName, SubjectEmail, Role, ExpiresAt: null, AttachedEvents: 0, ...extra })
+      return json([
+        grant("fx-g0", FIXTURE_ME.ID, "Ірина Бондар", "iryna.bondar@example.test", "module_owner"),
+        grant("fx-g1", "u-2", "Олена Коваль", "olena.koval@example.test", "module_uses", { AttachedEvents: 3 }),
+        grant("fx-g2", "u-3", "Андрій Мельник", "andrii.melnyk@example.test", "catalog_editor"),
+        grant("fx-g3", "fx-group", "Викладачі кафедри", "", "catalog_reader", { SubjectType: "group", ExpiresAt: "2027-06-30T15:00:00Z" }),
+      ])
+    }
+    if (path === "/api/exercises/capabilities") {
+      const caps = buildCapabilities(sw.labs, sw.maxGateways)
+      const lab = caps.LabCapabilities && machine ? { ...caps.LabCapabilities, Profiles: { ...caps.LabCapabilities.Profiles, vm: machineMode === "nokvm" ? "none" as const : "all" as const }, PlatformProfiles: { container: true, microvm: true, vm: true }, Access: { ...caps.LabCapabilities.Access, vnc: "all" as const } } : caps.LabCapabilities
+      if (machine) Object.assign(caps, { LabCapabilities: lab, Resources: { ...caps.Resources, VM: FIXTURE_VM_RESOURCES(caps.Resources) } })
+      return json({
+        ...caps, ConsoleCablesAvailable: sw.cables !== "unavailable",
+        LabCapabilities: caps.LabCapabilities ? { ...caps.LabCapabilities, ConsoleCables: sw.cables === "unavailable" ? "none" : "all" } : caps.LabCapabilities,
+        Resources: { ...caps.Resources, MaxConsolePortsPerDevice: 4, MaxSerialPortsPerDevice: 16, MaxConsoleCablesPerLab: 64 },
+      })
+    }
     if (path === "/api/exercises/flag-policy") return json({ RandomHexLength: 16, RandomBits: 64, WarningBits: 24 })
     if (path === "/api/exercises/test-runs/lengths") return json({ AllowedMinutes: [30, 60, 120], DefaultMinutes: 60 })
-    if (path === "/api/exercises/preferences/catalog-columns") return json(method === "PUT" ? body : [])
     if (path === "/api/exercises/tags") {
       // The tags that exist in the catalog, most used first; the daemon matches the prefix.
       const prefix = (url.searchParams.get("prefix") ?? "").toLowerCase()
@@ -245,15 +293,21 @@ export function installFixtures(): void {
       const d = deploys.get(lab[1])
       const rest = lab[2] ?? ""
       if (!d) return fail(404, 72801, "deploy not found")
-      if (rest === "" && method === "GET") return json(deployStatus(d.startedAt, sw, d.gateways))
-      if (rest === "" && method === "DELETE") { deploys.delete(d.id); return empty() }
-      if (rest === "/link" && b.Access === "terminal") {
-        if (sw.console === "none") return fail(404, 33518, "the lab has no console for this device")
-        if (sw.console === "fail") return fail(500, 500, "console link failed")
-        const page = `<body style="font:14px monospace;background:#111;color:#9f9;margin:0;padding:12px">${String(b.Device)}:~# console fixture (a real console page is served by the lab)</body>`
-        return json({ URL: URL.createObjectURL(new Blob([page], { type: "text/html" })), ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
+      if (rest === "" && method === "GET") {
+        const status = deployStatus(d.startedAt, sw, d.gateways) as { Ready?: boolean; Devices?: Record<string, unknown>[] }
+        return json(machine && status.Ready ? { ...status, Devices: [...(status.Devices ?? []), { Name: "win", Ready: true, Guest: { GuestAgent: true, ClipboardAgent: false } }] } : status)
       }
-      if (rest === "/link") return json({ URL: `https://${String(b.Device ?? "srv")}-ab1t.labs.${window.location.hostname}/_auth`, Grant: "fixture", ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
+      if (rest === "" && method === "DELETE") { deploys.delete(d.id); return empty() }
+      if (rest === "/dossier" && method === "GET") {
+        if (sw.cables === "off") return json({ Declared: false, Links: [], Forbidden: [], Credentials: [], Topology: "full", Operates: [] })
+        return (deployStatus(d.startedAt, sw, d.gateways) as { Ready?: boolean }).Ready ? json(fixtureDossier()) : fail(409, 70959, "the lab is not ready")
+      }
+      if (rest === "/link") {
+        if (b.Access === "terminal" && sw.console === "none") return fail(404, 33518, "the lab has no console for this device")
+        if (b.Access === "terminal" && sw.console === "fail") return fail(500, 500, "console link failed")
+        const kind: LabPageKind = b.Access === "terminal" ? "term" : b.Access === "vnc" ? "screen" : "web"
+        return json({ URL: `https://${kind}-${String(b.Device ?? "srv")}.labs.${window.location.hostname}/_auth`, Grant: "fixture", ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
+      }
       if (rest === "/extend") return json({ DeployID: d.id, Lab: "fixture", ExerciseID: FIXTURE_EXERCISE_ID, VersionID: d.versionId, VariantID: d.variantId, CreatedAt: new Date(d.startedAt).toISOString(), ExpiresAt: new Date(Date.now() + 3_600_000).toISOString(), Tasks: [] })
       if (rest === "/check") return json({ Correct: String(b.Flag ?? "").startsWith("ICE{") })
       if (rest.endsWith("/run-checks")) {
@@ -266,6 +320,17 @@ export function installFixtures(): void {
       return empty()
     }
     return null
+  }
+
+  // A grant is posted by a form to a lab host. There is none here: the named frame or tab gets a canned page of the lab instead.
+  const submit = HTMLFormElement.prototype.submit
+  HTMLFormElement.prototype.submit = function (this: HTMLFormElement) {
+    const hit = new RegExp(`^https://(term|screen|web)-(.+)\\.labs\\.${window.location.hostname}/_auth$`).exec(this.action)
+    if (!hit) return submit.call(this)
+    const page = URL.createObjectURL(new Blob([labPage(hit[1] as LabPageKind, hit[2])], { type: "text/html" }))
+    const frame = document.querySelector<HTMLIFrameElement>(`iframe[name="${CSS.escape(this.target)}"]`)
+    if (frame) frame.src = page
+    else window.open(page, this.target)
   }
 
   // Attachment upload goes through XMLHttpRequest (progress): answer it here, so a dropped file lands in the task.
@@ -324,7 +389,8 @@ function deployStatus(startedAt: number, sw: Switches, gateways: FixtureGateway[
   if (sw.deploy === "ending" && status.Ready) return { ...status, ExpiresAt: new Date(now + 4 * 60_000).toISOString(), EndingAt: new Date(now + 4 * 60_000).toISOString() }
   if (status.Ready) {
     const gateways = (status.Gateways as { Kind: string }[]).map((gateway) => gateway.Kind === "vpn" ? { ...gateway, Reverse: sw.vpnReverse, ReverseConnections: sw.vpnReverse === "allowed" } : gateway)
-    return { ...status, Gateways: gateways }
+    const lines = sw.cables === "off" ? {} : { ConsoleCables: fixtureConsoleCables(seconds), Devices: [...(status.Devices ?? []), { Name: "pc", Ready: true }] }
+    return { ...status, Gateways: gateways, ...lines }
   }
   return status
 }

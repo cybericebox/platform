@@ -3,6 +3,7 @@
  * a device that did not start and the saved-state age. The backend sends reasons as
  * English codes; the UI never shows them raw.
  */
+import { getLocale } from "@/lib/language"
 import type { DeployDeviceStatus, DeployQueue } from "@/api/exercises/deploy"
 import { t } from "@/i18n/t"
 
@@ -11,7 +12,7 @@ const NO_RESOURCES_REASONS = new Set(["InsufficientResources", "NoSchedulableNod
   "ReservationNotActive", "ReservationFull", "Withdrawn"])
 /** How long a starting lab may take before the author gets a reassuring second line. */
 export const LONG_WAIT_MS = 30_000
-const FAILURE_REASONS = new Set(["ImagePull", "CrashLoop", "Unschedulable", "StartupTimeout", "DoesNotFit"])
+const FAILURE_REASONS = new Set(["ImagePull", "CrashLoop", "Unschedulable", "StartupTimeout", "DoesNotFit", "DependencyFailed"])
 
 /** The second line of a starting lab: null before the long wait, then «a cluster node starts» while sent pods wait for a new node,
  * «not enough resources» for a resource reason (a withdrawn launch included) or the generic «almost there». */
@@ -42,7 +43,7 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86400], ["hour",
 export function agoText(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
   const [unit, size] = UNITS.find(([, size]) => seconds >= size) ?? UNITS[UNITS.length - 1]
-  return new Intl.RelativeTimeFormat("uk", { numeric: "auto" }).format(-Math.floor(seconds / size), unit)
+  return new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(-Math.floor(seconds / size), unit)
 }
 
 export function sizeText(bytes: number): string {

@@ -17,9 +17,7 @@ vi.mock("@/api/exercises/capabilities", () => ({ getExerciseCapabilities: vi.fn(
 vi.mock("@/api/exercises/catalog", () => ({
   createExercise: vi.fn(), getExercise: vi.fn(), listExercisesPage: vi.fn().mockResolvedValue({ Items: [], Total: 0, Page: 1, PageSize: 50 }), updateExercise: vi.fn(), updateExerciseKeepalive: vi.fn(),
   listExerciseTags: vi.fn().mockResolvedValue([]), getExerciseUsage: vi.fn().mockResolvedValue({ Events: [] }),
-  deleteExercise: vi.fn(), archiveExercise: vi.fn(), unarchiveExercise: vi.fn(),
-  getCatalogColumns: vi.fn().mockResolvedValue(null), saveCatalogColumns: vi.fn().mockResolvedValue(undefined),
-}))
+  deleteExercise: vi.fn(), archiveExercise: vi.fn(), unarchiveExercise: vi.fn(),}))
 vi.mock("@/api/exercises/archive", () => ({ EXPORT_LIMIT: 100 }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/components/shell/AccessContext", () => ({ useExerciseAccess: () => ({ access: null, loading: false }) }))
@@ -32,6 +30,7 @@ vi.mock("@/api/exercises/versions", () => ({
 }))
 
 import { listExerciseTags } from "@/api/exercises/catalog"
+import { toast } from "@/components/ui/toast"
 import NewExercisePage from "./new/page"
 import CatalogPage from "./page"
 
@@ -53,6 +52,18 @@ beforeEach(() => {
 })
 
 describe("unsaved draft flow", () => {
+  it("says nothing about a restore after a visit of the new task page without typing", async () => {
+    const first = render(<NewExercisePage />)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)) })
+    first.unmount()
+    await act(async () => {})
+    const second = render(<NewExercisePage />)
+    await screen.findByLabelText(/ed.a.general.name.label/)
+    await act(async () => {})
+    expect(toast.success).not.toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    second.unmount()
+  })
+
   it.each(["description", "name too short"])("shows the draft in the catalog after leaving the new task page (%s)", async (what) => {
     const first = render(<NewExercisePage />)
     vi.useFakeTimers()

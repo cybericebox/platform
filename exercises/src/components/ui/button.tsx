@@ -11,9 +11,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[var(--ib-action-hover)]",
+          "btn-on-fill bg-primary text-primary-foreground hover:bg-[var(--ib-action-hover)]",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
+          "btn-on-fill bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
         outline:
           "border border-border bg-card hover:bg-accent hover:text-accent-foreground",
         secondary:
@@ -22,11 +22,9 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        // One control height: 36px, 44px on touch screens (every size; sm only narrows the padding).
-        default: "h-9 px-4 pointer-coarse:h-11",
-        sm: "h-9 rounded-md px-3 pointer-coarse:h-11",
-        lg: "h-9 rounded-md px-8 pointer-coarse:h-11",
-        icon: "h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11",
+        // One control height everywhere: 32px, 44px on touch screens. There is no small or large button on purpose.
+        default: "h-8 px-3 py-1 pointer-coarse:h-11",
+        icon: "h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11",
       },
     },
     defaultVariants: {

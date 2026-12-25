@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Info } from "lucide-react"
 import { t } from "@/i18n/t"
@@ -21,21 +22,24 @@ const placeText = (place: DeliveryPlace): string => {
  * is NOT edited here: the answer is placed in the device's own settings.
  */
 export function DeliveryBlock({ variantIndex, taskKey, randomFlag }: { variantIndex: number; taskKey: string; /** A random flag (no values) not delivered anywhere gets a note. */ randomFlag: boolean }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const { goTo, goToField } = useEditor()
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })
   const places = topology ? deliveryPlaces(topology, taskKey) : []
-  const nodes = (topology?.Devices ?? []).filter((device) => device.Type === "node")
+  const nodes = (topology?.Devices ?? []).filter((device) => device.Type === "node" && !(device.Profile === "vm" && device.System === "windows"))
   function open(place: { deviceId: string; section: DeliveryPlace["section"]; path?: string }) {
     // The path moves the editor to the row (the foundation maps it to the device section) and asks for its focus.
     if (place.path) goToField(["Variants", variantIndex, ...place.path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part))])
     else goTo({ tab: "infrastructure", variant: variantIndex, node: place.deviceId, section: place.section })
   }
+  // Nowhere to deliver to and nothing to warn about: the block says nothing.
+  if (places.length === 0 && nodes.length === 0 && !randomFlag) return null
   const labelId = `deliver-label-${variantIndex}-${taskKey}`
-  return <div className="min-w-0 space-y-1.5" data-testid="deliver-block">
+  return <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" data-testid="deliver-block">
     <FieldLabel as="span" id={labelId} text={t("ed.b.deliver.title")} help={{ intro: t("ed.b.deliver.help"), default: t("ed.b.deliver.helpDefault") }} />
     {places.length > 0
-      ? <ul aria-labelledby={labelId} className="space-y-0.5 text-sm">
+      ? <ul aria-labelledby={labelId} className="flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-sm">
         {places.map((place) => <li key={`${place.kind}-${place.deviceId}-${place.row}`}>
           <button type="button" className="link-btn max-w-full truncate text-left text-primary underline decoration-border underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-primary"
             aria-label={t("ed.b.deliver.open", { text: placeText(place) })} onClick={() => open(place)}>{placeText(place)}</button>
@@ -54,6 +58,6 @@ export function DeliveryBlock({ variantIndex, taskKey, randomFlag }: { variantIn
           </DropdownMenu>
         </>}
       </p>}
-    {places.length === 0 && randomFlag && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />{t("ed.b.deliver.randomNote")}</p>}
+    {places.length === 0 && randomFlag && <p className="flex basis-full items-start gap-1.5 text-xs text-muted-foreground"><Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />{t("ed.b.deliver.randomNote")}</p>}
   </div>
 }

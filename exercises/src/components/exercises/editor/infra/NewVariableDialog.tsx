@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
@@ -38,6 +39,7 @@ export function NewVariableDialog({ variantIndex, open, onCreate, onClose }: {
   onCreate: (name: string) => void
   onClose: () => void
 }) {
+  const t = useT()
   const { control, setValue, getValues } = useFormContext<DraftFormValues>()
   const variables = useWatch({ control, name: `Variants.${variantIndex}.Topology.Variables` }) ?? []
   const [name, setName] = useState("")

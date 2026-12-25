@@ -10,11 +10,13 @@
  * - failed: a toast (when the failure was seen live) and the job stays until dismissImportJob, so the indicator can
  *   offer “Details” and a reload still shows it.
  */
+import { useLang } from "@/i18n/useT"
 import { useEffect, useSyncExternalStore } from "react"
 import { ApiError } from "@/api/client"
 import { getImportJob, isPassing, listRunningImports, JOB_POLL_MS, type ImportJobStatus } from "@/api/exercises/archiveJobs"
 import { toast } from "@/components/ui/toast"
 import { t } from "@/i18n/t"
+import { publishWarningText } from "@/lib/publishWarningText"
 import type { Exercise } from "@/api/exercises/catalog"
 
 export const IMPORT_JOBS_KEY = "exercises.importJobs"
@@ -160,6 +162,8 @@ async function poll(jobID: string) {
     persist()
     if (status.state === "done") {
       toast.success(t("admin.exImport.done", { count: status.exercises.length }))
+      // A dialog that shows this job lists its warnings in the result; otherwise each is a warning toast.
+      if (!watched.has(jobID)) for (const warning of status.warnings ?? []) toast.warning(publishWarningText(warning))
       doneHandlers.forEach((handler) => handler(status.exercises))
       if (!watched.has(jobID) && !retained.has(jobID)) return forget(jobID)
     } else if (live) {
@@ -215,6 +219,7 @@ function subscribe(listener: () => void) {
 
 /** All imports this browser follows (running, and failed until dismissed; a done one only until it is read). */
 export function useImportJobs(): TrackedImport[] {
+  useLang()
   const all = useSyncExternalStore(subscribe, () => snapshot, () => EMPTY)
   useEffect(() => { restoreImportJobs() }, [all])
   return all

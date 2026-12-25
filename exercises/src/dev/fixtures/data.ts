@@ -30,6 +30,23 @@ export function lexical(text: string) {
 
 const iface = (Name: string, IP: Record<string, unknown>) => ({ Name, IP })
 
+const GIB = 1024 ** 3
+
+/** The sizes of a virtual machine, as the capabilities give them. */
+export function FIXTURE_VM_RESOURCES(containers: { Block: { CPUMillicores: number; MemoryBytes: number } }) {
+  const size = (ID: string, cpu: number) => ({ ID, Blocks: cpu * 8, CPUMillicores: cpu * 1000, MemoryBytes: cpu * 2 * GIB })
+  return { Presets: [size("vm-small", 1), size("vm-medium", 2), size("vm-large", 4), size("vm-max", 8)], DefaultPreset: "vm-medium", Frame: containers.Block, Ceiling: containers.Block, FrameBlocks: 32, CeilingBlocks: 64 }
+}
+
+/** Adds the machine «win», wired to the switch, to every variant. */
+export function withVirtualMachine(draft: ReturnType<typeof buildDraft>) {
+  for (const variant of draft.Variants) {
+    const win = { ID: "d0000000-0000-4000-8000-0000000000f1", Name: "win", Type: "node", Profile: "vm", System: "windows", Image: "platform/windows-server:2022", ResourcePreset: "vm-large", Interfaces: [iface("eth0", { Type: "dhcp" })], Access: [{ Kind: "vnc" }], VM: { Firmware: "uefi", DiskSizeGiB: 40, ClipboardAgent: true } }
+    variant.Topology.Devices.push(win as never)
+    variant.Topology.Connections.push({ Endpoints: [{ Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/3" }, { Kind: "device", DeviceID: win.ID, Interface: "eth0" }] } as never)
+  }
+}
+
 function topology() {
   return {
     Variables: [{ Name: "admin_password", Template: "[a-z0-9]{12}" }, { Name: "app_title", Value: "Internal portal" }],
@@ -75,7 +92,7 @@ function topology() {
       { Endpoints: [{ Kind: "device", DeviceID: D.hub1, Interface: "GigabitEthernet0/2" }, { Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/1" }] },
       { Endpoints: [{ Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/2" }, { Kind: "device", DeviceID: D.out, Interface: "eth0" }] },
     ],
-    VisualRender: { icons: { [D.r1]: "router", [D.r2]: "router" }, positions: { [D.attack]: { x: 0.08, y: 0.2 }, [D.r1]: { x: 0.26, y: 0.2 }, [D.r2]: { x: 0.44, y: 0.2 }, [D.srv]: { x: 0.62, y: 0.2 }, [D.hub1]: { x: 0.44, y: 0.55 }, [D.sw1]: { x: 0.62, y: 0.55 }, [D.out]: { x: 0.62, y: 0.85 } } },
+    VisualRender: { icons: { [D.r1]: "router", [D.r2]: "router", [D.srv]: "web", [D.sw1]: "switch-l3" }, positions: { [D.attack]: { x: 0.08, y: 0.2 }, [D.r1]: { x: 0.26, y: 0.2 }, [D.r2]: { x: 0.44, y: 0.2 }, [D.srv]: { x: 0.62, y: 0.2 }, [D.hub1]: { x: 0.44, y: 0.55 }, [D.sw1]: { x: 0.62, y: 0.55 }, [D.out]: { x: 0.62, y: 0.85 } } },
   }
 }
 
@@ -141,6 +158,10 @@ export function buildDraft(shape: DraftShape = "rich") {
     ID: FIXTURE_DRAFT_ID, ExerciseID: FIXTURE_EXERCISE_ID, Status: "draft", Label: "",
     Name: "Routing and service", Description: "Set up dynamic routing between two routers and find the hidden service behind them.", Tags: ["network", "academy"],
     AdminNote: "The frr image is built from FRR 9.1. Check the script time limit on r2 before publishing.",
+    Narrative: {
+      CoverFileID: null, Story: lexical("The night shift reports that the branch office has lost its route to the file server.\nBring the routing back and find what hides behind the server."), Placeholders: [],
+      Files: [{ FileID: "f-map", Name: "branch-map.pdf", ContentHash: "map" }],
+    },
     Variants: [
       { ID: V1, Index: 1, Note: "Main variant", Weight: 2, Tasks: stateOnly(first), Topology: topology() },
       { ID: V2, Index: 2, Note: "Variant B: another flag and file", Weight: 1, LinkedTo: V1, Tasks: stateOnly(variantTwo(shape)), Topology: topology() },
@@ -159,9 +180,9 @@ export function buildExercise() {
     ID: FIXTURE_EXERCISE_ID, Name: "Routing and service", Description: "Set up dynamic routing between two routers and find the hidden service behind them.",
     Tags: ["network", "academy"], DraftVersionID: FIXTURE_DRAFT_ID, PublishedVersionID: null, ArchivedAt: null, HasChanges: true,
     CreatedAt: NOW, CreatedBy: "u-fixture", AuthorName: "Test Author", UpdatedAt: NOW, UpdatedBy: "u-fixture", UpdatedByName: "Test Author",
-    Scope: "catalog", OwnerEventID: null, OwnerEventName: "", OwnerEvent: null, AccessLevel: "all", AccessEventIDs: [], AccessEvents: [],
+    Scope: "catalog", OwnerEventID: null, OwnerEventName: "", OwnerEvent: null,
     OriginEventID: null, ForkedFrom: null, Infrastructure: true, UsesConsole: true, ResourceHeavy: false, PendingProposalID: null,
-    Permissions: { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true },
+    Permissions: { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true },
   }
 }
 
@@ -314,6 +335,54 @@ export function buildDeployStatus(startedAt: number, now: number, fail: boolean,
     Access: [{ Device: "srv", Port: 80, Protocol: "http", URL: "http://10.0.2.10/" }],
     SolvedTaskIDs: solved ? [T(2)] : [],
     StateTasks: [{ TaskID: T(2), Key: "ospf", Mode: "once", Manual: true, Solved: solved, SolvedAt: solved ? passedAt : null, FirstSolvedAt: solved ? passedAt : null, Known: true, Checks: checks }],
+  }
+}
+
+/** The defender's PC of `?cables=on`: two serial ports, cabled to the console ports of r1 and r2. */
+const PC = "ccccccc8-0000-4000-8000-000000000008"
+
+/**
+ * `?cables=on|unavailable`: the draft gets console lines (console ports on r1 and r2, a PC with two serial ports on sw1, two
+ * console cables), a defender block with a stored secret and a plain credential, and a bot defender seated at the PC.
+ */
+export function withConsoleLines(draft: ReturnType<typeof buildDraft>): void {
+  for (const variant of draft.Variants) {
+    const topology = variant.Topology as { Devices: Record<string, unknown>[]; Connections: Record<string, unknown>[]; VisualRender: { positions: Record<string, { x: number; y: number }> } }
+    topology.Devices = topology.Devices.map((device) => device.Name === "r1" ? { ...device, ConsolePorts: [{ Name: "console0", Command: ["/usr/bin/vtysh"] }, { Name: "aux0" }] }
+      : device.Name === "r2" ? { ...device, ConsolePorts: [{ Name: "console0" }] } : device)
+    topology.Devices.push({ ID: PC, Name: "pc", Type: "node", Profile: "container", Image: "platform/tools:24.04", ResourcePreset: "small",
+      Interfaces: [iface("eth0", { Type: "dhcp" })], Access: [{ Kind: "terminal" }], SerialPorts: [{ Name: "serial0" }, { Name: "serial1" }] })
+    topology.Connections.push(
+      { Endpoints: [{ Kind: "device", DeviceID: PC, Interface: "eth0" }, { Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/3" }] },
+      { Kind: "console", Endpoints: [{ Kind: "device", DeviceID: PC, Interface: "serial0" }, { Kind: "device", DeviceID: D.r1, Interface: "console0" }] },
+      { Kind: "console", Endpoints: [{ Kind: "device", DeviceID: PC, Interface: "serial1" }, { Kind: "device", DeviceID: D.r2, Interface: "console0" }] },
+    )
+    topology.VisualRender.positions[PC] = { x: 0.26, y: 0.55 }
+    Object.assign(variant, {
+      Defender: { Seat: "pc", Topology: "full", Credentials: [{ Device: "r1", Port: "console0", User: "admin", Value: "", Secret: true }, { Device: "r2", User: "frr", Value: "zebra" }] },
+      Opponents: [{ Role: "defense", Band: 2, Goal: ["ospf"], Operates: ["r1", "r2"], Seat: "pc" }],
+    })
+  }
+}
+
+/** The console lines of the `?cables` lab: serial0 → r1 is up, serial1 → r2 waits for its device for the first 40 seconds. */
+export function fixtureConsoleCables(seconds: number) {
+  return [
+    { Serial: { Device: "pc", Port: "serial0" }, Console: { Device: "r1", Port: "console0" }, LineUp: true, Reason: "" },
+    { Serial: { Device: "pc", Port: "serial1" }, Console: { Device: "r2", Port: "console0" }, LineUp: seconds > 40, Reason: seconds > 40 ? "" : "WaitingForDevice" },
+  ]
+}
+
+/** The defender's dossier of the `?cables` lab, as the backend builds it from the deployed lab. */
+export function fixtureDossier() {
+  return {
+    Declared: true, Topology: "full", Operates: ["r1", "r2"],
+    Links: [
+      { SerialPort: "serial0", Path: "/dev/ttyCON0", Device: "r1", ConsolePort: "console0", ConsoleKind: "program", Program: "vtysh" },
+      { SerialPort: "serial1", Path: "/dev/ttyCON1", Device: "r2", ConsolePort: "console0", ConsoleKind: "login", Program: "" },
+    ],
+    Forbidden: ["srv"],
+    Credentials: [{ Device: "r1", Port: "console0", User: "admin", Value: "R1-console-pass" }, { Device: "r2", Port: "", User: "frr", Value: "zebra" }],
   }
 }
 

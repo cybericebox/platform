@@ -18,7 +18,7 @@ import {
   ERR_EXERCISE_IN_USE,
   archiveErrorDetail,
   ARCHIVE_CONTENT_ERROR_CODES,
-  deviceImageErrorTarget,
+  deviceErrorTarget,
 } from './exerciseErrors'
 
 function apiError(status: number, code: number, message: string): ApiError {
@@ -39,6 +39,8 @@ describe('exerciseErrorMessage', () => {
     expect(exerciseErrorMessage(apiError(409, ERR_EXERCISE_MODIFIED, 'x'))).toBe('admin.ex.err.modified')
     expect(exerciseErrorMessage(apiError(409, ERR_EXERCISE_EXISTS, 'x'))).toBe('admin.ex.err.exists')
     expect(exerciseErrorMessage(apiError(409, ERR_NO_DRAFT, 'x'))).toBe('admin.ex.err.noDraft')
+    // the delete dialog says why the server refused: a test laboratory of the module is running
+    expect(exerciseErrorMessage(new ApiError(409, { Status: { Code: 74301 } }, 'x', undefined, 74301))).toBe('Для модуля запущено тестову лабораторію. Завершіть її та спробуйте ще раз.')
     expect(exerciseErrorMessage(apiError(409, ERR_DRAFT_ALREADY_EXISTS, 'x'))).toBe('admin.ex.err.draftExists')
     expect(exerciseErrorMessage(apiError(400, 20912, 'x'))).toBe('admin.ex.err.taskCountMismatch')
     expect(exerciseErrorMessage(apiError(400, 21002, 'x'))).toBe('admin.ex.err.fileTooLarge')
@@ -136,6 +138,10 @@ describe('archiveErrorDetail image reasons', () => {
     expect(archiveErrorDetail(image(72830, { reason: 'invalid_image' }))).toBe('admin.exImport.imageReason.invalid_image')
     expect(archiveErrorDetail(image(72830, { reason: 'upload_missing' }))).toBe('admin.exImport.imageReason.upload_missing')
   })
+  it('keeps the words of a reason that is not about an image', () => {
+    const reason = 'unknown key "device" in versions[1].variants[1].tasks[2].placeholders[1]'
+    expect(archiveErrorDetail(image(20980, { reason }))).toBe(reason)
+  })
   it('falls back to the generic image reason for an unknown one', () => {
     expect(archiveErrorDetail(image(72830, { reason: 'zzz' }))).toBe('exercises.image.reason.unknown')
   })
@@ -155,15 +161,33 @@ describe('test lab reservation errors', () => {
   })
 })
 
-describe('deviceImageErrorTarget', () => {
+describe('deviceErrorTarget', () => {
   const variants = [{ Topology: { Devices: [{ Name: 'web' }] } }, { Topology: { Devices: [{ Name: 'db' }, { Name: 'web' }] } }]
   const error = (context: Record<string, unknown>, code = 22831) => new ApiError(400, { Status: { Code: code, Message: 'bad image', Context: context } }, 'bad image')
   it('points at the device image named by its 1-based variant and device name', () => {
-    expect(deviceImageErrorTarget(error({ variant: 2, device: 'web' }), variants)).toEqual({ variantIndex: 1, deviceIndex: 1 })
+    expect(deviceErrorTarget(error({ variant: 2, device: 'web' }), variants)).toEqual({ variantIndex: 1, deviceIndex: 1, field: "Image" })
   })
   it('gives nothing for another error or an unknown place', () => {
-    expect(deviceImageErrorTarget(error({ variant: 2, device: 'web' }, 20916), variants)).toBeNull()
-    expect(deviceImageErrorTarget(error({ variant: 3, device: 'web' }), variants)).toBeNull()
-    expect(deviceImageErrorTarget(error({ variant: 1, device: 'cache' }), variants)).toBeNull()
+    expect(deviceErrorTarget(error({ variant: 2, device: 'web' }, 20916), variants)).toBeNull()
+    expect(deviceErrorTarget(error({ variant: 3, device: 'web' }), variants)).toBeNull()
+    expect(deviceErrorTarget(error({ variant: 1, device: 'cache' }), variants)).toBeNull()
+  })
+})
+
+describe("a refused launch setting", () => {
+  const variants = [{ Topology: { Devices: [{ Name: "win" }] } }]
+  const refused = (context: Record<string, string>) => new ApiError(400, { Status: { Code: 23506, Context: context } }, "x")
+
+  it("says that a device has no image and points at the image field", () => {
+    const missing = refused({ device: "win", field: "image", reason: "image_missing" })
+    expect(deviceErrorTarget(missing, variants)).toEqual({ variantIndex: 0, deviceIndex: 0, field: "Image" })
+    expect(exerciseErrorMessage(missing)).toBe("ed.c.vm.err.image_missing")
+  })
+
+  it("points at the field the server names, in the only variant when it names none", () => {
+    expect(deviceErrorTarget(refused({ device: "win", field: "bootstrap", reason: "windows_no_delivery" }), variants)).toEqual({ variantIndex: 0, deviceIndex: 0, field: "Bootstrap.Script" })
+    expect(deviceErrorTarget(refused({ device: "win", field: "access[1].kind", reason: "vm_web" }), variants)?.field).toBe("Access")
+    expect(deviceErrorTarget(refused({ device: "win", field: "vm.firmware" }), variants)?.field).toBe("VM.Firmware")
+    expect(deviceErrorTarget(refused({ device: "gone", field: "image" }), variants)).toBeNull()
   })
 })

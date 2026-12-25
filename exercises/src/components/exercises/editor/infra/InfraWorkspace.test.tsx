@@ -36,7 +36,7 @@ beforeEach(() => { editor.value = { variantIndex: 0, disabled: false, baseIndex:
 const topology = () => readValues() as { Devices: { ID: string; Name: string }[]; Connections: unknown[] }
 
 describe("infrastructure workspace", () => {
-  it("has the four sub-views in one row and marks the active one", () => {
+  it("has its sub-views in one row, «Defense» only with such data, and marks the active one", () => {
     renderWorkspace()
     const nav = screen.getByRole("navigation", { name: "ed.c.views.aria" })
     expect(within(nav).getAllByRole("button").map((button) => button.textContent)).toEqual(["ed.c.views.diagram", "ed.c.views.devices", "ed.c.views.connections", "ed.c.views.vars"])
@@ -100,7 +100,7 @@ describe("infrastructure workspace", () => {
 
   it("adds a device from the single add menu and selects it", () => {
     renderWorkspace()
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exTopo.addDevice" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
     fireEvent.click(screen.getByRole("menuitem", { name: "admin.exTopo.type.container" }))
     expect(topology().Devices.map((item) => item.Name)).toEqual(["web", "sw1", "attack", "host-1"])
     expect(document.querySelector("[data-side-panel]")).toHaveTextContent("host-1")
@@ -113,6 +113,13 @@ describe("infrastructure workspace", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(4)
     fireEvent.click(within(table).getAllByRole("button", { name: "ed.c.panel.configure" })[0])
     expect(screen.getByRole("dialog")).toHaveTextContent("ed.c.dev.title web")
+  })
+
+  it("says beside each end of a new connection that nothing is chosen, before anything is published", () => {
+    renderWorkspace({ connections: [{ Endpoints: [{ Kind: "device", DeviceID: "", Interface: "" }, { Kind: "device", DeviceID: "", Interface: "" }] }] })
+    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "ed.c.views.connections" }))
+    fireEvent.click(screen.getByRole("button", { name: /editConnectionN/ }))
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["admin.ex.val.endpointDevice", "admin.ex.val.endpointDevice"])
   })
 
   it("opens a connection's row in the connections table and removes it after a confirmation", async () => {
@@ -128,7 +135,9 @@ describe("infrastructure workspace", () => {
   it("disables «add connection» with a reason while fewer than two nodes have a free port", () => {
     const draft = draftWith([web()])
     render(<FormHarness draft={draft}><InfraWorkspace /></FormHarness>)
-    expect(screen.getByRole("button", { name: "admin.exTopo.addConnection" })).toHaveAttribute("aria-disabled", "true")
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
+    expect(screen.getByRole("menuitem", { name: /admin.exTopo.addConnection/ })).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByText("admin.exTopo.needTwoDevices")).toHaveAttribute("role", "note")
   })
 })
 
@@ -136,7 +145,7 @@ describe("gateways as devices", () => {
   const client = () => device({ ID: "d1", Name: "web", Interfaces: [{ Name: "eth0", MAC: "", IP: { Type: "static", Addresses: [], AddressRef: { Gateway: "attack", Host: 10 }, Gateway: "", GatewayRef: { Gateway: "attack", Host: 1 }, Routes: [{ Dst: "", DstRef: { Gateway: "attack" }, Via: "10.0.0.1", ViaRef: null }] } }] })
   const vpn = (name = "attack", id = "vpn") => gatewayDevice("vpn", name, id, { DHCP: false, DHCPRanges: [] })
   const addGateway = (label: string) => {
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exTopo.addDevice" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
     fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(label) }))
   }
 
@@ -149,16 +158,16 @@ describe("gateways as devices", () => {
     expect(devices.map((item) => item.Name)).toEqual(["web", "vpn-1", "vpn-2", "internet-1"])
     expect(devices.slice(1).map((item) => item.Type)).toEqual(["vpn_gateway", "vpn_gateway", "internet_gateway"])
     expect(devices[1].DHCP).toBe(true)
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exTopo.addDevice" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
     expect(screen.queryByText("ed.c.toolbar.alreadyAdded")).not.toBeInTheDocument()
     expect(screen.getByRole("menuitem", { name: /admin.exTopo.vpn/ })).not.toHaveAttribute("aria-disabled", "true")
   })
 
   it("disables both gateway entries with the reason once the platform limit is reached", () => {
     renderWorkspace({ devices: [web(), vpn("a", "g1"), vpn("b", "g2")], connections: [], maxGateways: 2 })
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exTopo.addDevice" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
     for (const label of ["admin.exTopo.vpn", "admin.exTopo.internet"]) expect(screen.getByRole("menuitem", { name: new RegExp(label) })).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByRole("note")).toHaveTextContent("ed.c.gw.limitReached 2")
+    expect(screen.getByText("ed.c.gw.limitReached 2")).toHaveAttribute("role", "note")
     fireEvent.click(screen.getByRole("menuitem", { name: /admin.exTopo.type.container/ }))
     expect(topology().Devices).toHaveLength(4)
   })
@@ -176,7 +185,7 @@ describe("gateways as devices", () => {
 
   it("does not limit gateways while the platform limit is not known", () => {
     renderWorkspace({ devices: [web(), vpn("a", "g1"), vpn("b", "g2"), vpn("c", "g3")], connections: [], maxGateways: null })
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exTopo.addDevice" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
     expect(screen.getByRole("menuitem", { name: /admin.exTopo.vpn/ })).not.toHaveAttribute("aria-disabled", "true")
   })
 
@@ -239,7 +248,8 @@ describe("connect mode and the node panel", () => {
     renderWorkspace()
     fireEvent.click(screen.getByTestId("node-d1"))
     expect(document.querySelector("[data-side-panel]")).not.toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "admin.exTopo.addConnection" }))
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.add.menu/ }), { key: "ArrowDown" })
+    fireEvent.click(screen.getByRole("menuitem", { name: /admin.exTopo.addConnection/ }))
     expect(document.querySelector("[data-side-panel]")).toBeNull()
     expect(document.querySelector(".topology-connect-hint")).toHaveTextContent("admin.exTopo.canvasSelectFirst")
   })

@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
 import { get, useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -21,13 +21,14 @@ import { ConditionFields, withKind } from "./ConditionForm"
 import { conditionSummary } from "./conditionSummary"
 import { KIND_SPEC } from "./conditionSpec"
 import { useLabSupport } from "../labCapabilities"
-import { firstNodeDeviceId, lowerFirst } from "./taskShared"
+import { lowerFirst } from "./taskShared"
 
 /**
  * “State” — the lab checks the devices itself, the participant types nothing. Mode, “Check interval” and the manual run
  * in one compact row; the conditions below, numbered, collapsed to one line each, open to edit (no pencil, H13).
  */
 export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex: number; taskIndex: number; disabled: boolean }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, getValues, setValue } = form
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.State`
@@ -42,7 +43,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
   const conditionsPath = `${base}.Conditions` as `Variants.${number}.Tasks.${number}.Check.State.Conditions`
   const write = (next: ConditionFormValues[]) => setValue(conditionsPath, next, { shouldDirty: true })
   const add = () => {
-    const condition = emptyCondition("file", firstNodeDeviceId(form, variantIndex))
+    const condition = emptyCondition("file")
     const next = [...getValues(conditionsPath), condition]
     write(next)
     setOpen((current) => new Set(current).add(next.length - 1))
@@ -73,10 +74,10 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
         <TextControl path={intervalPath} ariaLabel={t("ed.b.state.interval")} disabled={disabled} mono placeholder={t("ed.b.state.interval.ph")} />
       </Field>
       <div className="shrink-0 space-y-1">
-        <div className="flex h-9 items-center gap-2 whitespace-nowrap pointer-coarse:h-11">
+        <div className="flex h-8 items-center gap-2 whitespace-nowrap pointer-coarse:h-11">
           <Switch id={`state-manual-${variantIndex}-${taskIndex}`} checked={Boolean(manual)} disabled={disabled} aria-label={t("ed.b.state.manual")}
             onCheckedChange={(checked) => setValue(`${base}.Manual` as never, checked as never, { shouldDirty: true })} />
-          <FieldLabel text={t("ed.b.state.manual")} htmlFor={`state-manual-${variantIndex}-${taskIndex}`} labelClassName="font-normal"
+          <FieldLabel text={t("ed.b.state.manual")} htmlFor={`state-manual-${variantIndex}-${taskIndex}`} className="mb-0" labelClassName="font-normal"
             help={{ intro: t("ed.b.state.manual.help"), default: t("ed.b.state.manual.default") }} />
         </div>
       </div>
@@ -85,7 +86,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
     <div className="space-y-2">
       <FieldLabel as="span" id={`${base}-conditions-label`} text={t("ed.b.state.conditions")} help={{ intro: [t("ed.b.state.conditions.help1"), t("ed.b.state.conditions.help2")] }} />
       {state.length === 0
-        ? <EmptyState compact message={t("ed.b.state.conditions.empty")} className="min-h-0 py-3" />
+        ? <EmptyState picture="list" message={t("ed.b.state.conditions.empty")} className="min-h-0 py-3" />
         : <div role="list" aria-labelledby={`${base}-conditions-label`} className="rounded-lg border border-border px-1">
           {state.map((condition, index) => <ConditionRow key={index} variantIndex={variantIndex} taskIndex={taskIndex} index={index} count={state.length} condition={condition}
             open={open.has(index) || positionCondition === index} onOpenChange={(next) => { if (!next && positionCondition === index) setPositionCondition(-1); setOpen((current) => { const copy = new Set(current); if (next) copy.add(index); else copy.delete(index); return copy }) }}
@@ -93,7 +94,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
         </div>}
       {typeof listError?.message === "string" && <FieldError path={conditionsPath} />}
       {!disabled && <div>
-        <Button type="button" variant="outline" size="sm" aria-disabled={state.length >= MAX_CONDITIONS || undefined} onClick={() => { if (state.length < MAX_CONDITIONS) add() }}>
+        <Button type="button" variant="outline" aria-disabled={state.length >= MAX_CONDITIONS || undefined} onClick={() => { if (state.length < MAX_CONDITIONS) add() }}>
           <Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.state.addCondition")}
         </Button>
       </div>}
@@ -113,9 +114,12 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.State.Conditions.${index}`
-  const devices = (useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []).filter((device) => device.Type === "node")
+  const devices = (useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? [])
+    // Nothing is checked inside a virtual machine (one already chosen stays named, the server refuses it).
+    .filter((device) => device.Type === "node" && (device.Profile !== "vm" || device.ID === condition.DeviceID))
   const hasError = Boolean(get(useErrorsAt(base), base))
   const isOpen = open || hasError
   const deviceName = devices.find((device) => device.ID === condition.DeviceID)?.Name
@@ -143,7 +147,7 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
         ? <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm" onClick={(event) => event.stopPropagation()}>
           <span className="subtasks-num order-1 shrink-0" aria-hidden="true">{n}</span>
           <span className="order-2 min-w-32 flex-1 sm:min-w-40 sm:max-w-56"><ChoiceControl path={`${base}.DeviceID`} ariaLabel={t("ed.b.cond.deviceN", { n })} disabled={disabled} options={deviceOptions} /></span>
-          <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind}
+          <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind} placeholder={t("ed.b.cond.kind.notChosen")}
             onChoose={(kind) => setValue(base as never, withKind(getValues(base as never) as unknown as ConditionFormValues, kind as ConditionFormValues["Kind"]) as never, { shouldDirty: true })} /></span>
           <span className="order-5 sm:order-4"><FieldHelp help={{
             intro: [t("ed.b.cond.kind.help"), t("ed.b.cond.device.help"), t("ed.b.cond.kind.readOnly")],
@@ -155,7 +159,7 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
         : <span className="flex min-w-0 items-start gap-2 text-sm"><span className="subtasks-num shrink-0" aria-hidden="true">{n}</span>
           <span className="min-w-0 break-words [overflow-wrap:anywhere]"><b className="font-medium">{deviceName || t("ed.b.cond.noDevice")}</b> · {conditionSummary(condition)}</span></span>}>
       <div className="space-y-3 pt-1">
-        <FieldError path={`${base}.DeviceID`} />
+        <FieldError path={`${base}.DeviceID`} message={!disabled && !condition.DeviceID ? t("ed.b.val.deviceRequired") : undefined} />
         <FieldError path={`${base}.Kind`} />
         <ConditionFields base={base} variantIndex={variantIndex} condition={condition} disabled={disabled} />
         <div className="cond-grid">

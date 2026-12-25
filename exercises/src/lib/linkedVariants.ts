@@ -6,10 +6,57 @@
 import type { VariantFormValues } from "@/lib/exerciseSchemas"
 import { TEMPLATE_PREFIX } from "@/lib/flagPattern"
 
-type OwnTask = { Check: { Answer: { Values: string[] } }; Attachments: { FileID: string; Name: string }[] }
+type Solution = Pick<VariantFormValues["Tasks"][number]["Check"]["Answer"], "Values" | "Accept" | "Pattern" | "Options" | "Pairs" | "Distractors">
+type OwnTask = { Check: { Answer: Partial<Solution> & { Values: string[] } }; Attachments: { FileID: string; Name: string }[] }
+
+/** What a linked variant answers on its own: the solution fields; empty = the variant has none of its own. */
+function ownSolution(answer: Partial<Solution> | undefined): Solution {
+  return clone({ Values: answer?.Values ?? [], Accept: answer?.Accept ?? [], Pattern: answer?.Pattern ?? "", Options: answer?.Options ?? [], Pairs: answer?.Pairs ?? [], Distractors: answer?.Distractors ?? [] })
+}
 
 function clone<T>(value: T): T {
   return structuredClone(value)
+}
+
+type AnswerMode = VariantFormValues["Tasks"][number]["Check"]["Answer"]["Mode"]
+
+/**
+ * How a linked variant gives a short text (spellings or a value per team): its own answer says it, and only an answer
+ * with nothing of its own follows the base.
+ */
+export function linkedAnswerMode(own: Partial<Solution> | undefined, base: AnswerMode): AnswerMode {
+  if (own?.Accept?.length || own?.Pattern) return "accept"
+  return own?.Values?.some((value) => value.trim()) ? "values" : base
+}
+
+type Listed = { Type?: string; Values?: string[]; Accept?: string[]; Pattern?: string; Options?: unknown[]; Pairs?: unknown[]; Distractors?: unknown[] }
+
+/**
+ * The lists a task of a linked variant takes from its base (mirrors the backend's takeKey): spellings and pattern,
+ * options, or the matching table, when the variant lists nothing of its own. Values are never inherited.
+ * null = the variant answers on its own.
+ */
+export function inheritedLists<A extends Listed>(own: A | null | undefined, base: A | null | undefined): Partial<Pick<A, "Accept" | "Pattern" | "Options" | "Pairs" | "Distractors">> | null {
+  if (!base) return null
+  if (base.Type === "text") {
+    const listed = (answer: A | null | undefined) => Boolean(answer?.Pattern || answer?.Accept?.some((value) => value.trim()))
+    return listed(base) && !listed(own) && !own?.Values?.length ? clone({ Accept: base.Accept, Pattern: base.Pattern }) : null
+  }
+  if (base.Type === "one" || base.Type === "many") return base.Options?.length && !own?.Options?.length ? clone({ Options: base.Options }) : null
+  if (base.Type === "match") return base.Pairs?.length && !own?.Pairs?.length && !own?.Distractors?.length ? clone({ Pairs: base.Pairs, Distractors: base.Distractors }) : null
+  return null
+}
+
+/** A linked variant as the participant gets it: the lists it inherits written into its tasks (by position). */
+export function withInheritedLists<V extends { Tasks: { Check: { Answer?: Listed | null } }[] }>(variant: V, base: V | null | undefined): V {
+  if (!base) return variant
+  return {
+    ...variant,
+    Tasks: variant.Tasks.map((task, position) => {
+      const lists = task.Check.Answer && inheritedLists(task.Check.Answer, base.Tasks[position]?.Check.Answer)
+      return lists ? { ...task, Check: { ...task.Check, Answer: { ...task.Check.Answer, ...lists } } } : task
+    }),
+  }
 }
 
 /** Backend matchLinkedTask: by task id when the base id is set, else by position. */
@@ -40,7 +87,7 @@ export function withOwnImage(overrides: VariantFormValues["ImageOverrides"], dev
   return image.trim() && image !== baseImage ? [...rest, { DeviceID: deviceId, Image: image }] : rest
 }
 
-function inheritFrom(base: VariantFormValues, own: { ID: string; Index: number; Note: string; Weight: number; LinkedTo: string; CopyOf?: string; Tasks: VariantFormValues["Tasks"]; ImageOverrides?: VariantFormValues["ImageOverrides"] }): VariantFormValues {
+function inheritFrom(base: VariantFormValues, own: { ID: string; ClientKey?: string; Index: number; Note: string; Weight: number; LinkedTo: string; CopyOf?: string; Tasks: VariantFormValues["Tasks"]; ImageOverrides?: VariantFormValues["ImageOverrides"] }): VariantFormValues {
   const applied = ownImages(own, base)
   const images = new Map(applied.map((image) => [image.DeviceID, image.Image]))
   const rebuilt = clone(base)
@@ -48,10 +95,13 @@ function inheritFrom(base: VariantFormValues, own: { ID: string; Index: number; 
   rebuilt.Topology.Devices.forEach((device) => { const image = images.get(device.ID); if (image) device.Image = image })
   rebuilt.Tasks.forEach((task, position) => {
     const mine = matchOwnTask(own.Tasks, task.ID, position)
-    task.Check.Answer.Values = mine ? clone(mine.Check.Answer.Values) : []
+    Object.assign(task.Check.Answer, ownSolution(mine?.Check.Answer), { Mode: linkedAnswerMode(mine?.Check.Answer, task.Check.Answer.Mode) })
     task.Attachments = mine ? clone(mine.Attachments) : []
   })
   rebuilt.ID = own.ID
+  // The variant keeps its own identity in this browser (its tasks and devices are the base's: the variant key tells them apart).
+  if (own.ClientKey) rebuilt.ClientKey = own.ClientKey
+  else delete rebuilt.ClientKey
   rebuilt.Index = own.Index
   rebuilt.Note = own.Note
   // A linked variant keeps its own issue weight and its own images (those that still apply, as the server keeps them).
@@ -103,7 +153,8 @@ export function newLinkedVariant(base: VariantFormValues, index: number, own: { 
   created.LinkedTo = base.ID
   delete created.CopyOf
   created.Tasks.forEach((task, position) => {
-    task.Check.Answer.Values = clone(own.Tasks[position]?.Check.Answer.Values ?? [])
+    const answer = own.Tasks[position]?.Check.Answer
+    Object.assign(task.Check.Answer, ownSolution(answer), { Mode: linkedAnswerMode(answer, task.Check.Answer.Mode) })
     task.Attachments = clone(own.Tasks[position]?.Attachments ?? [])
   })
   return created

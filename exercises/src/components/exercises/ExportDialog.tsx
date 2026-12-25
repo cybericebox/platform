@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createExport, downloadExport, type ArchiveStage, type StoredExport } from "@/api/exercises/archive"
 import { ApiError } from "@/api/client"
@@ -12,12 +13,15 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { SwitchBlock, SwitchList } from "@/components/ui/switch-block"
 import { TriangleAlert } from "lucide-react"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { downloadBlob } from "@/lib/downloadBlob"
 import { archiveErrorMessage } from "@/lib/exerciseErrors"
 
-export function ExportDialog({ exerciseIds, onClose, onExported }: { exerciseIds: string[]; onClose: () => void; onExported?: () => void }) {
+export function ExportDialog({ exerciseIds, hasSources = false, onClose, onExported }: { exerciseIds: string[]; hasSources?: boolean; onClose: () => void; onExported?: () => void }) {
+  const t = useT()
   const [includeSecrets, setIncludeSecrets] = useState(false)
+  const [includeSources, setIncludeSources] = useState(false)
+  // Secrets and source code leave only in an archive encrypted with a password.
+  const protect = includeSecrets || includeSources
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [shown, setShown] = useState(false)
@@ -49,8 +53,8 @@ export function ExportDialog({ exerciseIds, onClose, onExported }: { exerciseIds
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const missing = includeSecrets && password.trim() === ""
-    const mismatch = includeSecrets && !missing && password !== confirm
+    const missing = protect && password.trim() === ""
+    const mismatch = protect && !missing && password !== confirm
     setPasswordError(missing ? t("admin.exExport.passwordRequired") : null)
     setConfirmError(mismatch ? t("admin.exExport.mismatch") : null)
     if (missing || mismatch) {
@@ -65,7 +69,7 @@ export function ExportDialog({ exerciseIds, onClose, onExported }: { exerciseIds
     const controller = new AbortController()
     waiting.current = controller
     try {
-      const input = { IDs: exerciseIds, IncludeSecrets: includeSecrets, Password: includeSecrets ? password : "", ...(includeImages ? { IncludeImages: true } : {}) }
+      const input = { IDs: exerciseIds, IncludeSecrets: includeSecrets, Password: protect ? password : "", ...(includeImages ? { IncludeImages: true } : {}), ...(includeSources ? { IncludeSources: true } : {}) }
       const key = JSON.stringify(input)
       if (kept.current && kept.current.key !== key) dropKept()
       if (!kept.current) kept.current = { key, stored: await createExport(input, setStage, controller.signal) }
@@ -91,6 +95,21 @@ export function ExportDialog({ exerciseIds, onClose, onExported }: { exerciseIds
 
   const passwordId = "export-password"
   const confirmId = "export-confirm"
+  // One pair of password fields, under the first switch that is on.
+  const passwordFields = <div className="space-y-3">
+    <div className="max-w-sm space-y-1.5">
+      <FieldLabel text={t("admin.exExport.password")} required htmlFor={passwordId} />
+      <PasswordInput id={passwordId} shown={shown} onShownChange={setShown} autoComplete="new-password" value={password} aria-invalid={passwordError ? true : undefined} aria-describedby={passwordError ? `${passwordId}-error` : undefined}
+        onChange={(event) => { setPassword(event.target.value); setPasswordError(null) }} />
+      {passwordError && <p id={`${passwordId}-error`} role="alert" className="text-xs font-medium text-destructive">{passwordError}</p>}
+    </div>
+    <div className="max-w-sm space-y-1.5">
+      <FieldLabel text={t("admin.exExport.confirm")} required htmlFor={confirmId} />
+      <PasswordInput id={confirmId} shown={shown} onShownChange={setShown} autoComplete="new-password" value={confirm} aria-invalid={confirmError ? true : undefined} aria-describedby={confirmError ? `${confirmId}-error` : undefined}
+        onChange={(event) => { setConfirm(event.target.value); setConfirmError(null) }} />
+      {confirmError && <p id={`${confirmId}-error`} role="alert" className="text-xs font-medium text-destructive">{confirmError}</p>}
+    </div>
+  </div>
   return <Dialog open onOpenChange={(open) => { if (!open && canLeave) leave() }}>
     <DialogContent>
       <form noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -106,24 +125,16 @@ export function ExportDialog({ exerciseIds, onClose, onExported }: { exerciseIds
               help={{ intro: t("ed.a.export.imagesHelp"), default: t("ed.a.export.defaultOff") }} />
             <SwitchBlock id="export-secrets" label={t("ed.a.export.secrets")} checked={includeSecrets} onCheckedChange={(next) => { setIncludeSecrets(next); setPasswordError(null); setConfirmError(null) }}
               help={{ intro: t("ed.a.export.secretsHelp"), default: t("ed.a.export.defaultOff") }}>
-              <div className="space-y-3">
-                <div className="max-w-sm space-y-1.5">
-                  <FieldLabel text={t("admin.exExport.password")} required htmlFor={passwordId} />
-                  <PasswordInput id={passwordId} shown={shown} onShownChange={setShown} autoComplete="new-password" value={password} aria-invalid={passwordError ? true : undefined} aria-describedby={passwordError ? `${passwordId}-error` : undefined}
-                    onChange={(event) => { setPassword(event.target.value); setPasswordError(null) }} />
-                  {passwordError && <p id={`${passwordId}-error`} role="alert" className="text-xs font-medium text-destructive">{passwordError}</p>}
-                </div>
-                <div className="max-w-sm space-y-1.5">
-                  <FieldLabel text={t("admin.exExport.confirm")} required htmlFor={confirmId} />
-                  <PasswordInput id={confirmId} shown={shown} onShownChange={setShown} autoComplete="new-password" value={confirm} aria-invalid={confirmError ? true : undefined} aria-describedby={confirmError ? `${confirmId}-error` : undefined}
-                    onChange={(event) => { setConfirm(event.target.value); setConfirmError(null) }} />
-                  {confirmError && <p id={`${confirmId}-error`} role="alert" className="text-xs font-medium text-destructive">{confirmError}</p>}
-                </div>
-              </div>
+              {passwordFields}
+            </SwitchBlock>
+            <SwitchBlock id="export-sources" label={t("ed.a.export.sources")} checked={includeSources} onCheckedChange={(next) => { setIncludeSources(next); setPasswordError(null); setConfirmError(null) }}
+              unavailable={hasSources ? undefined : t("ed.a.export.noSources")}
+              help={{ intro: t("ed.a.export.sourcesHelp"), default: t("ed.a.export.defaultOff") }}>
+              {includeSecrets ? undefined : passwordFields}
             </SwitchBlock>
           </SwitchList>
-          {includeSecrets
-            ? <p role="note" className="text-xs text-muted-foreground">{t("ed.a.export.warnOn")}</p>
+          {protect
+            ? <p role="note" className="text-xs text-muted-foreground">{t(includeSecrets ? "ed.a.export.warnOn" : "ed.a.export.warnSources")}</p>
             : <div role="note" data-export-warning className="flex items-start gap-2 rounded-md border border-[var(--ib-warn)] bg-[var(--ib-warn-bg)] px-3 py-2 text-sm text-foreground">
               <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ib-warn)]" /><span>{t("ed.a.export.warnOff")}</span>
             </div>}

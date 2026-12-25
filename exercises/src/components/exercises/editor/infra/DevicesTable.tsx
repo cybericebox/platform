@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useMemo } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { LocateFixed, Settings2, Trash2 } from "lucide-react"
@@ -13,7 +14,6 @@ import { gatewaysOverLimit } from "@/lib/editor/schemas/infra"
 import { useMaxLabGateways } from "../gatewayLimit"
 import { FieldError, fieldProps } from "../fieldErrors"
 import { topologyIconFor } from "@/lib/topologyIcons"
-import { TableHeadHelp } from "./TableHeadHelp"
 import { cn } from "@/utils/cn"
 import { TopologyGlyph } from "../../TopologyGlyph"
 import { RowActions } from "../kit"
@@ -21,7 +21,7 @@ import { parsePlatformRef } from "../../ImageUpload"
 
 function accessWords(access: DraftFormValues["Variants"][number]["Topology"]["Devices"][number]["Access"]): string {
   if (access.length === 0) return t("ed.c.devices.accessNone")
-  return access.map((entry) => entry.Kind === "http" ? t("ed.c.devices.accessWeb") : entry.Kind === "terminal" ? t("ed.c.devices.accessTerminal") : entry.Kind.toUpperCase()).join(", ")
+  return access.map((entry) => entry.Kind === "http" ? t("ed.c.devices.accessWeb") : entry.Kind === "terminal" ? t("ed.c.devices.accessTerminal") : entry.Kind === "vnc" ? t("ed.c.vm.screen") : entry.Kind.toUpperCase()).join(", ")
 }
 
 /** “Devices”: every node of the schema in one table; the name shows it on the schema, the row actions open the editor or remove it. */
@@ -33,6 +33,7 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
   onConfigure: (key: string) => void
   onRemove: (key: string) => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })
   const taskList = useWatch({ control, name: `Variants.${variantIndex}.Tasks` })
@@ -55,23 +56,23 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
         limitError: overLimit.has(index) && maxGateways !== null ? t("ed.c.val.gatewayLimit", { max: maxGateways }) : null,
       }
     })
-  }, [topology, taskList, maxGateways])
+  }, [topology, taskList, maxGateways, t])
 
-  return <Table label={t("ed.c.devices.title")} className="min-w-[61.25rem] table-fixed" regionClassName="min-h-0 rounded-md border border-border">
+  return <Table label={t("ed.c.devices.title")} className="min-w-[61.25rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
     <thead>
       <tr className={TABLE_HEAD_ROW}>
-        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[19%]")}><TableHeadHelp text={t("ed.c.devices.device")} help={{ intro: t("ed.c.th.device") }} /></th>
-        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[23%]")}><TableHeadHelp text={t("ed.c.devices.type")} help={{ intro: t("ed.c.th.type"), items: [{ term: t("ed.c.th.typeNode"), text: t("ed.c.th.typeNodeText") }, { term: t("ed.c.th.typeNet"), text: t("ed.c.th.typeNetText") }] }} /></th>
-        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[17%]")}><TableHeadHelp text={t("ed.c.devices.image")} help={{ intro: t("ed.c.th.image") }} /></th>
-        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[12%]")}><TableHeadHelp text={t("ed.c.devices.links")} help={{ intro: t("ed.c.th.links") }} /></th>
-        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[13%]")}><TableHeadHelp text={t("ed.c.devices.tasks")} help={{ intro: t("ed.c.th.tasks") }} /></th>
-        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[13%]")}><TableHeadHelp text={t("ed.c.devices.access")} help={{ intro: t("ed.c.th.access"), items: [{ term: t("ed.c.th.accessWeb"), text: t("ed.c.th.accessWebText") }, { term: t("ed.c.th.accessTerminal"), text: t("ed.c.th.accessTerminalText") }] }} /></th>
+        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[19%]")}>{t("ed.c.devices.device")}</th>
+        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[23%]")}>{t("ed.c.devices.type")}</th>
+        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[17%]")}>{t("ed.c.devices.image")}</th>
+        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[12%]")}>{t("ed.c.devices.links")}</th>
+        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[13%]")}>{t("ed.c.devices.tasks")}</th>
+        <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[13%]")}>{t("ed.c.devices.access")}</th>
         <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[6.5rem] px-1")}><span className="sr-only">{t("admin.exTopo.overview.actions")}</span></th>
       </tr>
     </thead>
     {rows.length === 0
-      ? <TableState colSpan={7}><EmptyState message={t("ed.c.devices.empty")} /></TableState>
-      : <tbody>{rows.map((row) => <tr key={row.key} data-selected={selectedKey === row.key || undefined} className="group h-[49px] transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60">
+      ? <TableState colSpan={7}><EmptyState picture="table" message={t(readOnly ? "ed.c.devices.empty" : "ed.c.devices.emptyEditable")} /></TableState>
+      : <tbody>{rows.map((row) => <tr key={row.key} data-selected={selectedKey === row.key || undefined} className="group h-10 transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60">
         <td className={cn(TABLE_CELL, "min-w-0")}>
           <button type="button" aria-label={t("ed.c.devices.showN", { name: row.name })} onClick={() => onShow(row.key)}
             aria-invalid={row.limitError ? true : undefined} aria-describedby={fieldProps(`${row.key}-limit`, row.limitError ?? undefined)["aria-describedby"]}

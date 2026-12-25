@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => (vars ? `${key}${JSON.stringify(vars)}` : key) }))
 
 import { OBSERVATION_KINDS, type ObservationKind } from "@/api/exercises/model"
-import { emptyCheck, emptyCondition, emptyTask, nextTaskKey, taskSchema, taskToDTO, type ConditionFormValues, type TaskFormValues } from "@/lib/editor/schemas/task"
+import { conditionToDTO, conditionToForm, emptyCheck, emptyCondition, emptyTask, nextTaskKey, taskSchema, taskToDTO, type ConditionFormValues, type TaskFormValues } from "@/lib/editor/schemas/task"
 import { deliveryPlaces } from "./deliveryPlaces"
 import { eligibleRequires } from "./taskShared"
 import { conditionSummary } from "./conditionSummary"
@@ -145,6 +145,15 @@ describe("one summary line per kind", () => {
     expect(conditionSummary(emptyCondition(kind, "d1"))).toMatch(/^ed\.b\.sum\.[a-z]+/)
   })
 
+  it("a condition that came without an observation gets none chosen for it", () => {
+    const form = conditionToForm({ DeviceID: "d1" })
+    expect(form.Kind).toBe("")
+    expect(conditionSummary(form)).toBe("ed.b.cond.kind.notChosen")
+    expect(conditionToDTO(form)).toEqual({ DeviceID: "d1" })
+    const result = taskSchema.safeParse(stateTask(form))
+    expect(result.error?.issues.map((issue) => issue.message)).toContain("ed.b.val.observationRequired")
+  })
+
   it("lists only what is set", () => {
     expect(conditionSummary(filled("file", { Path: "/x", Exists: false }))).toBe('ed.b.sum.file{"path":"/x"}: ed.b.sum.absent')
     expect(conditionSummary(filled("request", { Protocol: "tcp", Port: "22" }))).toBe('ed.b.sum.tcp{"host":"127.0.0.1","port":"22"}')
@@ -176,6 +185,11 @@ describe("who a task may open after", () => {
     expect(eligibleRequires(tasks, 1)).toEqual([0, 3])
     expect(eligibleRequires(tasks, 2)).toEqual([0, 1, 3])
     expect(eligibleRequires(tasks, 3)).toEqual([0, 1, 2])
+  })
+
+  it("never a theory task: it is not done, so nothing can wait for it", () => {
+    const tasks = [{ Key: "intro", Requires: [], Kind: "theory" as const }, { Key: "a", Requires: [] }, { Key: "b", Requires: [] }]
+    expect(eligibleRequires(tasks, 2)).toEqual([1])
   })
 
   it("generates the next free task key", () => {

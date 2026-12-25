@@ -6,15 +6,20 @@ import { LIST_EXTRAS, OWNERSHIP } from "@/test/exerciseFixtures"
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => vars ? `${key} ${JSON.stringify(vars)}` : key }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 vi.mock("@/api/exercises/bulk", async (orig) => ({
-  ...(await orig<typeof import("@/api/exercises/bulk")>()), bulkArchive: vi.fn(), bulkUnarchive: vi.fn(), bulkSetAccess: vi.fn(),
+  ...(await orig<typeof import("@/api/exercises/bulk")>()), bulkArchive: vi.fn(), bulkUnarchive: vi.fn(),
 }))
 vi.mock("@/api/events/list", () => ({ listNearestEvents: vi.fn().mockResolvedValue([]), listEventOptions: vi.fn(), getEventOption: vi.fn() }))
 
-import { bulkArchive, bulkSetAccess, bulkUnarchive } from "@/api/exercises/bulk"
+import { bulkArchive, bulkUnarchive } from "@/api/exercises/bulk"
 import { toast } from "@/components/ui/toast"
-import { BulkActions } from "./BulkActions"
+import { useBulkActions } from "./BulkActions"
 
-const RIGHTS: ExercisePermissions = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
+function BulkActions(props: Parameters<typeof useBulkActions>[0]) {
+  const { buttons, dialogs } = useBulkActions(props)
+  return <>{props.selected.length > 0 && buttons}{dialogs}</>
+}
+
+const RIGHTS: ExercisePermissions = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
 
 function row(id: string, patch: Partial<ExerciseListItem> = {}): ExerciseListItem {
   return {
@@ -29,7 +34,7 @@ function setup(selected: ExerciseListItem[], canExport = true) {
   const onChanged = vi.fn()
   const onClear = vi.fn()
   const onExport = vi.fn()
-  render(<BulkActions selected={selected} canExport={canExport} atLimit={false} onExport={onExport} onClear={onClear} onChanged={onChanged} />)
+  render(<BulkActions selected={selected} canExport={canExport} onExport={onExport} onClear={onClear} onChanged={onChanged} />)
   return { onChanged, onClear, onExport }
 }
 
@@ -37,14 +42,14 @@ beforeEach(() => vi.clearAllMocks())
 
 describe("catalog bulk actions", () => {
   it("shows only the actions the user can perform for at least one selected task", () => {
-    const { unmount } = render(<BulkActions selected={[row("a", { Permissions: { ...RIGHTS, CanManageAccess: false } })]} canExport atLimit={false}
+    const { unmount } = render(<BulkActions selected={[row("a", { Permissions: { ...RIGHTS, CanManageAccess: false } })]} canExport
       onExport={vi.fn()} onClear={vi.fn()} onChanged={vi.fn()} />)
     expect(screen.getByRole("button", { name: "exercises.bulk.archive.action" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "exercises.bulk.unarchive.action" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "exercises.bulk.access.action" })).not.toBeInTheDocument()
     unmount()
 
-    setup([row("v", { Permissions: { ...RIGHTS, CanEdit: false, CanManageAccess: false, CanExport: false } })], false)
+    setup([row("v", { Permissions: { ...RIGHTS, CanEdit: false, CanArchive: false, CanManageAccess: false, CanExport: false } })], false)
     for (const name of ["exercises.bulk.archive.action", "exercises.bulk.unarchive.action", "exercises.bulk.access.action", "admin.ex.selection.export"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
     }
@@ -103,22 +108,9 @@ describe("catalog bulk actions", () => {
     expect(screen.getByText('exercises.bulk.summary.reason {"reason":"exercises.err.forbidden","count":2}')).toBeInTheDocument()
   })
 
-  it("changes access of every selected task through the same access dialog", async () => {
-    vi.mocked(bulkSetAccess).mockImplementation(async (ids) => ids.map((ID) => ({ ID, Exercise: { ...card(ID, null), AccessLevel: "none" as const }, Code: 0 })))
-    const { onChanged, onClear } = setup([row("a"), row("b")])
-    fireEvent.click(screen.getByRole("button", { name: "exercises.bulk.access.action" }))
-    const dialog = screen.getByRole("dialog")
-    expect(within(dialog).getByText("exercises.access.dialogTitle")).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole("radio", { name: /exercises.access.level.none/ }))
-    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "exercises.access.save" })))
-    await waitFor(() => expect(onClear).toHaveBeenCalled())
-    expect(bulkSetAccess).toHaveBeenCalledWith(["a", "b"], { AccessLevel: "none", EventIDs: [] })
-    expect(onChanged).toHaveBeenCalledWith([expect.objectContaining({ ID: "a", AccessLevel: "none" }), expect.objectContaining({ ID: "b", AccessLevel: "none" })])
-  })
-
   it("archives only the tasks the user may edit and counts the rest as skipped with their reasons", async () => {
     vi.mocked(bulkArchive).mockImplementation(async (ids) => ids.map((ID) => ({ ID, Exercise: card(ID, "2026-10-19T10:00:00Z"), Code: 0 })))
-    setup([row("a"), row("b", { Permissions: { ...RIGHTS, CanEdit: false } }), row("c", { ArchivedAt: "2026-10-01T00:00:00Z", Status: "archived" })])
+    setup([row("a"), row("b", { Permissions: { ...RIGHTS, CanEdit: false, CanArchive: false } }), row("c", { ArchivedAt: "2026-10-01T00:00:00Z", Status: "archived" })])
     fireEvent.click(screen.getByRole("button", { name: "exercises.bulk.archive.action" }))
     const dialog = screen.getByRole("dialog")
     expect(within(dialog).getByText('exercises.bulk.archive.title {"count":1}')).toBeInTheDocument()
@@ -129,20 +121,8 @@ describe("catalog bulk actions", () => {
     expect(screen.getByText('exercises.bulk.summary.reason {"reason":"exercises.bulk.reason.noRights","count":1}')).toBeInTheDocument()
   })
 
-  it("changes access only where the user manages it and counts the rest as skipped", async () => {
-    vi.mocked(bulkSetAccess).mockImplementation(async (ids) => ids.map((ID) => ({ ID, Exercise: card(ID, null), Code: 0 })))
-    setup([row("a"), row("b", { Permissions: { ...RIGHTS, CanManageAccess: false } })])
-    fireEvent.click(screen.getByRole("button", { name: "exercises.bulk.access.action" }))
-    const dialog = screen.getByRole("dialog")
-    expect(within(dialog).getByText('exercises.bulk.access.description {"count":1}')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole("radio", { name: /exercises.access.level.none/ }))
-    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "exercises.access.save" })))
-    expect(bulkSetAccess).toHaveBeenCalledWith(["a"], { AccessLevel: "none", EventIDs: [] })
-    await waitFor(() => expect(screen.getByText('exercises.bulk.summary.reason {"reason":"exercises.bulk.reason.noRights","count":1}')).toBeInTheDocument())
-  })
-
   it("hides an action no selected task allows in its state", () => {
-    setup([row("a", { ArchivedAt: "2026-10-01T00:00:00Z", Permissions: { ...RIGHTS, CanEdit: false } }), row("b")])
+    setup([row("a", { ArchivedAt: "2026-10-01T00:00:00Z", Permissions: { ...RIGHTS, CanEdit: false, CanArchive: false } }), row("b")])
     expect(screen.getByRole("button", { name: "exercises.bulk.archive.action" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "exercises.bulk.unarchive.action" })).not.toBeInTheDocument()
   })

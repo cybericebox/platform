@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, ListPlus, RefreshCw, X } from "lucide-react"
 import { useWatch } from "react-hook-form"
@@ -19,6 +21,8 @@ import { baseCandidates } from "@/lib/linkedVariants"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { cn } from "@/utils/cn"
 import { FieldLabel, SelectMenu, SwitchList, useEditor, type HelpContent } from "../kit"
+import { FromFile } from "../kit/FromFile"
+import { firstColumn } from "@/lib/textFile"
 import { duplicateVariantAt } from "./variantsModel"
 import { useReturnFocus } from "./useReturnFocus"
 import {
@@ -29,6 +33,9 @@ import {
 
 type Upload = { key: string; name: string; percent: number }
 
+// a list of values pasted or taken from a file
+const MAX_LIST_FILE_BYTES = 64 * 1024
+
 const fieldHelp = (key: string): HelpContent => ({ intro: t(`ed.a.wizard.help.${key}.intro`), default: t(`ed.a.wizard.help.${key}.default`) })
 
 /**
@@ -37,6 +44,7 @@ const fieldHelp = (key: string): HelpContent => ({ intro: t(`ed.a.wizard.help.${
  * row, and the field for the new value (answer, image) appears in that same row; files expand directly under their row.
  */
 export function AddVariantWizard({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const { form, exerciseId, variantIndex, selectVariant, goTo } = useEditor()
   const variants = useWatch({ control: form.control, name: "Variants" }) as DraftFormValues["Variants"]
   const candidates = useMemo(() => baseCandidates(variants), [variants])
@@ -103,7 +111,7 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
       const task = baseVariant.Tasks[position]
       if (preset === "files") {
         next.files[position] = on && task.Attachments.length > 0
-        next.ans[position] = on && task.Check.Kind === "answer" && !info.delivered.includes(position)
+        next.ans[position] = on && hasPinnedValues(task.Check) && !info.delivered.includes(position)
       } else next.ans[position] = on
     }
     setOwn(next)
@@ -238,7 +246,7 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
     info.free.length === 0
           ? <div role="status" id="wz-notice" className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm">
             <span>{t("ed.a.wizard.notNeeded")}</span>
-            <div><Button type="button" size="sm" onClick={() => addValue(info.delivered[0] ?? 0)}>{t("ed.a.wizard.addValue")}</Button></div>
+            <div><Button type="button" onClick={() => addValue(info.delivered[0] ?? 0)}>{t("ed.a.wizard.addValue")}</Button></div>
           </div>
           : info.delivered.length > 0 && <p id="wz-notice" className="text-xs text-muted-foreground">
             {t("ed.a.wizard.deliveredNote", { tasks: info.delivered.map((position) => `«${baseVariant.Tasks[position].Name}»`).join(", ") })}{" "}
@@ -283,10 +291,10 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
     : code === "taken" ? t("ed.a.wizard.val.taken") : code === "twice" ? t("ed.a.wizard.val.twice") : code
 
   const step2Tasks = () => {
-    const rows = baseVariant.Tasks.map((task, position) => ({ task, position })).filter(({ task }) => preset === "files" ? task.Check.Kind === "answer" || task.Attachments.length > 0 : task.Check.Kind === "answer")
+    const rows = baseVariant.Tasks.map((task, position) => ({ task, position })).filter(({ task }) => preset === "files" ? hasPinnedValues(task.Check) || task.Attachments.length > 0 : hasPinnedValues(task.Check))
     if (rows.length === 0) return <li className="p-3 text-sm text-muted-foreground">{t("ed.a.wizard.noRows")}</li>
     return rows.map(({ task, position }) => {
-      const answer = task.Check.Kind === "answer" ? task.Check.Answer : null
+      const answer = hasPinnedValues(task.Check) ? task.Check.Answer : null
       const delivered = info.delivered.includes(position)
       const on = preset === "files" ? Boolean(own.files[position] || own.ans[position]) : Boolean(own.ans[position])
       const disabled = preset === "answers" && delivered
@@ -322,7 +330,7 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
             return <div key={k} className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addFiles(k, position, event.dataTransfer.files) }}>
                 {tag(k)}
-                <label htmlFor={id} className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground hover:border-primary hover:text-foreground">
+                <label htmlFor={id} className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground hover:border-primary hover:text-foreground">
                   {t("ed.a.wizard.dropFiles")}
                   <input id={id} type="file" multiple className="sr-only" aria-label={t("ed.a.wizard.newFiles", { n: first + k })} aria-invalid={code ? true : undefined} aria-describedby={code ? `${id}-error` : undefined}
                     onChange={(event) => { const picked = event.target.files; if (picked) void addFiles(k, position, picked); event.target.value = "" }} />
@@ -369,14 +377,16 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
   const head = preset === "image" ? ["device", "now", "newImage"] : ["task", "now", preset === "files" ? "newAnswerFiles" : "newAnswer"]
   const step2 = <>
     {preset !== "image" && ownAnswers(own).length > 0 && <div className="flex flex-wrap gap-2">
-      {ownAnswers(own).map((position) => <Button key={position} type="button" size="sm" variant="outline" aria-expanded={paste === position} onClick={() => setPaste(paste === position ? null : position)}>
+      {ownAnswers(own).map((position) => <Button key={position} type="button" variant="outline" aria-expanded={paste === position} onClick={() => setPaste(paste === position ? null : position)}>
         <ListPlus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.a.wizard.pasteOpen", { name: baseVariant.Tasks[position].Name })}
       </Button>)}
     </div>}
     {paste !== null && <div role="group" aria-label={t("ed.a.wizard.pasteTitle")} className="flex flex-col gap-2 rounded-md border border-border p-3">
       <FieldLabel text={t("ed.a.wizard.pasteFor", { name: baseVariant.Tasks[paste].Name })} htmlFor="wz-paste-in" />
-      <Textarea id="wz-paste-in" rows={4} value={pasteText} placeholder={t("ed.a.wizard.pastePlaceholder")} onChange={(event) => setPasteText(event.target.value)} />
-      <div className="flex gap-2"><Button type="button" size="sm" onClick={applyPaste}>{t("ed.a.wizard.pasteApply")}</Button><Button type="button" size="sm" variant="outline" onClick={() => setPaste(null)}>{t("ed.a.wizard.pasteClose")}</Button></div>
+      <FromFile value={pasteText} onText={setPasteText} maxBytes={MAX_LIST_FILE_BYTES} accept=".txt,.csv" convert={(text, name) => name.toLowerCase().endsWith(".csv") ? firstColumn(text) : text}>
+        <Textarea id="wz-paste-in" rows={4} value={pasteText} placeholder={t("ed.a.wizard.pastePlaceholder")} onChange={(event) => setPasteText(event.target.value)} />
+      </FromFile>
+      <div className="flex gap-2"><Button type="button" onClick={applyPaste}>{t("ed.a.wizard.pasteApply")}</Button><Button type="button" variant="outline" onClick={() => setPaste(null)}>{t("ed.a.wizard.pasteClose")}</Button></div>
     </div>}
     {emptyOwn && <p id="wz-none" role="alert" className="text-xs font-medium text-destructive">{t("ed.a.wizard.val.none")}</p>}
     {uploadError && <p role="alert" className="text-xs font-medium text-destructive">{uploadError}</p>}

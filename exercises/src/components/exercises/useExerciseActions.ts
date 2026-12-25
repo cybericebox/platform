@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -7,15 +8,16 @@ import {
 } from "@/api/exercises/catalog"
 import { createCheckpoint, isStoredVersionId, publishDraft, restoreVersion } from "@/api/exercises/versions"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import type { EditorPosition } from "@/lib/editorPosition"
-import { ERR_EXERCISE_IN_USE, deviceImageErrorTarget, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
-import { positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
+import { ERR_EXERCISE_IN_USE, deviceErrorTarget, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
+import { deviceSectionOf, positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
 import { forgetServerErrors, placeServerFieldError } from "@/lib/editor/serverErrorTarget"
 import { exerciseHref } from "@/lib/exerciseRoutes"
 import { richTextHasContent } from "@/lib/hintText"
 import { draftSchema, identitySchema } from "@/lib/exerciseSchemas"
 import { draftIssues, type EditorIssue } from "@/lib/editor/issues"
+import { publishWarningText } from "@/lib/publishWarningText"
+import type { PublishWarning } from "@/api/exercises/publishWarnings"
 import type { ExerciseEditor } from "./useExerciseEditor"
 
 export type DeployTarget = {
@@ -40,6 +42,7 @@ export type UseExerciseActionsOptions = {
 export function useExerciseActions({
   editor, canWrite, canDelete, setMode, setPosition, focusField, allowNavigation, onIssues,
 }: UseExerciseActionsOptions) {
+  const t = useT()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   // Which action keeps it busy, so that action's button can name it (“Publishing”).
@@ -111,9 +114,13 @@ export function useExerciseActions({
       const valid = await editor.draftForm.trigger()
       const values = editor.draftForm.getValues()
       const missingDescriptions = values.Variants.flatMap((variant, vi) => variant.Tasks.flatMap((task, ti) =>
-        richTextHasContent(task.Description) ? [] : [`Variants.${vi}.Tasks.${ti}.Description` as const]))
+        task.Kind === "theory" || richTextHasContent(task.Description) ? [] : [`Variants.${vi}.Tasks.${ti}.Description` as const]))
       for (const path of missingDescriptions) editor.draftForm.setError(path, { type: "required", message: t("admin.ex.err.taskDescriptionRequired") })
-      if (!valid || missingDescriptions.length > 0) {
+      const missingDifficulties = values.Variants.flatMap((variant, vi) => variant.Tasks.flatMap((task, ti) =>
+        task.Kind === "theory" || task.Difficulty ? [] : [`Variants.${vi}.Tasks.${ti}.Difficulty` as const]))
+      for (const path of missingDifficulties) editor.draftForm.setError(path, { type: "required", message: t("ed.b.val.difficultyRequired") })
+      const missing = [...missingDifficulties, ...missingDescriptions]
+      if (!valid || missing.length > 0) {
         if (canWrite) setMode("edit")
         const issues = draftIssues(values)
         if (onIssues && issues.length > 0) {
@@ -122,16 +129,17 @@ export function useExerciseActions({
           return false
         }
         const parsed = draftSchema.safeParse(values)
-        const issue = parsed.success ? missingDescriptions[0] ? { path: missingDescriptions[0].split(".").map((part) => /^\d+$/.test(part) ? Number(part) : part) } : null : parsed.error.issues[0]
+        const issue = parsed.success ? missing[0] ? { path: missing[0].split(".").map((part) => /^\d+$/.test(part) ? Number(part) : part) } : null : parsed.error.issues[0]
         setPosition((current) => issue ? positionForDraftIssue(current, values, issue.path) : { ...current, tab: "variants" })
         if (issue) focusField(issue.path)
         toast.error(t("admin.exPage.toast.invalid"))
         return false
       }
+      let warnings: PublishWarning[]
       try {
-        await publishDraft(exerciseId)
+        warnings = (await publishDraft(exerciseId)).Warnings ?? []
       } catch (cause) {
-        if (showDeviceImageError(cause)) return false
+        if (showDeviceError(cause)) return false
         // A document error that names its field (23105, 23506, 23519 …) goes beside that field and into the problems list.
         const placed = placeServerFieldError(cause, editor.draftForm)
         if (!placed) throw cause
@@ -142,6 +150,8 @@ export function useExerciseActions({
       }
       await editor.reloadWorkingCopy()
       toast.success(t("admin.exPage.toast.published"))
+      // Published all the same: each warning is a note for the author, not an error.
+      for (const warning of warnings) toast.warning(publishWarningText(warning))
     }, true, false, "publish")
   }
 
@@ -149,14 +159,15 @@ export function useExerciseActions({
    * 22831: a linked variant's own image is not a valid reference (context: the variant's 1-based position and the
    * device name). The error goes beside that device's image field, which opens.
    */
-  function showDeviceImageError(cause: unknown): boolean {
-    const target = deviceImageErrorTarget(cause, editor.draftForm.getValues("Variants"))
+  function showDeviceError(cause: unknown): boolean {
+    const target = deviceErrorTarget(cause, editor.draftForm.getValues("Variants"))
     if (!target) return false
-    const { variantIndex, deviceIndex } = target
+    const { variantIndex, deviceIndex, field } = target
+    const section = deviceSectionOf(field.split(".")[0], undefined, editor.draftForm.getValues(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile`))
     const devices = editor.draftForm.getValues(`Variants.${variantIndex}.Topology.Devices`)
-    editor.draftForm.setError(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Image`, { type: "server", message: exerciseErrorMessage(cause) })
+    editor.draftForm.setError(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.${field}` as never, { type: "server", message: exerciseErrorMessage(cause) })
     if (canWrite) setMode("edit")
-    setPosition((current) => ({ ...current, tab: "infrastructure", variant: variantIndex, infraView: "diagram", openNode: devices[deviceIndex].ID, deviceSection: "main", topologySection: `device:${devices[deviceIndex].ID}`, devicePanel: "basic" }))
+    setPosition((current) => ({ ...current, tab: "infrastructure", variant: variantIndex, infraView: "diagram", openNode: devices[deviceIndex].ID, deviceSection: section, topologySection: `device:${devices[deviceIndex].ID}`, devicePanel: "basic" }))
     toast.error(exerciseErrorMessage(cause))
     return true
   }

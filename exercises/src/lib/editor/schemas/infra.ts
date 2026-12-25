@@ -14,13 +14,19 @@ import { t } from "@/i18n/t"
 import { GATEWAY_PORT, isForwardingPort } from "@/lib/topologyPorts"
 import {
   MAX_ACCESS_ENTRIES, MAX_BOOTSTRAP_CONTENT_BYTES, MAX_BOOTSTRAP_ENV, MAX_BOOTSTRAP_FILES, MAX_BOOTSTRAP_SCRIPT_BYTES, MAX_DEVICE_ARGS, MAX_DEVICE_COMMAND,
-  MAX_VARIABLES, MAX_VARIABLE_VALUE_BYTES, TASK_KEY_RE, type AccessKind, type AccessProtocol, type BootstrapDTO, type EnvVarDTO, type VariableDTO,
+  MAX_VM_DISK_GIB, MAX_VM_INTERFACES, MAX_VARIABLES, MAX_VARIABLE_VALUE_BYTES, TASK_KEY_RE, type AccessKind, type AccessProtocol, type BootstrapDTO, type EnvVarDTO, type VariableDTO,
 } from "@/api/exercises/model"
 import { isGatewayType, type GatewayDeviceType } from "@/lib/gatewayTypes"
 import type {
   ConnectionDTO, DeviceDTO, InterfaceDTO, NormalizedDevice, NormalizedEnvVar, NormalizedInterface, NormalizedTopology, PersistenceDTO, TopologyDTO,
 } from "@/api/exercises/versions"
 import { durationSeconds } from "./task"
+import {
+  CONSOLE_MODES, CONSOLE_PORT_NAME_RE, SERIAL_PORT_NAME_RE, canHavePorts, consoleCableProblem, consoleLimits,
+  consoleCommandProblem, consolePortToDTO, consolePortToForm, isConsoleConnection, portKindOf, serialDevicePath, serialPortToDTO, serialPortToForm,
+  validSerialPath, type ConsolePortForm, type SerialPortForm,
+  kernelLogPort,
+} from "../consolePorts"
 
 // ── Regexes and parsers (mirror the domain) ─────────────────────────────────────
 
@@ -39,11 +45,15 @@ export function containerNameError(name: string): string | null {
 }
 /** Inline error for the name of a gateway (a device of its own kind: the device rule, no reserved names), or null. */
 export const gatewayNameError = containerNameError
-/** Interface name: filled in, at most 15 characters, letters, digits and . _ -, unique on the device. Empty string = valid. */
+/** Names the platform (eda, and accessport, its former name) and the kernel keep for themselves. */
+const RESERVED_INTERFACES = ["lo", "eda", "accessport"]
+/** Interface name as the laboratory takes it: a lowercase latin letter, then letters, digits and hyphens, at most 15
+ *  characters, not reserved, unique on the device. Empty string = valid. */
 export function interfaceNameError(name: string, others: string[]): string {
   if (name === "") return t("ed.c.val.ifaceRequired")
   if (name.length > 15) return t("ed.c.val.ifaceLength")
-  if (!/^[A-Za-z0-9._-]+$/.test(name)) return t("ed.c.val.ifaceChars")
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) return t("ed.c.val.ifaceChars")
+  if (RESERVED_INTERFACES.includes(name)) return t("ed.c.val.ifaceReserved")
   if (others.includes(name)) return t("ed.c.val.ifaceDuplicate")
   return ""
 }
@@ -105,13 +115,23 @@ export type BootstrapFileForm = {
   Group: string
   Mode: string
 }
-export type BootstrapFormValues = { Timeout: string; Env: NormalizedEnvVar[]; Files: BootstrapFileForm[]; Script: string; Interpreter: string }
+/** A variable row; ClientKey: form-only, its stable identity in this browser (lib/clientKeys), never sent. */
+export type EnvFormValues = NormalizedEnvVar & { ClientKey?: string }
+export type BootstrapFormValues = { Timeout: string; Env: EnvFormValues[]; Files: BootstrapFileForm[]; Script: string; Interpreter: string }
 
-export type DeviceFormValues = Omit<NormalizedDevice, "Access" | "Bootstrap" | "Persistence"> & {
+export type DeviceFormValues = Omit<NormalizedDevice, "Access" | "Bootstrap" | "Persistence" | "ConsolePorts" | "SerialPorts" | "VM"> & {
+  /** The settings of a virtual machine as typed; kept (not sent) while the device has another profile. */
+  VM?: { Firmware: "bios" | "uefi"; DiskSizeGiB: string; ClipboardAgent: boolean }
+  /** Form-only: the stable identity of the device in this browser (lib/clientKeys); never sent. */
+  ClientKey?: string
   Access: AccessFormEntry[]
   Bootstrap: BootstrapFormValues
   Persistence?: PersistenceFormValues
+  /** Nodes only (not Windows): the management lines and the terminal lines, the ends of console cables. */
+  ConsolePorts: ConsolePortForm[]
+  SerialPorts: SerialPortForm[]
 }
+export type { ConsolePortForm, SerialPortForm }
 
 /** A variable of the schema: a fixed value or a template; Text is the value or the template. */
 export type VariableFormValues = { Name: string; Kind: "value" | "template"; Text: string }
@@ -186,7 +206,7 @@ const ipConfigSchema = z
 
 const interfaceSchema = z.object({
   Name: z.string(),
-  MAC: z.string().refine((v) => v === "" || MAC_RE.test(v), t("admin.ex.val.mac")),
+  MAC: z.string().refine((v) => v === "" || MAC_RE.test(v), { error: () => t("admin.ex.val.mac") }),
   IP: ipConfigSchema,
 })
 
@@ -213,6 +233,8 @@ const accessSchema = z.object({
   Command: z.string(),
   User: z.string(),
 }).superRefine((entry, ctx) => {
+  // The screen is the machine's own: it has no port.
+  if (entry.Kind === "vnc") return
   if (entry.Kind === "terminal") {
     if (entry.Command && !entry.Command.startsWith("/")) ctx.addIssue({ code: "custom", path: ["Command"], message: t("ed.c.val.terminalCommand") })
     if (entry.User && !USER_RE.test(entry.User)) ctx.addIssue({ code: "custom", path: ["User"], message: t("ed.c.val.terminalUser") })
@@ -268,6 +290,71 @@ const bootstrapSchema = z.object({
   if (bootstrap.Interpreter && !bootstrap.Interpreter.startsWith("/")) ctx.addIssue({ code: "custom", path: ["Interpreter"], message: t("ed.c.val.pathAbsolute") })
 })
 
+const consolePortSchema = z.object({
+  Name: z.string(),
+  Mode: z.string(),
+  Command: z.array(z.string()),
+  User: z.string(),
+  Port: z.string(),
+}).superRefine((port, ctx) => {
+  if (!CONSOLE_PORT_NAME_RE.test(port.Name)) ctx.addIssue({ code: "custom", path: ["Name"], message: t("ed.c.port.val.consoleName") })
+  // A native kind the platform set (vm-serial) is kept as it is and never edited: nothing to check here.
+  if (!(CONSOLE_MODES as readonly string[]).includes(port.Mode)) {
+    if (port.Mode === "") ctx.addIssue({ code: "custom", path: ["Mode"], message: t("ed.c.port.val.mode") })
+    return
+  }
+  if (port.Mode === "program") {
+    const problem = consoleCommandProblem(port.Command)
+    if (problem) ctx.addIssue({ code: "custom", path: ["Command"], message: t(`ed.c.port.val.command.${problem}`, { max: problem === "entries" ? 32 : 4096 }) })
+    if (port.User && !USER_RE.test(port.User)) ctx.addIssue({ code: "custom", path: ["User"], message: t("ed.c.val.terminalUser") })
+    return
+  }
+  if (port.Mode === "tcp") {
+    const number = Number(port.Port)
+    if (port.Port.trim() === "" || !Number.isInteger(number) || number < 1 || number > 65535) ctx.addIssue({ code: "custom", path: ["Port"], message: t("ed.c.val.accessPort") })
+  }
+})
+
+const serialPortSchema = z.object({
+  Name: z.string(),
+  Path: z.string(),
+}).superRefine((port, ctx) => {
+  if (!SERIAL_PORT_NAME_RE.test(port.Name)) ctx.addIssue({ code: "custom", path: ["Name"], message: t("ed.c.port.val.serialName") })
+  if (port.Path !== "" && !validSerialPath(port.Path)) ctx.addIssue({ code: "custom", path: ["Path"], message: t("ed.c.port.val.serialPath") })
+})
+
+/** Rules of the ports of one device as a whole (the shapes of each port are in their own schemas): kind, limits, names, stdio once, paths. */
+function refineDevicePorts(d: { Type: string; System: string; Interfaces: { Name: string }[]; ConsolePorts: ConsolePortForm[]; SerialPorts: SerialPortForm[] }, ctx: z.RefinementCtx) {
+  if (d.ConsolePorts.length === 0 && d.SerialPorts.length === 0) return
+  if (!canHavePorts(d)) {
+    const path = d.ConsolePorts.length ? "ConsolePorts" : "SerialPorts"
+    ctx.addIssue({ code: "custom", path: [path], message: t(d.Type === "node" ? "ed.c.port.val.windows" : "ed.c.port.val.notNode") })
+    return
+  }
+  if (d.ConsolePorts.length > consoleLimits.consolePorts) ctx.addIssue({ code: "custom", path: ["ConsolePorts"], message: t("ed.c.port.val.consoleMax", { max: consoleLimits.consolePorts }) })
+  if (d.SerialPorts.length > consoleLimits.serialPorts) ctx.addIssue({ code: "custom", path: ["SerialPorts"], message: t("ed.c.port.val.serialMax", { max: consoleLimits.serialPorts }) })
+  // A name another port or an interface of the device also has is marked on every port that has it: whichever field was
+  // just typed in shows it.
+  const counts = new Map<string, number>()
+  for (const name of [...d.Interfaces.map((iface) => iface.Name), ...d.ConsolePorts.map((port) => port.Name), ...d.SerialPorts.map((port) => port.Name)]) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const repeated = (name: string) => name !== "" && (counts.get(name) ?? 0) > 1
+  let stdio = false
+  d.ConsolePorts.forEach((port, index) => {
+    if (repeated(port.Name)) ctx.addIssue({ code: "custom", path: ["ConsolePorts", index, "Name"], message: t("ed.c.port.val.nameTaken") })
+    if (port.Mode === "stdio") {
+      if (stdio) ctx.addIssue({ code: "custom", path: ["ConsolePorts", index, "Mode"], message: t("ed.c.port.val.stdioTwice") })
+      stdio = true
+    }
+  })
+  const paths = new Set<string>()
+  d.SerialPorts.forEach((port, index) => {
+    if (repeated(port.Name)) ctx.addIssue({ code: "custom", path: ["SerialPorts", index, "Name"], message: t("ed.c.port.val.nameTaken") })
+    const path = serialDevicePath(port)
+    if (port.Name && paths.has(path)) ctx.addIssue({ code: "custom", path: ["SerialPorts", index, "Path"], message: t("ed.c.port.val.pathTaken", { path }) })
+    paths.add(path)
+  })
+}
+
 const deviceSchema = z
   .object({
     ID: z.string(),
@@ -283,15 +370,26 @@ const deviceSchema = z
     Args: z.array(z.string()),
     System: z.enum(["linux", "windows"]),
     Hardware: z.enum(["fast", "compatible"]),
+    VM: z.object({ Firmware: z.enum(["bios", "uefi"]), DiskSizeGiB: z.string(), ClipboardAgent: z.boolean() }).optional(),
     Bootstrap: bootstrapSchema,
     Persistence: z.object({ Enabled: z.boolean(), Debounce: z.string() }).optional(),
     WaitReadyFile: z.boolean().optional(),
+    StartAfter: z.array(z.string()).optional(),
     DHCP: z.boolean(),
     DHCPRanges: z.array(z.object({ Start: z.number().int(), End: z.number().int() })),
     DNS: z.string(),
     ReverseConnections: z.boolean(),
+    ConsolePorts: z.array(consolePortSchema),
+    SerialPorts: z.array(serialPortSchema),
+    KernelLog: z.boolean().optional(),
   })
   .superRefine((d, ctx) => {
+    // The kernel log: a microVM only, on a console port that runs a program. The flag is kept (and saved) whatever the profile
+    // and the ports; its error sits beside the switch until the author fixes it.
+    if (d.Type === "node" && d.KernelLog) {
+      if (d.Profile !== "microvm") ctx.addIssue({ code: "custom", path: ["KernelLog"], message: t("ed.c.port.val.kernelLogProfile") })
+      else if (!kernelLogPort(d)) ctx.addIssue({ code: "custom", path: ["KernelLog"], message: t("ed.c.port.val.kernelLogNoPort") })
+    }
     const node = d.Type === "node"
     const gateway = isGatewayType(d.Type)
     const nameError = node ? containerNameError(d.Name) : gateway ? gatewayNameError(d.Name) : d.Name.trim() ? null : t("admin.ex.val.deviceDisplayName")
@@ -327,6 +425,12 @@ const deviceSchema = z
       const message = interfaceNameError(iface.Name, d.Interfaces.filter((_, other) => other !== index).map((other) => other.Name))
       if (message) ctx.addIssue({ code: "custom", path: ["Interfaces", index, "Name"], message })
     })
+    if (node && d.Profile === "vm") {
+      const disk = Number(d.VM?.DiskSizeGiB || 0)
+      if (!Number.isInteger(disk) || disk < 0 || disk > MAX_VM_DISK_GIB) ctx.addIssue({ code: "custom", path: ["VM", "DiskSizeGiB"], message: t("ed.c.val.diskSize", { max: MAX_VM_DISK_GIB }) })
+      if (d.Interfaces.length > MAX_VM_INTERFACES) ctx.addIssue({ code: "custom", path: ["Interfaces"], message: t("ed.c.val.vmInterfaces", { max: MAX_VM_INTERFACES }) })
+      if (d.System === "windows" && hasBootstrap(d.Bootstrap)) ctx.addIssue({ code: "custom", path: ["Bootstrap", "Script"], message: t("ed.c.val.windowsBootstrap") })
+    }
     if (node && d.Profile !== "vm" && (d.System === "windows" || d.Hardware === "compatible")) {
       ctx.addIssue({ code: "custom", path: [d.System === "windows" ? "System" : "Hardware"], message: t("ed.c.val.vmOnly") })
     }
@@ -338,6 +442,7 @@ const deviceSchema = z
     })
     if (d.Command.length > MAX_DEVICE_COMMAND) ctx.addIssue({ code: "custom", path: ["Command"], message: t("ed.c.val.commandMax", { max: MAX_DEVICE_COMMAND }) })
     if (d.Args.length > MAX_DEVICE_ARGS) ctx.addIssue({ code: "custom", path: ["Args"], message: t("ed.c.val.argsMax", { max: MAX_DEVICE_ARGS }) })
+    refineDevicePorts(d, ctx)
   })
 
 const endpointSchema = z
@@ -351,7 +456,8 @@ const endpointSchema = z
   })
 
 const connectionSchema = z.object({
-  Endpoints: z.array(endpointSchema).length(2, t("admin.ex.val.connectionArity")),
+  Kind: z.string().optional(),
+  Endpoints: z.array(endpointSchema).length(2, { error: () => t("admin.ex.val.connectionArity") }),
 })
 
 const variableSchema = z.object({
@@ -367,7 +473,7 @@ const variableSchema = z.object({
 
 export const topologySchema = z
   .object({
-    Variables: z.array(variableSchema).max(MAX_VARIABLES, t("ed.c.val.variablesMax", { max: MAX_VARIABLES })),
+    Variables: z.array(variableSchema).max(MAX_VARIABLES, { error: () => t("ed.c.val.variablesMax", { max: MAX_VARIABLES }) }),
     Devices: z.array(deviceSchema),
     Connections: z.array(connectionSchema),
     VisualRender: z.custom<Record<string, unknown> | null>((value) => value === null || (typeof value === "object" && !Array.isArray(value))),
@@ -385,10 +491,23 @@ export const topologySchema = z
     })
     // Device endpoints must resolve to a declared node interface or a
     // fixed logical forwarding port, occupied by at most one connection.
+    // A console cable joins one serial port and one console port of two devices (never a NIC); a network connection never
+    // ends on a port. A port, like a NIC, takes one connection.
     const usedPorts = new Set<string>()
+    let cables = 0
     topology.Connections.forEach((connection, ci) => {
+      const cable = isConsoleCable(connection)
+      if (cable) {
+        cables += 1
+        if (cables > consoleLimits.cables) ctx.addIssue({ code: "custom", path: ["Connections", ci, "Endpoints", 0, "Interface"], message: t("ed.c.port.val.cablesMax", { max: consoleLimits.cables }) })
+        const problem = consoleCableProblem(connection, topology.Devices)
+        if (problem === "two_serial" || problem === "two_console" || problem === "same_device") {
+          ctx.addIssue({ code: "custom", path: ["Connections", ci, "Endpoints", 1, "Interface"], message: t(`ed.c.port.val.cable.${problem}`) })
+        }
+      }
       connection.Endpoints.forEach((ep, side) => {
-        if (ep.Kind !== "device") return
+        // Nothing chosen yet: the endpoint itself says so.
+        if (ep.Kind !== "device" || ep.DeviceID === "") return
         const device = topology.Devices.find((d) => d.ID === ep.DeviceID)
         if (!device) {
           ctx.addIssue({
@@ -399,15 +518,25 @@ export const topologySchema = z
           return
         }
         const forwarding = device.Type === "unmanaged-switch" || device.Type === "hub"
-        // A gateway has one implicit port, eth0; a switch or hub its fixed logical ports; a node its declared interfaces.
-        const portKnown = isGatewayType(device.Type) ? ep.Interface === GATEWAY_PORT : forwarding ? isForwardingPort(ep.Interface) : device.Interfaces.some((iface) => iface.Name === ep.Interface)
-        if (!portKnown) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["Connections", ci, "Endpoints", side, "Interface"],
-            message: t("admin.ex.val.endpointUnresolved"),
-          })
-          return
+        if (cable) {
+          const kind = device.Type === "node" ? portKindOf(device, ep.Interface) : null
+          if (kind !== "serial" && kind !== "console") {
+            const nic = kind === "nic" || forwarding || isGatewayType(device.Type)
+            ctx.addIssue({ code: "custom", path: ["Connections", ci, "Endpoints", side, "Interface"], message: t(nic && ep.Interface ? "ed.c.port.val.cable.nic" : "admin.ex.val.endpointUnresolved") })
+            return
+          }
+        } else {
+          // A gateway has one implicit port, eth0; a switch or hub its fixed logical ports; a node its declared interfaces.
+          const portKnown = isGatewayType(device.Type) ? ep.Interface === GATEWAY_PORT : forwarding ? isForwardingPort(ep.Interface) : device.Interfaces.some((iface) => iface.Name === ep.Interface)
+          if (!portKnown) {
+            const port = device.Type === "node" ? portKindOf(device, ep.Interface) : null
+            ctx.addIssue({
+              code: "custom",
+              path: ["Connections", ci, "Endpoints", side, "Interface"],
+              message: t(port === "serial" || port === "console" ? "ed.c.port.val.portOnNetwork" : "admin.ex.val.endpointUnresolved"),
+            })
+            return
+          }
         }
         const key = `${ep.DeviceID}\0${ep.Interface}`
         if (usedPorts.has(key)) {
@@ -462,7 +591,7 @@ export const emptyBootstrap = (): BootstrapFormValues => ({ Timeout: "", Env: []
 
 export const emptyAccess = (kind: AccessKind): AccessFormEntry => ({
   Kind: kind,
-  Port: kind === "http" ? "80" : kind === "vnc" ? "5900" : kind === "rdp" ? "3389" : "",
+  Port: kind === "http" ? "80" : kind === "rdp" ? "3389" : "",
   Protocol: "http",
   Command: "",
   User: "",
@@ -471,6 +600,8 @@ export const emptyAccess = (kind: AccessKind): AccessFormEntry => ({
 export const emptyBootstrapFile = (): BootstrapFileForm => ({ Path: "", From: "text", Content: "", Source: null, Owner: "", Group: "", Mode: "" })
 
 export const emptyVariable = (): VariableFormValues => ({ Name: "", Kind: "value", Text: "" })
+
+export const emptyVM = () => ({ Firmware: "bios" as "bios" | "uefi", DiskSizeGiB: "", ClipboardAgent: false })
 
 export function emptyDevice(): DeviceFormValues {
   return {
@@ -487,6 +618,7 @@ export function emptyDevice(): DeviceFormValues {
     Args: [],
     System: "linux",
     Hardware: "fast",
+    VM: emptyVM(),
     Bootstrap: emptyBootstrap(),
     Persistence: { Enabled: false, Debounce: "" },
     WaitReadyFile: false,
@@ -494,6 +626,9 @@ export function emptyDevice(): DeviceFormValues {
     DHCPRanges: [],
     DNS: "",
     ReverseConnections: false,
+    ConsolePorts: [],
+    SerialPorts: [],
+    KernelLog: false,
   }
 }
 
@@ -527,6 +662,11 @@ export function deviceToForm(d: NormalizedDevice): DeviceFormValues {
     },
     Persistence: { Enabled: d.Persistence?.Enabled ?? false, Debounce: d.Persistence?.Debounce ?? "" },
     WaitReadyFile: d.WaitReadyFile ?? false,
+    ...(d.StartAfter?.length ? { StartAfter: d.StartAfter } : {}),
+    KernelLog: d.KernelLog ?? false,
+    VM: { Firmware: d.VM?.Firmware ?? "bios", DiskSizeGiB: d.VM?.DiskSizeGiB ? String(d.VM.DiskSizeGiB) : "", ClipboardAgent: d.VM?.ClipboardAgent ?? false },
+    ConsolePorts: (d.ConsolePorts ?? []).map(consolePortToForm),
+    SerialPorts: (d.SerialPorts ?? []).map(serialPortToForm),
   }
 }
 
@@ -587,6 +727,33 @@ export function bootstrapToDTO(b: BootstrapFormValues): BootstrapDTO | undefined
   return Object.keys(out).length ? out : undefined
 }
 
+/** A console cable (Kind "console"): not a network link. */
+export const isConsoleCable = isConsoleConnection
+
+function portsToDTO(d: DeviceFormValues): Pick<DeviceDTO, "ConsolePorts" | "SerialPorts"> {
+  return {
+    ...(d.ConsolePorts.length ? { ConsolePorts: d.ConsolePorts.map(consolePortToDTO) } : {}),
+    ...(d.SerialPorts.length ? { SerialPorts: d.SerialPorts.map(serialPortToDTO) } : {}),
+  }
+}
+
+function vmToDTO(vm: DeviceFormValues["VM"]): Pick<DeviceDTO, "VM"> {
+  const out = { ...(vm?.Firmware === "uefi" ? { Firmware: vm.Firmware } : {}), ...(Number(vm?.DiskSizeGiB) ? { DiskSizeGiB: Number(vm?.DiskSizeGiB) } : {}), ...(vm?.ClipboardAgent ? { ClipboardAgent: true } : {}) }
+  return Object.keys(out).length ? { VM: out } : {}
+}
+
+/**
+ * The device with another profile: what the new one cannot have is dropped, so nothing hidden is saved or refused at
+ * publication. A virtual machine has no web or terminal access, service command, ports or kept state of a container.
+ */
+export function withProfile(d: DeviceFormValues, profile: DeviceFormValues["Profile"]): DeviceFormValues {
+  const size = d.ResourcePreset.startsWith("vm-") === (profile === "vm") ? d.ResourcePreset : ""
+  if (profile === "vm") {
+    return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind === "vnc"), Command: [], Args: [], SecurityPreset: "", Persistence: { Enabled: false, Debounce: "" }, WaitReadyFile: false, ConsolePorts: [], SerialPorts: [], KernelLog: false }
+  }
+  return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind !== "vnc"), System: "linux", Hardware: "fast", ...(profileKeepsState(profile) ? {} : { Persistence: { Enabled: false, Debounce: "" } }) }
+}
+
 function deviceToDTO(d: DeviceFormValues): DeviceDTO {
   // The device ID ALWAYS goes out (client-side uuid for new devices): Connections
   // and the conditions of a state check reference it.
@@ -613,7 +780,7 @@ function deviceToDTO(d: DeviceFormValues): DeviceDTO {
     Interfaces: d.Interfaces.map(interfaceToDTO),
     ...(d.Access.length ? { Access: d.Access.map((entry) => ({
       Kind: entry.Kind,
-      ...(entry.Kind === "terminal"
+      ...(entry.Kind === "vnc" ? {} : entry.Kind === "terminal"
         ? { ...(entry.Command ? { Command: entry.Command } : {}), ...(entry.User ? { User: entry.User } : {}) }
         : { Port: Number(entry.Port), ...(entry.Kind === "http" && entry.Protocol === "https" ? { Protocol: "https" as const } : {}) }),
     })) } : {}),
@@ -621,9 +788,15 @@ function deviceToDTO(d: DeviceFormValues): DeviceDTO {
     ...(d.Args.length ? { Args: d.Args } : {}),
     ...(d.Profile === "vm" && d.System !== "linux" ? { System: d.System } : {}),
     ...(d.Profile === "vm" && d.Hardware !== "fast" ? { Hardware: d.Hardware } : {}),
+    ...(d.Profile === "vm" ? vmToDTO(d.VM) : {}),
     ...(bootstrap ? { Bootstrap: bootstrap } : {}),
     ...(d.Profile === "container" && d.Persistence?.Enabled ? { Persistence: { Enabled: true, ...(d.Persistence.Debounce ? { Debounce: d.Persistence.Debounce } : {}) } satisfies PersistenceDTO } : {}),
     ...(d.WaitReadyFile ? { WaitReadyFile: true } : {}),
+    ...(d.StartAfter?.length ? { StartAfter: d.StartAfter } : {}),
+    // Absent when the device has none.
+    ...portsToDTO(d),
+    // The author's flag goes out as it is (a node only): a flag no port can carry is saved too, and the form shows its error.
+    ...(d.Type === "node" && d.KernelLog ? { KernelLog: true } : {}),
   }
 }
 
@@ -633,7 +806,9 @@ function variablesToDTO(variables: VariableFormValues[]): VariableDTO[] {
 
 export function topologyToDTO(topology: TopologyFormValues): TopologyDTO {
   const connections: ConnectionDTO[] = topology.Connections.map((c) => ({
-    Endpoints: c.Endpoints.map((ep) => ({ Kind: ep.Kind, DeviceID: ep.DeviceID, ...(ep.Interface ? { Interface: ep.Interface } : {}) })),
+    ...(c.Kind ? { Kind: c.Kind } : {}),
+    // An end with nothing chosen yet leaves the device out: "" is not a UUID and the server would refuse the whole working copy.
+    Endpoints: c.Endpoints.map((ep) => ({ Kind: ep.Kind, ...(ep.DeviceID ? { DeviceID: ep.DeviceID } : {}), ...(ep.Interface ? { Interface: ep.Interface } : {}) })),
   }))
   return {
     ...(topology.Variables.length ? { Variables: variablesToDTO(topology.Variables) } : {}),
@@ -654,7 +829,7 @@ function domainVertex(devices: { ID: string; Type: string }[], end: PortEnd): st
 }
 
 /** Union-find over the connections: the broadcast domains of the topology ("networks"). */
-function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connections">, extra?: [PortEnd, PortEnd]): (end: PortEnd) => string {
+export function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connections">, extra?: [PortEnd, PortEnd]): (end: PortEnd) => string {
   const parent = new Map<string, string>()
   const find = (v: string): string => {
     let root = v
@@ -668,6 +843,7 @@ function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connection
     if (ra !== rb) parent.set(ra, rb)
   }
   topology.Connections.forEach((connection) => {
+    if (isConsoleCable(connection)) return // a console cable joins no network
     const [a, b] = connection.Endpoints
     if (a && b) join(a, b)
   })

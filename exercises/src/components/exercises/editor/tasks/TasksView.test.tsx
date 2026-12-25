@@ -10,8 +10,15 @@ vi.mock("@/components/editor/RichTextEditor", () => ({
   ),
 }))
 
+import { EditorProvider, useEditor } from "../context"
 import { TasksView } from "./index"
 import { flagTask, node, renderInEditor, task } from "./harness"
+
+/** The module viewed, not edited: the harness's editor with `reading` on. */
+function Viewing() {
+  const api = useEditor()
+  return <EditorProvider form={api.form} exerciseId="ex" disabled reading infrastructureBlocked={false} showNotes={false} page={api.page} onGoToField={() => {}}><TasksView /></EditorProvider>
+}
 
 const names = (values: { Tasks: { Name: string }[] }[]) => values.map((variant) => variant.Tasks.map((item) => item.Name))
 const rail = () => screen.getByTestId("task-rail")
@@ -45,7 +52,7 @@ describe("TasksView: the rail", () => {
 
   it("adds a task to every variant with the same generated key and opens it", () => {
     const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }, { tasks: [flagTask("task_1", "First")] }] })
-    fireEvent.click(screen.getByRole("button", { name: "ed.b.rail.add" }))
+    fireEvent.click(screen.getByRole("button", { name: /ed\.b\.rail\.addKind.*practice/ }))
     expect(values().Variants.map((variant) => variant.Tasks.map((item) => item.Key))).toEqual([["task_1", "task_2"], ["task_1", "task_2"]])
     expect(within(rail()).getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getByLabelText("admin.exTask.name")).toHaveValue("")
@@ -75,6 +82,18 @@ describe("TasksView: the rail", () => {
     expect(values().Variants.map((variant) => variant.Tasks[0].Requires)).toEqual([[], []])
   })
 
+  it("counts each opponent that names the removed task once: a linked variant's copy of its base's opponents is skipped", () => {
+    const opponents = [{ Role: "attack", Band: 1, Goal: ["task_1"], Foothold: "sw" }, { Role: "defense", Band: 1, Goal: ["task_2"], StartAfter: "task_1" }]
+    renderInEditor(<TasksView />, { variants: [
+      { id: "base", tasks: [flagTask("task_1", "First"), flagTask("task_2", "Second")], opponents },
+      { id: "linked", linkedTo: "base", tasks: [flagTask("task_1", "First"), flagTask("task_2", "Second")], opponents },
+    ] })
+    const first = within(rail()).getAllByRole("listitem")[0]
+    fireEvent.keyDown(within(first).getByRole("button", { name: "ed.b.rail.actions" }), { key: "ArrowDown" })
+    fireEvent.click(screen.getByRole("menuitem", { name: /ed.b.rail.remove/ }))
+    expect(screen.getByRole("dialog")).toHaveTextContent('ed.b.rail.removeOpponents{"n":2}')
+  })
+
   it("keeps the last task: no removal item for a single task", () => {
     renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
     fireEvent.keyDown(within(rail()).getByRole("button", { name: "ed.b.rail.actions" }), { key: "ArrowDown" })
@@ -83,7 +102,7 @@ describe("TasksView: the rail", () => {
 
   it("shows an empty state when the variant has no tasks", () => {
     renderInEditor(<TasksView />, { variants: [{ tasks: [] }], resolver: false })
-    expect(screen.getByText("ed.b.rail.empty")).toBeInTheDocument()
+    expect(screen.getByText("ed.b.rail.emptyEditable")).toBeInTheDocument()
     expect(document.querySelector("[data-empty-state]")).not.toBeNull()
   })
 })
@@ -91,7 +110,7 @@ describe("TasksView: the rail", () => {
 describe("TasksView: read-only and linked variants", () => {
   it("is read-only: no add, no actions, fields disabled", () => {
     renderInEditor(<TasksView />, { disabled: true, variants: [{ tasks: [flagTask("task_1", "First")] }] })
-    expect(screen.queryByRole("button", { name: "ed.b.rail.add" })).toBeNull()
+    expect(screen.queryByRole("group", { name: "ed.b.rail.add" })).toBeNull()
     expect(screen.queryByRole("button", { name: "ed.b.rail.actions" })).toBeNull()
     expect(screen.getByLabelText("admin.exTask.name")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.description")).toBeDisabled()
@@ -102,19 +121,19 @@ describe("TasksView: read-only and linked variants", () => {
       variantIndex: 1,
       variants: [{ tasks: [flagTask("task_1", "First", ["ICE{base}"])] }, { linkedTo: "v1", tasks: [flagTask("task_1", "First", [])] }],
     })
-    expect(screen.queryByRole("button", { name: "ed.b.rail.add" })).toBeNull()
+    expect(screen.queryByRole("group", { name: "ed.b.rail.add" })).toBeNull()
     expect(screen.queryByRole("button", { name: "ed.b.rail.actions" })).toBeNull()
     expect(screen.getByLabelText("admin.exTask.name")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.difficulty")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.description")).toBeDisabled()
-    // The base values are inherited until the variant gets its own; the own button works.
-    expect(screen.getByText("ICE{base}")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "ed.b.answer.ownAction" })).toBeEnabled()
+    // The base's values are not the variant's: it enters its own.
+    expect(screen.queryByText("ICE{base}")).toBeNull()
+    expect(screen.getByRole("button", { name: "ed.b.answer.add" })).toBeEnabled()
     // Files stay editable.
     expect(screen.getByTestId("attachments-drop-zone")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "admin.exFiles.upload" })).toBeEnabled()
     // The structure of the check is the base's.
-    for (const radio of screen.getAllByRole("radio")) expect(radio.closest("[aria-disabled=true]")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "ed.b.check.kindAria" })).toBeDisabled()
   })
 })
 
@@ -142,8 +161,14 @@ describe("TasksView: form order and sections", () => {
 })
 
 describe("TasksView: nothing to require", () => {
-  it("disables the add menu and says nothing under the field (the reason is in the «?»)", () => {
+  it("leaves the field out for the only task of the variant", () => {
     renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    expect(screen.queryByText("ed.b.requires.title")).toBeNull()
+    expect(screen.queryByRole("button", { name: "ed.b.requires.add" })).toBeNull()
+  })
+
+  it("disables the add menu and says nothing under the field (the reason is in the «?»)", () => {
+    renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First"), task("task_2", "Second", { Requires: ["task_1"] })] }] })
     expect(screen.getByRole("button", { name: "ed.b.requires.add" })).toBeDisabled()
     expect(screen.queryByText(/noneEligible/)).toBeNull()
   })
@@ -151,7 +176,7 @@ describe("TasksView: nothing to require", () => {
 
 describe("TasksView: files", () => {
   it("shows no text when there are no files and nothing in read-only", () => {
-    renderInEditor(<TasksView />, { disabled: true, variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    renderInEditor(<Viewing />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
     expect(screen.queryByTestId("attachments-drop-zone")).toBeNull()
   })
 
@@ -161,6 +186,41 @@ describe("TasksView: files", () => {
     expect(zone).toHaveTextContent("ed.b.files.drop")
     await act(async () => { fireEvent.dragOver(screen.getByTestId("task-drop-zone"), { dataTransfer: { types: ["Files"] } }) })
     expect(screen.queryByText("admin.exFiles.none")).toBeNull()
+  })
+})
+
+describe("TasksView: reading", () => {
+  const filled = () => {
+    const second = flagTask("task_2", "Second")
+    second.Requires = ["task_1"]
+    second.Check.Answer.InputHint = "a word"
+    second.Hints = [{ Text: "a tip", Level: "nudge", Penalty: 0 } as never]
+    second.Attachments = [{ FileID: "f1", Name: "map.pdf" }]
+    return second
+  }
+  const sections = () => ({
+    files: screen.queryByTestId("attachments-drop-zone"),
+    inputHint: screen.queryByRole("textbox", { name: "ed.b.answer.inputHint" }),
+    requires: screen.queryByText("ed.b.requires.title"),
+    hints: screen.queryByText("exercises.hints.title"),
+  })
+
+  it("leaves the empty sections out", () => {
+    renderInEditor(<Viewing />, { variants: [{ tasks: [flagTask("task_1", "First"), flagTask("task_2", "Second")] }] })
+    expect(sections()).toEqual({ files: null, inputHint: null, requires: null, hints: null })
+    expect(screen.getByTestId("check-section")).toBeInTheDocument()
+  })
+
+  it("still shows what is chosen", () => {
+    renderInEditor(<Viewing />, { variants: [{ tasks: [flagTask("task_1", "First"), filled()] }] })
+    fireEvent.click(within(rail()).getAllByRole("button", { name: /Second/ })[0])
+    for (const section of Object.values(sections())) expect(section).not.toBeNull()
+    expect(screen.getByRole("textbox", { name: "ed.b.answer.inputHint" })).toHaveValue("a word")
+  })
+
+  it("keeps the empty sections while the editor is only busy", () => {
+    renderInEditor(<TasksView />, { disabled: true, variants: [{ tasks: [flagTask("task_1", "First"), flagTask("task_2", "Second")] }] })
+    for (const section of Object.values(sections())) expect(section).not.toBeNull()
   })
 })
 

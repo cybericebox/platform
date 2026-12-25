@@ -12,13 +12,14 @@ import type { BootstrapFormValues, DeviceFormValues } from "@/lib/editor/schemas
  * compile error until it is placed here (and the table test checks the sections are real).
  */
 export const DEVICE_FIELD_SECTION: Record<keyof DeviceFormValues, DeviceSection> = {
-  ID: "main", Name: "main", Type: "main", Profile: "main", SecurityPreset: "main", Image: "main", ResourcePreset: "main", System: "main", Hardware: "main",
+  ID: "main", ClientKey: "main", Name: "main", Type: "main", Profile: "main", SecurityPreset: "main", Image: "main", ResourcePreset: "main", System: "main", Hardware: "main", StartAfter: "main", VM: "main",
   Interfaces: "network",
   Bootstrap: "init",
   Command: "service", Args: "service", Persistence: "service", WaitReadyFile: "service",
   Access: "access",
   // A gateway has one small dialog: every field of it is in the first section.
   DHCP: "main", DHCPRanges: "main", DNS: "main", ReverseConnections: "main",
+  ConsolePorts: "ports", SerialPorts: "ports", KernelLog: "ports",
 }
 
 /** Environment variables are in “Service”; files, the script, its interpreter and the timeout are in “Initialization”. */
@@ -26,7 +27,9 @@ export const BOOTSTRAP_FIELD_SECTION: Record<keyof BootstrapFormValues, DeviceSe
   Env: "service", Files: "init", Script: "init", Interpreter: "init", Timeout: "init",
 }
 
-export function deviceSectionOf(field: unknown, subfield?: unknown): DeviceSection {
+export function deviceSectionOf(field: unknown, subfield?: unknown, profile?: string): DeviceSection {
+  // A virtual machine's variables stand in “Initialization”: it has no “Service” section.
+  if (profile === "vm" && field === "Bootstrap") return "init"
   if (field === "Bootstrap") return BOOTSTRAP_FIELD_SECTION[subfield as keyof BootstrapFormValues] ?? DEVICE_FIELD_SECTION.Bootstrap
   return DEVICE_FIELD_SECTION[field as keyof DeviceFormValues] ?? "main"
 }
@@ -36,12 +39,16 @@ export function positionForDraftIssue(
   draft: DraftFormValues,
   path: PropertyKey[],
 ): EditorPosition {
+  // The module's cover and story are on the General tab.
+  if (path[0] === "Narrative") return { ...current, tab: "general" }
   if (path[0] !== "Variants") return current
   const variant = typeof path[1] === "number" && draft.Variants[path[1]] ? path[1] : 0
   if (path[2] === undefined || path[2] === "Weight" || path[2] === "LinkedTo" || path[2] === "ImageOverrides" || path[2] === "Note") {
     return { ...current, tab: "variants", variant }
   }
   const next: EditorPosition = { ...current, tab: "tasks", variant }
+  // The seats of the opponents and the defender block are in the “Defense” view of the infrastructure.
+  if (path[2] === "Opponents" || path[2] === "Defender") return { ...next, tab: "infrastructure", topologySection: "diagram", infraView: "defense", openNode: "" }
   if (path[2] === "Tasks") {
     next.task = typeof path[3] === "number" ? path[3] : 0
     // Conditions of a state check are collapsed lists: the one with the error opens.
@@ -69,7 +76,7 @@ export function positionForDraftIssue(
   next.topologySection = device ? `device:${device.ID}` : "diagram"
   next.infraView = "diagram"
   next.openNode = device?.ID ?? ""
-  const section = deviceSectionOf(path[5], path[6])
+  const section = deviceSectionOf(path[5], path[6], device?.Profile)
   if (path[5] === "Interfaces") {
     next.devicePanel = "interfaces"
     next.interface = typeof path[6] === "number" ? path[6] : 0

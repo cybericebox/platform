@@ -1,11 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react"
 import { GitBranch } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
+import { withInheritedLists } from "@/lib/linkedVariants"
 import type { EditorTab } from "@/lib/editorPosition"
 import { useEditorPosition } from "../EditorPosition"
 import { ExerciseIdContext } from "../ExerciseIdContext"
@@ -91,6 +92,7 @@ function useTabRowOverflow(row: RefObject<HTMLDivElement | null>, selected: stri
  * (slots.ts); the shell only places them.
  */
 export function EditorShell() {
+  const t = useT()
   const uid = useId()
   const { form, exerciseId, disabled, variantIndex, dialog, closeDialog } = useEditor()
   const [tab, setTab] = useEditorPosition("tab")
@@ -130,6 +132,7 @@ export function EditorShell() {
 
 /** A variant based on another keeps from it everything but answers, files and images; the bar says so and offers to detach. */
 function LinkedBar() {
+  const t = useT()
   const { form, variantIndex, baseIndex, disabled } = useEditor()
   const [ask, setAsk] = useState(false)
   if (baseIndex < 0) return null
@@ -139,11 +142,18 @@ function LinkedBar() {
     <div role="note" className="editor-linked-bar">
       <GitBranch aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       <span className="grow">{t("ed.shell.linked.note", { n, base })}</span>
-      {!disabled && <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[13px]" onClick={() => setAsk(true)}>{t("ed.shell.linked.detach")}</Button>}
+      {!disabled && <Button type="button" variant="link" className="h-auto p-0 text-[13px]" onClick={() => setAsk(true)}>{t("ed.shell.linked.detach")}</Button>}
     </div>
     <ConfirmDialog open={ask} tone="danger" onCancel={() => setAsk(false)}
       title={t("ed.shell.linked.title")} description={t("ed.shell.linked.description", { n, base })}
       cancelLabel={t("confirm.cancel")} confirmLabel={t("ed.shell.linked.detach")}
-      onConfirm={() => { form.setValue(`Variants.${variantIndex}.LinkedTo`, "", { shouldDirty: true }); setAsk(false); toast.success(t("ed.shell.linked.done", { n })) }} />
+      onConfirm={() => {
+        // The lists the variant took from its base become its own.
+        const variants = form.getValues("Variants")
+        withInheritedLists(variants[variantIndex], variants[baseIndex]).Tasks.forEach((task, position) => form.setValue(`Variants.${variantIndex}.Tasks.${position}.Check.Answer`, task.Check.Answer, { shouldDirty: true }))
+        form.setValue(`Variants.${variantIndex}.LinkedTo`, "", { shouldDirty: true })
+        setAsk(false)
+        toast.success(t("ed.shell.linked.done", { n }))
+      }} />
   </>
 }

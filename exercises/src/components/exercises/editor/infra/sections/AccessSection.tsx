@@ -1,40 +1,21 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { ACCESS_KINDS, type AccessKind } from "@/api/exercises/model"
-import { Switch } from "@/components/ui/switch"
-import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
-import type { HelpContent } from "@/components/ui/help-content"
 import { emptyAccess } from "@/lib/editor/schemas/infra"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
-import { FieldHelp, SwitchBlock, SwitchList } from "../../kit"
+import { SwitchBlock, SwitchList } from "../../kit"
 import { useLabSupport } from "../../labCapabilities"
 import { InputField, SelectField, devicePath } from "../fields"
 import type { SectionProps } from "./MainSection"
 
 const PROTOCOLS: SelectMenuOption[] = [{ value: "http", label: "http" }, { value: "https", label: "https" }]
 
-/**
- * A switch that cannot be turned on at all (VNC, RDP). The row stays visible and focusable: the label “Unavailable” is
- * on the row, the full reason is in the tooltip and in the «?».
- */
-function UnavailableRow({ label, reason, help }: { label: string; reason: string; help: HelpContent }) {
-  return <div data-switch-block data-unavailable className="flex min-w-0 items-center">
-    <HoverTooltip text={reason} describe="always">
-      <div tabIndex={0} role="group" aria-label={`${label}. ${t("ed.c.access.unavailable")}. ${reason}`} className="flex min-h-6 w-fit max-w-full items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-primary">
-        <Switch checked={false} onCheckedChange={() => {}} disabled aria-label={label} />
-        <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-xs text-muted-foreground">{t("ed.c.access.unavailable")}</span>
-      </div>
-    </HoverTooltip>
-    <span className="ml-1 inline-flex align-middle"><FieldHelp help={help} /></span>
-  </div>
-}
-
 /** “Access”: one switch row per kind, at most one entry per kind in `Access`; a present entry is "on". */
 export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionProps) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const access = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Access` }) ?? []
@@ -51,6 +32,23 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
   const terminal = indexOf("terminal")
   const webLab = support({ access: "http" })
   const terminalLab = support({ access: "terminal" })
+
+  const profile = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile` })
+  const clipboard = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.VM.ClipboardAgent` }) ?? false
+
+  // A virtual machine is reached by its screen only.
+  if (profile === "vm") {
+    const screen = indexOf("vnc")
+    const screenLab = support({ access: "vnc" })
+    return <SwitchList>
+      <SwitchBlock label={t("ed.c.vm.screen")} checked={screen >= 0} onCheckedChange={(on) => toggle("vnc", on)} disabled={disabled}
+        unavailable={screen < 0 && screenLab.state === "disabled" ? screenLab.reason : undefined}
+        help={{ intro: t("ed.c.vm.screenHelp"), default: [t("ed.c.access.off"), screenLab.state === "warn" ? screenLab.reason : ""].filter(Boolean).join(" ") }} />
+      <SwitchBlock label={t("ed.c.vm.clipboard")} checked={clipboard} disabled={disabled}
+        onCheckedChange={(on) => setValue(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.VM.ClipboardAgent`, on, { shouldDirty: true })}
+        help={{ intro: t("ed.c.vm.clipboardHelp"), default: t("ed.c.access.off") }} />
+    </SwitchList>
+  }
 
   return <SwitchList>
     <SwitchBlock label={t("ed.c.access.web")} checked={web >= 0} onCheckedChange={(on) => toggle("http", on)} disabled={disabled}
@@ -77,7 +75,5 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
         </div>
       </>}
     </SwitchBlock>
-    <UnavailableRow label={t("ed.c.access.vnc")} reason={t("ed.c.access.vncReason")} help={{ intro: [t("ed.c.access.vncHelp"), t("ed.c.access.vncReason")], default: t("ed.c.access.off") }} />
-    <UnavailableRow label={t("ed.c.access.rdp")} reason={t("ed.c.access.rdpReason")} help={{ intro: [t("ed.c.access.rdpHelp"), t("ed.c.access.rdpReason")], default: t("ed.c.access.off") }} />
   </SwitchList>
 }

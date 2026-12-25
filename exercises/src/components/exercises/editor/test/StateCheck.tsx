@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { RefreshCw } from "lucide-react"
 
@@ -27,6 +28,7 @@ export function intervalText(seconds: number): string {
  * definition of the check, what it observed and the laboratory's own words stay in the author's panel.
  */
 export function StateCheck({ deployId, task, view }: { deployId: string; task: NormalizedTask; view: StateTaskView }) {
+  const t = useT()
   const state = task.Check.State
   const [busy, setBusy] = useState(false)
   // The verdict the ask was made under: a new verdict answers it.

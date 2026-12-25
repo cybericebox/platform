@@ -1,6 +1,10 @@
 "use client"
 
-import { useId, useMemo, useRef, useState } from "react"
+import { useT } from "@/i18n/useT"
+import { hasPinnedValues } from "@/lib/editor/schemas/task"
+import { checkChoiceOf } from "../tasks/taskShared"
+import { kindLabel } from "../tasks/TaskRail"
+import { useId, useMemo, useRef, useState, useContext } from "react"
 import { BarChart3, Copy, Ellipsis, FileText, Link2Off, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
@@ -19,6 +23,7 @@ import { pluralKey } from "@/lib/presetLabels"
 import { linkedFlagConflicts, withOwnImage } from "@/lib/linkedVariants"
 import { cn } from "@/utils/cn"
 import { VariantStatsDialog } from "../../VariantStatsDialog"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { ExpandableRow, FieldError, FieldLabel, ViewToolbar, fieldProps, useEditor, useFieldError, type HelpContent } from "../kit"
 import { nodeDevices, generatedFlag } from "./wizardModel"
 import { baseIndexOf, detachVariantAt, duplicateVariantAt, needlessVariants, removeVariantAt, variantSummary, weightShares } from "./variantsModel"
@@ -31,6 +36,7 @@ const help = (key: string, withDefault = true): HelpContent => ({ intro: t(`ed.a
  * error beside the field and the form keeps the last valid weight.
  */
 function WeightField({ index, value, share, disabled }: { index: number; value: number; share: number; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const path = `Variants.${index}.Weight`
   const formError = useFieldError(path)
@@ -61,8 +67,9 @@ function WeightField({ index, value, share, disabled }: { index: number; value: 
   </div>
 }
 
-/** The answer of a linked variant's task: “as in the base” until it has its own, then an editable value. */
+/** The answer of a linked variant's task: its own only (the base's is never taken); a flag without one is generated. */
 function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: number; position: number; base: VariantFormValues; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const path = `Variants.${variantIndex}.Tasks.${position}.Check.Answer.Values`
   const values = useWatch({ control: form.control, name: path as `Variants.${number}.Tasks.${number}.Check.Answer.Values` }) as string[] | undefined
@@ -76,10 +83,9 @@ function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: n
   const error = formError ?? (live || (duplicate ? t("ed.a.wizard.val.taken") : ""))
   const set = (next: string[]) => form.setValue(path as `Variants.${number}.Tasks.${number}.Check.Answer.Values`, next, { shouldDirty: true })
   if (!own) {
-    const shownBase = base.Tasks[position].Check.Answer.Values[0]
     return <div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm text-muted-foreground">{shownBase ? t("ed.a.variants.asInBaseValue", { value: shownBase.replace(/^template:/, "") }) : t("ed.a.variants.asInBase")}</span>
-      {!disabled && <Button type="button" size="sm" variant="outline" onClick={() => {
+      <span className="text-sm text-muted-foreground">{t(type === "flag" ? "ed.b.answer.random" : "ed.b.answer.textRequired")}</span>
+      {!disabled && <Button type="button" variant="outline" onClick={() => {
         const taken = new Set(variants.flatMap((variant) => variant.Tasks[position]?.Check.Answer.Values ?? []))
         set([type === "flag" ? generatedFlag(taken) : ""])
         window.setTimeout(() => document.getElementById(fieldProps(`${path}.0`, undefined).id)?.focus(), 0)
@@ -92,14 +98,15 @@ function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: n
         placeholder={type === "flag" ? "ICE{…}" : t("ed.a.variants.answerPlaceholder")} aria-label={t("ed.a.variants.answerOf", { n: variantIndex + 1, task: position + 1 })}
         onChange={(event) => set([event.target.value, ...(values ?? []).slice(1)])} />
       {(values?.length ?? 0) > 1 && <span className="text-xs text-muted-foreground">+{(values?.length ?? 1) - 1}</span>}
-      {!disabled && <Button type="button" size="sm" variant="outline" onClick={() => set([])}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
+      {!disabled && <Button type="button" variant="outline" onClick={() => set([])}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
     </div>
     {error && <FieldError path={`${path}.0`} message={error} className="max-w-md" />}
   </div>
 }
 
-/** The own files of a linked variant's task: "files as in the main one" until it has its own. */
+/** The own files of a linked variant's task: never taken from the base; where the base has files, these are required. */
 function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: number; position: number; base: VariantFormValues; disabled: boolean }) {
+  const t = useT()
   const { form, exerciseId } = useEditor()
   const path = `Variants.${variantIndex}.Tasks.${position}.Attachments` as `Variants.${number}.Tasks.${number}.Attachments`
   const files = (useWatch({ control: form.control, name: path }) ?? []) as VariantFormValues["Tasks"][number]["Attachments"]
@@ -122,7 +129,7 @@ function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: nu
   if (files.length === 0 && baseFiles.length === 0 && disabled) return null
   return <div className="flex flex-wrap items-center gap-2">
     {files.length === 0
-      ? baseFiles.length > 0 && <span className="text-sm text-muted-foreground">{t("ed.a.variants.filesAsInBase", { count: baseFiles.length })}</span>
+      ? baseFiles.length > 0 && <span className="text-sm text-muted-foreground">{t("ed.a.variants.filesNeeded", { count: baseFiles.length })}</span>
       : <span className="rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{t("ed.a.variants.ownFilesBadge")}</span>}
     {files.map((file, index) => <span key={`${file.FileID}-${index}`} className="inline-flex items-center gap-1 rounded border border-border bg-muted/40 py-0.5 pl-2 pr-1 text-xs">
       <FileText aria-hidden="true" className="h-3 w-3" />{file.Name}
@@ -132,10 +139,10 @@ function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: nu
     {!disabled && <>
       <input id={inputId} type="file" multiple className="sr-only" aria-label={t("ed.a.variants.addFileTo", { task: position + 1 })}
         onChange={(event) => { if (event.target.files) void add(event.target.files); event.target.value = "" }} />
-      <Button type="button" size="sm" variant="outline" busy={progress !== null} busyLabel={t("ed.a.variants.uploading", { percent: progress ?? 0 })} onClick={() => document.getElementById(inputId)?.click()}>
+      <Button type="button" variant="outline" busy={progress !== null} busyLabel={t("ed.a.variants.uploading", { percent: progress ?? 0 })} onClick={() => document.getElementById(inputId)?.click()}>
         <Plus aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t(files.length === 0 ? "ed.a.variants.ownFiles" : "ed.a.variants.addFile")}
       </Button>
-      {files.length > 0 && <Button type="button" size="sm" variant="outline" onClick={() => form.setValue(path, [], { shouldDirty: true })}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
+      {files.length > 0 && <Button type="button" variant="outline" onClick={() => form.setValue(path, [], { shouldDirty: true })}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
     </>}
     {error && <p role="alert" className="w-full text-xs font-medium text-destructive">{error}</p>}
   </div>
@@ -143,6 +150,7 @@ function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: nu
 
 /** The image of a device in a linked variant: the base's until the variant has its own. */
 function OwnImage({ variantIndex, baseIndex, deviceId, disabled }: { variantIndex: number; baseIndex: number; deviceId: string; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const overrides = useWatch({ control: form.control, name: `Variants.${variantIndex}.ImageOverrides` })
   const baseImage = form.getValues(`Variants.${baseIndex}.Topology.Devices`).find((device) => device.ID === deviceId)?.Image ?? ""
@@ -151,7 +159,7 @@ function OwnImage({ variantIndex, baseIndex, deviceId, disabled }: { variantInde
   const set = (image: string) => form.setValue(`Variants.${variantIndex}.ImageOverrides`, withOwnImage(form.getValues(`Variants.${variantIndex}.ImageOverrides`), deviceId, image, baseImage), { shouldDirty: true })
   if (own === undefined) return <div className="flex flex-wrap items-center gap-2">
     <span className="min-w-0 break-all text-sm text-muted-foreground">{t("ed.a.variants.imageAsInBase", { image: baseImage || "—" })}</span>
-    {!disabled && <Button type="button" size="sm" variant="outline" onClick={() => {
+    {!disabled && <Button type="button" variant="outline" onClick={() => {
       // The override is recorded only when it differs from the base: seed it with a marker the author edits at once.
       form.setValue(`Variants.${variantIndex}.ImageOverrides`, [...(form.getValues(`Variants.${variantIndex}.ImageOverrides`) ?? []), { DeviceID: deviceId, Image: baseImage }], { shouldDirty: true })
       window.setTimeout(() => document.getElementById(`ea-img-${variantIndex}-${deviceId}`)?.focus(), 0)
@@ -164,7 +172,7 @@ function OwnImage({ variantIndex, baseIndex, deviceId, disabled }: { variantInde
         const overridesNow = form.getValues(`Variants.${variantIndex}.ImageOverrides`) ?? []
         form.setValue(`Variants.${variantIndex}.ImageOverrides`, overridesNow.map((override) => override.DeviceID === deviceId ? { ...override, Image: event.target.value } : override), { shouldDirty: true })
       }} />
-    {!disabled && <Button type="button" size="sm" variant="outline" onClick={() => set("")}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
+    {!disabled && <Button type="button" variant="outline" onClick={() => set("")}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
   </div>
 }
 
@@ -174,6 +182,7 @@ function SectionTitle({ children }: { children: string }) {
 
 /** What a variant without a base has: every subtask with its answers and files, every device with its image. */
 function BaseDetails({ variant, index }: { variant: VariantFormValues; index: number }) {
+  const t = useT()
   const { goTo } = useEditor()
   const devices = nodeDevices(variant)
   return <div className="flex flex-col gap-3">
@@ -182,14 +191,16 @@ function BaseDetails({ variant, index }: { variant: VariantFormValues; index: nu
         {variant.Tasks.map((task, position) => <li key={position} className="ea-detail-row">
           <span className="flex min-w-0 items-center gap-2"><span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-muted px-1 text-xs tabular-nums text-muted-foreground">{position + 1}</span><span className="truncate">{task.Name || t("ed.a.variants.taskN", { n: position + 1 })}</span></span>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {task.Check.Kind === "answer"
+            {task.Kind === "theory"
+              ? <span className="text-sm text-muted-foreground">{t("ed.b.kind.theory")}</span>
+              : hasPinnedValues(task.Check)
               ? task.Check.Answer.Values.length > 0
                 ? task.Check.Answer.Values.map((value, i) => <code key={i} className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{value.replace(/^template:/, "")}{value.startsWith("template:") ? ` · ${t("ed.a.variants.template")}` : ""}</code>)
                 : <span className="text-sm text-muted-foreground">{t("ed.a.variants.random")}</span>
-              : <span className="text-sm text-muted-foreground">{t("ed.a.variants.stateCheck")}</span>}
+              : <span className="text-sm text-muted-foreground">{task.Check.Kind === "state" ? t("ed.a.variants.stateCheck") : kindLabel(checkChoiceOf(task))}</span>}
             {task.Attachments.map((file, i) => <span key={i} className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs"><FileText aria-hidden="true" className="h-3 w-3" />{file.Name}</span>)}
           </span>
-          <Button type="button" size="sm" variant="outline" aria-label={t("ed.a.variants.openTask", { n: position + 1 })} onClick={() => goTo({ tab: "tasks", variant: index, task: position })}>{t("ed.a.variants.open")}</Button>
+          <Button type="button" variant="outline" aria-label={t("ed.a.variants.openTask", { n: position + 1 })} onClick={() => goTo({ tab: "tasks", variant: index, task: position })}>{t("ed.a.variants.open")}</Button>
         </li>)}
       </ul>}
     </div>
@@ -198,7 +209,7 @@ function BaseDetails({ variant, index }: { variant: VariantFormValues; index: nu
         {devices.map((device) => <li key={device.ID || device.Name} className="ea-detail-row">
           <span className="truncate">{device.Name}</span>
           <code className="min-w-0 break-all font-mono text-xs">{device.Image || t("ed.a.variants.imageNone")}</code>
-          <Button type="button" size="sm" variant="outline" aria-label={t("ed.a.variants.openDevice", { name: device.Name })} onClick={() => goTo({ tab: "infrastructure", variant: index, view: "devices", node: device.ID, section: "main" })}>{t("ed.a.variants.open")}</Button>
+          <Button type="button" variant="outline" aria-label={t("ed.a.variants.openDevice", { name: device.Name })} onClick={() => goTo({ tab: "infrastructure", variant: index, view: "devices", node: device.ID, section: "main" })}>{t("ed.a.variants.open")}</Button>
         </li>)}
       </ul>}
     </div>
@@ -207,6 +218,7 @@ function BaseDetails({ variant, index }: { variant: VariantFormValues; index: nu
 
 /** What a linked variant differs by: the answer of every answer task, its files, the image of every device. */
 function LinkedDetails({ variant, index, baseIndex, disabled }: { variant: VariantFormValues; index: number; baseIndex: number; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const base = form.getValues(`Variants.${baseIndex}`)
   const devices = nodeDevices(base)
@@ -219,7 +231,8 @@ function LinkedDetails({ variant, index, baseIndex, disabled }: { variant: Varia
           return <li key={position} className="ea-detail-row ea-detail-row-form">
             <span className="flex min-w-0 items-center gap-2"><span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-muted px-1 text-xs tabular-nums text-muted-foreground">{position + 1}</span><span className="truncate">{task.Name || t("ed.a.variants.taskN", { n: position + 1 })}</span></span>
             <div className="flex min-w-0 flex-col gap-2">
-              {task.Check.Kind === "answer" ? <OwnAnswer variantIndex={index} position={position} base={base} disabled={disabled} /> : <span className="text-sm text-muted-foreground">{t("ed.a.variants.stateCheck")}</span>}
+              {hasPinnedValues(task.Check) ? <OwnAnswer variantIndex={index} position={position} base={base} disabled={disabled} />
+                : <span className="text-sm text-muted-foreground">{task.Kind === "theory" ? t("ed.b.kind.theory") : task.Check.Kind === "state" ? t("ed.a.variants.stateCheck") : t("ed.a.variants.ownInTask")}</span>}
               <OwnFiles variantIndex={index} position={position} base={base} disabled={disabled} />
             </div>
           </li>
@@ -246,11 +259,13 @@ type Pending = { kind: "detach" | "delete"; index: number } | null
  * row's «…» menu. The only «add» action sits in the toolbar.
  */
 export function AllVariantsView() {
+  const t = useT()
   const { form, exerciseId, disabled, showNotes, selectVariant, variantIndex, goTo, openWizard } = useEditor()
   const variants = useWatch({ control: form.control, name: "Variants" }) as DraftFormValues["Variants"]
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [pending, setPending] = useState<Pending>(null)
   const [statsOpen, setStatsOpen] = useState(false)
+  const { variantStats } = useContext(ModuleReadsContext)
   const returnTo = useRef("ea-add")
   const shares = useMemo(() => weightShares(variants.map((variant) => variant.Weight)), [variants])
   const needless = useMemo(() => needlessVariants(variants), [variants])
@@ -285,7 +300,7 @@ export function AllVariantsView() {
   return <div className="flex min-w-0 flex-col gap-3">
     <ViewToolbar add={!disabled ? <Button type="button" id="ea-add" onClick={openWizard}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("ed.a.variants.add")}</Button> : undefined}>
       <h2 className="text-sm font-semibold text-foreground">{t("ed.a.variants.title")}<span className="ml-1.5 text-[13px] font-normal text-muted-foreground">· {variants.length}</span></h2>
-      {exerciseId && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setStatsOpen(true)}><BarChart3 aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.exStats.open")}</Button>}
+      {variantStats && exerciseId && <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => setStatsOpen(true)}><BarChart3 aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.exStats.open")}</Button>}
     </ViewToolbar>
     {needless && <div role="note" id="ea-needless" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">{t("ed.a.variants.needless")}</div>}
     <div role="list" aria-label={t("ed.a.variants.title")} className="min-w-0 rounded-md border border-border">

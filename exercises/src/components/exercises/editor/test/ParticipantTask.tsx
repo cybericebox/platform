@@ -1,23 +1,26 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { Clock, Lock } from "lucide-react"
 
+import type { DeployAnswer } from "@/api/exercises/deploy"
 import type { NormalizedTask } from "@/api/exercises/versions"
 import { AttachmentDownload } from "@/components/exercises/AttachmentDownload"
 import { TaskRichTextView, richTextHasBlocks } from "@/components/exercises/TaskRichTextView"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { hintTextHasContent, hintTextToState } from "@/lib/hintText"
 import type { TaskValues, ExternalTarget } from "@/lib/placeholderResolve"
 import type { StateTaskView } from "@/lib/testLab"
 import { AnswerCheck } from "./AnswerCheck"
 import { HintList } from "./Hints"
 import { StateCheck } from "./StateCheck"
+import { TheoryBlocks } from "./TheoryBlocks"
 
 /** Which way the task is checked, as the participant words it. */
-export function taskKindKey(task: NormalizedTask): "flag" | "text" | "state" | "none" {
+export function taskKindKey(task: NormalizedTask): "flag" | "text" | "state" | "theory" | "none" {
+  if (task.Kind === "theory") return "theory"
   if (task.Check.State) return "state"
   if (task.Check.Answer) return task.Check.Answer.Type === "flag" ? "flag" : "text"
   return "none"
@@ -30,7 +33,7 @@ const HEADING = "text-xs font-medium uppercase tracking-wider text-muted-foregro
  * lab's values, files, the check, hints and the steps around it. Nothing the participant must not see is here: the author's
  * data (what is observed, raw output, where an answer is placed) lives in the lab panel.
  */
-export function ParticipantTask({ task, number, locked, values, labReady, waitingForLab, deployId, randomFlag, solvedAt, stateView, openingKey, onOpenExternal, onSolved, revealed, onReveal, onGoTo, prev, next }: {
+export function ParticipantTask({ task, number, locked, values, labReady, waitingForLab, deployId, runAnswer, randomFlag, solvedAt, stateView, openingKey, onOpenExternal, onSolved, revealed, onReveal, onGoTo, prev, next }: {
   task: NormalizedTask
   number: number
   /** The tasks this one waits for (unsolved prerequisites); empty when it is open. */
@@ -41,6 +44,8 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   /** The lab is on its way: the check stands by. */
   waitingForLab: boolean
   deployId: string | null
+  /** What the run lists for a task that is not a typed value. */
+  runAnswer?: DeployAnswer | null
   randomFlag: boolean
   /** null: open; true: solved, moment unknown. */
   solvedAt: number | null | true
@@ -54,6 +59,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   prev?: { label: string; select: () => void }
   next?: { label: string; select: () => void }
 }) {
+  const t = useT()
   const kind = taskKindKey(task)
   const view = (value: unknown): ReactNode => <TaskRichTextView value={value} variables={values.variables} links={values.links}
     external={values.external} openingKey={openingKey} onOpenExternal={(target, _key, destination) => onOpenExternal(target, destination)} />
@@ -63,7 +69,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   const head = <header className="flex flex-wrap items-center gap-2.5">
     <span aria-hidden="true" className="flex h-8 min-w-8 items-center justify-center rounded-md bg-secondary/60 px-1 text-sm font-semibold text-foreground">{number}</span>
     <h2 className="text-2xl font-semibold leading-8 text-foreground">{task.Name}</h2>
-    <Badge tone="muted">{t(`admin.ex.difficulty.${task.Difficulty}`)}</Badge>
+    {kind !== "theory" && task.Difficulty && <Badge tone="muted">{t(`admin.ex.difficulty.${task.Difficulty}`)}</Badge>}
     {kind !== "none" && <Badge tone="muted">{t(`ed.d.kind.${kind}`)}</Badge>}
   </header>
   const steps = (prev || next) && <nav aria-label={t("ed.d.task.steps")} className="flex items-center justify-between gap-3 border-t border-border pt-4">
@@ -79,7 +85,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
         <span>{t("ed.d.task.locked", { names: locked.map((entry) => `«${entry.name}»`).join(", ") })}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {locked.map((entry) => <Button key={entry.key} type="button" variant="outline" size="sm" onClick={() => onGoTo(entry.key)}>{t("ed.d.task.goTo", { name: entry.name })}</Button>)}
+        {locked.map((entry) => <Button key={entry.key} type="button" variant="outline" onClick={() => onGoTo(entry.key)}>{t("ed.d.task.goTo", { name: entry.name })}</Button>)}
       </div>
       {steps}
     </article>
@@ -87,21 +93,23 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
 
   return <article className="min-w-0 max-w-[820px] space-y-6">
     {head}
-    <div className="[overflow-wrap:anywhere]">{richTextHasBlocks(task.Description) ? view(task.Description) : <p className="text-sm text-muted-foreground">{t("ed.d.task.noDescription")}</p>}</div>
+    {kind === "theory"
+      ? <TheoryBlocks blocks={task.Content ?? []} renderText={view} />
+      : <div className="[overflow-wrap:anywhere]">{richTextHasBlocks(task.Description) ? view(task.Description) : <p className="text-sm text-muted-foreground">{t("ed.d.task.noDescription")}</p>}</div>}
 
     {task.Attachments.length > 0 && <section>
       <h3 className={HEADING}>{t("ed.d.task.files")}</h3>
       <ul className="mt-2 space-y-1.5">{task.Attachments.map((file) => <li key={file.FileID}><AttachmentDownload file={file} /></li>)}</ul>
     </section>}
 
-    {kind !== "none" && (waitingForLab || !labReady || !deployId
+    {kind !== "none" && kind !== "theory" && (waitingForLab || !labReady || !deployId
       ? <section className="rounded-lg border border-dashed border-border p-4" aria-label={t(kind === "state" ? "ed.d.state.title" : "ed.d.answer.title")}>
         <h3 className={HEADING}>{t(kind === "state" ? "ed.d.state.title" : "ed.d.answer.title")}</h3>
         <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Clock aria-hidden="true" size={16} className="shrink-0" />{t("ed.d.check.wait")}</p>
       </section>
       : kind === "state" && stateView
         ? <StateCheck deployId={deployId} task={task} view={stateView} />
-        : task.Check.Answer && <AnswerCheck key={task.ID} deployId={deployId} taskId={task.ID} taskName={task.Name} answer={task.Check.Answer}
+        : task.Check.Answer && <AnswerCheck key={task.ID} deployId={deployId} taskId={task.ID} taskName={task.Name} answer={task.Check.Answer} runAnswer={runAnswer}
           solvedAt={solvedAt} randomFlag={randomFlag} onResult={(correct) => { if (correct) onSolved(task.ID) }} />)}
 
     {hints.length > 0 && <HintList hints={hints} revealed={scoped} onReveal={(id) => onReveal(`${task.ID}:${id}`)} render={(text) => view(hintTextToState(text))} />}

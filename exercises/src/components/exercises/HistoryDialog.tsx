@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { listVersions, type VersionListItem } from "@/api/exercises/versions"
 import { Button } from "@/components/ui/button"
@@ -7,7 +8,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { LoadingArea } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { formatExerciseDateTime } from "@/lib/exerciseStatus"
 import { cn } from "@/utils/cn"
 
@@ -38,6 +38,7 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
   onClose: () => void
   onView: (versionId: string | null) => void
 }) {
+  const t = useT()
   const [versions, setVersions] = useState<VersionListItem[] | null>(null)
   const [failed, setFailed] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -61,9 +62,9 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
         <DialogDescription>{t("admin.exHistory.description")}</DialogDescription>
       </DialogHeader>
       <div className="max-h-[60vh] overflow-y-auto">
-        {failed ? <LoadError compact message={t("admin.exHistory.loadError")} error={failed.cause} className="h-48" onRetry={() => { setFailed(null); setVersions(null); setAttempt((key) => key + 1) }} />
-          : versions === null ? <LoadingArea compact className="h-48" label={t("admin.loading")} />
-            : versions.length === 0 ? <EmptyState compact message={t("admin.exHistory.empty")} className="h-48" />
+        {failed ? <LoadError compact message={t("admin.exHistory.loadError")} error={failed.cause} className="h-60" onRetry={() => { setFailed(null); setVersions(null); setAttempt((key) => key + 1) }} />
+          : versions === null ? <LoadingArea compact className="h-60" label={t("admin.loading")} />
+            : versions.length === 0 ? <EmptyState picture="list" message={t("admin.exHistory.empty")} className="h-60 py-2" />
               : <ul>
                 {versions.map((version) => {
                   const isCurrent = version.ID === currentId
@@ -80,7 +81,7 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
                       {version.Status === "checkpoint" && version.Label && <p className="truncate text-sm">«{version.Label}»</p>}
                       {author && <p className="text-xs text-muted-foreground">{author}</p>}
                     </div>
-                    <Button type="button" size="sm" variant="outline" disabled={opened}
+                    <Button type="button" variant="outline" disabled={opened}
                       onClick={() => onView(isCurrent ? null : version.ID)}>
                       {t(opened ? "admin.exHistory.opened" : "admin.exHistory.view")}
                     </Button>

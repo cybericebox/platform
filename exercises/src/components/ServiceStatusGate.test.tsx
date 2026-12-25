@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { confirmServiceUnavailable, getServiceStatus, reportServiceAvailable, reportServiceUnavailable } from "@/lib/serviceStatus"
+import { confirmServiceUnavailable, getServiceStatus, reportServiceAvailable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { ServiceStatusGate } from "./ServiceStatusGate"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, string | number>) => vars ? `${key} ${Object.values(vars).join(" ")}` : key }))
@@ -39,6 +39,21 @@ describe("ServiceStatusGate", () => {
     expect(screen.getByRole("button", { name: "serviceGate.retryNow" })).toHaveFocus()
   })
 
+  it("covers only the content under the site's bar, which stays usable", () => {
+    reportServiceUnavailable()
+    confirmServiceUnavailable()
+    const { unmount } = render(<><div data-app-root><header className="ib-topbar"><button>bell</button></header><main id="main">page</main></div><ServiceStatusGate /></>)
+    const main = screen.getByRole("main")
+    expect(main).toHaveAttribute("inert")
+    expect(main).toHaveClass("ib-service-down-behind")
+    expect(screen.getByRole("banner")).not.toHaveAttribute("inert")
+    expect(document.querySelector("[data-app-root]")).not.toHaveAttribute("inert")
+    expect(screen.getByRole("alertdialog")).not.toHaveAttribute("aria-modal")
+    const overlay = document.querySelector<HTMLElement>("[data-ib-service-down]")!
+    expect(overlay.style.zIndex).toBe("calc(var(--ib-z-header, 40) - 1)")
+    unmount()
+  })
+
   it("shows nothing when the API is back before the first probe (10 s)", async () => {
     vi.useFakeTimers()
     const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }))
@@ -63,7 +78,9 @@ describe("ServiceStatusGate", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
-  it("tries again on the 3/5 s backoff, hides and reloads once the API answers", async () => {
+  it("tries again on the 3/5 s backoff, hides once the API answers and tells the blocks to read again without reloading", async () => {
+    const restored = vi.fn()
+    const unsubscribe = onServiceRestored(restored)
     vi.useFakeTimers()
     const fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
     vi.stubGlobal("fetch", fetch)
@@ -80,7 +97,9 @@ describe("ServiceStatusGate", () => {
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     expect(getServiceStatus()).toBe("up")
-    expect(reload).toHaveBeenCalledOnce()
+    expect(restored).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
+    unsubscribe()
   })
 
   it("does not overlap a manual retry with the automatic try", async () => {

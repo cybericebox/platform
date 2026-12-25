@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Pencil } from "lucide-react"
-import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { MaskedInput } from "@/components/ui/masked-value"
 
@@ -33,12 +33,13 @@ export function SecretInput({
   "aria-describedby"?: string
   "aria-label"?: string
 }) {
+  const t = useT()
   const [replacing, setReplacing] = useState(false)
   const showStored = hasValue && !replacing && value === ""
 
   if (showStored) {
     return (
-      <div id={id} className="flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-card px-3 text-sm pointer-coarse:h-11">
+      <div id={id} className="flex h-8 items-center justify-between gap-2 rounded-md border border-border bg-card px-3 text-sm pointer-coarse:h-11">
         <span className="text-muted-foreground">{t("ed.c.env.stored")}</span>
         {!disabled && (
           <HoverTooltip text={t("ed.c.env.replace")}>

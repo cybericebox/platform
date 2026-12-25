@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
 import { Lock } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { FieldLabel } from "@/components/ui/field-label"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -18,7 +18,7 @@ import { EnvBlock } from "./EnvBlock"
 import type { SectionProps } from "./MainSection"
 
 /** A list of command parts edited as one line (`nginx -g 'daemon off;'`); the form keeps the parts. */
-function ListTextField({ name, label, required, help, placeholder, disabled, className }: {
+export function ListTextField({ name, label, required, help, placeholder, disabled, className }: {
   name: string
   label: string
   required?: boolean
@@ -64,6 +64,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   onOpenVariables: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
@@ -72,7 +73,8 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   const persistence = useWatch({ control, name: `${base}.Persistence.Enabled` }) ?? false
   const waitReady = useWatch({ control, name: `${base}.WaitReadyFile` }) ?? false
   const persistenceAvailable = useDevicePersistenceAvailable()
-  const keepsState = profileKeepsState(useWatch({ control, name: `${base}.Profile` }) ?? "container")
+  const profile = useWatch({ control, name: `${base}.Profile` }) ?? "container"
+  const keepsState = profileKeepsState(profile)
   const service = useImageService(image)
   const [own, setOwn] = useState(command.length > 0)
   const ownOn = own || command.length > 0
@@ -94,8 +96,8 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   }
 
   return <div className="space-y-5">
-    <Block title={t("ed.c.service.commandBlock")} help={{ intro: t("ed.c.h.command"), default: t("ed.c.h.commandDefault") }}>
-      {!ownOn && <p data-detected-command className="flex min-h-9 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border px-2.5 font-mono text-[13px] text-muted-foreground">
+    <Block title={t("ed.c.service.commandBlock")} description={t("ed.c.desc.command")}>
+      {!ownOn && <p data-detected-command className="flex min-h-8 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border px-2.5 font-mono text-[13px] text-muted-foreground">
         <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{detected ? `${t("ed.c.service.fromImage")} ${detected}`
           : image.trim() === "" ? t("ed.c.service.noImage") : service?.Known === false ? t("ed.c.service.unknownCommand") : t("ed.c.service.commandUnknownYet")}</span>
@@ -113,7 +115,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
       </SwitchList>
     </Block>
     <EnvBlock variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={disabled} onOpenVariables={onOpenVariables} requestVariable={requestVariable} />
-    <div className="border-t border-border pt-5"><Block title={t("ed.c.service.behavior")} help={{ intro: t("ed.c.h.behaviour"), items: [...(keepsState ? [{ term: t("ed.c.h.behaviourPersist"), text: t("ed.c.h.behaviourPersistText") }] : []), { term: t("ed.c.h.behaviourReady"), text: t("ed.c.h.behaviourReadyText") }] }}>
+    <div className="border-t border-border pt-5"><Block title={t("ed.c.service.behavior")} description={t("ed.c.h.behaviour")}>
       <SwitchList>
         <SwitchBlock label={t("ed.c.service.ready")} checked={waitReady} disabled={disabled}
           onCheckedChange={(on) => setValue(`${base}.WaitReadyFile`, on, { shouldDirty: true })}

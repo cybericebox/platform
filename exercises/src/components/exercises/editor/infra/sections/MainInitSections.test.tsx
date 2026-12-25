@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, string | number>) => vars ? `${key} ${Object.values(vars).join(" ")}` : key }))
 vi.mock("@/api/exercises/files", () => ({ uploadExerciseAttachment: vi.fn(async (_id: string | null, file: File) => ({ FileID: "f-1", Name: file.name, Size: file.size })) }))
@@ -45,7 +45,23 @@ describe("Basic", () => {
     const microvm = screen.getByRole("menuitemradio", { name: /ed.c.profile.microvm/ })
     expect(microvm).toHaveAttribute("aria-disabled", "true")
     expect(microvm).toHaveTextContent("ed.ui.lab.none")
-    expect(screen.getByRole("menuitemradio", { name: /ed.c.profile.vm/ })).toHaveTextContent("ed.c.profile.soon")
+    expect(screen.getByRole("menuitemradio", { name: /ed.c.profile.vm/ })).toHaveTextContent("ed.c.profile.notOffered")
+  })
+
+  it("treats a microVM the platform has switched off like a VM, and keeps the device that already has it", () => {
+    const caps = capabilities({ Known: false, PlatformProfiles: { container: true, microvm: false, vm: false } })
+    renderMain({}, { caps })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
+    const microvm = screen.getByRole("menuitemradio", { name: /ed.c.profile.microvm/ })
+    expect(microvm).toHaveAttribute("aria-disabled", "true")
+    expect(microvm).toHaveTextContent("ed.c.profile.notOffered")
+    cleanup()
+    renderMain({ Profile: "microvm" }, { caps })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
+    const kept = screen.getByRole("menuitemradio", { name: /ed.c.profile.microvm/ })
+    expect(kept).not.toHaveAttribute("aria-disabled", "true")
+    expect(kept).toHaveTextContent("ed.c.profile.notOffered")
+    expect(readValues()).toMatchObject({ Profile: "microvm" })
   })
 
   it("offers only the platform's security profiles and shows the stored default when empty", () => {
@@ -74,6 +90,55 @@ describe("Basic", () => {
   })
 })
 
+const VM_CONFIG = { ...RESOURCES_CONFIG, VM: { Presets: [{ ID: "vm-small", Blocks: 8, CPUMillicores: 1000, MemoryBytes: 2 * 1024 ** 3 }, { ID: "vm-medium", Blocks: 16, CPUMillicores: 2000, MemoryBytes: 4 * 1024 ** 3 }], DefaultPreset: "vm-medium", Frame: RESOURCES_CONFIG.Frame, Ceiling: RESOURCES_CONFIG.Ceiling, FrameBlocks: 16, CeilingBlocks: 32 } }
+const vmCaps = () => capabilities({ Profiles: { container: "all", microvm: "all", vm: "all" } })
+
+function renderVm(overrides: Partial<DeviceFormValues> = {}, caps = vmCaps()) {
+  render(<ResourcesConfigProvider value={VM_CONFIG}>
+    <FormHarness draft={draftWith([device(overrides)])} caps={caps}>
+      <MainSection variantIndex={0} deviceIndex={0} disabled={false} />
+      <Values path={PATH} />
+    </FormHarness>
+  </ResourcesConfigProvider>)
+}
+const chooseProfile = (name: RegExp) => {
+  fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
+  fireEvent.click(screen.getByRole("menuitemradio", { name }))
+}
+
+describe("a virtual machine", () => {
+  it("drops what it cannot have when the profile is chosen", () => {
+    renderVm({ Access: [{ Kind: "http", Port: "80", Protocol: "http", Command: "", User: "" }], Command: ["nginx"], SecurityPreset: "extended", ResourcePreset: "medium", Persistence: { Enabled: true, Debounce: "" } })
+    chooseProfile(/ed.c.profile.vm/)
+    expect(readValues()).toMatchObject({ Profile: "vm", Access: [], Command: [], SecurityPreset: "", ResourcePreset: "", Persistence: { Enabled: false } })
+  })
+
+  it("asks for the system, the disk and, under «advanced», the firmware; it has no security profile", () => {
+    renderVm({ Profile: "vm" })
+    expect(screen.getByRole("button", { name: /ed.c.vm.os/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByRole("spinbutton", { name: /ed.c.vm.disk/ }), { target: { value: "40" } })
+    expect(screen.getByText("ed.c.vm.advanced").closest("details")).not.toHaveAttribute("open")
+    expect(screen.queryByRole("button", { name: /ed.c.main.security/ })).toBeNull()
+    expect(readValues()).toMatchObject({ VM: { DiskSizeGiB: "40", Firmware: "bios" } })
+  })
+
+  it("chooses among the machine sizes", () => {
+    renderVm({ Profile: "vm" })
+    fireEvent.keyDown(screen.getByRole("button", { name: "ed.c.main.resources" }), { key: "ArrowDown" })
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(2)
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /vm-small/ }))
+    expect(readValues()).toMatchObject({ ResourcePreset: "vm-small" })
+  })
+
+  it("is seen with the reason when no node can run it", () => {
+    renderVm({}, capabilities())
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
+    const vm = screen.getByRole("menuitemradio", { name: /ed.c.profile.vm/ })
+    expect(vm).toHaveAttribute("aria-disabled", "true")
+    expect(vm).toHaveTextContent("ed.ui.lab.none")
+  })
+})
+
 function renderInit(overrides: Partial<DeviceFormValues> = {}, disabled = false) {
   render(<FormHarness draft={draftWith([device(overrides)])} validate>
     <InitSection variantIndex={0} deviceIndex={0} disabled={disabled} requestVariable={() => {}} />
@@ -82,6 +147,14 @@ function renderInit(overrides: Partial<DeviceFormValues> = {}, disabled = false)
 }
 
 describe("Initialization", () => {
+  it("says that Windows receives no script, and nothing for a container", () => {
+    renderInit({ Profile: "vm", System: "windows" })
+    expect(screen.getByRole("note")).toHaveTextContent("ed.c.vm.windowsNote")
+    cleanup()
+    renderInit({ Profile: "container" })
+    expect(screen.queryByRole("note")).toBeNull()
+  })
+
   it("shows no «no files» text and adds a text file with the path, owner, group and mode", () => {
     renderInit()
     expect(screen.queryByText(/ed.c.init.empty/)).not.toBeInTheDocument()

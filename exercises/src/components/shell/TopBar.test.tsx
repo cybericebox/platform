@@ -5,10 +5,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { CONSENT_OPEN_EVENT } from "@/lib/consent"
 import { TopBar } from "./TopBar"
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
-vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" } }) }))
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useSelectedLayoutSegment: () => null, useRouter: () => ({ push: vi.fn() }) }))
+vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" }, can: () => true }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: false } }) }))
-vi.mock("./InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
 vi.mock("@/lib/origins", async (orig) => ({ ...(await orig<typeof import("@/lib/origins")>()), idOrigin: "https://id.x", adminOrigin: "https://admin.x" }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
@@ -16,9 +16,9 @@ vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 describe("TopBar cookie settings", () => {
   it("orders account links, theme, feedback, cookies and sign-out consistently", () => {
     render(<TopBar />)
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.accountMenu" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "accountMenu.profile", "theme.labeltheme.system", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
+      "accountMenu.profile", "theme.labeltheme.system", "lang.labellang.uk", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
     ])
   })
   it("is always in the account menu and opens the consent panel without navigating", async () => {
@@ -26,7 +26,7 @@ describe("TopBar cookie settings", () => {
     const opened = vi.fn()
     window.addEventListener(CONSENT_OPEN_EVENT, opened)
     render(<TopBar />)
-    const trigger = screen.getByRole("button", { name: "admin.accountMenu" })
+    const trigger = screen.getByRole("button", { name: "accountMenu.label" })
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
     const item = screen.getByRole("menuitem", { name: "consent.settings" })
     expect(item.tagName).toBe("A")
@@ -41,7 +41,7 @@ describe("TopBar cookie settings", () => {
   it("keeps theme choices inside an inline account-menu disclosure and resets it on close", async () => {
     render(<TopBar />)
     expect(screen.queryByRole("radio")).not.toBeInTheDocument()
-    fireEvent.pointerDown(screen.getByRole("button", { name: "admin.accountMenu" }), { button: 0, ctrlKey: false })
+    fireEvent.pointerDown(screen.getByRole("button", { name: "accountMenu.label" }), { button: 0, ctrlKey: false })
     const theme = screen.getByRole("menuitem", { name: /theme.label/ })
     expect(theme).toHaveAttribute("aria-expanded", "false")
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument()
@@ -51,7 +51,7 @@ describe("TopBar cookie settings", () => {
     fireEvent.click(dark)
     expect(document.documentElement.dataset.theme).toBe("dark")
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument())
-    fireEvent.pointerDown(screen.getByRole("button", { name: "admin.accountMenu" }), { button: 0, ctrlKey: false })
+    fireEvent.pointerDown(screen.getByRole("button", { name: "accountMenu.label" }), { button: 0, ctrlKey: false })
     expect(screen.getByRole("menuitem", { name: /theme.label/ })).toHaveAttribute("aria-expanded", "false")
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument()
   })

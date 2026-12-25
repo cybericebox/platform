@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
 import { Sidebar } from "./Sidebar"
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeof import("@/lib/consent")>(), functionalAllowed: () => true}))
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useSelectedLayoutSegment: () => null }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" } }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: true } }) }))
-vi.mock("./InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
 vi.mock("@/lib/origins", () => ({
   mainHost: "cybericebox.local",

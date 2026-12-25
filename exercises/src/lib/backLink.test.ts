@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi} from "vitest"
 import { backHosts, backLabel, classifyBack, resolveBack } from "./backLink"
+
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeof import("@/lib/consent")>(), functionalAllowed: () => true}))
 
 const hosts = backHosts({ main: "cybericebox.local", eventDomain: "cybericebox.local" }, {
   admin: "https://admin.cybericebox.local",
@@ -45,6 +48,15 @@ describe("back link", () => {
     expect(resolveBack({ returnTo: null, referrer: "https://admin.cybericebox.local/users", currentHost: here }, hosts, storage)?.kind).toBe("admin")
     expect(resolveBack({ returnTo: "https://evil.com/", referrer: "", currentHost: here }, hosts, storage)?.kind).toBe("admin")
     expect(resolveBack({ returnTo: null, referrer: "", currentHost: here }, hosts, memoryStorage())).toBeNull()
+  })
+
+  it("keeps the finer stored address over a bare referrer of the same site", () => {
+    const storage = memoryStorage()
+    const here = "exercises.cybericebox.local"
+    resolveBack({ returnTo: "https://admin.cybericebox.local/events/1", referrer: "", currentHost: here }, hosts, storage)
+    // A reload after return_to left the address: the referrer is only the origin.
+    expect(resolveBack({ returnTo: null, referrer: "https://admin.cybericebox.local/", currentHost: here }, hosts, storage)?.href).toBe("https://admin.cybericebox.local/events/1")
+    expect(resolveBack({ returnTo: null, referrer: "https://ctf.cybericebox.local/", currentHost: here }, hosts, storage)?.kind).toBe("event")
   })
 
   it("works without storage", () => {

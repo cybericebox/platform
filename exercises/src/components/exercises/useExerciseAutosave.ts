@@ -8,7 +8,10 @@ export type UseExerciseAutosaveOptions = {
   delayMs?: number
   save: () => Promise<boolean>
   onSaved?: () => void
-  writeBuffer: () => void
+  /** Writes the browser buffer; false when it could not be stored. */
+  writeBuffer: () => boolean | void
+  /** The change must not wait for the buffer debounce (a secret value: sealing it takes a moment of its own). */
+  isUrgent?: () => boolean
   clearBuffer: () => void
   sendKeepalive: () => void
 }
@@ -18,6 +21,8 @@ export type ExerciseAutosave = {
   markChanged: () => void
   flush: () => Promise<boolean>
   hasUnsaved: () => boolean
+  /** Writes a buffer write still waiting for its debounce; false when the last write could not be stored. */
+  settleBuffer: () => boolean
   discard: () => Promise<void>
   prepareReplacement: () => Promise<boolean>
   resumeReplacement: () => void
@@ -41,6 +46,8 @@ export function useExerciseAutosave(options: UseExerciseAutosaveOptions): Exerci
   const bufferTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const queueRef = useRef<AutosaveQueue | null>(null)
 
+  const storedRef = useRef(true)
+
   const cancelBufferWrite = useCallback(() => {
     if (bufferTimer.current !== null) clearTimeout(bufferTimer.current)
     bufferTimer.current = null
@@ -48,7 +55,7 @@ export function useExerciseAutosave(options: UseExerciseAutosaveOptions): Exerci
 
   const writeBufferNow = useCallback(() => {
     cancelBufferWrite()
-    if (!fenced()) optionsRef.current.writeBuffer()
+    if (!fenced()) storedRef.current = optionsRef.current.writeBuffer() !== false
   }, [cancelBufferWrite, fenced])
 
   // Constructed once on mount; every callback below reaches it through the ref,
@@ -81,11 +88,14 @@ export function useExerciseAutosave(options: UseExerciseAutosaveOptions): Exerci
     if (fenced()) return
     queueRef.current?.markChanged()
     cancelBufferWrite()
-    bufferTimer.current = setTimeout(() => {
-      bufferTimer.current = null
-      if (!fenced()) optionsRef.current.writeBuffer()
-    }, BUFFER_DELAY_MS)
-  }, [cancelBufferWrite, fenced])
+    if (optionsRef.current.isUrgent?.()) { writeBufferNow(); return }
+    bufferTimer.current = setTimeout(writeBufferNow, BUFFER_DELAY_MS)
+  }, [cancelBufferWrite, writeBufferNow, fenced])
+
+  const settleBuffer = useCallback(() => {
+    if (bufferTimer.current !== null) writeBufferNow()
+    return storedRef.current
+  }, [writeBufferNow])
 
   const flush = useCallback(async () => {
     if (fenced()) return true
@@ -143,5 +153,5 @@ export function useExerciseAutosave(options: UseExerciseAutosaveOptions): Exerci
     await discard()
     replacementRef.current = false
   }, [discard])
-  return useMemo(() => ({ status, markChanged, flush, hasUnsaved, discard, prepareReplacement, resumeReplacement, finishReplacement }), [status, markChanged, flush, hasUnsaved, discard, prepareReplacement, resumeReplacement, finishReplacement])
+  return useMemo(() => ({ status, markChanged, flush, hasUnsaved, settleBuffer, discard, prepareReplacement, resumeReplacement, finishReplacement }), [status, markChanged, flush, hasUnsaved, settleBuffer, discard, prepareReplacement, resumeReplacement, finishReplacement])
 }

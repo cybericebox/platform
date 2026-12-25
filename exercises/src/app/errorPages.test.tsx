@@ -11,6 +11,8 @@ import ErrorPage from "./error"
 import GlobalError from "./global-error"
 import NotFound from "./not-found"
 
+// the router context Next gives the global error screen
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useSelectedLayoutSegment: () => null, useRouter: () => ({ push: () => {}, replace: () => {} }) }))
 // next/font needs the Next compiler
 vi.mock("geist/font/sans", () => ({ GeistSans: { variable: "font-sans" } }))
 vi.mock("geist/font/mono", () => ({ GeistMono: { variable: "font-mono" } }))
@@ -35,8 +37,12 @@ describe("error pages", () => {
     expect(html).toMatch(/^<html lang="uk"/)
     expect(html).toContain("<title>Не вдалося завантажити сторінку</title>")
     expect(html).toContain(">Спробувати ще раз<")
-    expect(html).toContain("ib-error--page")
-    expect(html).toContain('href="mailto:')
+    // inside the site's own frame: the side menu with its bell and account menu (no bar on a wide screen), the message as the page's content
+    expect(html).toContain("ib-admin-side__user")
+    expect(html).not.toContain("ib-topbar")
+    expect(html).toContain('<main id="main"')
+    expect(html).toContain("ib-error--block")
+    expect(html).toContain("mailto:")
     expect(html).not.toContain("secret stack detail")
   })
 

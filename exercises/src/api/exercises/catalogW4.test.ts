@@ -4,26 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/api/client')
 
 import * as client from '@/api/client'
-import { createExercise, getExercise, listExercisesPage, normalizeOwnership, setExerciseAccess } from './catalog'
+import { createExercise, getExercise, listExercisesPage, normalizeOwnership } from './catalog'
 
 const mockApiGet = vi.mocked(client.apiGet)
 const mockApiPost = vi.mocked(client.apiPost)
-const mockApiPut = vi.mocked(client.apiPut)
 
 const base = { ID: 'e1', Name: 'Web', Description: '', Tags: null, DraftVersionID: null, PublishedVersionID: null, CreatedAt: '', CreatedBy: null, UpdatedAt: '', UpdatedBy: null }
 
 describe('normalizeOwnership', () => {
   it('defaults an old payload to a plain catalog exercise without server permissions', () => {
     expect(normalizeOwnership({})).toEqual({
-      Scope: 'catalog', OwnerEventID: null, OwnerEventName: '', OwnerEvent: null, AccessLevel: '', AccessEventIDs: [], AccessEvents: [],
+      Scope: 'catalog', OwnerEventID: null, OwnerEventName: '', OwnerEvent: null,
       OriginEventID: null, ForkedFrom: null, Infrastructure: false, UsesConsole: false, ResourceHeavy: false, PendingProposalID: null, Permissions: null,
     })
   })
 
-  it('drops the access level of event-scoped exercises', () => {
-    expect(normalizeOwnership({ Scope: 'event', OwnerEventID: 'ev1', AccessLevel: 'all', AccessEventIDs: null }))
-      .toMatchObject({ Scope: 'event', OwnerEventID: 'ev1', AccessLevel: '', AccessEventIDs: [] })
-  })
 })
 
 describe('W4 catalog client', () => {
@@ -54,11 +49,4 @@ describe('W4 catalog client', () => {
     expect(mockApiPost).toHaveBeenCalledWith('/api/exercises', { Name: 'Web', Description: '', Tags: [], OwnerEventID: 'ev1' })
   })
 
-  it('sends event IDs only for the selected access level', async () => {
-    mockApiPut.mockResolvedValue({ ...base, AccessLevel: 'all' })
-    await setExerciseAccess('e1', { AccessLevel: 'all', EventIDs: ['ev1'] })
-    expect(mockApiPut).toHaveBeenLastCalledWith('/api/exercises/e1/access', { AccessLevel: 'all', EventIDs: [] })
-    await setExerciseAccess('e1', { AccessLevel: 'selected', EventIDs: ['ev1', 'ev2'] })
-    expect(mockApiPut).toHaveBeenLastCalledWith('/api/exercises/e1/access', { AccessLevel: 'selected', EventIDs: ['ev1', 'ev2'] })
-  })
 })

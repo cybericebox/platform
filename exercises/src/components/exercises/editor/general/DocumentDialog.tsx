@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { Copy } from "lucide-react"
 import { getDraftDocument } from "@/api/exercises/draftDocument"
@@ -9,7 +10,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { useEditor } from "../kit"
 import { useReturnFocus } from "./useReturnFocus"
 
@@ -22,6 +22,7 @@ const BLOCK = "h-[min(60dvh,32rem)]"
  * without them.
  */
 export function DocumentDialog({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const { exerciseId } = useEditor()
   const returnFocus = useReturnFocus()
   const [document, setDocument] = useState<string | null>(null)
@@ -53,7 +54,7 @@ export function DocumentDialog({ onClose }: { onClose: () => void }) {
         <DialogTitle>{t("ed.a.document.title")}</DialogTitle>
         <DialogDescription>{t("ed.a.document.description")}</DialogDescription>
       </DialogHeader>
-      {!exerciseId ? <EmptyState className={BLOCK} message={t("ed.a.document.unsaved")} />
+      {!exerciseId ? <EmptyState picture="list" className={BLOCK} message={t("ed.a.document.unsaved")} />
         : failed ? <LoadError compact className={BLOCK} message={t("ed.a.document.loadError")} error={failed.cause} onRetry={() => { setFailed(null); setDocument(null); setAttempt((value) => value + 1) }} />
           : document === null ? <LoadingArea compact className={BLOCK} label={t("admin.loading")} />
             : <pre tabIndex={0} aria-label={t("ed.a.document.aria")} className={`${BLOCK} overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed`}>{document}</pre>}

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { ArrowLeft, CircleAlert, CircleCheck, Clock, Eye, EyeOff, LogOut, MoreHorizontal, Network, Shield, ShieldCheck, ShieldEllipsis, TriangleAlert } from "lucide-react"
 
@@ -25,13 +26,14 @@ function chipText(chip: LabChip): { full: string; short: string } {
 
 /** The one status of the lab: icon, words, and the time left when the lab is up. On a phone only the icon and a short value. */
 export function LabStatusChip({ chip, left }: { chip: LabChip; left: number | null }) {
+  const t = useT()
   const { full, short } = chipText(chip)
   const tone = chip.kind === "ready" ? "ok" : chip.kind === "deviceFailed" || chip.kind === "expired" ? "warn" : chip.kind === "failed" ? "danger" : "busy"
   const icon = chip.kind === "ready" ? <CircleCheck aria-hidden="true" size={16} /> : chip.kind === "deviceFailed" ? <TriangleAlert aria-hidden="true" size={16} />
     : chip.kind === "failed" ? <CircleAlert aria-hidden="true" size={16} /> : chip.kind === "expired" ? <Clock aria-hidden="true" size={16} /> : <Spinner size="sm" label={t("admin.loading")} />
   const showTime = left !== null && (chip.kind === "ready" || chip.kind === "deviceFailed" || chip.kind === "starting")
   return <span role="status" aria-label={full} data-lab-chip={chip.kind}
-    className={cn("inline-flex h-9 min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium sm:px-3",
+    className={cn("inline-flex h-8 min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium sm:px-3",
       tone === "ok" && "bg-[var(--ib-ok-bg)] text-[var(--ib-ok)]", tone === "warn" && "bg-[var(--ib-warn-bg)] text-[var(--ib-warn)]",
       tone === "danger" && "bg-destructive/10 text-destructive", tone === "busy" && "bg-secondary/60 text-foreground")}>
     <span className="flex shrink-0 items-center">{icon}</span>
@@ -44,6 +46,7 @@ export function LabStatusChip({ chip, left }: { chip: LabChip; left: number | nu
 
 /** The VPN control: an icon button (no caption) with the state in the icon, as on the event site's header. */
 export function VpnButton({ vpn, checkFailed, onClick }: { vpn: VpnView; checkFailed?: boolean; onClick: () => void }) {
+  const t = useT()
   const label = t(checkFailed ? "ed.d.vpn.header.checkFailed" : vpn.ready && vpn.connected === null ? "ed.d.vpn.header.unknown" : `ed.d.vpn.header.${vpn.state}`)
   const icon = vpn.state === "connected" ? <ShieldCheck aria-hidden="true" size={20} className="text-[var(--ib-ok)]" /> : vpn.state === "available" ? <Shield aria-hidden="true" size={20} /> : <ShieldEllipsis aria-hidden="true" size={20} />
   return <HoverTooltip text={label}>
@@ -79,6 +82,7 @@ export type LabHeaderProps = {
 
 /** One line at every width: back, title, progress, lab status, VPN, author data, the panel, end, and the «…» menu. */
 export function LabHeader(props: LabHeaderProps) {
+  const t = useT()
   const { title, subtitle, backHref, progress, chip, isStatic, left, vpn, onVpn, authorShown, onToggleAuthor, dockShown, onToggleDock, canExtend, onExtend, canEnd, endBusy, onEnd, panel } = props
   const percent = progress.total ? Math.round(progress.done / progress.total * 100) : 0
   return <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-3 sm:px-4">
@@ -90,15 +94,15 @@ export function LabHeader(props: LabHeaderProps) {
         <h1 className="truncate text-base font-semibold leading-5 text-foreground">{title}</h1>
         <p className="truncate text-xs leading-4 text-muted-foreground">{subtitle}</p>
       </div>
-      <div role="progressbar" aria-label={t("ed.d.header.progress", { done: progress.done, total: progress.total })} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}
+      {progress.total > 0 && <div role="progressbar" aria-label={t("ed.d.header.progress", { done: progress.done, total: progress.total })} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}
         className="ml-3 hidden shrink-0 items-center gap-2 text-sm text-muted-foreground xl:flex">
-        <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary" style={{ width: `${percent}%` }} /></span>
+        <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-border"><span className="block h-full rounded-full bg-primary" style={{ width: `${percent}%` }} /></span>
         <span aria-hidden="true">{t("ed.d.header.progress", { done: progress.done, total: progress.total })}</span>
-      </div>
+      </div>}
     </div>
     <div className="flex shrink-0 items-center gap-2">
       {chip && !isStatic && <LabStatusChip chip={chip} left={left} />}
-      {isStatic && <span className="hidden h-9 items-center rounded-md bg-secondary/60 px-3 text-sm font-medium sm:inline-flex">{t("ed.d.chip.static")}{left !== null && <span className="ml-2 tabular-nums">· {formatCountdown(left)}</span>}</span>}
+      {isStatic && <span className="hidden h-8 items-center rounded-md bg-secondary/60 px-3 text-sm font-medium sm:inline-flex">{t("ed.d.chip.static")}{left !== null && <span className="ml-2 tabular-nums">· {formatCountdown(left)}</span>}</span>}
       {vpn && !isStatic && panel && <VpnButton vpn={vpn} onClick={onVpn} />}
       {!isStatic && panel && <HoverTooltip text={t(authorShown ? "ed.d.header.authorHide" : "ed.d.header.authorShow")}>
         <Button type="button" variant="outline" size="icon" className="max-md:hidden" aria-pressed={authorShown} aria-label={t("ed.d.header.author")} onClick={onToggleAuthor}>

@@ -7,6 +7,7 @@ import type { Version } from "@/api/exercises/versions"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
+vi.mock("@/api/me/draftKey", () => ({ fetchDraftKey: vi.fn() }))
 vi.mock("@/api/exercises/catalog", () => ({
   createExercise: vi.fn(), getExercise: vi.fn(), updateExercise: vi.fn(), updateExerciseKeepalive: vi.fn(),
 }))
@@ -19,6 +20,10 @@ vi.mock("@/api/exercises/versions", () => ({
 import { createExercise, getExercise, updateExercise } from "@/api/exercises/catalog"
 import { getDraft, getVersion, saveDraft, saveDraftKeepalive } from "@/api/exercises/versions"
 import { toast } from "@/components/ui/toast"
+import { fetchDraftKey } from "@/api/me/draftKey"
+import { getDraftKey, resetDraftKeyForTests } from "@/lib/draftKey"
+import { flushPendingSealing, resetPendingBufferForTests } from "@/lib/exercisePendingBuffer"
+import { ensureClientKeys } from "@/lib/clientKeys"
 import { pendingBufferKey, writePendingChanges } from "@/lib/exercisePendingBuffer"
 import { emptyBootstrap, emptyDevice, emptyDraft, emptyTask, toDraftFormValues } from "@/lib/exerciseSchemas"
 import { normalizedDevice } from "@/test/editorFixtures"
@@ -81,6 +86,8 @@ async function settled(value: string) {
 beforeEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
+  resetDraftKeyForTests()
+  vi.mocked(fetchDraftKey).mockResolvedValue({ ID: "key-1", Key: btoa(String.fromCharCode(...new Uint8Array(32).fill(3))) })
   storage = new Map()
   Object.defineProperty(window, "localStorage", { configurable: true, value: {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -186,6 +193,7 @@ describe("useExerciseEditor", () => {
     expect(mockSaveDraft).not.toHaveBeenCalled()
     expect(mockUpdate).not.toHaveBeenCalled()
     expect(latest.autosave.hasUnsaved()).toBe(false)
+    await act(async () => { await flushPendingSealing() })
     expect(storage.has(pendingBufferKey("editor-1", "ex-1"))).toBe(false)
   })
 
@@ -369,12 +377,15 @@ describe("useExerciseEditor", () => {
     vi.useFakeTimers()
     fireEvent.change(screen.getByLabelText("name"), { target: { value: "Buffer overflow" } })
     await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await act(async () => { await flushPendingSealing() })
     expect(storage.get(pendingBufferKey("editor-1", null))).toContain("Buffer overflow")
     await act(async () => { await vi.advanceTimersByTimeAsync(700) })
     expect(screen.getByTestId("status")).toHaveTextContent("error")
+    await act(async () => { await flushPendingSealing() })
     expect(storage.has(pendingBufferKey("editor-1", null))).toBe(false)
     expect(storage.get(pendingBufferKey("editor-1", "new-exercise"))).toContain("Buffer overflow")
     await act(async () => { await latest.autosave.flush() })
+    await act(async () => { await flushPendingSealing() })
     expect(storage.has(pendingBufferKey("editor-1", "new-exercise"))).toBe(false)
   })
 
@@ -407,8 +418,8 @@ describe("useExerciseEditor", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
     expect(mockSaveDraft.mock.calls[0][1].Variants[0].Topology.Devices?.[0].Bootstrap?.Env?.[0]).toEqual({ Name: "FLAG", Value: "s3cret", Secret: true })
     expect(latest.draftForm.getValues("Variants.0.Topology.Devices.0.Bootstrap.Env")).toEqual([
-      { Name: "FLAG", Value: "", Secret: true, HasValue: true, ValueGroup: 1 },
-      { Name: "MODE", Value: "ctf", Secret: false, HasValue: false },
+      { Name: "FLAG", Value: "", Secret: true, HasValue: true, ValueGroup: 1, ClientKey: expect.any(String) },
+      { Name: "MODE", Value: "ctf", Secret: false, HasValue: false, ClientKey: expect.any(String) },
     ])
     expect(latest.draftForm.getValues("Variants.0.Note")).toBe("kept note")
     expect(latest.draftForm.getValues("Variants.0.Topology.Devices.0.Image")).toBe("web:1")
@@ -429,7 +440,7 @@ describe("useExerciseEditor", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
     act(() => latest.draftForm.setValue("Variants.0.Topology.Devices.0.Bootstrap.Env.0.Value", "s3cret"))
     await act(async () => { resolveSave(stored) })
-    expect(latest.draftForm.getValues("Variants.0.Topology.Devices.0.Bootstrap.Env.0")).toEqual({ Name: "FLAG", Value: "s3cret", Secret: true, HasValue: false })
+    expect(latest.draftForm.getValues("Variants.0.Topology.Devices.0.Bootstrap.Env.0")).toEqual({ Name: "FLAG", Value: "s3cret", Secret: true, HasValue: false, ClientKey: expect.any(String) })
   })
 
   it("adopts nothing when a task is added to the form while the save is still in flight", async () => {
@@ -490,6 +501,7 @@ describe("useExerciseEditor", () => {
     expect(await settled("Web 101")).toBeInTheDocument()
     expect(mockGetVersion).toHaveBeenCalledWith("ex-1", "snap-1")
     expect(mockGetDraft).not.toHaveBeenCalled()
+    await act(async () => { await flushPendingSealing() })
     expect(storage.has(pendingBufferKey("editor-1", "ex-1"))).toBe(true)
   })
 
@@ -537,6 +549,7 @@ describe("useExerciseEditor", () => {
       await inFlightAutosave.flush()
     })
     expect(onCreated).not.toHaveBeenCalled()
+    await act(async () => { await flushPendingSealing() })
     expect(storage.get(pendingBufferKey("editor-1", "new-exercise"))).toContain("Buffer overflow")
     expect(storage.has(pendingBufferKey("editor-1", null))).toBe(false)
   })
@@ -603,6 +616,7 @@ describe("useExerciseEditor", () => {
     // ...but the round is reported as not saved (error: indicator + leave guard), the
     // buffer (holding "ab") stays, and no save-failed toast — the field shows the error.
     expect(screen.getByTestId("status")).toHaveTextContent("error")
+    await act(async () => { await flushPendingSealing() })
     expect(storage.get(pendingBufferKey("editor-1", "ex-1"))).toContain("\"ab\"")
     expect(toast.error).not.toHaveBeenCalled()
   })
@@ -698,6 +712,7 @@ describe("useExerciseEditor", () => {
     expect(screen.getByLabelText("name")).toHaveValue("")
     expect(onPendingRestored).not.toHaveBeenCalled()
     expect(mockCreate).not.toHaveBeenCalled()
+    await act(async () => { await flushPendingSealing() })
     expect(storage.has(pendingBufferKey("editor-1", null))).toBe(false)
   })
 
@@ -978,5 +993,177 @@ describe("revision of the working copy", () => {
     await act(async () => { acknowledge({ ...serverVersion, AdminNote: "slow", Revision: R2 }); await flushed })
     await act(async () => { expect(await latest.autosave.flush()).toBe(true) })
     expect(mockUpdate).toHaveBeenLastCalledWith("ex-1", { Name: "Typed meanwhile", Description: "", Tags: [] }, R2)
+  })
+})
+
+describe("useExerciseEditor: field errors and sealed secrets", () => {
+  it("clears a name error as soon as the name changes and runs the name rules again on blur", async () => {
+    render(<Harness exerciseId="ex-1" />)
+    const name = await settled("Web 101")
+    fireEvent.change(name, { target: { value: "ab" } })
+    // A check (publish) puts the rule's error on the field before the author ever left it.
+    await act(async () => { await latest.identityForm.trigger("Name") })
+    expect(latest.identityForm.getFieldState("Name").error?.message).toBe("admin.ex.val.name")
+    fireEvent.change(name, { target: { value: "abc" } })
+    expect(latest.identityForm.getFieldState("Name").error).toBeUndefined()
+    fireEvent.change(name, { target: { value: "x" } })
+    expect(latest.identityForm.getFieldState("Name").error).toBeUndefined()
+    fireEvent.blur(name)
+    await waitFor(() => expect(latest.identityForm.getFieldState("Name").error?.message).toBe("admin.ex.val.name"))
+  })
+
+  it("keeps the errors of the other fields when a task is appended after a publish check, and clears only the changed field's", async () => {
+    render(<Harness exerciseId="ex-1" />)
+    await settled("Web 101")
+    act(() => { latest.draftForm.setValue("Variants.0.Tasks.0.Name", "") })
+    await act(async () => { await latest.draftForm.trigger() })
+    expect(latest.draftForm.getFieldState("Variants.0.Tasks.0.Name").error).toBeDefined()
+    act(() => { latest.draftForm.setValue("Variants.0.Tasks", [...latest.draftForm.getValues("Variants.0.Tasks"), { ...emptyTask(), Name: "Second task" }]) })
+    expect(latest.draftForm.getFieldState("Variants.0.Tasks.0.Name").error).toBeDefined()
+    act(() => { latest.draftForm.setValue("Variants.0.Tasks.0", { ...latest.draftForm.getValues("Variants.0.Tasks.0") }) })
+    expect(latest.draftForm.getFieldState("Variants.0.Tasks.0.Name").error).toBeDefined()
+    act(() => { latest.draftForm.setValue("Variants.0.Tasks.0.Name", "Named") })
+    expect(latest.draftForm.getFieldState("Variants.0.Tasks.0.Name").error).toBeUndefined()
+  })
+
+  it("shows the editor when the key does not come within five seconds and fills the sealed values once it arrives", async () => {
+    await getDraftKey()
+    const draft = ensureClientKeys(toDraftFormValues(serverVersion))
+    draft.Variants[0].Tasks[0].Check.Answer.Values = ["ICE{typed-offline}"]
+    const key = pendingBufferKey("editor-1", "ex-1")
+    writePendingChanges(key, { Name: "Offline name", Description: "", Tags: [] }, draft)
+    await flushPendingSealing()
+    // A new page load: the key request hangs.
+    resetDraftKeyForTests()
+    resetPendingBufferForTests()
+    let answer: (value: { ID: string; Key: string }) => void = () => undefined
+    vi.mocked(fetchDraftKey).mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    render(<Harness exerciseId="ex-1" />)
+    expect(await screen.findByDisplayValue("Offline name", {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(latest.draftForm.getValues("Variants.0.Tasks.0.Check.Answer.Values")).toEqual(["ICE{server}"])
+    await act(async () => { answer({ ID: "key-1", Key: btoa(String.fromCharCode(...new Uint8Array(32).fill(3))) }) })
+    await waitFor(() => expect(latest.draftForm.getValues("Variants.0.Tasks.0.Check.Answer.Values")).toEqual(["ICE{typed-offline}"]))
+  })
+
+  it("restores a sealed one-time flag and secret over the server copy when the session key matches", async () => {
+    await getDraftKey()
+    const withDevice: Version = { ...serverVersion, Variants: [{ ...serverVersion.Variants[0], Topology: { ...serverVersion.Variants[0].Topology,
+      Devices: [{ ...normalizedDeviceStub, ID: "dev-1", Name: "web", Bootstrap: { ...normalizedDeviceStub.Bootstrap, Env: [{ Name: "TOKEN", Value: "", Secret: true, HasValue: true }] } }] } }] }
+    mockGetDraft.mockResolvedValue(withDevice)
+    // The form keys every item when it loads; the buffer names the sealed values by those keys.
+    const draft = ensureClientKeys(toDraftFormValues(withDevice))
+    draft.Variants[0].Tasks[0].Check.Answer.Values = ["ICE{typed-offline}"]
+    draft.Variants[0].Topology.Devices[0].Bootstrap.Env[0].Value = "one-time-token"
+    const key = pendingBufferKey("editor-1", "ex-1")
+    writePendingChanges(key, { Name: "Offline name", Description: "", Tags: [] }, draft)
+    await flushPendingSealing()
+    expect(storage.get(key)).not.toContain("one-time-token")
+    render(<Harness exerciseId="ex-1" />)
+    await settled("Offline name")
+    expect(latest.draftForm.getValues("Variants.0.Tasks.0.Check.Answer.Values")).toEqual(["ICE{typed-offline}"])
+    expect(latest.draftForm.getValues("Variants.0.Topology.Devices.0.Bootstrap.Env.0.Value")).toBe("one-time-token")
+  })
+})
+
+describe("restore messages of the browser draft", () => {
+  const PATH = "Variants.0.Tasks.0.Check.Answer.Values"
+  const identity = { Name: "Draft name", Description: "", Tags: [] as string[] }
+  const KEY_B = () => ({ ID: "key-2", Key: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))) })
+  const newKey = () => pendingBufferKey("editor-1", null)
+  const flagDraft = (flag: string) => {
+    const draft = ensureClientKeys({ ...emptyDraft(), Variants: [{ ...emptyDraft().Variants[0], Tasks: [{ ...emptyTask(), Name: "A" }] }] })
+    draft.Variants[0].Tasks[0].Check.Answer.Values = [flag]
+    return draft
+  }
+  async function buffered(flag: string) {
+    await getDraftKey()
+    writePendingChanges(newKey(), identity, flagDraft(flag))
+    await flushPendingSealing()
+    resetPendingBufferForTests()
+  }
+  const fieldError = () => (latest.draftForm.getFieldState(PATH as never).error as { message?: string } | undefined)?.message
+
+  it("says only that the draft is restored when the secrets open", async () => {
+    await buffered("ICE{kept}")
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    expect(toast.warning).not.toHaveBeenCalled()
+    expect(latest.draftForm.getValues(PATH)).toEqual(["ICE{kept}"])
+  })
+
+  it("says only that the draft is restored when there are no secrets", async () => {
+    writePendingChanges(newKey(), identity, emptyDraft())
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it("asks to enter the values again and marks the field when another key sealed them", async () => {
+    await buffered("ICE{lost}")
+    resetDraftKeyForTests()
+    vi.mocked(fetchDraftKey).mockResolvedValue(KEY_B())
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsLost")
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(fieldError()).toBe("admin.ex.restore.enterAgain")
+  })
+
+  it("says so for a value typed while the key was away (never sealed)", async () => {
+    resetDraftKeyForTests()
+    vi.mocked(fetchDraftKey).mockRejectedValue(new TypeError("Failed to fetch"))
+    writePendingChanges(newKey(), identity, flagDraft("ICE{typed}"))
+    resetPendingBufferForTests()
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsLost")
+    expect(fieldError()).toBe("admin.ex.restore.enterAgain")
+  })
+
+  it.each([["opens them", false], ["cannot open them", true]])("waits for a late key and %s", async (_label, other) => {
+    await buffered("ICE{later}")
+    resetDraftKeyForTests()
+    let answer: (value: { ID: string; Key: string }) => void = () => undefined
+    vi.mocked(fetchDraftKey).mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    render(<Harness />)
+    await screen.findByDisplayValue("Draft name", {}, { timeout: 8000 })
+    await act(async () => {})
+    expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    expect(toast.warning).not.toHaveBeenCalled()
+    await act(async () => { answer(other ? KEY_B() : { ID: "key-1", Key: btoa(String.fromCharCode(...new Uint8Array(32).fill(3))) }) })
+    if (other) await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsLost"))
+    else {
+      await waitFor(() => expect(latest.draftForm.getValues(PATH)).toEqual(["ICE{later}"]))
+      expect(toast.warning).not.toHaveBeenCalled()
+    }
+  }, 15000)
+
+  it("on an existing module shows the server's values and asks to check them", async () => {
+    await getDraftKey()
+    const draft = ensureClientKeys(toDraftFormValues(serverVersion))
+    draft.Variants[0].Tasks[0].Check.Answer.Values = ["ICE{changed}"]
+    writePendingChanges(pendingBufferKey("editor-1", "ex-1"), identity, draft)
+    await flushPendingSealing()
+    resetPendingBufferForTests()
+    resetDraftKeyForTests()
+    vi.mocked(fetchDraftKey).mockResolvedValue(KEY_B())
+    render(<Harness exerciseId="ex-1" />)
+    await settled("Draft name")
+    expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsCheck")
+    expect(latest.draftForm.getValues(PATH)).toEqual(["ICE{server}"])
+  })
+
+  it("loses nothing on reload once an unsaved flag is sealed", async () => {
+    await getDraftKey()
+    mockSaveDraft.mockRejectedValue(new TypeError("offline"))
+    render(<Harness exerciseId="ex-1" />)
+    await settled(exercise.Name)
+    expect(latest.reloadLoses()).toBe(false)
+    await act(async () => { latest.draftForm.setValue(PATH as never, ["ICE{fresh}"] as never) })
+    await act(async () => { await latest.settleForReload() })
+    expect(latest.autosave.hasUnsaved()).toBe(true)
+    expect(latest.reloadLoses()).toBe(false)
   })
 })

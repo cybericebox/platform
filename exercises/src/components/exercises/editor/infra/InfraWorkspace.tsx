@@ -1,16 +1,19 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { Maximize2, Minimize2, Plus, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
+import { ChevronDown, LayoutGrid, Maximize2, Minimize2, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { containerNameError, emptyDevice, type DraftFormValues } from "@/lib/exerciseSchemas"
-import { emptyGateway, gatewayNameError } from "@/lib/editor/schemas/infra"
-import { countGatewayRefs, renameGatewayInForm, rewriteGatewayRefs } from "@/lib/editor/gatewayRefs"
+import { emptyGateway, gatewayNameError, isConsoleCable } from "@/lib/editor/schemas/infra"
+import { canJoinConsoleCable, canStartConsoleCable } from "@/lib/editor/consolePorts"
+import { defenderNamesDevice } from "@/lib/editor/defender"
+import { opponentsNamingDevice, renameDeviceOpponentsInForm } from "@/lib/editor/opponentRefs"
+import { countGatewayRefs, renameGatewayInForm, rewriteGatewayRefs, rewriteStoryGateway } from "@/lib/editor/gatewayRefs"
 import type { DeviceSection, InfraView } from "@/lib/editorPosition"
 import { availableDevicePorts, shortForwardingPort } from "@/lib/topologyPorts"
 import { deliveriesOfTask } from "@/lib/editor/refs"
@@ -23,18 +26,24 @@ import { TopologyGlyph } from "../../TopologyGlyph"
 import { SidePanel, SummaryList, ViewToolbar } from "../kit"
 import { useEditor } from "../context"
 import { useMaxLabGateways } from "../gatewayLimit"
+import { EmptyState } from "@/components/ui/empty-state"
+import { FieldHelp } from "@/components/ui/field-help"
 import { ActionsSlotContext } from "./ActionsSlot"
-import { ConnectionsTable } from "./ConnectionsTable"
+import { CableSwatch, ConnectionsTable } from "./ConnectionsTable"
 import { DeviceDialog } from "./DeviceDialog"
 import { DevicesTable } from "./DevicesTable"
+import { LayoutProblems } from "./LayoutProblems"
+import { withoutStartAfter } from "@/lib/editor/startOrder"
 import { GatewayDialog } from "./GatewayDialog"
 import { NodePanel } from "./NodePanel"
 import { VariablesTable } from "./VariablesTable"
+import { DefenseView } from "./DefenseView"
+import { ConsoleLinesNotice, useConsoleLimits } from "../consoleLines"
 import { focusFieldSoon } from "./focus"
 import type { VariableUse } from "./varUsage"
 import { cn } from "@/utils/cn"
 
-const VIEWS: InfraView[] = ["diagram", "devices", "connections", "vars"]
+const VIEWS: InfraView[] = ["diagram", "devices", "connections", "vars", "defense"]
 const GATEWAY_OPTIONS: { type: GatewayDeviceType; label: string; prefix: string }[] = [
   { type: "vpn_gateway", label: "admin.exTopo.vpn", prefix: "vpn" },
   { type: "internet_gateway", label: "admin.exTopo.internet", prefix: "internet" },
@@ -52,6 +61,7 @@ const PANEL_WIDTH = "xl:w-[23.75rem]"
  * transient actions live here (the opened node and its section are the editor's position, so “Go to” can open them).
  */
 export function InfraWorkspace() {
+  const t = useT()
   const { variantIndex, disabled, resources, goTo } = useEditor()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology` as const
@@ -63,6 +73,8 @@ export function InfraWorkspace() {
   const linked = baseIndex >= 0
   const readOnly = disabled || linked
   const topology = useWatch({ control, name: base })
+  const opponents = useWatch({ control, name: `Variants.${variantIndex}.Opponents` })
+  const defender = useWatch({ control, name: `Variants.${variantIndex}.Defender` })
   const diagramTopology = useDeferredValue(topology)
   const devices = topology?.Devices ?? []
   const maxGateways = useMaxLabGateways()
@@ -76,12 +88,20 @@ export function InfraWorkspace() {
   const [expandedConnection, setExpandedConnection] = useState<number | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
   const [pendingEdgeRemoval, setPendingEdgeRemoval] = useState<number | null>(null)
+  const [confirmArrange, setConfirmArrange] = useState(false)
+  const [arranged, setArranged] = useState(0)
   const [connectMode, setConnectMode] = useState(false)
+  // What the connect mode makes: a network link between two NICs, or a console cable between a serial and a console port.
+  const [connectKind, setConnectKind] = useState<"network" | "console">("network")
   const [linkNodes, setLinkNodes] = useState<string[]>([])
   const [fullscreen, setFullscreen] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const canvasView = view === "diagram"
-  const activeView: InfraView = VIEWS.includes(view) ? view : "diagram"
+  // «Defense» is offered only to a module that already holds such data (its own, or the base's for a linked variant).
+  const held = useWatch({ control, name: `Variants.${Math.max(baseIndex, 0)}` })
+  const defends = Boolean(opponents?.length || defender || held?.Opponents?.length || held?.Defender)
+  const views = defends ? VIEWS : VIEWS.filter((item) => item !== "defense")
+  const activeView: InfraView = views.includes(view) ? view : "diagram"
   const returnFocus = useRef<HTMLElement | null>(null)
 
   const connectionsOf = (key: string) => (topology?.Connections ?? []).filter((connection) => connection.Endpoints.some((endpoint) => endpoint.DeviceID === key))
@@ -114,6 +134,30 @@ export function InfraWorkspace() {
     const visual = getValues(`${base}.VisualRender`) ?? {}
     const current = visual[key] && typeof visual[key] === "object" && !Array.isArray(visual[key]) ? visual[key] as Record<string, unknown> : {}
     setValue(`${base}.VisualRender`, { ...visual, version: 1, [key]: { ...current, [id]: value } }, { shouldDirty: true })
+  }
+
+  function pinPositions(positions: Record<string, { x: number; y: number }>, canvas: { width: number; height: number }) {
+    for (const [id, position] of Object.entries(positions)) visualPatch("positions", id, position)
+    setValue(`${base}.VisualRender`, { ...getValues(`${base}.VisualRender`), canvas }, { shouldDirty: true })
+  }
+
+  /** Forgets every place set by hand (devices, names, port labels): the schema is drawn from its cables again. */
+  function arrange() {
+    const visual = { ...getValues(`${base}.VisualRender`) }
+    if (hasOwnPlaces()) {
+      delete visual.positions
+      delete visual.labelOffsets
+      delete visual.portLabelOffsets
+      delete visual.canvas
+      setValue(`${base}.VisualRender`, visual, { shouldDirty: true })
+    }
+    setConfirmArrange(false)
+    setArranged((count) => count + 1)
+  }
+
+  function hasOwnPlaces(): boolean {
+    const visual = getValues(`${base}.VisualRender`) ?? {}
+    return ["positions", "labelOffsets", "portLabelOffsets"].some((key) => Object.keys((visual[key] ?? {}) as object).length > 0)
   }
 
   function addDevice(type: DeviceType, position?: { x: number; y: number }) {
@@ -157,7 +201,10 @@ export function InfraWorkspace() {
     if (devices.some((candidate) => candidate.ID !== key && candidate.Name === name)) return t("admin.ex.err.deviceNameDuplicate")
     if (name === device.Name) return null
     if (isGatewayType(device.Type)) renameGatewayInForm({ getValues, setValue }, variantIndex, key, name)
-    else setValue(`${base}.Devices.${index}.Name`, name, { shouldDirty: true, shouldValidate: true })
+    else {
+      renameDeviceOpponentsInForm({ getValues, setValue }, variantIndex, key, device.Name, name)
+      setValue(`${base}.Devices.${index}.Name`, name, { shouldDirty: true, shouldValidate: true })
+    }
     return null
   }
 
@@ -169,7 +216,7 @@ export function InfraWorkspace() {
     setSection(nextSection)
     setOpenNode(key)
     if (field) focusFieldSoon(field)
-  }, [setSection, setOpenNode])
+  }, [setSection, setOpenNode, setSelected, setSelectedEdge])
 
   function closeEditor() {
     setOpenNode("")
@@ -181,12 +228,20 @@ export function InfraWorkspace() {
     else goTo({ tab: "tasks", variant: variantIndex, task: use.taskIndex, condition: use.conditionIndex })
   }
 
-  // Connections: who can still take one.
-  const unavailableNodes = [
-    ...devices.filter((device) => availableDevicePorts({ Connections: topology?.Connections ?? [] }, device).length === 0).map((device) => device.ID),
-  ]
+  // Connections: who can still take one. A network link needs a free NIC at both ends; a console cable a free serial port at one
+  // end and a free console port at the other (never a switch, a hub or a gateway: they have no ports).
+  const connections = topology?.Connections ?? []
+  const networkUnavailable = devices.filter((device) => availableDevicePorts({ Connections: connections }, device).length === 0).map((device) => device.ID)
+  const firstConsoleEnd = connectMode && connectKind === "console" && linkNodes.length === 1 ? devices.find((device) => device.ID === linkNodes[0]) : undefined
+  const consoleUnavailable = devices.filter((device) => !canStartConsoleCable(connections, device) ||
+    (firstConsoleEnd !== undefined && device.ID !== firstConsoleEnd.ID && !canJoinConsoleCable(connections, firstConsoleEnd, device))).map((device) => device.ID)
+  const unavailableNodes = connectMode && connectKind === "console" ? consoleUnavailable : networkUnavailable
   const nodeCount = devices.length
-  const linkUnavailableReason = nodeCount < 2 ? t("admin.exTopo.needTwoDevices") : nodeCount - unavailableNodes.length < 2 ? t("admin.exTopo.needFreePorts") : null
+  const linkUnavailableReason = nodeCount < 2 ? t("admin.exTopo.needTwoDevices") : nodeCount - networkUnavailable.length < 2 ? t("admin.exTopo.needFreePorts") : null
+  const consoleLimits = useConsoleLimits()
+  const consoleUnavailableReason = connections.filter(isConsoleCable).length >= consoleLimits.cables ? t("ed.c.port.val.cablesMax", { max: consoleLimits.cables })
+    : devices.some((a) => devices.some((b) => canJoinConsoleCable(connections, a, b))) ? null : t("ed.c.cable.needPorts")
+  const usesConsoleLines = connections.some(isConsoleCable) || devices.some((device) => device.ConsolePorts.length + device.SerialPorts.length > 0)
   const pendingPair = connectMode && linkNodes.length === 2 ? linkNodes as [string, string] : null
 
   function selectNode(key: string) {
@@ -195,9 +250,10 @@ export function InfraWorkspace() {
     setLinkNodes((current) => current.length === 0 || current.length === 2 ? [key] : current[0] === key ? [] : [current[0], key])
   }
   /** Starts the connect mode. The node panel closes: on a phone it is a sheet over the canvas and would hide the nodes to pick. */
-  function startConnect(first?: string) {
+  function startConnect(first?: string, kind: "network" | "console" = "network") {
     setSelected(null)
     setSelectedEdge(null)
+    setConnectKind(kind)
     setConnectMode(true)
     setLinkNodes(first ? [first] : [])
   }
@@ -212,13 +268,18 @@ export function InfraWorkspace() {
     return { first: side(first), second: side(second) }
   }
 
+  function cableWords(index: number): string {
+    return isConsoleCable(topology?.Connections[index] ?? {}) ? t("ed.c.edge.consoleSubtitle") : t("ed.c.edge.subtitle")
+  }
+
   function confirmRemoval() {
     if (!pendingRemoval) return
     const target = pendingRemoval
     const removed = devices.find((device) => device.ID === target)
     setValue(`${base}.Connections`, getValues(`${base}.Connections`).filter((connection) => !connection.Endpoints.some((endpoint) => endpoint.DeviceID === target)), { shouldDirty: true, shouldValidate: true })
-    let rest = getValues(`${base}.Devices`).filter((device) => device.ID !== target)
+    let rest = withoutStartAfter(getValues(`${base}.Devices`).filter((device) => device.ID !== target), target)
     if (removed && isGatewayType(removed.Type)) {
+      rewriteStoryGateway({ getValues, setValue }, variantIndex, removed.Name, null)
       // Addresses, gateways and routes that named it are cleared; the placeholders of the tasks lose their gateway.
       const tasks = getValues(`Variants.${variantIndex}.Tasks`)
       const rewritten = rewriteGatewayRefs(rest, tasks, removed.Name, null)
@@ -244,6 +305,8 @@ export function InfraWorkspace() {
 
   const pendingDevice = pendingRemoval ? devices.find((device) => device.ID === pendingRemoval) : undefined
   const pendingGateway = pendingDevice !== undefined && isGatewayType(pendingDevice.Type)
+  const opponentHits = pendingDevice ? opponentsNamingDevice({ Opponents: opponents }, pendingDevice.Name) : 0
+  const defenderHit = pendingDevice ? defenderNamesDevice(defender, pendingDevice.Name) : false
   const removalTitle = pendingRemoval ? t(pendingGateway ? "ed.c.remove.titleGateway" : "ed.c.remove.titleDevice", { name: nodeName(pendingRemoval) }) : ""
   const removalDescription = pendingRemoval ? [
     t(pendingGateway ? "ed.c.remove.gatewayGone" : "ed.c.remove.deviceGone", { name: nodeName(pendingRemoval) }),
@@ -251,7 +314,9 @@ export function InfraWorkspace() {
     ...(() => {
       if (!topology || !pendingDevice) return []
       if (pendingGateway) {
+        const story = variantIndex === 0 ? getValues("Narrative.Placeholders") ?? [] : []
         const use = countGatewayRefs(devices, getValues(`Variants.${variantIndex}.Tasks`) ?? [], pendingDevice.Name)
+        use.placeholders += story.filter((placeholder) => placeholder.Gateway === pendingDevice.Name).length
         const refs = use.addresses + use.routes
         return refs + use.placeholders > 0 ? [t("ed.c.remove.gatewayCleared", { refs, placeholders: use.placeholders })] : []
       }
@@ -259,14 +324,30 @@ export function InfraWorkspace() {
         || deliveriesOfTask(topology, task.Key).some((delivery) => delivery.deviceId === pendingRemoval)).map((task) => `«${task.Name}»`)
       return names.length ? [t("ed.c.remove.usedBy", { tasks: names.join(", ") })] : []
     })(),
+    ...(opponentHits ? [t("ed.c.remove.opponents", { n: opponentHits })] : []),
+    ...(defenderHit ? [t("ed.c.remove.defender")] : []),
   ].join(" ") : ""
 
   const readOnlyReason = linked ? t("ed.c.panel.linkedReason", { n: baseIndex + 1 }) : t("ed.c.panel.editOff")
   const openIndex = devices.findIndex((device) => device.ID === openNode)
 
-  const addDeviceMenu = !readOnly && activeView !== "vars" && <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button type="button" variant="outline"><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addDevice")}</Button></DropdownMenuTrigger>
-    <DropdownMenuContent align="end">
+  /** A connection of the chosen kind: on the schema the connect mode starts, in the connections table an empty row opens. */
+  function addConnection(kind: "network" | "console") {
+    if (activeView === "connections") {
+      const current = getValues(`${base}.Connections`)
+      setValue(`${base}.Connections`, [...current, { ...(kind === "console" ? { Kind: "console" } : {}), Endpoints: [{ Kind: "device", DeviceID: "", Interface: "" }, { Kind: "device", DeviceID: "", Interface: "" }] }], { shouldDirty: true })
+      setExpandedConnection(current.length)
+      return
+    }
+    setView("diagram")
+    startConnect(undefined, kind)
+  }
+
+  // One "Add" menu for everything that can be added (devices, gateways, a network link, a console cable): the toolbar stays one row.
+  const addMenu = !readOnly && (activeView === "diagram" || activeView === "devices" || activeView === "connections") && !connectMode && <DropdownMenu>
+    <DropdownMenuTrigger asChild><Button type="button" variant="outline"><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.c.add.menu")}<ChevronDown aria-hidden="true" className="ml-1.5 h-4 w-4 opacity-60" /></Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="min-w-60">
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("ed.c.add.devices")}</DropdownMenuLabel>
       {DEVICE_OPTIONS.map((option) => <DropdownMenuItem key={option.type} className="gap-2" onSelect={() => addDevice(option.type)}>
         <TopologyGlyph kind={option.type === "node" ? "host" : option.type === "hub" ? "hub" : "switch"} className="h-5 w-5 shrink-0" />{t(option.label)}
       </DropdownMenuItem>)}
@@ -274,12 +355,18 @@ export function InfraWorkspace() {
         <TopologyGlyph kind={gatewayKindOf(option.type)} className="h-5 w-5 shrink-0" />{t(option.label)}
       </DropdownMenuItem>)}
       {gatewayAddBlockedReason && <p role="note" className="max-w-64 px-2 pb-1.5 pt-1 text-xs leading-5 text-muted-foreground">{gatewayAddBlockedReason}</p>}
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("ed.c.add.connections")}</DropdownMenuLabel>
+      <DropdownMenuItem disabled={linkUnavailableReason !== null} className="gap-2" onSelect={() => addConnection("network")}>
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center"><CableSwatch /></span>{t("admin.exTopo.addConnection")}
+      </DropdownMenuItem>
+      {linkUnavailableReason && <p role="note" className="max-w-64 px-2 pb-1.5 pt-1 text-xs leading-5 text-muted-foreground">{linkUnavailableReason}</p>}
+      <DropdownMenuItem disabled={consoleUnavailableReason !== null} data-add-console-cable className="gap-2" onSelect={() => addConnection("console")}>
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center"><CableSwatch console /></span>{t("ed.c.cable.addShort")}
+      </DropdownMenuItem>
+      <p role="note" className="max-w-64 px-2 pb-1.5 pt-1 text-xs leading-5 text-muted-foreground">{consoleUnavailableReason ?? t("ed.c.cable.addTip")}</p>
     </DropdownMenuContent>
   </DropdownMenu>
-  const connectButton = !readOnly && activeView === "diagram" && !connectMode && <HoverTooltip text={linkUnavailableReason ?? t("admin.exTopo.addConnection")} describe={linkUnavailableReason !== null ? "always" : false}>
-    <Button type="button" variant="outline" aria-disabled={linkUnavailableReason !== null || undefined} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-      onClick={() => { if (linkUnavailableReason !== null) return; startConnect() }}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addConnection")}</Button>
-  </HoverTooltip>
 
   const toggleFullscreen = () => {
     if (fullscreen) { setFullscreen(false); if (document.fullscreenElement === document.documentElement) void document.exitFullscreen?.().catch(() => {}); return }
@@ -294,27 +381,34 @@ export function InfraWorkspace() {
     <section data-testid="topology-workspace" className={fullscreen ? "fixed inset-0 z-(--ib-z-canvas) flex h-dvh min-h-0 min-w-0 flex-col bg-background" : "topology-workspace"}>
       {!fullscreen && <ViewToolbar className="topology-subtabs [&>div:first-child]:flex-1" add={undefined}>
         <nav aria-label={t("ed.c.views.aria")} className="topology-views">
-          {VIEWS.map((item) => <button key={item} type="button" aria-current={activeView === item ? "page" : undefined}
+          {views.map((item) => <button key={item} type="button" aria-current={activeView === item ? "page" : undefined}
             onClick={() => { cancelConnect(); setExpandedConnection(null); if (fullscreen) toggleFullscreen(); setView(item) }}>{t(`ed.c.views.${item}`)}</button>)}
         </nav>
+        {(activeView === "devices" || activeView === "connections" || activeView === "vars") && <FieldHelp text={t(`ed.c.desc.${activeView === "vars" ? "variables" : activeView}`)} />}
         {linked && <span className="text-sm text-muted-foreground">{t("ed.c.views.linkedNote", { n: baseIndex + 1 })}</span>}
         <span className="flex-1" />
-        {addDeviceMenu}{connectButton}
+        {addMenu}
         <div ref={setSlot} className="flex flex-wrap items-center gap-2" />
         {resources}
         {canvasView && <HoverTooltip text={t("admin.exTopo.expandCanvasTip")}>
-          <Button type="button" variant="outline" size="icon" onClick={toggleFullscreen} aria-label={t("admin.exTopo.expandCanvas")} className="h-9 w-9"><Maximize2 aria-hidden="true" className="h-4 w-4" /></Button>
+          <Button type="button" variant="outline" size="icon" onClick={toggleFullscreen} aria-label={t("admin.exTopo.expandCanvas")} className="h-8 w-8"><Maximize2 aria-hidden="true" className="h-4 w-4" /></Button>
         </HoverTooltip>}
       </ViewToolbar>}
+      {usesConsoleLines && activeView !== "vars" && <ConsoleLinesNotice className="mb-2" />}
+
+      {canvasView && <LayoutProblems variantIndex={variantIndex} readOnly={readOnly} />}
 
       {canvasView && <div data-testid="topology-canvas-layout" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:flex-row xl:gap-2">
-        <div data-testid="topology-canvas-surface" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background", !fullscreen && "rounded-md border border-border")}>
-          {fullscreen && <div className="topology-float-actions">{addDeviceMenu}{connectButton}</div>}
+        <div data-testid="topology-canvas-surface" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card", !fullscreen && "rounded-lg border border-border")}>
+          {fullscreen && <div className="topology-float-actions">{addMenu}</div>}
           {connectMode && <div className="topology-connect-hint" role="status">
-            <span>{linkNodes.length === 0 ? t("admin.exTopo.canvasSelectFirst") : t("admin.exTopo.canvasSelectSecond")}</span>
-            <Button type="button" variant="outline" size="sm" onClick={cancelConnect}>{t("admin.exTopo.canvasCancel")}</Button>
+            <span>{connectKind === "console"
+              ? t(linkNodes.length === 0 ? "ed.c.cable.selectFirst" : "ed.c.cable.selectSecond")
+              : linkNodes.length === 0 ? t("admin.exTopo.canvasSelectFirst") : t("admin.exTopo.canvasSelectSecond")}</span>
+            <Button type="button" variant="outline" onClick={cancelConnect}>{t("admin.exTopo.canvasCancel")}</Button>
           </div>}
-          <div className="relative min-h-0 flex-1 overflow-auto">
+          <div className="relative min-h-0 flex-1 overflow-auto ![scrollbar-gutter:auto]">
+            {devices.length === 0 && <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center"><EmptyState picture="labs" message={t(readOnly ? "admin.exTopo.noDevices" : "ed.c.diagram.empty")} /></div>}
             {diagramTopology && <TopologyDiagram topology={diagramTopology}
               onPositionChange={readOnly ? undefined : (key, position) => visualPatch("positions", key, position)}
               onLabelOffsetChange={readOnly ? undefined : (key, offset) => visualPatch("labelOffsets", key, offset)}
@@ -333,17 +427,23 @@ export function InfraWorkspace() {
               onCanvasSelect={() => { if (!connectMode) { setSelected(null); setSelectedEdge(null) } }}
               onCanvasAddNode={readOnly ? undefined : (kind, position) => kind === "vpn" ? addGateway("vpn_gateway", position) : kind === "internet" ? addGateway("internet_gateway", position) : addDevice(kind, position)}
               onCanvasLinkStart={readOnly ? undefined : () => startConnect()}
-              controlsPosition="top-right" toolbarExtra={fullscreen ? <HoverTooltip text={t(fullscreen ? "admin.exTopo.collapseCanvasTip" : "admin.exTopo.expandCanvasTip")}>
-                <Button type="button" variant="ghost" size="icon" onClick={toggleFullscreen} aria-label={t(fullscreen ? "admin.exTopo.collapseCanvas" : "admin.exTopo.expandCanvas")} className="h-8 w-8">
-                  <Minimize2 aria-hidden="true" className="h-4 w-4" />
-                </Button></HoverTooltip> : undefined} />}
+              controlsPosition="top-right" arranged={arranged} onPositionsPin={readOnly ? undefined : pinPositions} toolbarExtra={<>
+                {!readOnly && devices.length > 0 && <HoverTooltip text={t("ed.c.arrange.action")}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => hasOwnPlaces() ? setConfirmArrange(true) : arrange()} aria-label={t("ed.c.arrange.action")} className="h-8 w-8">
+                    <LayoutGrid aria-hidden="true" className="h-4 w-4" />
+                  </Button></HoverTooltip>}
+                {fullscreen && <HoverTooltip text={t("admin.exTopo.collapseCanvasTip")}>
+                  <Button type="button" variant="ghost" size="icon" onClick={toggleFullscreen} aria-label={t("admin.exTopo.collapseCanvas")} className="h-8 w-8">
+                    <Minimize2 aria-hidden="true" className="h-4 w-4" />
+                  </Button></HoverTooltip>}
+              </>} />}
           </div>
         </div>
         {panelOpen && <div className={cn("absolute inset-x-0 bottom-0 z-10 flex max-h-[70%] min-h-0 min-w-0 flex-col xl:relative xl:inset-auto xl:max-h-none xl:flex-none", PANEL_WIDTH)}>
           {selected !== null
             ? <NodePanel key={selected} variantIndex={variantIndex} nodeKey={selected} readOnly={readOnly} readOnlyReason={readOnlyReason} onClose={() => setSelected(null)}
               onConfigure={(nextSection) => openEditor(selected, nextSection ?? "main")} onDelete={() => setPendingRemoval(selected)} />
-            : edgeNames && selectedEdge !== null && <SidePanel className="bg-background" title={t("ed.c.edge.title", { n: selectedEdge + 1 })} subtitle={t("ed.c.edge.subtitle")} onClose={() => setSelectedEdge(null)}
+            : edgeNames && selectedEdge !== null && <SidePanel className="bg-background" title={t("ed.c.edge.title", { n: selectedEdge + 1 })} subtitle={cableWords(selectedEdge)} onClose={() => setSelectedEdge(null)}
               footer={<>
                 <Button type="button" variant="outline" onClick={() => { setView("connections"); setExpandedConnection(selectedEdge) }}>{readOnly ? t("ed.c.panel.view") : t("ed.c.panel.configure")}</Button>
                 <HoverTooltip text={readOnly ? readOnlyReason : t("ed.c.panel.delete")} describe={readOnly ? "always" : false}>
@@ -362,12 +462,15 @@ export function InfraWorkspace() {
           onShow={(key) => { setSelected(key); setView("diagram") }} onConfigure={(key) => { setView("diagram"); openEditor(key) }} onRemove={setPendingRemoval} />
       </div>}
       {activeView === "connections" && <ConnectionsTable variantIndex={variantIndex} readOnly={readOnly} expandedIndex={expandedConnection} onExpand={setExpandedConnection}
-        selectedIndex={selectedEdge} onShow={(index) => { setSelectedEdge(index); setSelected(null); setView("diagram") }}
-        onAdded={(index) => setExpandedConnection(index)} />}
+        selectedIndex={selectedEdge} onShow={(index) => { setSelectedEdge(index); setSelected(null); setView("diagram") }} />}
       {activeView === "vars" && <VariablesTable variantIndex={variantIndex} disabled={readOnly} onOpenUse={openUse} />}
+      {activeView === "defense" && <DefenseView variantIndex={variantIndex} readOnly={readOnly} />}
 
-      {!readOnly && <TopologyConnectionDialog variantIndex={variantIndex} pair={pendingPair} onClose={cancelConnect}
-        onAdd={(first, second) => { setValue(`${base}.Connections`, [...getValues(`${base}.Connections`), { Endpoints: [first, second] }], { shouldDirty: true, shouldValidate: true }); cancelConnect() }} />}
+      {!readOnly && <TopologyConnectionDialog variantIndex={variantIndex} pair={pendingPair} kind={connectKind} onClose={cancelConnect}
+        onAdd={(first, second) => {
+          setValue(`${base}.Connections`, [...getValues(`${base}.Connections`), { ...(connectKind === "console" ? { Kind: "console" } : {}), Endpoints: [first, second] }], { shouldDirty: true, shouldValidate: true })
+          cancelConnect()
+        }} />}
 
       {openNode && openIndex >= 0 && devices[openIndex].Type === "node" && <DeviceDialog variantIndex={variantIndex} deviceIndex={openIndex} section={section} onSection={setSection} onClose={closeEditor}
         readOnly={readOnly} linkedBaseIndex={linked ? baseIndex : undefined} imageEditable={linked && !disabled}
@@ -377,6 +480,8 @@ export function InfraWorkspace() {
       <ConfirmDialog open={pendingRemoval !== null} onCancel={() => setPendingRemoval(null)} tone="danger" title={removalTitle} description={removalDescription}
         cancelLabel={t("admin.exTopo.canvasCancel")} confirmLabel={pendingGateway ? t("ed.c.remove.gateway") : t("admin.exTopo.removeDevice")}
         busyLabel={t("ed.c.remove.busy")} onConfirm={confirmRemoval} />
+      <ConfirmDialog open={confirmArrange} onCancel={() => setConfirmArrange(false)} tone="danger" title={t("ed.c.arrange.title")}
+        description={t("ed.c.arrange.description")} confirmLabel={t("ed.c.arrange.confirm")} onConfirm={arrange} />
       <ConfirmDialog open={pendingEdgeRemoval !== null} onCancel={() => setPendingEdgeRemoval(null)} tone="danger" title={t("admin.exTopo.removeConnectionTitle")}
         description={pendingEdgeRemoval !== null ? t("admin.exTopo.removeConnectionConfirm", connectionName(pendingEdgeRemoval)) : undefined}
         cancelLabel={t("admin.exTopo.canvasCancel")} confirmLabel={t("admin.exTopo.removeConnection")} onConfirm={confirmEdgeRemoval} />

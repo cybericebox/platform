@@ -1,15 +1,17 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import Link from "next/link"
 import {
-  Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Check, CircleAlert, Download, Ellipsis, FileCode, History, Pencil, Play,
-  RotateCcw, Send, ShieldCheck, Trash2, Upload,
-} from "lucide-react"
+  BrainCircuit,
+  Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, Eye, FileCode, History, Pencil, Play,
+  RotateCcw, Send, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { t } from "@/i18n/t"
+import { formatBookingRange } from "@/lib/bookingFormat"
 import { Spinner } from "@/components/ui/spinner"
 import type { AutosaveStatus } from "@/lib/autosaveQueue"
 import type { ReactNode } from "react"
@@ -19,7 +21,7 @@ import { guideHref } from "@/content/guide/registry"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 export type HeaderMode = "new" | "view" | "edit" | "version" | "readonly"
-export type HeaderPermissions = { write: boolean; publish: boolean; delete: boolean; export: boolean }
+export type HeaderPermissions = { write: boolean; publish: boolean; delete: boolean; export: boolean; archive: boolean }
 export type HeaderBadge = { kind: ExerciseBadgeKind; label?: string } | { kind: "version"; label: string }
 export type TestVariantOption = { index: number; label: string; disabled: boolean; reason?: string }
 
@@ -43,6 +45,9 @@ export type ExerciseHeaderProps = {
   /** The test action is shown but disabled; the reason (when known) appears in a tooltip. */
   testBlocked?: boolean
   testBlockedReason?: string
+  /** The author's next booked window, and the way to give it up. */
+  booking?: { From: string; To: string }
+  onCancelBooking?: () => void
   usageEvents: string[]
   onRetrySave: () => void
   onCancelNew: (event: React.MouseEvent) => void
@@ -67,6 +72,12 @@ export type ExerciseHeaderProps = {
   onAccess?: () => void
   /** Managers, published event exercises: propose to the catalog. */
   onPropose?: () => void
+  /** Goes on with the module in a conversation with Cyber Brain. */
+  onAssistant?: () => void
+  /** Whoever may create modules and reads this one in full: copy it. */
+  onDuplicate?: () => void
+  /** Whoever may test: walk through the module as a participant reads it, without its laboratory. */
+  onPreview?: () => void
   /** A proposal is already under review: the propose action is shown disabled. */
   proposalPending?: boolean
   /** Render only when a working, separately approved reimport destination exists. */
@@ -84,6 +95,7 @@ const BADGE_CLASS: Record<HeaderBadge["kind"], string> = {
 const ICON = "h-4 w-4"
 
 function StatusBadge({ badge }: { badge: HeaderBadge }) {
+  const t = useT()
   const label = badge.label ?? t(`admin.exPage.badge.${badge.kind}`)
   return (
     <span
@@ -98,7 +110,8 @@ function StatusBadge({ badge }: { badge: HeaderBadge }) {
   )
 }
 
-function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: () => void }) {
+function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; onRetry: () => void; stored: boolean }) {
+  const t = useT()
   if (status === "error") {
     return (
       <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-destructive">
@@ -111,7 +124,8 @@ function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: (
       </span>
     )
   }
-  // Nothing waiting counts as saved: the indicator is always there beside the status.
+  // Nothing waiting counts as saved: the indicator is always there beside the status. A module that was never saved says nothing.
+  if (status === "idle" && !stored) return null
   const saved = status === "saved" || status === "idle"
   return (
     <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -126,12 +140,13 @@ function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: (
 }
 
 function MoreMenu(props: ExerciseHeaderProps) {
+  const t = useT()
   const { permissions, archived, revertable, usageEvents, busy } = props
   const snapshot = permissions.write && !archived
   const revert = permissions.write && revertable && !archived
   const access = Boolean(props.onAccess || props.onPropose)
-  const transfer = permissions.export || (permissions.write && !archived && props.onImportUpdate)
-  const lifecycle = permissions.write || permissions.delete
+  const transfer = Boolean(props.onDuplicate || props.onAssistant) || permissions.export || (permissions.write && !archived && props.onImportUpdate)
+  const lifecycle = permissions.archive || permissions.write || permissions.delete
   const inUse = usageEvents.length > 0
   return <DropdownMenu>
     <HoverTooltip text={t("admin.exPage.action.more")}>
@@ -142,10 +157,6 @@ function MoreMenu(props: ExerciseHeaderProps) {
       </DropdownMenuTrigger>
     </HoverTooltip>
     <DropdownMenuContent align="end" className="w-72">
-      <DropdownMenuGroup aria-label={t("admin.exGuide.zavdannia")}>
-        <DropdownMenuItem asChild className="gap-2"><Link href={guideHref("zavdannia")}><BookOpen aria-hidden="true" className={ICON} />{t("admin.exGuide.zavdannia")}</Link></DropdownMenuItem>
-      </DropdownMenuGroup>
-      <DropdownMenuSeparator />
       {props.onDocument && <>
         <DropdownMenuGroup aria-label={t("ed.shell.menu.documentTitle")}>
           <DropdownMenuItem className="gap-2" onSelect={props.onDocument}><FileCode aria-hidden="true" className={ICON} />{t("ed.shell.menu.document")}</DropdownMenuItem>
@@ -154,12 +165,13 @@ function MoreMenu(props: ExerciseHeaderProps) {
       </>}
       <DropdownMenuGroup aria-label={t("admin.exGeneral.versions")}>
         <DropdownMenuItem className="gap-2" onSelect={props.onHistory}><History aria-hidden="true" className={ICON} />{t("admin.exPage.action.history")}</DropdownMenuItem>
+        {props.onPreview && <DropdownMenuItem className="gap-2" disabled={busy} onSelect={props.onPreview}><Eye aria-hidden="true" className={ICON} />{t("exercises.preview.action")}</DropdownMenuItem>}
         {snapshot && <DropdownMenuItem className="gap-2" onSelect={props.onSnapshot}><Camera aria-hidden="true" className={ICON} />{t("admin.exPage.action.snapshot")}</DropdownMenuItem>}
       </DropdownMenuGroup>
       {access && <>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup aria-label={t("admin.exGeneral.access")}>
-          {props.onAccess && <DropdownMenuItem className="gap-2" onSelect={props.onAccess}><ShieldCheck aria-hidden="true" className={ICON} />{t("exercises.access.button")}</DropdownMenuItem>}
+        <DropdownMenuGroup aria-label={t("exercises.grants.title")}>
+          {props.onAccess && <DropdownMenuItem className="gap-2" onSelect={props.onAccess}><ShieldCheck aria-hidden="true" className={ICON} />{t("exercises.grants.menu")}</DropdownMenuItem>}
           {props.onPropose && <>
             <DropdownMenuItem className="gap-2" disabled={busy || props.proposalPending} onSelect={props.onPropose}><Send aria-hidden="true" className={ICON} />{t("exercises.propose.button")}</DropdownMenuItem>
             {props.proposalPending && <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{t("exercises.badge.pending")}</p>}
@@ -169,14 +181,16 @@ function MoreMenu(props: ExerciseHeaderProps) {
       {transfer && <>
         <DropdownMenuSeparator />
         <DropdownMenuGroup aria-label={t("admin.exGeneral.transfer")}>
+          {props.onAssistant && <DropdownMenuItem className="gap-2" onSelect={props.onAssistant}><BrainCircuit aria-hidden="true" className={ICON} />{t("exercises.assistant.improve")}</DropdownMenuItem>}
           {permissions.write && !archived && props.onImportUpdate && <DropdownMenuItem className="gap-2" onSelect={props.onImportUpdate}><Upload aria-hidden="true" className={ICON} />{t("admin.exGeneral.importUpdate")}</DropdownMenuItem>}
+          {props.onDuplicate && <DropdownMenuItem className="gap-2" onSelect={props.onDuplicate}><Copy aria-hidden="true" className={ICON} />{t("exercises.duplicate.action")}</DropdownMenuItem>}
           {permissions.export && <DropdownMenuItem className="gap-2" onSelect={props.onExport}><Download aria-hidden="true" className={ICON} />{t("admin.exPage.action.export")}</DropdownMenuItem>}
         </DropdownMenuGroup>
       </>}
       {lifecycle && <>
         <DropdownMenuSeparator />
         <DropdownMenuGroup aria-label={t("admin.exGeneral.lifecycle")}>
-          {permissions.write && (archived
+          {permissions.archive && (archived
             ? <DropdownMenuItem className="gap-2" onSelect={props.onUnarchive}><ArchiveRestore aria-hidden="true" className={ICON} />{t("admin.exPage.action.unarchive")}</DropdownMenuItem>
             : <DropdownMenuItem className="gap-2" onSelect={props.onArchive}><Archive aria-hidden="true" className={ICON} />{t("admin.exPage.action.archive")}</DropdownMenuItem>)}
           {revert && <>
@@ -194,6 +208,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
 }
 
 export function ExerciseHeader(props: ExerciseHeaderProps) {
+  const t = useT()
   const { mode, title, badge, saveStatus, permissions, archived, publishable, busy, testAvailable } = props
   const created = mode !== "new"
   return <header className="general-shared-header">
@@ -203,7 +218,7 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
       <div className="general-context">
         {badge && <StatusBadge badge={badge} />}
         {props.meta}
-        {(mode === "edit" || mode === "new") && <SaveIndicator status={saveStatus} onRetry={props.onRetrySave} />}
+        {(mode === "edit" || mode === "new") && <SaveIndicator stored={props.mode !== "new"} status={saveStatus} onRetry={props.onRetrySave} />}
       </div>
     </div>
     <div className="general-utilities">
@@ -212,6 +227,10 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
         <Button type="button" variant="outline" size="icon" className="general-utility" aria-label={t("admin.exPage.action.history")} onClick={props.onHistory}><History aria-hidden="true" className={ICON} /></Button>
       </HoverTooltip>}
       {created && mode !== "readonly" && mode !== "version" && <MoreMenu {...props} />}
+      {/* A module that is only read may still be exported by whoever holds that on it. */}
+      {mode === "readonly" && permissions.export && <HoverTooltip text={t("admin.exPage.action.export")} describe>
+        <Button type="button" variant="outline" size="icon" className="general-utility" aria-label={t("admin.exPage.action.export")} onClick={props.onExport}><Download aria-hidden="true" className={ICON} /></Button>
+      </HoverTooltip>}
     </div>
     {mode !== "readonly" && mode !== "version" && <div className="general-primary-actions">
       {created && testAvailable && <span className="general-direct-test">{(() => {
@@ -229,9 +248,13 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
         return props.publishBlockedReason ? <HoverTooltip text={props.publishBlockedReason} describe>{button}</HoverTooltip> : button
       })()}
     </div>}
+    {created && testAvailable && props.booking && <div className="general-running-test">
+      <span>{t("exercises.start.own", { range: formatBookingRange(props.booking.From, props.booking.To) })}</span>
+      <Button type="button" variant="outline" onClick={props.onCancelBooking}>{t("exercises.book.cancelShort")}</Button>
+    </div>}
     {created && testAvailable && props.activeTestUntil && props.onOpenTest && <div className="general-running-test">
-      <span>{t("admin.exPage.test.running", { time: new Date(props.activeTestUntil).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) })}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onOpenTest}>{t("admin.exPage.test.open")}</Button>
+      <span>{t("admin.exPage.test.running", { time: new Date(props.activeTestUntil).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) })}</span>
+      <Button type="button" variant="outline" onClick={props.onOpenTest}>{t("admin.exPage.test.open")}</Button>
     </div>}
   </header>
 }

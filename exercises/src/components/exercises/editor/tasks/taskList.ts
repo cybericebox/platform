@@ -2,6 +2,7 @@
 
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
+import type { TaskKind } from "@/api/exercises/model"
 import { emptyTask, nextTaskKey, type TaskFormValues } from "@/lib/editor/schemas/task"
 import { variantsLinkedFirst } from "./taskShared"
 
@@ -15,8 +16,8 @@ export function useTaskList(variantIndex: number) {
 
   const others = () => variantsLinkedFirst(form, variantIndex)
 
-  function add(): number {
-    const task = emptyTask(nextTaskKey(getValues(name)))
+  function add(kind: TaskKind = "practice"): number {
+    const task = emptyTask(nextTaskKey(getValues(name)), kind)
     others().forEach((index) => setValue(`Variants.${index}.Tasks`, [...getValues(`Variants.${index}.Tasks`), { ...task }], { shouldDirty: true }))
     append(task)
     return fields.length

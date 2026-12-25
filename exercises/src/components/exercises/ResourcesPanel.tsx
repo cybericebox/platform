@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import { requestElevation, type Elevation } from "@/api/exercises/elevation"
@@ -11,8 +12,7 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { t } from "@/i18n/t"
-import { elevationPresets, formatCPU, formatMemory, type Preset } from "@/lib/deviceResources"
+import { elevationPresets, formatCPU, formatMemory, type Preset, resourcesFor } from "@/lib/deviceResources"
 import { blockHint, presetOptionLabel } from "@/lib/presetLabels"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { formatExerciseDateTime } from "@/lib/exerciseStatus"
@@ -39,6 +39,7 @@ function range(min: number, max: number, format: (value: number) => string): str
 }
 
 function TotalsLine({ resources }: { resources: VersionResources }) {
+  const t = useT()
   const { Min: min, Max: max } = resources
   const pair = (key: string, value: string) => <span key={key} className="whitespace-nowrap"><span className="text-muted-foreground">{t(`exercises.res.total.${key}`)}</span> <span className="font-medium">{value}</span></span>
   return <p data-resource-totals className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
@@ -53,7 +54,7 @@ function TotalsLine({ resources }: { resources: VersionResources }) {
  * The resources of the task as the server counts them (totals, a range over variants, the spread
  * warning), the devices outside the frame with the elevation state, and the publish block.
  */
-export function ResourcesPanel({ exerciseId, resources, elevation, config, canRequest, canPublish, flush, onRequested, onPickBlock }: {
+export function ResourcesPanel({ exerciseId, resources, elevation, config, canRequest, canPublish, flush, onRequested, onPickBlock, isVm }: {
   exerciseId: string | null
   resources: VersionResources | null
   elevation: Elevation | null
@@ -66,7 +67,10 @@ export function ResourcesPanel({ exerciseId, resources, elevation, config, canRe
   onRequested: (elevation: Elevation) => void
   /** Sets the block of a device in the working copy (the elevation dialog picks a larger block per device). */
   onPickBlock?: (issue: DeviceOutside, presetId: string) => void
+  /** A virtual machine asks for its blocks among its own sizes. */
+  isVm?: (issue: DeviceOutside) => boolean
 }) {
+  const t = useT()
   const [dialog, setDialog] = useState(false)
   if (!resources) return null
   const issues = resources.Outside
@@ -80,7 +84,7 @@ export function ResourcesPanel({ exerciseId, resources, elevation, config, canRe
         {t("exercises.res.title")}
         {resources.Variants.length > 1 && <FieldHelp text={t("exercises.res.rangeNote", { count: resources.Variants.length })} />}
       </h3>
-      {canRequest && requestable.length > 0 && !ceilingIssues.length && <Button type="button" variant="outline" size="sm" disabled={!exerciseId} onClick={() => setDialog(true)}>
+      {canRequest && requestable.length > 0 && !ceilingIssues.length && <Button type="button" variant="outline" disabled={!exerciseId} onClick={() => setDialog(true)}>
         {t("exercises.res.request")}
       </Button>}
     </div>
@@ -107,13 +111,14 @@ export function ResourcesPanel({ exerciseId, resources, elevation, config, canRe
       {t("exercises.res.publishBlocked", { count: open.length })}
     </p>}
 
-    {dialog && exerciseId && <ElevationDialog exerciseId={exerciseId} issues={requestable} config={config} onPickBlock={onPickBlock} flush={flush}
+    {dialog && exerciseId && <ElevationDialog exerciseId={exerciseId} issues={requestable} config={config} onPickBlock={onPickBlock} isVm={isVm} flush={flush}
       onClose={() => setDialog(false)} onSent={(next) => { onRequested(next); setDialog(false) }} />}
   </section>
 }
 
 function ElevationState({ elevation }: { elevation: Elevation | null }) {
   // The unit and the approval-free frame are in the help of the device's resource select.
+  const t = useT()
   if (!elevation) return null
   const when = (iso: string | null) => iso ? formatExerciseDateTime(iso) : ""
   return <div data-elevation-status={elevation.Status} className="space-y-1 text-xs">
@@ -133,20 +138,23 @@ function presetOfBlocks(config: ResourcesConfig | null, blocks: number): Preset 
   return config?.Presets.find((preset) => preset.Blocks === blocks) ?? null
 }
 
-function ElevationDialog({ exerciseId, issues, config, onPickBlock, flush, onClose, onSent }: {
+function ElevationDialog({ exerciseId, issues, config, onPickBlock, isVm, flush, onClose, onSent }: {
   exerciseId: string
   issues: DeviceOutside[]
   config: ResourcesConfig | null
   onPickBlock?: (issue: DeviceOutside, presetId: string) => void
+  isVm?: (issue: DeviceOutside) => boolean
   flush: () => Promise<boolean>
   onClose: () => void
   onSent: (elevation: Elevation) => void
 }) {
+  const t = useT()
   const [reason, setReason] = useState("")
   // The block each device asks for; it starts at the device's own and is written to the working copy on change.
   const [picked, setPicked] = useState<Record<string, string>>({})
-  const blockOf = (issue: DeviceOutside) => picked[`${issue.VariantID}:${issue.DeviceID}`] ?? presetOfBlocks(config, issue.Blocks)?.ID ?? ""
-  const options = config ? elevationPresets(config) : []
+  const blockOf = (issue: DeviceOutside) => picked[`${issue.VariantID}:${issue.DeviceID}`] ?? presetOfBlocks(sizesOf(issue), issue.Blocks)?.ID ?? ""
+  function sizesOf(issue: DeviceOutside) { return config && resourcesFor(isVm?.(issue) ? "vm" : "container", config) }
+  const optionsOf = (issue: DeviceOutside) => { const sizes = sizesOf(issue); return sizes ? elevationPresets(sizes) : [] }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const trimmed = reason.trim()
@@ -174,11 +182,11 @@ function ElevationDialog({ exerciseId, issues, config, onPickBlock, flush, onClo
       <ul data-requested-values className="divide-y divide-border text-sm">
         {issues.map((issue) => <li key={`${issue.VariantID}:${issue.DeviceID}`} className="flex items-center justify-between gap-3 py-1.5">
           <span className="min-w-0 truncate font-medium">{issue.Name || t("exercises.res.unnamed")}</span>
-          {config && onPickBlock && options.length > 0
+          {config && onPickBlock && optionsOf(issue).length > 0
             ? <SelectMenu value={blockOf(issue)} disabled={busy} ariaLabel={t("exercises.res.dialog.block", { name: issue.Name || t("exercises.res.unnamed") })}
               onChange={(next) => { setPicked((current) => ({ ...current, [`${issue.VariantID}:${issue.DeviceID}`]: next })); onPickBlock(issue, next) }}
-              options={options.map((preset) => ({ value: preset.ID, label: presetOptionLabel(preset) }))}
-              className="h-9 w-64 shrink-0" />
+              options={optionsOf(issue).map((preset) => ({ value: preset.ID, label: presetOptionLabel(preset) }))}
+              className="h-8 w-64 shrink-0" />
             : <span className="shrink-0 text-muted-foreground">{blockHint(issue.Blocks, issue.CPUMillicores, issue.MemoryBytes)}</span>}
         </li>)}
       </ul>
