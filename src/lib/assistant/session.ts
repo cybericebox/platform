@@ -65,6 +65,8 @@ export interface SessionState {
   attachments: Attachment[]
   /** The catalog id of the task once it has been saved there. */
   savedExerciseId: string | null
+  /** The last save that failed: its event, and the platform's error code. */
+  saveFailure: { seq: number; code: string } | null
   /** What went wrong last, in the words of the service; a new message or a new attempt clears it. */
   error: string | null
 }
@@ -74,7 +76,7 @@ export const LOG_LIMIT = 2000
 
 export const EMPTY_SESSION: SessionState = {
   seq: 0, status: "talking", expiresAt: null, messages: [], spec: null, steps: [], logs: {}, acts: {}, runs: [],
-  measure: null, archive: null, attachments: [], savedExerciseId: null, error: null,
+  measure: null, archive: null, attachments: [], savedExerciseId: null, saveFailure: null, error: null,
 }
 
 function upsertRun(runs: TestRun[], run: number, total: number, change: (current: TestRun) => TestRun): TestRun[] {
@@ -89,7 +91,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
   const next = { ...state, seq: event.seq }
   switch (event.type) {
     case "status":
-      return { ...next, error: event.status === "working" ? null : next.error, status: event.status, expiresAt: event.expiresAt ?? next.expiresAt }
+      return { ...next, error: event.status === "working" ? null : next.error, saveFailure: event.status === "working" ? null : next.saveFailure, status: event.status, expiresAt: event.expiresAt ?? next.expiresAt }
     case "message":
       return { ...next, error: event.role === "user" ? null : next.error, messages: [...next.messages.filter((item) => item.id !== event.id), { id: event.id, role: event.role, text: event.text, code: event.code, writing: false }] }
     case "delta": {
@@ -106,7 +108,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     case "plan":
       // A new plan is a new attempt: what the previous one produced no longer describes the task.
       return {
-        ...next, logs: {}, acts: {}, runs: [], measure: null, archive: null, savedExerciseId: null,
+        ...next, logs: {}, acts: {}, runs: [], measure: null, archive: null, savedExerciseId: null, saveFailure: null,
         steps: event.steps.map((key) => ({ key, status: "pending" as const, startedAt: null, endedAt: null, error: null, attempt: null })),
       }
     case "step": {
@@ -165,7 +167,9 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     case "attachments":
       return { ...next, attachments: event.files }
     case "saved":
-      return { ...next, savedExerciseId: event.exerciseId }
+      return { ...next, savedExerciseId: event.exerciseId, saveFailure: null }
+    case "save_failed":
+      return { ...next, saveFailure: { seq: event.seq, code: event.code } }
     case "error":
       return { ...next, error: failureText(event.message, event.code) }
   }

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createMockSource } from "@/api/assistant/mockSource"
 import type { AssistantEvent, AssistantSource } from "@/api/assistant/types"
 import { ApiError } from "@/api/client"
+import { catalogError } from "@/i18n/apiError"
 
 const nav = vi.hoisted(() => ({ search: "", replace: vi.fn() }))
 const access = vi.hoisted(() => ({ use: true as boolean | null }))
@@ -87,6 +88,49 @@ describe("AssistantScreen", () => {
     const save = await screen.findByRole("button", { name: "exercises.assistant.save" }, { timeout: 4000 })
     fireEvent.click(save)
     expect(await screen.findByRole("link", { name: "exercises.assistant.saved.open" }, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  /** A session with a finished module, the save replaced; emit sends the page an event after all of the session's. */
+  async function toSave(save: AssistantSource["save"]) {
+    const source = fastSource()
+    let emit: (event: Record<string, unknown>) => void = () => {}
+    let last = 0
+    service.source = {
+      ...source, save: vi.fn(save),
+      subscribe: (id, after, onEvent, onDrop) => {
+        emit = (event) => act(() => onEvent({ ...event, seq: last + 100 } as AssistantEvent))
+        return source.subscribe(id, after, (event) => { last = event.seq; onEvent(event) }, onDrop)
+      },
+    }
+    const id = await source.open()
+    await source.send(id, "first")
+    await source.send(id, "second")
+    nav.search = `session=${id}`
+    render(<AssistantScreen />)
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.assistant.start" }, { timeout: 3000 }))
+    const button = await screen.findByRole("button", { name: "exercises.assistant.save" }, { timeout: 4000 })
+    return { button, emit: (event: Record<string, unknown>) => emit(event) }
+  }
+
+  const reason = catalogError(new ApiError(409, null, undefined, undefined, 20102))!
+
+  it("says why a refused save failed, by the button and in the conversation", async () => {
+    const { button } = await toSave(async () => { throw new ApiError(409, null, undefined, undefined, 20102) })
+    fireEvent.click(button)
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(2))
+    expect(screen.getByRole("alert")).toHaveTextContent("exercises.assistant.saveFailed")
+    expect(screen.getByRole("button", { name: "exercises.assistant.save" })).toBeEnabled()
+  })
+
+  it("says why a save that went on in the background failed, and forgets it on the next try", async () => {
+    const { button, emit } = await toSave(async () => {})
+    fireEvent.click(button)
+    await waitFor(() => expect(service.source!.save).toHaveBeenCalled())
+    expect(screen.queryByRole("alert")).toBeNull()
+    emit({ type: "save_failed", code: "20102" })
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(2))
+    fireEvent.click(screen.getByRole("button", { name: "exercises.assistant.save" }))
+    await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
   })
 
   it("puts the pane beside the conversation away and brings it back", async () => {

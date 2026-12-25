@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ApiError } from "@/api/client"
+import { catalogError, localizedError } from "@/i18n/apiError"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Segmented } from "@/components/ui/segmented"
 import { toastApiError } from "@/components/ui/toastApiError"
@@ -153,6 +154,32 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
     }
   }
 
+  // Why the last save failed: from the answer of the request, or from the event of a save that went on after it.
+  const [refused, setRefused] = useState<{ archive: SessionState["archive"]; reason: string | null } | null>(null)
+  // Events up to here belong to tries before the one in hand.
+  const [retriedAt, setRetriedAt] = useState(0)
+
+  async function save() {
+    setPending("save")
+    setRefused(null)
+    setRetriedAt(state.seq)
+    try {
+      await source.save(await ensureSession())
+    } catch (error) {
+      const reason = localizedError(error)
+      setRefused({ archive: state.archive, reason: reason === t("error.generic") ? null : reason })
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const failedEvent = state.saveFailure && state.saveFailure.seq > retriedAt ? state.saveFailure : null
+  // A new build makes another archive: what was said about the old one no longer holds.
+  const failedRequest = refused && refused.archive === state.archive ? refused : null
+  const saveProblem = state.savedExerciseId === null && (failedRequest || failedEvent)
+    ? { editing: state.messages.some((message) => message.code === "edit_loaded"), reason: failedRequest ? failedRequest.reason : catalogError(new ApiError(0, null, undefined, undefined, Number(failedEvent?.code) || undefined)) }
+    : null
+
   async function openSeeded(from: SessionSeed) {
     setPending("open")
     try {
@@ -223,6 +250,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
           {closed && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.closed")}</p>}
           <div className={cn("grid min-h-0 flex-1 gap-4", shown && "lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]")}>
             <ChatPane className={cn(shown && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
+              saveProblem={saveProblem}
               specReady={state.status === "ready" && state.spec !== null} ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
               opening={state.status === "loading"} busy={busy} canSend={!closed && canSend(state)} closed={closed} silent={neverOpened(state)}
               onSend={(text) => void send(text)} onStop={() => void run("stop", (id) => source.stop(id))}
@@ -232,7 +260,8 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
               starting={pending === "start"} stopping={pending === "stop"} downloading={pending === "download"} saving={pending === "save"}
               onStart={() => { void run("start", (id) => source.start(id)) }}
               onStop={() => void run("stop", (id) => source.stop(id))}
-              onSave={() => void run("save", (id) => source.save(id))}
+              saveProblem={saveProblem}
+              onSave={() => void save()}
               onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename) })} />}
           </div>
         </>}

@@ -115,6 +115,8 @@ export type AssistantEvent = { seq: number } & (
   | { type: "attachments"; files: Attachment[] }
   /** The task is in the catalog. */
   | { type: "saved"; exerciseId: string }
+  /** The task could not be saved to the catalog; the code is the platform's error code, "" when it gives none. */
+  | { type: "save_failed"; code: string }
   | { type: "error"; message: string; code?: string }
 )
 

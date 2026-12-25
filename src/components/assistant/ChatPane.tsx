@@ -11,7 +11,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { useT } from "@/i18n/useT"
 import { categoryName } from "@/lib/assistant/category"
-import { FailureNote } from "./FailureNote"
+import { FailureNote, SaveFailureNote, type SaveProblem } from "./FailureNote"
 import type { ChatMessage } from "@/lib/assistant/session"
 import { cn } from "@/utils/cn"
 import { Markdown } from "./Markdown"
@@ -65,13 +65,14 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
   </div>
 }
 
-export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, opening = false, silent = false, onSend, onStop, onAttach, onDetach, className }: {
+export function ChatPane({ messages, failure = null, saveProblem = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, opening = false, silent = false, onSend, onStop, onAttach, onDetach, className }: {
   messages: ChatMessage[]
   attachments: Attachment[]
   /** A file is being uploaded. */
   attaching: boolean
   /** What went wrong with the last message, in the words of the service. */
   failure?: string | null
+  saveProblem?: SaveProblem | null
   ideas: IdeasState
   onRetryIdeas: () => void
   /** The assistant is replying. */
@@ -102,7 +103,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
   useLayoutEffect(() => {
     const node = scroller.current
     if (node && pinned.current) node.scrollTop = node.scrollHeight
-  }, [messages])
+  }, [messages, saveProblem?.reason])
 
   useEffect(() => {
     const node = field.current
@@ -173,6 +174,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
             {waiting && <li className="flex"><Spinner size="sm" label={t("exercises.assistant.replying")} /></li>}
             {specReady && last?.role === "user" && !failure && <li className="text-sm leading-6 text-foreground">{t(messages.some((message) => message.code === "edit_loaded") ? "exercises.assistant.edit.specReady" : "exercises.assistant.specReady")}</li>}
             {failure && <li><FailureNote text={failure} /></li>}
+            {saveProblem && <li><SaveFailureNote problem={saveProblem} /></li>}
           </ol>}
       </div>
     {!silent && <div className="mx-auto w-full max-w-3xl shrink-0 pt-3">
