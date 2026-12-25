@@ -97,13 +97,13 @@ export function ExportDialog({ exerciseIds, hasSources = false, onClose, onExpor
   const confirmId = "export-confirm"
   // One pair of password fields, under the first switch that is on.
   const passwordFields = <div className="space-y-3">
-    <div className="max-w-sm space-y-1.5">
+    <div className="max-w-sm space-y-1">
       <FieldLabel text={t("admin.exExport.password")} required htmlFor={passwordId} />
       <PasswordInput id={passwordId} shown={shown} onShownChange={setShown} autoComplete="new-password" value={password} aria-invalid={passwordError ? true : undefined} aria-describedby={passwordError ? `${passwordId}-error` : undefined}
         onChange={(event) => { setPassword(event.target.value); setPasswordError(null) }} />
       {passwordError && <p id={`${passwordId}-error`} role="alert" className="text-xs font-medium text-destructive">{passwordError}</p>}
     </div>
-    <div className="max-w-sm space-y-1.5">
+    <div className="max-w-sm space-y-1">
       <FieldLabel text={t("admin.exExport.confirm")} required htmlFor={confirmId} />
       <PasswordInput id={confirmId} shown={shown} onShownChange={setShown} autoComplete="new-password" value={confirm} aria-invalid={confirmError ? true : undefined} aria-describedby={confirmError ? `${confirmId}-error` : undefined}
         onChange={(event) => { setConfirm(event.target.value); setConfirmError(null) }} />

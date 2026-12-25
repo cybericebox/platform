@@ -98,7 +98,7 @@ export function PreviewDefaultsEditor() {
         {query.isPending ? <LoadingArea className="flex-1" label={t("admin.loading")} />
           : <LoadError className="flex-1" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />}
       </div> : <>
-      {canWrite && <div ref={boxRef} className="relative space-y-2" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false) }}>
+      {canWrite && <div ref={boxRef} className="relative space-y-1" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false) }}>
         <label className="block text-sm font-medium" htmlFor="preview-catalog-search">{t("admin.previewSettings.catalog")}</label>
         <Input id="preview-catalog-search" role="combobox" aria-expanded={open} aria-controls="preview-catalog-list" aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `preview-option-${active}` : undefined} autoComplete="off" value={search} placeholder={t("admin.previewSettings.search")}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)}

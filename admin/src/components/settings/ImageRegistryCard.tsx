@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { CardActions } from "@/components/settings/CardActions"
@@ -33,10 +34,7 @@ function failureText(err: unknown): string {
 function Field({ id, label, help, optional, children }: { id?: string; label: string; help?: string; optional?: boolean; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="block text-sm font-medium">{label}{!optional && <span aria-hidden="true" className="ml-1 text-destructive">*</span>}</label>
-        {help && <FieldHelp text={help} />}
-      </div>
+      <FieldLabel htmlFor={id} required={!optional} help={help}>{label}</FieldLabel>
       {children}
     </div>
   )

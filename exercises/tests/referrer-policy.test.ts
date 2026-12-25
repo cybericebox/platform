@@ -10,7 +10,7 @@ function files(dir: string): string[] {
 }
 
 it("sets no no-referrer policy in the pages, the nginx config or the CSP script", () => {
-  const sources = [...files(join(root, "src")).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\./.test(f)), ...files(join(root, "deploy/nginx")), join(root, "deploy/csp.sh"), join(root, "next.config.ts")]
+  const sources = [...files(join(root, "src")).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\./.test(f)), ...files(join(root, "deploy/nginx")), join(root, "deploy/csp.sh"), join(root, "scripts/cloudflare-assets.mjs"), join(root, "next.config.ts")]
   const offenders = sources.filter((file) => /Referrer-Policy|referrer\s*:\s*["']no-referrer["']|name=["']referrer["']/i.test(readFileSync(file, "utf8").replace(/^\s*#.*$/gm, "")))
   expect(offenders).toEqual([])
 })

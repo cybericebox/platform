@@ -11,7 +11,7 @@ import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Wizard } from "@/components/ui/wizard"
-import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { NumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -25,11 +25,7 @@ import { AGENT_NAME_MAX, AGENT_PRIORITY_MAX, parsePriority } from "./agentView"
 
 export function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: ReactNode; error?: string }) {
   return <div className="space-y-1">
-    <div className="flex items-center gap-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-      {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}
-      {help && <FieldHelp text={help} />}
-    </div>
+    <FieldLabel htmlFor={id} required={required} help={help}>{label}</FieldLabel>
     <FieldValidation error={error} label={label}>{children}</FieldValidation>
   </div>
 }

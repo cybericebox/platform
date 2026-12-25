@@ -22,3 +22,6 @@ out-en
 # vitest cache
 .vitest/
 .worktrees/
+
+# wrangler (local state of cloudflare:dev)
+.wrangler/

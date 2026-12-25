@@ -30,6 +30,19 @@ run = "npm run dev:fixtures"
 description = "npm run build: next build"
 run = "heavy -- npm run build"
 
+[tasks."cloudflare:assets"]
+description = "After build, same environment: the CSP in the pages, out/_headers and out/_redirects for Cloudflare (changes out/ in place)"
+run = "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/cloudflare-assets.mjs"
+
+[tasks."cloudflare:build"]
+description = "npm run cloudflare:build: the build command of Cloudflare's Workers Builds (build, then cloudflare:assets)"
+run = "heavy -- npm run cloudflare:build"
+
+[tasks."cloudflare:dev"]
+description = "wrangler dev: serve out/ locally as Cloudflare would (no login, stop with Ctrl-C)"
+tools = { "npm:wrangler" = "4.177.0" }   # pinned here, installed only when this task runs (the other jobs do not need it)
+run = "wrangler dev --local"
+
 [tasks."check:cfg"]
 description = "npm run check:cfg: node scripts/check-cfg.mjs"
 run = "heavy -- npm run check:cfg"

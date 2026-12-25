@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"go/scanner"
 	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,6 +24,18 @@ var oldWords = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)велик(е|ого|ому|им|і|их) завдан`),
 	regexp.MustCompile(`(?i)\b(sub-?tasks?|exercises?|challenges?|big tasks?)\b`),
 }
+
+// «Модуль» is a word of the catalog site only; everywhere else the same thing is a «завдання» (task).
+var moduleWord = regexp.MustCompile(`(?i)модул|\bmodules?\b`)
+
+// The errors about the catalog's own objects, shown on the catalog site. The other sites carry their own texts for
+// these codes and say «завдання». Nothing else may say «модуль».
+var catalogCodes = strings.Fields(`
+	20908 20909 20910 20923 20953 20980 20981 22902 22904 23540
+	23618 30901 30902 30954 33620 40903 60957 63619 70904 70905
+	70906 70922 70948 70949 70952 70955 70956 70970 72906 73509
+	73512 73601 73609 73610 73621 73624 74301
+`)
 
 // The names of the archive format and of template variables are not words.
 var notWords = regexp.MustCompile(`exercise\.(json|yaml)|cib-exercise/[0-9.]+|\{\{[^}]*\}\}`)
@@ -87,9 +101,31 @@ func TestTemplatesHaveNoOldWords(t *testing.T) {
 						if word := oldWordIn(value); word != "" {
 							t.Errorf("%s holds the old word %q: %s", set.Position(pos), word, value)
 						}
+						// Mail and notification texts are never read on the catalog site.
+						if moduleWord.MatchString(notWords.ReplaceAllString(value, " ")) && dir != "usertext" {
+							t.Errorf("%s says «module»: %s", set.Position(pos), value)
+						}
 					}
 				}
 				previous = [2]string{previous[1], text}
+			}
+		}
+	}
+}
+
+func TestCatalogSaysModuleOnlyForCatalogObjects(t *testing.T) {
+	for _, name := range []string{"errors.en.json", "errors.uk.json"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "error-catalog", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts map[string]string
+		if err = json.Unmarshal(raw, &texts); err != nil {
+			t.Fatal(err)
+		}
+		for code, text := range texts {
+			if moduleWord.MatchString(notWords.ReplaceAllString(text, " ")) && !slices.Contains(catalogCodes, code) {
+				t.Errorf("%s: code %s says «module»: %s", name, code, text)
 			}
 		}
 	}
