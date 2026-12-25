@@ -69,7 +69,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   const head = <header className="flex flex-wrap items-center gap-2.5">
     <span aria-hidden="true" className="flex h-8 min-w-8 items-center justify-center rounded-md bg-secondary/60 px-1 text-sm font-semibold text-foreground">{number}</span>
     <h2 className="text-2xl font-semibold leading-8 text-foreground">{task.Name}</h2>
-    {kind !== "theory" && <Badge tone="muted">{t(`admin.ex.difficulty.${task.Difficulty}`)}</Badge>}
+    {kind !== "theory" && task.Difficulty && <Badge tone="muted">{t(`admin.ex.difficulty.${task.Difficulty}`)}</Badge>}
     {kind !== "none" && <Badge tone="muted">{t(`ed.d.kind.${kind}`)}</Badge>}
   </header>
   const steps = (prev || next) && <nav aria-label={t("ed.d.task.steps")} className="flex items-center justify-between gap-3 border-t border-border pt-4">

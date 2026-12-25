@@ -24,6 +24,7 @@ async function roundTrip() {
   const form = toDraftFormValues(await getDraft("e"))
   return { form, sent: toSaveDraftInput(form) }
 }
+import { draftIssues } from "@/lib/editor/issues"
 import { syncLinkedVariants } from "@/lib/linkedVariants"
 import { topologyIconFor } from "@/lib/topologyIcons"
 
@@ -110,9 +111,13 @@ describe("what the editor changes in a file that the example does not exercise",
     expect(sent.Variants[0].Index).toBe(1)
   })
 
-  it("makes a practice task without a difficulty easy", async () => {
-    const sent = await save((body) => { delete body.Variants[0].Tasks[0].Difficulty })
-    expect(sent.Variants[0].Tasks[0].Difficulty).toBe("easy")
+  it("leaves a practice task without a difficulty without one, and asks for it before publishing", async () => {
+    const body = response()
+    for (const variant of body.Variants) delete variant.Tasks[0].Difficulty
+    const form = await open(body)
+    expect(draftSchema.safeParse(form).success).toBe(true)
+    expect(toSaveDraftInput(form).Variants[0].Tasks[0]).not.toHaveProperty("Difficulty")
+    expect(draftIssues(form).map((issue) => issue.path.join("."))).toContain("Variants.0.Tasks.0.Difficulty")
   })
 
   it("keeps a schema picture written by device name and shows none of it", async () => {

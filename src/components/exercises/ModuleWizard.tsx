@@ -59,7 +59,7 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
   const [tags, setTags] = useState<string[]>([])
   const [kind, setKind] = useState<TaskKind>("practice")
   const [taskName, setTaskName] = useState("")
-  const [level, setLevel] = useState<Difficulty>("easy")
+  const [level, setLevel] = useState<Difficulty | "">("")
   const [lab, setLab] = useState(false)
   const [text, setText] = useState<Record<string, unknown> | null>(null)
   const [flag, setFlag] = useState("")
@@ -145,7 +145,7 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
         <div><FieldLabel htmlFor={`${ids}-task`} text={t("exercises.create.taskName")} required />
           <Input id={`${ids}-task`} autoFocus aria-required value={taskName} {...invalid("Task")} onChange={(event) => { settle("Task"); setTaskName(event.target.value) }} />{message("Task")}</div>
         {kind === "practice" && <div><FieldLabel as="span" className="mb-1" text={t("exercises.create.level")} />
-          <SelectMenu ariaLabel={t("exercises.create.level")} className="w-full" value={level} onChange={(value) => setLevel(value as Difficulty)} options={DIFFICULTY_LEVELS.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))} /></div>}
+          <SelectMenu ariaLabel={t("exercises.create.level")} className="w-full" value={level} onChange={(value) => setLevel(value as Difficulty)} placeholder={t("ed.b.difficulty.none")} options={DIFFICULTY_LEVELS.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))} /></div>}
         <div className="sm:col-span-2"><FieldLabel as="span" className="mb-1" text={t("exercises.create.kind")} helpText={t("exercises.create.kindHelp")} />
           <Segmented ariaLabel={t("exercises.create.kind")} value={kind} onChange={(value) => setKind(value as TaskKind)} options={(["practice", "theory"] as const).map((value) => ({ value, label: t(`exercises.create.kind.${value}`) }))} /></div>
         {kind === "practice" && <div className="sm:col-span-2"><FieldLabel htmlFor={`${ids}-flag`} text={t("ed.b.kind.flag")} helpText={t("exercises.create.flagHelp")} />

@@ -290,6 +290,8 @@
   "ed.b.description.default": "Обовʼязковий для публікації. Підстановки показують значення лабораторії.",
   "ed.b.description.help": "Що має зробити або знайти учасник.",
   "ed.b.difficulty.default": "Однакова в усіх варіантах модуля.",
+  "ed.b.difficulty.none": "Не обрано",
+  "ed.b.val.difficultyRequired": "Оберіть складність",
   "ed.b.difficulty.help": "Наскільки важке завдання.",
   "ed.b.files": "Файли для учасників",
   "ed.b.files.default": "Файл можна кинути будь-куди на формі завдання.",
