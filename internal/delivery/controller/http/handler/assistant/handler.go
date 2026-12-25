@@ -1,7 +1,7 @@
 // Package assistant is the HTTP delivery of the authoring assistant: the routes the exercises site calls under
 // /api/assistant, passed on to cyber-brain. The platform has already authenticated the person; the brain only gets an
 // opaque subject. The handler does not interpret what the chat says: request bodies, the event stream and the answers
-// go through as they are (the use case adds the description of the module format to the opening of a session). The one route with platform logic is save (import the finished task, then tell the brain).
+// go through as they are. The one route with platform logic is save (import the finished task, then tell the brain).
 package assistant
 
 import (

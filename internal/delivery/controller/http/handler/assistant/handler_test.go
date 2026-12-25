@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	stdjson "encoding/json"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -396,17 +395,6 @@ func TestJSONRoutesGoThroughWithTheSubjectAndTheAnswerComesBack(t *testing.T) {
 	if len(got) != len(want) {
 		t.Fatalf("calls: %+v", got)
 	}
-	// The opening of a session is the one body the platform adds to: the description of the module format.
-	var opening map[string]any
-	if err := stdjson.Unmarshal([]byte(got[0].body), &opening); err != nil || opening["format_guide"] == nil {
-		t.Fatalf("the opening of a session carries no format guide: %v %.80s", err, got[0].body)
-	}
-	delete(opening, "format_guide")
-	rest, err := stdjson.Marshal(opening)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got[0].body = string(rest)
 	for i, w := range want {
 		w.subject = subject
 		if got[i] != w {

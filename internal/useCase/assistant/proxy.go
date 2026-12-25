@@ -44,11 +44,6 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 	if err != nil {
 		return nil, err
 	}
-	if call.Method == http.MethodPost && call.Path == sessionsPath {
-		if call, err = seedSession(call); err != nil {
-			return nil, err
-		}
-	}
 	header := call.Header.Clone()
 	if header == nil {
 		header = http.Header{}

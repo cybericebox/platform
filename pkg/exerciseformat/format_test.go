@@ -152,6 +152,41 @@ func TestGuideLanguagesMatch(t *testing.T) {
 	}
 }
 
+func TestSections(t *testing.T) {
+	uk, en := exerciseformat.Sections(exerciseformat.LangUK), exerciseformat.Sections(exerciseformat.LangEN)
+	// The names another program asks for, each with its heading in English: a moved or renamed heading shows here.
+	expected := [][2]string{
+		{"purpose", "PURPOSE"}, {"terms", "TERMS"}, {"document", "DOCUMENT"}, {"tasks", "TASKS (tasks[])"},
+		{"answers", "ANSWERS (check.answer)"}, {"state-check", "STATE CHECK (check.state)"}, {"hints", "HINTS"}, {"notes", "NOTES"},
+		{"variants", "VARIANTS"}, {"topology", "TOPOLOGY"}, {"opponents-defender", "OPPONENTS AND DEFENDER"}, {"images", "IMAGES"},
+		{"archive", "ARCHIVE"}, {"publishing", "PUBLISHING"}, {"generator-rules", "GENERATOR RULES"},
+		{"recommendations", "RECOMMENDATIONS"}, {"errors", "ERRORS"},
+	}
+	got := make([][2]string, len(en))
+	for i, section := range en {
+		got[i] = [2]string{section.Name, section.Title}
+	}
+	assert.Equal(t, expected, got)
+	require.Len(t, uk, len(en))
+	for i := range uk {
+		assert.Equal(t, en[i].Name, uk[i].Name)
+		assert.NotEmpty(t, uk[i].Title)
+		// The same section in both languages names the same document keys.
+		for _, key := range []string{"(tasks[])", "(check.answer)", "(check.state)"} {
+			assert.Equal(t, strings.HasSuffix(en[i].Title, key), strings.HasSuffix(uk[i].Title, key), en[i].Name)
+		}
+	}
+	for lang, sections := range map[string][]exerciseformat.Section{"uk": uk, "en": en} {
+		texts := make([]string, len(sections))
+		for i, section := range sections {
+			texts[i] = section.Text
+			assert.Contains(t, section.Text, section.Title, "%s %s", lang, section.Name)
+			assert.NotContains(t, section.Text, "\n=== ", "%s %s", lang, section.Name)
+		}
+		assert.Equal(t, exerciseformat.Guide(lang), strings.Join(texts, "\n\n")+"\n", lang)
+	}
+}
+
 func TestLanguageAndVersion(t *testing.T) {
 	assert.Equal(t, exerciseformat.Guide("uk"), exerciseformat.Guide(""))
 	assert.Equal(t, exerciseformat.Guide("uk"), exerciseformat.Guide("de"))
