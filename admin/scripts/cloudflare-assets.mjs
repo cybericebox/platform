@@ -116,15 +116,34 @@ export function releaseOf(dir) {
 }
 
 /**
+ * Reads the release tags of the whole platform (vX.Y.Z, not the <part>/vX.Y.Z of the time before the parts were joined).
+ * No such tag yet is a normal answer; a git that fails is not.
+ */
+function fetchReleaseTags(dir) {
+  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  if (!git("ls-remote", "--tags", "origin", "refs/tags/v*").trim()) return
+  git("fetch", "--depth=1", "origin", "+refs/tags/v*:refs/tags/v*")
+}
+
+/**
  * For Cloudflare's own build (Workers Builds sets WORKERS_CI): only the newest release may be built, unless ALLOW_UNRELEASED=1 (a trial
  * on another branch). The result goes to out/version.json, so what is live can be read from the site.
  */
 export function checkRelease(dir, env) {
-  // The clone of the build may have no tags. A failed fetch then fails the check below.
-  if (env.WORKERS_CI) execFileSync("git", ["fetch", "--depth=1", "origin", "+refs/tags/v*:refs/tags/v*"], { cwd: dir, stdio: "inherit" })
+  const allowed = env.ALLOW_UNRELEASED === "1"
+  if (env.WORKERS_CI) {
+    // The clone of the build may have no tags.
+    try {
+      fetchReleaseTags(dir)
+    } catch (error) {
+      const reason = String(error.stderr || error.message).trim()
+      if (!allowed) throw new Error(`the release tags could not be read, nothing is deployed: ${reason}`, { cause: error })
+      console.warn(`[cloudflare] the release tags could not be read, going on (ALLOW_UNRELEASED=1): ${reason}`)
+    }
+  }
   const release = releaseOf(dir)
-  if (env.WORKERS_CI && !release.version && env.ALLOW_UNRELEASED !== "1") {
-    throw new Error(`${release.commit} is not the newest release: nothing is deployed (ALLOW_UNRELEASED=1 is for a trial branch only)`)
+  if (env.WORKERS_CI && !release.version && !allowed) {
+    throw new Error(`${release.commit} is not released (its files are not those of the newest tag vX.Y.Z): nothing is deployed (ALLOW_UNRELEASED=1 is for a trial branch only)`)
   }
   return release
 }

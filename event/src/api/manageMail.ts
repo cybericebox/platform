@@ -145,13 +145,18 @@ export function identityInput(form: IdentityForm): IdentityInput {
     };
 }
 
-export type SMTPForm = {host: string; port: string; tlsMode: MailTLSMode; username: string; password: string; clearPassword: boolean; maxPerSecond: string; dailyQuota: string};
+export type SMTPForm = {host: string; port: string; tlsMode: MailTLSMode; username: string; password: string; clearPassword: boolean; maxPerSecond: string; dailyQuota: string; passwordDropped?: boolean};
 export type SMTPInput = {Host: string; Port: number; TLSMode: MailTLSMode; Username: string; Password: string; ClearPassword: boolean; MaxPerSecond: number | null; DailyQuota: number | null};
 
 export function smtpForm(smtp: EventMailSMTP | null): SMTPForm {
     const tlsMode: MailTLSMode = smtp?.TLSMode === "tls" ? "tls" : "starttls";
     return {host: smtp?.Host ?? "", port: smtp ? String(smtp.Port) : String(defaultPortByTLSMode[tlsMode]), tlsMode, username: smtp?.Username ?? "", password: "", clearPassword: false,
         maxPerSecond: smtp?.MaxPerSecond != null ? String(smtp.MaxPerSecond) : "", dailyQuota: smtp?.DailyQuota != null ? String(smtp.DailyQuota) : ""};
+}
+
+// What the browser draft may hold of the form: never the password, only that one was typed and has to be typed again.
+export function smtpDraftValue(form: SMTPForm | null): SMTPForm | null {
+    return form?.password ? {...form, password: "", passwordDropped: true} : form;
 }
 
 export function smtpFieldErrors(form: SMTPForm): Partial<Record<keyof SMTPForm, string>> {

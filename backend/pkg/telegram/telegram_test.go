@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -46,7 +47,7 @@ func TestSendErrorsNeverCarryTheToken(t *testing.T) {
 	url := srv.URL
 	srv.Close() // connection refused
 
-	err := New("123456789:SECRETSECRETSECRETSECRETSECRETSEC").WithBaseURL(url).Send(context.Background(), "1", "x")
+	err := New("123456789:"+strings.Repeat("SECRET", 6)).WithBaseURL(url).Send(context.Background(), "1", "x")
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "SECRET")
 }

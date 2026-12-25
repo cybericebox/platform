@@ -3,9 +3,11 @@
 package siteBannerModel
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gofrs/uuid"
 
@@ -178,16 +180,30 @@ func ValidSite(site string) bool {
 	return false
 }
 
-// SafeLink allows a site path or an http(s) address, never a script scheme.
+// SafeLink allows a site path or an http(s) address, the same rule the sites apply when they render a banner: no
+// whitespace, control characters or backslashes (a browser drops or rewrites them), no "//" in a site path (it reads
+// as another host), no credentials.
 func SafeLink(raw string) bool {
-	if len(raw) > MaxURLLen {
+	if len(raw) > MaxURLLen || strings.ContainsFunc(raw, unsafeLinkRune) {
 		return false
 	}
-	if strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") {
-		return true
+	if strings.HasPrefix(raw, "/") {
+		path := raw
+		if end := strings.IndexAny(raw, "?#"); end >= 0 {
+			path = raw[:end]
+		}
+		return !strings.Contains(path, "//")
 	}
 	lower := strings.ToLower(raw)
-	return strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://")
+	if !strings.HasPrefix(lower, "https://") && !strings.HasPrefix(lower, "http://") {
+		return false
+	}
+	address, err := url.Parse(raw)
+	return err == nil && address.User == nil && address.Hostname() != ""
+}
+
+func unsafeLinkRune(r rune) bool {
+	return unicode.IsSpace(r) || unicode.IsControl(r) || r == '\\' || r == '\uFEFF'
 }
 
 // New builds a banner from validated input.

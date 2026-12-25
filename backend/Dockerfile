@@ -21,7 +21,7 @@ RUN GOWORK=off CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpat
 # Operator tool for load tests (docs/loadtest/RUNBOOK.md): creates and removes marked test accounts. Not run by the service.
 RUN GOWORK=off CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags '-s -w' -o loadtest-users ./cmd/loadtest-users
 
-FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 # Runtime Laboratory distribution identity stays separate from SDK source.
 ARG LABORATORY_VERSION=unknown
 LABEL org.cybericebox.laboratory.commit=$LABORATORY_VERSION

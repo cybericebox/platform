@@ -2,12 +2,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-// The words of the product: a module holds variants, a variant holds tasks («завдання»); the answer is a «прапор».
+// The words of the product: here the content is a «завдання» (task), the answer is a «прапор». «Модуль» is a word of
+// the catalog site only.
 // «прапорець» is a checkbox only, so a key that means one goes into CHECKBOX_KEYS.
 const OLD_UK = /підзавдан|прапорец|прапорц|вправ/i
 const OLD_EN = /sub-?task|exercise(?!\.(?:json|ya?ml))(?<!cib-exercise)/i
 const CHECKBOX_KEYS = new Set<string>()
-// The name of the catalog site; a module inside it is a «module».
+// The name of the catalog site.
 const SITE_NAME_EN = /exercise catalog/gi
 
 const root = process.cwd()
@@ -16,7 +17,11 @@ const messages = (path: string) => Object.entries(JSON.parse(readFileSync(join(r
 const offenders = (paths: string[], old: RegExp) => paths.flatMap((path) =>
   messages(path).filter(([key, text]) => !CHECKBOX_KEYS.has(key) && old.test(text.replace(/\{[^}]*\}/g, "").replace(SITE_NAME_EN, ""))).map(([key]) => `${path}: ${key}`))
 
-describe("the words of modules and tasks", () => {
+const MODULE = /модул|\bmodules?\b/i
+// Keys that may still say «модуль».
+const MODULE_KEYS = new Set<string>([])
+
+describe("the words of tasks", () => {
   it("keeps the old Ukrainian words out of the messages", () => {
     expect(offenders(["messages/uk.json", "messages/errors.uk.json", ...files("messages/editor", ".uk.json")], OLD_UK)).toEqual([])
   })
@@ -26,4 +31,8 @@ describe("the words of modules and tasks", () => {
     expect(offenders(["messages/en.json", ...files("messages/editor", ".en.json")], OLD_EN)).toEqual([])
   })
 
+  it("keeps «модуль» out of the messages", () => {
+    const all = ["messages/uk.json", "messages/en.json", "messages/errors.uk.json", "messages/errors.en.json", ...files("messages/editor", ".json")]
+    expect(offenders(all, MODULE).filter((line) => !MODULE_KEYS.has(line.split(": ")[1]))).toEqual([])
+  })
 })

@@ -2014,6 +2014,7 @@
   "manage.mail.smtp.password": "Пароль",
   "manage.mail.smtp.passwordHelp": "Пароль не показується після збереження. Порожнє поле залишає збережений пароль.",
   "manage.mail.smtp.passwordKeep": "Пароль збережено. Залиште поле порожнім, щоб не змінювати.",
+  "manage.mail.smtp.passwordRetype": "Пароль не зберігається в чернетці. Введіть його ще раз.",
   "manage.mail.smtp.passwordSaved": "Пароль збережено",
   "manage.mail.smtp.passwordWillClear": "Пароль буде видалено після збереження.",
   "manage.mail.smtp.port": "Порт",
