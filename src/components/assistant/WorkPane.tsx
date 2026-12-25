@@ -206,6 +206,8 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
 
   const again = state.status === "failed" || state.status === "stopped" || state.status === "done"
   const canStart = state.status === "ready" || again
+  // A module of the catalog is being changed: the actions speak of changes, not of a new module.
+  const editing = state.messages.some((message) => message.code === "edit_loaded")
   // The stages scroll; the action that starts or stops the work stays in view under them.
   return <aside aria-label={t(view === "module" ? "exercises.assistant.work" : "exercises.assistant.steps")} className={cn("flex min-h-0 min-w-0 flex-col gap-3", className)}>
     <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
@@ -219,12 +221,12 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
       {state.measure && <p className="text-sm text-foreground">{t(!state.measure.band ? "exercises.assistant.result.solved" : state.measure.calibrated ? "exercises.assistant.result.level" : "exercises.assistant.result.levelProvisional", { band: levelName(state.measure.band), solved: state.measure.solved, runs: state.measure.runs })}</p>}
       {state.savedExerciseId
         ? <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--ib-ok-bg)] px-2.5 py-2 text-sm text-[var(--ib-ok)]">
-          <span>{t("exercises.assistant.saved")}</span>
+          <span>{t(editing ? "exercises.assistant.edit.saved" : "exercises.assistant.saved")}</span>
           <Link href={exerciseHref(state.savedExerciseId)} className="font-medium underline underline-offset-2">{t("exercises.assistant.saved.open")}</Link>
         </p>
-        : <Button onClick={onSave} busy={saving} busyLabel={t("exercises.assistant.saving")}>{t("exercises.assistant.save")}</Button>}
+        : <Button onClick={onSave} busy={saving} busyLabel={t("exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
-      <p className="text-xs text-muted-foreground">{t("exercises.assistant.result.hint")}</p>
+      {!editing && <p className="text-xs text-muted-foreground">{t("exercises.assistant.result.hint")}</p>}
     </section>}
     {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
       <p className="flex items-center justify-between gap-2 border-b border-border py-2 text-xs text-muted-foreground">
@@ -238,7 +240,7 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
     {working
       ? <Button variant="outline" onClick={onStop} busy={stopping} busyLabel={t("exercises.assistant.stopping")}>{t("exercises.assistant.stop")}</Button>
       : canStart && <Button variant={state.status === "ready" ? "default" : "outline"} onClick={onStart} busy={starting} busyLabel={t("exercises.assistant.starting")}>
-        {t(again ? "exercises.assistant.startAgain" : "exercises.assistant.start")}
+        {t(editing ? (again ? "exercises.assistant.edit.startAgain" : "exercises.assistant.edit.start") : again ? "exercises.assistant.startAgain" : "exercises.assistant.start")}
       </Button>}
   </aside>
 }

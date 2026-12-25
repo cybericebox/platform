@@ -85,6 +85,17 @@ describe("WorkPane", () => {
     expect(screen.getByRole("button", { name: "exercises.assistant.save" })).toBeEnabled()
   })
 
+  it("speaks of changes when a module of the catalog is being edited", () => {
+    const opened: AssistantEventBody = { type: "message", id: "a1", role: "assistant", text: "opened", code: "edit_loaded" }
+    const ready = session([opened, { type: "spec", spec: SPEC }, { type: "status", status: "ready" }])
+    const { rerender } = render(<WorkPane view="module" state={ready} {...NOOP} />)
+    expect(screen.getByRole("button", { name: "exercises.assistant.edit.start" })).toBeEnabled()
+    const done = session([opened, { type: "spec", spec: SPEC }, { type: "archive", name: "notes.zip", size: 1 }, { type: "status", status: "done" }])
+    rerender(<WorkPane view="module" state={done} {...NOOP} />)
+    expect(screen.getByRole("button", { name: "exercises.assistant.edit.save" })).toBeEnabled()
+    expect(screen.queryByText("exercises.assistant.result.hint")).toBeNull()
+  })
+
   it("links to the task once it is in the catalog, instead of offering to save again", () => {
     const state = session([
       { type: "spec", spec: SPEC }, { type: "archive", name: "notes.zip", size: 1 }, { type: "status", status: "done" },

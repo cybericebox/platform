@@ -169,7 +169,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
                 </div>}
             </li>)}
             {waiting && <li className="flex"><Spinner size="sm" label={t("exercises.assistant.replying")} /></li>}
-            {specReady && last?.role === "user" && !failure && <li className="text-sm leading-6 text-foreground">{t("exercises.assistant.specReady")}</li>}
+            {specReady && last?.role === "user" && !failure && <li className="text-sm leading-6 text-foreground">{t(messages.some((message) => message.code === "edit_loaded") ? "exercises.assistant.edit.specReady" : "exercises.assistant.specReady")}</li>}
             {failure && <li><FailureNote text={failure} /></li>}
           </ol>}
       </div>
