@@ -252,8 +252,8 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
           <span>{t(editing ? "exercises.assistant.edit.saved" : "exercises.assistant.saved")}</span>
           <Link href={exerciseHref(state.savedExerciseId)} className="font-medium underline underline-offset-2">{t("exercises.assistant.saved.open")}</Link>
         </p>
-        : <Button onClick={onSave} busy={saving} busyLabel={t("exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
-      {!state.savedExerciseId && saveProblem && <SaveFailureNote alert problem={saveProblem} />}
+        : <Button onClick={onSave} busy={saving} busyLabel={t(editing ? "exercises.assistant.edit.saving" : "exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
+      {!state.savedExerciseId && saveProblem && <SaveFailureNote problem={saveProblem} />}
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
     </section>}
     {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">

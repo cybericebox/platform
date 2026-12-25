@@ -114,23 +114,43 @@ describe("AssistantScreen", () => {
 
   const reason = catalogError(new ApiError(409, null, undefined, undefined, 20102))!
 
-  it("says why a refused save failed, by the button and in the conversation", async () => {
-    const { button } = await toSave(async () => { throw new ApiError(409, null, undefined, undefined, 20102) })
+  const saveButton = () => screen.getByRole("button", { name: /exercises\.assistant\.(save|saving)$/ })
+
+  it("says why a refused save failed once, by the button, until the next try", async () => {
+    let refuse = true
+    const { button } = await toSave(async () => { if (refuse) throw new ApiError(409, null, undefined, undefined, 20102) })
     fireEvent.click(button)
-    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(1))
     expect(screen.getByRole("alert")).toHaveTextContent("exercises.assistant.saveFailed")
-    expect(screen.getByRole("button", { name: "exercises.assistant.save" })).toBeEnabled()
+    expect(saveButton()).toBeEnabled()
+    refuse = false
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
   })
 
-  it("says why a save that went on in the background failed, and forgets it on the next try", async () => {
+  it("keeps the button busy while the import goes on, and takes no second press", async () => {
     const { button, emit } = await toSave(async () => {})
     fireEvent.click(button)
     await waitFor(() => expect(service.source!.save).toHaveBeenCalled())
-    expect(screen.queryByRole("alert")).toBeNull()
+    await act(async () => {})
+    expect(saveButton()).toBeDisabled()
+    expect(saveButton()).toHaveTextContent("exercises.assistant.saving")
+    fireEvent.click(saveButton())
+    expect(service.source!.save).toHaveBeenCalledTimes(1)
+    emit({ type: "saved", exerciseId: "00000000-0000-4000-8000-000000000001" })
+    expect(await screen.findByRole("link", { name: "exercises.assistant.saved.open" })).toBeInTheDocument()
+  })
+
+  it("frees the button and says why when the import fails", async () => {
+    const { button, emit } = await toSave(async () => {})
+    fireEvent.click(button)
+    await waitFor(() => expect(service.source!.save).toHaveBeenCalled())
     emit({ type: "save_failed", code: "20102" })
-    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(2))
-    fireEvent.click(screen.getByRole("button", { name: "exercises.assistant.save" }))
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(1))
+    expect(saveButton()).toBeEnabled()
+    fireEvent.click(saveButton())
     await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
+    expect(saveButton()).toBeDisabled()
   })
 
   it("puts the pane beside the conversation away and brings it back", async () => {

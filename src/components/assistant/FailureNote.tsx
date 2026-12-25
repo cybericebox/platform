@@ -5,8 +5,8 @@ import { TriangleAlert } from "lucide-react"
 import { useT } from "@/i18n/useT"
 import { failure } from "@/lib/assistant/failure"
 
-function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
-  return <div role={alert ? "alert" : undefined} className="flex items-start gap-2 rounded-md bg-[var(--ib-danger-bg)] px-3 py-2 text-sm text-[var(--ib-danger)]">
+function Note({ children }: { children: ReactNode }) {
+  return <div role="alert" className="flex items-start gap-2 rounded-md bg-[var(--ib-danger-bg)] px-3 py-2 text-sm text-[var(--ib-danger)]">
     <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
     <span className="min-w-0">{children}</span>
   </div>
@@ -16,7 +16,7 @@ function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
 export function FailureNote({ text }: { text: string }) {
   const t = useT()
   const { key, detail } = failure(text)
-  return <Note alert><span className="block">{t(key)}</span>{detail && <span className="mt-1 block break-words font-mono text-xs">{detail}</span>}</Note>
+  return <Note><span className="block">{t(key)}</span>{detail && <span className="mt-1 block break-words font-mono text-xs">{detail}</span>}</Note>
 }
 
 /** The module could not be saved to the catalog. */
@@ -27,7 +27,7 @@ export interface SaveProblem {
   reason: string | null
 }
 
-export function SaveFailureNote({ problem, alert }: { problem: SaveProblem; alert?: boolean }) {
+export function SaveFailureNote({ problem }: { problem: SaveProblem }) {
   const t = useT()
-  return <Note alert={alert}><span className="block">{t(problem.editing ? "exercises.assistant.edit.saveFailed" : "exercises.assistant.saveFailed")}</span>{problem.reason && <span className="mt-1 block break-words">{problem.reason}</span>}</Note>
+  return <Note><span className="block">{t(problem.editing ? "exercises.assistant.edit.saveFailed" : "exercises.assistant.saveFailed")}</span>{problem.reason && <span className="mt-1 block break-words">{problem.reason}</span>}</Note>
 }
