@@ -65,6 +65,7 @@ type (
 		AssistantConnected(ctx context.Context) (bool, error)
 		AssistantProxy(ctx context.Context, user uuid.UUID, call assistantUseCase.Call) (*http.Response, error)
 		AssistantSaveSession(ctx context.Context, actor exerciseUseCase.Actor, sessionID string) (done bool, err error)
+		AssistantSaveStatus(ctx context.Context, user uuid.UUID, sessionID string) (assistantUseCase.SaveStatus, error)
 	}
 
 	Handler struct {
@@ -90,6 +91,7 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	g.POST("sessions/:id/stop", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodPost, "/stop"))
 	// save imports the finished task (a background import waits for its images), then tells the brain
 	g.POST("sessions/:id/save", long, h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse).WithData(authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.author, h.save)
+	g.GET("sessions/:id/save", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.saveStatus)
 	g.GET("sessions/:id/archive", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.archive)
 	g.DELETE("sessions/:id", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodDelete, ""))
 	g.GET("sessions/:id/events", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.events)
@@ -284,6 +286,45 @@ func (h *Handler) save(c *gin.Context) {
 		return
 	}
 	response.AbortWithSuccess(c)
+}
+
+type saveStatusResponse struct {
+	// State is none, pending, done or failed.
+	State string `json:"State"`
+	// Code is the platform's error code of a failed save.
+	Code int `json:"Code,omitempty"`
+	// ExerciseID is the module of a done save.
+	ExerciseID string `json:"ExerciseID,omitempty"`
+}
+
+// GetAssistantSaveStatus godoc
+// @Summary  Where the save of the author's session stands, so an opened page shows an import that still runs
+// @Tags     assistant
+// @Produce  json
+// @Param    id   path     string  true  "session id"
+// @Success  200  {object}  response.Response{data=saveStatusResponse}
+// @Router   /assistant/sessions/{id}/save [get]
+func (h *Handler) saveStatus(c *gin.Context) {
+	id := c.Param("id")
+	if !sessionIDPattern.MatchString(id) {
+		response.AbortWithNotFound(c)
+		return
+	}
+	actor, ok := h.actor(c)
+	if !ok {
+		return
+	}
+	status, err := h.useCase.AssistantSaveStatus(c.Request.Context(), actor.UserID, id)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := saveStatusResponse{State: string(status.State), Code: status.Code}
+	if status.ExerciseID != uuid.Nil {
+		out.ExerciseID = status.ExerciseID.String()
+	}
+	privateNoStore(c)
+	response.AbortWithData(c, out)
 }
 
 // archive streams the finished task archive with the brain's file name.

@@ -64,6 +64,7 @@ GET    /api/assistant/status | keys: cyberbrain.chat.use @ platform | data: - | 
 POST   /api/assistant/sessions | keys: cyberbrain.chat.use @ platform | data: - | A.3 #82
 DELETE /api/assistant/sessions/:id | keys: cyberbrain.chat.use @ platform | data: - | A.3 #83
 GET    /api/assistant/sessions/:id/archive | keys: cyberbrain.sessions.read @ platform | data: - | A.3 #84
+GET    /api/assistant/sessions/:id/save | keys: cyberbrain.sessions.read @ platform | data: - | A.3 #89
 POST   /api/assistant/sessions/:id/attachments | keys: cyberbrain.chat.use @ platform | data: - | A.3 #85
 DELETE /api/assistant/sessions/:id/attachments/:aid | keys: cyberbrain.chat.use @ platform | data: - | A.3 #86
 GET    /api/assistant/sessions/:id/events | keys: cyberbrain.sessions.read @ platform | data: - | A.3 #87
