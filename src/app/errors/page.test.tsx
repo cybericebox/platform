@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { CREST_SRC } from "@/components/brand/Logo"
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn(), denied: new Set<string>() }))
 vi.mock("next/navigation", async () => {
@@ -139,7 +140,8 @@ describe("errors page", () => {
     const { container } = render(<Page />)
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument()
     expect(mocks.get).toHaveBeenCalledWith(`/api/admin/errors/${id}`)
-    expect(container.querySelector("img")).toBeNull()
+    // The only pictures are the crests waiting in the buttons that can be busy.
+    expect(container.querySelector(`img:not([src="${CREST_SRC}"])`)).toBeNull()
     expect(container.querySelector("pre b")).toBeNull()
     expect(screen.getByText(/<b>frame<\/b>/)).toBeInTheDocument()
     expect(await screen.findByRole("link", { name: "Олена Коваль" })).toHaveAttribute("href", `/users/detail?id=${user}`)

@@ -29,3 +29,11 @@
 @media (prefers-reduced-motion: reduce) {
   .crest-loader { animation: none; }
 }
+/* A busy filled button is dimmed as a whole (disabled, 50%): on its fill the crest is lightened, darkened on the light
+   fills of the dark theme, and pulses by size only, so it stays as visible as the label. */
+.btn-on-fill .crest-loader img { filter: brightness(1.8); }
+[data-theme="dark"] .btn-on-fill .crest-loader img { filter: brightness(.55); }
+@media (prefers-reduced-motion: no-preference) {
+  .btn-on-fill .crest-loader { animation-name: crest-loading-beat; }
+}
+@keyframes crest-loading-beat { 50% { transform: scale(.94); } }
