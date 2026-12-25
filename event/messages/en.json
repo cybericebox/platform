@@ -2959,6 +2959,7 @@
   "manage.schedule.status.published": "Published",
   "manage.schedule.status.started": "In progress",
   "manage.schedule.status.withdrawn": "Closed",
+  "manage.topbar.timeLeft": "Running · {time} left",
   "manage.schedule.subtitle": "All dates are entered in your device's local time.",
   "manage.schedule.title": "Publishing and timing",
   "manage.schedule.validation.bothEndTimes": "Set both times for a scheduled end.",

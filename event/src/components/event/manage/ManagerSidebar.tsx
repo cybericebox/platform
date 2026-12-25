@@ -28,7 +28,6 @@ import {
   FilePenLine,
   FileText,
   Layers3,
-  LayoutDashboard,
   Mail,
   Megaphone,
   MonitorPlay,
@@ -39,7 +38,6 @@ import {
   ScrollText,
   Send,
   Server,
-  Settings,
   Settings2,
   SlidersHorizontal,
   Trophy,
@@ -70,18 +68,21 @@ import {STORAGE_SIDE_COLLAPSED} from "@/utils/storageKeys";
 type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; analyticsOnly?: boolean; soloLabel?: string; soloIcon?: LucideIcon; requires?: string};
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
+// The whole menu is these two lists: moving or merging an item is a change here (and of its group in
+// managerNavigation). First the items above the groups, then the groups.
+const topItems = (): Item[] => [
+    {href: "/manage/now", label: t("manage.nav.now"), icon: Clock},
+];
 // Pause: return it to the navigation once an event pause mechanism exists.
 const groups = (): Group[] => [
     {id: "event", label: t("manage.nav.group.event"), icon: Flag, items: [
-        {href: "/manage/now", label: t("manage.nav.now"), icon: Clock},
         {href: "/manage/settings", label: t("manage.nav.settings"), icon: Settings2},
-        {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
-        {href: "/manage/participation-settings", label: t("manage.nav.participationSettings"), icon: UsersRound},
         {href: "/manage/schedule", label: t("manage.nav.schedule"), icon: CalendarDays},
         {href: "/manage/staff", label: t("manage.nav.staff"), icon: ShieldUser, requires: "event.staff.read"},
         {href: "/manage/journal", label: t("manage.nav.eventJournal"), icon: History},
     ]},
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
+        {href: "/manage/participation-settings", label: t("manage.nav.participationSettings"), icon: UsersRound},
         {href: "/manage/registration", label: t("manage.nav.registration"), icon: FilePenLine},
         {href: "/manage/people", label: t("manage.nav.people"), icon: UsersRound},
         {href: "/manage/surveys", label: t("manage.nav.surveys"), icon: ClipboardList},
@@ -99,6 +100,7 @@ const groups = (): Group[] => [
         ...(showIntegrity ? [{href: "/manage/analytics/integrity", label: t("manage.nav.analytics.integrity"), icon: ShieldCheck, sensitiveOnly: true, analyticsOnly: true}] : []),
     ]},
     {id: "pages", label: t("manage.nav.pages"), icon: LayoutTemplate, items: [
+        {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
         {href: "/manage/content/landing", label: t("manage.nav.landing"), icon: FileText},
     ]},
     {id: "results", label: t("manage.nav.group.results"), icon: Medal, items: [
@@ -124,7 +126,7 @@ const groups = (): Group[] => [
     ]},
 ];
 
-const itemHrefs = () => groups().flatMap(group => group.items.map(item => item.href));
+const itemHrefs = () => [...topItems(), ...groups().flatMap(group => group.items)].map(item => item.href);
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 // An item is current on its own address and below it, unless a longer item address matches better
@@ -134,7 +136,7 @@ function isCurrent(pathname: string, href: string) {
 }
 
 // The group of the page: it opens by itself. The organiser's own pages belong to «Pages».
-const groupOf = (pathname: string) => pathname.startsWith("/manage/content/") ? "pages" : groups().find(group => group.items.some(item => within(pathname, item.href)))?.id ?? null;
+const groupOf = (pathname: string) => pathname.startsWith("/manage/content/") || within(pathname, "/manage/appearance") ? "pages" : groups().find(group => group.items.some(item => within(pathname, item.href)))?.id ?? null;
 
 function readFolded(): boolean {
     try {return window.localStorage.getItem(STORAGE_SIDE_COLLAPSED) === "1";} catch {return false;}
@@ -149,15 +151,12 @@ function FoldedTip({text, children}: {text: string; children: ReactNode}) {
     return text ? <EventTooltip content={text} placement="right" floating silent>{() => children}</EventTooltip> : children;
 }
 
-export function ManagerSidebar({asideRef, drawerOpen = false, desktop = false, setupCount, preview, account, event, pathname, pages, pagesError, canManage, keys, platformStaff = false, infrastructureAllowed, analytics, reportCount = 0, onRetryPages, onNavigate}: {
+export function ManagerSidebar({asideRef, drawerOpen = false, desktop = false, account, event, pathname, pages, pagesError, canManage, keys, platformStaff = false, infrastructureAllowed, analytics, reportCount = 0, onRetryPages, onNavigate}: {
     asideRef?: RefObject<HTMLElement | null>;
     // Narrow screens show the sidebar as a modal drawer.
     drawerOpen?: boolean;
     // A wide screen: the menu folds to icons and carries the account at its bottom.
     desktop?: boolean;
-    // What stood in the top bar, each in its own place so that it is easy to move.
-    setupCount?: ReactNode;
-    preview?: ReactNode;
     account?: ReactNode;
     event: PublicEventInfo;
     pathname: string;
@@ -209,13 +208,13 @@ export function ManagerSidebar({asideRef, drawerOpen = false, desktop = false, s
 
     return <aside ref={asideRef} data-folded={folded || undefined} className="ib-admin-side ib-mass" aria-label={t("manage.nav.eventManagement")} role={drawerOpen ? "dialog" : undefined} aria-modal={drawerOpen ? true : undefined}>
         <div className="ib-admin-side__head">
-            <Link href="/" className="event-manage-brand" aria-label={t("manage.shell.toEventSiteHint")}><EventBrandLogo event={event} className="ib-admin-side__crest" /><div className="ib-admin-side__title"><b data-overflow-tip={event.Name}>{event.Name}</b><small>{t("manage.nav.eventManagement")}</small>{readOnly && <small className="event-manage-mode">{t("manage.shell.readOnly")}</small>}</div></Link>
+            <EventTooltip content={t("manage.shell.toEventSiteHint")} className="event-manage-brand__tip" placement={folded ? "right" : "bottom"} floating silent>{() => <Link href="/" className="event-manage-brand" aria-label={t("manage.shell.toEventSiteHint")} onClick={onNavigate}><EventBrandLogo event={event} className="ib-admin-side__crest" /><div className="ib-admin-side__title"><b>{event.Name}</b><small>{t("manage.nav.eventManagement")}</small>{readOnly && <small className="event-manage-mode">{t("manage.shell.readOnly")}</small>}</div></Link>}</EventTooltip>
             {desktop && <EventTooltip content={foldLabel} placement="right" floating silent>{() => <button type="button" className="ib-admin-side__fold" aria-expanded={!folded} aria-label={foldLabel} onClick={() => fold(!folded)}>{folded ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}</button>}</EventTooltip>}
             <EventTooltip content={t("manage.shell.closeMenu")} silent>{() => <button className="ib-admin-side__close" type="button" aria-label={t("manage.shell.closeMenu")} onClick={onNavigate}><X size={18} /></button>}</EventTooltip>
         </div>
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
             {!jury && <>
-                <FoldedTip text={tip(t("manage.nav.overview"))}><Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span>{setupCount}</Link></FoldedTip>
+                {topItems().map(item => <FoldedTip key={item.href} text={tip(item.label)}><Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={onNavigate}><item.icon aria-hidden="true" /><span className="ib-admin-side__label">{item.label}</span></Link></FoldedTip>)}
                 <hr className="ib-admin-side__rule" />
             </>}
             {groups().filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
@@ -245,11 +244,10 @@ export function ManagerSidebar({asideRef, drawerOpen = false, desktop = false, s
                 </section>;
             })}
         </nav>
-        <div className="ib-admin-side__foot">
-            {preview && <FoldedTip text={tip(t("participantPreview.enter"))}>{preview}</FoldedTip>}
-            {platformHref && <FoldedTip text={tip(t("manage.nav.returnToAdmin"))}><a className="ib-admin-side__item" href={platformHref} aria-label={t("manage.nav.returnToAdminHint")}><Settings aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.returnToAdmin")}</span></a></FoldedTip>}
-            <FoldedTip text={tip(t("manage.shell.toEventSite"))}><Link className="ib-admin-side__item" href="/" aria-label={t("manage.shell.toEventSiteHint")} onClick={onNavigate}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.shell.toEventSite")}</span></Link></FoldedTip>
-        </div>
+        {/* the only way back, the same row as in the catalogue: for platform staff and whoever came from there */}
+        {platformHref && <div className="ib-admin-side__foot">
+            <FoldedTip text={tip(t("manage.nav.returnToAdmin"))}><a className="ib-admin-side__item" href={platformHref} aria-label={t("manage.nav.returnToAdminHint")}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.returnToAdmin")}</span></a></FoldedTip>
+        </div>}
         {desktop && account && <div className="ib-admin-side__foot">{account}</div>}
     </aside>;
 }

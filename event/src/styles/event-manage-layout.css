@@ -46,13 +46,17 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 .event-resource-plan__scroll:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
 .event-resource-plan__scroll>.event-resource-plan__table{min-width:520px}
 
-/* The top bar is for phones: the menu button, the crumbs, the bell and the account. A wide screen has no top bar (the
-   bell and the account stand in the side menu, as in admin). */
-.event-manage-shell .ib-topbar__crumbs{flex:1 1 auto;min-width:0;overflow:hidden}
+/* Top bar: what concerns the whole event stays on screen; the title gives way first (ellipsis). Below the desktop width
+   the preparation chip keeps only «8/9» and “Test as a participant” only its icon (the label stays its accessible name). */
 .event-manage-shell .ib-topbar__actions{min-width:0}
 .event-manage-shell .ib-topbar__actions>*{flex:none}
+@container ib-admin-shell (max-width: 1023px){
+  .event-manage-shell .event-bar-setup__label{display:none}
+  .event-manage-shell .event-bar-setup__count{display:inline}
+  .event-manage-shell .event-preview-entry{width:var(--ib-control-h);padding:0}
+  .event-manage-shell .event-preview-entry__label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
 @container ib-admin-shell (min-width: 768px){
-  .event-manage-shell .ib-topbar{display:none}
   .event-manage-shell .ib-admin-shell__layout{grid-template-columns:auto minmax(0,1fr)}
   .event-manage-shell .ib-admin-side{width:var(--ib-admin-side-w)}
   .event-manage-shell .ib-admin-side[data-folded]{width:56px}

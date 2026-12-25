@@ -1,13 +1,12 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {useCallback, useContext, useEffect, useRef, useState, type ReactNode} from "react";
+import {useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from "react";
+import {isRouteWaiting, subscribeRouteWait} from "@/utils/routeWait";
 import {isJuryView, JURY_HOME, ManagerContext} from "./managerContext";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
-import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
-import {Menu, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getCurrentUser} from "@/api/clientAuth";
 import {getManageAccess, getManagePages, ManageApiError} from "@/api/manage";
@@ -18,7 +17,7 @@ import {OutageShell} from "../OutageShell";
 import {NoAccessScreen} from "../NoAccessScreen";
 import {SignInRedirect} from "../SignInRedirect";
 import {useAnalyticsAccess} from "./analytics/useAnalyticsAccess";
-import {SetupCount} from "./setup/SetupChip";
+import {ManagerTopBar} from "./ManagerTopBar";
 import {ManagerSideAccount} from "./ManagerSideAccount";
 import {useMediaQuery} from "@/utils/useMediaQuery";
 import {ManagerSidebar} from "./ManagerSidebar";
@@ -52,14 +51,16 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
     const menuRef = useRef<HTMLButtonElement>(null);
     const scrollRef = useRef<HTMLElement>(null);
     useScrollMemory(scrollRef);
-    // Wide screens have no top bar: the bell and the account stand in the side menu.
+    // The next page of the panel is on the way (told after a moment only, so a quick one comes with no sign at all).
+    const pageWaiting = useSyncExternalStore(subscribeRouteWait, isRouteWaiting, () => false);
+    // On a wide screen the bell and the account stand in the side menu, on a phone in the top bar.
     const desktop = useMediaQuery("(min-width: 768px)", false);
-    const crumbsRef = useRef<HTMLOListElement>(null);
+    const titleRef = useRef<HTMLParagraphElement>(null);
     const actionsRef = useRef<HTMLDivElement>(null);
     const closeDrawer = useCallback(() => setDrawerOpen(false), []);
     // The phone menu opens under the top bar (AGENTS.md «Mobile menu»): the bar stays in place and its menu button
     // turns into «close»; everything else behind the menu is inert, and a tap outside the menu closes it.
-    useDrawerContract({open: drawerOpen, onClose: closeDrawer, drawer: sidebarRef, opener: menuRef, behind: [scrollRef, crumbsRef, actionsRef]});
+    useDrawerContract({open: drawerOpen, onClose: closeDrawer, drawer: sidebarRef, opener: menuRef, behind: [scrollRef, titleRef, actionsRef]});
     useEffect(() => {
         if (!drawerOpen) return;
         const outside = (event: PointerEvent) => {
@@ -106,6 +107,8 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
     }, [juryEntry, router]);
     const crumbs = access.data ? managerCrumbs(pathname, pages.data ?? [], event.Participation === 1) : null;
     const section = crumbs ? crumbs[crumbs.length - 1].label : null;
+    // The top bar names the list an object page belongs to (the object's own name is in the page).
+    const title = crumbs ? (crumbs.findLast(crumb => crumb.href) ?? crumbs[crumbs.length - 1]).label : t("manage.nav.eventManagement");
     useEffect(() => {
         onSection?.(section);
         return () => onSection?.(null);
@@ -132,16 +135,13 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
         <div className={`ib-admin-shell event-manage-shell${drawerOpen ? " is-drawer-open" : ""}`}>
         <SkipLink />
         <div className="ib-admin-shell__layout">
-            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} desktop={desktop} setupCount={!jury && <SetupCount eventID={event.EventID} />} preview={access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />} account={<ManagerSideAccount event={event} inbox={!jury} />} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
+            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} desktop={desktop} account={<ManagerSideAccount event={event} inbox={!jury} />} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
             <div className="ib-admin-shell__main">
-                <header className="ib-topbar">
-                    <button ref={menuRef} className="ib-topbar__icon-btn ib-topbar__menu" type="button" aria-label={drawerOpen ? t("manage.shell.closeMenu") : t("manage.shell.openMenu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>{drawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
-                    <ol ref={crumbsRef} className="ib-topbar__crumbs">{(crumbs ?? [{label: t("manage.nav.eventManagement")}]).map((crumb, index, all) => index === all.length - 1
-                        ? <li key={index} aria-current="page">{crumb.label}</li>
-                        : <li key={index}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}</ol>
-                    <div ref={actionsRef} className="ib-topbar__actions">{!desktop && <EventHeaderActions event={event} authenticated inbox={!jury} />}</div>
-                </header>
+                <ManagerTopBar title={title} eventID={event.EventID} jury={jury} drawerOpen={drawerOpen} onMenu={() => setDrawerOpen(open => !open)} menuRef={menuRef} titleRef={titleRef} actionsRef={actionsRef}
+                    preview={access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />}
+                    account={!desktop && <EventHeaderActions event={event} authenticated inbox={!jury} />} />
                 <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen framed title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : <>{!jury && <ModulesBar eventID={event.EventID} />}{children}</>}</ManagerContext.Provider></main>
+                {pageWaiting && <div className="event-manage-wait"><EventLoading event={event} /></div>}
             </div>
         </div>
         <button className="ib-admin-shell__backdrop" type="button" aria-label={t("manage.shell.closeMenu")} onClick={closeDrawer} />

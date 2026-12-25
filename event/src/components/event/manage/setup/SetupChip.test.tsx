@@ -50,6 +50,6 @@ describe("SetupCount", () => {
     it("turns into a warning when a blocker exists", async () => {
         state.infra = true;
         renderCount();
-        expect((await screen.findByText(/Є блокери/)).parentElement!.className).toContain("is-blocked");
+        expect((await screen.findByRole("link", {name: /Є блокери/})).className).toContain("is-blocked");
     });
 });

@@ -51,7 +51,8 @@ const ukrainian = uk as Record<string, string>, english = en as Record<string, s
 
 function menu(participation = 1): {href: string; label: string}[] {
     render(<ManagerSidebar event={{EventID: "e1", Name: "Cup", Participation: participation} as PublicEventInfo} pathname="/manage" pages={[]} pagesError={false} canManage infrastructureAllowed analytics={{Sections: true, Sensitive: true} as never} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
-    const found: {href: string; label: string}[] = [];
+    // the items above the groups, then the items of every group
+    const found: {href: string; label: string}[] = Array.from(document.querySelectorAll(".ib-admin-side__nav>a"), link => ({href: link.getAttribute("href")!, label: link.textContent!.trim()}));
     for (const heading of screen.getAllByRole("button").filter(button => button.hasAttribute("aria-controls"))) {
         if (heading.getAttribute("aria-expanded") === "false") fireEvent.click(heading);
         for (const link of document.getElementById(heading.getAttribute("aria-controls")!)!.querySelectorAll("a")) found.push({href: link.getAttribute("href")!, label: link.textContent!.trim()});

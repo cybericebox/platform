@@ -951,7 +951,6 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-manage-shell .ib-admin-side,.event-manage-shell .ib-topbar{--ib-fs-14:13px}
 .event-manage-shell .ib-admin-side__heading .ib-admin-side__label{white-space:normal;line-height:1.25}
 .event-manage-shell .ib-admin-side__count{margin-left:auto;min-width:20px;padding:0 6px;border-radius:var(--ib-r-pill);background:var(--ib-on-brand);color:var(--ib-brand);font:var(--ib-w-semibold) var(--ib-fs-12)/20px var(--ib-font);text-align:center;font-variant-numeric:tabular-nums}
-.event-manage-shell .event-setup-count.is-blocked{background:var(--ib-danger);color:var(--ib-btn-on-danger)}
 .event-manage-shell .ib-admin-side__fold{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--ib-r);background:none;color:var(--ib-on-brand-3);cursor:pointer}
 .event-manage-shell .ib-admin-side__fold:hover{background:var(--ib-brand-hover);color:var(--ib-on-brand)}
 .event-manage-shell .ib-admin-side__fold svg{width:14px;height:14px}
@@ -964,10 +963,6 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 /* a tooltip around an item of a folded menu keeps the item's full width */
 .ib-admin-side .ib-admin-side__nav .ib-tip,.ib-admin-side .ib-admin-side__foot .ib-tip{display:flex}
 .ib-admin-side .ib-admin-side__nav .ib-tip>.ib-admin-side__item,.ib-admin-side .ib-admin-side__foot .ib-tip>.ib-admin-side__item{flex:1;min-width:0}
-/* a button among the menu rows: the participant preview, busy while it is torn down */
-.event-manage-shell button.event-preview-entry{width:100%}
-.event-preview-entry .event-btn__faces{display:grid;flex:1;justify-items:start}
-.event-preview-entry .event-btn__face{justify-content:flex-start;width:100%}
 .event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__head{flex-direction:column;gap:var(--ib-2);padding:var(--ib-3) 0}
 .event-manage-shell .ib-admin-side[data-folded] .event-manage-brand{flex:none}
 .event-manage-shell .ib-admin-side[data-folded] :is(.ib-admin-side__title,.ib-admin-side__label,.ib-admin-side__person){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -978,9 +973,25 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__user{justify-content:center;padding:var(--ib-1) 0}
 .event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__count{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;line-height:16px}
 .event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__item{position:relative}
-.event-manage-shell .ib-admin-side[data-folded] .event-btn__faces{flex:none;justify-items:center}
-.event-manage-shell .ib-admin-side[data-folded] .event-btn__face{justify-content:center}
-.event-manage-shell .ib-admin-side[data-folded] .event-btn__face--busy{font-size:0;gap:0}
+.event-manage-shell .event-manage-brand__tip{display:flex;flex:1;min-width:0}
+.event-manage-shell .ib-admin-side[data-folded] .event-manage-brand__tip{flex:none}
+/* The next page is on the way: the plain loader in the middle of the content area, no frame around it. */
+.event-manage-shell .ib-admin-shell__main{position:relative}
+.event-manage-wait{position:absolute;inset:var(--ib-topbar-h) 0 0;z-index:20;display:flex;background:var(--ib-surface)}
+/* A page that is only its loader fills the content area, so the loader stands in its middle. */
+.event-manage-shell .ib-admin-shell__scroll>.event-block-state,.event-manage-shell .ib-admin-shell__scroll>:has(>.event-block-state:only-child){height:100%}
+.event-manage-shell .ib-admin-shell__scroll>*>.event-block-state:only-child{height:100%}
+/* The top bar holds the page's one title and what concerns the whole event. The page keeps its h1 for screen readers
+   only; a heading that names an object (a stage) stays. */
+.event-manage-shell :is(.event-manage-heading,.event-live-editor__heading) h1:not(.event-manage-heading__object){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.event-manage-shell .event-manage-heading:has(>div:only-child>h1:only-child:not(.event-manage-heading__object)){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.event-manage-shell .ib-topbar__title{flex:1 1 auto;min-width:0}
+.event-bar-chip{display:inline-flex;align-items:center;height:var(--ib-control-h);padding:0 var(--ib-3);border-radius:var(--ib-r-pill);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold);white-space:nowrap;text-decoration:none;font-variant-numeric:tabular-nums}
+.event-bar-chip:hover{background:var(--ib-line);color:var(--ib-ink);text-decoration:none}
+.event-bar-state:is(.is-finished,.is-withdrawn,.is-not_published){background:transparent;color:var(--ib-dim);font-weight:var(--ib-w-regular)}
+.event-bar-setup{background:var(--ib-warn-bg);color:var(--ib-warn)}
+.event-bar-setup.is-blocked{background:var(--ib-danger-bg);color:var(--ib-danger)}
+.event-bar-setup__count{display:none}
 .event-manage-sidebar__add{color:var(--ib-on-brand-3)}
 .event-manage-sidebar__error{padding:var(--ib-2) var(--ib-3);color:var(--ib-on-brand-3);font-size:var(--ib-fs-13);line-height:var(--ib-lh-body)}
 .event-manage-sidebar__error button{padding:0;border:0;background:none;color:var(--ib-on-brand);font:inherit;text-decoration:underline;cursor:pointer}

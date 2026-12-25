@@ -6,8 +6,9 @@ export type ManageCrumb = {label: string; href?: string};
 
 // Section of the sidebar group each page lives in; a top-level page has none.
 const sections: {group: () => string; pages: string[]}[] = [
-    {group: () => t("manage.nav.group.event"), pages: ["/manage/now", "/manage/settings", "/manage/appearance", "/manage/participation-settings", "/manage/schedule", "/manage/staff", "/manage/journal"]},
-    {group: () => t("manage.nav.group.participation"), pages: ["/manage/registration", "/manage/people", "/manage/surveys"]},
+    {group: () => t("manage.nav.group.event"), pages: ["/manage/settings", "/manage/schedule", "/manage/staff", "/manage/journal"]},
+    {group: () => t("manage.nav.group.participation"), pages: ["/manage/participation-settings", "/manage/registration", "/manage/people", "/manage/surveys"]},
+    {group: () => t("manage.nav.pages"), pages: ["/manage/appearance"]},
     {group: () => t("manage.nav.group.challenges"), pages: ["/manage/challenge-settings", "/manage/exercise-groups", "/manage/exercises", "/manage/private-registries", "/manage/labs", "/manage/resources", "/manage/submissions", "/manage/fairplay", "/manage/analytics/integrity"]},
     {group: () => t("manage.nav.group.analytics"), pages: ["/manage/analytics", "/manage/analytics/tasks", "/manage/analytics/teams", "/manage/analytics/summary"]},
     {group: () => t("manage.nav.group.results"), pages: ["/manage/results", "/manage/live", "/manage/results-settings"]},
@@ -55,6 +56,7 @@ const pageNames: Record<string, () => string> = {
 export function managerCrumbs(pathname: string, pages: ManagePage[], teamMode = true): ManageCrumb[] | null {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
     if (path === "/manage") return [{label: t("manage.nav.overview")}];
+    if (path === "/manage/now") return [{label: t("manage.nav.now")}];
     // An individual event names that page after its people.
     const pageName = !teamMode && path === "/manage/analytics/teams" ? () => t("manage.nav.analytics.teamsSolo") : pageNames[path];
     const group = sections.find(item => item.pages.includes(path));

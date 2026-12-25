@@ -273,3 +273,24 @@ describe("the folded menu", () => {
         expect(screen.queryByTestId("account")).toBeNull();
     });
 });
+
+describe("the groups of the menu", () => {
+    const show = (pathname: string) => render(<ManagerSidebar event={event} pathname={pathname} pages={[]} pagesError={false} canManage infrastructureAllowed={false} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+    const open = () => Array.from(document.querySelectorAll(".ib-admin-side__heading[aria-expanded=true]"), button => button.textContent?.trim());
+
+    it("opens the group of the page after a load, never two at once", () => {
+        show("/manage/appearance");
+        expect(open()).toEqual(["Сторінки"]);
+        fireEvent.click(screen.getByRole("button", {name: "Захід"}));
+        expect(open()).toEqual(["Захід"]);
+    });
+
+    it("has «Now» above the groups and no way to the event site at its foot", () => {
+        show("/manage/now");
+        expect(open()).toEqual([]);
+        expect(screen.getByRole("link", {name: "Зараз"}).getAttribute("aria-current")).toBe("page");
+        const toSite = document.querySelectorAll('.ib-admin-side a[href="/"]');
+        expect(toSite.length).toBe(1);
+        expect(toSite[0].closest(".ib-admin-side__head")).not.toBeNull();
+    });
+});

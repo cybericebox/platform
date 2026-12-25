@@ -120,7 +120,9 @@ describe("ManagerShell for a juror who is no organiser", () => {
         nav.path = "/manage/staff";
         renderShell();
         expect(await screen.findByText("page")).toBeTruthy();
-        expect(screen.getByText("Підготовка заходу")).toBeTruthy();
+        // the preparation and the participant preview stand in the top bar, not in the menu
+        expect(screen.queryByText("Підготовка заходу")).toBeNull();
+        expect(screen.getByTestId("preview")).toBeTruthy();
         expect(screen.getAllByText("Персонал").length).toBeGreaterThan(1);
         expect(screen.getByTestId("account").getAttribute("data-inbox")).toBe("true");
         expect(screen.getByTestId("setup-chip")).toBeTruthy();

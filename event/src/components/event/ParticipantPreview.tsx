@@ -279,8 +279,8 @@ function PreviewInfrastructure({owner, stopping, onBusy}: {owner: ParticipantPre
 export function ParticipantPreviewEntry({eventID, registration}: {eventID: string; registration?: number}) {
     const t = useT()
     const preview = useParticipantPreview();
-    // An item of the organiser menu; folded to icons the label stays the accessible name.
-    return <EventButton type="button" className="ib-admin-side__item event-preview-entry" busy={preview.exiting || preview.resetting || preview.infraBusy === "stopping"} busyLabel={t(preview.exiting ? "participantPreview.exiting" : preview.resetting ? "participantPreview.resetting" : "participantPreview.infra.stopping")} onClick={() => preview.start(eventID, registration)}><Eye aria-hidden="true" /><span className="ib-admin-side__label">{t("participantPreview.enter")}</span></EventButton>;
+    // On a phone the top bar keeps only the icon; the label stays the accessible name.
+    return <EventButton type="button" className="ib-btn ib-btn--sm event-preview-entry" busy={preview.exiting || preview.resetting || preview.infraBusy === "stopping"} busyLabel={t(preview.exiting ? "participantPreview.exiting" : preview.resetting ? "participantPreview.resetting" : "participantPreview.infra.stopping")} onClick={() => preview.start(eventID, registration)}><Eye size={16} aria-hidden="true" /><span className="event-preview-entry__label">{t("participantPreview.enter")}</span></EventButton>;
 }
 
 // File answers in test mode keep metadata only; no upload endpoint is called.

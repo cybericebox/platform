@@ -144,7 +144,7 @@ export function NowPage() {
     const endShown = part.Press ? (keepEnd && part.Press.EndKeepEnd ? part.Press.EndKeepEnd : part.Press.EndKeepDuration) : part.EndAt;
 
     return <div className="event-manage-settings event-now">
-        <header className="event-manage-heading"><div><h1>{run.Parts.length > 1 && !eventRuns ? part.Name : t("manage.now.title")}</h1></div></header>
+        <header className="event-manage-heading"><div><h1 className={run.Parts.length > 1 && !eventRuns ? "event-manage-heading__object" : undefined}>{run.Parts.length > 1 && !eventRuns ? part.Name : t("manage.now.title")}</h1></div></header>
         <NowNotices eventID={eventID} now={serverNow} />
         {running && <>
             <section className="event-now__strip" aria-label={t("manage.now.untilEnd")}>

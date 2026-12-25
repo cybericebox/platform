@@ -2959,6 +2959,7 @@
   "manage.schedule.status.published": "Опубліковано",
   "manage.schedule.status.started": "Триває",
   "manage.schedule.status.withdrawn": "Закрито",
+  "manage.topbar.timeLeft": "Триває · ще {time}",
   "manage.schedule.subtitle": "Усі дати вводяться за місцевим часом вашого пристрою.",
   "manage.schedule.title": "Публікація і час",
   "manage.schedule.validation.bothEndTimes": "Для завершення за розкладом вкажіть обидва часи.",
