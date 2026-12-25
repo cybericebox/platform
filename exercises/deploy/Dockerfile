@@ -21,7 +21,7 @@ ENV NEXT_PUBLIC_COOKIES_URL="__NEXT_PUBLIC_COOKIES_URL__"
 ENV NEXT_PUBLIC_LAB_DOMAINS="__NEXT_PUBLIC_LAB_DOMAINS__"
 RUN npm run build && node scripts/csp-inline.mjs
 
-FROM mirror.gcr.io/library/nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc AS runner
+FROM mirror.gcr.io/library/nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS runner
 COPY --from=build /app/out /usr/share/nginx/html
 COPY deploy/nginx/nginx.conf deploy/nginx/server.conf /etc/nginx/
 COPY deploy/nginx/listen-http.conf deploy/nginx/listen-https.conf deploy/nginx/client-auth.conf deploy/nginx/health.conf /etc/nginx/snippets/
