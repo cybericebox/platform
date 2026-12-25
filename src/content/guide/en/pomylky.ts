@@ -17,7 +17,7 @@ ${doc([
   ["23517: initialization file too large", "A file over 256 KiB, or the files and script of one device together over 512 KiB.", "Make it smaller or put it into the image."],
 ])}
 <h2>Content errors</h2>
-<p>These errors have a code. An error in the document stops the import and names the place. An incomplete draft, with a task without a check for example, is accepted by import, but it cannot be <strong>published</strong> until the error is fixed.</p>
+<p>These errors have a code. Import refuses only what saving a draft refuses too, and names the place. An incomplete draft, with a task without a check for example, is accepted by import, but it cannot be <strong>published</strong> until the error is fixed.</p>
 ${doc([
   ["23501: task key", "The key does not follow the rule or is repeated in the variant.", "Lower case Latin letters, digits, “_”; starts with a letter; up to 32 characters; unique."],
   ["23502: “Opens after”", "An unknown task, a reference to itself, a duplicate or a cycle.", `Fix the keys in ${c("requires")}.`],

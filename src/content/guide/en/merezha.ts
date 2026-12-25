@@ -30,11 +30,11 @@ ${table(["Mode", "What happens", "When to use it"], [
   [c("dhcp"), "The DHCP client of the image itself takes the address.", "When the image has a client and that is part of the idea."],
   [c("none"), "The interface exists, without an address.", "The participant configures the network."],
 ])}
-${note("warn", `<strong>DHCP exists only on a gateway network with DHCP on.</strong> Use ${c("dhcp")} and ${c("dhcp-preset")} only there: on another network the device gets no address and does not work.`)}
+${note("warn", `<strong>DHCP exists only on a gateway network with DHCP on.</strong> Use ${c("dhcp")} and ${c("dhcp-preset")} only there: on another network the device gets no address. The import report only <a href="/guide/arkhiv/#stages">warns</a> about it.`)}
 ${ul([
   "Gateway subnets and participant addresses come from 10.128.0.0/9: this is the standard of the laboratory.",
   "For your own (literal) addresses use the other private ranges: 10.0.0.0 – 10.127.255.255, 172.16.0.0/12, 192.168.0.0/16.",
-  "An own address inside 10.128.0.0/9 is allowed but may overlap a gateway or participant network.",
+  "An own address inside 10.128.0.0/9 is allowed but may overlap a gateway or participant network: the import report warns about it.",
   "Whoever changes this standard in their laboratory has to change the documentation and the modules to match.",
   "The VPN file covers the whole standard range 10.128.0.0/9, so it never has to be downloaded again, but the VPN server lets a participant only into the gateway networks of their own labs. An inner network with its own addresses is not in that range, so the participant never reaches it directly: only through a device that stands in both networks.",
   "Do not give a host number inside the DHCP range of the same gateway: DHCP may give it to someone else.",
