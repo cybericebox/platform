@@ -599,7 +599,7 @@ func (u *ExerciseUseCase) ExportExerciseArchive(ctx context.Context, id uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	return archive, checkArchiveSize(int64(len(archive)), lim.ArchiveBytes)
+	return archive, CheckArchiveSize(int64(len(archive)), lim.ArchiveBytes)
 }
 
 // ExportTaskVersionForEdit gives the import archive of one version of a task to a user who may edit it (the Teacher's edit flow:
@@ -653,7 +653,7 @@ func (u *ExerciseUseCase) ExportTaskVersionForEdit(ctx context.Context, actor Ac
 	if err != nil {
 		return nil, err
 	}
-	return archive, checkArchiveSize(int64(len(archive)), lim.ArchiveBytes)
+	return archive, CheckArchiveSize(int64(len(archive)), lim.ArchiveBytes)
 }
 
 // exportPlan is one task laid out for its archive: the small files (exercise.json and the attachments, by path in
@@ -951,7 +951,7 @@ func BundleExerciseArchives(items []NamedArchive, password string, lim exerciseM
 	if err != nil {
 		return nil, err
 	}
-	return archive, checkArchiveSize(int64(len(archive)), lim.ArchiveBytes)
+	return archive, CheckArchiveSize(int64(len(archive)), lim.ArchiveBytes)
 }
 
 // BuildArchiveV1 creates the portable, checksummed ZIP envelope. Callers own
@@ -1103,7 +1103,7 @@ func ReadProtectedArchiveV1(data []byte, password string, lim exerciseModel.Arch
 	if password == "" {
 		return nil, errPasswordRequired
 	}
-	if err := checkArchiveSize(int64(len(data)), lim.ArchiveBytes); err != nil {
+	if err := CheckArchiveSize(int64(len(data)), lim.ArchiveBytes); err != nil {
 		return nil, err
 	}
 	zr, err := yzip.NewReader(bytes.NewReader(data), int64(len(data)))

@@ -158,14 +158,15 @@ func (i *importer) ArchiveImportJob(context.Context, uuid.UUID, uuid.UUID) (exer
 }
 
 // The edit of an existing task is not exercised here: every archive of these tests is a new task.
-func (i *importer) EditedArchiveTarget(context.Context, exerciseUseCase.Actor, []byte, exerciseModel.ArchiveLimits) (exerciseUseCase.EditTarget, error) {
+func (i *importer) InspectArchive(r io.ReaderAt, size int64, _ exerciseModel.ArchiveLimits) (exerciseUseCase.InspectedArchive, error) {
+	body, err := io.ReadAll(io.NewSectionReader(r, 0, size))
+	return exerciseUseCase.InspectedArchive{HasImages: string(body) == "PK-with-images"}, err
+}
+func (i *importer) EditedArchiveTarget(context.Context, exerciseUseCase.Actor, exerciseUseCase.InspectedArchive) (exerciseUseCase.EditTarget, error) {
 	return exerciseUseCase.EditTarget{}, nil
 }
 func (i *importer) StaleDraftError(context.Context, uuid.UUID) error {
 	return exerciseModel.ErrDraftModified.Err()
-}
-func (i *importer) ArchiveCarriesSecretValue([]byte, exerciseModel.ArchiveLimits) (bool, error) {
-	return false, nil
 }
 func (i *importer) PreviewArchiveImport(context.Context, exerciseUseCase.Actor, exerciseUseCase.PreviewArchiveInput) (exerciseUseCase.ArchiveImportPreview, error) {
 	return exerciseUseCase.ArchiveImportPreview{}, nil
@@ -205,17 +206,27 @@ func subjectOf(t *testing.T, uc *assistantUseCase.UseCase, user uuid.UUID) strin
 	return s
 }
 
-type files struct{}
-
-func (files) UploadFile(context.Context, string, string, io.Reader, uuid.UUID) (mediaModel.File, error) {
-	return mediaModel.File{ID: taskID}, nil
+// files keeps the last stored archive.
+type files struct {
+	mu   sync.Mutex
+	body []byte
 }
 
-func (files) DiscardFile(context.Context, uuid.UUID, uuid.UUID) error { return nil }
-
-func (files) GetFile(_ context.Context, id uuid.UUID) (mediaModel.File, error) {
-	return mediaModel.File{ID: id}, nil
+func (f *files) UploadLargeFile(_ context.Context, _, _ string, r io.Reader, _ uuid.UUID, _ int64) (mediaModel.File, error) {
+	body, err := io.ReadAll(r)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.body = body
+	return mediaModel.File{ID: taskID, SizeBytes: int64(len(body))}, err
 }
+
+func (f *files) OpenFileAt(context.Context, uuid.UUID) (io.ReaderAt, mediaModel.File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return bytes.NewReader(f.body), mediaModel.File{ID: taskID}, nil
+}
+
+func (*files) DiscardFile(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
 // port is the handler's use case port over the real assistant use case. Only the author may author.
 type port struct{ *assistantUseCase.UseCase }
@@ -272,11 +283,10 @@ func newRig(t *testing.T) *rig {
 	}
 	imp := &importer{}
 	uc := assistantUseCase.New(assistantUseCase.Dependencies{
-		Store: &memStore{conn: map[string]assistantModel.Connection{}}, Cipher: cipher, Importer: imp, Files: files{},
-		NamesImages: func(a []byte, _ exerciseModel.ArchiveLimits) bool { return bytes.Equal(a, []byte("PK-with-images")) },
-		Saves:       &saves{rows: map[string]assistantModel.Save{}},
-		Subjects:    &subjects{rows: map[uuid.UUID]uuid.UUID{}},
-		Config:      assistantUseCase.Config{Endpoint: f.Endpoint(), GRPCEndpoint: f.GRPCEndpoint(), EnrollmentToken: brainfake.Token, CAFile: caFile},
+		Store: &memStore{conn: map[string]assistantModel.Connection{}}, Cipher: cipher, Importer: imp, Files: &files{},
+		Saves:    &saves{rows: map[string]assistantModel.Save{}},
+		Subjects: &subjects{rows: map[uuid.UUID]uuid.UUID{}},
+		Config:   assistantUseCase.Config{Endpoint: f.Endpoint(), GRPCEndpoint: f.GRPCEndpoint(), EnrollmentToken: brainfake.Token, CAFile: caFile},
 	})
 	if _, err = uc.BootstrapBrain(context.Background()); err != nil {
 		t.Fatal(err)

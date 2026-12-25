@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/gofrs/uuid"
@@ -71,7 +72,7 @@ func (u *MediaUseCase) upload(ctx context.Context, name, contentType string, r i
 	tmpKey := mediaModel.TmpKey(fileID)
 
 	hasher := sha256.New()
-	counter := &countingReader{r: io.TeeReader(io.LimitReader(r, maxBytes+1), hasher)}
+	counter := &countingReader{r: io.TeeReader(io.LimitReader(brokenStream{r}, maxBytes+1), hasher)}
 	var fileKey []byte
 	var putErr error
 	if public {
@@ -83,12 +84,13 @@ func (u *MediaUseCase) upload(ctx context.Context, name, contentType string, r i
 		}
 		putErr = u.encryptedPut(ctx, tmpKey, fileKey, counter, -1, "application/octet-stream")
 	}
+	// The temporary object goes even when the request is already over.
 	if putErr != nil {
-		_ = u.storage.Remove(ctx, tmpKey)
+		_ = u.storage.Remove(context.WithoutCancel(ctx), tmpKey)
 		return mediaModel.File{}, model.ErrPlatform.WithError(putErr).WithMessage("Failed to store upload").Err()
 	}
 	// Best-effort tmp cleanup on every exit path below.
-	defer func() { _ = u.storage.Remove(ctx, tmpKey) }()
+	defer func() { _ = u.storage.Remove(context.WithoutCancel(ctx), tmpKey) }()
 
 	if counter.n > maxBytes {
 		return mediaModel.File{}, mediaModel.ErrFileTooLarge.Err()
@@ -103,6 +105,21 @@ func (u *MediaUseCase) upload(ctx context.Context, name, contentType string, r i
 		}
 	}
 	return u.publish(ctx, fileID, tmpKey, wrapped, name, contentType, counter.n, hash, createdBy)
+}
+
+// errStreamBroken is a source that broke off before its end.
+var errStreamBroken = errors.New("media: the stream broke off before its end")
+
+// brokenStream turns io.ErrUnexpectedEOF of a source (an HTTP body cut short) into errStreamBroken: the encryption and the
+// storage client both take io.ErrUnexpectedEOF as the last short piece, and would store the cut stream as a whole file.
+type brokenStream struct{ r io.Reader }
+
+func (b brokenStream) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		err = fmt.Errorf("%w: %v", errStreamBroken, err)
+	}
+	return n, err
 }
 
 // publish promotes the assembled tmp object to the blob and records the logical file row. The caller removes tmpKey.

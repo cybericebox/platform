@@ -173,16 +173,16 @@ func TestArchiveCarriesSecretValue(t *testing.T) {
 	u := editUseCase(t, stored, cipher)
 	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
-	carries, err := u.ArchiveCarriesSecretValue(archive, DefaultLimits())
+	inspected, err := InspectBytes(u, archive)
 	require.NoError(t, err)
-	assert.False(t, carries, "an edit export declares its secrets without values")
+	assert.False(t, inspected.CarriesSecretValue, "an edit export declares its secrets without values")
 
 	withValue, err := u.ExportExerciseArchive(context.Background(), stored.ExerciseID, ExportOptions{IncludeSecrets: true, Password: "pw"}, DefaultLimits())
 	require.NoError(t, err)
-	_, err = u.ArchiveCarriesSecretValue(withValue, DefaultLimits())
+	_, err = InspectBytes(u, withValue)
 	require.Error(t, err, "a protected archive is not one the brain makes: it does not even open without its password")
 
-	_, err = u.ArchiveCarriesSecretValue([]byte("not a zip"), DefaultLimits())
+	_, err = InspectBytes(u, []byte("not a zip"))
 	require.Error(t, err)
 }
 
@@ -197,12 +197,12 @@ func TestEditedArchiveTarget(t *testing.T) {
 	archive, err := u.ExportTaskVersionForEdit(context.Background(), admin, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 
-	target, err := u.EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
+	target, err := EditTargetOf(u, admin, archive)
 	require.NoError(t, err)
 	assert.Equal(t, stored.ExerciseID, target.ExerciseID, "an editor of the task: it is an edit of it")
 
 	nobody := Actor{UserID: freshID()}
-	_, err = (&ExerciseUseCase{exercises: u.exercises, cipher: cipher}).EditedArchiveTarget(context.Background(), nobody, archive, DefaultLimits())
+	_, err = EditTargetOf((&ExerciseUseCase{exercises: u.exercises, cipher: cipher}), nobody, archive)
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseForbidden.Err(), "the edit of a task the user may not edit is refused, never imported as a new task")
 
 	files, err := ReadArchiveV1(bytes.NewReader(archive), DefaultLimits())
@@ -214,7 +214,7 @@ func TestEditedArchiveTarget(t *testing.T) {
 	require.NoError(t, err)
 	anonymous, err := BuildArchiveV1(files)
 	require.NoError(t, err)
-	target, err = u.EditedArchiveTarget(context.Background(), admin, anonymous, DefaultLimits())
+	target, err = EditTargetOf(u, admin, anonymous)
 	require.NoError(t, err)
 	assert.Equal(t, uuid.Nil, target.ExerciseID, "no id: a new task")
 }
@@ -232,13 +232,13 @@ func TestEditedArchiveTargetRefusesATaskThatIsArchivedOrGone(t *testing.T) {
 	archived.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archived.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{ID: stored.ExerciseID, Name: stored.Name,
 		ArchivedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}}, nil).AnyTimes()
-	_, err = (&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(archived), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
+	_, err = EditTargetOf((&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(archived), cipher: cipher}), admin, archive)
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseArchived.Err())
 
 	gone := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	gone.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	gone.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{}, pgx.ErrNoRows).AnyTimes()
-	_, err = (&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(gone), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
+	_, err = EditTargetOf((&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(gone), cipher: cipher}), admin, archive)
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseNotFound.Err())
 }
 

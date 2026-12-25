@@ -22,9 +22,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
 	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	"github.com/cybericebox/backend/pkg/agentcrypto"
 	"github.com/cybericebox/backend/pkg/secret"
 )
@@ -99,9 +97,6 @@ type (
 		Audit  func(ctx context.Context, entry adminAuditUseCase.Entry) error
 		Enroll Enroller
 		Now    func() time.Time
-		// NamesImages tells whether a task archive names device image files (those import in the background);
-		// nil: the exercise use case's reader. A test seam.
-		NamesImages func(archive []byte, lim exerciseModel.ArchiveLimits) bool
 		// Runs keeps the runs and Labs gives them their test lab (nil: runs are unavailable). RunMaxDuration is the longest
 		// a run lasts, RunGrace how long an unreachable brain is waited for, MaxActiveRuns how many runs a user may have at
 		// once, RunPoll how often the leader looks at the runs and RunPause the first pause between retries (zero: the
@@ -140,8 +135,6 @@ type (
 
 		watchMin, watchMax, answerPause time.Duration
 		audit                           func(ctx context.Context, entry adminAuditUseCase.Entry) error
-
-		namesImages func(archive []byte, lim exerciseModel.ArchiveLimits) bool
 
 		runs              RunStore
 		users             UserLookup
@@ -206,19 +199,13 @@ func New(d Dependencies) *UseCase {
 	u := &UseCase{
 		store: d.Store, cipher: d.Cipher, cfg: d.Config, enroll: d.Enroll, now: d.Now, importer: d.Importer, files: d.Files, saves: d.Saves, subjects: d.Subjects, sessions: d.Sessions, audit: d.Audit, stats: d.Stats, statsAdmin: d.StatsAdmin,
 		watchMin: orDefault(d.WatchMin, watchBackoffMin), watchMax: orDefault(d.WatchMax, watchBackoffMax), answerPause: orDefault(d.AnswerPause, 200*time.Millisecond),
-		namesImages: d.NamesImages,
-		runs:        d.Runs, users: d.Users, labs: d.Labs, activity: d.LabActivity, tasks: d.Tasks, maxActive: d.MaxActiveRuns,
+		runs: d.Runs, users: d.Users, labs: d.Labs, activity: d.LabActivity, tasks: d.Tasks, maxActive: d.MaxActiveRuns,
 		runMax: orDefault(d.RunMaxDuration, DefaultRunMaxDuration), runGrace: orDefault(d.RunGrace, DefaultRunGrace),
 		oppBudget: d.OpponentBudget, runPoll: orDefault(d.RunPoll, 2*time.Second), runPause: orDefault(d.RunPause, time.Second),
 		labSweep: orDefault(d.LabSweep, defaultLabSweep),
 	}
 	if u.maxActive <= 0 {
 		u.maxActive = DefaultMaxActiveRuns
-	}
-	if u.namesImages == nil {
-		u.namesImages = func(archive []byte, lim exerciseModel.ArchiveLimits) bool {
-			return exerciseUseCase.ArchiveNamesImages(archive, "", lim)
-		}
 	}
 	if u.enroll == nil {
 		u.enroll = brain.Enroll
