@@ -8,7 +8,7 @@ import {ManagerSidebar} from "./ManagerSidebar";
 // Storage of the functional category is allowed here: these tests are about what is kept.
 vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
-afterEach(() => {cleanup(); window.sessionStorage.clear(); window.history.replaceState(null, "", "/");});
+afterEach(() => {cleanup(); window.localStorage.clear(); window.sessionStorage.clear(); window.history.replaceState(null, "", "/");});
 
 const event = {
     EventID: "01900000-0000-7000-8000-000000000001", Tag: "test", Name: "Test",
@@ -29,8 +29,8 @@ function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {rep
 describe("participation navigation", () => {
     it("places participation and challenges immediately after event settings", () => {
         renderSidebar(0);
-        const headings = screen.getAllByRole("button", {name: /^(Захід|Участь|Модулі|Сторінки)$/});
-        expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Модулі", "Сторінки"]);
+        const headings = screen.getAllByRole("button", {name: /^(Захід|Участь|Модулі завдань|Сторінки)$/});
+        expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Модулі завдань", "Сторінки"]);
     });
 
     it("has one page of people for participants and teams, in an individual event too", () => {
@@ -47,21 +47,21 @@ describe("participation navigation", () => {
 
     it("shows stands only when infrastructure tasks are allowed", () => {
         renderSidebar(1);
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         expect(screen.queryByRole("link", {name: "Стенди"})).toBeNull();
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         expect(screen.getByRole("link", {name: "Стенди"})).toBeTruthy();
     });
 
     it("shows private registries in the tasks group only when infrastructure tasks are allowed", () => {
         renderSidebar(1);
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         expect(screen.queryByRole("link", {name: "Приватні реєстри"})).toBeNull();
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         const link = screen.getByRole("link", {name: "Приватні реєстри"});
         expect(link.getAttribute("href")).toBe("/manage/private-registries");
         expect(document.getElementById("event-manage-group-challenges")!.contains(link)).toBe(true);
@@ -71,7 +71,7 @@ describe("participation navigation", () => {
 
     it("orders the challenges group: tasks, groups, settings, stands, resources, journal", () => {
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         const links = Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a"));
         expect(links.map(link => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([
             ["Перелік модулів", "/manage/exercises"],
@@ -118,7 +118,7 @@ describe("participation navigation", () => {
 
         it("keeps integrity beside fair play, for the sensitive level of an analytics viewer only", () => {
             const challenges = () => {
-                fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+                fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
                 return Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a")).map(link => link.getAttribute("href"));
             };
             renderAnalytics({Sections: true, Sensitive: true, People: true});
@@ -211,11 +211,11 @@ describe("participation navigation", () => {
 describe("reports without an answer", () => {
     it("counts them beside «Чесна гра», and shows no number when nobody waits", () => {
         renderSidebar(1, false, {reportCount: 3});
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         expect(screen.getByRole("link", {name: /^Чесна гра/}).textContent).toContain("3 без відповіді");
         cleanup();
         renderSidebar(1, false, {reportCount: 0});
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
         expect(screen.getByRole("link", {name: "Чесна гра"})).toBeTruthy();
     });
 });
@@ -247,5 +247,29 @@ describe("the menu by keys", () => {
     });
     it("keeps the whole menu for a juror who is also an organiser", () => {
         expect(render2([...owner, "event.verdicts.decide"], "/manage/fairplay").length).toBeGreaterThan(5);
+    });
+});
+
+describe("the folded menu", () => {
+    const menu = (desktop: boolean) => render(<ManagerSidebar event={event} pathname="/manage/people" pages={[]} pagesError={false} canManage desktop={desktop} account={<span data-testid="account" />} infrastructureAllowed={false} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+    const heading = () => screen.getByRole("button", {name: "Участь"});
+
+    it("folds to icons by hand, keeps the choice, and a group unfolds it again", () => {
+        menu(true);
+        fireEvent.click(screen.getByRole("button", {name: "Згорнути меню"}));
+        expect(document.querySelector(".ib-admin-side")!.hasAttribute("data-folded")).toBe(true);
+        expect(heading().getAttribute("aria-expanded")).toBe("false");
+        expect(heading().hasAttribute("data-current")).toBe(true);
+        cleanup();
+        menu(true);
+        fireEvent.click(heading());
+        expect(document.querySelector(".ib-admin-side")!.hasAttribute("data-folded")).toBe(false);
+        expect(heading().getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("has neither the fold button nor the account on a phone", () => {
+        menu(false);
+        expect(screen.queryByRole("button", {name: "Згорнути меню"})).toBeNull();
+        expect(screen.queryByTestId("account")).toBeNull();
     });
 });

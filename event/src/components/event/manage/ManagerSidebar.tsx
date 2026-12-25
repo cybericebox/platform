@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {Fragment, useEffect, useState, type RefObject} from "react";
+import {Fragment, useEffect, useState, type ReactNode, type RefObject} from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -32,6 +32,8 @@ import {
   Mail,
   Megaphone,
   MonitorPlay,
+  PanelLeftClose,
+  PanelLeftOpen,
   Palette,
   Plus,
   ScrollText,
@@ -61,6 +63,8 @@ import {EventTooltip} from "@/components/ui/EventTooltip";
 import {readAdminReturn} from "@/utils/returnOrigin";
 import {adminOrigin} from "@/utils/origins";
 import {showIntegrity} from "@/utils/origins";
+import {functionalAllowed} from "@/utils/consent";
+import {STORAGE_SIDE_COLLAPSED} from "@/utils/storageKeys";
 
 // requires: the event key the page is declared with; without a list of keys (an older backend) whoever may manage sees it.
 type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; analyticsOnly?: boolean; soloLabel?: string; soloIcon?: LucideIcon; requires?: string};
@@ -129,15 +133,32 @@ function isCurrent(pathname: string, href: string) {
     return within(pathname, href) && !itemHrefs().some(other => other.length > href.length && within(pathname, other));
 }
 
-// A cut-off label shows its full text (and page state) in our tooltip on hover.
-function SideLabel({text, hint = text}: {text: string; hint?: string}) {
-    return <EventTooltip content={hint} className="event-manage-sidebar__tip" truncated>{() => <span className="ib-admin-side__label">{text}</span>}</EventTooltip>;
+// The group of the page: it opens by itself. The organiser's own pages belong to «Pages».
+const groupOf = (pathname: string) => pathname.startsWith("/manage/content/") ? "pages" : groups().find(group => group.items.some(item => within(pathname, item.href)))?.id ?? null;
+
+function readFolded(): boolean {
+    try {return window.localStorage.getItem(STORAGE_SIDE_COLLAPSED) === "1";} catch {return false;}
+}
+function keepFolded(folded: boolean) {
+    if (!functionalAllowed()) return;
+    try {if (folded) window.localStorage.setItem(STORAGE_SIDE_COLLAPSED, "1"); else window.localStorage.removeItem(STORAGE_SIDE_COLLAPSED);} catch { /* Blocked storage: the choice lives until a reload. */ }
 }
 
-export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, keys, platformStaff = false, infrastructureAllowed, analytics, reportCount = 0, onRetryPages, onNavigate}: {
+// The name of an item beside its icon while the menu is folded.
+function FoldedTip({text, children}: {text: string; children: ReactNode}) {
+    return text ? <EventTooltip content={text} placement="right" floating silent>{() => children}</EventTooltip> : children;
+}
+
+export function ManagerSidebar({asideRef, drawerOpen = false, desktop = false, setupCount, preview, account, event, pathname, pages, pagesError, canManage, keys, platformStaff = false, infrastructureAllowed, analytics, reportCount = 0, onRetryPages, onNavigate}: {
     asideRef?: RefObject<HTMLElement | null>;
     // Narrow screens show the sidebar as a modal drawer.
     drawerOpen?: boolean;
+    // A wide screen: the menu folds to icons and carries the account at its bottom.
+    desktop?: boolean;
+    // What stood in the top bar, each in its own place so that it is easy to move.
+    setupCount?: ReactNode;
+    preview?: ReactNode;
+    account?: ReactNode;
     event: PublicEventInfo;
     pathname: string;
     pages?: ManagePage[];
@@ -155,13 +176,23 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     onRetryPages: () => void;
     onNavigate: () => void;
 }) {
-    // The group holding the current page starts open; the reader can open others.
     const t = useT()
-    const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups().find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
+    // The group that holds the current page opens on its own, at mount and on every navigation; the reader can open others.
+    const activeGroupID = groupOf(pathname);
+    const [openGroupID, setOpenGroupID] = useState<string | null>(activeGroupID);
+    const [seenPathname, setSeenPathname] = useState(pathname);
+    if (seenPathname !== pathname) {
+        setSeenPathname(pathname);
+        if (activeGroupID) setOpenGroupID(activeGroupID);
+    }
+    // Folded to a strip of icons by hand (a wide screen only); kept in this browser.
+    const [storedFolded, setStoredFolded] = useState(readFolded);
+    const folded = desktop && storedFolded;
+    const fold = (next: boolean) => {setStoredFolded(next); keepFolded(next);};
     // A juror who is no organiser sees the page of fair play only.
     const jury = isJuryView(keys);
+    const readOnly = !canManage && !jury;
     const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.analyticsOnly || !!analytics?.Sections) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
-    const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
     useEffect(() => {
@@ -173,41 +204,52 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
 
     const platformHref = adminReturn ?? (platformStaff && adminOrigin ? adminOrigin : null);
 
-    return <aside ref={asideRef} className="ib-admin-side ib-mass" aria-label={t("manage.nav.eventManagement")} role={drawerOpen ? "dialog" : undefined} aria-modal={drawerOpen ? true : undefined}>
+    const foldLabel = t(folded ? "manage.shell.unfold" : "manage.shell.fold");
+    const tip = (text: string) => folded ? text : "";
+
+    return <aside ref={asideRef} data-folded={folded || undefined} className="ib-admin-side ib-mass" aria-label={t("manage.nav.eventManagement")} role={drawerOpen ? "dialog" : undefined} aria-modal={drawerOpen ? true : undefined}>
         <div className="ib-admin-side__head">
-            <Link href="/" className="event-manage-brand" aria-label={t("manage.shell.toEventSiteHint")}><EventBrandLogo event={event} className="ib-admin-side__crest" /><div className="ib-admin-side__title"><b>{event.Name}</b><small>{t("manage.nav.eventManagement")}</small></div></Link>
+            <Link href="/" className="event-manage-brand" aria-label={t("manage.shell.toEventSiteHint")}><EventBrandLogo event={event} className="ib-admin-side__crest" /><div className="ib-admin-side__title"><b data-overflow-tip={event.Name}>{event.Name}</b><small>{t("manage.nav.eventManagement")}</small>{readOnly && <small className="event-manage-mode">{t("manage.shell.readOnly")}</small>}</div></Link>
+            {desktop && <EventTooltip content={foldLabel} placement="right" floating silent>{() => <button type="button" className="ib-admin-side__fold" aria-expanded={!folded} aria-label={foldLabel} onClick={() => fold(!folded)}>{folded ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}</button>}</EventTooltip>}
             <EventTooltip content={t("manage.shell.closeMenu")} silent>{() => <button className="ib-admin-side__close" type="button" aria-label={t("manage.shell.closeMenu")} onClick={onNavigate}><X size={18} /></button>}</EventTooltip>
         </div>
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
-            {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
+            {!jury && <>
+                <FoldedTip text={tip(t("manage.nav.overview"))}><Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span>{setupCount}</Link></FoldedTip>
+                <hr className="ib-admin-side__rule" />
+            </>}
             {groups().filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
-                const isOpen = jury || openGroupID === group.id;
+                const isOpen = !folded && (jury || openGroupID === group.id);
                 const items = group.items.filter(showItem).map(item => event.Participation === 1 || !item.soloLabel ? item : {...item, label: item.soloLabel, icon: item.soloIcon ?? item.icon});
                 return <section className="ib-admin-side__section" key={group.id}>
-                    <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`event-manage-group-${group.id}`} onClick={() => setOpenGroupID(current => current === group.id ? null : group.id)}>
-                        <group.icon size={16} aria-hidden="true" /><span className="ib-admin-side__label">{group.label}</span><ChevronDown size={15} aria-hidden="true" />
-                    </button>
+                    <FoldedTip text={tip(group.label)}><button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`event-manage-group-${group.id}`} data-current={(folded && group.id === activeGroupID) || undefined}
+                        onClick={() => {if (folded) {fold(false); setOpenGroupID(group.id);} else setOpenGroupID(current => current === group.id ? null : group.id);}}>
+                        <group.icon aria-hidden="true" /><span className="ib-admin-side__label">{group.label}</span><ChevronDown aria-hidden="true" />
+                    </button></FoldedTip>
                     <div id={`event-manage-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
-                        {items.map(item => <Fragment key={item.href}>
-                            {item.dividerBefore && <hr className="ib-admin-side__divider" />}
-                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} />{item.href === "/manage/fairplay" && reportCount > 0 && <span className="ib-admin-side__draft"><span aria-hidden="true">{reportCount}</span><span className="ib-sr">{t("manage.fairplay.waiting", {count: reportCount})}</span></span>}</Link>
+                        {items.map((item, index) => <Fragment key={item.href}>
+                            {item.dividerBefore && index > 0 && <hr className="ib-admin-side__divider" />}
+                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {setOpenGroupID(group.id); onNavigate();}}><item.icon aria-hidden="true" /><span className="ib-admin-side__label" data-overflow-tip={item.label}>{item.label}</span>{item.href === "/manage/fairplay" && reportCount > 0 && <span className="ib-admin-side__count"><span aria-hidden="true">{reportCount}</span><span className="ib-sr">{t("manage.fairplay.waiting", {count: reportCount})}</span></span>}</Link>
                         </Fragment>)}
                         {group.id === "pages" && <>
                             {[...(pages ?? [])].sort(comparePageOrder).map(page => {
                                 const editorSlug = page.Draft?.Slug ?? page.Slug;
                                 const title = page.Draft?.Title ?? page.Title;
                                 const state = !page.PublishedAt ? t("manage.nav.page.unpublished") : page.Draft ? t("manage.nav.page.unpublishedChanges") : "";
-                                return <Link className="ib-admin-side__item" key={page.ID} href={`/manage/content/pages/${editorSlug}`} aria-current={pathname === `/manage/content/pages/${editorSlug}` ? "page" : undefined} onClick={() => {openGroup("pages"); onNavigate();}}><FileText size={16} aria-hidden="true" /><SideLabel text={title} hint={state ? t("manage.nav.page.titleWithState", {title, state}) : title} />{state && <span className="ib-admin-side__draft">{page.PublishedAt ? t("manage.nav.page.draftBadge") : t("manage.nav.page.unpublishedBadge")}</span>}</Link>;
+                                return <Link className="ib-admin-side__item" key={page.ID} href={`/manage/content/pages/${editorSlug}`} aria-current={pathname === `/manage/content/pages/${editorSlug}` ? "page" : undefined} onClick={() => {setOpenGroupID("pages"); onNavigate();}}><FileText aria-hidden="true" /><span className="ib-admin-side__label" data-overflow-tip={state ? t("manage.nav.page.titleWithState", {title, state}) : title}>{title}</span>{state && <span className="ib-admin-side__draft">{page.PublishedAt ? t("manage.nav.page.draftBadge") : t("manage.nav.page.unpublishedBadge")}</span>}</Link>;
                             })}
                             {pagesError && <div className="event-manage-sidebar__error" role="alert">{t("manage.nav.pagesUnavailable")} <button type="button" onClick={onRetryPages}>{t("common.retry")}</button></div>}
-                            {canManage && <Link className="ib-admin-side__item event-manage-sidebar__add" href="/manage/content/pages/new" aria-current={pathname === "/manage/content/pages/new" ? "page" : undefined} onClick={() => {openGroup("pages"); onNavigate();}}><Plus size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.addPage")}</span></Link>}
+                            {canManage && <Link className="ib-admin-side__item event-manage-sidebar__add" href="/manage/content/pages/new" aria-current={pathname === "/manage/content/pages/new" ? "page" : undefined} onClick={() => {setOpenGroupID("pages"); onNavigate();}}><Plus aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.addPage")}</span></Link>}
                         </>}
                     </div>
                 </section>;
             })}
         </nav>
         <div className="ib-admin-side__foot">
-            {platformHref && <EventTooltip content={t("manage.nav.returnToAdminHint")} silent>{() => <a className="ib-admin-side__item" href={platformHref} aria-label={t("manage.nav.returnToAdminHint")}><Settings size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.returnToAdmin")}</span></a>}</EventTooltip>}
-            <EventTooltip content={t("manage.shell.toEventSiteHint")} silent>{() => <Link className="ib-admin-side__item" href="/" aria-label={t("manage.shell.toEventSiteHint")} onClick={onNavigate}><ArrowLeft size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.shell.toEventSite")}</span></Link>}</EventTooltip></div>
+            {preview && <FoldedTip text={tip(t("participantPreview.enter"))}>{preview}</FoldedTip>}
+            {platformHref && <FoldedTip text={tip(t("manage.nav.returnToAdmin"))}><a className="ib-admin-side__item" href={platformHref} aria-label={t("manage.nav.returnToAdminHint")}><Settings aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.returnToAdmin")}</span></a></FoldedTip>}
+            <FoldedTip text={tip(t("manage.shell.toEventSite"))}><Link className="ib-admin-side__item" href="/" aria-label={t("manage.shell.toEventSiteHint")} onClick={onNavigate}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.shell.toEventSite")}</span></Link></FoldedTip>
+        </div>
+        {desktop && account && <div className="ib-admin-side__foot">{account}</div>}
     </aside>;
 }

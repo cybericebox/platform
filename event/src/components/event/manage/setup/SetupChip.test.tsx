@@ -16,30 +16,32 @@ vi.mock("@/api/manageMail", async original => ({
     getEventMailSettings: async () => ({Identity: {Sender: {Address: "a@b.c"}}, Inherited: {Sender: {Address: ""}}}),
 }));
 
-import {SetupChip} from "./SetupChip";
+import {SetupCount} from "./SetupChip";
 
 afterEach(cleanup);
 
-function renderChip() {
-    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><SetupChip eventID="e1" /></QueryClientProvider>);
+function renderCount() {
+    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><SetupCount eventID="e1" /></QueryClientProvider>);
 }
 
-describe("SetupChip", () => {
-    it("shows a quiet 'Ready' linking to the wizard when all is done and published", async () => {
+describe("SetupCount", () => {
+    const count = () => document.querySelector(".event-setup-count");
+    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+
+    it("shows no number when all is done and published", async () => {
         state.infra = false;
-        renderChip();
-        const chip = await screen.findByRole("link", {name: /Готово/});
-        expect(chip.getAttribute("href")).toBe("/manage");
-        expect(chip.className).toContain("is-done");
+        renderCount();
+        await settle();
+        expect(count()).toBeNull();
     });
 
-    it("leaves the top bar once the event has started", async () => {
+    it("shows nothing once the event has started", async () => {
         for (const status of ["started", "finished", "withdrawn"]) {
             state.infra = false;
             state.status = status;
-            renderChip();
-            await new Promise(resolve => setTimeout(resolve, 20));
-            expect(screen.queryByRole("link")).toBeNull();
+            renderCount();
+            await settle();
+            expect(count()).toBeNull();
             cleanup();
         }
         state.status = "published";
@@ -47,8 +49,7 @@ describe("SetupChip", () => {
 
     it("turns into a warning when a blocker exists", async () => {
         state.infra = true;
-        renderChip();
-        const chip = await screen.findByRole("link", {name: /Є блокери/});
-        expect(chip.className).toContain("is-blocked");
+        renderCount();
+        expect((await screen.findByText(/Є блокери/)).parentElement!.className).toContain("is-blocked");
     });
 });

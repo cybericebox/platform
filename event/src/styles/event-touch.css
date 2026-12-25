@@ -9,12 +9,12 @@
 
   :where(.ib-help,.event-brand-help,.event-content-editor__help,.live-controls__help,.ib-icon-btn,.ib-topbar__icon-btn,.ib-navbar__toggle,
     .event-navbar__icon,.event-brand-reset-icon,.event-manage-icon-action,.event-action-toast__close,.ib-btn--sm,
-    .event-theme-toggle button,.event-vpn-command button,.ib-copy__btn,.event-pp-field__lock,.event-setup-chip,.ib-board__chip,
+    .event-theme-toggle button,.event-vpn-command button,.ib-copy__btn,.event-pp-field__lock,.ib-board__chip,
     .ib-link--standalone,.ib-navbar__brand,
     label:has(>input[type="checkbox"]),label:has(>input[type="radio"]),.ib-check,.ib-switch){position:relative}
   :is(.ib-help,.event-brand-help,.event-content-editor__help,.live-controls__help,.ib-icon-btn,.ib-topbar__icon-btn,.ib-navbar__toggle,
     .event-navbar__icon,.event-brand-reset-icon,.event-manage-icon-action,.event-action-toast__close,.ib-btn--sm,
-    .event-theme-toggle button,.event-vpn-command button,.ib-copy__btn,.event-pp-field__lock,.event-setup-chip,.ib-board__chip,
+    .event-theme-toggle button,.event-vpn-command button,.ib-copy__btn,.event-pp-field__lock,.ib-board__chip,
     .ib-link--standalone,.ib-navbar__brand)::after{
     content:"";position:absolute;
     inset:min(0px,calc((100% - 44px) / 2)) min(0px,calc((100% - 44px) / 2));

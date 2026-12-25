@@ -19,9 +19,10 @@ vi.mock("@/api/manage", () => ({
 }));
 
 vi.mock("./analytics/useAnalyticsAccess", () => ({useAnalyticsAccess: vi.fn(() => ({data: undefined}))}));
-vi.mock("./setup/SetupChip", () => ({SetupChip: () => <span data-testid="setup-chip" />}));
+vi.mock("./setup/SetupChip", () => ({SetupCount: () => <span data-testid="setup-chip" />}));
 vi.mock("../SiteBanners", () => ({SiteBannerBar: () => null}));
 vi.mock("../ParticipantPreview", () => ({ParticipantPreviewEntry: () => <span data-testid="preview" />}));
+vi.mock("./ManagerSideAccount", () => ({ManagerSideAccount: ({inbox}: {inbox: boolean}) => <span data-testid="account" data-inbox={String(inbox)} />}));
 vi.mock("../EventNavigation", () => ({EventHeaderActions: ({inbox = true}: {inbox?: boolean}) => <span data-testid="header" data-inbox={String(inbox)} />}));
 import {ManageApiError} from "@/api/manage";
 import {ManagerShell} from "./ManagerShell";
@@ -94,7 +95,7 @@ describe("ManagerShell for a juror who is no organiser", () => {
         // The controls that would answer 403 are not shown: the setup chip, the preview and the bell.
         expect(screen.queryByTestId("setup-chip")).toBeNull();
         expect(screen.queryByTestId("preview")).toBeNull();
-        expect(screen.getByTestId("header").getAttribute("data-inbox")).toBe("false");
+        expect(screen.getByTestId("account").getAttribute("data-inbox")).toBe("false");
     });
     it("shows the calm no-access screen on a direct address of another page", async () => {
         getManageAccess.mockResolvedValue(juryAccess);
@@ -121,7 +122,7 @@ describe("ManagerShell for a juror who is no organiser", () => {
         expect(await screen.findByText("page")).toBeTruthy();
         expect(screen.getByText("Підготовка заходу")).toBeTruthy();
         expect(screen.getAllByText("Персонал").length).toBeGreaterThan(1);
-        expect(screen.getByTestId("header").getAttribute("data-inbox")).toBe("true");
+        expect(screen.getByTestId("account").getAttribute("data-inbox")).toBe("true");
         expect(screen.getByTestId("setup-chip")).toBeTruthy();
         expect(nav.replace).not.toHaveBeenCalled();
     });

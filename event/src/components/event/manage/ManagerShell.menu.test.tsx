@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({usePathname: () => "/manage/teams", useRouter
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: vi.fn(async () => ({ID: "u1", Email: "mod@b.test", Role: "user", FirstName: "", LastName: "", Picture: ""})), getCatalogAccess: vi.fn(async () => false), profilePictureUrl: () => ""}));
 vi.mock("@/api/authAPI", () => ({signOut: vi.fn()}));
 vi.mock("@/components/event/InboxButton", () => ({InboxButton: () => <button type="button">Вхідні</button>}));
-vi.mock("./setup/SetupChip", () => ({SetupChip: () => null}));
+vi.mock("./setup/SetupChip", () => ({SetupCount: () => null}));
 vi.mock("./analytics/useAnalyticsAccess", () => ({useAnalyticsAccess: () => ({data: null})}));
 vi.mock("../SiteBanners", () => ({SiteBannerBar: () => null}));
 vi.mock("@/api/manage", async original => ({
@@ -24,7 +24,13 @@ import {ManagerShell} from "./ManagerShell";
 const event = {EventID: "e1", Name: "Захід", Tag: "ev", LogoURL: "", Registration: 1} as unknown as PublicEventInfo;
 afterEach(cleanup);
 
-async function shell() {
+// A phone: the top bar holds the bell and the account.
+function phone() {
+    window.matchMedia = ((query: string) => ({matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {}})) as unknown as typeof window.matchMedia;
+}
+
+async function shell(narrow = true) {
+    if (narrow) phone();
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     render(<QueryClientProvider client={client}><ManagerShell event={event}><p>Сторінка</p></ManagerShell></QueryClientProvider>);
     return screen.findByRole("button", {name: t("manage.shell.openMenu")});
@@ -72,7 +78,7 @@ describe("panel phone menu", () => {
         const original = window.matchMedia;
         window.matchMedia = (() => query) as unknown as typeof window.matchMedia;
         try {
-            const toggle = await shell();
+            const toggle = await shell(false);
             fireEvent.click(toggle);
             expect(document.getElementById("main")!.hasAttribute("inert")).toBe(true);
             query.matches = true;

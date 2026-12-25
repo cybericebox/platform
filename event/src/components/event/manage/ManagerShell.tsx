@@ -18,7 +18,9 @@ import {OutageShell} from "../OutageShell";
 import {NoAccessScreen} from "../NoAccessScreen";
 import {SignInRedirect} from "../SignInRedirect";
 import {useAnalyticsAccess} from "./analytics/useAnalyticsAccess";
-import {SetupChip} from "./setup/SetupChip";
+import {SetupCount} from "./setup/SetupChip";
+import {ManagerSideAccount} from "./ManagerSideAccount";
+import {useMediaQuery} from "@/utils/useMediaQuery";
 import {ManagerSidebar} from "./ManagerSidebar";
 import {useWaitingReports} from "./review/useWaitingReports";
 import {useDrawerContract} from "./useDrawerContract";
@@ -50,6 +52,8 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
     const menuRef = useRef<HTMLButtonElement>(null);
     const scrollRef = useRef<HTMLElement>(null);
     useScrollMemory(scrollRef);
+    // Wide screens have no top bar: the bell and the account stand in the side menu.
+    const desktop = useMediaQuery("(min-width: 768px)", false);
     const crumbsRef = useRef<HTMLOListElement>(null);
     const actionsRef = useRef<HTMLDivElement>(null);
     const closeDrawer = useCallback(() => setDrawerOpen(false), []);
@@ -128,14 +132,14 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
         <div className={`ib-admin-shell event-manage-shell${drawerOpen ? " is-drawer-open" : ""}`}>
         <SkipLink />
         <div className="ib-admin-shell__layout">
-            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
+            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} desktop={desktop} setupCount={!jury && <SetupCount eventID={event.EventID} />} preview={access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />} account={<ManagerSideAccount event={event} inbox={!jury} />} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
             <div className="ib-admin-shell__main">
                 <header className="ib-topbar">
                     <button ref={menuRef} className="ib-topbar__icon-btn ib-topbar__menu" type="button" aria-label={drawerOpen ? t("manage.shell.closeMenu") : t("manage.shell.openMenu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>{drawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
                     <ol ref={crumbsRef} className="ib-topbar__crumbs">{(crumbs ?? [{label: t("manage.nav.eventManagement")}]).map((crumb, index, all) => index === all.length - 1
                         ? <li key={index} aria-current="page">{crumb.label}</li>
                         : <li key={index}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}</ol>
-                    <div ref={actionsRef} className="ib-topbar__actions">{!jury && <SetupChip eventID={event.EventID} />}{access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />}{!access.data.CanManage && !jury && <span className="event-manage-mode">{t("manage.shell.readOnly")}</span>}<EventHeaderActions event={event} authenticated inbox={!jury} /></div>
+                    <div ref={actionsRef} className="ib-topbar__actions">{!desktop && <EventHeaderActions event={event} authenticated inbox={!jury} />}</div>
                 </header>
                 <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen framed title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : <>{!jury && <ModulesBar eventID={event.EventID} />}{children}</>}</ManagerContext.Provider></main>
             </div>

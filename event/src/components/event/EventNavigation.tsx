@@ -5,7 +5,7 @@ import {useLayoutEffect, useMemo, useRef, useState, type MouseEvent} from "react
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {Bell, ChevronDown, Menu, UserRound, X} from "lucide-react";
+import {Bell, ChevronDown, ChevronsUpDown, Menu, UserRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
 import {getManagePages} from "@/api/manage";
@@ -58,7 +58,8 @@ function identityHref(path: string, event: PublicEventInfo) {
 // The shared account menu (components/user-menus): what this site shows in it. The event's own item follows the platform links.
 
 // tower: the trigger of the participant sidebar (avatar, name and the team name under it) and the menu opens upward.
-export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}}) {
+// side: the trigger at the bottom of the organiser side menu, the same as in admin; the menu opens upward.
+export function AccountMenu({event, approved, pinned, theme, tower, side = false}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}; side?: boolean}) {
     const t = useT()
     const [signOutError, setSignOutError] = useState(false);
     const router = useRouter();
@@ -118,9 +119,16 @@ export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pi
         onCookies={openConsentSettings}
         onSignOut={() => navigate(() => void performLeave())}
         error={signOutError ? t("account.signOutFailed") : undefined}
-        side={tower ? "top" : "bottom"}
-        align={tower ? "start" : "end"}
-        trigger={tower ? <button className="ib-tower__who" type="button" aria-label={t("accountMenu.label")}>
+        side={tower || side ? "top" : "bottom"}
+        align={tower || side ? "start" : "end"}
+        trigger={side ? <button className="ib-admin-side__user" type="button" aria-label={t("accountMenu.label")}>
+            <span className="ib-admin-side__avatar" aria-hidden="true">{picture
+                // eslint-disable-next-line @next/next/no-img-element -- the API returns an origin-specific media URL; this app is statically exported
+                ? <img src={picture} alt="" referrerPolicy="no-referrer" />
+                : avatar}</span>
+            <span className="ib-admin-side__person"><b data-overflow-tip={fullName}>{fullName}</b></span>
+            <ChevronsUpDown className="event-manage-side__switch" aria-hidden="true" />
+        </button> : tower ? <button className="ib-tower__who" type="button" aria-label={t("accountMenu.label")}>
             <span className="ib-tower__avatar" aria-hidden="true">{picture
                 // eslint-disable-next-line @next/next/no-img-element -- the API returns an origin-specific media URL; this app is statically exported
                 ? <img src={picture} alt="" width={32} height={32} referrerPolicy="no-referrer" />

@@ -5,7 +5,7 @@ import {createContext, useContext, useEffect, useId, useLayoutEffect, useRef, us
 // truncated shows the hint only while the trigger's text is actually cut off by an ellipsis;
 // silent keeps a purely visual bubble out of the accessibility tree (its text is read elsewhere);
 // help marks a «?» button whose only job is the bubble: a click, tap, Enter or Space toggles it.
-type EventTooltipProps = {content: ReactNode; children: (id: string) => ReactNode; placement?: "top" | "bottom"; className?: string; truncated?: boolean; silent?: boolean; floating?: boolean; help?: boolean};
+type EventTooltipProps = {content: ReactNode; children: (id: string) => ReactNode; placement?: "top" | "bottom" | "right"; className?: string; truncated?: boolean; silent?: boolean; floating?: boolean; help?: boolean};
 
 // Inside panels that scroll on their own (the live editor), an inline bubble
 // would be cut off at the panel edge: this makes every tooltip under it float.
@@ -35,6 +35,11 @@ function FloatingEventTooltip({content, children, className, silent = false, pla
         node.showPopover?.();
         const rect = trigger.getBoundingClientRect();
         const box = node.getBoundingClientRect();
+        if (placement === "right") {
+            node.style.left = `${rect.right + 8}px`;
+            node.style.top = `${Math.max(12, Math.min(window.innerHeight - box.height - 12, rect.top + (rect.height - box.height) / 2))}px`;
+            return;
+        }
         const below = placement === "bottom" || rect.top - box.height - 8 < 12;
         node.style.left = `${Math.max(12, Math.min(window.innerWidth - box.width - 12, rect.left + (rect.width - box.width) / 2))}px`;
         node.style.top = `${Math.max(12, Math.min(window.innerHeight - box.height - 12, below ? rect.bottom + 8 : rect.top - box.height - 8))}px`;

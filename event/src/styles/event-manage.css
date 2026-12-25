@@ -9,10 +9,8 @@
 .event-manage-visually-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
 
 /* Event manager pages reuse the admin shell locally, with event-owned tokens. */
-.event-manage-shell .ib-admin-side__head{min-height:var(--ib-topbar-h)}
 .event-manage-shell .ib-admin-side__title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .event-manage-shell .ib-topbar__icon-btn svg{width:18px;height:18px}
-.event-manage-mode{font-size:var(--ib-fs-12);color:var(--ib-dim);white-space:nowrap}
 .event-manage-entry{gap:var(--ib-2);white-space:nowrap}
 @media(max-width:767px){.ib-navbar__actions>.event-manage-entry{display:none}}
 /* Page frame, one rule for every /manage page and sub-tab: the page's left edge sits on the title and tab bar
@@ -359,7 +357,7 @@ textarea.event-join-input{min-height:calc(attr(rows type(<number>),2)*1lh + 2*va
 .event-manage-preview__accent{color:var(--ib-accent);font-weight:var(--ib-w-semibold)}
 .event-manage-preview__note{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 @media(max-width:1100px){.event-manage-grid{grid-template-columns:minmax(0,1fr)}.event-manage-preview{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.event-manage-preview__head,.event-manage-preview__note{grid-column:1/-1}}
-@media(max-width:640px){.event-manage-heading{flex-direction:column}.event-manage-section{padding:var(--ib-4)}.event-manage-fields-two,.event-manage-fields-three,.event-manage-preview{grid-template-columns:minmax(0,1fr)}.event-manage-preview__head,.event-manage-preview__note{grid-column:auto}.event-manage-mode{display:none}}
+@media(max-width:640px){.event-manage-heading{flex-direction:column}.event-manage-section{padding:var(--ib-4)}.event-manage-fields-two,.event-manage-fields-three,.event-manage-preview{grid-template-columns:minmax(0,1fr)}.event-manage-preview__head,.event-manage-preview__note{grid-column:auto}}
 .event-manage-status{display:inline-flex;align-items:center;gap:var(--ib-2);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-pill);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold);white-space:nowrap}
 .event-manage-check{display:flex;align-items:flex-start;gap:var(--ib-3);padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);cursor:pointer}
 .event-manage-check input,.event-manage-choice-group input{accent-color:var(--ib-action);margin-top:3px;flex:none}
@@ -949,16 +947,44 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-resource-plan__basis{margin-left:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular)}
 
 /* sidebar leftovers that are not in the DS: tooltip wrapper, add-page link, pages error line */
-.event-manage-sidebar__tip{flex:1;min-width:0}
-/* A long page name takes a second line: the list stays as wide as the menu and the name is never cut. */
-.event-manage-shell .ib-admin-side__items{grid-template-columns:minmax(0,1fr)}
-.event-manage-shell .ib-admin-side__items .ib-admin-side__item{padding-right:var(--ib-2)}
-.event-manage-shell .ib-admin-side__items .ib-admin-side__label{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+/* The organiser side menu: the same look as the admin one (admin/src/styles/app.css, «Menu badge» and «folded»). */
+.event-manage-shell .ib-admin-side,.event-manage-shell .ib-topbar{--ib-fs-14:13px}
+.event-manage-shell .ib-admin-side__heading .ib-admin-side__label{white-space:normal;line-height:1.25}
+.event-manage-shell .ib-admin-side__count{margin-left:auto;min-width:20px;padding:0 6px;border-radius:var(--ib-r-pill);background:var(--ib-on-brand);color:var(--ib-brand);font:var(--ib-w-semibold) var(--ib-fs-12)/20px var(--ib-font);text-align:center;font-variant-numeric:tabular-nums}
+.event-manage-shell .event-setup-count.is-blocked{background:var(--ib-danger);color:var(--ib-btn-on-danger)}
+.event-manage-shell .ib-admin-side__fold{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--ib-r);background:none;color:var(--ib-on-brand-3);cursor:pointer}
+.event-manage-shell .ib-admin-side__fold:hover{background:var(--ib-brand-hover);color:var(--ib-on-brand)}
+.event-manage-shell .ib-admin-side__fold svg{width:14px;height:14px}
+.event-manage-shell .ib-admin-side__user{min-height:var(--ib-nav-item-h);gap:9px;padding:var(--ib-1) var(--ib-3) var(--ib-1) 9px}
+.event-manage-shell .ib-admin-side__avatar{width:24px;height:24px;font-size:10px;overflow:hidden}
+.event-manage-shell .ib-admin-side__avatar img{width:100%;height:100%;object-fit:cover}
+.event-manage-shell .ib-admin-side__person{flex:1}
+.event-manage-side__switch{width:16px;height:16px;flex:none;color:var(--ib-on-brand-3)}
+.event-manage-shell .ib-admin-side__title .event-manage-mode{color:var(--ib-on-brand-3)}
+/* a tooltip around an item of a folded menu keeps the item's full width */
+.ib-admin-side .ib-admin-side__nav .ib-tip,.ib-admin-side .ib-admin-side__foot .ib-tip{display:flex}
+.ib-admin-side .ib-admin-side__nav .ib-tip>.ib-admin-side__item,.ib-admin-side .ib-admin-side__foot .ib-tip>.ib-admin-side__item{flex:1;min-width:0}
+/* a button among the menu rows: the participant preview, busy while it is torn down */
+.event-manage-shell button.event-preview-entry{width:100%}
+.event-preview-entry .event-btn__faces{display:grid;flex:1;justify-items:start}
+.event-preview-entry .event-btn__face{justify-content:flex-start;width:100%}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__head{flex-direction:column;gap:var(--ib-2);padding:var(--ib-3) 0}
+.event-manage-shell .ib-admin-side[data-folded] .event-manage-brand{flex:none}
+.event-manage-shell .ib-admin-side[data-folded] :is(.ib-admin-side__title,.ib-admin-side__label,.ib-admin-side__person){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__section{display:flex;flex-direction:column}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__item{justify-content:center;padding:0}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__item>svg~svg,.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__user>svg{display:none}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__heading[data-current]{background:var(--ib-admin-active);color:var(--ib-on-brand)}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__user{justify-content:center;padding:var(--ib-1) 0}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__count{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;line-height:16px}
+.event-manage-shell .ib-admin-side[data-folded] .ib-admin-side__item{position:relative}
+.event-manage-shell .ib-admin-side[data-folded] .event-btn__faces{flex:none;justify-items:center}
+.event-manage-shell .ib-admin-side[data-folded] .event-btn__face{justify-content:center}
+.event-manage-shell .ib-admin-side[data-folded] .event-btn__face--busy{font-size:0;gap:0}
 .event-manage-sidebar__add{color:var(--ib-on-brand-3)}
 .event-manage-sidebar__error{padding:var(--ib-2) var(--ib-3);color:var(--ib-on-brand-3);font-size:var(--ib-fs-13);line-height:var(--ib-lh-body)}
 .event-manage-sidebar__error button{padding:0;border:0;background:none;color:var(--ib-on-brand);font:inherit;text-decoration:underline;cursor:pointer}
-.ib-admin-side__foot .ib-tip{display:flex}
-.ib-admin-side__foot .ib-tip>.ib-admin-side__item{flex:1;min-width:0}
+.event-manage-shell .ib-admin-side[data-folded] .event-manage-sidebar__error{display:none}
 .event-preview-restore{max-width:100%;white-space:normal}
 .event-preview-restore svg{flex-shrink:0}
 .event-preview-heading>h2{font-size:var(--ib-fs-16)}

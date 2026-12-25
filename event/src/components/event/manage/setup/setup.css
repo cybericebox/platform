@@ -21,13 +21,5 @@
 .event-setup .event-manage-setup__progress-track{background:color-mix(in srgb,var(--ib-on-brand) 25%,transparent)}
 .event-setup .event-manage-setup__progress-track span{background:var(--ib-on-brand)}
 
-.event-setup-chip{display:inline-flex;align-items:center;gap:var(--ib-2);height:28px;padding:0 var(--ib-3);border-radius:var(--ib-r-pill);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold);text-decoration:none;white-space:nowrap}
-.event-setup-chip:hover{text-decoration:none;background:var(--ib-line)}
-.event-setup-chip.is-blocked{background:var(--ib-danger-bg);color:var(--ib-danger)}
-.event-setup-chip.is-done{background:transparent;color:var(--ib-dim);font-weight:var(--ib-w-regular)}
-.event-setup-chip__track{display:block;width:36px;height:4px;border-radius:var(--ib-r-pill);background:var(--ib-line);overflow:hidden}
-.event-setup-chip__track span{display:block;height:100%;border-radius:inherit;background:var(--ib-accent);transition:width var(--ib-dur-move) var(--ib-ease)}
-.event-setup-chip.is-blocked .event-setup-chip__track span{background:var(--ib-danger)}
-@media(max-width:640px){.event-setup-chip__track{display:none}}
 .event-setup__body .event-setup__warning{display:flex;align-items:flex-start;gap:var(--ib-2);color:var(--ib-warn)}
 .event-setup__warning svg{flex:none;margin-top:2px}
