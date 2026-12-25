@@ -19,6 +19,15 @@ import (
 	"testing"
 	"time"
 
+	accessHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/accessRole"
+	assistantHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/assistant"
+	calendarHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantRunRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/brainConnectionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/resourceCalendarRepo"
+	accessUseCase "github.com/cybericebox/platform/backend/internal/useCase/access"
+	assistantUseCase "github.com/cybericebox/platform/backend/internal/useCase/assistant"
+	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
@@ -174,7 +183,9 @@ type catalogWorld struct {
 	// guard is what the gate and the use cases ask.
 	guard               *guard.Guard
 	proposal, elevation uuid.UUID
-	markers             map[string]string
+	// grant is a role given on the catalog module, for the routes that change one.
+	grant   uuid.UUID
+	markers map[string]string
 }
 
 // factorsOfWorld: everybody has a second factor but the callers marked without one.
@@ -201,6 +212,14 @@ type absent struct{ exerciseHandler.IUseCase }
 type keeping struct{ *testhelpers.MemoryStorage }
 
 func (keeping) Remove(context.Context, string) error { return nil }
+
+// accessUseCases is what the handler of roles and grants is wired to; the staff of an event is not of the catalog.
+type accessUseCases struct {
+	*accessUseCase.Roles
+	absentAccess
+}
+
+type absentAccess struct{ accessHandler.IUseCase }
 
 // signIn is the real sign-in of requests without the journal of actions, and with no session ever confirmed afresh.
 type signIn struct{ *authUseCase.AuthUseCase }
@@ -363,6 +382,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	w.exec(`INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 2, $3)`, w.events["own"], participant, now)
 	w.exec(`INSERT INTO event_configs (event_id, participation, registration, scoreboard_visibility, participants_visibility, created_at, updated_at, sign_in_code_enabled) VALUES ($1, 0, 0, 0, 0, $2, $2, true) ON CONFLICT (event_id) DO UPDATE SET sign_in_code_enabled = true`, w.events["own"], now)
 	w.other = person("somebody-else", userModel.UserStatusActive)
+	w.must(conns.QueryRow(ctx, `SELECT id FROM module_access_grants WHERE exercise_id = $1 AND role_key = $2 AND subject_type = 'user'`, w.modules[0].id, rights.RoleModuleReads).Scan(&w.grant))
 	// The sessions of the sign-in code of the own event.
 	for _, c := range slices.Clone(w.callers) {
 		if c.name == "author" || c.name == "participant" {
@@ -470,6 +490,14 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		w.stored[owner] = stored.ID
 	}
 
+	// The other handlers of the catalog: who has access, the resources of test laboratories and the runs of the brain,
+	// which is not connected here.
+	accessUC := accessUseCase.New(q, postgres.NewUnitOfWorker[accessUseCase.Repository](uows), factors, nil)
+	calendarUC := calendarUseCase.New(calendarUseCase.Dependencies{Store: resourceCalendarRepo.New(q)})
+	assistantUC := assistantUseCase.New(assistantUseCase.Dependencies{Store: brainConnectionRepo.New(q), Cipher: key,
+		Runs:  assistantRunRepo.New(q).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](uows)),
+		Users: userRepo.New(q), Labs: w.uc, Tasks: w.uc})
+
 	w.hosts = config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: catalogSessionKey, Hosts: w.hosts, SessionIdleTTL: 240 * time.Hour}
 	w.runtime = session.NewRuntime(session.RuntimeConfig{Sealer: key, Source: noRevocations{}, StaleAfter: time.Hour})
@@ -482,6 +510,10 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		router := gin.New()
 		router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusInternalServerError) }), response.WithErrorHandler)
 		exerciseHandler.NewExerciseAPIHandler(catalogUseCases{ExerciseUseCase: w.uc, MediaUseCase: mediaUC}, prot).Init(router.Group("api"))
+		accessHandler.New(accessUseCases{Roles: accessUC}, prot).Init(router.Group("api"))
+		calendarHandler.NewResourceCalendarAPIHandler(calendarUC, prot).Init(router.Group("api"))
+		assistantHandler.NewMeasure(assistantUC, prot).Init(router.Group("api"))
+		assistantHandler.NewOpponent(assistantUC, prot).Init(router.Group("api"))
 		return router
 	}
 	w.router = engine(auth)
@@ -580,7 +612,7 @@ func (w *catalogWorld) line(out *strings.Builder, what string, ask func(catalogC
 
 // variant is one request of a route.
 type variant struct {
-	label, path, body, contentType string
+	label, path, body, contentType, query string
 }
 
 // variants are the requests of a route: per module for what is about a module or its file, own and foreign for what
@@ -633,8 +665,12 @@ func (w *catalogWorld) variants(method, route string) []func(catalogCaller) vari
 							path[i] = m.file.String()
 						case s == ":proposalID":
 							path[i] = w.proposal.String()
+						case s == ":grantID" && m.name == "catalog":
+							path[i] = w.grant.String()
 						case s == ":elevationID":
 							path[i] = w.elevation.String()
+						case s == ":index" && strings.Contains(route, "/opponents/"):
+							path[i] = "1" // opponents are counted from one
 						case s == ":index", s == ":port":
 							path[i] = "0"
 						case owned[s] != nil:
@@ -651,7 +687,7 @@ func (w *catalogWorld) variants(method, route string) []func(catalogCaller) vari
 					if strings.Contains(label, "(foreign)") {
 						by = w.other
 					}
-					return variant{label: label, path: strings.Join(path, "/"), body: strings.NewReplacer("{{archive}}", w.archives[by].String(), "{{stored}}", w.stored[by].String()).Replace(body.body), contentType: body.contentType}
+					return variant{label: label, path: strings.Join(path, "/") + body.query, body: strings.NewReplacer("{{archive}}", w.archives[by].String(), "{{stored}}", w.stored[by].String()).Replace(body.body), contentType: body.contentType}
 				})
 			}
 		}
@@ -669,6 +705,14 @@ func (w *catalogWorld) bodies(method, route string, m catalogModule) []variant {
 	}
 	one := func(body string) []variant { return []variant{{body: body}} }
 	switch method + " " + strings.TrimPrefix(route, "/api/exercises") {
+	case "GET /deploys":
+		return []variant{{body: "{}"}, {label: " of one module", body: "{}", query: "?exerciseID=" + id}}
+	case "POST /:id/grants":
+		return one(`{"SubjectType":"user","SubjectID":"` + w.other.String() + `","Role":"` + rights.RoleModuleReads + `"}`)
+	case "PATCH /:id/grants/:grantID":
+		return one(`{"Role":"` + rights.RoleModuleEditor + `"}`)
+	case "PUT /:id/owner":
+		return one(`{"UserID":"` + w.other.String() + `"}`)
 	case "POST ":
 		return one(`{"Name":"new module"` + owner + `}`)
 	case "PATCH /:id":
@@ -717,6 +761,9 @@ func (w *catalogWorld) routes(t *testing.T, out *strings.Builder) {
 	routes := w.router.Routes()
 	slices.SortFunc(routes, func(a, b gin.RouteInfo) int { return strings.Compare(a.Path+" "+a.Method, b.Path+" "+b.Method) })
 	for _, r := range routes {
+		if !strings.HasPrefix(r.Path, "/api/exercises") {
+			continue // the other routes of the handlers mounted here
+		}
 		for _, build := range w.variants(r.Method, r.Path) {
 			name := "route " + r.Method + " " + strings.TrimPrefix(r.Path, "/api") + build(w.callers[0]).label
 			ask := func(router *gin.Engine) func(catalogCaller) string {
