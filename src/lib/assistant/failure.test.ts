@@ -37,7 +37,8 @@ describe("assistant failure", () => {
     }
   })
 
-  it("says that a module with several variants is not changed here", () => {
+  it("words the refusals the service names by a code", () => {
+    expect(failure(failureText("whatever", "bad_block"))).toEqual({ key: "exercises.assistant.failure.block", detail: null })
     expect(failure(failureText("whatever the service says", "several_variants"))).toEqual({ key: "exercises.assistant.failure.variants", detail: null })
   })
 })

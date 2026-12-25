@@ -1,7 +1,7 @@
 // Translates what the service sends into the page's events. The service names its fields in
 // snake_case and reports more run verdicts than the page distinguishes; both differences end here.
 import type { SseFrame } from "./sse"
-import type { AssistantEvent, AssistantEventBody, Attachment, Measure, RunVerdict, SessionStatus, SpecTask, StepStatus, TaskSpec } from "./types"
+import type { AssistantEvent, AssistantEventBody, Attachment, Measure, RunVerdict, SessionStatus, SpecNeed, SpecTask, StepStatus, TaskSpec } from "./types"
 
 type Wire = Record<string, unknown>
 
@@ -23,7 +23,7 @@ const list = (value: unknown): unknown[] => Array.isArray(value) ? value : []
 function specTasks(value: unknown): SpecTask[] | undefined {
   const tasks = list(value).flatMap((item) => {
     const w = (item && typeof item === "object" ? item : {}) as Wire
-    return text(w.name) ? [{ kind: w.kind === "theory" ? "theory" as const : "practice" as const, name: text(w.name), answer: text(w.answer), difficulty: text(w.difficulty) }] : []
+    return text(w.name) ? [{ kind: w.kind === "theory" ? "theory" as const : "practice" as const, name: text(w.name), answer: text(w.answer), difficulty: text(w.difficulty), needs: list(w.needs).filter((need): need is SpecNeed => need === "machine" || need === "files") }] : []
   })
   return tasks.length > 0 ? tasks : undefined
 }

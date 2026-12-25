@@ -30,7 +30,11 @@ export interface SpecTask {
   /** How a practice task is checked; empty when the service does not say. */
   answer: string
   difficulty: string
+  /** What the task still needs and Cyber Brain did not make; the author adds it in the editor. */
+  needs: SpecNeed[]
 }
+
+export type SpecNeed = "machine" | "files"
 
 export interface TaskSpec {
   name: string

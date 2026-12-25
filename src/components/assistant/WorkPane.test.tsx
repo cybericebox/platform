@@ -87,13 +87,20 @@ describe("WorkPane", () => {
 
   it("lists the tasks of a module and shows no empty marks", () => {
     const spec = { ...SPEC, kind: "", category: "", difficulty: "", tags: ["http"], tasks: [
-      { kind: "theory" as const, name: "Methods", answer: "", difficulty: "" }, { kind: "practice" as const, name: "Status codes", answer: "one", difficulty: "easy" },
+      { kind: "theory" as const, name: "Methods", answer: "", difficulty: "", needs: [] }, { kind: "practice" as const, name: "Status codes", answer: "one", difficulty: "easy", needs: [] },
     ] }
     render(<WorkPane view="module" state={session([{ type: "spec", spec }, { type: "status", status: "ready" }])} {...NOOP} />)
     expect(within(screen.getByRole("list", { name: "exercises.assistant.tasks" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "1Methodsed.b.kind.theory", expect.stringMatching(/^2Status codesed\.b\.kind\.one · /),
     ])
     expect(screen.queryByText(/assistant\.declared/)).toBeNull()
+  })
+
+  it("says what a task still needs", () => {
+    const spec = { ...SPEC, tasks: [{ kind: "practice" as const, name: "Shop", answer: "flag", difficulty: "easy", needs: ["machine" as const] }] }
+    render(<WorkPane view="module" state={session([{ type: "spec", spec }, { type: "status", status: "ready" }])} {...NOOP} />)
+    expect(screen.getByRole("listitem")).toHaveTextContent("exercises.assistant.needs.machine")
+    expect(screen.getByRole("status")).toHaveTextContent("exercises.assistant.needs")
   })
 
   it("speaks of changes when a module of the catalog is being edited", () => {

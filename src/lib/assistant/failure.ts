@@ -10,12 +10,14 @@ const KNOWN: [RegExp, string][] = [
   [/^editing existing tasks|^could not load the task|archive could not be read|original task's identity/, "source"],
   [/too large to edit/, "tooLarge"],
   [/several variants/, "variants"],
+  [/^the module block could not be read/, "block"],
 ]
 
 /** The codes a failure may carry; each stands for the words the page already knows. */
 const CODES: Record<string, string> = {
   unreadable: "the task archive could not be read", not_found: "could not load the task", forbidden: "could not load the task", unknown_subject: "could not load the task",
   upload_failed: "could not load the task", unavailable: "could not load the task", internal: "could not load the task", invalid_request: "could not load the task",
+  bad_block: "the module block could not be read",
   several_variants: "a task with several variants cannot be edited here yet",
   too_large: "this task is too large to edit here",
 }
