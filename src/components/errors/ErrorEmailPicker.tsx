@@ -144,8 +144,8 @@ export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
     <p className="text-xs text-muted-foreground">{t(canInvite ? "admin.errors.settings.inviteHelp" : "admin.errors.settings.selectHelp")}</p>
     {inviteError && !confirmingInvite && <p role="alert" className="text-sm text-destructive">{inviteError}</p>}
     <div className="flex flex-wrap gap-2">
-      {canCreate && <Button type="button" size="sm" className="h-auto min-h-9 whitespace-normal break-all" onClick={() => { setInviteError(""); setConfirmingInvite(true) }}>{t("admin.errors.settings.inviteAndAdd", { email })}</Button>}
-      <Button type="button" variant="outline" size="sm" disabled={inviting} onClick={onClose}>{t("confirm.cancel")}</Button>
+      {canCreate && <Button type="button" className="h-auto min-h-8 whitespace-normal break-all pointer-coarse:h-auto pointer-coarse:min-h-11" onClick={() => { setInviteError(""); setConfirmingInvite(true) }}>{t("admin.errors.settings.inviteAndAdd", { email })}</Button>}
+      <Button type="button" variant="outline" disabled={inviting} onClick={onClose}>{t("confirm.cancel")}</Button>
     </div>
   </div>
 }

@@ -181,7 +181,7 @@ export function ErrorGroupsList() {
   }
   const toolbar = canWrite && selected.size > 0
     ? <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
-      {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
+      {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
     </SelectionBar>
     : <>
       <SearchInput value={qInput} onChange={(value) => { setQInput(value); resetPage() }} label={t("admin.errors.filter.search")} />

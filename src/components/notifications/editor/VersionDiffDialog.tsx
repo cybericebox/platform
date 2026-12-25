@@ -43,7 +43,7 @@ export function VersionDiffDialog({ channel, versionId, currentId, onClose }: { 
       <div className="min-h-40 max-h-[60dvh] overflow-auto rounded-md border border-border">
         {!ready ? <LoadingArea compact label={t("admin.loading")} />
           : ready.error ? <LoadError message={t("admin.notif.diff.loadError")} error={ready.error} compact onRetry={() => setAttempt((n) => n + 1)} />
-          : !changed ? <EmptyState compact message={t("admin.notif.diff.same")} />
+          : !changed ? <EmptyState picture="doc" message={t("admin.notif.diff.same")} />
           : <ul className="font-mono text-xs">{ready.lines!.map((line, index) => <li key={index} data-kind={line.kind}
             className={`flex gap-2 whitespace-pre-wrap break-words px-3 py-1 ${line.kind === "removed" ? "bg-[var(--ib-danger-bg)] text-[var(--ib-danger)]" : line.kind === "added" ? "bg-[var(--ib-ok-bg)] text-foreground" : "text-muted-foreground"}`}>
             <span aria-hidden="true" className="w-3 shrink-0">{line.kind === "removed" ? "−" : line.kind === "added" ? "+" : ""}</span>

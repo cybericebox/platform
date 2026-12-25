@@ -40,7 +40,7 @@ export function CurrentState({ rows, includeRecent, onIncludeRecent, loadError, 
     <DataTable<CurrentLab> ariaLabel={t("admin.labs.obs.title")} columns={columns} rows={rows} rowKey={rowKey} defaultSort={{ field: "observed", direction: "desc" }}
       error={loadError ? errorCause ?? true : undefined} errorMessage={loadError} onRetry={onRetry} emptyMessage={t("admin.labs.obs.empty")}
       search={{ label: t("admin.labs.obs.search"), text: (row) => `${row.EventName} ${teamOf(row)} ${row.LabGroupName}` }}
-      actionsLabel={t("admin.labs.obs.data")} rowActions={(row) => <Button type="button" variant="ghost" size="sm" aria-expanded={open === rowKey(row)} onClick={() => setOpen((now) => now === rowKey(row) ? null : rowKey(row))}>{t("admin.labs.obs.viewMetrics")}</Button>}
+      actionsLabel={t("admin.labs.obs.data")} rowActions={(row) => <Button type="button" variant="ghost" aria-expanded={open === rowKey(row)} onClick={() => setOpen((now) => now === rowKey(row) ? null : rowKey(row))}>{t("admin.labs.obs.viewMetrics")}</Button>}
       renderDetail={(row) => open === rowKey(row) ? <div className="bg-[var(--ib-table-head)] px-4 py-2"><MonitoringFacts payload={row.Payload} /></div> : null} />
   </AnalyticsBlock>
 }

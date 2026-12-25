@@ -69,8 +69,8 @@ export function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved:
           : settings.data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
           : <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
             <div className="grid max-w-md grid-cols-2 gap-3">
-              <div className="space-y-1.5"><FieldLabel htmlFor="pool-cpu" required help={t("admin.resources.settings.cpuHelp")}>{t("admin.resources.editor.cpuMillicores")}</FieldLabel><NumberInput id="pool-cpu" value={text.cpu} onChange={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></div>
-              <div className="space-y-1.5"><FieldLabel htmlFor="pool-memory" required help={t("admin.resources.settings.memoryHelp")}>{t("admin.resources.editor.memoryMiB")}</FieldLabel><NumberInput id="pool-memory" value={text.memoryMiB} onChange={(memoryMiB) => setText({ ...text, memoryMiB })} disabled={!canWrite} /></div>
+              <div className="space-y-1"><FieldLabel htmlFor="pool-cpu" required help={t("admin.resources.settings.cpuHelp")}>{t("admin.resources.editor.cpuMillicores")}</FieldLabel><NumberInput id="pool-cpu" value={text.cpu} onChange={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></div>
+              <div className="space-y-1"><FieldLabel htmlFor="pool-memory" required help={t("admin.resources.settings.memoryHelp")}>{t("admin.resources.editor.memoryMiB")}</FieldLabel><NumberInput id="pool-memory" value={text.memoryMiB} onChange={(memoryMiB) => setText({ ...text, memoryMiB })} disabled={!canWrite} /></div>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {conflicts.length > 0 && <ul className="space-y-1 text-sm" data-testid="settings-conflicts">{conflicts.map((conflict) => <li key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center gap-2"><Badge tone="danger">{t("admin.resources.conflict.pool")}</Badge><span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span></li>)}</ul>}

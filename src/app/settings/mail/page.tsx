@@ -186,7 +186,7 @@ function SectionTitle({ id, title, help }: { id?: string; title: string; help: s
 
 function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: React.ReactNode; error?: string }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center gap-1.5">
         <label htmlFor={id} className="block text-sm font-medium">{label}</label>
         {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}

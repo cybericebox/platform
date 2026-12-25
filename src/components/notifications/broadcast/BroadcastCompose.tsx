@@ -134,7 +134,7 @@ export function BroadcastCompose() {
     { key: "start", title: t("admin.notif.broadcast.step.start"), check: () => { touch("channels"); return messageChannels(message).length > 0 }, content: <div className="flex min-h-0 flex-1 flex-col gap-4">
       {copyFailed && <p role="alert" className="text-sm text-destructive">{t("admin.notif.broadcast.copyError")}</p>}
       <ChannelsField value={message} onChange={(patch) => { set(patch); setTemplate("") }} state={state} />
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-0">
         <FieldLabel help={t("admin.notif.broadcast.template.help")}>{t("admin.notif.broadcast.template.start")}</FieldLabel>
         <TemplateList channels={message} value={template} onPick={pickTemplate} />
       </div>
@@ -146,7 +146,7 @@ export function BroadcastCompose() {
       </FieldValidation>
       <div className="flex min-h-6 shrink-0 items-center gap-2 text-sm" aria-live="polite">
         {!complete ? <span className="text-muted-foreground">{t("admin.notif.broadcast.audience.incomplete")}</span>
-          : countError ? <><span className="text-destructive">{t("admin.notif.broadcast.count.error")}</span><Button type="button" variant="outline" size="sm" onClick={() => { setCounted(null); setCountReload((n) => n + 1) }}>{t("error.load.retry")}</Button></>
+          : countError ? <><span className="text-destructive">{t("admin.notif.broadcast.count.error")}</span><Button type="button" variant="outline" onClick={() => { setCounted(null); setCountReload((n) => n + 1) }}>{t("error.load.retry")}</Button></>
           : count === null ? <Spinner size="sm" label={t("admin.notif.broadcast.count.loading")} />
           : <span className="font-medium text-foreground">{t("admin.notif.broadcast.count.value", { count })}</span>}
       </div>

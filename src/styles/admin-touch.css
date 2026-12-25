@@ -18,5 +18,6 @@
     top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2));
   }
 
-  :is([role="tab"], .ib-seg > button, button[aria-pressed], button[role="radio"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], .ib-pagination button) { min-height: 44px; }
+  /* A segment or a button inside a field frame takes the frame's height, so the whole control stays 44px. */
+  :is([role="tab"], button[aria-pressed], button[role="radio"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], .ib-pagination button):not(.ib-seg > button, [data-in-field]) { min-height: 44px; }
 }

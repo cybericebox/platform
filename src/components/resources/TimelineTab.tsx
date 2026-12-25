@@ -9,7 +9,6 @@ import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import type { ChartTheme } from "@/components/analytics/chartTheme"
 import { Button, dangerIconClass } from "@/components/ui/button"
-import { cn } from "@/utils/cn"
 import { EmptyState } from "@/components/ui/empty-state"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
@@ -106,7 +105,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   const rowActions = (reservation: Reservation) => {
     if (reservation.Kind !== "event") return null
     const name = nameOf(reservation)
-    const button = (action: string, icon: ReactNode, onClick: () => void, className?: string) => <HoverTooltip text={action}><Button type="button" variant="ghost" size="icon" className={cn("h-8 w-8", className)} aria-label={t("admin.resources.actionNamed", { action, name })} onClick={onClick}>{icon}</Button></HoverTooltip>
+    const button = (action: string, icon: ReactNode, onClick: () => void, className?: string) => <HoverTooltip text={action}><Button type="button" variant="ghost" size="icon" className={className} aria-label={t("admin.resources.actionNamed", { action, name })} onClick={onClick}>{icon}</Button></HoverTooltip>
     return <span className="inline-flex items-center gap-1">
       {button(t(canWrite ? "admin.resources.edit" : "admin.resources.view"), <Pencil className="h-4 w-4" aria-hidden />, () => onEdit({ eventID: reservation.EventID, name }))}
       {canWrite && button(t("admin.resources.replan.action"), <RefreshCw className="h-4 w-4" aria-hidden />, () => onReplan(reservation))}

@@ -87,7 +87,7 @@ function AuthorHistory({ authorId, currentId, authorName }: { authorId: string; 
     <div className="min-h-16">
       {!ready ? <LoadingArea compact label={t("admin.loading")} />
         : ready.error ? <LoadError message={t("admin.elevations.history.error")} error={ready.error} compact onRetry={() => setAttempt((n) => n + 1)} />
-        : items.length === 0 ? <EmptyState compact message={t("admin.elevations.history.none")} />
+        : items.length === 0 ? <EmptyState picture="list" message={t("admin.elevations.history.none")} />
         : <ul className="divide-y divide-border">{items.map((entry) => <li key={entry.ID} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
           <Link href={`/elevations/detail?id=${encodeURIComponent(entry.ID)}`} className="min-w-0 truncate font-medium text-primary hover:underline">{entry.ExerciseName}</Link>
           <span className="text-muted-foreground">{formatDateTime(entry.RequestedAt)}</span><StatusBadge status={entry.Status} />
@@ -214,7 +214,7 @@ export function ElevationDetail({ id }: { id: string }) {
                 {editing && <td>
                   {options.some((preset) => preset.Blocks === device.Blocks)
                     ? <Select value={String(approvedBlocks(device))} onChange={(event) => setEdit(device, Number(event.target.value))}
-                        aria-label={t("admin.elevations.edit.block", { name })} className="h-8 min-w-56">
+                        aria-label={t("admin.elevations.edit.block", { name })} className="min-w-56">
                         {options.map((preset) => <option key={preset.ID} value={preset.Blocks}>{presetName(preset.Blocks, presets)} · {sizeText(preset)}</option>)}
                       </Select>
                     : <span className="text-xs text-muted-foreground">{presetName(device.Blocks, presets)}</span>}
@@ -239,7 +239,7 @@ export function ElevationDetail({ id }: { id: string }) {
       confirmLabel={decision ? t(`admin.elevations.${decision}.confirm`) : ""}
       onConfirm={() => void confirm()}>
       {decision === "approve" && reduced && <p data-testid="elevation-reduced" className="text-sm text-foreground">{t("admin.elevations.approve.reduced")}</p>}
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label htmlFor="elevation-note" className="text-sm font-medium">{t("admin.elevations.noteLabel")}</label>
         <Textarea id="elevation-note" rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
       </div>

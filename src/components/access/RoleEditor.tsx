@@ -138,7 +138,7 @@ function RoleForm({ source, onSaved }: { source: AccessRole; onSaved: () => void
 
       <PageTabs value={tab} onChange={setTab} label={t("admin.access.roles.tabs")} tabs={[
         { value: "rights", label: t("admin.access.tab.rights"), content: <>
-          {!readOnly && <div className="mb-3 w-full max-w-sm shrink-0 space-y-1.5">
+          {!readOnly && <div className="mb-3 w-full max-w-sm shrink-0 space-y-1">
             <FieldLabel htmlFor="role-name" required>{t("admin.access.roles.name")}</FieldLabel>
             <Input id="role-name" value={name} maxLength={100} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "role-name-error" : undefined}
               onChange={(event) => { setName(event.target.value); setNameError("") }} />

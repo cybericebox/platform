@@ -1,0 +1,24 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+
+// One height for every one-line field, list and button (32px, 44px on touch screens): it is set in the shared components, and
+// nobody sets another beside them.
+const SRC = join(process.cwd(), "src")
+const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx") && !/user-menus|state-pictures/.test(name))
+const CONTROL = /<(Button|SaveButton|Input|NumberInput|PasswordInput|Select|SelectMenu|DateTimePicker|Segmented|SearchInput)\b(?:[^<>]|=>|<[^>]*>)*?>/g
+const OTHER_HEIGHT = /(?<![\w:-])(?:min-)?h-(?:[5-7]|9|1[0-2]|\[)/
+
+describe("control size", () => {
+  it("has no small or large button", () => {
+    const button = readFileSync(join(SRC, "components/ui/button.tsx"), "utf8")
+    expect(button).not.toMatch(/\n\s+(sm|lg): "/)
+    expect(button).toContain('default: "h-8 px-3 py-1 pointer-coarse:h-11"')
+  })
+
+  it.each(files)("%s sets no height of its own on a control", (name) => {
+    const text = readFileSync(join(SRC, name), "utf8")
+    const wrong = [...text.matchAll(CONTROL)].map((match) => match[0]).filter((tag) => OTHER_HEIGHT.test(tag.replace(/<[A-Z]?[a-z][^>]*>(?=[\s\S]*<)/g, "")))
+    expect(wrong.map((tag) => tag.slice(0, 160))).toEqual([])
+  })
+})

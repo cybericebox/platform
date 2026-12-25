@@ -12,7 +12,7 @@ const BLOCK = "min-h-112 sm:min-h-56"
 /** Held already includes PendingStarts and GroupServices; all amounts remain producer-owned. */
 export function ObservationFacts({ observation, stale = false }: { observation: ResourceObservation | null; stale?: boolean }) {
   const t = useT()
-  if (!observation) return <EmptyState compact className={BLOCK} message={t("admin.resources.observation.unknown")} />
+  if (!observation) return <EmptyState picture="bars" className={BLOCK} message={t("admin.resources.observation.unknown")} />
   const current = !stale && observation.ObservedAt !== null
   const unknown = !current || !observation.Complete
   const computeText = (value: ComputeView) => t("admin.labs.resources.computeValue", { cpu: decimalCpu(value.CPUMillicores), memory: decimalMemory(value.MemoryBytes) })

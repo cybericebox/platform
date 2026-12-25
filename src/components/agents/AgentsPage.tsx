@@ -164,7 +164,7 @@ export function AgentsPage() {
   }
 
   const menu = (agent: Agent) => <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.agents.actions", { name: agent.Name })}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={t("admin.agents.actions", { name: agent.Name })}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end">
       <DropdownMenuItem onSelect={() => void check(agent)}>{t("admin.agents.action.check")}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setEditing(agent)}>{t("admin.agents.action.edit")}</DropdownMenuItem>

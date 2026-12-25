@@ -298,7 +298,7 @@ function UsersList() {
   const toolbar = selectCount > 0 && hasSelect
     ? <SelectionBar count={selectCount} onClear={() => setSelected(new Set())} selectAll={canSelectAll ? { total, busy: gathering, onSelect: () => void selectAllMatching() } : undefined}>
       {bulkActions.map((action) => (
-        <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.users.bulk.${action}`)}</Button>
+        <Button key={action} type="button" variant="outline" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.users.bulk.${action}`)}</Button>
       ))}
     </SelectionBar>
     : <>
@@ -364,7 +364,7 @@ function UsersList() {
                     : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}>{cell(key, u)}</td>)}
                   <td className="ib-table__actions">
                     {canResend && u.Status === "incomplete" && selectable(u) && (
-                      <Button type="button" variant="outline" size="sm" className="min-w-max" busy={resending === u.ID} busyLabel={t("busy.sending")} onClick={() => void resend(u)}>
+                      <Button type="button" variant="outline" className="min-w-max" busy={resending === u.ID} busyLabel={t("busy.sending")} onClick={() => void resend(u)}>
                         <Send aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.users.resend.button")}
                       </Button>
                     )}

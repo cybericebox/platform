@@ -81,8 +81,8 @@ export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: 
     { key: "status", header: t("admin.resources.col.state"), className: "!whitespace-normal py-1", sortValue: (request) => STATUSES.indexOf(request.Status), filterValues: (request) => [statusOf(request)],
       cell: (request) => <><Badge tone={STATUS_TONE[request.Status]}>{statusOf(request).label}</Badge>{request.DecisionNote && <span className="mt-1 block text-xs text-muted-foreground">{request.DecisionNote}</span>}</> },
     ...(canWrite ? [{ key: "actions", header: t("admin.resources.col.actions"), cell: (request) => request.Status === "pending" && <span className="inline-flex gap-2">
-      <Button type="button" size="sm" onClick={() => open({ request, approve: true })}>{t("admin.resources.requests.approve")}</Button>
-      <Button type="button" size="sm" variant="outline" onClick={() => open({ request, approve: false })}>{t("admin.resources.requests.reject")}</Button>
+      <Button type="button" onClick={() => open({ request, approve: true })}>{t("admin.resources.requests.approve")}</Button>
+      <Button type="button" variant="outline" onClick={() => open({ request, approve: false })}>{t("admin.resources.requests.reject")}</Button>
     </span> } satisfies Column<ChangeRequest>] : []),
   ]
   return <>

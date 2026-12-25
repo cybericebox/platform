@@ -62,7 +62,7 @@ function DeviceRow({ device, canWrite, onReset, onRescue }: { device: LabDevice;
           {t("admin.labs.detail.rescue.toggle")}
         </label>
         <HoverTooltip text={t("admin.labs.detail.reset")}>
-          <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-[var(--ib-danger)] hover:bg-[var(--ib-danger-bg)] hover:text-[var(--ib-danger)]" aria-label={t("admin.labs.actionNamed", { action: t("admin.labs.detail.reset"), name: label })} onClick={() => onReset(device.Name)}>
+          <Button type="button" variant="ghost" size="icon" className="text-[var(--ib-danger)] hover:bg-[var(--ib-danger-bg)] hover:text-[var(--ib-danger)]" aria-label={t("admin.labs.actionNamed", { action: t("admin.labs.detail.reset"), name: label })} onClick={() => onReset(device.Name)}>
             <RotateCcw aria-hidden="true" className="h-4 w-4" />
           </Button>
         </HoverTooltip>
@@ -97,7 +97,7 @@ export function LabLiveView({ live, unavailable = false, canWrite, onReset, onRe
   onRescue: (device: string, enable: boolean) => void
 }) {
   const t = useT()
-  if (!live) return <EmptyState compact message={t(unavailable ? "admin.labs.detail.unavailable" : "admin.labs.detail.noLive")} />
+  if (!live) return <EmptyState picture="labs" message={t(unavailable ? "admin.labs.detail.unavailable" : "admin.labs.detail.noLive")} />
   const phase = known(PHASES, live.Phase)
   const warning = [live.ImageWarning, live.GroupImageWarning].filter(Boolean).join(", ")
   return <div className="space-y-3">
@@ -108,7 +108,7 @@ export function LabLiveView({ live, unavailable = false, canWrite, onReset, onRe
       {live.Queue?.Message && <span className="break-words text-xs text-muted-foreground">{live.Queue.Message}</span>}
       {warning && <ImageWarningIcon detail={warning} />}
     </div>
-    {live.Devices.length === 0 ? <EmptyState compact message={t("admin.labs.detail.noDevices")} />
+    {live.Devices.length === 0 ? <EmptyState picture="labs" message={t("admin.labs.detail.noDevices")} />
       : <ul className="space-y-2">{live.Devices.map((device) => <DeviceRow key={device.Name} device={device} canWrite={canWrite} onReset={onReset} onRescue={onRescue} />)}</ul>}
   </div>
 }

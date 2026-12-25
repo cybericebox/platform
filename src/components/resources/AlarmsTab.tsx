@@ -39,7 +39,7 @@ export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean;
     amountColumn("shortage", t("admin.resources.alarms.shortage"), (alarm) => alarm.Shortage),
     { key: "raised", header: t("admin.resources.alarms.raised"), sortValue: (alarm) => Date.parse(alarm.RaisedAt), cell: (alarm) => <TimeText iso={alarm.RaisedAt}>{formatDateTime(alarm.RaisedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText> },
     { key: "state", header: t("admin.resources.col.state"), sortValue: (alarm) => acked(alarm).label, filterValues: (alarm) => [acked(alarm)], cell: (alarm) => alarm.AckedAt || !canWrite ? <Badge>{acked(alarm).label}</Badge>
-      : <Button type="button" variant="outline" size="sm" busy={busy === alarm.ID} busyLabel={t("busy.confirming")} onClick={() => void acknowledge(alarm)}>{t("admin.resources.alarms.acknowledge")}</Button> },
+      : <Button type="button" variant="outline" busy={busy === alarm.ID} busyLabel={t("busy.confirming")} onClick={() => void acknowledge(alarm)}>{t("admin.resources.alarms.acknowledge")}</Button> },
   ]
   return <DataTable fill columns={columns} rows={data ?? undefined} rowKey={(alarm) => alarm.ID} loading={data === null && !error} error={data === null ? error ?? undefined : undefined} onRetry={() => void refresh(true)} ariaLabel={t("admin.resources.tabs.alarms")}
     search={{ label: t("admin.resources.alarms.search"), text: (alarm) => `${name(alarm)} ${alarm.AgentName}` }} defaultSort={{ field: "raised", direction: "desc" }} emptyMessage={t("admin.resources.alarms.empty")} errorMessage={t("admin.resources.alarms.loadError")} />

@@ -88,13 +88,13 @@ export function EmailHtmlFrame({ html, fill, className = "h-[480px]" }: { html: 
     <div className={`min-w-0 w-full overflow-hidden ${fill ? "flex min-h-0 flex-1 flex-col" : ""}`}>
       <div role="group" aria-label={t("admin.emailPreview.viewport")} className="flex shrink-0 flex-wrap gap-1 border-b border-border bg-card p-2">
         {VIEWPORTS.map(({ key, width: presetWidth, icon: Icon }) => (
-          <Button key={key} type="button" size="sm" variant={device === key ? "secondary" : "ghost"} aria-pressed={device === key} onClick={() => setDevice(key)}>
+          <Button key={key} type="button" variant={device === key ? "secondary" : "ghost"} aria-pressed={device === key} onClick={() => setDevice(key)}>
             <Icon className="mr-1.5 h-4 w-4" aria-hidden="true" />
             {t(`admin.emailPreview.${key}`)}
             <span aria-hidden="true" className="ml-1.5 text-[10px] font-normal text-muted-foreground">{presetWidth}</span>
           </Button>
         ))}
-        <HoverTooltip text={t("admin.emailPreview.expand")} className="ml-auto"><DialogTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.emailPreview.expand")}><Expand className="h-4 w-4" aria-hidden /></Button></DialogTrigger></HoverTooltip>
+        <HoverTooltip text={t("admin.emailPreview.expand")} className="ml-auto"><DialogTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={t("admin.emailPreview.expand")}><Expand className="h-4 w-4" aria-hidden /></Button></DialogTrigger></HoverTooltip>
       </div>
       <EmailViewport html={html} width={width} className={fill ? "min-h-0 flex-1" : className} />
         <DialogContent className="flex h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus() }}>

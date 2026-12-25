@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { KpiTile } from "@/components/analytics/KpiTile"
@@ -100,9 +101,8 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
         const expanded = open === user.UserID
         const Chevron = expanded ? ChevronDown : ChevronRight
         return <span className="flex items-center gap-2">
-          <button type="button" aria-expanded={expanded} aria-label={t(`${P}.toggle`, { name: userName(user) })}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => setOpen(expanded ? null : user.UserID)}><Chevron aria-hidden="true" className="h-4 w-4" /></button>
+          <Button type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-expanded={expanded} aria-label={t(`${P}.toggle`, { name: userName(user) })}
+            onClick={() => setOpen(expanded ? null : user.UserID)}><Chevron aria-hidden="true" className="h-4 w-4" /></Button>
           <span className="flex min-w-0 flex-col"><span className="font-medium text-foreground">{userName(user)}</span><span className="text-xs text-muted-foreground">{user.TeamName}</span></span>
         </span>
       } },

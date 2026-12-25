@@ -52,13 +52,13 @@ export function RoleWizard({ source, onClose, onCreated }: { source?: AccessRole
   const steps: WizardStep[] = [
     { key: "name", title: t("admin.access.roles.name"), check: () => { if (name.trim()) return true; setNameError(t("admin.access.roles.nameRequired")); return false },
       content: <div className="grid max-w-md gap-4">
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <FieldLabel htmlFor="new-role-name" required>{t("admin.access.roles.name")}</FieldLabel>
           <Input id="new-role-name" autoFocus value={name} maxLength={100} aria-required disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "new-role-name-error" : undefined}
             onChange={(event) => { setName(event.target.value); setNameError("") }} />
           {nameError && <p id="new-role-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <FieldLabel required help={t("admin.access.roles.kindHelp")}>{t("admin.access.roles.kind")}</FieldLabel>
           <Segmented<RoleKind> label={t("admin.access.roles.kind")} value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: t(`admin.access.kind.${k}`) }))} />
         </div>

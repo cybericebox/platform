@@ -48,13 +48,13 @@ export function GroupWizard({ onClose, onCreated }: { onClose: () => void; onCre
   const steps: WizardStep[] = [
     { key: "name", title: t("admin.access.groups.name"), check: () => { if (name.trim()) return true; setNameError(t("admin.access.groups.nameRequired")); return false },
       content: <div className="grid max-w-md gap-4">
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <FieldLabel htmlFor="new-group-name" required>{t("admin.access.groups.name")}</FieldLabel>
           <Input id="new-group-name" autoFocus value={name} maxLength={120} aria-required disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "new-group-name-error" : undefined}
             onChange={(event) => { setName(event.target.value); setNameError("") }} />
           {nameError && <p id="new-group-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <FieldLabel htmlFor="new-group-description" help={t("admin.access.groups.descriptionHelp")}>{t("admin.access.groups.description")}</FieldLabel>
           <Input id="new-group-description" value={description} maxLength={300} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
         </div>

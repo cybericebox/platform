@@ -1,5 +1,9 @@
 /* App-level additions to the design system copies in src/styles/ds (those are never edited by hand). */
 
+/* One control height: a segmented switch is 32px with its frame (24px segments, 44px on touch screens). */
+.ib-seg.ib-seg > button { height: 24px; }
+@media (pointer: coarse) { .ib-seg.ib-seg > button { height: 36px; } }
+
 /* The app loads Geist through next/font. */
 :root {
   --ib-font: var(--font-geist-sans), "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;

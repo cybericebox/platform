@@ -274,7 +274,7 @@ export function LogsTab() {
         list={list} columns={columns} identity="type" title={t("admin.nav.notif.logs")} rowId={(d) => d.ID} rowLabel={(d) => notifTypeLabel(d.NotificationType)}
         defs={defs} facets={(def) => getDispatchFacets(def.key, { search: list.request.search, bag: list.bag })} searchLabel={t("admin.notif.logs.search")} emptyLabel={t("admin.notif.logs.emptyFiltered")} emptyInitialLabel={t("admin.notif.logs.empty")} errorLabel={t("admin.notif.loadError")}
         actionsLabel={t("admin.notif.logs.actions")} selectable={hasFailedTarget}
-        bulk={canResend ? <Button type="button" variant="outline" size="sm" onClick={() => { setResendError(null); setResending(true) }}>{t("admin.notif.logs.resend")}</Button> : undefined}
+        bulk={canResend ? <Button type="button" variant="outline" onClick={() => { setResendError(null); setResending(true) }}>{t("admin.notif.logs.resend")}</Button> : undefined}
       />
 
       <ConfirmDialog open={resending} onCancel={() => { if (!busy) setResending(false) }} busy={busy} busyLabel={t("busy.sending")} error={resendError}
@@ -289,7 +289,7 @@ export function LogsTab() {
           ) : !detail ? (
             <LoadingArea compact label={t("admin.loading")} />
           ) : detail.Targets.length === 0 ? (
-            <EmptyState message={t("admin.notif.logs.noTargets")} compact />
+            <EmptyState picture="list" message={t("admin.notif.logs.noTargets")} />
           ) : (
             <div className="space-y-2">
               <RecipientRow userID={detail.RecipientUserID} name={detail.RecipientName} email={detail.RecipientEmail} />

@@ -11,6 +11,7 @@ import { BlockEditor } from "./BlockEditor"
 import type { BlockPreset } from "@/api/notifications/emailTemplates"
 import type { EmailBodyBlock } from "./emailBlocks"
 import type { VariableDef } from "./variableUtils"
+import { Input } from "@/components/ui/input"
 
 type Props = {
   presetId: string
@@ -59,7 +60,7 @@ export function EmailFooterEditor({ presetId, presets, variables, readOnly, onSe
     </div>
     {creating && !readOnly && <div className="mt-4 space-y-3 border-t border-border pt-4">
       <label className="block text-xs font-medium text-foreground">{t("admin.notif.editor.footerName")}
-        <input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
+        <Input value={name} onChange={(event) => setName(event.target.value)} className="mt-1" />
       </label>
       <BlockEditor value={blocks} onChange={setBlocks} variables={variables} presets={[]} onSavePreset={async () => {}} showPresetSave={false} />
       <div className="flex gap-2">

@@ -28,6 +28,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
 import { NotFoundBlock } from "@/components/ErrorPage"
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
@@ -528,7 +529,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 <label htmlFor="notification-popin-seconds" className="block text-sm font-medium text-foreground">{t("admin.notif.inapp.autoDismissMs")}</label>
                 <FieldHelp text={t("admin.notif.inapp.popInHelp")} />
               </div>
-              <input
+              <Input
                 id="notification-popin-seconds"
                 type="number"
                 min="3"
@@ -544,7 +545,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                   }
                 }}
                 placeholder={t("admin.notif.inapp.autoDismissPlaceholder")}
-                className="h-8 w-40 rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="w-40"
               />
             </div>}
 
@@ -557,7 +558,6 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 </div>
                 <Button
                   variant="outline"
-                  size="sm"
                   onClick={addAction}
                   type="button"
                   disabled={actions.length >= 1}
@@ -568,25 +568,24 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
               <div className="space-y-2" role="group" aria-label={t("admin.notif.inapp.actions")} aria-invalid={formError && actions.length > 1} aria-describedby={formError && actions.length > 1 ? "inapp-action-count-error" : undefined}>
                 {actions.map((action, i) => (
                   <div key={i} className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                    <FieldValidation label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })} error={formError && !action.label.trim() ? t("admin.notif.inapp.actionsInvalid") : ""}><input
+                    <FieldValidation label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })} error={formError && !action.label.trim() ? t("admin.notif.inapp.actionsInvalid") : ""}><Input
                       type="text"
                       value={action.label}
                       onChange={(e) => updateAction(i, "label", e.target.value)}
                       placeholder={t("admin.notif.inapp.actionLabel")}
                       aria-label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })}
-                      className="min-w-0 w-full rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="min-w-0"
                     /></FieldValidation>
-                    <FieldValidation label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })} error={(formError && (!/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) || (rejectedLinks && !validTemplateLink(action.href)) ? t("admin.notif.inapp.actionsInvalid") : ""}><input
+                    <FieldValidation label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })} error={(formError && (!/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) || (rejectedLinks && !validTemplateLink(action.href)) ? t("admin.notif.inapp.actionsInvalid") : ""}><Input
                       type="text"
                       value={action.href}
                       onChange={(e) => updateAction(i, "href", e.target.value)}
                       placeholder={t("admin.notif.inapp.actionHref")}
                       aria-label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })}
-                      className="min-w-0 w-full rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="min-w-0"
                     /></FieldValidation>
                     <Button
                       variant="outline"
-                      size="sm"
                       onClick={() => removeAction(i)}
                       type="button"
                     >

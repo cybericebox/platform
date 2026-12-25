@@ -50,13 +50,13 @@ export function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{t("admin.access.grants.add")}</DialogTitle></DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="grid gap-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <FieldLabel required>{t("admin.access.grants.role")}</FieldLabel>
             <SelectMenu ariaLabel={t("admin.access.grants.role")} value={role} onChange={setRole} disabled={busy} className="w-full" placeholder={t("admin.access.grants.choose")}
               options={sortRoles(roles)
                 .map((r) => ({ value: r.Key, label: roleName(r.Key, r.Name), group: t(`admin.access.scope.${r.Kind}`) }))} />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <FieldLabel help={t("admin.access.grants.untilHelp")}>{t("admin.access.grants.until")}</FieldLabel>
             <DateTimePicker value={until} onChange={(value) => { setUntil(value); setUntilError("") }} allowClear disabled={busy} aria-label={t("admin.access.grants.until")}
               aria-invalid={!!untilError || undefined} aria-describedby={untilError ? "grant-until-error" : undefined} />

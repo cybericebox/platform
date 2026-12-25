@@ -146,7 +146,7 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
               ) : preview.preview.HTML ? (
                 <EmailHtmlFrame html={preview.preview.HTML} className="h-40" />
               ) : (
-                <EmptyState compact message={t("admin.mail.footer.previewEmpty")} />
+                <EmptyState picture="doc" message={t("admin.mail.footer.previewEmpty")} />
               )}
             </div>
           </div>
