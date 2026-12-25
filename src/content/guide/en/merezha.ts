@@ -29,7 +29,7 @@ ${table(["Mode", "What happens", "When to use it"], [
   [c("dhcp"), "The DHCP client of the image itself takes the address.", "When the image has a client and that is part of the idea."],
   [c("none"), "The interface exists, without an address.", "The participant configures the network."],
 ])}
-${note("warn", `<strong>DHCP exists only on a gateway network with DHCP on.</strong> A device with ${c("dhcp-preset")} on a network without such a gateway does not start. The editor does not check this.`)}
+${note("warn", `<strong>DHCP exists only on a gateway network with DHCP on.</strong> Use ${c("dhcp")} and ${c("dhcp-preset")} only there: on another network the device gets no address and does not work.`)}
 ${ul([
   "Gateway subnets and participant addresses come from 10.128.0.0/9: this is the standard of the laboratory.",
   "For your own (literal) addresses use the other private ranges: 10.0.0.0 – 10.127.255.255, 172.16.0.0/12, 192.168.0.0/16.",
@@ -52,7 +52,9 @@ ${ul([
   `Routes (${c("routes")}) lead to other networks: where to and through whom. A route is needed on both sides.`,
 ])}
 <p>A router is a device with interfaces in two or more networks that forwards packets between them.</p>
-${note("warn", `<strong>Check forwarding in a test laboratory.</strong> A virtual machine is configured like any system. In a container the kernel parameter ${c("net.ipv4.ip_forward")} cannot be changed from inside, and its value depends on the installation of the platform. NAT and filtering rules need the “Extended” capability set.`)}
+${pre(`on 10.10.0.10:  routes: [{dst: 10.20.0.0/24, via: 10.10.0.1}]
+on 10.20.0.10:  routes: [{dst: 10.10.0.0/24, via: 10.20.0.1}]     router: 10.10.0.1 and 10.20.0.1`)}
+${note("note", `<strong>A container as a router.</strong> In the standard laboratory a container device forwards packets between its networks; it cannot switch that on or off itself. With a microVM and other setups check in a test laboratory. NAT and filtering rules need the “Extended” capability set.`)}
 <h2 id="names">How devices find each other</h2>
 <p>There are no device names on the network and no substitution that writes an address into the settings of a device. The gateway subnet is different every time.</p>
 ${terms([
@@ -86,7 +88,7 @@ ${pre(`topology:
 <h2 id="reach">Who reaches whom</h2>
 ${table(["From → to", "Possible", "On what condition"], [
   ["Participant → perimeter", "Yes: any port, TCP, UDP, ping.", "VPN. The participant gets a route to the gateway subnet only."],
-  ["Participant → deeper network", "Not directly.", "Only from a perimeter device: take it over, run a tunnel or a proxy on it."],
+  ["Participant → deeper network", "Not directly.", "Only through a perimeter device: the participant gets control of it by solving its task, or it has a proxy or a tunnel that is part of the module."],
   ["Device → device on one network", "Yes.", "A cable or a switch."],
   ["Device → another network", "Only through a go-between.", "A router and routes on both sides."],
   ["Device → participant", "By default no: replies only.", "“Allow reverse connections” on the VPN gateway. Only a perimeter device reaches the participant; it sees the participant’s VPN address."],

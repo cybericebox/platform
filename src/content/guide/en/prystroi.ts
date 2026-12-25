@@ -59,12 +59,12 @@ ${terms([
   ["Changing", "Expand the row; only one is open at a time."],
 ])}
 ${fieldTable([
-  [field("Interface name"), c("devices[].interfaces[].name"), "The name by which the interface is chosen in a connection (eth0).", "Latin letters, digits and . _ -; up to 15 characters; unique on the device."],
+  [field("Interface name"), c("devices[].interfaces[].name"), "The name by which the interface is chosen in a connection (eth0).", "Lower case Latin letters, digits, hyphen; starts with a letter; up to 15 characters; not lo, eda, accessport; unique on the device."],
   [field("Addressing"), c("interfaces[].ip.type"), "How the interface gets its IP address.", items("Values:", `“Static” (${c("static")}): one permanent address, with a gateway and routes if needed`, `“DHCP in the image” (${c("dhcp")}): a DHCP client inside the image takes the address`, `“DHCP from the platform” (${c("dhcp-preset")}): the platform configures the interface before the image starts`, `“No IP” (${c("none")}): an interface without an address; the participant can configure it`)],
   [field("IP address source", "For “Static”"), c("ip.addresses / ip.address_ref"), "“Manual” (an address in CIDR: 10.0.0.2/24) or from a laboratory gateway network: “from a gateway” and the gateway name plus “Host number in subnet”.", "Host number 2–254. The gateway must be in the laboratory."],
-  [field("Gateway", "For “Static”"), c("ip.gateway / ip.gateway_ref"), "The default gateway for traffic beyond the subnet.", "Optional. For a gateway network: host 1–254."],
+  [field("Gateway", "For “Static”"), c("ip.gateway / ip.gateway_ref"), "The default gateway for traffic beyond the subnet.", "Optional. For a gateway network: host 1 is the gateway itself."],
   [field("Static routes", "For “Static”; “Add route”"), c("ip.routes[]"), `“Destination network” (CIDR or a gateway network) and “Via IP” (the address of the next hop of the same IP version, or a host of a gateway network).`, "Optional."],
-  [field("MAC address", "The last optional field"), c("interfaces[].mac"), "The hardware address.", "Empty: the laboratory assigns it."],
+  [field("MAC address", "The last optional field"), c("interfaces[].mac"), "The hardware address.", "Empty: the laboratory assigns it. Your own address: unicast, not zero, not starting with 0a."],
 ])}
 <p>A network the participant has to configure themselves is written as “No IP” interfaces. The result is checked with state conditions (see “<a href="/guide/stan/">State check</a>”).</p>
 <h2 id="ports">Ports</h2>

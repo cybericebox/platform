@@ -129,7 +129,8 @@ export async function startImport(
 }
 
 /** The full example task document in both formats (the real example/exercise.yaml and its JSON form). */
-export type ImportExampleDocument = { Yaml: string; Json: string }
+export type LabExample = { Name: string; TitleUK: string; TitleEN: string; Text: string }
+export type ImportExampleDocument = { Yaml: string; Json: string; Examples?: LabExample[] }
 
 /** The guide's complete example: GET /import/example/document answers {Yaml, Json}; same rights as the example archive. */
 export function getImportExampleDocument(): Promise<ImportExampleDocument> {
