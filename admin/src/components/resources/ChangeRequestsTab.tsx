@@ -93,7 +93,7 @@ export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: 
       title={t(decision?.approve ? "admin.resources.requests.approveTitle" : "admin.resources.requests.rejectTitle", { name })}
       description={t(decision?.approve ? "admin.resources.requests.approveDescription" : "admin.resources.requests.rejectDescription")}
       confirmLabel={t(decision?.approve ? "admin.resources.requests.approve" : "admin.resources.requests.reject")}>
-      <label className="block space-y-1.5 text-sm font-medium">{t("admin.resources.requests.note")}
+      <label className="block space-y-1 text-sm font-medium">{t("admin.resources.requests.note")}
         <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
     </ConfirmDialog>
     <AllowConflictsDialog open={decision !== null && needsConflicts} busy={busy} error={dialogError} onCancel={() => { setNeedsConflicts(false); setDecision(null) }} onConfirm={() => void decide(true)} />

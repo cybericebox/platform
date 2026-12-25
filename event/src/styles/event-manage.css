@@ -41,10 +41,10 @@
 .event-manage-details>summary strong{font-size:var(--ib-fs-16)}
 .event-manage-details>summary small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-manage-details[open]>summary svg{transform:rotate(180deg)}
-.event-brand-field{display:grid;gap:var(--ib-2);min-width:0;font-size:var(--ib-fs-13)}
+.event-brand-field{display:grid;gap:var(--ib-1);min-width:0;font-size:var(--ib-fs-13)}
 .event-brand-field__head{display:inline-flex;align-items:center;gap:var(--ib-1);font-weight:var(--ib-w-medium)}
 .event-field-required{color:var(--ib-danger);font-weight:var(--ib-w-semibold)}
-.event-brand-help{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:help}
+.event-brand-help{display:inline-grid;place-items:center;width:20px;height:20px;margin-block:-4px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:help}
 .event-brand-help:hover{color:var(--ib-ink)}
 .ib-tip__bubble:has(.event-brand-tooltip-copy){max-width:300px;padding:10px 12px}
 .event-brand-tooltip-copy{white-space:pre-line;line-height:1.5}
@@ -114,7 +114,9 @@
 .event-manage-section__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ib-2);padding-top:var(--ib-4)}
 .event-manage-fields-two,.event-manage-fields-three{display:grid;gap:var(--ib-4);grid-template-columns:repeat(2,minmax(0,1fr))}
 .event-manage-fields-three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.event-manage-field{display:grid;align-content:start;gap:var(--ib-2);min-width:0;color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium)}
+/* A field: its label row, 4px, the control. The row is one line of text high, with "?" or without (margin-block of the
+   help buttons below), so fields side by side line up. */
+.event-manage-field{display:grid;align-content:start;gap:var(--ib-1);min-width:0;color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium)}
 .event-manage-field small{color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular);line-height:var(--ib-lh-ui)}
 .event-manage-input{width:100%;min-width:0;min-height:var(--ib-control-h-lg);padding:0 var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface);color:var(--ib-ink);font:var(--ib-w-regular) var(--ib-fs-14)/var(--ib-lh-ui) var(--ib-font)}
 textarea.event-manage-input{padding:var(--ib-3)}
@@ -414,7 +416,7 @@ a.event-manage-setup__step:hover{border-color:var(--ib-action);text-decoration:n
 .event-manage-page-details:not(.is-collapsed) .event-manage-page-details__toggle svg{transform:rotate(180deg)}
 .event-manage-page-details__fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-4);margin-top:var(--ib-5)}
 .event-manage-field__reset{justify-self:start;align-self:start;margin-top:var(--ib-1);padding:0;border:0;background:transparent;color:var(--ib-action);font:inherit;font-size:var(--ib-fs-12);cursor:pointer}
-.event-manage-field__label{display:grid;gap:var(--ib-2)}
+.event-manage-field__label{display:grid;gap:var(--ib-1)}
 .event-manage-field__reset:hover:not(:disabled){text-decoration:underline}
 .event-manage-field__reset:disabled{opacity:.45;cursor:default}
 .event-manage-page-slug{display:flex;align-items:center;overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper)}
@@ -498,7 +500,7 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-content-editor__field-variable:hover:not(:disabled){border-color:var(--ib-action);background:var(--ib-soft)}
 .event-content-editor__field-variable:disabled{opacity:.4;cursor:default}
 .event-content-editor__required{color:var(--ib-danger);font-weight:var(--ib-w-semibold)}
-.event-content-editor__help{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ib-dim);cursor:help}
+.event-content-editor__help{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-block:-4px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ib-dim);cursor:help}
 .event-content-editor__help:hover,.event-content-editor__help:focus-visible{color:var(--ib-ink);background:var(--ib-soft)}
 .event-content-editor__tools{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);flex-wrap:wrap}
 .event-content-editor__checkbox{display:inline-flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-13);color:var(--ib-ink)}
@@ -604,7 +606,7 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-form-preview__block{min-width:0;padding:var(--ib-3);border:2px solid transparent;border-radius:var(--ib-r);font-size:var(--ib-fs-13)}
 .event-form-preview__block.is-selected{border-color:var(--ib-action);background:var(--ib-soft)}
 .event-form-preview__block h3{margin:0;font-size:var(--ib-fs-16)}
-.event-form-preview__block .event-manage-field{gap:var(--ib-2)}
+.event-form-preview__block .event-manage-field{gap:var(--ib-1)}
 .event-form-preview__block .event-manage-field small{color:var(--ib-dim)}
 .event-form-preview__block .event-manage-field .event-form-preview__condition{color:var(--ib-action)}
 .event-form-preview__text>*{margin:0 0 var(--ib-2)}

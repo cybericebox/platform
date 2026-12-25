@@ -18,7 +18,7 @@
    validation mode is "on touched, then on change". After a failed submit focus goes to the first invalid control (IB.Field.focusFirstInvalid).
    Only the submit button shows busy; fields stay editable while saving. */
 
-.ib-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ib-field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .ib-field__row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-3)}
 .ib-field__label{font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium);color:var(--ib-ink);line-height:var(--ib-lh-ui)}
 .ib-field__opt{font-size:var(--ib-fs-13);font-weight:var(--ib-w-regular);color:var(--ib-dim);margin-left:6px}

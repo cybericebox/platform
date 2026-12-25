@@ -403,9 +403,9 @@ export function BlockEditor({
                   onChange={(label) => updateBlock(i, { ...(block as ButtonBlock), label })} />
                 <VariableRichText dotted variables={variables} value={(block as ButtonBlock).url} placeholder={t("admin.notif.editor.buttonUrl")}
                   onChange={(url) => updateBlock(i, { ...(block as ButtonBlock), url })} />
-                <label className="block text-sm">
+                <label className="flex flex-col gap-1 text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.alignment")}</span>
-                  <SelectMenu value={(block as ButtonBlock).align ?? "center"} onChange={(next) => updateBlock(i, { ...(block as ButtonBlock), align: next as "left" | "center" | "right" })} ariaLabel={t("admin.notif.editor.alignment")} options={[{ value: "left", label: t("admin.notif.editor.alignLeft") }, { value: "center", label: t("admin.notif.editor.alignCenter") }, { value: "right", label: t("admin.notif.editor.alignRight") }]} className="mt-1 w-full" />
+                  <SelectMenu value={(block as ButtonBlock).align ?? "center"} onChange={(next) => updateBlock(i, { ...(block as ButtonBlock), align: next as "left" | "center" | "right" })} ariaLabel={t("admin.notif.editor.alignment")} options={[{ value: "left", label: t("admin.notif.editor.alignLeft") }, { value: "center", label: t("admin.notif.editor.alignCenter") }, { value: "right", label: t("admin.notif.editor.alignRight") }]} className="w-full" />
                 </label>
               </div>
             )}
@@ -468,13 +468,13 @@ export function BlockEditor({
                   }
                   placeholder={t("admin.notif.editor.altPlaceholder")}
                 />
-                <label className="block text-sm">
+                <label className="flex flex-col gap-1 text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.alignment")}</span>
                   <SelectMenu value={(block as ImageBlock).align ?? "center"}
                     onChange={(next) => updateBlock(i, { ...(block as ImageBlock), align: next as "left" | "center" | "right" })}
                     ariaLabel={t("admin.notif.editor.alignment")}
                     options={[{ value: "left", label: t("admin.notif.editor.alignLeft") }, { value: "center", label: t("admin.notif.editor.alignCenter") }, { value: "right", label: t("admin.notif.editor.alignRight") }]}
-                    className="mt-1 w-full" />
+                    className="w-full" />
                 </label>
               </div>
             )}
@@ -515,7 +515,7 @@ export function BlockEditor({
 
             {block.type === "logo" && (
               <div className="space-y-2">
-                <label className="block text-sm">
+                <label className="flex flex-col gap-1 text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.alignment")}</span>
                   <SelectMenu
                     value={(block as LogoBlock).align ?? "center"}
@@ -528,10 +528,10 @@ export function BlockEditor({
                       { value: "center", label: t("admin.notif.editor.alignCenter") },
                       { value: "right", label: t("admin.notif.editor.alignRight") },
                     ]}
-                    className="mt-1 w-full"
+                    className="w-full"
                   />
                 </label>
-                <label className="block text-sm">
+                <label className="flex flex-col gap-1 text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.logoWidth")}</span>
                   <Input
                     type="number"
@@ -542,7 +542,7 @@ export function BlockEditor({
                     onChange={(e) =>
                       updateBlock(i, { ...(block as LogoBlock), width_px: parseInt(e.target.value, 10) || 64 })
                     }
-                    className="mt-1"
+                    className=""
                   />
                 </label>
               </div>
