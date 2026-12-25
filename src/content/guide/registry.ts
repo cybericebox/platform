@@ -53,9 +53,3 @@ export const GUIDE_LOADERS: Record<Lang, Record<GuidePageSlug, () => Promise<Gui
     rekomendatsii: () => import("./en/rekomendatsii"),
   },
 }
-
-/** The “Copy for LLM” digest of the overview page. */
-export const DIGEST_LOADERS: Record<Lang, () => Promise<string>> = {
-  uk: () => import("./llm").then((m) => m.llmDigest),
-  en: () => import("./en/llm").then((m) => m.llmDigest),
-}

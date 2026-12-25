@@ -1596,6 +1596,7 @@
   "exercises.guide.copyLlm": "Скопіювати для LLM",
   "exercises.guide.copyLlmHint": "Скопіювати стислий виклад посібника для LLM",
   "exercises.guide.copy": "Копіювати",
+  "exercises.guide.copying": "Копіюємо…",
   "exercises.guide.copied": "Скопійовано",
   "exercises.guide.copyFailed": "Не вдалося скопіювати",
   "exercises.guide.copyActive": "Копіювати {format}",

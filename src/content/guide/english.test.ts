@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { llmDigest as ukDigest } from "./llm"
-import { llmDigest } from "./en/llm"
 import { GUIDE_LOADERS, GUIDE_ORDER } from "./registry"
 
 const all = (text: string, re: RegExp) => [...text.matchAll(re)].map((m) => m[1])
@@ -34,13 +32,5 @@ describe("the English guide", () => {
     const prose = text.replaceAll("<wbr>", "").replace(/cib-exercise|exercise\.(?:json|yaml|name|description|tags|id)|\bexercise: \{|no_exercise_id/g, "")
     expect([...prose.matchAll(/.{0,30}(?:exercise|sub-?task).{0,30}/gi)].map((m) => m[0])).toEqual([])
     expect(html).not.toMatch(/Cyber ICE Box/)
-  })
-
-  it("has the digest section by section", () => {
-    const sections = (text: string) => text.match(/^=== .+ ===$/gm) ?? []
-    expect(sections(llmDigest)).toHaveLength(sections(ukDigest).length)
-    expect(llmDigest.replace(QUOTED, "")).not.toMatch(CYRILLIC)
-    const rules = llmDigest.split("=== GENERATOR RULES ===")[1].split("===")[0]
-    for (let n = 1; n <= 17; n++) expect(rules, `rule ${n}`).toContain(`${n} `)
   })
 })

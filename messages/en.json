@@ -1596,6 +1596,7 @@
   "exercises.guide.copyLlm": "Copy for LLM",
   "exercises.guide.copyLlmHint": "Copy a plain-text digest of the guide for an LLM",
   "exercises.guide.copy": "Copy",
+  "exercises.guide.copying": "Copying…",
   "exercises.guide.copied": "Copied",
   "exercises.guide.copyFailed": "Could not copy",
   "exercises.guide.copyActive": "Copy {format}",
