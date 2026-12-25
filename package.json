@@ -14,6 +14,7 @@
     "start": "next start -p 3005",
     "lint": "eslint .",
     "sync:errors": "node scripts/sync-error-catalog.mjs",
+    "sync:icons": "node scripts/sync-topology-icons.mjs",
     "sync:ds": "node scripts/ds-sync.mjs",
     "check:ds": "node scripts/ds-sync.mjs --check",
     "typecheck": "tsc --noEmit",
