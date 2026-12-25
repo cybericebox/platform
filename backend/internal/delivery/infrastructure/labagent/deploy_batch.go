@@ -2,7 +2,6 @@ package labagent
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -369,14 +368,14 @@ type labSend struct {
 func newLabSend(st *batchStage) labSend {
 	meta := st.in.meta
 	creds := registryCredentials(meta.PullCredentials)
-	h := sha256.New()
-	h.Write(st.specJSON)
+	// The key is the content itself: it only groups equal variants of one call in memory, so there is nothing to hash.
+	var key strings.Builder
+	key.Write(st.specJSON)
 	for _, cr := range creds {
-		h.Write([]byte{0})
-		h.Write([]byte(cr.GetRegistry() + "\x00" + cr.GetUsername() + "\x00" + cr.GetPassword()))
+		key.WriteString("\x00" + cr.GetRegistry() + "\x00" + cr.GetUsername() + "\x00" + cr.GetPassword())
 	}
 	return labSend{
-		idx: st.idx, key: string(h.Sum(nil)), spec: st.specJSON, creds: creds,
+		idx: st.idx, key: key.String(), spec: st.specJSON, creds: creds,
 		item: &labpb.LabItem{
 			ExpectedGroupUid: st.expectedGroupUID,
 			LabGroup:         st.in.group,
