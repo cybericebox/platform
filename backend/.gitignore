@@ -1,0 +1,30 @@
+docs/
+.worktrees/
+.superpowers/
+.env
+.idea/
+.claude/
+.DS_Store
+graphify-out/
+
+# Local agent tooling notes
+.superpowers/
+docs/superpowers/
+
+# Test-data generator: accounts and their password (mise run seed)
+.seed-credentials
+
+# Local workspace file (mise run work): points the build at ../../laboratory
+go.work
+go.work.sum
+
+# Local development worktrees
+.worktrees/
+
+# Agent development files (kept locally, not in git)
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.superpowers/
+/docs/superpowers/
+/.worktrees/
