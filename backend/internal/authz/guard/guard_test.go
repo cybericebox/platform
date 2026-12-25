@@ -46,7 +46,7 @@ func onAll(rs ...rights.Right) rights.Grants {
 }
 
 func setup(grants rights.Grants) (*source, *Guard, *time.Time) {
-	s := &source{state: State{Version: 1, InUse: true}, grants: grants}
+	s := &source{state: State{Version: 1, Admitted: true, Active: true}, grants: grants}
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	g := New(s, factor(true))
 	g.now = func() time.Time { return now }
@@ -98,7 +98,7 @@ func TestABlockedAccountHoldsNothing(t *testing.T) {
 	s, g, now := setup(onAll(rights.ModuleList))
 	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	require.True(t, can(t, ctx, rights.ModuleList))
-	s.state.InUse = false
+	s.state.Admitted, s.state.Active = false, false
 	*now = now.Add(MaxAge)
 	require.False(t, can(t, ctx, rights.ModuleList))
 }
@@ -186,22 +186,26 @@ func TestWhatIsReadInATransactionIsNotRemembered(t *testing.T) {
 	require.False(t, can(t, ctx, rights.ModuleList))
 }
 
-func TestASessionOfASignInCodeStaysInItsEvent(t *testing.T) {
+func TestASessionOfASignInCodeHoldsOnlyWhatAParticipantHas(t *testing.T) {
 	event, other := uuid.Must(uuid.NewV4()), uuid.Must(uuid.NewV4())
-	_, g, _ := setup(onAll(rights.ModuleList))
+	// The person holds roles, on everything and on the event of the session.
+	grants := onAll(rights.ModuleList)
+	grants.Events = map[uuid.UUID][]rights.Grant{event: {{Rights: []rights.Right{rights.EventSee, rights.ModuleList}}}}
+	_, g, _ := setup(grants)
 	ctx := With(context.Background(), g.EventSession(somebody, event, nil))
-	for _, c := range []struct {
-		on    rights.Object
-		holds bool
-	}{{rights.All(), false}, {rights.Event(other), false}, {rights.Module(uuid.Must(uuid.NewV4()), uuid.Nil), false},
-		{rights.Event(event), true}, {rights.Module(uuid.Must(uuid.NewV4()), event), true}} {
-		ok, err := Can(ctx, rights.ModuleList, c.on)
-		require.NoError(t, err)
-		require.Equal(t, c.holds, ok, "%+v", c.on)
+	for _, on := range []rights.Object{rights.All(), rights.Event(event), rights.Event(other), rights.Module(uuid.Must(uuid.NewV4()), event)} {
+		for _, r := range []rights.Right{rights.ModuleList, rights.EventSee} {
+			ok, err := Can(ctx, r, on)
+			require.NoError(t, err)
+			require.False(t, ok, "%s on %+v", r, on)
+			ok, err = Holds(ctx, r, on)
+			require.NoError(t, err)
+			require.False(t, ok, "%s on %+v", r, on)
+		}
 	}
 	scopes, err := Where(ctx, rights.ModuleList)
 	require.NoError(t, err)
-	require.Equal(t, rights.Scopes{Events: []uuid.UUID{event}}, scopes)
+	require.Equal(t, rights.Scopes{}, scopes)
 	_, err = Person(ctx)
 	require.ErrorIs(t, err, ErrEventSession)
 	_, err = Own(ctx, other)
@@ -211,13 +215,29 @@ func TestASessionOfASignInCodeStaysInItsEvent(t *testing.T) {
 	require.Equal(t, somebody, id)
 }
 
+// The gate refuses only a blocked or removed account: one whose set-up is not finished keeps its own rows. Its roles
+// count once the set-up is done, which changes no version.
+func TestAnUnfinishedAccountHasItsOwnRowsAndNoRoles(t *testing.T) {
+	s, g, now := setup(rights.Grants{})
+	s.state.Active = false
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
+	id, err := Person(ctx)
+	require.NoError(t, err)
+	require.Equal(t, somebody, id)
+	require.False(t, can(t, ctx, rights.ModuleList))
+
+	s.grants, s.state.Active = onAll(rights.ModuleList), true
+	*now = now.Add(MaxAge)
+	require.True(t, can(t, ctx, rights.ModuleList))
+}
+
 func TestABlockedPersonHasNothingOfTheirOwn(t *testing.T) {
 	s, g, now := setup(rights.Grants{})
 	ctx := With(context.Background(), g.Person(somebody, ViaJob, nil))
 	id, err := Person(ctx)
 	require.NoError(t, err)
 	require.Equal(t, somebody, id)
-	s.state.InUse = false
+	s.state.Admitted, s.state.Active = false, false
 	*now = now.Add(MaxAge)
 	_, err = Person(ctx)
 	require.ErrorIs(t, err, ErrNotAPerson)

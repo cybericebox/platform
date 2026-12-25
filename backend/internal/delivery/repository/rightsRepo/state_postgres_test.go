@@ -37,7 +37,7 @@ func TestTheStateMovesWithTheRoles(t *testing.T) {
 		return state
 	}
 	seen := read()
-	require.True(t, seen.InUse)
+	require.True(t, seen.Admitted && seen.Active)
 	moved := func(what string) {
 		t.Helper()
 		now := read()
@@ -59,7 +59,16 @@ func TestTheStateMovesWithTheRoles(t *testing.T) {
 	moved("a role taken")
 	exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, id)
 	moved("the account blocked")
-	require.False(t, seen.InUse)
+	require.False(t, seen.Admitted || seen.Active)
+	exec(`UPDATE users SET status = 'incomplete' WHERE id = $1`, id)
+	moved("the block lifted before the set-up was finished")
+	require.True(t, seen.Admitted)
+	require.False(t, seen.Active)
+	exec(`UPDATE users SET status = 'active' WHERE id = $1`, id)
+	moved("the set-up finished")
+	exec(`UPDATE users SET deleted_at = now() WHERE id = $1`, id)
+	moved("the account removed")
+	require.False(t, seen.Admitted || seen.Active)
 
 	gone, err := store.State(ctx, uuid.Must(uuid.NewV7()))
 	require.NoError(t, err)

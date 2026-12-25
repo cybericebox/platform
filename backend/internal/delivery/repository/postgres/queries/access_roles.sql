@@ -1,7 +1,10 @@
 -- name: GetAccessState :one
--- Whether what was loaded for a person is still theirs: the version of their roles and groups, and whether the account
--- is in use.
-SELECT u.access_version, (u.status = 'active' AND u.deleted_at IS NULL)::boolean AS in_use
+-- Whether what was loaded for a person is still theirs: the version of their roles and groups, whether the gate lets
+-- the account in (as GetUserAccess and the sign-in: blocked and removed are refused) and whether its roles count (as
+-- ListUserRoleGrants).
+SELECT u.access_version,
+       (u.status <> 'blocked' AND u.deleted_at IS NULL)::boolean AS admitted,
+       (u.status = 'active' AND u.deleted_at IS NULL)::boolean AS active
 FROM users u
 WHERE u.id = sqlc.arg(user_id)::uuid;
 
