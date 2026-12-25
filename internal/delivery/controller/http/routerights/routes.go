@@ -82,6 +82,7 @@ var routes = map[string]Need{
 	"POST /assistant/sessions":                                              oneOf(rights.BrainUse),
 	"DELETE /assistant/sessions/:id":                                        oneOf(rights.BrainUse),
 	"GET /assistant/sessions/:id/archive":                                   oneOf(rights.BrainUse),
+	"GET /assistant/sessions/:id/save":                                      oneOf(rights.BrainUse),
 	"POST /assistant/sessions/:id/attachments":                              oneOf(rights.BrainUse),
 	"DELETE /assistant/sessions/:id/attachments/:aid":                       oneOf(rights.BrainUse),
 	"GET /assistant/sessions/:id/events":                                    oneOf(rights.BrainUse),

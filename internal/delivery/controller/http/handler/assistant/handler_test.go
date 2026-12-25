@@ -245,6 +245,10 @@ func (p port) AssistantSaveSession(ctx context.Context, a exerciseUseCase.Actor,
 	return p.SaveSession(ctx, a, id)
 }
 
+func (p port) AssistantSaveStatus(ctx context.Context, u uuid.UUID, id string) (assistantUseCase.SaveStatus, error) {
+	return p.SaveStatus(ctx, u, id)
+}
+
 // protector is the sign-in gate: X-Test-User names the signed-in person, none is a 401 like the real one.
 type protector struct{}
 
@@ -651,6 +655,34 @@ func TestSaveOfATaskWithImagesAnswers202AndDoesNotTellTheBrainYet(t *testing.T) 
 	resp := r.do(t, author, http.MethodPost, "/api/assistant/sessions/s1/save", strings.NewReader(`{}`), map[string]string{"Content-Type": "application/json"})
 	if resp.StatusCode != http.StatusAccepted || saved || r.imp.queues != 1 || r.imp.imports != 0 {
 		t.Fatalf("status=%d told=%v queues=%d imports=%d", resp.StatusCode, saved, r.imp.queues, r.imp.imports)
+	}
+}
+
+func TestTheSaveStatusOfARunningImportIsReadWithoutAskingTheBrain(t *testing.T) {
+	r := newRig(t)
+	calls := 0
+	r.fake.Assistant = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/zip")
+		_, _ = w.Write([]byte("PK-with-images"))
+	})
+	state := func() string {
+		resp := r.do(t, author, http.MethodGet, "/api/assistant/sessions/s1/save", nil, nil)
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("status %d %q", resp.StatusCode, resp.Header.Get("Cache-Control"))
+		}
+		return string(decodeEnvelope(t, resp).Data)
+	}
+	if got := state(); got != `{"State":"none"}` {
+		t.Fatalf("before a save: %s", got)
+	}
+	_ = r.do(t, author, http.MethodPost, "/api/assistant/sessions/s1/save", strings.NewReader(`{}`), map[string]string{"Content-Type": "application/json"})
+	asked := calls
+	if got := state(); got != `{"State":"pending"}` || calls != asked {
+		t.Fatalf("while the import runs: %s, the brain was asked %d times more", got, calls-asked)
+	}
+	if other := r.do(t, stranger, http.MethodGet, "/api/assistant/sessions/s1/save", nil, nil); other.StatusCode != http.StatusForbidden {
+		t.Fatalf("a person who may not author: %d", other.StatusCode)
 	}
 }
 

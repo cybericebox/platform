@@ -42,6 +42,11 @@ func (u *UseCase) AssistantSaveSession(ctx context.Context, actor exerciseUseCas
 	return u.Assistant.SaveSession(ctx, actor, sessionID)
 }
 
+// AssistantSaveStatus is where the save of the author's session stands (the HTTP handler's port).
+func (u *UseCase) AssistantSaveStatus(ctx context.Context, user uuid.UUID, sessionID string) (assistantUseCase.SaveStatus, error) {
+	return u.Assistant.SaveStatus(ctx, user, sessionID)
+}
+
 // The statistics collection settings (platform admins; the HTTP handler's port).
 
 func (u *UseCase) AssistantStatsDefaults(ctx context.Context) ([]assistantUseCase.SourceMode, error) {
