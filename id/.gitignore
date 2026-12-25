@@ -1,0 +1,23 @@
+node_modules
+.next
+out
+.DS_Store
+.env
+.env*.local
+*.tsbuildinfo
+
+# Local-only documentation and agent state
+/docs/
+/AGENTS.md
+/CLAUDE.md
+/RTK.md
+/.claude/
+/.codex/
+/.agents/
+/graphify-out/
+/.graphify/
+/.superpowers/
+
+# vitest cache
+.vitest/
+.worktrees/

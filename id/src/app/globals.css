@@ -1,0 +1,262 @@
+@import 'tailwindcss';
+@import '../styles/ds-tokens.css';
+@import '../styles/ds-modal-motion.css';
+@import '../styles/layers.css';
+@import '../styles/cfg.css';
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+@theme {
+	/* shadcn names → ds-v2 tokens (see :root below) */
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+
+	/* ds-v2 roles, usable directly: bg-paper, text-ink, border-line, bg-brand … */
+	--color-paper: var(--ib-paper);
+	--color-surface: var(--ib-surface);
+	--color-hero: var(--ib-hero);
+	--color-line: var(--ib-line);
+	--color-control: var(--ib-control);
+	--color-ink: var(--ib-ink);
+	--color-body: var(--ib-body);
+	--color-dim: var(--ib-dim);
+	--color-faint: var(--ib-faint);
+	--color-placeholder: var(--ib-placeholder);
+	--color-action: var(--ib-action);
+	--color-action-hover: var(--ib-action-hover);
+	--color-on-action: var(--ib-on-action);
+	--color-soft: var(--ib-soft);
+	--color-hover: var(--ib-hover);
+	--color-ok: var(--ib-ok);
+	--color-ok-bg: var(--ib-ok-bg);
+	--color-danger: var(--ib-danger);
+	--color-danger-bg: var(--ib-danger-bg);
+	--color-warn: var(--ib-warn);
+	--color-warn-bg: var(--ib-warn-bg);
+	--color-brand: var(--ib-brand);
+	--color-brand-line: var(--ib-brand-line);
+	--color-on-brand: var(--ib-on-brand);
+	--color-on-brand-2: var(--ib-on-brand-2);
+	--color-on-brand-3: var(--ib-on-brand-3);
+	/* ice blue from the crest — the «ICE» in the wordmark (per theme, see --ib-ice) */
+	--color-ice: var(--ib-ice);
+	/* on the brand mass (same in both themes): light crest ice, ≈9:1 on #211A52 */
+	--color-ice-on-brand: #7FD0FA;
+	--color-brand-hover: var(--ib-brand-hover);
+
+	/* ds-v2 shape: 4 / 6 / 8 only */
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 8px;
+
+	--animate-accordion-down: accordion-down 0.2s ease-out;
+	--animate-accordion-up: accordion-up 0.2s ease-out;
+
+	/* type scale 12/13/14/15/16 (ds README "Wave 1"); nothing under 12 px */
+	--text-2xs: 12px;
+	--text-2xs--line-height: 16px;
+	--text-xs: 13px;
+	--text-xs--line-height: 18px;
+	--text-sm: 14px;
+	--text-sm--line-height: 20px;
+	--text-base: 15px;
+	--text-base--line-height: 24px;
+	/* text fields on touch screens: under 16 px iOS zooms the page */
+	--text-field: 16px;
+	--text-field--line-height: 24px;
+
+	--font-sans: var(--ib-font);
+	--font-mono: var(--ib-mono);
+}
+
+@layer base {
+	:root {
+		--background: var(--ib-paper);
+		--foreground: var(--ib-body);
+		--card: var(--ib-surface);
+		--card-foreground: var(--ib-body);
+		--popover: var(--ib-raised);
+		--popover-foreground: var(--ib-body);
+		--primary: var(--ib-action);
+		--primary-foreground: var(--ib-on-action);
+		--secondary: var(--ib-hero);
+		--secondary-foreground: var(--ib-ink);
+		--muted: var(--ib-hero);
+		--muted-foreground: var(--ib-dim);
+		/* shadcn --accent = subtle hover surface */
+		--accent: var(--ib-hover);
+		--accent-foreground: var(--ib-ink);
+		--destructive: var(--ib-danger);
+		--destructive-foreground: var(--ib-btn-on-danger);
+		--border: var(--ib-line);
+		--input: var(--ib-control);
+		--ring: var(--ib-action);
+		--radius: 6px;
+	}
+
+	/* crest ice blues: dark shade on light paper (≈5:1), light shade on dark paper */
+	:root,
+	[data-theme="light"] {
+		--ib-ice: #1070A0;
+	}
+	[data-theme="dark"] {
+		--ib-ice: #7FD0FA;
+	}
+
+	/* text on a solid danger button (ds button.css): white on light, brand on the dark pink */
+	:root,
+	[data-theme="light"] {
+		--ib-btn-on-danger: #FFFFFF;
+	}
+	[data-theme="dark"] {
+		--ib-btn-on-danger: var(--ib-brand);
+	}
+
+	/* focus is not hidden under a sticky header */
+	html {
+		scroll-padding-top: calc(var(--ib-topbar-h) + 8px);
+	}
+
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: var(--color-border);
+	}
+
+	input::placeholder,
+	textarea::placeholder {
+		color: var(--ib-placeholder);
+		opacity: 1;
+	}
+
+	body {
+		@apply min-h-dvh w-full flex flex-col;
+		background: var(--ib-paper);
+		color: var(--ib-body);
+		font: var(--ib-w-regular) var(--ib-fs-14) / var(--ib-lh-body) var(--ib-font);
+		-webkit-font-smoothing: antialiased;
+		font-variant-numeric: tabular-nums;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4 {
+		color: var(--ib-ink);
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+	main {
+		@apply grow overflow-auto h-full w-full;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--ib-action);
+		outline-offset: 2px;
+	}
+
+	::selection {
+		background: var(--ib-soft);
+		color: var(--ib-ink);
+	}
+}
+
+@layer components {
+	/* Touch: a small control (32 px button, text link) gets a 44 px hit area around it; the look stays the same.
+	   A positioned element (absolute) keeps its own position: utilities win over this layer. */
+	@media (pointer: coarse) {
+		.ib-tap {
+			position: relative;
+		}
+		.ib-tap::after {
+			content: "";
+			position: absolute;
+			left: 50%;
+			top: 50%;
+			width: max(100%, 44px);
+			height: max(100%, 44px);
+			transform: translate(-50%, -50%);
+		}
+	}
+
+	/* Skip link: off-screen until it takes focus, then the first thing on the page. */
+	.skip-link {
+		position: fixed;
+		left: 8px;
+		top: 8px;
+		z-index: var(--z-skip);
+		transform: translateY(-200%);
+		padding: 8px 12px;
+		border-radius: var(--radius-md);
+		background: var(--ib-action);
+		color: var(--ib-on-action);
+		font-size: var(--ib-fs-14);
+		font-weight: var(--ib-w-medium);
+	}
+	.skip-link:focus-visible {
+		transform: none;
+	}
+
+	/* Legacy class kept so untouched screens still render: flat surface, no blur/shadow. */
+	.frost-panel {
+		background: var(--ib-surface);
+		border: 1px solid var(--ib-line);
+	}
+
+	/* Brand mass (ds-v2 base.css): deepest surface, same in both themes. */
+	.ib-mass {
+		background: var(--ib-brand);
+		color: var(--ib-on-brand);
+		position: relative;
+		isolation: isolate;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none !important;
+		animation: none !important;
+	}
+	/* the crest loader keeps a slow fade (no movement): the busy state stays visible */
+	.crest-loader {
+		animation: crest-loading-fade 2.4s ease-in-out infinite !important;
+	}
+}
+
+@keyframes draw-line {
+	from {
+		stroke-dashoffset: var(--draw-len, 600);
+	}
+}
+
+@keyframes notification-countdown {
+  to { transform: scaleX(0); }
+}

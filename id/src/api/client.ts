@@ -1,0 +1,222 @@
+// Minimal fetch-based API client.
+// The API origin is https://api.<NEXT_PUBLIC_DOMAIN>: every
+// frontend calls the single api host cross-origin with credentials included,
+// and the browser stores/sends the host-scoped session cookie. No silent-auth
+// bootstrap — a plain credentialed fetch is authoritative.
+
+import { apiOrigin } from "@/lib/origins"
+import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
+import { COOKIE_RETURN_TO } from "@/lib/storageKeys"
+import { fetchWithOverloadRetry, parseRetryAfterSeconds } from "./retry"
+
+const BASE_URL = apiOrigin
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly body: unknown,
+    message?: string,
+    // Sign-in URL advertised by the backend via the X-Sign-In-URL header on 401,
+    // so callers can redirect without computing the address.
+    public readonly signInUrl?: string,
+    // Stable numeric FullCode from the envelope (Status.Code). This — not the
+    // English message — is the i18n key callers localize against (see i18n/apiError).
+    public readonly code?: number,
+    // Retry-After header, in seconds (the wait the backend asks for); on a 429 or 503 it marks an overload
+    // answer (api/retry).
+    public readonly retryAfter?: number,
+    // X-Request-ID of the response: the id under which the backend journaled a 5xx
+    // (readable cross-origin only when the API exposes it in Access-Control-Expose-Headers).
+    public readonly requestId?: string
+  ) {
+    super(message ?? `API error ${status}`)
+    this.name = "ApiError"
+  }
+}
+
+// ApiOptions controls cross-cutting request behavior.
+//   required (default true) — a 401 writes the cib_return_to cookie and redirects
+//       the browser to the backend-advertised sign-in page (X-Sign-In-URL).
+//       The promise never resolves (navigation is underway), so no catch/finally
+//       runs on the caller.
+//   required: false — opt out (e.g. fetchMe, which treats 401 as "anonymous").
+//       The 401 is thrown as ApiError so the caller can handle it.
+//   retry (default true) — a GET answered 429/503 is tried again with backoff
+//       (api/retry); the promise stays pending meanwhile. Mutations never repeat.
+//   retry: false — return the first answer (a caller that retries on its own).
+export type ApiOptions = { required?: boolean; retry?: boolean }
+
+// portless strips the port from a URL and forces https:, matching the backend's
+// expectations for return_to (port-free, https-only). Returns the input unchanged
+// in non-browser contexts (SSR/static export safety).
+function portless(href: string): string {
+  if (typeof window === "undefined") return href
+  try {
+    const u = new URL(href)
+    u.port = ""
+    u.protocol = "https:"
+    return u.toString()
+  } catch {
+    console.warn("[client] portless: unexpected unparseable URL:", href)
+    return href
+  }
+}
+
+// writeReturnToCookie writes the current page URL (portless, https) as the
+// cib_return_to cookie the backend consumes at session creation. The backend rejects
+// URLs with a port and requires https, so the value must be portless https.
+function writeReturnToCookie(): void {
+  if (typeof window === "undefined") return
+  document.cookie = `${COOKIE_RETURN_TO}=${encodeURIComponent(portless(window.location.href))}; path=/; SameSite=Lax; Secure`
+}
+
+// redirectToSignInPage is inlined here (no import of lib/auth) to avoid a
+// circular dependency, since lib/auth imports ApiError from this module.
+// The return_to is carried by the cookie written before calling this function;
+// we navigate directly to signInUrl without appending query params.
+// replace() is used so the 401'd page is NOT left in browser history, preventing
+// a back-button re-triggering the 401 redirect loop.
+function redirectToSignInPage(signInUrl: string | null): void {
+  if (typeof window === "undefined") return
+  window.location.replace(signInUrl || portless(window.location.origin) + "/sign-in/")
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  opts: ApiOptions = {}
+): Promise<T> {
+  const url = `${BASE_URL}${path}`
+
+  const doFetch = () => fetch(url, {
+    ...init,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  })
+
+  let res: Response
+  try {
+    // Only the final answer reaches the outage report below, so a retried 503 never reports an outage.
+    res = (opts.retry ?? true)
+      ? await fetchWithOverloadRetry(doFetch, { method: init.method ?? "GET", signal: init.signal })
+      : await doFetch()
+  } catch (err) {
+    // Network failure (backend down, DNS, offline) → app-wide outage modal; a
+    // caller abort or timeout is not an outage.
+    if (isNetworkOutage(err, init.signal)) reportServiceUnavailable()
+    throw err
+  }
+  // Keep the modal until its session-aware recovery probe succeeds.
+  if (isUnreachableResponse(res.status, res.headers.get("X-Request-ID"), res.headers.get("Retry-After"))) reportServiceUnavailable()
+
+  // Centralized auth handling: required (default true) → write cib_return_to cookie
+  // and redirect to sign-in. Returning a never-resolving promise stops the
+  // caller's success/catch paths from running while the browser navigates away.
+  // required:false → fall through to throw ApiError so callers treat it as anon.
+  if (res.status === 401 && (opts.required ?? true)) {
+    writeReturnToCookie()
+    redirectToSignInPage(res.headers.get("X-Sign-In-URL"))
+    return new Promise<never>(() => {})
+  }
+
+  const contentType = res.headers.get("content-type") ?? ""
+  const raw = await res.text()
+  let parsed: unknown = raw
+  if (raw && contentType.includes("application/json")) {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      // Malformed JSON body — keep the raw text rather than throwing.
+      parsed = raw
+    }
+  }
+  // (empty body → parsed stays "" → envelope undefined → handled below)
+
+  // The backend wraps every JSON response in an envelope: { Status: { Code,
+  // Message }, Data }. Unwrap it here so callers receive the payload directly.
+  const envelope =
+    parsed && typeof parsed === "object"
+      ? (parsed as { Status?: { Code?: number; Message?: string }; Data?: unknown })
+      : undefined
+
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      parsed,
+      envelope?.Status?.Message,
+      res.headers.get("X-Sign-In-URL") ?? undefined,
+      envelope?.Status?.Code,
+      parseRetryAfterSeconds(res.headers.get("Retry-After")),
+      res.headers.get("X-Request-ID") ?? undefined
+    )
+  }
+
+  // Data is absent for empty 200s (e.g. DELETE) — return undefined in that case.
+  return (envelope ? envelope.Data : parsed) as T
+}
+
+// apiUrl builds an absolute URL against the API origin (api.<domain>) for cases
+// that CANNOT go through fetch() — full-page navigations such as OAuth redirects
+// (window.location.href = ...). Without it a relative "/api/..." resolves against
+// the CURRENT frontend origin (id.<domain>) and 404s. Same BASE_URL the fetch
+// helpers use, so both stay on the one API host.
+export function apiUrl(path: string): string {
+  return `${BASE_URL}${path}`
+}
+
+/**
+ * mediaUrl — the backend returns stored media (avatars) as API-relative paths
+ * like "/api/auth/avatar/<id>"; resolve them against api.<domain>. Absolute
+ * URLs pass through unchanged.
+ */
+export function mediaUrl(src: string | undefined | null): string | undefined {
+  if (!src) return undefined
+  return src.startsWith("/") ? apiUrl(src) : src
+}
+
+export function apiGet<T>(path: string, init?: RequestInit, opts?: ApiOptions): Promise<T> {
+  return request<T>(path, { ...init, method: "GET" }, opts)
+}
+
+export function apiPost<T>(
+  path: string,
+  body: unknown,
+  init?: RequestInit,
+  opts?: ApiOptions
+): Promise<T> {
+  return request<T>(path, { ...init, method: "POST", body: JSON.stringify(body) }, opts)
+}
+
+export function apiPut<T>(
+  path: string,
+  body: unknown,
+  init?: RequestInit,
+  opts?: ApiOptions
+): Promise<T> {
+  return request<T>(path, { ...init, method: "PUT", body: JSON.stringify(body) }, opts)
+}
+
+export function apiPatch<T>(
+  path: string,
+  body: unknown,
+  init?: RequestInit,
+  opts?: ApiOptions
+): Promise<T> {
+  return request<T>(path, { ...init, method: "PATCH", body: JSON.stringify(body) }, opts)
+}
+
+export function apiDelete<T>(
+  path: string,
+  init?: RequestInit,
+  opts?: ApiOptions,
+  body?: unknown
+): Promise<T> {
+  return request<T>(
+    path,
+    { ...init, method: "DELETE", ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
+    opts
+  )
+}

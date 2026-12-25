@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: id-frontend-config
+  namespace: cybericebox
+data:
+  # REQUIRED hosts (bare host, no scheme), copied from platform.env.
+  # REQUIRED: the one base domain, a bare lowercase host name. Every host derives from it: DOMAIN, api./id./admin./exercises.DOMAIN,
+  # event sites <tag>.DOMAIN, the cookie domain DOMAIN. There are no per-host settings.
+  DOMAIN: ""
+  # REQUIRED: event sites are <tag>.<EVENT_DOMAIN>; the event domain.
+  # REQUIRED: Domain attribute of the shared theme/consent cookies (e.g. cybericebox.com); no implicit parent.
+  # REQUIRED: support mailbox of the "Send feedback" (send feedback) link on every page.
+  SUPPORT_EMAIL: ""
+  # REQUIRED: bot-check provider, one for the whole platform: turnstile | recaptcha | none (none = local development).
+  # Must match the backend CAPTCHA_PROVIDER.
+  CAPTCHA_PROVIDER: "none"
+  # Public site key of the provider; REQUIRED when CAPTCHA_PROVIDER is not none (the container refuses to start without it).
+  CAPTCHA_SITE_KEY: ""
+  # Optional, recaptcha only: Google Cloud project id (not secret). Non-empty = reCAPTCHA Enterprise, empty = classic v3.
+  RECAPTCHA_PROJECT: ""
+  # Optional Google Analytics 4 measurement id (G-…). Empty → analytics off.
+  GOOGLE_ANALYTICS_ID: ""
