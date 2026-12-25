@@ -1,0 +1,35 @@
+# Title: A router with a console cable
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: консольний кабель"
+  description: "Маршрутизатор налаштовують з компʼютера по консольному кабелю."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: console
+            name: "Зайди на маршрутизатор консоллю"
+            description: "У {{desk}} відкрий послідовний порт /dev/ttyCON0 (microcom) і прочитай /etc/flag на маршрутизаторі."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: desk, kind: external.link, device_name: pc, access: terminal}
+        topology:
+          devices:
+            - name: pc
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              serial_ports: [{name: serial0}]
+              access: [{kind: terminal, command: /bin/sh}]
+            - name: router
+              type: node
+              image: busybox:1.37
+              command: [sleep, infinity]
+              # The program that answers on the console line.
+              console_ports: [{name: console0, command: [/bin/sh], user: root}]
+              bootstrap:
+                files: [{path: /etc/flag, content: "{{task.console}}", mode: "0400"}]
+          connections:
+            - kind: console
+              endpoints: [{kind: device, device: pc, interface: serial0}, {kind: device, device: router, interface: console0}]

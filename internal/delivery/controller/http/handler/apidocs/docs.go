@@ -25760,7 +25760,7 @@ const docTemplate = `{
                 "tags": [
                     "exercises"
                 ],
-                "summary": "The example task document as text: the commented YAML and the same content as JSON",
+                "summary": "The example task document as text (commented YAML and JSON) and the laboratory examples of the guide",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -52519,6 +52519,12 @@ const docTemplate = `{
         "exercise.exampleDocumentResponse": {
             "type": "object",
             "properties": {
+                "Examples": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.formatExampleResponse"
+                    }
+                },
                 "Json": {
                     "type": "string"
                 },
@@ -53138,6 +53144,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "VersionID": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.formatExampleResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                },
+                "TitleEN": {
+                    "type": "string"
+                },
+                "TitleUK": {
                     "type": "string"
                 }
             }

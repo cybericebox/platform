@@ -11142,6 +11142,10 @@ definitions:
     type: object
   exercise.exampleDocumentResponse:
     properties:
+      Examples:
+        items:
+          $ref: '#/definitions/exercise.formatExampleResponse'
+        type: array
       Json:
         type: string
       Yaml:
@@ -11597,6 +11601,17 @@ definitions:
       ExerciseName:
         type: string
       VersionID:
+        type: string
+    type: object
+  exercise.formatExampleResponse:
+    properties:
+      Name:
+        type: string
+      Text:
+        type: string
+      TitleEN:
+        type: string
+      TitleUK:
         type: string
     type: object
   exercise.formatGuideResponse:
@@ -36183,8 +36198,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/response.Response'
-      summary: 'The example task document as text: the commented YAML and the same
-        content as JSON'
+      summary: The example task document as text (commented YAML and JSON) and the
+        laboratory examples of the guide
       tags:
       - exercises
   /exercises/import/jobs:

@@ -1,0 +1,29 @@
+# Title: Two variants, one linked with another image
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: повʼязаний варіант"
+  description: "Другий варіант бере все з першого й міняє образ."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - weight: 1
+        tasks:
+          - key: page
+            name: "Знайди сторінку"
+            description: "Відкрий {{site}} і знайди прапор."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: site, kind: external.link, device_name: web, access: http}
+        topology:
+          devices:
+            - name: web
+              type: node
+              image: nginx:1.27
+              command: [nginx, -g, "daemon off;"]
+              access: [{kind: http, port: 80, protocol: http}]
+              bootstrap:
+                files: [{path: /usr/share/nginx/html/index.html, content: "{{task.page}}"}]
+      # A linked variant holds only its own parts: here another image of the same device.
+      - linked_to: 1
+        device_images: {web: "nginx:1.26"}

@@ -1,0 +1,40 @@
+# Title: Web server in the perimeter, database inside
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: веб і база"
+  description: "Веб у периметрі, база у внутрішній мережі зі сталими адресами."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: db_flag
+            name: "Дістань прапор із бази"
+            description: "Вебсервер за адресою {{web_ip}} знає базу даних. Прапор лежить у базі."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: web_ip, kind: ip, ip_reference: gateway, gateway: vpn-1, last_octet: 10}
+        topology:
+          devices:
+            - {name: vpn-1, type: vpn_gateway}
+            - name: web
+              type: node
+              image: nginx:1.27
+              access: [{kind: http, port: 80, protocol: http}]
+              interfaces:
+                # Perimeter: the subnet is chosen at the start, only the host number is fixed.
+                - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+                # Inner network: your own addresses, the same at every start.
+                - {name: eth1, ip: {type: static, addresses: [10.10.10.10/24]}}
+              bootstrap:
+                env: [{name: DB_HOST, value: 10.10.10.20}]
+            - name: db
+              type: node
+              image: postgres:17
+              interfaces:
+                - {name: eth0, ip: {type: static, addresses: [10.10.10.20/24]}}
+              bootstrap:
+                env: [{name: POSTGRES_PASSWORD, value: "{{task.db_flag}}"}]
+          connections:
+            - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: web, interface: eth0}]
+            - endpoints: [{kind: device, device: web, interface: eth1}, {kind: device, device: db, interface: eth0}]

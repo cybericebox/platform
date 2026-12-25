@@ -158,7 +158,7 @@ func TestSections(t *testing.T) {
 	expected := [][2]string{
 		{"purpose", "PURPOSE"}, {"terms", "TERMS"}, {"document", "DOCUMENT"}, {"tasks", "TASKS (tasks[])"},
 		{"answers", "ANSWERS (check.answer)"}, {"state-check", "STATE CHECK (check.state)"}, {"hints", "HINTS"}, {"notes", "NOTES"},
-		{"variants", "VARIANTS"}, {"topology", "TOPOLOGY"}, {"opponents-defender", "OPPONENTS AND DEFENDER"}, {"images", "IMAGES"},
+		{"variants", "VARIANTS"}, {"topology", "TOPOLOGY"}, {"network", "NETWORK"}, {"opponents-defender", "OPPONENTS AND DEFENDER"}, {"images", "IMAGES"},
 		{"archive", "ARCHIVE"}, {"publishing", "PUBLISHING"}, {"generator-rules", "GENERATOR RULES"},
 		{"recommendations", "RECOMMENDATIONS"}, {"errors", "ERRORS"},
 	}
@@ -184,6 +184,14 @@ func TestSections(t *testing.T) {
 			assert.NotContains(t, section.Text, "\n=== ", "%s %s", lang, section.Name)
 		}
 		assert.Equal(t, exerciseformat.Guide(lang), strings.Join(texts, "\n\n")+"\n", lang)
+	}
+}
+
+func TestGuideNamesEveryExample(t *testing.T) {
+	for _, lang := range languages {
+		for _, example := range exerciseformat.Examples() {
+			assert.True(t, names(strings.ReplaceAll(exerciseformat.Guide(lang), "-", "_"), strings.ReplaceAll(example.Name, "-", "_")), "%s: the example %s is not named", lang, example.Name)
+		}
 	}
 }
 

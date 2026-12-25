@@ -42,7 +42,7 @@ type Section struct {
 // sectionNames are the names of the sections in the order of the text. The text before the first heading is the first.
 var sectionNames = []string{
 	"purpose", "terms", "document", "tasks", "answers", "state-check", "hints", "notes", "variants", "topology",
-	"opponents-defender", "images", "archive", "publishing", "generator-rules", "recommendations", "errors",
+	"network", "opponents-defender", "images", "archive", "publishing", "generator-rules", "recommendations", "errors",
 }
 
 const (

@@ -1,0 +1,47 @@
+# Title: A flag by env, by file, by script
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: три способи доставки"
+  description: "Одна відповідь змінною, одна файлом, одна скриптом."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: by_env
+            name: "Прапор у змінній середовища"
+            description: "Зайди в {{console}} і знайди змінну."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: console, kind: external.link, device_name: web, access: terminal}
+          - key: by_file
+            name: "Прапор у файлі"
+            description: "Відкрий {{site}} і прочитай file.txt."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: site, kind: external.link, device_name: web, access: http}
+          - key: by_script
+            name: "Прапор, який записав скрипт"
+            description: "Відкрий {{site}} і прочитай script.txt."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: site, kind: external.link, device_name: web, access: http}
+        topology:
+          devices:
+            - name: web
+              type: node
+              image: nginx:1.27
+              command: [nginx, -g, "daemon off;"]
+              access:
+                - {kind: http, port: 80, protocol: http}
+                - {kind: terminal, command: /bin/sh}
+              bootstrap:
+                # Seen by anyone with a shell in the device.
+                env: [{name: FLAG, value: "{{task.by_env}}"}]
+                # Seen as far as the owner and the mode allow.
+                files: [{path: /usr/share/nginx/html/file.txt, content: "{{task.by_file}}", mode: "0444"}]
+                # Seen only where the script puts it; the script itself does not stay in the device.
+                script: |
+                  echo "{{task.by_script}}" > /usr/share/nginx/html/script.txt

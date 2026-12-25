@@ -21,6 +21,7 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/backend/pkg/exerciseformat"
 	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 	appErr "github.com/cybericebox/backend/pkg/err"
 )
@@ -360,14 +361,32 @@ func (h *Handler) importExample(ctx *gin.Context) {
 	serveArchive(ctx, exerciseUseCase.ExampleArchiveFilename, contents)
 }
 
-// exampleDocumentResponse is the example task document in both forms.
+// exampleDocumentResponse is the example task document in both forms and the laboratory examples of the guide.
 type exampleDocumentResponse struct {
-	Yaml string `json:"Yaml"`
-	Json string `json:"Json"`
+	Yaml     string                  `json:"Yaml"`
+	Json     string                  `json:"Json"`
+	Examples []formatExampleResponse `json:"Examples"`
+}
+
+// formatExampleResponse is one complete module file that shows a way to build a laboratory.
+type formatExampleResponse struct {
+	Name    string `json:"Name"`
+	TitleUK string `json:"TitleUK"`
+	TitleEN string `json:"TitleEN"`
+	Text    string `json:"Text"`
+}
+
+func formatExamples() []formatExampleResponse {
+	examples := exerciseformat.Examples()
+	out := make([]formatExampleResponse, len(examples))
+	for i, e := range examples {
+		out[i] = formatExampleResponse{Name: e.Name, TitleUK: e.TitleUK, TitleEN: e.TitleEN, Text: e.Text}
+	}
+	return out
 }
 
 // importExampleDocument godoc
-// @Summary  The example task document as text: the commented YAML and the same content as JSON
+// @Summary  The example task document as text (commented YAML and JSON) and the laboratory examples of the guide
 // @Tags     exercises
 // @Produce  json
 // @Success  200  {object}  response.Response{Data=exampleDocumentResponse}
@@ -388,7 +407,7 @@ func (h *Handler) importExampleDocument(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "private, no-store")
-	response.AbortWithData(ctx, exampleDocumentResponse{Yaml: yamlText, Json: jsonText})
+	response.AbortWithData(ctx, exampleDocumentResponse{Yaml: yamlText, Json: jsonText, Examples: formatExamples()})
 }
 
 // serveArchive answers with a small zip held in memory as one attachment.

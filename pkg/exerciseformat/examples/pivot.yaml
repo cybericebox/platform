@@ -1,0 +1,55 @@
+# Title: Pivot from the perimeter into a deeper network
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: крок углиб мережі"
+  description: "Учасник дістається внутрішнього сервера через пристрій периметра."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: inner
+            name: "Дістань прапор із внутрішньої мережі"
+            description: "Службова сторінка {{tool}} перевіряє доступність адрес. Внутрішній сервер має адресу 10.10.10.20."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: tool, kind: external.link, device_name: tool, access: http}
+        topology:
+          devices:
+            - {name: vpn-1, type: vpn_gateway}
+            - name: tool
+              type: node
+              image: python:3.13-alpine
+              command: [python, /app/check.py]
+              access: [{kind: http, port: 8080, protocol: http}]
+              interfaces:
+                - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+                - {name: eth1, ip: {type: static, addresses: [10.10.10.10/24]}}
+              bootstrap:
+                files:
+                  - path: /app/check.py
+                    # A deliberately open forwarder: it fetches any address it is given.
+                    content: |
+                      import http.server, urllib.parse, urllib.request
+                      class Page(http.server.BaseHTTPRequestHandler):
+                          def do_GET(self):
+                              url = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("url", [""])[0]
+                              try:
+                                  body = urllib.request.urlopen(url, timeout=5).read(4096) if url else b"?url=http://..."
+                              except Exception as error:
+                                  body = str(error).encode()
+                              self.send_response(200)
+                              self.end_headers()
+                              self.wfile.write(body)
+                      http.server.ThreadingHTTPServer(("", 8080), Page).serve_forever()
+            - name: inner
+              type: node
+              image: busybox:1.37
+              command: [httpd, -f, -p, "80", -h, /srv]
+              interfaces:
+                - {name: eth0, ip: {type: static, addresses: [10.10.10.20/24]}}
+              bootstrap:
+                files: [{path: /srv/index.html, content: "{{task.inner}}"}]
+          connections:
+            - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: tool, interface: eth0}]
+            - endpoints: [{kind: device, device: tool, interface: eth1}, {kind: device, device: inner, interface: eth0}]
