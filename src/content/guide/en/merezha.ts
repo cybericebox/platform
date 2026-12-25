@@ -133,7 +133,14 @@ ${stages([
   ["Service", "The command of the image or yours starts."],
   ["Readiness", "The web access port answers, the /run/ready file if you set it."],
 ])}
-<p>The order in which different devices start cannot be set and is not guaranteed: a service that needs a neighbour has to retry.</p>
+<p>By default the order in which different devices start is not guaranteed. If one device needs others, set “Start after” on it: it starts when the chosen ones are ready.</p>
+${terms([
+  ["What “ready” means", "A container and a microVM: their readiness conditions hold, and without conditions they are ready once started. A virtual machine: the machine itself runs; the guest may still be booting."],
+  ["When the order holds", "Only at the start of the whole laboratory. A restart, reset or crash of one device waits for nothing, so a service still has to retry."],
+  ["Failure", "If a chosen device does not start, the dependent one is not started and says because of which; in a chain the first cause is named. If that one becomes ready after all, the dependent starts."],
+  ["Switching off by hand", "A dependent that still waits says at once because of which device it did not start (the same if the laboratory was started with that device off). Once it is switched on and ready, the dependent starts. The ones already started are not touched."],
+  ["Resources", "A waiting device is already placed and holds its processors and memory. Its start time counts from the moment it is let go."],
+])}
 <h2 id="restart">Restart, reset, saved state</h2>
 ${table(["What happened", "Files", "The rest"], [
   ["Restart of a device without saved state", "From the image again.", "Initialization runs once more."],

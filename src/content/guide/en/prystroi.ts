@@ -25,6 +25,7 @@ ${fieldTable([
   [field("Launch profile"), c("devices[].profile"), "How the device is run.", lines("“Container”: an ordinary application.", "“MicroVM (Kata Containers)”: a separate kernel, full isolation.", "“Virtual machine”: its own system from a disk, Linux or Windows. See <a href=\"/guide/prystroi/#vm\">below</a>.", "The platform sets which profiles are available: unavailable ones are disabled.")],
   [field("Resource size", "Basic"), c("devices[].resource_preset"), lines("How many processors and how much memory the device gets.", "The panel shows what each size gives and marks those that need approval. The sum over all devices is shown above the diagram."), lines("The set of sizes and what each gives is defined by the platform; do not rely on fixed names or numbers.", "A size above the limit without approval can be saved, but the module cannot be published until the elevation is approved. The “Request elevation” button sends a request to the platform administrator.")],
   [field("Security profile"), c("devices[].security_preset"), "The set of rights of the container.", items("Values:", "“Standard”: ordinary rights and process debugging", "“Extended”: adds network administration (NET_RAW, NET_ADMIN) and /dev/net/tun; needed for NAT, filtering rules, tunnels and traffic capture")],
+  [field("Start after", "Basic"), c("devices[].start_after"), "The device starts when the chosen ones are ready. It holds only at the start of the whole laboratory.", lines("Nodes only, up to 8; never itself and never in a circle.", "None by default.", "<a href=\"/guide/merezha/#start\">Details</a>.")],
   [field("Icon on the schema"), c("visual_render"), "How the device looks on the schema. It does not affect the lab.", lines("Icons are grouped: network, servers, workplaces, security, industrial and IoT. There is a search by name.", "Default: server. It is saved in the module and travels with the archive; do not write it by hand (<a href=\"/guide/infrastruktura/#layout\">in the file</a>).")],
 ])}
 <h2 id="vm">Virtual machine</h2>
@@ -107,7 +108,7 @@ ${pre(`bootstrap:
 ${terms([
   ["When", "At the start of the laboratory, not when the image is built: at the first start, a reset and a restart without saved state. The image does not change."],
   ["Who and with what", "The script runs as root by the interpreter from the directory /. The default time limit is 5 minutes."],
-  ["What is already there", "The files are written, the interfaces have their static and dhcp-preset addresses and routes, the environment variables are the ones the service gets. Neighbour devices may not be ready yet. A “DHCP in the image” address appears only with the client of the image."],
+  ["What is already there", "The files are written, the interfaces have their static and dhcp-preset addresses and routes, the environment variables are the ones the service gets. Neighbour devices, other than those chosen in “Start after”, may not be ready yet. A “DHCP in the image” address appears only with the client of the image."],
   ["Output", "Kept nowhere. A failure is reported only as an exit code or a time limit."],
   ["Failure", "Three attempts with pauses of 10 and 30 seconds. After that the service does not start and the laboratory does not become ready. A virtual machine has one attempt and reports no state."],
 ])}
@@ -143,6 +144,7 @@ ${ol([
   `the file ${c("/run/ready")} exists (if “Own readiness signal” is on).`,
 ])}
 <p>A device without any such condition is ready as soon as it has started. A “Browser terminal” entry adds no conditions.</p>
+<p>A microVM becomes ready the same way as a container. A virtual machine is ready once the machine itself runs: its guest may still be booting.</p>
 <h2>Access</h2>
 <p>An access entry is only the participant’s way through the browser. Devices inside the laboratory need no entries: they reach one another over the network. A device without entries is seen by the participant only by VPN, if it is in the perimeter, or from another device.</p>
 ${ul([
