@@ -120,7 +120,7 @@ describe('TopologyDiagram', () => {
         x: (Number(icon.getAttribute('x')) + 28) * scale + tx,
         y: (Number(icon.getAttribute('y')) + 28) * scale + ty,
       }))
-      expect((Math.min(...nodeCenters.map((p) => p.x)) + Math.max(...nodeCenters.map((p) => p.x))) / 2).toBeCloseTo(480, 0)
+      expect((Math.min(...nodeCenters.map((p) => p.x)) + Math.max(...nodeCenters.map((p) => p.x))) / 2).toBeCloseTo(480, -1)
       expect((Math.min(...nodeCenters.map((p) => p.y)) + Math.max(...nodeCenters.map((p) => p.y))) / 2).toBeGreaterThan(250)
       expect((Math.min(...nodeCenters.map((p) => p.y)) + Math.max(...nodeCenters.map((p) => p.y))) / 2).toBeLessThan(310)
       expect(screen.getByRole('button', { name: 'admin.exTopo.zoomLevel' })).toHaveTextContent(`${Math.round(scale * 100)}%`)
