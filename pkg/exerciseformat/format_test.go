@@ -2,7 +2,6 @@ package exerciseformat_test
 
 import (
 	"encoding/json"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,10 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	"github.com/cybericebox/backend/pkg/exercisecheck"
 	"github.com/cybericebox/backend/pkg/exerciseformat"
 )
-
-const schemaFile = "../../testdata/brain/schema/cib-exercise-2.0.schema.json"
 
 // notForAuthors are the names of the schema the text leaves out on purpose, each with its reason.
 var notForAuthors = map[string]string{
@@ -31,8 +29,7 @@ var languages = []string{exerciseformat.LangUK, exerciseformat.LangEN}
 // schemaWords are every property name and every string value of an enum or a const of the schema.
 func schemaWords(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile(schemaFile)
-	require.NoError(t, err)
+	raw := exercisecheck.Schema()
 	var doc any
 	require.NoError(t, json.Unmarshal(raw, &doc))
 	seen := map[string]bool{}

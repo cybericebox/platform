@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/exercisedoc"
+	"github.com/cybericebox/backend/pkg/exercisecheck"
 	"github.com/cybericebox/backend/pkg/exerciseformat"
 )
 
@@ -25,16 +27,20 @@ func TestFormatExamplesImportAndPublish(t *testing.T) {
 			assert.False(t, strings.HasPrefix(example.TitleEN, "#") || example.TitleEN == "", "the first line is the English title")
 			payload, err := yamlToJSON([]byte(example.Text))
 			require.NoError(t, err)
-			document, err := decodeArchiveV2(payload)
+			problems, err := exercisecheck.Check(payload)
 			require.NoError(t, err)
-			parsed, err := document.toParsed(map[string][]byte{})
+			require.Empty(t, problems)
+
+			// The check does not judge whether a laboratory can run the diagram: the start of a test does.
+			document, err := exercisedoc.DecodeJSON(payload)
+			require.NoError(t, err)
+			parsed, err := document.ToParsed(exercisedoc.Input{Assumed: true, Images: map[string]string{}})
 			require.NoError(t, err)
 			require.Len(t, parsed.Versions, 1)
-			// As the import does: a linked variant is rebuilt from its base before the rules are applied.
-			require.NoError(t, syncImportedLinks(parsed.Versions))
-			version := parsed.Versions[0]
-			require.NoError(t, version.ValidateForPublish())
-			for _, variant := range version.Variants {
+			require.NoError(t, exercisedoc.PrepareVersions(parsed.Versions, exercisedoc.Preparation{
+				Fail: func(_ int, failure error) error { return failure },
+			}))
+			for _, variant := range parsed.Versions[0].Variants {
 				require.NoError(t, variant.RequireLabSupported())
 				if variant.LinkedTo.Valid {
 					continue // its laboratory is the base's
