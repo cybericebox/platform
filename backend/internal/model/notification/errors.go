@@ -13,7 +13,7 @@ var (
 	// ErrInboxRequestNotFound: the item does not exist or the caller is not
 	// one of its recipients (cross-user attempt → clean not-found).
 	ErrInboxRequestNotFound = err.ErrObjectNotFound.WithObjectCode(model.NotificationObjectCode).
-				WithMessage("Inbox request not found").WithDetailCode(17)
+				WithMessage("Notification request not found").WithDetailCode(17)
 	// ErrInboxRequestNotResolvable: the item is not an action-required request,
 	// or its type closes only through its own decision (an application or a
 	// proposal is approved or rejected, not dismissed).
@@ -21,7 +21,7 @@ var (
 					WithMessage("This notification cannot be resolved manually").WithDetailCode(18)
 	// ErrInboxRequestResolved: somebody already resolved the request.
 	ErrInboxRequestResolved = err.ErrConflict.WithObjectCode(model.NotificationObjectCode).
-				WithMessage("Inbox request is already resolved").WithDetailCode(19)
+				WithMessage("Notification request is already resolved").WithDetailCode(19)
 )
 
 // Broadcast errors. NotificationObjectCode — next free detail code: 29

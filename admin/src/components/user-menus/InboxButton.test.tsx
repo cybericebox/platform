@@ -73,8 +73,8 @@ describe("top-bar inbox", () => {
   it("shows the message in place and marks it read without opening a detail view", async () => {
     render(<InboxButton />)
     expect(await screen.findByText("1")).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Вхідні/ })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    expect(screen.queryByRole("link", { name: /Сповіщення/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Сповіщення, непрочитані: 1" }))
     fireEvent.click(within(await screen.findByRole("listitem")).getByRole("button", { name: "Позначити прочитаним" }))
     expect(screen.getByText("Деталі запрошення")).toBeInTheDocument()
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/notifications/inbox/1/read", {}))
@@ -86,7 +86,7 @@ describe("top-bar inbox", () => {
       { ID: "2", Title: "Без посилання", Body: "", Link: "", ReadAt: null, CreatedAt: "2026-09-24T11:00:00Z" },
     ])
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 2" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 2" }))
     const [linked, plain] = await screen.findAllByRole("listitem")
     const link = within(linked).getByRole("link", { name: "Відкрити" })
     expect(link).toHaveAttribute("href", "https://spring.example.org/manage/")
@@ -100,7 +100,7 @@ describe("top-bar inbox", () => {
     mockInbox([{ ID: "1", Title: "Збій", Body: "", Link: "https://spring.example.org/manage/", ActionRequired: true, Resolvable: true, ReadAt: null, CreatedAt: "2026-09-24T12:00:00Z" }])
     api.post.mockResolvedValue(undefined)
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: /Вхідні/ }))
+    fireEvent.click(await screen.findByRole("button", { name: /Сповіщення/ }))
     const row = await screen.findByRole("listitem")
     const resolve = within(row).getByRole("button", { name: "Вирішено" })
     // The link covers the row; the button sits above it (user-menus.css).
@@ -113,12 +113,12 @@ describe("top-bar inbox", () => {
 
   it("marks all messages read without leaving the current page", async () => {
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
     await screen.findByRole("listitem")
     // The header action comes first; each row has its own.
     fireEvent.click(screen.getAllByRole("button", { name: "Прочитати все" })[0])
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/notifications/inbox/read-all?site=admin", {}))
-    expect(screen.getByRole("button", { name: "Вхідні" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Сповіщення" })).toBeInTheDocument()
   })
 
   it("syncs by since-cursor: baseline first, then again while the answer's cursor differs from the pulse's", async () => {
@@ -165,7 +165,7 @@ describe("top-bar inbox", () => {
       { ID: "2", Title: "Акаунт", Body: "", Link: "", ReadAt: null, CreatedAt: "2026-09-24T11:00:00Z", EventID: null, EventName: null, EventTag: null },
     ])
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 2" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 2" }))
     expect((await screen.findByText("Старт")).closest("li")).toHaveTextContent("Зимовий CTF")
     expect(screen.getByText("Акаунт").closest("li")).not.toHaveTextContent("Зимовий CTF")
     for (const [path] of api.get.mock.calls) expect(new URL(path as string, "http://x").searchParams.has("event")).toBe(false)
@@ -174,7 +174,7 @@ describe("top-bar inbox", () => {
   it("shows the saved notification icon in the inbox", async () => {
     mockInbox([{ ID: "1", Title: "Подія", Body: "Деталі", Link: "", Icon: "calendar", Tone: "info", AccentColor: "", ReadAt: null, CreatedAt: "2026-09-24T12:00:00Z" }])
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
     expect((await screen.findByText("Подія")).closest("li")).toContainHTML("lucide-calendar-days")
   })
 
@@ -188,10 +188,10 @@ describe("top-bar inbox", () => {
       ? Promise.resolve({ Items: [older], NextCursor: "" })
       : sinceOf(path) === null ? Promise.resolve({ Items: [first], NextCursor: first.ID }) : list(path))
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 25" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 25" }))
     expect(await screen.findByText("Останнє")).toBeInTheDocument()
     expect(await screen.findByText("Раніше")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Вхідні, непрочитані: 25" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Сповіщення, непрочитані: 25" })).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith(expect.stringContaining("before=recent"))
     expect(screen.queryByRole("button", { name: "Завантажити ще" })).not.toBeInTheDocument()
   })
@@ -205,7 +205,7 @@ describe("top-bar inbox", () => {
       ? Promise.resolve({ Items: [older], NextCursor: "" })
       : sinceOf(path) === null ? Promise.resolve({ Items: [first], NextCursor: first.ID }) : list(path))
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 2" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 2" }))
     expect(await screen.findByText("Останнє")).toBeInTheDocument()
     expect(screen.queryByText("Раніше")).not.toBeInTheDocument()
     act(() => observers.at(-1)?.trigger())
@@ -215,7 +215,7 @@ describe("top-bar inbox", () => {
   it("shows a safe transition link below the message", async () => {
     mockInbox([{ ID: "1", Title: "Подія", Body: "Деталі", Link: "/events", Actions: [{ label: "Інша дія", href: "/other" }], ReadAt: null, CreatedAt: "2026-09-24T12:00:00Z" }])
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
     expect(await screen.findByRole("link", { name: "Відкрити" })).toHaveAttribute("href", "/events")
     expect(screen.queryByRole("link", { name: "Інша дія" })).not.toBeInTheDocument()
   })
@@ -223,7 +223,7 @@ describe("top-bar inbox", () => {
   it("does not turn a pop-in action into the optional inbox link", async () => {
     mockInbox([{ ID: "1", Title: "Подія", Body: "Деталі", Link: "", Actions: [{ label: "Перейти", href: "/events" }], ReadAt: null, CreatedAt: "2026-09-24T12:00:00Z" }])
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
     const row = await screen.findByRole("listitem")
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
     expect(within(row).getByRole("button", { name: "Позначити прочитаним" })).toBeInTheDocument()
@@ -234,13 +234,13 @@ describe("top-bar inbox", () => {
     const fresh = { ID: "new", Title: "Нове", Body: "Щойно прийшло", Link: "", AutoDismissMs: 5000, ReadAt: null, CreatedAt: "2026-09-24T12:01:00Z" }
     mockApi({ unread: 1, news: [fresh], newsUnread: 2, list: [old] })
     render(<InboxButton />)
-    expect(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" })).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" })).toBeInTheDocument()
     expect(screen.queryByRole("group", { name: "Нове повідомлення" })).not.toBeInTheDocument()
 
     emitPulse({ Banners: "1", Inbox: { Cursor: NEW_CURSOR, Unread: 2 } })
     const popIn = await screen.findByRole("group", { name: "Нове повідомлення" })
     expect(popIn).toHaveTextContent("Нове")
-    expect(screen.getByRole("button", { name: "Вхідні, непрочитані: 2" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Сповіщення, непрочитані: 2" })).toBeInTheDocument()
   })
 
   it("pops a fresh message for five seconds when the template duration is empty", async () => {
@@ -266,12 +266,12 @@ describe("top-bar inbox", () => {
       return Promise.resolve({ Items: delta > 1 ? [{ ...fresh, ReadAt: "2026-09-24T12:02:00Z" }] : [], NextCursor: "" })
     })
     render(<InboxButton />)
-    expect(await screen.findByRole("button", { name: "Вхідні" })).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Сповіщення" })).toBeInTheDocument()
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1))
 
     emitPulse({ Banners: "1", Inbox: { Cursor: NEW_CURSOR, Unread: 1 } })
     await screen.findByRole("group", { name: "Нове повідомлення" })
-    fireEvent.click(screen.getByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    fireEvent.click(screen.getByRole("button", { name: "Сповіщення, непрочитані: 1" }))
 
     // A second tab reads the same message; the refreshed list keeps it out of pop-ins.
     emitPulse({ Banners: "1", Inbox: { Cursor: NEW_CURSOR, Unread: 0 } })
@@ -300,7 +300,7 @@ describe("top-bar inbox", () => {
     const list = api.get.getMockImplementation()!
     let answer: () => void = () => {}
     api.get.mockImplementation((path: string) => sinceOf(path) === null ? new Promise((resolve) => { answer = () => resolve(list(path)) }) : list(path))
-    fireEvent.click(screen.getByRole("button", { name: /Вхідні/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Сповіщення/ }))
     expect(lists()).toHaveLength(1)
     await waitFor(() => expect(document.querySelector(".crest-loader")).not.toBeNull())
     await act(async () => { answer() })
@@ -330,7 +330,7 @@ describe("top-bar inbox", () => {
   it("centers the framed shared icon and disables read-all when the inbox is empty", async () => {
     mockInbox([])
     render(<InboxButton />)
-    fireEvent.click(screen.getByRole("button", { name: "Вхідні" }))
+    fireEvent.click(screen.getByRole("button", { name: "Сповіщення" }))
     const empty = await screen.findByText("Немає сповіщень")
     expect(empty.closest("[data-empty-state]")?.querySelector("svg path")?.getAttribute("d"))
       .toBe("M4.5 5.5h15L21.5 18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2l2-12.5Z")
@@ -360,7 +360,7 @@ describe("top-bar inbox", () => {
     it("opens on 'Requests' when requests are open: open first, resolved below with who resolved them", async () => {
       mockCategories(1)
       render(<InboxButton />)
-      fireEvent.click(await screen.findByRole("button", { name: "Вхідні: запитів у роботі 1, непрочитаних 1" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Сповіщення: запитів у роботі 1, непрочитаних 1" }))
       expect(await screen.findByRole("tab", { name: "Запити, потребують дії: 1", selected: true })).toBeInTheDocument()
       await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/notifications/inbox?site=admin&category=requests"))
       const rows = (await screen.findAllByRole("listitem")).map((row) => row.textContent)
@@ -372,14 +372,14 @@ describe("top-bar inbox", () => {
     it("opens on 'All' without open requests", async () => {
       mockCategories(0)
       render(<InboxButton />)
-      fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
       expect(await screen.findByRole("tab", { name: "Усі: 1", selected: true })).toBeInTheDocument()
     })
 
     it("marks only the current tab read", async () => {
       mockCategories(0)
       render(<InboxButton />)
-      fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
       fireEvent.click(await screen.findByRole("tab", { name: "Особисте: 1" }))
       expect(await screen.findByText("Особисте повідомлення")).toBeInTheDocument()
       fireEvent.click(screen.getAllByRole("button", { name: "Прочитати все" })[0])
@@ -391,7 +391,7 @@ describe("top-bar inbox", () => {
       const { ApiError } = await import("@/api/client")
       api.post.mockRejectedValueOnce(new ApiError(409, {}, "already", undefined, 70219))
       render(<InboxButton />)
-      fireEvent.click(await screen.findByRole("button", { name: "Вхідні: запитів у роботі 1, непрочитаних 1" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Сповіщення: запитів у роботі 1, непрочитаних 1" }))
       fireEvent.click(await screen.findByRole("button", { name: "Вирішено" }))
       await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/notifications/inbox/lab/resolve", {}))
       expect(await screen.findByRole("alert")).toHaveTextContent("Запит уже вирішено")
@@ -401,7 +401,7 @@ describe("top-bar inbox", () => {
 
   it("shows only 'All' when the backend sends no counts", async () => {
     render(<InboxButton />)
-    fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Сповіщення, непрочитані: 1" }))
     expect(await screen.findByText("Запрошення")).toBeInTheDocument()
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
   })
@@ -409,6 +409,6 @@ describe("top-bar inbox", () => {
   it("is absent without access to own notifications", () => {
     access.allowed = false
     render(<InboxButton enabled={access.allowed} />)
-    expect(screen.queryByRole("button", { name: /Вхідні/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Сповіщення/ })).not.toBeInTheDocument()
   })
 })

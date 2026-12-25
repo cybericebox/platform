@@ -193,7 +193,7 @@ var (
 // catalogue: key, description, scope types, platform-grantable, survives-event-end, second-factor.
 var catalogue = []KeySpec{
 	{Self, "Any signed-in user acting on their own data (account, own deliveries, own uploads)", implicit, false, false, false},
-	{NotificationsSelf, "Own inbox, own notification settings, dismiss own banners", implicit, false, false, false},
+	{NotificationsSelf, "Own notification panel, own notification settings, dismiss own banners", implicit, false, false, false},
 	{BannersView, "Site banners and pulse", public, false, false, false},
 	{UsersList, "User rows: name, email, role, status; facets and stats", platform, false, false, false},
 	{UsersRead, "One user's card and their participations", platform, false, false, false},
