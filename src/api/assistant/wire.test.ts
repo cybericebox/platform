@@ -106,6 +106,12 @@ describe("fromWire", () => {
     expect(fromWire(frame("1", "saved", {}))).toBeNull()
   })
 
+  it("reads the tasks of a module, without those that have no name, and none for a single exercise", () => {
+    const event = fromWire(frame("1", "spec", { name: "HTTP", tasks: [{ kind: "theory", name: "Methods" }, { kind: "practice", name: "Codes", answer: "one", difficulty: "easy" }, { kind: "practice" }, null] }))
+    expect(event).toMatchObject({ spec: { tasks: [{ kind: "theory", name: "Methods", answer: "", difficulty: "" }, { kind: "practice", name: "Codes", answer: "one", difficulty: "easy" }] } })
+    expect(fromWire(frame("2", "spec", { name: "Notes" }))).toMatchObject({ spec: { tasks: undefined } })
+  })
+
   it("reads the attachment list and leaves out entries without an id", () => {
     expect(fromWire(frame("1", "attachments", { files: [{ id: "f1", name: "a.txt", size: 10 }, { name: "broken" }, null] })))
       .toEqual({ seq: 1, type: "attachments", files: [{ id: "f1", name: "a.txt", size: 10 }] })

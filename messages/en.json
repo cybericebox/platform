@@ -2166,7 +2166,7 @@
   "exercises.assistant.size": "{mb} MB",
   "exercises.assistant.download": "Download the archive",
   "exercises.assistant.downloading": "Downloading…",
-  "exercises.assistant.result.hint": "The archive can also be downloaded and imported separately. The source code is in the src folder.",
+  "exercises.assistant.tasks": "Tasks of the module",
   "exercises.assistant.status.loading": "Loading",
   "exercises.assistant.status.talking": "Conversation",
   "exercises.assistant.status.ready": "Description ready",

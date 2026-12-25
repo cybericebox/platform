@@ -2166,7 +2166,7 @@
   "exercises.assistant.size": "{mb} МБ",
   "exercises.assistant.download": "Завантажити архів",
   "exercises.assistant.downloading": "Завантажуємо…",
-  "exercises.assistant.result.hint": "Архів можна завантажити й імпортувати окремо. Вихідний код лежить у папці src.",
+  "exercises.assistant.tasks": "Завдання модуля",
   "exercises.assistant.status.loading": "Завантаження",
   "exercises.assistant.status.talking": "Розмова",
   "exercises.assistant.status.ready": "Опис готовий",

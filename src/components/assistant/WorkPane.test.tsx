@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import type { AssistantEvent, AssistantEventBody } from "@/api/assistant/types"
 import { applyEvent, EMPTY_SESSION } from "@/lib/assistant/session"
 import { WorkPane } from "./WorkPane"
@@ -85,6 +85,17 @@ describe("WorkPane", () => {
     expect(screen.getByRole("button", { name: "exercises.assistant.save" })).toBeEnabled()
   })
 
+  it("lists the tasks of a module and shows no empty marks", () => {
+    const spec = { ...SPEC, kind: "", category: "", difficulty: "", tags: ["http"], tasks: [
+      { kind: "theory" as const, name: "Methods", answer: "", difficulty: "" }, { kind: "practice" as const, name: "Status codes", answer: "one", difficulty: "easy" },
+    ] }
+    render(<WorkPane view="module" state={session([{ type: "spec", spec }, { type: "status", status: "ready" }])} {...NOOP} />)
+    expect(within(screen.getByRole("list", { name: "exercises.assistant.tasks" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "1Methodsed.b.kind.theory", expect.stringMatching(/^2Status codesed\.b\.kind\.one · /),
+    ])
+    expect(screen.queryByText(/assistant\.declared/)).toBeNull()
+  })
+
   it("speaks of changes when a module of the catalog is being edited", () => {
     const opened: AssistantEventBody = { type: "message", id: "a1", role: "assistant", text: "opened", code: "edit_loaded" }
     const ready = session([opened, { type: "spec", spec: SPEC }, { type: "status", status: "ready" }])
@@ -93,7 +104,6 @@ describe("WorkPane", () => {
     const done = session([opened, { type: "spec", spec: SPEC }, { type: "archive", name: "notes.zip", size: 1 }, { type: "status", status: "done" }])
     rerender(<WorkPane view="module" state={done} {...NOOP} />)
     expect(screen.getByRole("button", { name: "exercises.assistant.edit.save" })).toBeEnabled()
-    expect(screen.queryByText("exercises.assistant.result.hint")).toBeNull()
   })
 
   it("links to the task once it is in the catalog, instead of offering to save again", () => {

@@ -1,7 +1,7 @@
 // Translates what the service sends into the page's events. The service names its fields in
 // snake_case and reports more run verdicts than the page distinguishes; both differences end here.
 import type { SseFrame } from "./sse"
-import type { AssistantEvent, AssistantEventBody, Attachment, Measure, RunVerdict, SessionStatus, StepStatus, TaskSpec } from "./types"
+import type { AssistantEvent, AssistantEventBody, Attachment, Measure, RunVerdict, SessionStatus, SpecTask, StepStatus, TaskSpec } from "./types"
 
 type Wire = Record<string, unknown>
 
@@ -18,6 +18,15 @@ const VERDICTS: Record<string, RunVerdict> = {
 const text = (value: unknown): string => typeof value === "string" ? value : ""
 const count = (value: unknown): number => typeof value === "number" && Number.isFinite(value) ? value : 0
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : []
+
+/** The tasks of a module; one without a name is left out, a single exercise has none. */
+function specTasks(value: unknown): SpecTask[] | undefined {
+  const tasks = list(value).flatMap((item) => {
+    const w = (item && typeof item === "object" ? item : {}) as Wire
+    return text(w.name) ? [{ kind: w.kind === "theory" ? "theory" as const : "practice" as const, name: text(w.name), answer: text(w.answer), difficulty: text(w.difficulty) }] : []
+  })
+  return tasks.length > 0 ? tasks : undefined
+}
 
 function body(type: string, w: Wire): AssistantEventBody | null {
   switch (type) {
@@ -36,7 +45,7 @@ function body(type: string, w: Wire): AssistantEventBody | null {
     case "message_end":
       return { type, id: text(w.id) }
     case "spec": {
-      const spec: TaskSpec = { name: text(w.name), story: text(w.story), kind: text(w.kind), category: text(w.category), difficulty: text(w.difficulty), tags: list(w.tags).map(text).filter(Boolean) }
+      const spec: TaskSpec = { name: text(w.name), story: text(w.story), kind: text(w.kind), category: text(w.category), difficulty: text(w.difficulty), tags: list(w.tags).map(text).filter(Boolean), tasks: specTasks(w.tasks) }
       return { type, spec }
     }
     case "plan":

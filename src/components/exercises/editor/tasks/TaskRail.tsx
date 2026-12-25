@@ -12,7 +12,7 @@ import type { TaskFormValues } from "@/lib/editor/schemas/task"
 import type { TaskKind } from "@/api/exercises/model"
 import { railChoiceOf, type CheckChoice } from "./taskShared"
 
-const KIND_ICON = { flag: Flag, text: FileText, one: CircleDot, many: ListChecks, match: Link2, state: Activity, theory: BookOpen } as const
+export const KIND_ICON = { flag: Flag, text: FileText, one: CircleDot, many: ListChecks, match: Link2, state: Activity, theory: BookOpen } as const
 
 export const kindLabel = (choice: CheckChoice | "theory") => t(`ed.b.kind.${choice}`)
 
