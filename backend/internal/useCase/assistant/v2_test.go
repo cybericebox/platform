@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,7 @@ type v2Rig struct {
 	brain    *braintest.Brain
 	sessions *memSessions
 	tasks    *chatSource
+	subjects *memSubjects
 }
 
 // newV2Rig connects the platform to a fake brain of the new protocol.
@@ -53,7 +55,7 @@ func newV2Rig(t *testing.T) *v2Rig {
 	files := &fakeFiles{line: line}
 	out := &v2Rig{
 		saveRig: &saveRig{line: line, importer: imp, files: files, saves: &memSaves{rows: map[string]assistantModel.Save{}, hash: map[string]string{}}, audit: &auditLog{}},
-		brain:   fake, sessions: &memSessions{rows: map[string]string{}, authors: map[string]uuid.UUID{}}, tasks: &chatSource{archive: []byte("source")},
+		brain:   fake, subjects: newMemSubjects(), sessions: &memSessions{rows: map[string]string{}, authors: map[string]uuid.UUID{}}, tasks: &chatSource{archive: []byte("source")},
 	}
 	caFile := filepath.Join(t.TempDir(), "brain-ca.crt")
 	if err := os.WriteFile(caFile, fake.CAPEM, 0o600); err != nil {
@@ -62,7 +64,7 @@ func newV2Rig(t *testing.T) *v2Rig {
 	clockNow := &clock{t: time.Now()}
 	r := &rig{store: newMemStore(), clock: clockNow}
 	r.uc = assistant.New(assistant.Dependencies{
-		Store: r.store, Cipher: cipher(t, keyA), Subjects: newMemSubjects(), Sessions: out.sessions, Tasks: out.tasks,
+		Store: r.store, Cipher: cipher(t, keyA), Subjects: out.subjects, Sessions: out.sessions, Tasks: out.tasks,
 		Saves: out.saves, Importer: imp, Files: files, Audit: out.audit.record,
 		Config: assistant.Config{Endpoint: fake.ControllerAddress, GRPCEndpoint: fake.ControllerAddress, EnrollmentToken: fake.Token, CAFile: caFile},
 		Now:    clockNow.now,
@@ -154,17 +156,76 @@ func TestV2ConnectsAndGivesIdeas(t *testing.T) {
 	}
 }
 
-func TestV2AnUnreachableBrainIsNotTakenForTheOldOne(t *testing.T) {
+// replica is another process of the platform over the same stores.
+func (r *v2Rig) replica(t *testing.T) *assistant.UseCase {
+	return assistant.New(assistant.Dependencies{Store: r.store, Cipher: cipher(t, keyA), Subjects: r.subjects, Sessions: r.sessions, Now: r.clock.now})
+}
+
+func (r *v2Rig) knownV2() bool {
+	conn, _, _ := r.store.Current(context.Background())
+	return conn.SpeaksV2
+}
+
+func TestV2KnownOfAConnectionHoldsWhileTheControllerDoesNotAnswer(t *testing.T) {
 	r := newV2Rig(t)
 	id := r.open(t, "{}")
-	// Another replica that never asked, while the controller does not answer.
-	r.brain.FailController(codes.Unavailable, codes.Unavailable, codes.Unavailable, codes.Unavailable, codes.Unavailable, codes.Unavailable, codes.Unavailable, codes.Unavailable)
-	r.clock.advance(time.Hour)
-	fresh := assistant.New(assistant.Dependencies{Store: r.store, Cipher: cipher(t, keyA), Subjects: newMemSubjects(), Sessions: r.sessions, Now: r.clock.now})
-	_, err := fresh.Proxy(context.Background(), userOne, assistant.Call{Method: http.MethodPost, Path: "/v1/assistant/sessions/" + id + "/stop"})
-	if !errors.Is(err, assistantModel.ErrAssistantBrainUnreachable.Err()) {
-		t.Fatalf("%v", err)
+	if !r.knownV2() {
+		t.Fatal("an enrollment at the controller is stored as v2")
 	}
+	r.brain.FailController(slices.Repeat([]codes.Code{codes.Unavailable}, 100)...)
+	resp, err := r.replica(t).Proxy(context.Background(), userOne, assistant.Call{Method: http.MethodPost, Path: "/v1/assistant/sessions/" + id + "/stop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if state, _ := r.brain.Chat(id); state.Stops != 1 {
+		t.Fatalf("%+v", state)
+	}
+}
+
+func TestV2IsFoundInTheBackgroundForABrainThatWasUpdated(t *testing.T) {
+	r := newV2Rig(t)
+	id := r.open(t, "{}")
+	// The connection was made before the brain served v2.
+	r.store.mu.Lock()
+	for endpoint, conn := range r.store.conns {
+		conn.SpeaksV2 = false
+		r.store.conns[endpoint] = conn
+	}
+	r.store.mu.Unlock()
+	uc := r.replica(t)
+	stop := assistant.Call{Method: http.MethodPost, Path: "/v1/assistant/sessions/" + id + "/stop"}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		// The first calls go the old way while the brain is asked beside them.
+		if resp, err := uc.Proxy(context.Background(), userOne, stop); err == nil {
+			_ = resp.Body.Close()
+			if state, _ := r.brain.Chat(id); state.Stops > 0 {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("never spoke v2")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !r.knownV2() {
+		t.Fatal("not stored with the connection")
+	}
+}
+
+func TestAnOldBrainKeepsItsChatWhileItsControllerPortDoesNotAnswer(t *testing.T) {
+	// One address for both, as most connections have, and a gRPC port nothing listens on.
+	r := newRig(t, func(d *assistant.Dependencies) { d.Config.GRPCEndpoint = "127.0.0.1:1" })
+	r.fake.Assistant = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("[]")) })
+	if _, err := r.uc.BootstrapBrain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := r.uc.Proxy(context.Background(), userOne, assistant.Call{Method: http.MethodGet, Path: "/v1/assistant/ideas"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
 }
 
 func TestV2ChatOfAnAuthor(t *testing.T) {

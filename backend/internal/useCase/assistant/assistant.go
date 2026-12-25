@@ -47,6 +47,7 @@ type (
 		Create(ctx context.Context, c assistantModel.Connection) (bool, error)
 		Replace(ctx context.Context, c assistantModel.Connection) error
 		SetCertificate(ctx context.Context, c assistantModel.Connection, certPEM, keyCiphertext, caPEM string, notAfter, at time.Time) (bool, error)
+		MarkSpeaksV2(ctx context.Context, c assistantModel.Connection) error
 	}
 
 	// SubjectStore keeps the random pseudonym of each user.
@@ -560,12 +561,12 @@ func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error)
 			h.Close()
 			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
 		}
-		if out.v2, err = newV2Brain(grpcEndpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM)); err != nil {
+		if out.v2, err = newV2Brain(grpcEndpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM), conn.SpeaksV2,
+			func(ctx context.Context) error { return u.store.MarkSpeaksV2(ctx, conn) }); err != nil {
 			h.Close()
 			_ = out.control.Close()
 			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
 		}
-		out.v2.separate = grpcEndpoint != conn.Endpoint
 	}
 	out.life, out.end = context.WithCancel(context.Background())
 	return out, nil
@@ -594,10 +595,8 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to open the cyber-brain client key").Err()
 	}
 	key := agentcrypto.ClientKey{KeyPEM: string(keyPEM)}
-	modern, err := built.v2.speaks(ctx, u.now())
-	if err != nil {
-		return false, fmt.Errorf("renew the cyber-brain certificate: %w", err)
-	}
+	// A brain that cannot be asked is renewed with as before.
+	modern, _ := built.v2.ask(ctx)
 	var out assistantModel.Enrollment
 	if modern {
 		out, err = renewV2(ctx, built.v2)

@@ -22,14 +22,13 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	"github.com/cybericebox/platform/backend/internal/exercisedoc"
 	"github.com/cybericebox/platform/backend/internal/model"
 	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 const (
-	// sourceFormat names the format of the archive of a module the platform gives a chat.
-	sourceFormat = "cib-exercise/2.0"
 	// eventsOpening is how long the opening of an event stream waits for the chat to refuse it.
 	eventsOpening = 2 * time.Second
 	ideasPath     = "/v1/assistant/ideas"
@@ -219,7 +218,7 @@ func (u *UseCase) openV2(ctx context.Context, b *v2Brain, user uuid.UUID, subjec
 	if err = u.rememberSession(ctx, user, ref.ID, ref.Address); err != nil {
 		err = model.ErrPlatform.WithError(err).WithMessage("Failed to remember the assistant session").Err()
 	} else if source != nil {
-		if putErr := handle.PutSource(ctx, cbclient.BytesSource(sourceFormat, source)); putErr != nil {
+		if putErr := handle.PutSource(ctx, cbclient.BytesSource(exercisedoc.SchemaTheory, source)); putErr != nil {
 			err = v2Error(putErr)
 		}
 	}

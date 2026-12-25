@@ -40,11 +40,7 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 	if err != nil {
 		return nil, err
 	}
-	modern, err := c.v2.speaks(ctx, u.now())
-	if err != nil {
-		return nil, v2Error(err)
-	}
-	if modern {
+	if c.v2.speaks(u.now()) {
 		// Removing or replacing the connection ends the call, an open event stream included.
 		ctx, cancel := context.WithCancel(ctx)
 		unhook := context.AfterFunc(c.life, cancel)

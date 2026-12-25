@@ -206,8 +206,8 @@ func (u *UseCase) probe(ctx context.Context, conn assistantModel.Connection) str
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), checkTimeout)
 	defer cancel()
 	// A brain of the new protocol answers its controller; the old one is checked as before.
-	modern, err := c.v2.speaks(ctx, u.now())
-	if err == nil && modern {
+	modern, err := c.v2.ask(ctx)
+	if modern {
 		return ""
 	}
 	if errors.Is(err, cbchat.ErrUnauthenticated) || errors.Is(err, cbchat.ErrForbidden) {
