@@ -41,7 +41,7 @@ export function AttachmentDownload({ file, size, className }: { file: { FileID: 
   return <div className={cn("min-w-0 flex-1", className)}>
     <HoverTooltip text={t("admin.exFiles.download")} className="flex"><button type="button" onClick={() => void download()} disabled={busy} aria-busy={busy || undefined}
       aria-label={t(busy ? "admin.exFiles.downloading" : "admin.exTest.downloadFile", { name: file.Name })}
-      className="flex min-h-9 w-full min-w-0 items-center justify-between gap-3 rounded-md border border-border dark:border-[var(--ib-control)] px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait">
+      className="flex min-h-8 w-full min-w-0 items-center justify-between gap-3 rounded-md border border-border dark:border-[var(--ib-control)] px-3 py-1 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait">
       <span className="min-w-0 flex-1 truncate">{file.Name}</span>
       {size !== undefined && !busy && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(Math.max(size, 1024))}</span>}
       {busy ? <span className="inline-flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{t("admin.exFiles.downloadingShort")}<Spinner size="sm" /></span> : <Download aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />}

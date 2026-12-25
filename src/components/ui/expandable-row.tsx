@@ -27,7 +27,7 @@ export function ExpandableRow({ open, onOpenChange, summary, actions, children, 
     <div className="flex min-w-0 items-center">
       <button type="button" aria-expanded={open} aria-label={`${open ? t("ed.ui.collapse") : t("ed.ui.expand")}: ${ariaLabel}`} disabled={disabled}
         onClick={() => onOpenChange(!open)}
-        className="flex h-9 w-8 shrink-0 pointer-coarse:h-11 items-center justify-center text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
+        className="flex h-8 w-8 shrink-0 pointer-coarse:h-11 items-center justify-center text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
         <ChevronRight aria-hidden="true" strokeWidth={2.5} className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
       </button>
       {/* A click on the closed row opens it, like the chevron; text inside stays selectable. */}

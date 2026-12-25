@@ -52,6 +52,18 @@ describe("applyEvent", () => {
     expect(state.runs).toEqual([])
   })
 
+  it("follows a call of a tool from its start to its end, and drops it when the stage starts again", () => {
+    const begun = play([
+      { type: "plan", steps: ["author", "build"] },
+      { type: "step", key: "author", status: "running", at: 1 },
+      { type: "act", key: "author", n: 1, tool: "write_file", summary: "Writing app.py", status: "running", at: 10 },
+    ])
+    expect(begun.acts.author).toEqual([{ n: 1, run: null, tool: "write_file", summary: "Writing app.py", status: "running", startedAt: 10, endedAt: null }])
+    const ended = play([{ type: "act", key: "author", n: 1, tool: "write_file", summary: "", status: "done", at: 60 }, { type: "step", key: "author", status: "done", at: 70 }], begun)
+    expect(ended.acts.author).toEqual([{ n: 1, run: null, tool: "write_file", summary: "Writing app.py", status: "done", startedAt: 10, endedAt: 60 }])
+    expect(play([{ type: "step", key: "author", status: "running", at: 80, attempt: 2, attempts: 3 }], ended).acts.author).toBeUndefined()
+  })
+
   it("takes no message while the sources of a module are on their way", () => {
     expect(canSend(play([{ type: "status", status: "loading" }]))).toBe(false)
   })

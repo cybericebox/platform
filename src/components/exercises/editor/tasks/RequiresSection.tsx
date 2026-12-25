@@ -43,7 +43,7 @@ export function RequiresSection({ variantIndex, taskIndex, disabled }: { variant
       {!disabled && <>
         <CheckMenu label={t("ed.b.requires.add")} values={selected} disabled={eligible.length === 0 && selected.length === 0} className="h-8 w-auto gap-2" menuClassName="min-w-72 max-h-72 overflow-y-auto" onToggle={toggle}
           options={eligible.map((position) => ({ value: tasks[position].Key, label: `${position + 1}. ${nameOf(position)}` }))} />
-        {previous && <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => toggle(previous.Key, true)}>{t("ed.b.requires.afterPrevious")}</Button>}
+        {previous && <Button type="button" variant="outline" className="h-8" onClick={() => toggle(previous.Key, true)}>{t("ed.b.requires.afterPrevious")}</Button>}
       </>}
     </div>
     <RequiresErrors variantIndex={variantIndex} taskIndex={taskIndex} count={selected.length} />

@@ -20,7 +20,7 @@
 .subtask-form>.subtask-fields { gap:16px; }
 .subtask-form .subtask-head { grid-template-columns:minmax(0,1fr) 220px; }
 @container task-screen (max-width:640px) { .subtask-form .subtask-head { grid-template-columns:minmax(0,1fr); } .subtask-form .subtask-head>:nth-child(2) { grid-column:1; grid-row:2; } }
-.subtask-form .subtask-section-title { min-height:var(--ctl); }
+.subtask-form .subtask-section-title:has(.subtask-section-action) { min-height:var(--ctl); }
 /* A module that is only viewed: chosen values read as values, not as switched-off controls. */
 .subtask-form[data-reading] button[aria-haspopup="menu"]:disabled { opacity:1; }
 .subtask-form[data-reading] button[aria-haspopup="menu"]:disabled>svg { display:none; }

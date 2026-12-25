@@ -196,7 +196,7 @@ function VariableRow({ base, index, open, onToggle, row, variantIndex, disabled,
     : <span className="text-muted-foreground">{t("ed.c.vars.nowhere")}</span>
 
   const chevron = <button type="button" aria-expanded={open} aria-label={`${open ? t("ed.ui.collapse") : t("ed.ui.expand")}: ${row.Name}`} onClick={onToggle}
-    className="flex h-9 w-10 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+    className="flex h-8 w-10 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
     <ChevronRight aria-hidden="true" className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
   </button>
   const trash = !disabled && <RowActions actions={[{ key: "remove", label: t("ed.c.vars.removeN", { name: row.Name }), icon: <Trash2 aria-hidden="true" className="h-4 w-4" />, danger: true, onSelect: onRemove }]} />

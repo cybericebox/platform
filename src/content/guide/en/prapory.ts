@@ -2,12 +2,16 @@
 import { c, field, fieldTable, items, lines, note, pre, table, ul } from "./_h"
 
 export const html = `
-<p><strong>What it is.</strong> In the “Check” section of a practical task the list chooses the kind: <strong>Flag</strong>, <strong>Short text</strong>, <strong>One answer</strong>, <strong>Several answers</strong>, <strong>Matching</strong> or <strong>State</strong>. Everything except state is an answer the participant gives: they type a value, choose from ready ones or make pairs. State is described on the “<a href="/guide/stan/">State check</a>” page. There is exactly one check per task, and its kind is the same in all variants. The platform compares the answer itself.</p>
-<p>An answer is counted only on an exact match with the value assigned to the variant or to the participant's laboratory. Without a typed value it is never counted.</p>
+${ul([
+  "The kind of check is chosen from the list in the “Check” section: Flag, Short text, One answer, Several answers, Matching or State.",
+  "Everything except state is an answer of the participant: a value, ready options or pairs. About state: “<a href=\"/guide/stan/\">State check</a>”.",
+  "Exactly one check per task, and its kind is the same in all variants.",
+  "The platform compares the answer itself.",
+])}
 <h2>Flag and short text</h2>
 ${table(["", "Flag", "Short text"], [
   ["What the participant types", "A value of the form " + c("ICE{...}") + ". There are no other forms of flag.", "A word or phrase in free form, without the " + c("ICE{}") + " wrapper."],
-  ["Rules for a value", "At least one character inside the braces, without spaces, control characters, “{” and “}”.", lines("Two ways: “The same for everyone” (accepted spellings and/or a regular expression) and “Separate values”.", "Up to 256 characters, without control characters. Up to 100 values.")],
+  ["Rules for a value", lines("At least one character inside the braces.", "No spaces, control characters, “{” or “}”."), lines("Two ways: “The same for everyone” (accepted spellings and/or a regular expression) and “Separate values”.", "Up to 256 characters, without control characters. Up to 100 values.")],
   ["Extra parameters", "None.", lines("“Ignore case”: off by default.", "“Trim spaces”: on by default: spaces at the ends are dropped.")],
   ["Hint in the input field", "Up to 100 characters.", "Up to 100 characters."],
 ])}
@@ -56,8 +60,14 @@ ${pre(`check:
       - {text: FTP}`)}
 <p>The new kinds of answer are written in a file with ${c("schema: cib-exercise/2.0")}.</p>
 <h2>Where the answer goes</h2>
-<p>For a flag and for text with “Separate values” there is a “Where the answer goes” block under the values. It is read only: it lists the places on devices (a device and a file, an environment variable or a script) that receive this value. Each place is a link to the device setup. If the answer goes nowhere, the block says so and offers the “Set up in a device” link.</p>
-<p>The passing itself is set in the device, not here. In any text field of the device setup (an environment variable value, file content, a script) the answer is inserted with the “Insert a value” button, as “Answer to …” with the task name. In the file it is written as ${c("{{task.<key>}}")}.</p>
+<p>For a flag and for text with “Separate values” there is a “Where the answer goes” block under the values. It is read only.</p>
+${ul([
+  "It lists the places on devices that receive the value: a device and a file, an environment variable or a script.",
+  "Each place is a link to the device setup.",
+  "If the answer goes nowhere, the block says so and offers the “Set up in a device” link.",
+])}
+<p>The passing itself is set in the device, not here. The answer is inserted into any text field (an environment variable value, file content, a script) with the “Insert a value” button, as “Answer to …” with the task name.</p>
+<p>In the file it is written as ${c("{{task.<key>}}")}.</p>
 ${pre(`bootstrap:
   files:
     - path: /srv/secret/flag.txt
@@ -65,15 +75,16 @@ ${pre(`bootstrap:
       mode: "0400"`)}
 <p>There is no separate “pass the flag” mechanism: the value is an ordinary placeholder in the place where it is needed. More: “<a href="/guide/prystroi/">Device setup</a>”.</p>
 <h2>Fields</h2>
+<p>All the fields are in the “Check” section.</p>
 ${fieldTable([
-  [field("Kind of check", "The list in the “Check” section"), c("tasks[].check.answer.type"), "Which answer the participant gives.", items("Allowed values:", `${c("flag")}: always ${c("ICE{...}")}`, `${c("text")}: free form`, `${c("one")}: one of the ready ones`, `${c("many")}: several of the ready ones`, `${c("match")}: pairs`)],
-  [field("Values", "“Check” section; “Add value”"), c("tasks[].check.answer.values"), "The correct answers.", items("Ways to write them:", "one value", "several values", `${c("template:<pattern>")}`, "no key (Flag only): a random flag")],
+  [field("Kind of check", "The list"), c("tasks[].check.answer.type"), "Which answer the participant gives.", items("Allowed values:", `${c("flag")}: always ${c("ICE{...}")}`, `${c("text")}: free form`, `${c("one")}: one of the ready ones`, `${c("many")}: several of the ready ones`, `${c("match")}: pairs`)],
+  [field("Values", "“Add value”"), c("tasks[].check.answer.values"), "The correct answers.", items("Ways to write them:", "one value", "several values", `${c("template:<pattern>")}`, "no key (Flag only): a random flag")],
   [field("Kind of value", "Next to the value: “Fixed” / “By pattern”"), `${c("template:")}`, "Fixed is the same for everyone. By pattern is new for each.", "In the file a pattern starts with " + c("template:") + "."],
-  [field("Hint in the input field", "“Check” section"), c("tasks[].check.answer.input_hint"), "An example in the answer field: a hint about the form of the answer. It is not the correct value.", "Up to 100 characters. For both kinds."],
+  [field("Hint in the input field"), c("tasks[].check.answer.input_hint"), "An example in the answer field: a hint about the form of the answer. It is not the correct value.", "Up to 100 characters. For both kinds."],
   [field("Ignore case", "“Text” only"), c("tasks[].check.answer.ignore_case"), "Comparison without regard to upper and lower case.", "false by default. An error for Flag."],
   [field("Trim spaces", "“Text” only"), c("tasks[].check.answer.trim"), "Spaces at the start and end of an answer are ignored.", "true by default. An error for Flag."],
 ])}
-${note("warn", `<strong>A note on YAML.</strong> Quote a value that contains “ #” (a space before #). Write patterns with the “\\” character in <em>single</em> quotes: in double quotes “\\d” is an error.`)}
+${note("note", `<strong>A note on YAML.</strong> Quote a value that contains “ #” (a space before #). Write patterns with the “\\” character in <em>single</em> quotes: in double quotes “\\d” is an error.`)}
 ${ul([
   "A linked variant has its own values; they do not repeat those of the main variant and of its other linked variants. Lists of options, pairs and spellings without own ones are taken from the main variant.",
   "A task with an answer may have no laboratory or files at all: it is an ordinary question.",

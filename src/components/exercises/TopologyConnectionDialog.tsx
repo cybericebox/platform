@@ -101,22 +101,22 @@ function ConsoleCableChoice({ firstLabel, secondLabel, first, second, connection
   const secondPort = secondOptions.some((option) => option.value === chosenSecond) ? chosenSecond : secondOptions[0]?.value ?? ""
   if (!first || !second || firstOptions.length === 0) return <div className="flex items-center justify-between gap-3">
     <p role="status" className="text-sm text-muted-foreground">{t("ed.c.cable.noPair")}</p>
-    <Button type="button" variant="outline" size="sm" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
+    <Button type="button" variant="outline" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
   </div>
   return <div className="space-y-4">
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <div className="min-w-0 space-y-1"><HoverTooltip text={firstLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{firstLabel}</p></HoverTooltip>
         <SelectMenu value={firstPort} onChange={setFirstPort} options={firstOptions} ariaLabel={t("admin.exTopo.endpoint.first")} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-9 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
       <div className="min-w-0 space-y-1"><HoverTooltip text={secondLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{secondLabel}</p></HoverTooltip>
         <SelectMenu value={secondPort} onChange={setSecondPort} options={secondOptions} ariaLabel={t("admin.exTopo.endpoint.second")} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-9 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
     </div>
     <div className="flex justify-end gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
-      <Button type="button" size="sm" disabled={!firstPort || !secondPort}
+      <Button type="button" variant="outline" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
+      <Button type="button" disabled={!firstPort || !secondPort}
         onClick={() => onAdd({ Kind: "device", DeviceID: first.ID, Interface: firstPort }, { Kind: "device", DeviceID: second.ID, Interface: secondPort })}>{t("ed.c.cable.add")}</Button>
     </div>
   </div>
@@ -137,7 +137,7 @@ function CanvasConnectionChoice({ firstLabel, secondLabel, firstOptions, secondO
   const [second, setSecond] = useState(secondOptions[0]?.value ?? "")
   if (firstOptions.length === 0 || secondOptions.length === 0) return <div className="flex items-center justify-between gap-3">
     <p role="status" className="text-sm text-muted-foreground">{t("admin.exTopo.noFreePort")}</p>
-    <Button type="button" variant="outline" size="sm" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
+    <Button type="button" variant="outline" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
   </div>
   const clash = first && second ? clashOf(first, second) : null
   // The refusal belongs to the pair: both port selects are marked and described by the reason shown under them.
@@ -146,17 +146,17 @@ function CanvasConnectionChoice({ firstLabel, secondLabel, firstOptions, secondO
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <div className="min-w-0 space-y-1"><HoverTooltip text={firstLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{firstLabel}</p></HoverTooltip>
         <SelectMenu value={first} onChange={setFirst} options={firstOptions} ariaLabel={t("admin.exTopo.endpoint.first")} aria-invalid={clashAria["aria-invalid"]} aria-describedby={clashAria["aria-describedby"]} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-9 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
       <div className="min-w-0 space-y-1"><HoverTooltip text={secondLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{secondLabel}</p></HoverTooltip>
         <SelectMenu value={second} onChange={setSecond} options={secondOptions} ariaLabel={t("admin.exTopo.endpoint.second")} aria-invalid={clashAria["aria-invalid"]} aria-describedby={clashAria["aria-describedby"]} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-9 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
     </div>
     {clash && <FieldError path="canvas-connection" message={t("ed.c.gw.networkTaken", { name: clash })} />}
     <div className="flex justify-end gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
-      <Button type="button" size="sm" disabled={!first || !second || clash !== null} onClick={() => onAdd(first, second)}>{t("admin.exTopo.canvasConnect")}</Button>
+      <Button type="button" variant="outline" onClick={onCancel}>{t("admin.exTopo.canvasCancel")}</Button>
+      <Button type="button" disabled={!first || !second || clash !== null} onClick={() => onAdd(first, second)}>{t("admin.exTopo.canvasConnect")}</Button>
     </div>
   </div>
 }

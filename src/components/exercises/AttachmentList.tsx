@@ -42,7 +42,7 @@ function baseNameEnd(name: string): number {
   return dot > 0 ? dot : name.length
 }
 
-const ACTION = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:h-11 pointer-coarse:w-11"
+const ACTION = "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:h-11 pointer-coarse:w-11"
 
 /** One file row: its name (a click renames it) and, on hover or focus (always on touch), rename, download, remove. */
 function FileRow({ file, index, others, editing, onEdit, onRename, onRemove }: {
@@ -98,7 +98,7 @@ function FileRow({ file, index, others, editing, onEdit, onRename, onRemove }: {
         <button type="button" className={ACTION} aria-label={t(busy ? "admin.exFiles.downloading" : "admin.exTest.downloadFile", { name: file.Name })} aria-busy={busy || undefined} disabled={busy}
           onClick={() => void download()}>{busy ? <Spinner size="sm" /> : <Download aria-hidden="true" className="h-4 w-4" />}</button>
       </HoverTooltip>
-      <RemoveAction ariaLabel={t("admin.exFiles.remove")} onClick={onRemove} className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11" />
+      <RemoveAction ariaLabel={t("admin.exFiles.remove")} onClick={onRemove} className="h-7 w-7 pointer-coarse:h-11 pointer-coarse:w-11" />
     </span>}
     {downloadError && <p role="alert" className="basis-full px-3 pb-1 text-xs text-destructive">{downloadError}</p>}
   </li>

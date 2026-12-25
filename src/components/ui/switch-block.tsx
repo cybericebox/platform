@@ -35,7 +35,7 @@ export function SwitchBlock({ label, checked, onCheckedChange, help, helpText, d
   const reasonId = `${switchId}-unavailable`
   const described = [describedBy, unavailable ? reasonId : undefined].filter(Boolean).join(" ") || undefined
   return <div data-switch-block className={cn("min-w-0", className)}>
-    <div className="flex min-h-9 items-center gap-2.5">
+    <div className="flex min-h-8 items-center gap-2.5">
       <Switch id={switchId} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled || Boolean(unavailable)} aria-label={label}
         aria-invalid={invalid ? true : undefined} aria-describedby={described} />
       <FieldLabel text={label} htmlFor={switchId} help={help} helpText={helpText} className="mb-0" labelClassName="font-normal" />

@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
+import { FileText, ListChecks } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createHttpSource } from "@/api/assistant/httpSource"
 import { createMockSource, type DemoScenario } from "@/api/assistant/mockSource"
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ApiError } from "@/api/client"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Segmented } from "@/components/ui/segmented"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { useT } from "@/i18n/useT"
@@ -22,7 +24,7 @@ import { applyEvent, assistantBusy, canSend, EMPTY_SESSION, type SessionState } 
 import { downloadBlob } from "@/lib/downloadBlob"
 import { cn } from "@/utils/cn"
 import { ChatPane } from "./ChatPane"
-import { WorkPane } from "./WorkPane"
+import { WorkPane, type WorkView } from "./WorkPane"
 
 const SCENARIOS: DemoScenario[] = ["static", "auto", "live", "fail", "trivial"]
 
@@ -100,7 +102,13 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
 
   const [pending, setPending] = useState<Pending | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
-  const [view, setView] = useState<"chat" | "work">("chat")
+  // The pane beside the conversation: null when the author has put it away. It opens by itself when there is something new
+  // in it: the description, the start of the work, its result.
+  const [pane, setPane] = useState<WorkView | null>("module")
+  const moment = state.status === "working" ? "steps" : state.status === "done" ? "module" : state.spec ? "module" : null
+  const phase = `${state.status === "working" || state.status === "done" ? state.status : state.spec ? "spec" : ""}`
+  const [seen, setSeen] = useState(phase)
+  if (seen !== phase) { setSeen(phase); if (moment) setPane(moment) }
 
   const href = useCallback((session: string | null) => {
     const query = new URLSearchParams()
@@ -153,7 +161,6 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
     try {
       if (sessionId) await source.close(sessionId)
       setConfirmNew(false)
-      setView("chat")
       router.replace(href(null))
     } catch (error) {
       toastApiError(error, () => void startNew())
@@ -168,8 +175,12 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   const busy = assistantBusy(state)
   const until = expiryTime(state.expiresAt)
   const hasWork = state.spec !== null
-  // On a phone the two panes take turns; the work pane is offered once there is something in it.
-  const showChat = view === "chat" || !hasWork
+  // On a phone the pane takes the place of the conversation; the same buttons bring the conversation back.
+  const shown = hasWork ? pane : null
+  const views: { value: WorkView; label: string; icon: ReactNode }[] = [
+    { value: "module", label: t("exercises.assistant.work"), icon: <FileText aria-hidden="true" className="h-4 w-4" /> },
+    ...(state.steps.length > 0 ? [{ value: "steps" as const, label: t("exercises.assistant.steps"), icon: <ListChecks aria-hidden="true" className="h-4 w-4" /> }] : []),
+  ]
   // Continuing an existing task sends its sources to the assistant, so it starts on the author's word.
   const offerSeed = !sessionId && seed !== null
 
@@ -181,6 +192,10 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
         {scenario && <Segmented value={scenario} ariaLabel={t("exercises.assistant.demo")}
           onChange={(value) => router.replace(`/assistant/?demo=${value}`)}
           options={SCENARIOS.map((value) => ({ value, label: t(`exercises.assistant.demo.${value}`) }))} />}
+        {hasWork && views.map((item) => <HoverTooltip key={item.value} text={t(shown === item.value ? "exercises.assistant.pane.hide" : "exercises.assistant.pane.show", { name: item.label })}>
+          <Button type="button" size="icon" variant={shown === item.value ? "secondary" : "ghost"} aria-label={item.label} aria-pressed={shown === item.value}
+            onClick={() => setPane(shown === item.value ? null : item.value)}>{item.icon}</Button>
+        </HoverTooltip>)}
         {sessionId && <Button variant="outline" onClick={() => closed || state.messages.length === 0 ? void startNew() : setConfirmNew(true)}>{t("exercises.assistant.new")}</Button>}
       </>} />
     {scenario && <p className="rounded-md bg-[var(--ib-warn-bg)] px-3 py-2 text-sm text-[var(--ib-warn)]">{t("exercises.assistant.demo.notice")}</p>}
@@ -194,23 +209,21 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
           <Button onClick={() => void openSeeded(seed)} busy={pending === "open"} busyLabel={t("exercises.assistant.seed.busy")}>{t("exercises.assistant.seed.start")}</Button>
         </div>
         : <>
-          {hasWork && <Segmented className="self-start lg:hidden" value={showChat ? "chat" : "work"} onChange={(value) => setView(value as "chat" | "work")} ariaLabel={t("exercises.assistant.view")}
-            options={[{ value: "chat", label: t("exercises.assistant.chat") }, { value: "work", label: t("exercises.assistant.work") }]} />}
           {dropped !== null && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.reconnecting")}</p>}
           {closed && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.closed")}</p>}
-          <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]">
-            <ChatPane className={cn(!showChat && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
+          <div className={cn("grid min-h-0 flex-1 gap-4", shown && "lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]")}>
+            <ChatPane className={cn(shown && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
               specReady={state.status === "ready" && state.spec !== null} ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
               opening={state.status === "loading"} busy={busy} canSend={!closed && canSend(state)} closed={closed}
               onSend={(text) => void send(text)} onStop={() => void run("stop", (id) => source.stop(id))}
               onAttach={(file) => void run("attach", (id) => source.attach(id, file))}
               onDetach={(attachmentId) => void run("attach", (id) => source.detach(id, attachmentId))} />
-            <WorkPane className={cn(showChat && "hidden lg:flex")} state={state}
+            {shown && <WorkPane view={shown} state={state}
               starting={pending === "start"} stopping={pending === "stop"} downloading={pending === "download"} saving={pending === "save"}
-              onStart={() => { setView("work"); void run("start", (id) => source.start(id)) }}
+              onStart={() => { void run("start", (id) => source.start(id)) }}
               onStop={() => void run("stop", (id) => source.stop(id))}
               onSave={() => void run("save", (id) => source.save(id))}
-              onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename) })} />
+              onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename) })} />}
           </div>
         </>}
 

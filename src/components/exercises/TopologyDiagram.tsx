@@ -904,20 +904,20 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
         setZoomMenuOpen(open)
         if (open) setZoomDraft(String(Math.round(viewport.scale * 100)))
       }}>
-        <PopoverPrimitive.Trigger asChild><Button type="button" variant="ghost" size="sm"
+        <PopoverPrimitive.Trigger asChild><Button type="button" variant="ghost"
           aria-label={t("admin.exTopo.zoomLevel")} className="h-8 gap-0.5 px-1.5 text-xs tabular-nums">
           {Math.round(viewport.scale * 100)}%<ChevronDown className="h-3 w-3" />
         </Button></PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal><PopoverPrimitive.Content align="center" sideOffset={6}
           className="z-(--ib-z-popover) w-44 rounded-md border border-border bg-popover p-2">
           <div className="grid grid-cols-2 gap-1">
-            {[50, 75, 100, 125, 150, 200, 250].map((percent) => <Button key={percent} type="button" variant="ghost" size="sm"
-              className="h-7 justify-start px-2 text-xs tabular-nums" onClick={() => setZoomPercent(percent)}>{percent}%</Button>)}
+            {[50, 75, 100, 125, 150, 200, 250].map((percent) => <Button key={percent} type="button" variant="ghost"
+              className="justify-start px-2 tabular-nums" onClick={() => setZoomPercent(percent)}>{percent}%</Button>)}
           </div>
           <form className="mt-2 flex gap-1 border-t border-border pt-2" onSubmit={(event) => { event.preventDefault(); setZoomPercent(Number(zoomDraft)) }}>
             <Input type="number" min={50} max={250} step={1} aria-label={t("admin.exTopo.zoomCustom")}
               value={zoomDraft} onChange={(event) => setZoomDraft(event.target.value)} className="h-8 min-w-0 flex-1 px-2 text-xs" />
-            <Button type="submit" size="sm" className="h-8 px-2 text-xs">{t("admin.exTopo.zoomApply")}</Button>
+            <Button type="submit" className="h-8 px-2 text-xs">{t("admin.exTopo.zoomApply")}</Button>
           </form>
         </PopoverPrimitive.Content></PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>

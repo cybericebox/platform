@@ -83,7 +83,7 @@ export function TestStartDialog({ variants, current, busy, onStart, onClose, siz
         <DialogDescription id="test-start-description" className="sr-only">{t("ed.d.start.description")}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-4">
-        <div className="grid gap-1.5">
+        <div className="grid">
           <FieldLabel text={t("ed.d.start.variant")} required htmlFor="test-start-variant"
             help={{ intro: t("ed.d.start.variantHelp"), default: t("ed.d.start.variantHelpNote") }} />
           <SelectMenu id="test-start-variant" value={String(variant)} disabled={busy} onChange={(next) => { setVariant(Number(next)); reservation.forget() }}
@@ -92,7 +92,7 @@ export function TestStartDialog({ variants, current, busy, onStart, onClose, siz
         </div>
         {load.state === "loading" && <LoadingArea compact className="min-h-[4.5rem]" label={t("admin.loading")} />}
         {load.state === "error" && <LoadError compact message={t("ed.d.start.lengthsFailed")} help={t("ed.d.start.lengthsFailedHelp")} error={load.cause} onRetry={retry} />}
-        {lengths && lengths.AllowedMinutes.length > 0 && <div className="grid gap-1.5">
+        {lengths && lengths.AllowedMinutes.length > 0 && <div className="grid">
           <FieldLabel text={t("ed.d.start.length")} required htmlFor="test-start-length"
             help={{ intro: t("ed.d.start.lengthHelp"), default: t("ed.d.start.lengthHelpNote") }} />
           <SelectMenu id="test-start-length" value={String(minutes)} disabled={busy} onChange={(next) => { setMinutes(Number(next)); reservation.forget() }}

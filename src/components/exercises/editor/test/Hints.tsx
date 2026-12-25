@@ -26,7 +26,7 @@ export function HintList({ hints, revealed, onReveal, render }: {
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-foreground">{t("exercises.hints.itemLine", { n: index + 1, level: t(`exercises.hints.level.${hint.Level}`) })}</span>
             {!open && <HoverTooltip text={t("ed.d.hint.show")}>
-              <Button type="button" variant="outline" size="sm" className="h-8 w-8 p-0" aria-label={t("ed.d.hint.showNamed", { n: index + 1 })} onClick={() => onReveal(id)}>
+              <Button type="button" variant="outline" className="h-8 w-8 p-0" aria-label={t("ed.d.hint.showNamed", { n: index + 1 })} onClick={() => onReveal(id)}>
                 <Eye aria-hidden="true" size={16} />
               </Button>
             </HoverTooltip>}

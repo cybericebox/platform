@@ -250,11 +250,11 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
     </div>}
     {created && testAvailable && props.booking && <div className="general-running-test">
       <span>{t("exercises.start.own", { range: formatBookingRange(props.booking.From, props.booking.To) })}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onCancelBooking}>{t("exercises.book.cancelShort")}</Button>
+      <Button type="button" variant="outline" onClick={props.onCancelBooking}>{t("exercises.book.cancelShort")}</Button>
     </div>}
     {created && testAvailable && props.activeTestUntil && props.onOpenTest && <div className="general-running-test">
       <span>{t("admin.exPage.test.running", { time: new Date(props.activeTestUntil).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) })}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onOpenTest}>{t("admin.exPage.test.open")}</Button>
+      <Button type="button" variant="outline" onClick={props.onOpenTest}>{t("admin.exPage.test.open")}</Button>
     </div>}
   </header>
 }

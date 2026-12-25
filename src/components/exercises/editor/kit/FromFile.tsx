@@ -57,7 +57,7 @@ export function FromFile({ value, onText, maxBytes, accept, convert, disabled, c
     <div className="flex min-w-0 items-center gap-2">
       <input ref={input} type="file" accept={accept} tabIndex={-1} aria-hidden="true" className="sr-only" data-from-file
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void take(file) }} />
-      <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>{t("admin.files.choose")}</Button>
+      <Button type="button" variant="outline" onClick={() => input.current?.click()}>{t("admin.files.choose")}</Button>
       <span className={fileName ? "min-w-0 flex-1 truncate text-sm text-foreground" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>
         {fileName ?? t("admin.files.none")}
       </span>

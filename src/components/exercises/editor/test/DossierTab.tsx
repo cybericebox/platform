@@ -29,7 +29,7 @@ export function CopyIconButton({ text, label }: { text: string; label: string })
   const shown = state === "copied" ? t("ed.d.dossier.copied") : state === "error" ? t("ed.d.dossier.copyFailed") : label
   return <HoverTooltip text={shown}>
     <button type="button" aria-label={shown} onClick={() => { void navigator.clipboard?.writeText(text).then(() => setState("copied"), () => setState("error")) }}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-[var(--ib-hover)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:h-11 pointer-coarse:w-11">
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-[var(--ib-hover)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:h-11 pointer-coarse:w-11">
       {state === "copied" ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
     </button>
   </HoverTooltip>

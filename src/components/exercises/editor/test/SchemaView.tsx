@@ -89,7 +89,7 @@ function NodeCard({ topology, status, nodeKey, actions, onClose }: {
           aria-label={t("ed.d.dev.openConsoleNamed", { device: device.Name })} onClick={() => actions.openConsole(device.Name)}><Terminal aria-hidden="true" size={16} /></Button></span>
       </HoverTooltip>}
     </div>
-    <Button type="button" variant="outline" size="sm" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
+    <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
   </> : undefined}>
     <SummaryList rows={rows} />
   </SidePanel>

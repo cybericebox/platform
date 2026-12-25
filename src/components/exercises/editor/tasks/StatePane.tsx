@@ -74,7 +74,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
         <TextControl path={intervalPath} ariaLabel={t("ed.b.state.interval")} disabled={disabled} mono placeholder={t("ed.b.state.interval.ph")} />
       </Field>
       <div className="shrink-0 space-y-1">
-        <div className="flex h-9 items-center gap-2 whitespace-nowrap pointer-coarse:h-11">
+        <div className="flex h-8 items-center gap-2 whitespace-nowrap pointer-coarse:h-11">
           <Switch id={`state-manual-${variantIndex}-${taskIndex}`} checked={Boolean(manual)} disabled={disabled} aria-label={t("ed.b.state.manual")}
             onCheckedChange={(checked) => setValue(`${base}.Manual` as never, checked as never, { shouldDirty: true })} />
           <FieldLabel text={t("ed.b.state.manual")} htmlFor={`state-manual-${variantIndex}-${taskIndex}`} className="mb-0" labelClassName="font-normal"
@@ -86,7 +86,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
     <div className="space-y-2">
       <FieldLabel as="span" id={`${base}-conditions-label`} text={t("ed.b.state.conditions")} help={{ intro: [t("ed.b.state.conditions.help1"), t("ed.b.state.conditions.help2")] }} />
       {state.length === 0
-        ? <EmptyState compact message={t("ed.b.state.conditions.empty")} className="min-h-0 py-3" />
+        ? <EmptyState picture="list" message={t("ed.b.state.conditions.empty")} className="min-h-0 py-3" />
         : <div role="list" aria-labelledby={`${base}-conditions-label`} className="rounded-lg border border-border px-1">
           {state.map((condition, index) => <ConditionRow key={index} variantIndex={variantIndex} taskIndex={taskIndex} index={index} count={state.length} condition={condition}
             open={open.has(index) || positionCondition === index} onOpenChange={(next) => { if (!next && positionCondition === index) setPositionCondition(-1); setOpen((current) => { const copy = new Set(current); if (next) copy.add(index); else copy.delete(index); return copy }) }}
@@ -94,7 +94,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
         </div>}
       {typeof listError?.message === "string" && <FieldError path={conditionsPath} />}
       {!disabled && <div>
-        <Button type="button" variant="outline" size="sm" aria-disabled={state.length >= MAX_CONDITIONS || undefined} onClick={() => { if (state.length < MAX_CONDITIONS) add() }}>
+        <Button type="button" variant="outline" aria-disabled={state.length >= MAX_CONDITIONS || undefined} onClick={() => { if (state.length < MAX_CONDITIONS) add() }}>
           <Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.state.addCondition")}
         </Button>
       </div>}

@@ -27,7 +27,7 @@ describe("guide pages", () => {
     if (lead) expect(screen.getByText(lead.replace(/<[^>]+>/g, ""))).toBeInTheDocument()
     // a prose marker: the first heading or paragraph of the content is on the page
     const marker = />([^<>]{20,})</.exec(html)![1].slice(0, 30)
-    expect(document.body.textContent).toContain(marker)
+    expect(document.body.textContent?.replaceAll("\u00A0", " ")).toContain(marker.replaceAll("\u00A0", " "))
     if (/<table/.test(html)) expect(document.querySelector(".g-tablewrap table")).not.toBeNull()
 
     const nav = screen.getByRole("navigation", { name: t("exercises.guide.navLabel") })

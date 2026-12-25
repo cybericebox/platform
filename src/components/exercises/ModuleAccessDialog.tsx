@@ -132,7 +132,7 @@ export function ModuleAccessDialog({ moduleId, onClose, onAuthorChanged, onHande
                   {row.Role === OWNER_ROLE
                     ? <>
                       <span className="text-sm text-muted-foreground">{t("exercises.grants.author")}</span>
-                      {isAuthor && <Button type="button" variant="outline" size="sm" onClick={() => setHanding(true)}>{t("exercises.grants.handOver")}</Button>}
+                      {isAuthor && <Button type="button" variant="outline" onClick={() => setHanding(true)}>{t("exercises.grants.handOver")}</Button>}
                     </>
                     : <>
                       {isAuthor && isRole(row.Role)
@@ -243,12 +243,12 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
       options={[{ value: "user", label: t("exercises.grants.person") }, { value: "group", label: t("exercises.grants.group") }]} />}
     {kind === "user"
       ? <>{field.input(t("exercises.grants.email"), busy)}{field.message}</>
-      : <SelectMenu ariaLabel={t("exercises.grants.group")} value={group} onChange={setGroup} disabled={busy} className="h-10 w-full" placeholder={t("exercises.grants.pickGroup")}
+      : <SelectMenu ariaLabel={t("exercises.grants.group")} value={group} onChange={setGroup} disabled={busy} className="w-full" placeholder={t("exercises.grants.pickGroup")}
         options={(groups ?? []).map(({ ID, Name }) => ({ value: ID, label: Name }))} />}
     <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-      <SelectMenu ariaLabel={t("exercises.grants.roleLabel")} value={role} onChange={(value) => setRole(value as ModuleRole)} disabled={busy} className="h-10 w-full" options={roleOptions(t)} />
+      <SelectMenu ariaLabel={t("exercises.grants.roleLabel")} value={role} onChange={(value) => setRole(value as ModuleRole)} disabled={busy} className="w-full" options={roleOptions(t)} />
       <DateTimePicker value={until} onChange={(value) => { setUntil(value); setError("") }} disabled={busy} allowClear aria-label={t("exercises.grants.until")} placeholder={t("exercises.grants.noEnd")} />
-      <Button type="submit" className="h-10" disabled={!who} busy={busy} busyLabel={t("exercises.grants.adding")}>{t("exercises.grants.add")}</Button>
+      <Button type="submit" disabled={!who} busy={busy} busyLabel={t("exercises.grants.adding")}>{t("exercises.grants.add")}</Button>
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </form>

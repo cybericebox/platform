@@ -51,8 +51,15 @@ function body(type: string, w: Wire): AssistantEventBody | null {
       return { type, key: text(w.key), line: text(w.line) }
     case "run":
       return { type, run: count(w.run), total: count(w.total), verdict: VERDICTS[text(w.verdict)], actions: typeof w.actions === "number" ? w.actions : undefined }
-    case "action":
+    case "action": {
+      // With a stage key it is a call of a tool as it happens; without one, a step of a test run.
+      const status = text(w.status)
+      if (text(w.key) !== "") {
+        if (status !== "running" && status !== "done" && status !== "failed") return null
+        return { type: "act", key: text(w.key), n: count(w.n), tool: text(w.tool), summary: text(w.summary), status, at: count(w.at), run: count(w.run) || undefined }
+      }
       return { type, run: count(w.run), n: count(w.n), summary: text(w.summary), deadEnd: w.dead_end === true, thought: text(w.thought) || undefined }
+    }
     case "measure": {
       const measure: Measure = {
         runs: count(w.runs), solved: count(w.solved), actionsMedian: typeof w.actions_median === "number" ? w.actions_median : null,

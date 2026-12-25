@@ -172,8 +172,8 @@ function Proposals({ canDecide }: { canDecide: boolean }) {
       searchLabel={t("exercises.proposals.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("exercises.proposals.empty.pending")} errorLabel={t("exercises.proposals.loadError")}
       actionsLabel={t("exercises.proposals.col.actions")} actionsWidth={190}
       rowActions={canDecide ? (item) => item.Status === "pending" && <span className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => setRejecting(item)}>{t("exercises.proposals.reject")}</Button>
-        <Button type="button" size="sm" onClick={() => setApproving(item)}>{t("exercises.proposals.approve")}</Button>
+        <Button type="button" variant="outline" onClick={() => setRejecting(item)}>{t("exercises.proposals.reject")}</Button>
+        <Button type="button" onClick={() => setApproving(item)}>{t("exercises.proposals.approve")}</Button>
       </span> : undefined} />
     {approving && <ApproveDialog proposal={approving} onClose={() => setApproving(null)}
       onDone={(proposal) => { setApproving(null); setApproved(proposal); list.reload(); toast.success(t("exercises.proposals.approvedToast")) }} />}

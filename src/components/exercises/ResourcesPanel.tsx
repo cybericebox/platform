@@ -84,7 +84,7 @@ export function ResourcesPanel({ exerciseId, resources, elevation, config, canRe
         {t("exercises.res.title")}
         {resources.Variants.length > 1 && <FieldHelp text={t("exercises.res.rangeNote", { count: resources.Variants.length })} />}
       </h3>
-      {canRequest && requestable.length > 0 && !ceilingIssues.length && <Button type="button" variant="outline" size="sm" disabled={!exerciseId} onClick={() => setDialog(true)}>
+      {canRequest && requestable.length > 0 && !ceilingIssues.length && <Button type="button" variant="outline" disabled={!exerciseId} onClick={() => setDialog(true)}>
         {t("exercises.res.request")}
       </Button>}
     </div>
@@ -186,7 +186,7 @@ function ElevationDialog({ exerciseId, issues, config, onPickBlock, isVm, flush,
             ? <SelectMenu value={blockOf(issue)} disabled={busy} ariaLabel={t("exercises.res.dialog.block", { name: issue.Name || t("exercises.res.unnamed") })}
               onChange={(next) => { setPicked((current) => ({ ...current, [`${issue.VariantID}:${issue.DeviceID}`]: next })); onPickBlock(issue, next) }}
               options={optionsOf(issue).map((preset) => ({ value: preset.ID, label: presetOptionLabel(preset) }))}
-              className="h-9 w-64 shrink-0" />
+              className="h-8 w-64 shrink-0" />
             : <span className="shrink-0 text-muted-foreground">{blockHint(issue.Blocks, issue.CPUMillicores, issue.MemoryBytes)}</span>}
         </li>)}
       </ul>

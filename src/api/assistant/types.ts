@@ -91,6 +91,8 @@ export type AssistantEvent = { seq: number } & (
   | { type: "step"; key: StepKey; status: StepStatus; at: number; error?: string; attempt?: number; attempts?: number; reason?: string }
   | { type: "log"; key: StepKey; line: string }
   | { type: "run"; run: number; total: number; verdict?: RunVerdict; actions?: number }
+  /** One call of a tool within a stage: it begins (running) and ends (done, failed) with the same number. */
+  | { type: "act"; key: StepKey; n: number; tool: string; summary: string; status: "running" | "done" | "failed"; at: number; run?: number }
   | { type: "action"; run: number; n: number; summary: string; deadEnd: boolean; thought?: string }
   | { type: "measure"; measure: Measure }
   | { type: "archive"; name: string; size: number }

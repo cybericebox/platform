@@ -52,7 +52,7 @@ export function LoadError({ message = t("error.load.title"), help, onRetry, erro
       <div data-load-error role="alert" className={box}>
         <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />
         <p className="text-sm font-medium text-foreground">{t("stepUp.factor.title")}</p>
-        <Button ref={retryRef} variant="outline" size={compact ? "sm" : "default"} onClick={() => openSecurity(idOrigin)}>{t("stepUp.factor.open")}</Button>
+        <Button ref={retryRef} variant="outline" onClick={() => openSecurity(idOrigin)}>{t("stepUp.factor.open")}</Button>
       </div>
     )
   }
@@ -66,7 +66,7 @@ export function LoadError({ message = t("error.load.title"), help, onRetry, erro
       {code !== undefined && <p className="font-mono text-xs text-muted-foreground">{t("error.load.code", { code })}</p>}
       {(onRetry || actions) && <div className="flex flex-wrap items-center justify-center gap-2">
         {actions}
-        {onRetry && <Button ref={retryRef} variant="outline" size={compact ? "sm" : "default"} onClick={onRetry}>{t("error.load.retry")}</Button>}
+        {onRetry && <Button ref={retryRef} variant="outline" onClick={onRetry}>{t("error.load.retry")}</Button>}
       </div>}
     </div>
   )

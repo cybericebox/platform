@@ -363,7 +363,7 @@ export function InfraWorkspace() {
         <div ref={setSlot} className="flex flex-wrap items-center gap-2" />
         {resources}
         {canvasView && <HoverTooltip text={t("admin.exTopo.expandCanvasTip")}>
-          <Button type="button" variant="outline" size="icon" onClick={toggleFullscreen} aria-label={t("admin.exTopo.expandCanvas")} className="h-9 w-9"><Maximize2 aria-hidden="true" className="h-4 w-4" /></Button>
+          <Button type="button" variant="outline" size="icon" onClick={toggleFullscreen} aria-label={t("admin.exTopo.expandCanvas")} className="h-8 w-8"><Maximize2 aria-hidden="true" className="h-4 w-4" /></Button>
         </HoverTooltip>}
       </ViewToolbar>}
       {usesConsoleLines && activeView !== "vars" && <ConsoleLinesNotice className="mb-2" />}
@@ -375,7 +375,7 @@ export function InfraWorkspace() {
             <span>{connectKind === "console"
               ? t(linkNodes.length === 0 ? "ed.c.cable.selectFirst" : "ed.c.cable.selectSecond")
               : linkNodes.length === 0 ? t("admin.exTopo.canvasSelectFirst") : t("admin.exTopo.canvasSelectSecond")}</span>
-            <Button type="button" variant="outline" size="sm" onClick={cancelConnect}>{t("admin.exTopo.canvasCancel")}</Button>
+            <Button type="button" variant="outline" onClick={cancelConnect}>{t("admin.exTopo.canvasCancel")}</Button>
           </div>}
           <div className="relative min-h-0 flex-1 overflow-auto ![scrollbar-gutter:auto]">
             {devices.length === 0 && <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center"><EmptyState picture="labs" message={t(readOnly ? "admin.exTopo.noDevices" : "ed.c.diagram.empty")} /></div>}

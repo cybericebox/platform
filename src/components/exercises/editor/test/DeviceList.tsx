@@ -176,7 +176,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
       {stage.kind === "initFailed" && <div role="alert" className="space-y-2 rounded-md bg-destructive/10 p-3 text-xs text-foreground">
         <div className="flex items-start gap-2 font-medium"><TriangleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-destructive" />
           <span>{stage.reason ? t("ed.d.dev.initFailedReason", { reason: stage.reason }) : t("ed.d.dev.initFailed")}</span></div>
-        <Button type="button" variant="outline" size="sm" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
+        <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
       </div>}
       {live && stage.kind === "ready" && <DeviceLiveInfo deployId={deployId} device={live} />}
     </div>}

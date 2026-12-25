@@ -37,7 +37,7 @@ function IconButton({ label, onClick, disabled, children, className }: { label: 
   </button></HoverTooltip>
 }
 
-const CONTROL = "flex min-h-9 w-full pointer-coarse:min-h-11 min-w-0 flex-wrap items-center gap-2 rounded-md border bg-card px-3 py-0.5 text-sm text-foreground transition-colors"
+const CONTROL = "flex min-h-8 w-full pointer-coarse:min-h-11 min-w-0 flex-wrap items-center gap-2 rounded-md border bg-card px-3 text-sm text-foreground transition-colors"
 
 /** The note under the field for the stage of a running upload. */
 function stageNote(progress: ImageUploadProgress): string | null {
@@ -162,7 +162,7 @@ export function DeviceImageField({ variantIndex, deviceIndex, disabled, compact 
       <div role="status" data-name-prompt className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-[var(--ib-warn-bg)] px-2.5 py-2 text-sm">
         <Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ib-warn)]" />
         <span className="min-w-0 flex-1">{t("exercises.image.needName")}</span>
-        <Button type="button" size="sm" onClick={focusName}>{t("exercises.image.enterName")}</Button>
+        <Button type="button" onClick={focusName}>{t("exercises.image.enterName")}</Button>
       </div>
     </>
   } else if (platform) {

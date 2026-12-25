@@ -138,13 +138,13 @@ export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionPro
       actions={addButton("ConsolePorts", consoleFull, limits.consolePorts)}>
       <FieldError path={`${dp}.ConsolePorts`} />
       {consolePorts.length === 0
-        ? <EmptyState compact message={t("ed.c.port.consoleEmpty")} />
+        ? <EmptyState picture="list" message={t("ed.c.port.consoleEmpty")} />
         : <div className="min-w-0 space-y-3">{consolePorts.map((port, index) => {
           const row = `${dp}.ConsolePorts.${index}`
           const cable = cableOf(port.Name)
           const known = (CONSOLE_MODES as readonly string[]).includes(port.Mode)
           return <div key={index} role="group" aria-label={t("ed.c.port.consoleN", { name: port.Name || String(index + 1) })} data-console-port={port.Name}
-            className="group grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border p-3 @md:grid-cols-[10rem_minmax(0,14rem)_minmax(0,1fr)_36px]">
+            className="group grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border p-3 @md:grid-cols-[10rem_minmax(0,14rem)_minmax(0,1fr)_32px]">
             <div className="contents" onFocus={() => startRename("ConsolePorts", index)} onBlur={commitRenames}>
               <InputField name={`${row}.Name`} label={t("ed.c.port.name")} required mono disabled={disabled} placeholder={t("ed.c.ph.consolePort")} help={{ intro: t("ed.c.h.consoleName") }} />
             </div>
@@ -161,7 +161,7 @@ export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionPro
               </>}
               {port.Mode === "tcp" && <InputField name={`${row}.Port`} label={t("ed.c.port.tcpPort")} required type="number" inputMode="numeric" mono disabled={disabled} className="w-40"
                 help={{ intro: t("ed.c.h.consoleTcp") }} />}
-              {port.Mode === "stdio" && <p className="flex min-h-9 items-center pt-6 text-sm text-muted-foreground">{t("ed.c.port.stdioNote")}</p>}
+              {port.Mode === "stdio" && <p className="flex min-h-8 items-center pt-6 text-sm text-muted-foreground">{t("ed.c.port.stdioNote")}</p>}
             </div>
             <RemovePortButton disabled={disabled} label={t("ed.c.port.removeN", { name: port.Name || String(index + 1) })} onClick={() => setRemoving({ list: "ConsolePorts", index })} />
             <p data-port-cable className="text-xs text-muted-foreground @md:col-span-4">{cable ? t("ed.c.port.cabledTo", { end: cable }) : t("ed.c.port.notCabled")}</p>
@@ -174,13 +174,13 @@ export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionPro
       actions={addButton("SerialPorts", serialFull, limits.serialPorts)}>
       <FieldError path={`${dp}.SerialPorts`} />
       {serialPorts.length === 0
-        ? <EmptyState compact message={t("ed.c.port.serialEmpty")} />
+        ? <EmptyState picture="list" message={t("ed.c.port.serialEmpty")} />
         : <div className="min-w-0 space-y-3">{serialPorts.map((port, index) => {
           const row = `${dp}.SerialPorts.${index}`
           const cable = cableOf(port.Name)
           const path = serialDevicePath(port)
           return <div key={index} role="group" aria-label={t("ed.c.port.serialN", { name: port.Name || String(index + 1) })} data-serial-port={port.Name}
-            className="group grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border p-3 @md:grid-cols-[10rem_minmax(0,1fr)_36px]">
+            className="group grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border p-3 @md:grid-cols-[10rem_minmax(0,1fr)_32px]">
             <div className="contents" onFocus={() => startRename("SerialPorts", index)} onBlur={commitRenames}>
               <InputField name={`${row}.Name`} label={t("ed.c.port.name")} required mono disabled={disabled} placeholder={t("ed.c.ph.serialPort")} help={{ intro: t("ed.c.h.serialName") }} />
             </div>
@@ -234,14 +234,14 @@ function PlatformMode({ mode }: { mode: string }) {
   const t = useT()
   return <div className="min-w-0">
     <FieldLabel as="span" text={t("ed.c.port.mode")} className="mb-1" />
-    <p data-platform-mode={mode} className="flex h-9 items-center gap-1.5 rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground pointer-coarse:h-11">
+    <p data-platform-mode={mode} className="flex h-8 items-center gap-1.5 rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground pointer-coarse:h-11">
       <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{t(mode === "vm-serial" ? "ed.c.port.mode.vm-serial" : "ed.c.port.mode.platform", { kind: mode })}</span>
     </p>
   </div>
 }
 
 function AddPortButton({ label, blockedReason, onClick }: { label: string; blockedReason: string | null; onClick: () => void }) {
-  const button = <Button type="button" variant="outline" aria-disabled={blockedReason ? true : undefined} className="h-9 gap-1.5 px-3 text-[13px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:h-11"
+  const button = <Button type="button" variant="outline" aria-disabled={blockedReason ? true : undefined} className="h-8 gap-1.5 px-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:h-11"
     onClick={() => { if (!blockedReason) onClick() }}><Plus aria-hidden="true" className="h-4 w-4" />{label}</Button>
   return blockedReason ? <HoverTooltip text={blockedReason} describe="always">{button}</HoverTooltip> : button
 }
@@ -250,7 +250,7 @@ function RemovePortButton({ label, disabled, onClick }: { label: string; disable
   if (disabled) return <span />
   return <HoverTooltip text={label} className={`self-start @md:mt-6 ${REVEAL}`}>
     <Button type="button" variant="outline" size="icon" aria-label={label} onClick={onClick}
-      className="h-9 w-9 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive pointer-coarse:h-11 pointer-coarse:w-11"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
+      className="h-8 w-8 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive pointer-coarse:h-11 pointer-coarse:w-11"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
   </HoverTooltip>
 }
 
@@ -260,7 +260,7 @@ function CopyPathButton({ path }: { path: string }) {
   const [copied, setCopied] = useState(false)
   const label = copied ? t("ed.c.port.pathCopied") : t("ed.c.port.copyPath", { path })
   return <HoverTooltip text={label}>
-    <Button type="button" variant="outline" size="icon" aria-label={label} className="h-9 w-9 shrink-0 text-muted-foreground pointer-coarse:h-11 pointer-coarse:w-11"
+    <Button type="button" variant="outline" size="icon" aria-label={label} className="h-8 w-8 shrink-0 text-muted-foreground pointer-coarse:h-11 pointer-coarse:w-11"
       onClick={() => { void navigator.clipboard?.writeText(path).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500) }, () => {}) }}>
       <Copy aria-hidden="true" className="h-4 w-4" />
     </Button>

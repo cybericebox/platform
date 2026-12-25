@@ -33,7 +33,7 @@ export function IconPicker({ value, onChange, disabled, ariaLabel, id }: {
 
   return <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setQuery("") }}>
     <PopoverTrigger asChild>
-      <Button type="button" id={id} variant="outline" disabled={disabled} aria-label={ariaLabel} aria-haspopup="dialog" className="h-9 w-full justify-between font-normal pointer-coarse:h-11">
+      <Button type="button" id={id} variant="outline" disabled={disabled} aria-label={ariaLabel} aria-haspopup="dialog" className="h-8 w-full justify-between font-normal pointer-coarse:h-11">
         <span className="flex min-w-0 items-center gap-2"><TopologyGlyph kind={value} className="h-5 w-5 shrink-0" /><span className="truncate">{nameOf(value)}</span></span>
         <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-60" />
       </Button>
@@ -46,7 +46,7 @@ export function IconPicker({ value, onChange, disabled, ariaLabel, id }: {
           <p aria-hidden="true" className="px-2 py-1 text-xs font-medium text-muted-foreground">{t(`admin.exTopo.iconGroup.${group.id}`)}</p>
           <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
             {group.keys.map((key) => <button key={key} type="button" role="radio" aria-checked={key === value}
-              className="flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary pointer-coarse:min-h-11"
+              className="flex min-h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary pointer-coarse:min-h-11"
               onClick={() => { onChange(key); setOpen(false) }}>
               <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", key === value && "bg-primary")} />
               <TopologyGlyph kind={key} className="h-5 w-5 shrink-0" />

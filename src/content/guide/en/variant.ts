@@ -1,9 +1,9 @@
 // Long-form guide content (English): variants.
-import { c, field, fieldTable, fileOnly, lines, items, note, pre, table, ul } from "./_h"
+import { c, field, fieldTable, fileOnly, items, lines, note, pre, table, terms, ul } from "./_h"
 
 export const html = `
-<p><strong>What it is.</strong> A variant is a complete set of conditions: tasks, files, answers and a laboratory. Each participant is given one variant. The editor and the file describe the same fields: the tables give the label in the editor and the key in ${c("exercise.yaml")} or ${c("exercise.json")}.</p>
 <h2>When you need a variant and when several values are enough</h2>
+<p>A variant is tasks, files, answers and a laboratory. Each participant is given one.</p>
 <p>Variants are needed so that different participants get different answers, files or images. Often something simpler is enough.</p>
 ${table(["Situation", "What to do"], [
   ["The variants would differ only in the answer, and that answer goes into the laboratory (into a file, a variable or a device script).", `Do not make variants. Give the task several values or “By pattern”: each participant gets one of them. In the “Add a variant” wizard the editor points this out itself and offers “Add a value to the task”.`],
@@ -20,7 +20,12 @@ ${ul([
   "In a linked variant the answer values do not repeat those of the main variant and of its other linked variants.",
 ])}
 <h2>Choosing a variant in the editor</h2>
-<p>A variant is chosen in the “Variant N · Main” drop-down in the row of tabs. The kind of variant in the label is “Main”, “Separate” or “based on N”. The list shows the weight of every variant. At the bottom of the list are “Add variant” and “All variants”.</p>
+<p>A variant is chosen in the “Variant N · Main” list in the row of tabs.</p>
+${ul([
+  "The kind of variant in the label is “Main”, “Separate” or “based on N”.",
+  "The list shows the weight of every variant.",
+  "At the bottom of the list are “Add variant” and “All variants”.",
+])}
 <h2>Linked variant</h2>
 <p>A linked variant (${c("linked_to")} in the file) takes everything from one main variant. It may have only the following of its own:</p>
 ${table(["What", "What for"], [
@@ -30,17 +35,26 @@ ${table(["What", "What for"], [
   ["Task answers (" + c("tasks[].check.answer") + ")", "Own values, and for choices, pairs and spellings own lists. A missing list is taken from the main variant; the “As in variant N” button restores it."],
   ["Task files (" + c("tasks[].attachments") + ")", "Own files for participants: the same text, different artefacts."],
 ])}
-<p>Any other key in a linked variant is an error: names, descriptions, difficulty, hints, the kind of check and the diagram cannot be changed. The main variant cannot itself be linked. If something else differs, make a separate variant.</p>
+${note("warn", "<strong>Nothing else can be changed.</strong> Names, descriptions, difficulty, hints, the kind of check, the diagram: any other key in a linked variant is an error. If something else differs, make a separate variant.")}
+<p>The main variant cannot itself be linked.</p>
 <p>In the editor a linked variant opens for viewing with a reminder that only answers, files and images can be its own. The “Set your own” button gives it its own list of answers. To change the rest, open the main variant.</p>
-${note("note", "<strong>Detaching.</strong> The “Detach” item turns a linked variant into a separate one: the content stays, but changes of the main variant no longer arrive. The link cannot be restored.")}
+${note("warn", "<strong>Detaching cannot be undone.</strong> The “Detach” item turns a linked variant into a separate one: the content stays, but changes of the main variant no longer arrive.")}
 <h2>All variants</h2>
-<p>The “All variants” item opens a list (not a matrix). Every row starts with the same expand arrow. Columns: “Variant”, “Weight”, “What differs”. An expanded row has the “Note for authors” field.</p>
-${ul([
-  "<strong>Variant.</strong> A main row has no indent. Linked ones are indented in this column only and labelled “based on N”.",
-  "<strong>Weight.</strong> An ordinary number field, with the share in percent next to it.",
-  "<strong>Expanding a row.</strong> Shows all tasks with answers and files and all devices with images. In a linked variant files and answer values are its own (a flag without a value is generated at random), while lists of options, pairs and spellings without own ones are taken from the main variant. A device image is the same as in the main variant until an own one is set; “Reset” brings back the main image.",
-  "<strong>The row's “…” menu.</strong> “Detach”, “Duplicate as a separate copy”, “Delete”. Deleting a main variant also deletes the ones linked to it.",
+<p>The “All variants” item opens a list (not a matrix). Every row starts with the same expand arrow.</p>
+<p>Columns: “Variant”, “Weight”, “What differs”. An expanded row has the “Note for authors” field.</p>
+${terms([
+  ["Variant", "A main row has no indent. Linked ones are indented in this column only and labelled “based on N”."],
+  ["Weight", "An ordinary number field, with the share in percent next to it."],
+  ["Expanding a row", "Shows all tasks with answers and files and all devices with images."],
+  ["The row's “…” menu", "“Detach”, “Duplicate as a separate copy”, “Delete”."],
 ])}
+<p>In an expanded linked variant:</p>
+${ul([
+  "Files and answer values are its own (a flag without a value is generated at random).",
+  "Lists of options, pairs and spellings without own ones are taken from the main variant.",
+  "A device image is the same as in the main variant until an own one is set; “Reset” brings back the main image.",
+])}
+${note("warn", "<strong>Deleting a main variant.</strong> The variants linked to it are deleted with it.")}
 <h2>The “Add a variant” wizard</h2>
 <p>The wizard has at most two steps. On the first you choose a starting point, on the second what is different in the new variant.</p>
 ${table(["Starting point", "What it creates", "Second step"], [

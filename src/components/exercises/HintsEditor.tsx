@@ -102,7 +102,7 @@ export function HintsEditor({ variantIndex, taskIndex, disabled, editor, textsOn
       </div>
       <FieldError path={base} />
       {hints.length === 0 ? (
-        <EmptyState compact message={t("exercises.hints.empty")} className="min-h-0 py-2" />
+        <EmptyState picture="list" message={t("exercises.hints.empty")} className="min-h-0 py-2" />
       ) : (
         <ol className="hint-list rounded-lg border border-border px-1">
           {hints.map((hint, hintIndex) => {

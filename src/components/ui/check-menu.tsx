@@ -30,7 +30,7 @@ export function CheckMenu({ label, values, options, onToggle, disabled, classNam
 }) {
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <Button type="button" variant="outline" id={id} disabled={disabled} aria-label={label} aria-invalid={invalid} aria-describedby={describedBy} className={cn("h-9 justify-between font-normal pointer-coarse:h-11", className)}>
+      <Button type="button" variant="outline" id={id} disabled={disabled} aria-label={label} aria-invalid={invalid} aria-describedby={describedBy} className={cn("h-8 justify-between font-normal pointer-coarse:h-11", className)}>
         <span className="truncate">{triggerContent ?? label}</span>
         <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-60" />
       </Button>

@@ -97,7 +97,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
 
   return <div className="space-y-5">
     <Block title={t("ed.c.service.commandBlock")} description={t("ed.c.desc.command")}>
-      {!ownOn && <p data-detected-command className="flex min-h-9 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border px-2.5 font-mono text-[13px] text-muted-foreground">
+      {!ownOn && <p data-detected-command className="flex min-h-8 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border px-2.5 font-mono text-[13px] text-muted-foreground">
         <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{detected ? `${t("ed.c.service.fromImage")} ${detected}`
           : image.trim() === "" ? t("ed.c.service.noImage") : service?.Known === false ? t("ed.c.service.unknownCommand") : t("ed.c.service.commandUnknownYet")}</span>

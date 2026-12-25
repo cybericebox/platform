@@ -77,6 +77,21 @@ describe("AssistantScreen", () => {
     expect(await screen.findByRole("link", { name: "exercises.assistant.saved.open" }, { timeout: 3000 })).toBeInTheDocument()
   })
 
+  it("puts the pane beside the conversation away and brings it back", async () => {
+    const id = await service.source!.open()
+    await service.source!.send(id, "first")
+    await service.source!.send(id, "second")
+    nav.search = `session=${id}`
+    render(<AssistantScreen />)
+    await screen.findByRole("button", { name: "exercises.assistant.start" }, { timeout: 3000 })
+    const toggle = screen.getByRole("button", { name: "exercises.assistant.work" })
+    expect(toggle).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(toggle)
+    expect(screen.queryByRole("complementary")).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getByRole("complementary", { name: "exercises.assistant.work" })).toBeInTheDocument()
+  })
+
   it("asks before sending an existing task's sources, then opens a session seeded with it", async () => {
     nav.search = "from=ex-1&version=v-2"
     render(<AssistantScreen />)

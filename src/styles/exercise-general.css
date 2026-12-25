@@ -75,12 +75,13 @@
 .general-access { min-height:40px; padding:4px 6px; border-radius:4px; color:var(--ib-action); font-size:13px; text-decoration:underline; text-underline-offset:3px; }
 .exercise-general-fields { width:100%; }
 .general-primary-fields { display:contents; }
-.general-field { min-width:0; display:flex; flex-direction:column; gap:8px; margin-bottom:24px; }
-.general-field>div:first-child { min-height:28px; margin-bottom:0; }
+.general-field { min-width:0; display:flex; flex-direction:column; gap:4px; margin-bottom:24px; }
+.general-field>div:first-child { margin-bottom:0; }
 .general-read-value { max-width:70ch; font-size:13px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
 /* A read-mode field: the same outline, radius, padding and height as the edit field, so it never reads as loose text. */
-.general-read-box { max-width:none; min-height:var(--ctl); padding:7px 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); color:var(--ib-ink); }
-.general-read-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:5px 8px; }
+.general-read-box { max-width:none; min-height:var(--ctl); padding:5px 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); color:var(--ib-ink); }
+.general-read-box { line-height:20px; }
+.general-read-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:3px 8px; }
 .general-tag { max-width:100%; border:1px solid var(--ib-line); border-radius:4px; padding:2px 8px; background:var(--ib-paper); font-size:13px; line-height:20px; overflow-wrap:anywhere; }
 .general-private-field { border-top:1px solid var(--ib-line); padding-top:20px; margin-top:28px; }
 .general-private-field>.general-field { margin-bottom:0; }
@@ -100,7 +101,7 @@
 
 /* “General”: the fields in one column, the task's facts in a card beside them. */
 .exercise-general-fields { display:flex; flex-direction:column; gap:16px; }
-.exercise-general-fields .general-field { max-width:none; margin:0; gap:6px; }
+.exercise-general-fields .general-field { max-width:none; margin:0; gap:4px; }
 .exercise-general-fields .general-editor { height:auto; min-height:0; max-height:none; resize:vertical; }
 .general-section { display:flex; flex-direction:column; gap:16px; min-width:0; border:1px solid var(--ib-line); border-radius:8px; padding:16px; }
 .exercise-general-fields .general-section.general-field { gap:8px; }
@@ -145,13 +146,14 @@
 .subtask-section-title,.subtask-flag-title { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500; color:var(--ib-ink); }
 .subtask-section-title h4,.subtask-flag-title h4 { font-size:13px; font-weight:500; }
 .subtask-files,.subtask-flag,.subtask-hints { display:flex; flex-direction:column; gap:8px; }
+.subtask-files { gap:4px; }
 .hint-list { display:flex; flex-direction:column; gap:0; margin:0; padding:0; list-style:none; }
 .hint-row { border:1px solid var(--ib-line); border-radius:8px; background:var(--card); }
 /* Header: chevron (left, always shown) and number; collapsed adds the text preview and the level, expanded the level
    field. The actions sit flush right, shown on hover or focus. An open row's header is a light band. */
-.hint-row-head { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; min-height:36px; padding-right:4px; border-radius:8px; cursor:pointer; }
+.hint-row-head { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; min-height:32px; padding-right:4px; border-radius:8px; cursor:pointer; }
 .hint-row-open .hint-row-head { border-radius:8px 8px 0 0; background:var(--ib-paper); }
-.hint-row-toggle { display:flex; flex:1; min-width:0; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 8px; border-radius:8px; text-align:left; font-size:13px; color:var(--ib-ink); }
+.hint-row-toggle { display:flex; flex:1; min-width:0; align-items:center; gap:6px; min-height:32px; padding:0 12px 0 8px; border-radius:8px; text-align:left; font-size:13px; color:var(--ib-ink); }
 .hint-row-open .hint-row-toggle { flex:none; }
 .hint-row-head:hover { background:var(--ib-soft); }
 .hint-row-toggle:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
@@ -176,10 +178,10 @@
 /* An editable row: the name (a click renames it) and its actions flush at the right padding, shown on hover or focus. */
 .subtask-filebar.group { gap:2px; min-height:var(--ctl); padding-right:2px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); }
 .subtask-filebar.group:focus-within { border-color:var(--ring); }
-.subtask-file-name { display:flex; min-width:0; min-height:34px; align-items:center; padding:0 12px; border-radius:6px; text-align:left; color:var(--ib-ink); }
+.subtask-file-name { display:flex; min-width:0; min-height:30px; align-items:center; padding:0 12px; border-radius:6px; text-align:left; color:var(--ib-ink); }
 .subtask-file-name:hover { text-decoration:underline; text-underline-offset:3px; }
 .subtask-file-name:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
-.subtask-file-input { width:100%; height:34px; padding:0 12px; border:0; border-radius:6px; background:transparent; color:var(--ib-ink); outline:none; }
+.subtask-file-input { width:100%; height:30px; padding:0 12px; border:0; border-radius:6px; background:transparent; color:var(--ib-ink); outline:none; }
 .subtask-file-input[aria-invalid=true] { border-color:var(--ib-danger); }
 .subtask-file-actions { display:flex; align-items:center; gap:2px; opacity:0; transition:opacity .15s; }
 .subtask-filebar.group:hover .subtask-file-actions,.subtask-filebar.group:focus-within .subtask-file-actions { opacity:1; }

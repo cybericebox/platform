@@ -102,13 +102,13 @@ export function RunningLabsDialog({ open, items, description, onClose, onEnded, 
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <HoverTooltip text={t("admin.exTest.openLab")}>
-                  <Button type="button" variant="outline" size="sm" className="w-8 p-0" aria-label={t("admin.exTest.openLabNamed", { name })}
+                  <Button type="button" variant="outline" className="w-8 p-0" aria-label={t("admin.exTest.openLabNamed", { name })}
                     onClick={() => { onClose(); router.push(testLabHref(item.ExerciseID, item.DeployID)) }}>
                     <ExternalLink aria-hidden="true" size={16} />
                   </Button>
                 </HoverTooltip>
                 <HoverTooltip text={t("admin.exTest.end")}>
-                  <Button type="button" variant="outline" size="sm" className="w-8 p-0" aria-label={t("admin.exTest.endLabNamed", { name })}
+                  <Button type="button" variant="outline" className="w-8 p-0" aria-label={t("admin.exTest.endLabNamed", { name })}
                     onClick={() => { setError(""); setEnding(item) }}>
                     <LogOut aria-hidden="true" size={16} />
                   </Button>

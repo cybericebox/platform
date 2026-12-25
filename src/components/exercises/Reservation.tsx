@@ -84,7 +84,7 @@ export function ReservationDetails({ reservation: r }: { reservation: Reservatio
     {r.bookings.map((booking) => <p key={booking.ID} className="text-muted-foreground">{t("exercises.start.own", { range: formatBookingRange(booking.From, booking.To) })}</p>)}
     {r.suggested && r.full && <p className="text-muted-foreground">{t("exercises.book.limit.tooMany", { max: BOOKING_MAX_ACTIVE })}</p>}
     {r.suggested && !r.full && (r.other === null
-      ? <Button type="button" variant="ghost" size="sm" className="justify-self-start px-0 text-primary" onClick={() => r.setOther(toLocalInput(r.suggested!))}>{t("exercises.start.otherTime")}</Button>
+      ? <Button type="button" variant="ghost" className="justify-self-start px-0 text-primary" onClick={() => r.setOther(toLocalInput(r.suggested!))}>{t("exercises.start.otherTime")}</Button>
       : <DateTimePicker aria-label={t("exercises.start.otherTime")} max={r.latest} locale={t("exercises.book.locale")} value={r.other} onChange={r.setOther} />)}
     {r.error && <p role="alert" className="text-xs text-destructive">{r.error}</p>}
   </>

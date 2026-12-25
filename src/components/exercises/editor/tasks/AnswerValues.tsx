@@ -110,7 +110,7 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }
           onRemove={() => change(values.filter((_, i) => i !== index))}
           onPaste={(lines) => { setPasteMode("fixed"); setPending({ index, lines }) }} />)}
       {values.length === 0 && (type === "flag"
-        ? <div className="flex min-h-9 items-center gap-2 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground"><RefreshCw aria-hidden="true" className="h-4 w-4 shrink-0" />{t("ed.b.answer.random")}</div>
+        ? <div className="flex min-h-8 items-center gap-2 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground"><RefreshCw aria-hidden="true" className="h-4 w-4 shrink-0" />{t("ed.b.answer.random")}</div>
         : <p className="text-sm text-muted-foreground">{t("ed.b.answer.textRequired")}</p>)}
     </div>
     {listError && <FieldError path={path} />}
@@ -201,7 +201,7 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
   const modeLabel = t("ed.b.answer.modeN", { n: index + 1 })
   const props = fieldProps(path, error)
   return <div className="min-w-0 space-y-1" data-testid="answer-value-row">
-    <div className="group flex h-9 min-w-0 max-w-[48rem] items-center overflow-hidden rounded-md border border-border bg-card pr-0.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40 aria-[invalid=true]:border-destructive pointer-coarse:h-11" aria-invalid={error ? true : undefined}>
+    <div className="group flex h-8 min-w-0 max-w-[48rem] items-center overflow-hidden rounded-md border border-border bg-card pr-0.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40 aria-[invalid=true]:border-destructive pointer-coarse:h-11" aria-invalid={error ? true : undefined}>
       {!linked && <SelectMenu value={template ? "template" : "fixed"} ariaLabel={modeLabel} disabled={disabled} triggerVariant="default"
         className="h-full w-auto shrink-0 gap-1 rounded-none border-0 border-r border-border bg-muted/40 px-3 text-xs text-muted-foreground hover:bg-muted pointer-coarse:h-full"
         menuClassName="min-w-64"
@@ -224,7 +224,7 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
       {template && !disabled && <DropdownMenu>
         <HoverTooltip text={t("ed.b.answer.insertPart")}>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={t("ed.b.answer.insertPart")} onPointerDown={remember}><Braces aria-hidden="true" className="h-4 w-4" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={t("ed.b.answer.insertPart")} onPointerDown={remember}><Braces aria-hidden="true" className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
         </HoverTooltip>
         <DropdownMenuContent align="end" className="max-h-72 min-w-[min(20rem,calc(100vw-2rem))] overflow-y-auto">
@@ -235,7 +235,7 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
           </DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>}
-      {!disabled && <RemoveAction ariaLabel={t("ed.b.answer.remove")} onClick={onRemove} className="h-8 w-8" wrapperClassName={REVEAL_ON_HOVER} />}
+      {!disabled && <RemoveAction ariaLabel={t("ed.b.answer.remove")} onClick={onRemove} className="h-7 w-7" wrapperClassName={REVEAL_ON_HOVER} />}
     </div>
     {error && <FieldError path={path} message={error} />}
     {!error && (weak || overlap) && <p role="status" className={cn("text-xs text-amber-700")}>{[weak, overlap ? t("admin.exTask.flag.overlap") : null].filter(Boolean).join(" ")}</p>}

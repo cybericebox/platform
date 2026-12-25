@@ -203,7 +203,7 @@ export class CopyBlockNode extends ElementNode {
   createDOM(): HTMLElement {
     const element = document.createElement("div");
     element.dataset.copyBlockEditor = "";
-    element.className = "my-2 min-h-9 overflow-x-auto whitespace-pre rounded-md border border-border bg-muted/50 px-2 py-1.5 font-mono text-sm";
+    element.className = "my-2 min-h-8 overflow-x-auto whitespace-pre rounded-md border border-border bg-muted/50 px-2 py-1.5 font-mono text-sm";
     return element;
   }
   updateDOM(): boolean { return false; }

@@ -31,7 +31,7 @@ describe("the English guide", () => {
     expect(text).not.toMatch(CYRILLIC)
     expect(text).not.toContain("«")
     // the keys and the schema of the archive keep their names
-    const prose = text.replace(/cib-exercise|exercise\.(?:json|yaml|name|description|tags|id)|\bexercise: \{|no_exercise_id/g, "")
+    const prose = text.replaceAll("<wbr>", "").replace(/cib-exercise|exercise\.(?:json|yaml|name|description|tags|id)|\bexercise: \{|no_exercise_id/g, "")
     expect([...prose.matchAll(/.{0,30}(?:exercise|sub-?task).{0,30}/gi)].map((m) => m[0])).toEqual([])
     expect(html).not.toMatch(/Cyber ICE Box/)
   })
