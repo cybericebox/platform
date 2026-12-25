@@ -2113,7 +2113,7 @@
   "exercises.nav.assistant": "Cyber Brain",
   "exercises.assistant.meta": "Cyber Brain · Cyber ICE Box",
   "exercises.assistant.title": "Cyber Brain",
-  "exercises.assistant.lead": "Опишіть модуль своїми словами. Cyber Brain уточнить деталі, створить його, перевірить і оцінить складність.",
+  "exercises.assistant.lead": "Опишіть модуль своїми словами. Cyber Brain уточнить деталі й складе його.",
   "exercises.assistant.chat": "Розмова",
   "exercises.assistant.work": "Модуль",
   "exercises.assistant.pane.hide": "Сховати: {name}",
