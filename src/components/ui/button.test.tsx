@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { render, screen } from "@testing-library/react"
-import { Button } from "./button"
+import { Button, buttonVariants } from "./button"
 
 describe("Button busy", () => {
   it("disables the button and shows the crest loader before the label", () => {
@@ -41,5 +41,15 @@ describe("Button keeps one size", () => {
   it("a button that is never busy stays plain", () => {
     const { container } = render(<Button>Continue</Button>)
     expect(container.querySelector("[data-busy-size]")).not.toBeInTheDocument()
+  })
+})
+
+describe("Button on a fill", () => {
+  it.each(["default", "destructive"] as const)("marks the %s variant, so its busy crest is lightened", (variant) => {
+    expect(buttonVariants({ variant })).toContain("btn-on-fill")
+  })
+
+  it("leaves an outline button alone", () => {
+    expect(buttonVariants({ variant: "outline" })).not.toContain("btn-on-fill")
   })
 })
