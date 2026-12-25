@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	cbchat "github.com/cybericebox/cyber-brain-api/chat"
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
@@ -104,7 +105,7 @@ func enrollmentError(err error) error {
 	var untrusted *tls.CertificateVerificationError
 	var api *brain.APIError
 	switch {
-	case errors.Is(err, brain.ErrEnrollmentDenied):
+	case errors.Is(err, brain.ErrEnrollmentDenied), errors.Is(err, cbchat.ErrUnauthenticated), errors.Is(err, cbchat.ErrBadRequest):
 		return assistantModel.ErrBrainTokenRefused.WithPublicContext("field", "EnrollmentToken").Err()
 	case errors.As(err, &untrusted):
 		return assistantModel.ErrBrainCA.WithPublicContext("field", "CAPEM").WithError(err).Err()
@@ -204,6 +205,14 @@ func (u *UseCase) probe(ctx context.Context, conn assistantModel.Connection) str
 	// Detached from the request: a page that went away must not be remembered as an unreachable brain.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), checkTimeout)
 	defer cancel()
+	// A brain of the new protocol answers its controller; the old one is checked as before.
+	modern, err := c.v2.speaks(ctx, u.now())
+	if err == nil && modern {
+		return ""
+	}
+	if errors.Is(err, cbchat.ErrUnauthenticated) || errors.Is(err, cbchat.ErrForbidden) {
+		return "certificate_refused"
+	}
 	resp, err := c.http.Do(ctx, brain.Request{Method: http.MethodGet, Path: "/v1/ping"})
 	var api *brain.APIError
 	var untrusted *tls.CertificateVerificationError

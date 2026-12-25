@@ -175,6 +175,8 @@ type (
 	clients struct {
 		http    *brain.Client
 		control *brain.Control
+		// v2 is the client of the new protocol on the gRPC endpoint (nil without one).
+		v2 *v2Brain
 		// sessions are the clients of the proxies the brain serves its sessions at.
 		sessions *sessionClients
 		// life ends when the connection they belong to is removed or replaced (not when its certificate is renewed):
@@ -192,6 +194,7 @@ func (c *clients) stop() {
 	if c.control != nil {
 		_ = c.control.Close()
 	}
+	c.v2.close()
 }
 
 // New builds the use case. It reads nothing and dials nothing.
@@ -322,6 +325,15 @@ func (u *UseCase) BootstrapBrain(ctx context.Context) (bool, error) {
 // server certificate and our client certificate, is the one pinned trust anchor.
 func (u *UseCase) enrollAt(ctx context.Context, endpoint, grpcEndpoint string, ca []byte, token string) (assistantModel.Connection, error) {
 	none := assistantModel.Connection{}
+	if grpcEndpoint != "" {
+		conn, old, err := u.enrollV2(ctx, endpoint, grpcEndpoint, ca, token)
+		if err == nil {
+			return conn, nil
+		}
+		if !old {
+			return none, fmt.Errorf("enroll at cyber-brain: %w", err)
+		}
+	}
 	key, err := agentcrypto.NewClientKey()
 	if err != nil {
 		return none, fmt.Errorf("generate the client key: %w", err)
@@ -494,6 +506,9 @@ func (u *UseCase) connection(ctx context.Context) (*clients, error) {
 		if old.control != nil {
 			time.AfterFunc(connectionTTL, func() { _ = old.control.Close() })
 		}
+		if old.v2 != nil {
+			time.AfterFunc(connectionTTL, old.v2.close)
+		}
 	}
 	u.cached, u.from, u.loadedAt = c, conn, u.now()
 	return c, nil
@@ -545,6 +560,12 @@ func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error)
 			h.Close()
 			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
 		}
+		if out.v2, err = newV2Brain(grpcEndpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM)); err != nil {
+			h.Close()
+			_ = out.control.Close()
+			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
+		}
+		out.v2.separate = grpcEndpoint != conn.Endpoint
 	}
 	out.life, out.end = context.WithCancel(context.Background())
 	return out, nil
@@ -573,10 +594,19 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to open the cyber-brain client key").Err()
 	}
 	key := agentcrypto.ClientKey{KeyPEM: string(keyPEM)}
-	if key.CSRPEM, err = agentcrypto.CSRForKey(key.KeyPEM); err != nil {
-		return false, err
+	modern, err := built.v2.speaks(ctx, u.now())
+	if err != nil {
+		return false, fmt.Errorf("renew the cyber-brain certificate: %w", err)
 	}
-	out, err := built.http.Renew(ctx, key.CSRPEM)
+	var out assistantModel.Enrollment
+	if modern {
+		out, err = renewV2(ctx, built.v2)
+	} else {
+		if key.CSRPEM, err = agentcrypto.CSRForKey(key.KeyPEM); err != nil {
+			return false, err
+		}
+		out, err = built.http.Renew(ctx, key.CSRPEM)
+	}
 	if err != nil {
 		return false, fmt.Errorf("renew the cyber-brain certificate: %w", err)
 	}
@@ -592,8 +622,11 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 	if strings.TrimSpace(out.CAPEM) != "" {
 		pinned = out.CAPEM
 	}
-	if err = verifyIssuedBy(out.CertPEM, pinned, u.now()); err != nil {
-		return false, err
+	// In v2 the CA verifies the servers; who signed the client certificate is the server's business.
+	if !modern {
+		if err = verifyIssuedBy(out.CertPEM, pinned, u.now()); err != nil {
+			return false, err
+		}
 	}
 	sealed, err := u.sealKey(conn.Endpoint, key.KeyPEM)
 	if err != nil {
