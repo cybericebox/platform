@@ -205,6 +205,8 @@ type (
 		// KernelLog (a microvm node only, default off) puts the guest kernel's log on the first console port that is not
 		// native, in declared order (see KernelLogPort); the device must have such a port. The laboratory needs contract 3.2.
 		KernelLog bool `json:"kernel_log,omitempty"`
+		// StartAfter (a node only) are the nodes the laboratory starts this one after: it waits until each of them is ready.
+		StartAfter []uuid.UUID `json:"start_after,omitempty"`
 	}
 
 	// DevicePersistence is the state-persistence policy of a device, set at creation and
@@ -488,6 +490,8 @@ func (t Topology) graphFailures(f *failures) {
 	}
 
 	// usedPorts is the number of the connection that has each port.
+	t.startOrderFailures(f, byID)
+
 	usedPorts := make(map[portKey]int)
 	// joined stays true while every network connection resolves: what a broken one should have joined is unknown.
 	joined := true

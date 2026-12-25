@@ -208,6 +208,8 @@ type (
 		Access         []exerciseModel.Access           `json:"access,omitempty"`
 		Persistence    *exerciseModel.DevicePersistence `json:"persistence,omitempty"`
 		WaitReadyFile  bool                             `json:"wait_ready_file,omitempty"`
+		// StartAfter: the names of the nodes this node is started after.
+		StartAfter []string `json:"start_after,omitempty"`
 		// The settings of a gateway (vpn_gateway, internet_gateway).
 		DHCP               bool                      `json:"dhcp,omitempty"`
 		DHCPRanges         []exerciseModel.DHCPRange `json:"dhcp_ranges,omitempty"`

@@ -57,6 +57,8 @@ func ArchiveDocumentSchema2() ([]byte, error) {
 		"items": object{"type": "string", "minLength": 1, "maxLength": limits.Tag, "pattern": schemaNotBlank}}
 
 	schemaVariant2(g, limits)
+	properties("archiveDeviceV2")["start_after"] = object{"type": "array", "maxItems": limits.StartAfter, "uniqueItems": true,
+		"items": object{"type": "string", "minLength": 1}, "description": "nodes only: names of the nodes this node starts after; never itself and never in a circle"}
 	schemaTask2(g, limits)
 	schemaContent2(g, limits)
 	schemaAnswer2(g, limits)

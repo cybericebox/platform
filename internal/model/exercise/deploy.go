@@ -193,6 +193,8 @@ type LabDeployedDevice struct {
 	// Guest is which agents run in the guest of a vm device (contract 3.6); nil for a device that is not a vm and until the launcher has said.
 	// It is for people to read, not a decision.
 	Guest *DeviceGuestAgents
+	// WaitingFor are the names of the devices this one still waits for before it starts (contract 3.8).
+	WaitingFor []string
 }
 
 // DeviceGuestAgents is what the launcher sees of the agents in a vm guest.
@@ -307,6 +309,8 @@ type PodFailure struct {
 	Reason       string
 	Message      string
 	RestartCount int32
+	// Dependency (Reason DependencyFailed) is the name of the device that did not start and so kept this one from starting.
+	Dependency string
 	At           time.Time
 }
 

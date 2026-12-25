@@ -829,10 +829,20 @@ type ConsoleLinesCapability interface {
 	RequireConsoleLines(exerciseModel.Topology) error
 }
 
+// StartOrderCapability refuses a topology with a start order while no laboratory holds one.
+type StartOrderCapability interface {
+	RequireStartOrder(exerciseModel.Topology) error
+}
+
 func (u *EventUseCase) validateLabPreparation(ctx context.Context, group string, policy eventLabModel.Policy, topology exerciseModel.Topology) error {
 	// Console lines first, whatever the snapshot mode: the event fails when it is prepared, not at each stand.
 	if capability, ok := u.infra.(ConsoleLinesCapability); ok {
 		if err := capability.RequireConsoleLines(topology); err != nil {
+			return err
+		}
+	}
+	if capability, ok := u.infra.(StartOrderCapability); ok {
+		if err := capability.RequireStartOrder(topology); err != nil {
 			return err
 		}
 	}

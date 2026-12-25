@@ -254,6 +254,14 @@ func canonicalImportVariants(variants []exerciseModel.Variant, hashes map[uuid.U
 				device.Image = ref.Digest
 			}
 		}
+		for di := range variant.Topology.Devices {
+			after := variant.Topology.Devices[di].StartAfter
+			for i := range after {
+				if id, ok := ids[after[i].String()]; ok {
+					after[i] = uuid.FromStringOrNil(id)
+				}
+			}
+		}
 		for oi := range variant.ImageOverrides {
 			override := &variant.ImageOverrides[oi]
 			if id, ok := ids[override.DeviceID.String()]; ok {

@@ -2,6 +2,7 @@ package labagent
 
 import (
 	"encoding/json"
+	"slices"
 	"math"
 	"strconv"
 	"time"
@@ -105,6 +106,9 @@ type (
 		Persistence *labPersistence `json:"persistence,omitempty"`
 		// WaitReadyFile: the device is Ready only once /run/ready exists inside the container.
 		WaitReadyFile bool `json:"waitReadyFile,omitempty"`
+		// StartAfter (contract 3.8) are the names of the devices this one starts after; sent only to an agent that says it
+		// holds a start order (the platform refuses such a lab elsewhere).
+		StartAfter []string `json:"startAfter,omitempty"`
 		// Service is what the launcher runs after the bootstrap (contract 1.5); only for a device that has a bootstrap
 		// list, console or serial ports, or a command of its own.
 		Service *labService `json:"service,omitempty"`
@@ -254,6 +258,12 @@ func BuildLabFor(t exerciseModel.Topology, checks []exerciseModel.LabCheck, enfo
 		device, err := withRuntime(buildDevice(d, labName), d)
 		if err != nil {
 			return LabBuild{}, err
+		}
+		for _, id := range d.StartAfter {
+			// A node keeps its own name in the lab; only nodes are waited for.
+			if i := slices.IndexFunc(t.Devices, func(other exerciseModel.Device) bool { return other.ID == id }); i >= 0 {
+				device.StartAfter = append(device.StartAfter, labNames[i])
+			}
 		}
 		spec.Devices = append(spec.Devices, device)
 		if de := buildDeviceEnv(d); de != nil {

@@ -607,6 +607,16 @@ func (t archiveTopologyV2) toDomain(
 		domainDevice.Normalize() // the former type container is a node with the container profile
 		topology.Devices = append(topology.Devices, domainDevice)
 	}
+	// Every name is known now: a device may wait for one written below it.
+	for di, device := range t.Devices {
+		for i, name := range device.StartAfter {
+			other, err := resolveDevice(fmt.Sprintf("%s.devices[%d].start_after[%d]", path, di+1, i+1), name, "", deviceIDs)
+			if err != nil {
+				return exerciseModel.Topology{}, nil, err
+			}
+			topology.Devices[di].StartAfter = append(topology.Devices[di].StartAfter, other)
+		}
+	}
 	for ci, connection := range t.Connections {
 		mapped := exerciseModel.Connection{Kind: connection.Kind}
 		for ei, endpoint := range connection.Endpoints {
