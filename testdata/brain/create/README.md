@@ -40,7 +40,7 @@ task       {id?, key?, name, description (rich text), difficulty, requires[]?, c
 check      exactly one of  answer {type: flag|text, values[], input_hint?, ignore_case?, trim?}
                           state  {mode: once|continuous, interval?, manual?, conditions[]}
 hint       {id?, text, level: nudge|direction|steps|near_solution}
-topology   {variables[]?, devices[], connections[], visual_render?}
+topology   {variables[]?, devices[], connections[], visual_render? {icons?, positions?, label_offsets?, port_label_offsets?, canvas?}}
 device     {id?, name, type: node|unmanaged-switch|hub|vpn_gateway|internet_gateway (container = old spelling of node),
             profile: container|microvm|vm, image (ref string | {file}), security_preset: standard|extended, resource_preset,
             interfaces[], command[], args[], system, hardware, bootstrap?, access[], persistence?, wait_ready_file,
@@ -118,30 +118,48 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 * `narrative.files[]` (2.0 only): files of the whole module, written like the attachments of a task
   (`{file, name?}`). A participant gets them where the module opens, only while it is open to them.
 
-### Rules the import holds that the schema does not say
+### What the import refuses
+
+The import refuses only what a draft save refuses, so the export of any draft imports again. The full list is in the
+package comment of `pkg/exercisecheck`. Besides the document itself (unknown or mistyped keys, unknown enum values, bad
+ids, missing or unlinked files, size limits) it covers:
 
 * The example must be a ZIP with every file the document names and no other file.
-* Names are trimmed before they are counted; tag limits are in bytes; the limits of `doc`, of expected texts and of a custom
-  command are in bytes too (the schema counts characters).
-* Text blocks of one task: at most 200 KiB of documents in all, without `{{...}}` substitutions.
-* Item texts of a column are unique regardless of case and edge spaces; ids are UUIDs, no two the same in one answer.
-* `accept` spellings are unique after `trim` and `ignore_case`; `pattern` compiles, matches the whole answer and not the
-  empty one; a flag value is `ICE{...}` or `template:...`, a template is well-formed.
-* `requires` names other tasks of the same variant, practice ones, without a cycle; task keys are unique in a variant.
-* A state condition looks at a node device of the variant; `interval` is 5s to 24h, a condition `timeout` 1s to 1m.
-* A linked variant names an unlinked variant; its tasks are as many as the base's (or absent), and its `check` holds
-  only `answer`, without `type` and settings (see below).
+* Names are trimmed before they are counted; tag limits are in bytes; the limits of `doc`, of expected texts and of a
+  custom command are in bytes too (the schema counts characters).
+* A linked variant names an unlinked variant, and its `check` holds only `answer`, without `type` and settings (see below).
+* The number of a variant is its position; `index` is ignored.
 
-### Only publication requires (an incomplete draft imports)
+### Only publication requires (an incomplete or wrong draft imports)
 
 * At least one variant; all variants have the same number of tasks, the same kind, difficulty, check and answer type, and
   hints with the same ids and levels at each position.
-* Every task: a name of 3 to 50 characters. A practice task: a difficulty, a description, exactly one of `answer` and `state`;
-  at most 10 hints, each with text up to 20000 bytes. A theory task: at least one block that shows something.
+* Every task: a name of 3 to 50 characters. A practice task: a difficulty (nothing fills it in), a description, exactly one
+  of `answer` and `state`; at most 10 hints, each with text up to 20000 bytes. A theory task: at least one block that shows
+  something.
 * One fixed value for a flag or a text whose value no device receives.
+* Text blocks of one task: at most 200 KiB of documents in all, without `{{...}}` substitutions.
+* Item texts of a column are unique regardless of case and edge spaces; ids are UUIDs, no two the same in one answer.
+  `accept` spellings are unique after `trim` and `ignore_case`; `pattern` compiles, matches the whole answer and not the
+  empty one; a flag value is `ICE{...}` or `template:...`, a template is well-formed.
+* `requires` names other tasks of the same variant, practice ones, without a cycle; task keys are unique in a variant.
+* A state condition looks at a node device of the variant; `interval` is 5s to 24h, a condition `timeout` 1s to 1m.
 * Pictures: PNG, JPEG or WebP up to 5 MB; videos: MP4 or WebM up to 50 MB (checked on save, import and publication).
-* A device graph that holds, placeholders that resolve, no secret variable without a value; a linked variant differs from
-  its base, has files where the base has them and does not repeat its fixed values.
+* A device graph that holds, device settings that fit the device, placeholders that resolve, no secret variable without a
+  value; a linked variant differs from its base, has files where the base has them and does not repeat its fixed values.
+* An interface name matches `^[a-z][a-z0-9-]{0,14}$` and is not `lo`, `eda` or `accessport`; a MAC address, when given,
+  is a unicast 6-byte address, not all zeros and not starting with `0a`.
+
+### The picture of the topology
+
+`topology.visual_render` is optional and written by names: `icons` and `positions` by device, `label_offsets` by
+device, `port_label_offsets` by device and port, `canvas` with `width` and `height`. Without the key an update of an
+existing module keeps its picture; `{}` clears it.
+
+### Warnings (nothing is refused)
+
+An address written by hand inside 10.128.0.0/9 (the platform gives lab networks from it), a name in `visual_render` that
+no device, port or icon has (the entry is kept), and a DHCP interface in a network where no gateway serves DHCP.
 
 ### Linked variants
 

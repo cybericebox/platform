@@ -128,7 +128,7 @@ func (v archiveVariantV2) toLinkedDomain(path string, position int, variants []a
 		return exerciseModel.Variant{}, err
 	}
 	variant := exerciseModel.Variant{
-		ID: ids[position], Index: v.Index, Note: v.Note, Weight: weightValue(v.Weight),
+		ID: ids[position], Index: int32(position + 1), Note: v.Note, Weight: weightValue(v.Weight),
 		LinkedTo: uuid.NullUUID{UUID: ids[target-1], Valid: true},
 	}
 	overrides, err := linkedDeviceImages(path, v.DeviceImages, parsed[target-1].Topology.Devices, links)

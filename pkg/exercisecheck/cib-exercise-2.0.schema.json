@@ -221,6 +221,66 @@
       },
       "type": "object"
     },
+    "LayoutPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "LayoutSize": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "NamedLayout": {
+      "additionalProperties": false,
+      "properties": {
+        "canvas": {
+          "$ref": "#/$defs/LayoutSize"
+        },
+        "icons": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "label_offsets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LayoutPoint"
+          },
+          "type": "object"
+        },
+        "port_label_offsets": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/LayoutPoint"
+            },
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "positions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LayoutPoint"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "NativeSource": {
       "additionalProperties": false,
       "properties": {
@@ -292,16 +352,24 @@
           "type": "string"
         },
         "start": {
-          "$ref": "#/$defs/OpponentStart"
-        }
-      },
-      "type": "object"
-    },
-    "OpponentStart": {
-      "additionalProperties": false,
-      "properties": {
-        "After": {
-          "type": "string"
+          "oneOf": [
+            {
+              "const": "immediate"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "after": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "after"
+              ],
+              "type": "object"
+            }
+          ]
         }
       },
       "type": "object"
@@ -509,532 +577,23 @@
     },
     "archiveAnswerV2": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "flag"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "accept": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "distractors": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "ignore_case": false,
-              "options": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "pairs": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "pattern": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "trim": false,
-              "values": {
-                "description": "every value is ICE{...} or a template of one",
-                "type": "array",
-                "uniqueItems": true
-              }
-            }
+      "description": "publication rules by type: flag: values are ICE{...} or templates of one; text: values, or accept and pattern; one, many: options with the right ones marked; match: pairs, with distractors if wanted",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "flag"
           }
         },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "text"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "distractors": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "options": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "pairs": {
-                "maxItems": 0,
-                "type": "array"
-              }
-            }
-          }
-        },
-        {
-          "else": {
-            "if": {
-              "properties": {
-                "type": {
-                  "enum": [
-                    "text"
-                  ]
-                }
-              },
-              "required": [
-                "type"
-              ]
-            },
-            "then": {
-              "properties": {
-                "values": {
-                  "items": {
-                    "maxLength": 256,
-                    "pattern": "\\S",
-                    "type": "string"
-                  },
-                  "maxItems": 100,
-                  "minItems": 1,
-                  "type": "array",
-                  "uniqueItems": true
-                }
-              },
-              "required": [
-                "values"
-              ]
-            }
-          },
-          "if": {
-            "allOf": [
-              {
-                "properties": {
-                  "type": {
-                    "enum": [
-                      "text"
-                    ]
-                  }
-                },
-                "required": [
-                  "type"
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "accept": {
-                        "minItems": 1
-                      }
-                    },
-                    "required": [
-                      "accept"
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "pattern": {
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "pattern"
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "properties": {
-              "values": {
-                "maxItems": 0,
-                "type": "array"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "one",
-                  "many",
-                  "match"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "accept": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "ignore_case": {
-                "const": false
-              },
-              "input_hint": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "pattern": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "trim": false,
-              "values": {
-                "maxItems": 0,
-                "type": "array"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "one",
-                  "many"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "distractors": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "options": {
-                "maxItems": 10,
-                "minItems": 2,
-                "type": "array"
-              },
-              "pairs": {
-                "maxItems": 0,
-                "type": "array"
-              }
-            },
-            "required": [
-              "options"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "one"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "options": {
-                "contains": {
-                  "properties": {
-                    "correct": {
-                      "const": true
-                    }
-                  },
-                  "required": [
-                    "correct"
-                  ],
-                  "type": "object"
-                },
-                "maxContains": 1,
-                "minContains": 1
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "many"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "options": {
-                "allOf": [
-                  {
-                    "contains": {
-                      "properties": {
-                        "correct": {
-                          "const": true
-                        }
-                      },
-                      "required": [
-                        "correct"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "contains": {
-                      "not": {
-                        "properties": {
-                          "correct": {
-                            "const": true
-                          }
-                        },
-                        "required": [
-                          "correct"
-                        ],
-                        "type": "object"
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "match"
-                ]
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "allOf": [
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 3
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 9
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 4
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 8
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 5
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 7
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 6
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 6
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 7
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 5
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 8
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 4
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 9
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 3
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "pairs": {
-                      "minItems": 10
-                    }
-                  },
-                  "required": [
-                    "pairs"
-                  ]
-                },
-                "then": {
-                  "properties": {
-                    "distractors": {
-                      "maxItems": 2
-                    }
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "distractors": {
-                "maxItems": 10
-              },
-              "options": {
-                "maxItems": 0,
-                "type": "array"
-              },
-              "pairs": {
-                "maxItems": 10,
-                "minItems": 2,
-                "type": "array"
-              }
-            },
-            "required": [
-              "pairs"
-            ]
-          }
-        }
-      ],
+        "required": [
+          "type"
+        ]
+      },
       "properties": {
         "accept": {
           "items": {
-            "allOf": [
-              {
-                "pattern": "\\S"
-              },
-              {
-                "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
-              },
-              {
-                "not": {
-                  "pattern": "\\{\\{"
-                }
-              }
-            ],
-            "maxLength": 256,
             "type": "string"
           },
-          "maxItems": 20,
-          "type": "array",
-          "uniqueItems": true
+          "type": "array"
         },
         "distractors": {
           "items": {
@@ -1046,8 +605,6 @@
           "type": "boolean"
         },
         "input_hint": {
-          "maxLength": 100,
-          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
         "options": {
@@ -1063,11 +620,6 @@
           "type": "array"
         },
         "pattern": {
-          "description": "RE2; it must match the whole answer and must not match the empty one",
-          "maxLength": 256,
-          "not": {
-            "pattern": "\\{\\{"
-          },
           "type": "string"
         },
         "trim": {
@@ -1090,9 +642,12 @@
           "type": "array"
         }
       },
-      "required": [
-        "type"
-      ],
+      "then": {
+        "properties": {
+          "ignore_case": false,
+          "trim": false
+        }
+      },
       "type": "object"
     },
     "archiveAttachmentV2": {
@@ -1166,17 +721,7 @@
     },
     "archiveCheckV2": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "not": {
-            "required": [
-              "answer",
-              "state"
-            ]
-          }
-        }
-      ],
-      "description": "at most one of answer and state; publication requires exactly one in every practice task",
+      "description": "publication requires exactly one of answer and state in every practice task, and none in a theory task",
       "properties": {
         "answer": {
           "$ref": "#/$defs/archiveAnswerV2"
@@ -1189,53 +734,14 @@
     },
     "archiveConditionV2": {
       "additionalProperties": false,
-      "oneOf": [
-        {
-          "required": [
-            "file"
-          ]
-        },
-        {
-          "required": [
-            "directory"
-          ]
-        },
-        {
-          "required": [
-            "process"
-          ]
-        },
-        {
-          "required": [
-            "port"
-          ]
-        },
-        {
-          "required": [
-            "kernel_param"
-          ]
-        },
-        {
-          "required": [
-            "request"
-          ]
-        },
-        {
-          "required": [
-            "permission"
-          ]
-        },
-        {
-          "required": [
-            "custom"
-          ]
-        }
-      ],
       "properties": {
         "custom": {
           "$ref": "#/$defs/archiveCustomCheckV2"
         },
         "device": {
+          "type": "string"
+        },
+        "device_id": {
           "type": "string"
         },
         "directory": {
@@ -1263,9 +769,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "device"
-      ],
       "type": "object"
     },
     "archiveConnectionV2": {
@@ -1291,289 +794,12 @@
     },
     "archiveContentV2": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "text"
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "alt": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "caption": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "file": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "poster": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "provider": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "subtitles": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "title": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "video_id": {
-                "maxLength": 0,
-                "type": "string"
-              }
-            },
-            "required": [
-              "doc"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "image"
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "doc": false,
-              "poster": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "provider": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "subtitles": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "title": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "video_id": {
-                "maxLength": 0,
-                "type": "string"
-              }
-            },
-            "required": [
-              "file"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "video"
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "alt": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "doc": false,
-              "provider": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "video_id": {
-                "maxLength": 0,
-                "type": "string"
-              }
-            },
-            "required": [
-              "file"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "file"
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "alt": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "caption": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "doc": false,
-              "poster": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "provider": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "subtitles": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "title": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "video_id": {
-                "maxLength": 0,
-                "type": "string"
-              }
-            },
-            "required": [
-              "file"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "embed"
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "properties": {
-              "alt": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "doc": false,
-              "file": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 0,
-                "type": "string"
-              },
-              "subtitles": {
-                "maxLength": 0,
-                "type": "string"
-              }
-            },
-            "required": [
-              "provider",
-              "video_id"
-            ]
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "file"
-            ]
-          },
-          "then": {
-            "properties": {
-              "file": {
-                "minLength": 1
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "provider": {
-                "const": "youtube"
-              },
-              "type": {
-                "const": "embed"
-              }
-            },
-            "required": [
-              "type",
-              "provider"
-            ]
-          },
-          "then": {
-            "properties": {
-              "video_id": {
-                "pattern": "^[A-Za-z0-9_-]{11}$"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "provider": {
-                "const": "vimeo"
-              },
-              "type": {
-                "const": "embed"
-              }
-            },
-            "required": [
-              "type",
-              "provider"
-            ]
-          },
-          "then": {
-            "properties": {
-              "video_id": {
-                "pattern": "^[0-9]{6,12}$"
-              }
-            }
-          }
-        }
-      ],
+      "description": "a block of a theory task; publication requires the keys its type needs (text: doc; image, video, file: file; embed: provider, video_id)",
       "properties": {
         "alt": {
-          "maxLength": 300,
-          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
         "caption": {
-          "maxLength": 300,
-          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
         "doc": {
@@ -1613,12 +839,9 @@
           "type": "string"
         },
         "name": {
-          "maxLength": 255,
-          "pattern": "^[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
         "poster": {
-          "description": "a picture file of the task folder shown until the film is played: png, jpeg or webp, up to 5 MB",
           "type": "string"
         },
         "provider": {
@@ -1629,12 +852,9 @@
           "type": "string"
         },
         "subtitles": {
-          "description": "a WebVTT file of the task folder, up to 1 MB",
           "type": "string"
         },
         "title": {
-          "maxLength": 300,
-          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
         "type": {
@@ -1651,9 +871,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "type"
-      ],
       "type": "object"
     },
     "archiveCustomCheckV2": {
@@ -1663,16 +880,12 @@
           "type": "string"
         },
         "output_contains": {
-          "maxLength": 1024,
           "type": "string"
         },
         "output_matches": {
-          "maxLength": 1024,
           "type": "string"
         },
         "run": {
-          "maxLength": 8192,
-          "pattern": "\\S",
           "type": "string"
         },
         "user": {
@@ -1951,7 +1164,6 @@
           "type": "string"
         },
         "contains": {
-          "maxLength": 1024,
           "type": "string"
         },
         "exists": {
@@ -1961,7 +1173,6 @@
           "type": "string"
         },
         "matches": {
-          "maxLength": 1024,
           "type": "string"
         },
         "mode": {
@@ -2010,21 +1221,9 @@
           "type": "string"
         },
         "text": {
-          "allOf": [
-            {
-              "pattern": "\\S"
-            },
-            {
-              "pattern": "^[^\\x00-\\x08\\x0B-\\x1F\\x7F-\\x9F]*$"
-            }
-          ],
-          "maxLength": 200,
           "type": "string"
         }
       },
-      "required": [
-        "text"
-      ],
       "type": "object"
     },
     "archiveNarrativeV2": {
@@ -2091,61 +1290,27 @@
           "type": "string"
         },
         "text": {
-          "allOf": [
-            {
-              "pattern": "\\S"
-            },
-            {
-              "pattern": "^[^\\x00-\\x08\\x0B-\\x1F\\x7F-\\x9F]*$"
-            }
-          ],
-          "maxLength": 500,
           "type": "string"
         }
       },
-      "required": [
-        "text"
-      ],
       "type": "object"
     },
     "archivePairV2": {
       "additionalProperties": false,
       "properties": {
         "left": {
-          "allOf": [
-            {
-              "pattern": "\\S"
-            },
-            {
-              "pattern": "^[^\\x00-\\x08\\x0B-\\x1F\\x7F-\\x9F]*$"
-            }
-          ],
-          "maxLength": 200,
           "type": "string"
         },
         "left_id": {
           "type": "string"
         },
         "right": {
-          "allOf": [
-            {
-              "pattern": "\\S"
-            },
-            {
-              "pattern": "^[^\\x00-\\x08\\x0B-\\x1F\\x7F-\\x9F]*$"
-            }
-          ],
-          "maxLength": 200,
           "type": "string"
         },
         "right_id": {
           "type": "string"
         }
       },
-      "required": [
-        "left",
-        "right"
-      ],
       "type": "object"
     },
     "archiveStateV2": {
@@ -2155,8 +1320,6 @@
           "items": {
             "$ref": "#/$defs/archiveConditionV2"
           },
-          "maxItems": 20,
-          "minItems": 1,
           "type": "array"
         },
         "interval": {
@@ -2181,30 +1344,10 @@
           "type": "string"
         }
       },
-      "required": [
-        "conditions"
-      ],
       "type": "object"
     },
     "archiveTaskV2": {
       "additionalProperties": false,
-      "else": {
-        "properties": {
-          "content": {
-            "maxItems": 0
-          }
-        }
-      },
-      "if": {
-        "properties": {
-          "kind": {
-            "const": "theory"
-          }
-        },
-        "required": [
-          "kind"
-        ]
-      },
       "properties": {
         "attachments": {
           "items": {
@@ -2219,7 +1362,6 @@
           "items": {
             "$ref": "#/$defs/archiveContentV2"
           },
-          "maxItems": 100,
           "type": "array"
         },
         "description": {
@@ -2256,6 +1398,7 @@
           ]
         },
         "difficulty": {
+          "description": "required to publish a practice task; a draft may leave it out, and nothing fills it in",
           "enum": [
             "elementary",
             "easy",
@@ -2276,7 +1419,7 @@
           "type": "string"
         },
         "key": {
-          "pattern": "^$|^[a-z][a-z0-9_]{0,31}$",
+          "description": "publication takes a lowercase latin key, unique in the variant",
           "type": "string"
         },
         "kind": {
@@ -2287,7 +1430,7 @@
           "type": "string"
         },
         "name": {
-          "description": "required to publish: trimmed, within the name limits of the exercise",
+          "description": "required to publish: trimmed, within the name limits of the module",
           "type": "string"
         },
         "placeholders": {
@@ -2297,31 +1440,11 @@
           "type": "array"
         },
         "requires": {
+          "description": "publication takes keys of other tasks of the variant, without a cycle",
           "items": {
-            "pattern": "^[a-z][a-z0-9_]{0,31}$",
             "type": "string"
           },
-          "maxItems": 32,
-          "type": "array",
-          "uniqueItems": true
-        }
-      },
-      "then": {
-        "properties": {
-          "check": {
-            "maxProperties": 0,
-            "type": "object"
-          },
-          "description": {
-            "type": "null"
-          },
-          "difficulty": false,
-          "hints": {
-            "maxItems": 0
-          },
-          "placeholders": {
-            "maxItems": 0
-          }
+          "type": "array"
         }
       },
       "type": "object"
@@ -2347,7 +1470,9 @@
           },
           "type": "array"
         },
-        "visual_render": {}
+        "visual_render": {
+          "$ref": "#/$defs/NamedLayout"
+        }
       },
       "type": "object"
     },
@@ -2380,6 +1505,7 @@
             "type": "string"
           },
           "index": {
+            "description": "ignored: the number of a variant is its position",
             "type": "integer"
           },
           "linked_to": {
@@ -2454,6 +1580,7 @@
             "type": "string"
           },
           "index": {
+            "description": "ignored: the number of a variant is its position",
             "type": "integer"
           },
           "linked_to": {
@@ -2541,110 +1668,32 @@
     "linkedAnswer": {
       "additionalProperties": false,
       "description": "the variant's own values and lists; an absent list is the base's",
-      "not": {
-        "allOf": [
-          {
-            "properties": {
-              "values": {
-                "minItems": 1
-              }
-            },
-            "required": [
-              "values"
-            ]
-          },
-          {
-            "anyOf": [
-              {
-                "properties": {
-                  "accept": {
-                    "minItems": 1
-                  }
-                },
-                "required": [
-                  "accept"
-                ]
-              },
-              {
-                "properties": {
-                  "pattern": {
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "pattern"
-                ]
-              }
-            ]
-          }
-        ]
-      },
       "properties": {
         "accept": {
           "items": {
-            "allOf": [
-              {
-                "pattern": "\\S"
-              },
-              {
-                "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
-              },
-              {
-                "not": {
-                  "pattern": "\\{\\{"
-                }
-              }
-            ],
-            "maxLength": 256,
             "type": "string"
           },
-          "maxItems": 20,
-          "type": "array",
-          "uniqueItems": true
+          "type": "array"
         },
         "distractors": {
           "items": {
             "$ref": "#/$defs/archiveItemV2"
           },
-          "maxItems": 10,
           "type": "array"
         },
         "options": {
-          "anyOf": [
-            {
-              "maxItems": 0
-            },
-            {
-              "maxItems": 10,
-              "minItems": 2
-            }
-          ],
           "items": {
             "$ref": "#/$defs/archiveOptionV2"
           },
           "type": "array"
         },
         "pairs": {
-          "anyOf": [
-            {
-              "maxItems": 0
-            },
-            {
-              "maxItems": 10,
-              "minItems": 2
-            }
-          ],
           "items": {
             "$ref": "#/$defs/archivePairV2"
           },
           "type": "array"
         },
         "pattern": {
-          "description": "RE2; it must match the whole answer and must not match the empty one",
-          "maxLength": 256,
-          "not": {
-            "pattern": "\\{\\{"
-          },
           "type": "string"
         },
         "values": {

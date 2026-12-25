@@ -31,14 +31,15 @@ func TestToParsed_VPNReverseConnections(t *testing.T) {
 	require.False(t, parsed.Versions[0].Variants[0].Topology.Devices[0].ReverseConnections)
 
 	// On the Internet gateway, or on a node, it is an error.
-	for name, topology := range map[string]string{
-		"on an internet gateway": `{"devices":[{"name":"out","type":"internet_gateway","reverse_connections":true}]}`,
-		"on a node":              `{"devices":[{"name":"web","type":"node","reverse_connections":true}]}`,
+	for name, refused := range map[string]struct {
+		topology string
+		want     error
+	}{
+		"on an internet gateway": {`{"devices":[{"name":"out","type":"internet_gateway","reverse_connections":true}]}`, exerciseModel.ErrVPNOptionInvalid.Err()},
+		"on a node":              {`{"devices":[{"name":"web","type":"node","reverse_connections":true}]}`, exerciseModel.ErrDeviceTypeInvalid.Err()},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, parseErr := parseDoc(t, variantDoc(`{"name":"t"}`, topology))
-			require.Error(t, parseErr)
-			require.Contains(t, parseErr.Error(), "versions[1].variants[1]", "the error carries the path")
+			require.Error(t, publishFailure(t, variantDoc(`{"name":"t"}`, refused.topology), refused.want))
 		})
 	}
 }

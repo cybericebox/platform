@@ -82,6 +82,7 @@ var objectByName = map[string]int{
 	"EventStaffObjectCode":         41,
 	"AccessRoleObjectCode":         42,
 	"ExerciseLifecycleObjectCode":  43,
+	"ExerciseWarningObjectCode":    44,
 }
 
 // declRe captures one builder chain: var name, base error, object constant, and

@@ -177,7 +177,12 @@
               }
             ],
             "visual_render": {
-              "nodes": []
+              "positions": {
+                "web": {
+                  "x": 0.25,
+                  "y": 0.5
+                }
+              }
             }
           }
         },
@@ -337,7 +342,12 @@
               }
             ],
             "visual_render": {
-              "nodes": []
+              "positions": {
+                "web": {
+                  "x": 0.25,
+                  "y": 0.5
+                }
+              }
             }
           }
         }

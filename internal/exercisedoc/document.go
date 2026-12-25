@@ -132,10 +132,12 @@ type (
 		Conditions []archiveConditionV2    `json:"conditions,omitempty"`
 	}
 
-	// archiveConditionV2 names its device by name.
+	// archiveConditionV2 names its device (Device) or addresses it by id (DeviceID, wins when both; written when the
+	// name does not find it). A draft may name none yet.
 	archiveConditionV2 struct {
-		Device  string `json:"device"`
-		Timeout string `json:"timeout,omitempty"`
+		Device   string `json:"device"`
+		DeviceID string `json:"device_id,omitempty"`
+		Timeout  string `json:"timeout,omitempty"`
 		// Exactly one observation. The keys of the built-in ones are the document's and the model's own.
 		File        *archiveFileCheckV2                   `json:"file,omitempty"`
 		Directory   *exerciseModel.DirectoryObservation   `json:"directory,omitempty"`
@@ -180,10 +182,12 @@ type (
 	}
 
 	archiveTopologyV2 struct {
-		Variables    []archiveVariableV2   `json:"variables,omitempty"`
-		Devices      []archiveDeviceV2     `json:"devices,omitempty"`
-		Connections  []archiveConnectionV2 `json:"connections,omitempty"`
-		VisualRender json.RawMessage       `json:"visual_render,omitempty"`
+		Variables   []archiveVariableV2   `json:"variables,omitempty"`
+		Devices     []archiveDeviceV2     `json:"devices,omitempty"`
+		Connections []archiveConnectionV2 `json:"connections,omitempty"`
+		// VisualRender is the picture of the schema by device name. Absent keeps the picture an updated module has; an
+		// empty object clears it.
+		VisualRender *exerciseModel.NamedLayout `json:"visual_render,omitempty"`
 	}
 
 	archiveDeviceV2 struct {

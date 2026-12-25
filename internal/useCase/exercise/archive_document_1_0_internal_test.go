@@ -53,25 +53,12 @@ func TestToParsed_CheckShape(t *testing.T) {
 	}
 	answer := func(body string) string { return variantDoc(`{"name":"t","check":{"answer":`+body+`}}`, `{}`) }
 
-	t.Run("both answer and state", func(t *testing.T) {
-		require.Contains(
-			t,
-			reason(
-				t,
-				variantDoc(
-					`{"name":"t","check":{"answer":{"type":"flag"},"state":{"conditions":[]}}}`,
-					`{}`,
-				),
-			),
-			"exactly one of answer and state",
-		)
+	t.Run("both answer and state is a draft the publication refuses", func(t *testing.T) {
+		doc := variantDoc(`{"name":"t","check":{"answer":{"type":"flag"},"state":{"conditions":[]}}}`, `{}`)
+		require.Error(t, publishFailure(t, doc, exerciseModel.ErrTaskCheckInvalid.Err()))
 	})
-	t.Run("answer type is required and named", func(t *testing.T) {
-		require.Contains(
-			t,
-			reason(t, answer(`{"values":["ICE{a}"]}`)),
-			"check.answer.type: required",
-		)
+	t.Run("an answer type may be left out, an unknown one is refused", func(t *testing.T) {
+		require.Error(t, publishFailure(t, answer(`{"values":["ICE{a}"]}`), exerciseModel.ErrAnswerInvalid.Err()))
 		require.Contains(t, reason(t, answer(`{"type":"number"}`)), `unknown value "number"`)
 	})
 	t.Run("ignore_case and trim are for text only", func(t *testing.T) {
@@ -94,73 +81,50 @@ func TestToParsed_CheckShape(t *testing.T) {
 		require.True(t, got.IgnoreCase)
 		require.False(t, got.TrimEffective())
 	})
-	t.Run("a condition names one device and one observation", func(t *testing.T) {
+	t.Run("an unfinished condition is a draft, a wrong name is refused", func(t *testing.T) {
 		state := func(condition string) string {
-			return variantDoc(
-				`{"name":"t","check":{"state":{"conditions":[`+condition+`]}}}`,
-				webTopology,
-			)
+			return variantDoc(`{"name":"t","check":{"state":{"conditions":[`+condition+`]}}}`, webTopology)
 		}
-		require.Contains(
-			t,
-			reason(t, state(`{"file":{"path":"/x"}}`)),
-			"conditions[1].device: required",
-		)
-		require.Contains(
-			t,
-			reason(t, state(`{"device":"ghost","file":{"path":"/x"}}`)),
-			`no single device named "ghost"`,
-		)
-		require.Contains(t, reason(t, state(`{"device":"web"}`)), "exactly one observation")
-		require.Contains(
-			t,
-			reason(t, state(`{"device":"web","file":{"path":"/x"},"custom":{"run":"true"}}`)),
-			"exactly one observation",
-		)
+		require.Contains(t, reason(t, state(`{"device":"ghost","file":{"path":"/x"}}`)), `no single device named "ghost"`)
+		for _, condition := range []string{`{"file":{"path":"/x"}}`, `{"device":"web"}`, `{"device":"web","file":{"path":"/x"},"custom":{"run":"true"}}`} {
+			require.Error(t, publishFailure(t, state(condition), exerciseModel.ErrStateInvalid.Err()), condition)
+		}
 	})
 	t.Run("interval takes a duration or 0", func(t *testing.T) {
-		parse := func(interval string) error {
-			_, err := parseDoc(
-				t,
-				variantDoc(
-					`{"name":"t","check":{"state":{"interval":`+interval+`,"conditions":[{"device":"web","file":{"path":"/x"}}]}}}`,
-					webTopology,
-				),
-			)
-			return err
+		doc := func(interval string) string {
+			return variantDoc(`{"name":"t","check":{"state":{"interval":`+interval+`,"conditions":[{"device":"web","file":{"path":"/x"}}]}}}`, webTopology)
 		}
-		require.NoError(t, parse(`"30s"`))
-		require.NoError(t, parse(`0`))
-		require.Error(t, parse(`"1s"`))
-		require.Error(t, parse(`30`), "a bare number other than 0 is not a duration")
+		for _, interval := range []string{`"30s"`, `0`} {
+			require.NoError(t, publishFailure(t, doc(interval), exerciseModel.ErrStateInvalid.Err()), interval)
+		}
+		require.Error(t, publishFailure(t, doc(`"1s"`), exerciseModel.ErrStateInvalid.Err()))
+		_, err := parseDoc(t, doc(`30`))
+		require.Error(t, err, "a bare number other than 0 is not a duration")
 	})
 }
 
 func TestToParsed_BootstrapAndDeviceKeys(t *testing.T) {
-	parse := func(device string) (ParsedExerciseArchive, error) {
-		return parseDoc(t, variantDoc(`{"name":"t"}`, `{"devices":[`+device+`]}`))
+	doc := func(device string) string {
+		return variantDoc(`{"name":"t"}`, `{"devices":[`+device+`]}`)
 	}
 	t.Run("files take content or source, never both or none", func(t *testing.T) {
-		for _, file := range []string{`{"path":"/a"}`, `{"path":"/a","content":"x","source":"files/a"}`} {
-			_, err := parse(`{"name":"web","type":"node","bootstrap":{"files":[` + file + `]}}`)
-			require.ErrorIs(t, err, exerciseModel.ErrArchiveInvalid.Err(), file)
+		for _, file := range []string{`{"path":"/a"}`} {
+			body := doc(`{"name":"web","type":"node","bootstrap":{"files":[` + file + `]}}`)
+			require.Error(t, publishFailure(t, body, exerciseModel.ErrDeviceRuntimeInvalid.Err()), file)
 		}
 	})
-	t.Run("a bad runtime key is the device's error with the path", func(t *testing.T) {
-		_, err := parse(`{"name":"web","type":"node","bootstrap":{"timeout":"1ms"}}`)
-		require.ErrorIs(t, err, exerciseModel.ErrDeviceRuntimeInvalid.Err())
-		require.Equal(t, "versions[1].variants[1]", publicContext(t, err)["path"])
-		require.Equal(t, "bootstrap.timeout", publicContext(t, err)["field"])
+	t.Run("a bad runtime key is the device's error", func(t *testing.T) {
+		failure := publishFailure(t, doc(`{"name":"web","type":"node","bootstrap":{"timeout":"1ms"}}`), exerciseModel.ErrDeviceRuntimeInvalid.Err())
+		require.Error(t, failure)
+		require.Equal(t, "bootstrap.timeout", publicContext(t, failure)["field"])
 	})
 	t.Run("a bad substitution is the author's error", func(t *testing.T) {
-		_, err := parse(
-			`{"name":"web","type":"node","bootstrap":{"env":[{"name":"A","value":"{{task.ghost}}"}]}}`,
-		)
-		require.ErrorIs(t, err, exerciseModel.ErrSubstitutionUnresolved.Err())
+		body := doc(`{"name":"web","type":"node","bootstrap":{"env":[{"name":"A","value":"{{task.ghost}}"}]}}`)
+		require.Error(t, publishFailure(t, body, exerciseModel.ErrSubstitutionUnresolved.Err()))
 	})
 	t.Run("a switch carries none of them", func(t *testing.T) {
-		_, err := parse(`{"name":"sw","type":"unmanaged-switch","access":[{"kind":"terminal"}]}`)
-		require.ErrorIs(t, err, exerciseModel.ErrDeviceTypeInvalid.Err())
+		body := doc(`{"name":"sw","type":"unmanaged-switch","access":[{"kind":"terminal"}]}`)
+		require.Error(t, publishFailure(t, body, exerciseModel.ErrDeviceTypeInvalid.Err()))
 	})
 	t.Run(
 		"a task without a key gets a stable one, keys of a document are kept",
@@ -260,7 +224,7 @@ func TestExportThenParse_EveryKeyOfTheDocumentSurvives(t *testing.T) {
 		Status: exerciseModel.VersionStatusDraft,
 		Name:   "x",
 		Variants: []exerciseModel.Variant{{
-			ID: uuid.Must(uuid.NewV7()), Tasks: []exerciseModel.Task{secret, word, state},
+			ID: uuid.Must(uuid.NewV7()), Index: 1, Tasks: []exerciseModel.Task{secret, word, state},
 			Topology: exerciseModel.Topology{
 				Variables: []exerciseModel.Variable{
 					{Name: "pw", Template: "[a-z]{8}"},

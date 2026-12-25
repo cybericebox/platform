@@ -48,6 +48,23 @@ func TestCheckPassesSoundDocuments(t *testing.T) {
 	assert.Empty(t, check(t, exampleDocument(t)))
 }
 
+// A warning stops nothing and names its place like a problem does.
+func TestCheckWarns(t *testing.T) {
+	var document map[string]any
+	require.NoError(t, json.Unmarshal(twoMachines(t), &document))
+	topology := object(t, document, "versions", 0, "variants", 0, "topology")
+	topology["visual_render"] = map[string]any{"positions": map[string]any{"ghost": map[string]any{"x": 0.5, "y": 0.5}}}
+	changed, err := json.Marshal(document)
+	require.NoError(t, err)
+
+	problems := check(t, changed)
+	require.Len(t, problems, 1)
+	assert.Equal(t, exercisecheck.StageWarning, problems[0].Stage)
+	assert.Equal(t, "ghost", problems[0].Device)
+	assert.Equal(t, "visual_render.positions", problems[0].Field)
+	assert.Equal(t, 1, problems[0].Variant)
+}
+
 // exampleDocument is the example of the repository, as JSON.
 func exampleDocument(t *testing.T) []byte {
 	t.Helper()
@@ -106,13 +123,13 @@ func TestCheckReportsEveryProblemWithItsPlace(t *testing.T) {
 		got = append(got, place{problem.Stage, problem.Code, problem.Task, problem.Device, problem.Interface, problem.Field, problem.Connection})
 	}
 	at := func(failure appErr.ErrorCreator) int { return failure.Err().StatusCode().FullCode() }
-	structure, publish := exercisecheck.StageStructure, exercisecheck.StagePublish
+	publish := exercisecheck.StagePublish
 	assert.ElementsMatch(t, []place{
-		{stage: structure, code: at(exerciseModel.ErrVariableInvalid), field: "variables[1].value"},
-		{stage: structure, code: at(exerciseModel.ErrTaskRequiresInvalid), task: "task_1"},
+		{stage: publish, code: at(exerciseModel.ErrVariableInvalid), field: "variables[1].value"},
+		{stage: publish, code: at(exerciseModel.ErrTaskRequiresInvalid), task: "task_1"},
 		{stage: publish, code: at(exerciseModel.ErrTaskDifficultyInvalid), task: "task_2"},
-		{stage: publish, code: at(exerciseModel.ErrDeviceInterfaceInvalid), device: "web1", iface: "eth0"},
-		{stage: publish, code: at(exerciseModel.ErrDeviceInterfaceInvalid), device: "web2", iface: "eth0"},
+		{stage: publish, code: at(exerciseModel.ErrDeviceInterfaceInvalid), device: "web1", iface: "eth0", field: "mac"},
+		{stage: publish, code: at(exerciseModel.ErrDeviceInterfaceInvalid), device: "web2", iface: "eth0", field: "mac"},
 		{stage: publish, code: at(exerciseModel.ErrEndpointUnresolved), device: "web2", iface: "eth7", connection: 4},
 		{stage: publish, code: at(exerciseModel.ErrTaskDescriptionRequired), task: "task_1", field: "description"},
 	}, got)

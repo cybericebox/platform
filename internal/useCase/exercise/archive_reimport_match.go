@@ -137,6 +137,13 @@ func matchStoredIdentity(
 	if err := applyIdentity(in, ids, keyRenames); err != nil {
 		return diff, warnings, err
 	}
+	// A document without a picture of the schema keeps the stored one (its matched devices have the stored ids now); an
+	// empty picture in the document clears it.
+	for i, j := range inToStored.pairs {
+		if topology := &in.Variants[i].Topology; j >= 0 && topology.VisualRender == nil {
+			topology.VisualRender = exerciseModel.CarryLayout(stored.Variants[j].Topology.VisualRender, topology.Devices)
+		}
+	}
 	return diff, warnings, nil
 }
 

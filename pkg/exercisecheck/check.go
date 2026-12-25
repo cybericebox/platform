@@ -8,10 +8,29 @@
 //	for _, p := range problems {
 //		// p.Stage == exercisecheck.StageStructure: the import would refuse the document.
 //		// p.Stage == exercisecheck.StagePublish: it is imported as a draft, but cannot be published.
+//		// p.Stage == exercisecheck.StageWarning: it is imported and can be published; the author is told.
 //	}
 //
 // What an import brings is checked: the whole document is read, then the one version the import takes (the draft, else
 // the published one, else the first) is held to the content and publication rules.
+//
+// The import refuses a document only for what a draft save refuses too, so that the export of any draft imports again.
+// The whole list of those refusals (stage structure):
+//   - the document cannot be read: not JSON or YAML, over its size limit, another schema, an unknown or mistyped key, an
+//     unknown value of an enum, a bad id;
+//   - a reference by name to a device or a base variant that is not there, or that two devices share; an unknown {{key}}
+//     in a plain-text description; a linked variant with more than its own parts;
+//   - a variant weight out of range, a flag with ignore_case or trim, a theory or 2.0 key under schema 1.0;
+//   - a text a page cannot show, a reserved device name, a console cable written as a network connection or a
+//     connection kind that does not exist;
+//   - a name, description or tags of the module out of their limits; more variables or files of a bootstrap than a
+//     device takes, or a bootstrap over its size limits;
+//   - in the archive: a path that leaves the folder, a linked file that is missing and a file nothing links to, the size
+//     limits, a media file of a theory task of the wrong type or size, a cover that is not a picture, a secret value in
+//     an archive without a password; on the platform also a node profile it does not run.
+//
+// Everything else that is unfinished or wrong (a missing check, difficulty, device or text, an incomplete connection,
+// a device setting that does not fit) is imported as a draft and is a problem of the publication (stage publish).
 //
 // Not checked, because they need the platform or the files themselves:
 //   - the rights of who imports and publishes, and whether the task is archived;
@@ -50,6 +69,8 @@ const (
 	StageStructure Stage = "structure"
 	// StagePublish: the import accepts the document as a draft, but the draft cannot be published.
 	StagePublish Stage = "publish"
+	// StageWarning: nothing is refused; the author is told.
+	StageWarning Stage = "warning"
 )
 
 // Problem is one thing wrong with a document. Numbers are 1-based positions in the document; zero and empty mean the
@@ -126,6 +147,9 @@ func (c *collection) check(document []byte) {
 	version := versions[0]
 	for failure := range version.PublishFailures() {
 		c.add(StagePublish, number, failure)
+	}
+	for _, warning := range version.Warnings() {
+		c.add(StageWarning, number, warning)
 	}
 }
 

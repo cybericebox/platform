@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"path"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -80,7 +81,7 @@ func buildV2DocumentWithEdit(e exerciseModel.Exercise, versions []exerciseModel.
 func exportVariantV2(variant exerciseModel.Variant, paths map[uuid.UUID]string, imagePaths map[string]string) archiveVariantV2 {
 	refs := newDeviceRefs(variant.Topology.Devices)
 	topology := archiveTopologyV2{
-		VisualRender: variant.Topology.VisualRender,
+		VisualRender: exerciseModel.DocumentLayout(variant.Topology.VisualRender, variant.Topology.Devices),
 	}
 	for _, variable := range variant.Topology.Variables {
 		topology.Variables = append(
@@ -98,22 +99,22 @@ func exportVariantV2(variant exerciseModel.Variant, paths map[uuid.UUID]string, 
 				device.ID,
 			),
 			Name:           device.Name,
-			Type:           device.Type,
-			Profile:        device.Profile,
+			Type:           written(device.Type, device.Type.Valid()),
+			Profile:        written(device.Profile, device.Profile.Valid()),
 			Image:          exportDeviceImage(device.Image, imagePaths),
-			SecurityPreset: device.SecurityPreset,
+			SecurityPreset: written(device.SecurityPreset, device.SecurityPreset.Valid()),
 			ResourcePreset: device.ResourcePreset,
-			Interfaces:     device.Interfaces,
+			Interfaces:     exportInterfaces(device.Interfaces),
 			Command:        device.Command,
 			Args:           device.Args,
-			System:         device.System,
-			Hardware:       device.Hardware,
-			VM:             device.VM,
+			System:         written(device.System, device.System.Valid()),
+			Hardware:       written(device.Hardware, device.Hardware.Valid()),
+			VM:             exportVM(device.VM),
 			Bootstrap: exportBootstrapV2(
 				device.Bootstrap,
 				paths,
 			),
-			Access:        device.Access,
+			Access:        exportAccess(device.Access),
 			Persistence:   device.Persistence,
 			WaitReadyFile: device.WaitReadyFile,
 
@@ -129,13 +130,13 @@ func exportVariantV2(variant exerciseModel.Variant, paths map[uuid.UUID]string, 
 			out.Kind = connection.Kind
 		}
 		for _, endpoint := range connection.Endpoints {
-			mapped := archiveEndpointV2{Kind: endpoint.Kind, Interface: endpoint.Interface}
+			mapped := archiveEndpointV2{Kind: written(endpoint.Kind, endpoint.Kind.Valid()), Interface: endpoint.Interface}
 			mapped.Device, mapped.DeviceID = refs.ref(endpoint.DeviceID)
 			out.Endpoints = append(out.Endpoints, mapped)
 		}
 		topology.Connections = append(topology.Connections, out)
 	}
-	result := archiveVariantV2{ID: optionalID(variant.ID), Index: variant.Index, Note: variant.Note, Weight: weightPointer(variant.Weight), Topology: topology, Opponents: exerciseModel.CopyOpponents(variant.Opponents), Defender: exerciseModel.CopyDefender(variant.Defender)}
+	result := archiveVariantV2{ID: optionalID(variant.ID), Index: variant.Index, Note: variant.Note, Weight: weightPointer(variant.Weight), Topology: topology, Opponents: exportOpponents(variant.Opponents), Defender: exportDefender(variant.Defender)}
 	for _, task := range variant.Tasks {
 		result.Tasks = append(result.Tasks, exportTaskV2(task, refs, paths))
 	}
@@ -185,7 +186,7 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 		Key:          task.Key,
 		Name:         task.Name,
 		Description:  task.Description,
-		Difficulty:   task.Difficulty,
+		Difficulty:   written(task.Difficulty, task.Difficulty.Valid()),
 		Requires:     task.Requires,
 		Check:        exportCheckV2(task.Check, refs),
 		Placeholders: task.Placeholders,
@@ -194,7 +195,7 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 		out.Kind = task.Kind
 	}
 	for _, block := range task.Content {
-		mapped := archiveContentV2{Type: block.Type, Alt: block.Alt, Title: block.Title, Caption: block.Caption, Provider: block.Provider, VideoID: block.VideoID}
+		mapped := archiveContentV2{Type: block.Type, Alt: block.Alt, Title: block.Title, Caption: block.Caption, Provider: written(block.Provider, block.Provider == exerciseModel.EmbedYouTube || block.Provider == exerciseModel.EmbedVimeo), VideoID: block.VideoID}
 		if block.Poster != nil {
 			mapped.Poster = paths[block.Poster.FileID]
 		}
@@ -214,7 +215,7 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 	}
 	out.Attachments = exportAttachmentRefsV2(task.Attachments, paths)
 	for _, hint := range task.Hints {
-		out.Hints = append(out.Hints, archiveHintV2{ID: optionalID(hint.ID), Text: hint.Text, Level: hint.Level})
+		out.Hints = append(out.Hints, archiveHintV2{ID: optionalID(hint.ID), Text: hint.Text, Level: written(hint.Level, hint.Level.Valid())})
 	}
 	return out
 }
@@ -224,26 +225,29 @@ func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 	out := &archiveCheckV2{}
 	if a := check.Answer; a != nil {
 		answer := &archiveAnswerV2{
-			Type:      a.Type,
+			Type:      written(a.Type, a.Type.Valid()),
 			Values:    a.Values,
 			InputHint: a.InputHint,
-			Trim:      a.Trim,
 		}
-		if a.IgnoreCase {
-			answer.IgnoreCase = &a.IgnoreCase
+		// A flag has no comparison settings: a document that names them is refused.
+		if a.Type != exerciseModel.AnswerTypeFlag {
+			answer.Trim = a.Trim
+			if a.IgnoreCase {
+				answer.IgnoreCase = &a.IgnoreCase
+			}
 		}
 		exportChoices(*a, answer)
 		out.Answer = answer
 	}
 	if s := check.State; s != nil {
 		state := &archiveStateV2{
-			Mode:     s.Mode,
+			Mode:     written(s.Mode, s.Mode.Valid()),
 			Interval: archiveInterval(s.Interval),
 			Manual:   s.Manual,
 		}
 		for _, c := range s.Conditions {
-			name, _ := refs.ref(c.DeviceID)
-			condition := archiveConditionV2{Device: name, Timeout: c.Timeout}
+			name, rawID := refs.ref(c.DeviceID)
+			condition := archiveConditionV2{Device: name, DeviceID: rawID, Timeout: c.Timeout}
 			if f := c.File; f != nil {
 				condition.File = &archiveFileCheckV2{
 					Path:     f.Path,
@@ -274,6 +278,60 @@ func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 	}
 	if out.Answer == nil && out.State == nil {
 		return nil
+	}
+	return out
+}
+
+// written is a named value as a document may write it: nothing for one the import would not read. Only a draft saved
+// past the editor can hold such a value.
+func written[T ~string](value T, known bool) T {
+	if !known {
+		return ""
+	}
+	return value
+}
+
+// exportInterfaces writes the interfaces with only the address types a document knows.
+func exportInterfaces(interfaces []exerciseModel.Interface) []exerciseModel.Interface {
+	out := slices.Clone(interfaces)
+	for i := range out {
+		out[i].IP.Type = written(out[i].IP.Type, out[i].IP.Type.Valid())
+	}
+	return out
+}
+
+func exportOpponents(opponents []exerciseModel.Opponent) []exerciseModel.Opponent {
+	out := exerciseModel.CopyOpponents(opponents)
+	for i := range out {
+		out[i].Role = written(out[i].Role, out[i].Role.Valid())
+		if out[i].Goal == nil {
+			out[i].Goal = []string{} // the schema asks for a list
+		}
+	}
+	return out
+}
+
+func exportDefender(defender *exerciseModel.Defender) *exerciseModel.Defender {
+	out := exerciseModel.CopyDefender(defender)
+	if out != nil {
+		out.Topology = written(out.Topology, out.Topology == exerciseModel.DefenderTopologyFull || out.Topology == exerciseModel.DefenderTopologyOperates || out.Topology == exerciseModel.DefenderTopologyNone)
+	}
+	return out
+}
+
+func exportVM(vm exerciseModel.VMSettings) exerciseModel.VMSettings {
+	vm.Firmware = written(vm.Firmware, vm.Firmware == "" || vm.Firmware == exerciseModel.VMFirmwareBIOS || vm.Firmware == exerciseModel.VMFirmwareUEFI)
+	return vm
+}
+
+func exportAccess(access []exerciseModel.Access) []exerciseModel.Access {
+	out := slices.Clone(access)
+	for i := range out {
+		switch out[i].Kind {
+		case exerciseModel.AccessHTTP, exerciseModel.AccessTerminal, exerciseModel.AccessVNC, exerciseModel.AccessRDP:
+		default:
+			out[i].Kind = ""
+		}
 	}
 	return out
 }

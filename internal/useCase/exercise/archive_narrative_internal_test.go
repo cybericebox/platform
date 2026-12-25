@@ -135,7 +135,6 @@ func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {
 		{"substitution in the story", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":{"root":{"text":"{{task.a}}"}}},"variants":[]}]}`, nil},
 		{"story is a number", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":42},"variants":[]}]}`, nil},
 		{"story with an unknown placeholder", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":"look at {{nothing}}"},"variants":[]}]}`, nil},
-		{"two kinds of check", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[{"tasks":[{"name":"t","check":{"state":{"conditions":[]},"answer":{"type":"text"}}}]}]}]}`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc, err := decodeArchiveV2([]byte(tc.doc))

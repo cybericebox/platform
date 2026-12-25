@@ -436,8 +436,15 @@ func (t Topology) interfaceFailure(d Device, iface Interface, used map[NetworkIP
 	if routesInvalid(iface.IP) {
 		return ErrDeviceRouteInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name).Err()
 	}
+	failure := ErrDeviceInterfaceInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name)
+	if !validInterfaceName(iface.Name) {
+		return failure.WithPublicContext("field", "name").Err()
+	}
+	if !validMAC(iface.MAC) {
+		return failure.WithPublicContext("field", "mac").Err()
+	}
 	if interfaceInvalid(iface) {
-		return ErrDeviceInterfaceInvalid.WithPublicContext("device", d.Name).WithPublicContext("interface", iface.Name).Err()
+		return failure.Err()
 	}
 	return nil
 }
@@ -639,27 +646,36 @@ func hasInterface(d Device, name string) bool {
 	return false
 }
 
-// interfaceInvalid reports whether an interface's shape violates any of its
-// rules, classify-style (mirrors classifyPlaceholder in placeholder.go) so
-// every rule shares the ONE ErrDeviceInterfaceInvalid call site in
-// validateStructure:
-//   - Name non-empty.
-//   - MAC optional; when set, must parse as a 48-bit (6-octet) MAC address.
+// The interface name and hardware address the laboratory accepts (netattach in the laboratory repository).
+var interfaceNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,14}$`)
+
+// reservedInterfaces belong to the platform (eda, and accessport, its former name) or to the kernel.
+var reservedInterfaces = map[string]bool{"lo": true, "eda": true, "accessport": true}
+
+// groupLegMACPrefix is the first byte of the addresses of the laboratory's own gateway and VPN legs.
+const groupLegMACPrefix = 0x0a
+
+func validInterfaceName(name string) bool {
+	return interfaceNameRe.MatchString(name) && !reservedInterfaces[name]
+}
+
+// validMAC: empty, or a unicast 6-byte address that is not all zeros and not in the range of the legs.
+func validMAC(value string) bool {
+	if value == "" {
+		return true
+	}
+	mac, err := net.ParseMAC(value)
+	return err == nil && len(mac) == 6 && mac[0]&1 == 0 && mac[0] != groupLegMACPrefix && mac.String() != "00:00:00:00:00:00"
+}
+
+// interfaceInvalid reports whether the addressing of an interface violates any of its rules (its name and hardware
+// address are judged apart, see validInterfaceName and validMAC):
 //   - IP.Type must be one of static/dhcp/dhcp-preset/none.
 //   - static requires exactly one Addresses entry, a valid CIDR;
 //     non-static must have no Addresses.
 //   - Gateway optional; when set, must parse as an IP and is only allowed
 //     when IP.Type is static.
 func interfaceInvalid(iface Interface) bool {
-	if iface.Name == "" {
-		return true
-	}
-	if iface.MAC != "" {
-		mac, err := net.ParseMAC(iface.MAC)
-		if err != nil || len(mac) != 6 {
-			return true
-		}
-	}
 	if !iface.IP.Type.Valid() {
 		return true
 	}

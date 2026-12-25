@@ -53,4 +53,6 @@ const (
 	// ExerciseLifecycleObjectCode continues ExerciseObjectCode, which has no free detail code left: the refusals
 	// to remove a module or its draft (detail codes from 1, never above 99).
 	ExerciseLifecycleObjectCode
+	// ExerciseWarningObjectCode is the warnings of a module: what is told and refuses nothing (detail codes from 1).
+	ExerciseWarningObjectCode
 )

@@ -57,7 +57,6 @@ var schemaRequired = map[string][]string{
 	"archiveVariableV2":      {"name"},
 	"archiveConnectionV2":    {"endpoints"},
 	"archiveEndpointV2":      {"kind"},
-	"archiveConditionV2":     {"device"},
 	"archiveFileCheckV2":     {"path"},
 	"archiveCustomCheckV2":   {"run"},
 	"Placeholder":            {"kind"},
@@ -175,6 +174,12 @@ func (g *schemaGenerator) object(t reflect.Type, name string) map[string]any {
 // of is the schema of one Go type.
 func (g *schemaGenerator) of(t reflect.Type) any {
 	switch t {
+	case reflect.TypeFor[exerciseModel.OpponentStart]():
+		// Written by the type's own MarshalJSON, not as its Go fields.
+		return map[string]any{"oneOf": []any{
+			map[string]any{"const": "immediate"},
+			map[string]any{"type": "object", "additionalProperties": false, "required": []string{"after"}, "properties": map[string]any{"after": map[string]any{"type": "string", "minLength": 1}}},
+		}}
 	case reflect.TypeFor[archiveInterval]():
 		return map[string]any{"oneOf": []any{map[string]any{"type": "string"}, map[string]any{"const": 0}}, "description": "a duration such as 30s, or 0 for no schedule"}
 	case reflect.TypeFor[archiveImageV2]():
