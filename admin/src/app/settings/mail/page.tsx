@@ -16,6 +16,7 @@ import { CardActions } from "@/components/settings/CardActions"
 import { sameTemplateValue } from "@/lib/templateEditorState"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
@@ -187,11 +188,7 @@ function SectionTitle({ id, title, help }: { id?: string; title: string; help: s
 function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: React.ReactNode; error?: string }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-        {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}
-        {help && <FieldHelp text={help} />}
-      </div>
+      <FieldLabel htmlFor={id} required={required} help={help}>{label}</FieldLabel>
       <FieldValidation label={label} error={error}>{children}</FieldValidation>
     </div>
   )

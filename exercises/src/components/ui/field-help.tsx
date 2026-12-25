@@ -22,7 +22,7 @@ export function FieldHelp({ text, lines, content, help, className }: { text?: st
   const t = useT()
   const label = help ? helpPlain(help) : text ?? lines?.join(" ") ?? ""
   return <HoverTooltip help text={label} content={help ? <HelpBody help={help} /> : content ?? (lines && lines.length > 1 ? <HelpLines lines={lines} /> : undefined)}>
-    <button type="button" aria-label={t("ui.help")} className={cn("inline-flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:h-8 pointer-coarse:w-8", className)}>
+    <button type="button" aria-label={t("ui.help")} className={cn("-my-1 inline-flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:-my-2 pointer-coarse:h-8 pointer-coarse:w-8", className)}>
       <HelpCircle aria-hidden="true" className="h-4 w-4" />
     </button>
   </HoverTooltip>

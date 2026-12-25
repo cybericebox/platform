@@ -51,3 +51,6 @@ qodana.yaml
 # Agent development files (kept locally, not in git)
 /docs/superpowers/
 /.worktrees/
+
+# wrangler (local state of cloudflare:dev)
+.wrangler/

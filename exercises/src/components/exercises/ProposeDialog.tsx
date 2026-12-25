@@ -43,7 +43,7 @@ export function ProposeDialog({ exerciseId, onClose, onProposed }: {
           <DialogTitle>{t("exercises.propose.title")}</DialogTitle>
           <DialogDescription>{t("exercises.propose.description")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="proposal-note">{t("exercises.propose.note")}</Label>
           <Textarea id="proposal-note" rows={4} value={note} aria-invalid={tooLong} aria-describedby={tooLong ? "proposal-note-error" : undefined} onChange={(event) => setNote(event.target.value)} />
           {tooLong && <p id="proposal-note-error" role="alert" className="text-xs text-destructive">{t("exercises.propose.noteTooLong")}</p>}

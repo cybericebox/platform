@@ -20,7 +20,8 @@ const GLUE = "⁠"
  * then «?» at one small fixed distance — one inline unit on one line box. The last word, the asterisk and the «?» never
  * break apart when the label wraps; the «?» is never a separate column and never alone on a line. The help button is a
  * sibling of the label element, so it is not part of the control's accessible name and a click on it does not focus the
- * control.
+ * control. The row is one line of text high: «?» takes no height of its own (field-help.tsx), so fields side by side
+ * line up whether they have help or not.
  */
 export function FieldLabel({ text, required = false, help, helpText, helpLines, htmlFor, id, className, labelClassName, as: Tag = "label", children }: {
   text: string
@@ -45,7 +46,7 @@ export function FieldLabel({ text, required = false, help, helpText, helpLines, 
   const textProps = Tag === "label" && htmlFor ? { htmlFor } : {}
   // A label bound to a control stands over it: the gap is its own, so two fields side by side always line up. A label
   // in a row (beside a switch) passes mb-0.
-  return <div className={cn("min-h-6 text-sm leading-5", (Tag === "span" || (htmlFor && Tag === "label")) && "mb-1", className)}>
+  return <div className={cn("text-sm leading-5", (Tag === "span" || (htmlFor && Tag === "label")) && "mb-1", className)}>
     <Tag id={id} {...textProps} className={cn("inline font-medium text-foreground", labelClassName)}>
       {lead}
       <span className="whitespace-nowrap">

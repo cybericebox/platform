@@ -40,10 +40,11 @@
 .ib-tip--start>.ib-tip__bubble{left:0;transform:none}
 .ib-tip.is-dismissed>.ib-tip__bubble{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 
-/* field help trigger: 16px glyph inside a 24px target */
-.ib-help{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:var(--ib-r-sm);
+/* field help trigger: 16px glyph inside a 24px target. The target is taller than a label line, so it takes only 16px
+   of the layout (negative block margins): a label row is as high with "?" as without it, and fields in a row line up. */
+.ib-help{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:-4px 0;padding:0;border:0;border-radius:var(--ib-r-sm);
   background:none;color:var(--ib-dim);cursor:help}
 .ib-help:hover,.ib-help[aria-expanded="true"],.ib-tip.is-open>.ib-help{color:var(--ib-ink);background:var(--ib-hover)}
 .ib-help:focus-visible{outline:2px solid var(--ib-action);outline-offset:0}
 .ib-help svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media (pointer:coarse){.ib-help{width:32px;height:32px}}
+@media (pointer:coarse){.ib-help{width:32px;height:32px;margin:-8px 0}}
