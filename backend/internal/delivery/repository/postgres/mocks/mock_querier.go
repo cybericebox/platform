@@ -19785,6 +19785,20 @@ func (mr *MockQuerierMockRecorder) SetBrainConnectionCertificate(ctx, arg any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBrainConnectionCertificate", reflect.TypeOf((*MockQuerier)(nil).SetBrainConnectionCertificate), ctx, arg)
 }
 
+// SetBrainConnectionSpeaksV2 mocks base method.
+func (m *MockQuerier) SetBrainConnectionSpeaksV2(ctx context.Context, arg postgres.SetBrainConnectionSpeaksV2Params) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBrainConnectionSpeaksV2", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetBrainConnectionSpeaksV2 indicates an expected call of SetBrainConnectionSpeaksV2.
+func (mr *MockQuerierMockRecorder) SetBrainConnectionSpeaksV2(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBrainConnectionSpeaksV2", reflect.TypeOf((*MockQuerier)(nil).SetBrainConnectionSpeaksV2), ctx, arg)
+}
+
 // SetCorrectionPreviewSnapshot mocks base method.
 func (m *MockQuerier) SetCorrectionPreviewSnapshot(ctx context.Context) error {
 	m.ctrl.T.Helper()
