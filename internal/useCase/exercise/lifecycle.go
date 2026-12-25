@@ -127,6 +127,10 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 			return VersionView{}, err
 		}
 	}
+	// The editor never sends the sources: a save keeps them.
+	if mergeSource != nil {
+		version.Sources = mergeSource.Sources
+	}
 	copyOf := in.CopyOf
 	if mergeSource != nil {
 		mergeKeptSecrets(version.Variants, mergeSource.Variants)

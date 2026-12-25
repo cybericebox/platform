@@ -11223,6 +11223,11 @@ definitions:
           version above the platform frame (shown as a badge).
       Scope:
         type: string
+      Sources:
+        allOf:
+        - $ref: '#/definitions/exercise.exerciseSourcesResponse'
+        description: Sources is present only for whoever may edit a module that keeps
+          sources.
       Status:
         description: 'Status: none | draft_only | changed | published | archived.'
         enum:
@@ -11396,6 +11401,11 @@ definitions:
           version above the platform frame (shown as a badge).
       Scope:
         type: string
+      Sources:
+        allOf:
+        - $ref: '#/definitions/exercise.exerciseSourcesResponse'
+        description: Sources is present only for whoever may edit a module that keeps
+          sources.
       Suitability:
         description: |-
           Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
@@ -11421,6 +11431,13 @@ definitions:
           is not meant for events; the event side shows it.
         type: boolean
       WithoutFlag:
+        type: integer
+    type: object
+  exercise.exerciseSourcesResponse:
+    properties:
+      Files:
+        type: integer
+      Size:
         type: integer
     type: object
   exercise.exerciseUsageEventResponse:
@@ -11453,6 +11470,11 @@ definitions:
           then runs in the background, 202 {JobID}.
         type: boolean
       IncludeSecrets:
+        type: boolean
+      IncludeSources:
+        description: |-
+          IncludeSources writes the source code the modules were built from into sources/. It is secret-level: the same
+          right, confirmation and password as for secrets, with or without them.
         type: boolean
       Password:
         type: string

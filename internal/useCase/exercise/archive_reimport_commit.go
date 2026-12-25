@@ -248,6 +248,10 @@ func (u *ExerciseUseCase) commitArchiveRead(ctx context.Context, actor Actor, in
 				if accessErr != nil {
 					return ArchiveImportStart{}, importItemError(accessErr, staged[i].ItemKey, "target")
 				}
+				// The editor was given no sources either: an edit that brings none keeps them.
+				if len(staged[i].Sources) == 0 {
+					staged[i].Versions[0].Sources = stored.Sources
+				}
 				if err = u.restoreKeptSecrets(&staged[i].Versions[0], stored); err != nil {
 					return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
 				}

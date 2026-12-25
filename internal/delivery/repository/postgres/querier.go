@@ -1756,7 +1756,7 @@ type Querier interface {
 	// (the names of the chosen ones).
 	ListExerciseAuthors(ctx context.Context, arg ListExerciseAuthorsParams) ([]ListExerciseAuthorsRow, error)
 	// Card decorations for a page of exercises in one query: owner event name,
-	// fork source name, infrastructure and a pending proposal.
+	// fork source name, infrastructure, a pending proposal and the sources of the working copy (shown to editors only).
 	ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) ([]ListExerciseCardExtrasRow, error)
 	// Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
 	// solved it (a correct attempt).

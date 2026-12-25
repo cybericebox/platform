@@ -500,6 +500,10 @@ func (r *Repository) ListVersions(ctx context.Context, exerciseID uuid.UUID) ([]
 }
 
 func (r *Repository) InsertImportedVersion(ctx context.Context, v exerciseModel.ExerciseVersion) (exerciseModel.ExerciseVersion, error) {
+	sources, err := marshalSources(v.Sources)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, err
+	}
 	variants, err := marshalVariants(v.Variants)
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
@@ -508,7 +512,7 @@ func (r *Repository) InsertImportedVersion(ctx context.Context, v exerciseModel.
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
 	}
-	row, err := r.q.InsertImportedExerciseVersion(ctx, postgres.InsertImportedExerciseVersionParams{Narrative: narrative, ID: v.ID, ExerciseID: v.ExerciseID, Status: string(v.Status), Name: v.Name, Description: v.Description, Tags: nonNilTags(v.Tags), AdminNote: v.AdminNote, Label: v.Label, Variants: variants, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, PublishedAt: timestamptzFromPtr(v.PublishedAt)})
+	row, err := r.q.InsertImportedExerciseVersion(ctx, postgres.InsertImportedExerciseVersionParams{Narrative: narrative, ID: v.ID, ExerciseID: v.ExerciseID, Status: string(v.Status), Name: v.Name, Description: v.Description, Tags: nonNilTags(v.Tags), AdminNote: v.AdminNote, Label: v.Label, Variants: variants, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, PublishedAt: timestamptzFromPtr(v.PublishedAt), Sources: sources})
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
@@ -562,7 +566,12 @@ func (r *Repository) upsertDraft(ctx context.Context, exerciseID, newID uuid.UUI
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
 	}
+	sources, err := marshalSources(v.Sources)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, err
+	}
 	row, err := r.q.UpsertExerciseDraft(ctx, postgres.UpsertExerciseDraftParams{
+		Sources:           sources,
 		Narrative:         narrative,
 		ExerciseID:        exerciseID,
 		NewID:             newID,
@@ -726,12 +735,17 @@ func VersionToDomain(row postgres.ExerciseVersion) (exerciseModel.ExerciseVersio
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the narrative").Err()
 	}
+	sources, err := exerciseModel.UnmarshalSources(row.Sources)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sources").Err()
+	}
 	var publishedAt *time.Time
 	if row.PublishedAt.Valid {
 		t := row.PublishedAt.Time
 		publishedAt = &t
 	}
 	return exerciseModel.ExerciseVersion{
+		Sources:     sources,
 		Narrative:   narrative,
 		ID:          row.ID,
 		ExerciseID:  row.ExerciseID,
@@ -748,6 +762,14 @@ func VersionToDomain(row postgres.ExerciseVersion) (exerciseModel.ExerciseVersio
 		UpdatedAt:   row.UpdatedAt,
 		UpdatedBy:   row.UpdatedBy,
 	}, nil
+}
+
+func marshalSources(s *exerciseModel.Sources) ([]byte, error) {
+	b, err := exerciseModel.MarshalSources(s)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the sources").Err()
+	}
+	return b, nil
 }
 
 func marshalVariants(vs []exerciseModel.Variant) ([]byte, error) {
@@ -940,6 +962,8 @@ type CardExtras struct {
 	Fit               string
 	WithoutFlag       int
 	PendingProposalID uuid.NullUUID
+	// Sources are those of the working copy (nil: none); shown only to whoever may edit the module.
+	Sources *exerciseModel.Sources
 }
 
 func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CardExtras, error) {
@@ -952,7 +976,11 @@ func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.
 		return nil, err
 	}
 	for _, row := range rows {
-		out[row.ID] = CardExtras{OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), PendingProposalID: row.PendingProposalID}
+		sources, err := exerciseModel.UnmarshalSources(row.Sources)
+		if err != nil {
+			return nil, err
+		}
+		out[row.ID] = CardExtras{Sources: sources, OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), PendingProposalID: row.PendingProposalID}
 	}
 	return out, nil
 }

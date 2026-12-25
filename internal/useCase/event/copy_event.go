@@ -463,6 +463,7 @@ func (u *EventUseCase) copiedExercise(
 		Tags:        created.Tags,
 		AdminNote:   pinned.AdminNote,
 		Narrative:   pinned.Narrative,
+		Sources:     pinned.Sources,
 		Variants:    pinned.Variants,
 		CreatedAt:   now,
 		CreatedBy:   uuid.NullUUID{UUID: by, Valid: by != uuid.Nil},

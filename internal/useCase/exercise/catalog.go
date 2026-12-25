@@ -111,7 +111,18 @@ func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view Ex
 	if err = u.applyResources(ctx, actor, []*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}); err != nil {
 		return ExerciseView{}, err
 	}
+	applySources([]*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}, extras)
 	return view, nil
+}
+
+// applySources says which modules keep sources, to whoever may edit them; nobody else learns it. The permissions of
+// the views are set.
+func applySources(views []*ExerciseScopeView, ids []uuid.UUID, extras map[uuid.UUID]exerciseRepo.CardExtras) {
+	for i, v := range views {
+		if s := extras[ids[i]].Sources; s != nil && v.Permissions.CanEdit {
+			v.Sources = &SourcesView{Files: s.Files, Size: s.Size}
+		}
+	}
 }
 
 // applyResources fills totals, infrastructure and the resource-heavy mark from
@@ -211,6 +222,7 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	if err = u.applyResources(ctx, actor, views, ids); err != nil {
 		return ExercisesListResult{}, err
 	}
+	applySources(views, ids, extras)
 	return result, nil
 }
 

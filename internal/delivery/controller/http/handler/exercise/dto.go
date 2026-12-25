@@ -41,17 +41,33 @@ type exerciseResponse struct {
 }
 
 // exerciseScopeResponse is the W4 ownership block of cards and list items.
+// exerciseSourcesResponse says that a module keeps the source code it was built from: the number of files and their
+// size.
+type exerciseSourcesResponse struct {
+	Files int   `json:"Files"`
+	Size  int64 `json:"Size"`
+}
+
+func sourcesToResponse(v *exerciseUseCase.SourcesView) *exerciseSourcesResponse {
+	if v == nil {
+		return nil
+	}
+	return &exerciseSourcesResponse{Files: v.Files, Size: v.Size}
+}
+
 type exerciseScopeResponse struct {
-	Scope          string              `json:"Scope"`
-	OwnerEventID   *uuid.UUID          `json:"OwnerEventID"`
-	OwnerEventName string              `json:"OwnerEventName"`
-	OwnerEvent     *eventRefResponse   `json:"OwnerEvent"`
-	AccessLevel    string              `json:"AccessLevel"` // selected | own | none; "" for event exercises
-	AccessEventIDs []uuid.UUID         `json:"AccessEventIDs"`
-	AccessEvents   []eventRefResponse  `json:"AccessEvents"`
-	OriginEventID  *uuid.UUID          `json:"OriginEventID"`
-	ForkedFrom     *forkSourceResponse `json:"ForkedFrom"`
-	Infrastructure bool                `json:"Infrastructure"`
+	// Sources is present only for whoever may edit a module that keeps sources.
+	Sources        *exerciseSourcesResponse `json:"Sources,omitempty"`
+	Scope          string                   `json:"Scope"`
+	OwnerEventID   *uuid.UUID               `json:"OwnerEventID"`
+	OwnerEventName string                   `json:"OwnerEventName"`
+	OwnerEvent     *eventRefResponse        `json:"OwnerEvent"`
+	AccessLevel    string                   `json:"AccessLevel"` // selected | own | none; "" for event exercises
+	AccessEventIDs []uuid.UUID              `json:"AccessEventIDs"`
+	AccessEvents   []eventRefResponse       `json:"AccessEvents"`
+	OriginEventID  *uuid.UUID               `json:"OriginEventID"`
+	ForkedFrom     *forkSourceResponse      `json:"ForkedFrom"`
+	Infrastructure bool                     `json:"Infrastructure"`
 	// Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
 	// mixed one that are not answered by a flag.
 	Fit         string `json:"Suitability" enums:"competition,mixed,not_for_events"`
@@ -109,6 +125,7 @@ type exercisePermissionsResponse struct {
 func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse {
 	out := exerciseScopeResponse{
 		Scope: v.Scope, OwnerEventID: v.OwnerEventID, OwnerEventName: v.OwnerEventName, AccessLevel: v.AccessLevel,
+		Sources:        sourcesToResponse(v.Sources),
 		AccessEventIDs: v.AccessEventIDs, OriginEventID: v.OriginEventID, Infrastructure: v.Infrastructure, Fit: v.Fit, WithoutFlag: v.WithoutFlag, UsesConsole: v.UsesConsole, HasMissingSecrets: v.HasMissingSecrets,
 		Resources: rangeToResponse(v.Resources), ResourceHeavy: v.ResourceHeavy,
 		PendingProposalID: v.PendingProposalID, Permissions: exercisePermissionsResponse(v.Permissions),

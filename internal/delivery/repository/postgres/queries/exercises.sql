@@ -317,7 +317,8 @@ LIMIT sqlc.arg(limit_val);
 -- the domain (Exercise.HasUnpublishedChanges) without asking.
 -- label is deliberately not compared: it names snapshots, never content.
 SELECT (d.variants <> p.variants OR d.admin_note <> p.admin_note
-    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags OR d.narrative <> p.narrative)::boolean AS differs
+    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags OR d.narrative <> p.narrative
+    OR d.sources->>'hash' IS DISTINCT FROM p.sources->>'hash')::boolean AS differs
 FROM exercises e
 JOIN exercise_versions d ON d.id = e.draft_version_id
 JOIN exercise_versions p ON p.id = e.published_version_id
@@ -371,8 +372,9 @@ SELECT exercise_has_infrastructure(sqlc.arg(exercise_id))::boolean;
 
 -- name: ListExerciseCardExtras :many
 -- Card decorations for a page of exercises in one query: owner event name,
--- fork source name, infrastructure and a pending proposal.
+-- fork source name, infrastructure, a pending proposal and the sources of the working copy (shown to editors only).
 SELECT e.id,
+       working.sources,
        COALESCE(NULLIF(owner.internal_name, ''), owner.name, '')::text AS owner_event_name,
        COALESCE(source_version.name, source.name, '')::text AS forked_from_name,
        exercise_has_infrastructure(e.id)::boolean AS infrastructure,
@@ -384,6 +386,7 @@ LEFT JOIN events owner ON owner.id = e.owner_event_id
 LEFT JOIN exercises source ON source.id = e.forked_from_exercise_id
 LEFT JOIN exercise_versions source_version ON source_version.id = e.forked_from_version_id
 LEFT JOIN exercise_proposals proposal ON proposal.exercise_id = e.id AND proposal.status = 0
+LEFT JOIN exercise_versions working ON working.id = COALESCE(e.draft_version_id, e.published_version_id)
 WHERE e.id = ANY (sqlc.arg(ids)::uuid[]);
 
 -- name: ListFileExerciseIDs :many

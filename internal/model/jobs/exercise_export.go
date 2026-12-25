@@ -6,12 +6,13 @@ import (
 )
 
 // ExerciseExportArgs runs one background export of tasks "with images" (the exercise_export_jobs row JobID). Unique
-// per job while queued or running. IncludeSecrets writes secret values into a password-protected archive; the
-// password is sealed with the platform cipher (bound to the job id), "" without secrets: the plain password is never
-// stored.
+// per job while queued or running. IncludeSecrets writes secret values, IncludeSources the sources; either
+// one makes a password-protected archive. The password is sealed with the platform cipher (bound to the job id), ""
+// without both: the plain password is never stored.
 type ExerciseExportArgs struct {
 	JobID          uuid.UUID `json:"job_id" river:"unique"`
 	IncludeSecrets bool      `json:"include_secrets,omitempty"`
+	IncludeSources bool      `json:"include_sources,omitempty"`
 	SealedPassword string    `json:"sealed_password,omitempty"`
 }
 

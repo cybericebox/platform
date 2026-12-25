@@ -59,6 +59,7 @@ type (
 	StartExportInput struct {
 		IDs            []uuid.UUID
 		IncludeSecrets bool
+		IncludeSources bool
 		Password       string
 		// FileName is the name the stored zip gets.
 		FileName  string
@@ -88,18 +89,19 @@ func (u *ExerciseUseCase) StartArchiveExport(ctx context.Context, in StartExport
 	if u.imageExporter == nil || u.exportFiles == nil || u.exportQueue == nil {
 		return uuid.Nil, model.ErrPlatform.WithMessage("Image export is not wired").Err()
 	}
-	if in.IncludeSecrets && in.Password == "" {
-		return uuid.Nil, model.ErrPlatform.WithMessage("An export with secrets needs a password").Err()
+	protected := in.IncludeSecrets || in.IncludeSources
+	if protected && in.Password == "" {
+		return uuid.Nil, model.ErrPlatform.WithMessage("An export with secrets or sources needs a password").Err()
 	}
-	if in.IncludeSecrets && u.exportSealer == nil {
+	if protected && u.exportSealer == nil {
 		return uuid.Nil, model.ErrPlatform.WithMessage("The archive password cannot be sealed: secret storage is not configured").Err()
 	}
 	job := exerciseModel.NewExportJob(freshID(), in.CreatedBy, in.IDs, in.FileName, u.timeNow())
 	if err := u.exercises.CreateExportJob(ctx, job); err != nil {
 		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to record the export").Err()
 	}
-	args := jobsModel.ExerciseExportArgs{JobID: job.ID, IncludeSecrets: in.IncludeSecrets}
-	if in.IncludeSecrets {
+	args := jobsModel.ExerciseExportArgs{JobID: job.ID, IncludeSecrets: in.IncludeSecrets, IncludeSources: in.IncludeSources}
+	if protected {
 		sealed, err := u.exportSealer.EncryptWithContext([]byte(in.Password), exportPasswordContext(job.ID))
 		if err != nil {
 			return uuid.Nil, u.failQueuedExport(ctx, job, model.ErrPlatform.WithError(err).WithMessage("Failed to seal the archive password").Err())
@@ -191,8 +193,8 @@ func (u *ExerciseUseCase) runArchiveExport(ctx context.Context, job exerciseMode
 	if u.exportFiles == nil {
 		return mediaModel.File{}, model.ErrPlatform.WithMessage("Image export is not wired").Err()
 	}
-	opts := ExportOptions{IncludeSecrets: args.IncludeSecrets, IncludeImages: true}
-	if args.IncludeSecrets {
+	opts := ExportOptions{IncludeSecrets: args.IncludeSecrets, IncludeSources: args.IncludeSources, IncludeImages: true}
+	if opts.protected() {
 		if args.SealedPassword == "" || u.exportSealer == nil {
 			return mediaModel.File{}, model.ErrPlatform.WithMessage("The archive password cannot be opened: secret storage is not configured").Err()
 		}
@@ -328,7 +330,7 @@ func (z protectedZip) close() error { return z.w.Close() }
 // then manifest.json with the checksum of every entry. The result does not depend on map order.
 func writeExportZip(ctx context.Context, w io.Writer, entries map[string][]byte, images map[string]ExportedImage, opts ExportOptions) error {
 	var zw zipEntries = plainZip{zip.NewWriter(w)}
-	if opts.IncludeSecrets {
+	if opts.protected() {
 		zw = protectedZip{w: yzip.NewWriter(w), password: opts.Password}
 	}
 	names := make([]string, 0, len(entries)+len(images))

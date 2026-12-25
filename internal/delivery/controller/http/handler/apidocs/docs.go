@@ -52578,6 +52578,14 @@ const docTemplate = `{
                 "Scope": {
                     "type": "string"
                 },
+                "Sources": {
+                    "description": "Sources is present only for whoever may edit a module that keeps sources.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.exerciseSourcesResponse"
+                        }
+                    ]
+                },
                 "Status": {
                     "description": "Status: none | draft_only | changed | published | archived.",
                     "type": "string",
@@ -52806,6 +52814,14 @@ const docTemplate = `{
                 "Scope": {
                     "type": "string"
                 },
+                "Sources": {
+                    "description": "Sources is present only for whoever may edit a module that keeps sources.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.exerciseSourcesResponse"
+                        }
+                    ]
+                },
                 "Suitability": {
                     "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
                     "type": "string",
@@ -52835,6 +52851,17 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "WithoutFlag": {
+                    "type": "integer"
+                }
+            }
+        },
+        "exercise.exerciseSourcesResponse": {
+            "type": "object",
+            "properties": {
+                "Files": {
+                    "type": "integer"
+                },
+                "Size": {
                     "type": "integer"
                 }
             }
@@ -52883,6 +52910,10 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "IncludeSecrets": {
+                    "type": "boolean"
+                },
+                "IncludeSources": {
+                    "description": "IncludeSources writes the source code the modules were built from into sources/. It is secret-level: the same\nright, confirmation and password as for secrets, with or without them.",
                     "type": "boolean"
                 },
                 "Password": {
