@@ -29,6 +29,13 @@ describe("a virtual machine on the wire", () => {
     expect(sent(back)).not.toHaveProperty("VM")
   })
 
+  // Hardware has no control in the form, so a kept «compatible» would be refused with nothing to change it by.
+  it("leaves no virtual-machine hardware on a container that was one", () => {
+    const back = withProfile(vm({ Hardware: "compatible" }), "container")
+    expect(back.Hardware).toBe("fast")
+    expect(issues(back).filter((issue) => issue.includes("vmOnly"))).toEqual([])
+  })
+
   it("reads the stored settings back", () => {
     const stored = normalizeTopology({ Devices: [{ ID: "d1", Name: "win", Type: "node", Profile: "vm", VM: { Firmware: "uefi", DiskSizeGiB: 64 } }] } as never)
     expect(deviceToForm(stored.Devices[0]).VM).toEqual({ Firmware: "uefi", DiskSizeGiB: "64", ClipboardAgent: false })
