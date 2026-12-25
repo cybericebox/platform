@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 )
 
 // fullRights gives every person every right; a test of a refusal names its own holders.

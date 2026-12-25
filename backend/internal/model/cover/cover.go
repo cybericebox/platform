@@ -12,7 +12,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model/usertext"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 )
 
 // MaxObjects is the most parts one cover holds.

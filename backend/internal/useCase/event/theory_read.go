@@ -6,12 +6,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // MarkTheoryRead records that the participant has read a theory task; marking it again changes nothing. Only a task

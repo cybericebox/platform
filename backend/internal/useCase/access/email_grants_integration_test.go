@@ -6,9 +6,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
-	"github.com/cybericebox/backend/internal/useCase/access"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
+	"github.com/cybericebox/platform/backend/internal/useCase/access"
 )
 
 // A module is given by the exact address of an account in use; no other address is given anything, and the refusal names

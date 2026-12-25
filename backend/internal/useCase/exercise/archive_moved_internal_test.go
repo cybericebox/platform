@@ -1,6 +1,6 @@
 package exercise
 
-import "github.com/cybericebox/backend/internal/exercisedoc"
+import "github.com/cybericebox/platform/backend/internal/exercisedoc"
 
 // The parts of the document reader the tests of this package look at on their own (see internal/exercisedoc).
 var (

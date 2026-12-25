@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	labMonitoringModel "github.com/cybericebox/backend/internal/model/labMonitoring"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
 )
 
 // InfrastructureKindQueries are the statements that split the infrastructure

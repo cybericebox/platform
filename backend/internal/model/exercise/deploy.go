@@ -311,7 +311,7 @@ type PodFailure struct {
 	RestartCount int32
 	// Dependency (Reason DependencyFailed) is the name of the device that did not start and so kept this one from starting.
 	Dependency string
-	At           time.Time
+	At         time.Time
 }
 
 // DeviceSnapshot is the state of a device's writable-layer snapshots. A zero time means

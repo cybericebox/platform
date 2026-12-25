@@ -3,7 +3,7 @@ package notificationTypes
 import (
 	"encoding/json"
 
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
 // questionCorrectedPayload is the message to the members of a team whose question the organizers corrected.

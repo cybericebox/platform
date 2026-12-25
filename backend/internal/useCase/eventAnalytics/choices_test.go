@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
 )
 
 // A team counts once per option whatever its attempts, and variants are counted apart.

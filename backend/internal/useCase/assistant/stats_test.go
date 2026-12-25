@@ -14,9 +14,9 @@ import (
 
 	"google.golang.org/grpc/codes"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/useCase/assistant"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain/brainfake"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/useCase/assistant"
 )
 
 var (

@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 type (

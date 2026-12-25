@@ -6,9 +6,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
 )
 
 // EventReservationInput is what a platform admin sets for an event. Every pointer is optional: the plan of the

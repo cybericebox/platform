@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 func main() {

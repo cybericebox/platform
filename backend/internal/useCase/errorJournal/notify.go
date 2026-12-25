@@ -11,9 +11,9 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	"github.com/cybericebox/backend/pkg/email"
-	"github.com/cybericebox/backend/pkg/telegram"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	"github.com/cybericebox/platform/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/pkg/telegram"
 )
 
 // spikeCounter counts occurrences of a fingerprint in a sliding window, in memory (per replica).

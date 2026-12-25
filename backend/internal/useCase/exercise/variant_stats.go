@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // GetVariantStats returns the grow-only issue and solve counters of the exercise's variants, per version: only

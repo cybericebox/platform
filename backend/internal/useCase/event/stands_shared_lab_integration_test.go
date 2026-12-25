@@ -10,15 +10,15 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labAccessSyncRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labAccessSyncRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labBindingRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 // sharedSet is one exercise with three tasks on one variant that has two devices: the tasks' flags live on

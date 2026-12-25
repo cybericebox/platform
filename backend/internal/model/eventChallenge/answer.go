@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // TaskType is how a task on an event board is answered. The values are stored (event_challenges.task_type).

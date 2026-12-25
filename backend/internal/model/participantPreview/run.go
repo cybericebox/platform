@@ -4,7 +4,7 @@ package participantPreviewModel
 import (
 	"time"
 
-	"github.com/cybericebox/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 	"github.com/gofrs/uuid"
 )
 
@@ -21,12 +21,12 @@ type Run struct {
 	CreatedAt, ExpiresAt             time.Time
 	// Starting marks the claim of a laboratory that is being deployed: the row holds the place while no transaction
 	// does. ExpiresAt is then the end of the claim, so a start that never came back frees the place by itself.
-	Starting                         bool                            `json:"starting,omitempty"`
-	Attempts                         map[string]int                  `json:"attempts"`
-	CorrectAttempts                  map[string]int                  `json:"correct_attempts"`
-	Flags                            map[string]string               `json:"flags"`
-	Solved                           map[string]time.Time            `json:"solved"`
-	Hints                            map[string]map[string]time.Time `json:"hints"`
+	Starting        bool                            `json:"starting,omitempty"`
+	Attempts        map[string]int                  `json:"attempts"`
+	CorrectAttempts map[string]int                  `json:"correct_attempts"`
+	Flags           map[string]string               `json:"flags"`
+	Solved          map[string]time.Time            `json:"solved"`
+	Hints           map[string]map[string]time.Time `json:"hints"`
 }
 
 func NewRun(event, user, selection uuid.UUID, now time.Time) Run {

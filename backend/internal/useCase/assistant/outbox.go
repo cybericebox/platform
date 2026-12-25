@@ -11,8 +11,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // The codes the platform answers an outbox request with when it cannot give a result. The schema is additive: the brain

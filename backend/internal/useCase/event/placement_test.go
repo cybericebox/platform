@@ -12,13 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 )
 
 const (

@@ -7,14 +7,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/labTrafficRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	labTraffic "github.com/cybericebox/backend/internal/model/labTraffic"
-	labMonitoring "github.com/cybericebox/backend/internal/monitoring/lab"
-	"github.com/cybericebox/backend/internal/testhelpers"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labTrafficRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	labTraffic "github.com/cybericebox/platform/backend/internal/model/labTraffic"
+	labMonitoring "github.com/cybericebox/platform/backend/internal/monitoring/lab"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 type ltFixture struct {

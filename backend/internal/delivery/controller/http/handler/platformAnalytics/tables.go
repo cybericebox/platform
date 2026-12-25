@@ -7,11 +7,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
-	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
+	platformAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformAnalytics"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 var errInvalidSort = errors.New("sortBy or sortDir is not valid")

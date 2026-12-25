@@ -11,15 +11,15 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 )
 
 // Amount is the CPU and memory of a reservation or an agent.

@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The weight of a part in the overall rating: 1 at first, any whole number 0..100, any time; a part that has begun needs the

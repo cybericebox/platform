@@ -4,7 +4,7 @@
 // plane only.
 //
 // HOME: the generated Go is committed in the PUBLIC platform backend repo as package
-// github.com/cybericebox/backend/pkg/brainapi/v1 (the backend repo is public and its CI cannot fetch a
+// github.com/cybericebox/platform/backend/pkg/brainapi/v1 (the backend repo is public and its CI cannot fetch a
 // private module). The private Brain imports the SAME package, so it gets no backend internals — only
 // this generated contract compiles into it. The .proto is AUTHORED by the Brain side and landed into
 // that package by the backend; both generate from one source of truth.

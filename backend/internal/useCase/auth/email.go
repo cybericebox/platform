@@ -10,18 +10,18 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/draftKeyRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/draftKeyRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/secondFactorRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/temporalCodeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // RequestEmailChange issues a one-time code bound to the user + new address and

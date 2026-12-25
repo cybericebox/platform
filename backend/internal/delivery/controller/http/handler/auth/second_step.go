@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // The mark of a sign-in waiting for its second step: HttpOnly, so only this browser can finish it, and sent to the

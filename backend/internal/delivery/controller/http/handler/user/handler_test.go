@@ -13,15 +13,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	userHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/user"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	userHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // fakeUC satisfies IUseCase.

@@ -9,13 +9,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // ForgotPassword issues a single-use reset code and emails a reset link. It is

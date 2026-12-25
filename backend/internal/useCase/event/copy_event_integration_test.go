@@ -5,18 +5,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // An event created as a copy gets the settings, pages, managers, schedule and task sets of the source (unpublished,

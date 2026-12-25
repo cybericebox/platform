@@ -11,8 +11,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 type presenceCall struct{ eventID, userID uuid.UUID }

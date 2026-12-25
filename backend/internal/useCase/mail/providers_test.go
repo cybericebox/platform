@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 var testDay = pgtype.Date{Time: time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC), Valid: true}

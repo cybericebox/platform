@@ -9,8 +9,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Migration 0225 turns external and terminal of a stored device into the access list, runs again without changing

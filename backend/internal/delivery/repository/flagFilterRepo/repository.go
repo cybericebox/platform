@@ -10,9 +10,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/flagfilter"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/model/flagfilter"
 )
 
 type Queries interface {

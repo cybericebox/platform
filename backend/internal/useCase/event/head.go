@@ -5,13 +5,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // HeadAppointer names the head of an event that is being created, in the transaction of the creation; the follow-up it

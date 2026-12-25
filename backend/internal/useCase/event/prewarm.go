@@ -12,11 +12,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 )
 
 const (

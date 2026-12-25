@@ -8,13 +8,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func (f *flagAttemptFixture) run(t *testing.T, query string, args ...any) {

@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/dashboardRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/dashboardRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // Attention kinds: what needs the admin and where to fix it (Target is a place of the admin panel: stands,

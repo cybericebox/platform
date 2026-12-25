@@ -9,10 +9,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
 // An image entry reader gives exactly the declared size: more or fewer bytes are a corrupt archive.

@@ -9,12 +9,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // secondMember puts another person into the captain's team.

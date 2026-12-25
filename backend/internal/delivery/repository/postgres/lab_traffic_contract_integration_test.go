@@ -9,13 +9,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labTrafficRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	labTraffic "github.com/cybericebox/backend/internal/model/labTraffic"
-	"github.com/cybericebox/backend/internal/testhelpers"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labTrafficRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	labTraffic "github.com/cybericebox/platform/backend/internal/model/labTraffic"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestLabTrafficContract_LabOnlyHasNullableParticipantDates(t *testing.T) {

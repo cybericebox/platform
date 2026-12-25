@@ -10,13 +10,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	infrastructureUseCase "github.com/cybericebox/backend/internal/useCase/infrastructure"
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	infrastructureUseCase "github.com/cybericebox/platform/backend/internal/useCase/infrastructure"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // Bounds of one bulk request: a recreation is heavy, an end is cheap.

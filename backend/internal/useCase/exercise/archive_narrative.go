@@ -3,7 +3,7 @@ package exercise
 import (
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // exportNarrativeV2 writes the narrative of a version; nil when it has none. paths holds the archive path of each file.

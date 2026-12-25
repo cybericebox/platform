@@ -8,10 +8,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	eventHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/event"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type readinessHTTPUC struct {

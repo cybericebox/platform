@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventResultRepo"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // cutResultsForScreen leaves in a results snapshot only what the blocks of a

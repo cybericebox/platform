@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/cybericebox/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/password"
 )
 
 // DefaultCredentialsPath is where the seeded accounts and their password go. The file is

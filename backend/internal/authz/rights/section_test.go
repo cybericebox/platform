@@ -3,7 +3,7 @@ package rights_test
 import (
 	"testing"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 )
 
 func TestEveryRightHasASection(t *testing.T) {

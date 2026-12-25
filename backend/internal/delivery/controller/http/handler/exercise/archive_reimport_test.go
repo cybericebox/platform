@@ -3,9 +3,9 @@ package exercise_test
 import (
 	"bytes"
 	"context"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	"github.com/cybericebox/backend/pkg/pagination"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 	"mime/multipart"

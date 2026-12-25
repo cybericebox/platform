@@ -9,9 +9,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	labAccessModel "github.com/cybericebox/platform/backend/internal/model/labAccess"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A role of the old model commits in the transaction of the staff page. What must follow it outside the database is written in that

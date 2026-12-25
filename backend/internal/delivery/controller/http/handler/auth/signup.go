@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 type signUpRequest struct {

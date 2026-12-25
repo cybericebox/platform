@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestWithoutWaitingChecks_FieldsAreAbsentNotZero(t *testing.T) {

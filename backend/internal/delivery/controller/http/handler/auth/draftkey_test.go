@@ -13,7 +13,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
+	draftKeyModel "github.com/cybericebox/platform/backend/internal/model/draftKey"
 )
 
 func (f *fakeUC) DraftKey(_ context.Context, _ uuid.UUID, cookieID string) (draftKeyModel.Key, error) {

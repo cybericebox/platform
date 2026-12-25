@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 const issuer = "id"

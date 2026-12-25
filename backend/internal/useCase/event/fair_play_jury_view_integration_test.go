@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A juror who is no organiser reads the timeline of two teams only when a case names both: not of any pair they choose. An

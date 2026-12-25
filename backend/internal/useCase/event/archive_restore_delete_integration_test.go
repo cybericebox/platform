@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 type eventTimes struct {

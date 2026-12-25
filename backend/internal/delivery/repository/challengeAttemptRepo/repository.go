@@ -8,10 +8,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 type Queries interface {

@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/testDeployRepo"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 )

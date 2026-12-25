@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // The brain sends a request again on the stream that replaced the one the answer went up (and was lost) on, while the

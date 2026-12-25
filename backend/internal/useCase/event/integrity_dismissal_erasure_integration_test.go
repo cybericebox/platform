@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
 )
 
 // "Do not flag such cases" keeps working when its note is erased and its value is only a hash, and the migration turns

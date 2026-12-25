@@ -8,16 +8,16 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventExerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 )
 
 // What a team copy can differ from the task in: the keys of the pinned snapshot, and "hints".

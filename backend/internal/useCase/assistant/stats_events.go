@@ -13,9 +13,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantStatsRepo"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // TODO(consent): a consent filter is coming. NoExclusion (nobody excluded) is what runs until then; the filter must be real before any

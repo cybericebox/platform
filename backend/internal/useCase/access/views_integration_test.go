@@ -7,10 +7,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
-	"github.com/cybericebox/backend/internal/useCase/access"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
+	"github.com/cybericebox/platform/backend/internal/useCase/access"
 )
 
 func TestTheRolesOfAPersonAndTheJournal(t *testing.T) {

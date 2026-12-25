@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 // Status is the lifecycle of a broadcast.

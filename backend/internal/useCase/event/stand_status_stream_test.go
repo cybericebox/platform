@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labBindingRepo"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 // streamInfra serves statuses from a stream view and counts the calls that reach the agent.

@@ -7,8 +7,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/pkg/secret"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 func defenderVariant(id uuid.UUID, value string) exerciseModel.Variant {

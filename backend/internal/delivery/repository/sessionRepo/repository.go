@@ -19,11 +19,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/session"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/session"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.

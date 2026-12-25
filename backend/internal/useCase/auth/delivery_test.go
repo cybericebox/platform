@@ -6,17 +6,17 @@ import (
 	"strings"
 	"testing"
 
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/secret"
-	"github.com/cybericebox/backend/pkg/worker"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/worker"
 )
 
 type authTransaction struct {

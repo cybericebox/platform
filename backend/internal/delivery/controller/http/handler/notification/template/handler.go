@@ -9,15 +9,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 type (

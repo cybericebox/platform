@@ -11,13 +11,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // buttonEvent puts the stand fixture's event in the button mode: the plan is [start, finish], the countdown is given.

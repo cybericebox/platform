@@ -7,8 +7,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 )
 
 // ModuleShowing is one active module: its setting, when it shows (nil: not known) and how many of its tasks are not

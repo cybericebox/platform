@@ -3,7 +3,7 @@ package exercise
 import (
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 func idOf(id *uuid.UUID) uuid.UUID {

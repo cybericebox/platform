@@ -14,16 +14,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	"github.com/cybericebox/backend/internal/model/eventContent/testutil"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/model/eventContent/testutil"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // An event started by the button that was never pressed: its planned end passes and it reads as finished, yet nothing

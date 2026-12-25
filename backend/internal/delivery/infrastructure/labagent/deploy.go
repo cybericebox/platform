@@ -19,12 +19,12 @@ import (
 	labclient "github.com/cybericebox/laboratory/pkg/agent/client"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
 
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labAccessModel "github.com/cybericebox/platform/backend/internal/model/labAccess"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // deployVariantID names the one variant a single-lab deploy sends. A deploy

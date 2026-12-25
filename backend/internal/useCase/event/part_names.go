@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // The name of a part that has not opened is the organizer's surprise: participants, guests and hall screens get its

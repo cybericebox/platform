@@ -7,7 +7,7 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 )
 
 // Need is what a route asks: every right of All, and one of Any when Any is not empty.

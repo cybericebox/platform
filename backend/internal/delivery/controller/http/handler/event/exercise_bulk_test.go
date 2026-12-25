@@ -10,10 +10,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // bulkUC answers the bulk actions; the first ID is applied, every other one is refused like a single detach.

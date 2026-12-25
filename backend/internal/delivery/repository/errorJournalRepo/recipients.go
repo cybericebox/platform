@@ -5,10 +5,10 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	errorJournalUseCase "github.com/cybericebox/platform/backend/internal/useCase/errorJournal"
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 )

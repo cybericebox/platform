@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 )
 
 // lookupsPerMinute bounds how fast one person can search people: a form asks while the person types.

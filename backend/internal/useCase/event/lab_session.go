@@ -2,22 +2,22 @@ package event
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labBindingRepo"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	"strconv"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
-	"github.com/cybericebox/backend/pkg/labaccess"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	vpnModel "github.com/cybericebox/platform/backend/internal/model/vpn"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 // LabSessionIssuer signs the access grant of the laboratory L7 proxy.

@@ -8,14 +8,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // pointsByDifficulty is the table a new event starts with.

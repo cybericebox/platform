@@ -7,10 +7,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	accessUseCase "github.com/cybericebox/platform/backend/internal/useCase/access"
 )
 
 type grantPatchRequest struct {

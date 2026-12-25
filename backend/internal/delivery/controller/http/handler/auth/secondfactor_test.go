@@ -13,11 +13,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	authHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // The second-factor methods of fakeUC answer nothing; factorUC records and answers for the tests below.

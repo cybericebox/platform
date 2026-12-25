@@ -11,15 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/notification"
-	"github.com/cybericebox/backend/internal/model/notification/branding"
-	"github.com/cybericebox/backend/internal/model/notification/types"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/model/notification"
+	"github.com/cybericebox/platform/backend/internal/model/notification/branding"
+	"github.com/cybericebox/platform/backend/internal/model/notification/types"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 // fakeMailer is a hand double for the email handler's send port. It records the

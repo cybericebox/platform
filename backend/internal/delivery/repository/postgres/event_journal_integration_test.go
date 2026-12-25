@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventJournalRepo"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventJournalRepo"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestEventJournalListsNewestFirstWithFiltersAndCursor(t *testing.T) {

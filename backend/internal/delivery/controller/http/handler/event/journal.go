@@ -10,9 +10,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // journalUseCase is the read of the event journal.

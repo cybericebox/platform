@@ -11,15 +11,15 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // deletionDateLayout is the date format of the warning email (uk templates).

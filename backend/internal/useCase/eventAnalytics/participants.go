@@ -7,11 +7,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 )
 
 const (

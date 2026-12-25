@@ -3,8 +3,8 @@ package event
 import (
 	"errors"
 
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // ruleRefused turns a refusal of a delivery rule into the error the client gets: a 4xx that names the field and the reason.

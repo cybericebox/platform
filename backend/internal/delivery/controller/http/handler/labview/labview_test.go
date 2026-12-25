@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labMonitoring "github.com/cybericebox/backend/internal/model/labMonitoring"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labMonitoring "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
 )
 
 func TestStatusMapsQueueSnapshotAndWarnings(t *testing.T) {

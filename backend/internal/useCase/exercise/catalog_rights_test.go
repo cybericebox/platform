@@ -9,11 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // The catalog rights per ready role: who may create, import and export where. "other event" is a role held at an event

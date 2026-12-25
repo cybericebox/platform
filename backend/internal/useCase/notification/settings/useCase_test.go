@@ -9,11 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	"github.com/cybericebox/backend/internal/model/notification/settings"
-	"github.com/cybericebox/backend/internal/useCase/notification/settings"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	"github.com/cybericebox/platform/backend/internal/model/notification/settings"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/settings"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 func setupSettings(

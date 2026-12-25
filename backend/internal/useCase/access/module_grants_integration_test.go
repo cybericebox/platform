@@ -2,17 +2,17 @@ package access_test
 
 import (
 	"context"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	"testing"
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	"github.com/cybericebox/backend/internal/useCase/access"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/useCase/access"
 )
 
 func (f *fixture) module(author uuid.UUID) uuid.UUID {

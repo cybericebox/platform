@@ -9,12 +9,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/internal/useCase/adminAudit"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
 )
 
 // The names of an entry: kept when the object is deleted, never kept for a person, and searchable.

@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 )
 
 type Queries interface {

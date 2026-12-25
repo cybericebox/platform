@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	"github.com/gofrs/uuid"
 )
 

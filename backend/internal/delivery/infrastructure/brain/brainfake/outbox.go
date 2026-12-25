@@ -6,7 +6,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // DefaultMaxInflight is the max_inflight the fake's StreamHello advertises unless a test sets another.

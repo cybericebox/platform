@@ -7,11 +7,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/testDeployRepo"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Test deploys are logged by triggers: a run starts with the deploy and ends

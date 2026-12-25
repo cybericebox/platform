@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 type Queries interface {

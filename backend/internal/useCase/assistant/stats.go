@@ -9,8 +9,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // StatsInterval is how often the leader pushes the aggregates of the events whose collection is on.

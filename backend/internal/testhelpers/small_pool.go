@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 )
 
 // Limit puts the database behind a pool of at most conns connections, for a test of calls that wait for one

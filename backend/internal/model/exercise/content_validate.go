@@ -11,7 +11,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 // Limits of a theory task.

@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // GetSelfProfile returns the signed-in user's lightweight profile.

@@ -2,11 +2,11 @@ package event
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabGroupRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabGroupRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 	"github.com/gofrs/uuid"
 	"time"
 )

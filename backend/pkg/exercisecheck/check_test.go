@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	appErr "github.com/cybericebox/backend/pkg/err"
-	"github.com/cybericebox/backend/pkg/exercisecheck"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
 )
 
 func ExampleCheck() {
@@ -161,8 +161,8 @@ func TestPackageStaysLight(t *testing.T) {
 		for _, heavy := range []string{
 			"github.com/jackc/", "github.com/nats-io/", "k8s.io/", "sigs.k8s.io/", "google.golang.org/grpc",
 			"github.com/redis/", "github.com/aws/", "github.com/minio/", "github.com/spf13/", "github.com/riverqueue/",
-			"github.com/google/go-containerregistry", "github.com/cybericebox/backend/internal/config",
-			"github.com/cybericebox/backend/internal/delivery", "github.com/cybericebox/backend/internal/useCase",
+			"github.com/google/go-containerregistry", "github.com/cybericebox/platform/backend/internal/config",
+			"github.com/cybericebox/platform/backend/internal/delivery", "github.com/cybericebox/platform/backend/internal/useCase",
 		} {
 			assert.False(t, strings.HasPrefix(dependency, heavy), "heavy dependency %s", dependency)
 		}

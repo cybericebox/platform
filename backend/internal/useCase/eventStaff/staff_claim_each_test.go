@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
 )
 
 // One invitation that fails for good must not keep the others of the address unclaimed at every sign-in: each one is claimed in a

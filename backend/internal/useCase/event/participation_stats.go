@@ -8,11 +8,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // ParticipationSolveView is one solved task of the caller's team. It carries no

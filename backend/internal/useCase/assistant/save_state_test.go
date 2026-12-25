@@ -9,9 +9,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/useCase/assistant"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/assistant"
 )
 
 func TestTheSaveStatusFollowsTheStoredSave(t *testing.T) {

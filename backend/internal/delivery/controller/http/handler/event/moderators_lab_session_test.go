@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/pkg/labaccess"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 type moderatorsLabLinkUC struct {

@@ -3,7 +3,7 @@ package protection
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz"
 )
 
 // declContextKey holds the authz declaration of the route on the gin context.

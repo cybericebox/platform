@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 )
 
 const (

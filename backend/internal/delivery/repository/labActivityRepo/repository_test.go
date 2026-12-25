@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 type fake struct {

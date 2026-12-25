@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	accessGroupModel "github.com/cybericebox/platform/backend/internal/model/accessGroup"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventStaffModel "github.com/cybericebox/platform/backend/internal/model/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
 )
 
 // The old routes PUT and DELETE /managers/:userID answer through SetManager and RemoveManagerOf: the rules of the page, and the

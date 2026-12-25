@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // The manager's detail view reads one participant with the team role and the

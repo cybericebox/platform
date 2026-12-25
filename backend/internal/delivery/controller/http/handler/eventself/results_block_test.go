@@ -10,9 +10,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func resultsRequest(t *testing.T, target string) (*gin.Context, uuid.UUID, *httptest.ResponseRecorder) {

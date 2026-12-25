@@ -1,8 +1,8 @@
 package eventContentModel
 
 import (
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // EventObjectCode — content pages are an event-owned resource. Detail codes

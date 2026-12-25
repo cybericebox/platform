@@ -2,21 +2,21 @@ package postgres_test
 
 import (
 	"context"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventActivityRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventActivityRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // anStart is a bucket boundary; the seeded event runs 10:00–14:00.

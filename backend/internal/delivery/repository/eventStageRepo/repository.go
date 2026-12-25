@@ -11,8 +11,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 type Queries interface {

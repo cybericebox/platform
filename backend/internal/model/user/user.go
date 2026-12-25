@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/pkg/tools"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // User is the domain entity for a platform account. All mutations live on the
@@ -242,4 +242,3 @@ func (u *User) SoftDelete(now time.Time) error {
 	u.touch(now)
 	return nil
 }
-

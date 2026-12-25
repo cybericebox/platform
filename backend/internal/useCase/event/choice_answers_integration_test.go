@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	challengeAttemptModel "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A choice task is answered by item ids: the participant never gets what is right, one wrong answer closes it by

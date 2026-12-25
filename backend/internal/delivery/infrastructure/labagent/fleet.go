@@ -17,11 +17,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labAccessModel "github.com/cybericebox/platform/backend/internal/model/labAccess"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 )
 
 // Member is one agent of the fleet: its registry identity, whether new groups may be placed on it,

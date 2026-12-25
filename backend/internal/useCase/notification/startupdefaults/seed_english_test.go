@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Every published platform in-app template with a default, a migrated one too, gets its English text at start;

@@ -1,6 +1,6 @@
 package coverModel
 
-import "github.com/cybericebox/backend/internal/model/usertext"
+import "github.com/cybericebox/platform/backend/internal/model/usertext"
 
 // topics is the table of what a word means: usertext.CoverTopics.
 var topics = usertext.CoverTopics

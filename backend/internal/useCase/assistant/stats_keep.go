@@ -7,9 +7,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantStatsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 // keepBatch is how many finished events one read of KeepEndedBefore lists.

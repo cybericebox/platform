@@ -9,9 +9,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func (f *flagAttemptFixture) validRule() eventFormModel.Assignment {

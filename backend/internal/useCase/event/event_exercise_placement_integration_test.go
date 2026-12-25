@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func (f *standFixture) setIDs(t *testing.T) []uuid.UUID {

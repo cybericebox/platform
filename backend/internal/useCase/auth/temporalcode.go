@@ -9,10 +9,10 @@ import (
 	"errors"
 	"time"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
-	"github.com/cybericebox/backend/pkg/tools"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // temporalCodeLength is the length of a raw code: 32 random bytes, hex-encoded.

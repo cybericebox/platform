@@ -9,15 +9,15 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/model/notification/emaildefaults"
-	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	signalUseCase "github.com/cybericebox/backend/internal/useCase/signal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/model/notification/emaildefaults"
+	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	signalUseCase "github.com/cybericebox/platform/backend/internal/useCase/signal"
 )
 
 // silentSignals are the signals that tell nobody by design: enrolment always comes with the signal of the action that

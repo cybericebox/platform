@@ -3,9 +3,9 @@ package labagent
 import (
 	"context"
 	"fmt"
-	eventLab "github.com/cybericebox/backend/internal/model/eventLab"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	pb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	eventLab "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 )
 
 // InitialDeploymentAbsent is a current authenticated catalog observation, never

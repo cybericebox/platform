@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 func TestWithErrorHandler_SendsRetryAfter(t *testing.T) {

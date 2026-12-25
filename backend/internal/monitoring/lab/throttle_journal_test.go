@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/model/errorJournal"
+	"github.com/cybericebox/platform/backend/internal/model/errorJournal"
 )
 
 func TestThrottleJournalWritesOneGroupedEntryPerDevicePerWindow(t *testing.T) {

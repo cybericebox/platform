@@ -8,10 +8,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 type userSpec struct {

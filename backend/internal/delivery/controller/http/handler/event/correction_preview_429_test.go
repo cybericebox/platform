@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	errPkg "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	errPkg "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // A preview that waits for another one, or runs out of time, answers 429 with the wait in Retry-After.

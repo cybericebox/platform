@@ -10,9 +10,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 )
 
 type Queries interface {

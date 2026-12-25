@@ -6,10 +6,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
 
 func (u *EventUseCase) GetEventScoringProfile(ctx context.Context, id uuid.UUID) (EventScoringProfileView, error) {

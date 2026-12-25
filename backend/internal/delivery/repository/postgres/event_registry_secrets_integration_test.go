@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/imageRegistryRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/imageRegistryRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestEventRegistrySecretsAreScopedByEvent(t *testing.T) {

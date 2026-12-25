@@ -10,15 +10,15 @@ import (
 	"errors"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/imageRegistryRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/pkg/ociregistry"
-	"github.com/cybericebox/backend/pkg/ociregistry/provider"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/imageRegistryRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry/provider"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // Token sealing contexts: a ciphertext opens only as the token it was sealed as.

@@ -11,13 +11,13 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/loadtest"
-	sessionPkg "github.com/cybericebox/backend/internal/session"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/loadtest"
+	sessionPkg "github.com/cybericebox/platform/backend/internal/session"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 func TestValidateRun(t *testing.T) {

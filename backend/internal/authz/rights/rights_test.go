@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 func role(t *testing.T, key string) Role {

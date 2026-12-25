@@ -1,8 +1,8 @@
 package event
 
 import (
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
 
 // configFacts is the short before and after of a change of the event settings: only the settings that changed, each as a

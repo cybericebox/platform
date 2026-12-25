@@ -3,8 +3,8 @@ package event
 import (
 	"time"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
 
 func timeFact(t *time.Time) any {

@@ -8,10 +8,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type flagAttemptFixture struct {

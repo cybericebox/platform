@@ -1,9 +1,9 @@
 package eventStaff_test
 
 import (
-	"github.com/jackc/pgx/v5"
 	"context"
 	"errors"
+	"github.com/jackc/pgx/v5"
 	"slices"
 	"sync"
 	"testing"
@@ -12,16 +12,16 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 var epoch = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)

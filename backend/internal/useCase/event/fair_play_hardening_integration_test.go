@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // An organiser who is a member of a team of the case may decide it, revise it and answer its appeal.

@@ -9,12 +9,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A module with theory, a choice and a matching table goes the whole way: attached with the points of its table,

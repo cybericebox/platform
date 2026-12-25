@@ -8,12 +8,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
 )
 
 // participantFake is the "Participants" and "Communications" half of fakeStore.

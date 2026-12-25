@@ -2,9 +2,9 @@ package event_test
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRevealRepo"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	"github.com/stretchr/testify/require"
 	"testing"
 	"time"

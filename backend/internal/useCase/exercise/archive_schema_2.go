@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"strconv"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // A rich text (a description, a story, the text of a theory block): plain text, or a document of the editor

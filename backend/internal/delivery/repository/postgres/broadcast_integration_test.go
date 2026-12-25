@@ -10,14 +10,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/broadcastRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/dispatchRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/siteBannerRepo"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/broadcastRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/dispatchRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/siteBannerRepo"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // activate makes a seeded user a deliverable recipient (active account).

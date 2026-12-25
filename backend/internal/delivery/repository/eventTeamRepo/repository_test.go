@@ -8,8 +8,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 )
 
 type fakeQueries struct {

@@ -11,11 +11,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
+	authHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	passkeyModel "github.com/cybericebox/platform/backend/internal/model/passkey"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 func passkeyRouter(uc *fakeUC, prot *fakeProt, identity bool) *gin.Engine {

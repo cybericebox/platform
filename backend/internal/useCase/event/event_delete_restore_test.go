@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 func tstamp(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }

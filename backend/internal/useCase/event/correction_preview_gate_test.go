@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 )
 
 // One preview of an event at a time; another event is not held up; leaving frees the event.

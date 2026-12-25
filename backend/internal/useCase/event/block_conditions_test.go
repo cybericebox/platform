@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 func TestBlockConditionsAreCheckedOnTheServer(t *testing.T) {

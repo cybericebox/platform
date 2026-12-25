@@ -6,10 +6,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/challengeAttemptRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 // participantVisibility is what one reader may learn about solves, points and answers: the organizer's four settings

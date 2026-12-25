@@ -5,9 +5,9 @@ package eventStaffModel
 import (
 	"net/http"
 
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // EventStaffObjectCode: the detail codes start at 1 and stay below 100. Next free detail code: 17 (8 is unused).

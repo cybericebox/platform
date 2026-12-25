@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 func templateInput() broadcastModel.TemplateInput {

@@ -7,9 +7,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 var errSensitiveFilter = errors.New("a sensitive answer cannot be searched without the personal-data key")

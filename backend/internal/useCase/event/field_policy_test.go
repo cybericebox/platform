@@ -13,11 +13,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func boolPtr(v bool) *bool { return &v }

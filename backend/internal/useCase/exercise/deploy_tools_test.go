@@ -11,11 +11,11 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
-	"github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labAccessModel "github.com/cybericebox/platform/backend/internal/model/labAccess"
+	"github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // toolsFixture is a variant whose lab has a VPN gateway with DHCP (where the tools devices get their address) and a web server.

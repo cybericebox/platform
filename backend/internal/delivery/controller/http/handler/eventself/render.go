@@ -14,16 +14,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/eventrender"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	eventUC "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/eventrender"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	eventUC "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type EventRenderUseCase interface {

@@ -3,7 +3,7 @@ package notificationTypes
 import (
 	"slices"
 
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
 )
 
 // eventScopedSignals are the participant-facing signals an Event may list,

@@ -12,15 +12,15 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	mailUseCase "github.com/cybericebox/backend/internal/useCase/mail"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
 )
 
 type passThrough struct{}

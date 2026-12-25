@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestLabPolicySwaggerMatchesPascalCaseResponse(t *testing.T) {

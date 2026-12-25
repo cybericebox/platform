@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 )
 
 func pinContext(t *testing.T, err error) map[string]any {

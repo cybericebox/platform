@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // streamLabs keeps the last status every monitoring stream reported for each lab, so the platform reads readiness

@@ -15,17 +15,17 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
-	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	tablePrefsModel "github.com/cybericebox/backend/internal/model/tablePrefs"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	authHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	draftKeyModel "github.com/cybericebox/platform/backend/internal/model/draftKey"
+	passkeyModel "github.com/cybericebox/platform/backend/internal/model/passkey"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	tablePrefsModel "github.com/cybericebox/platform/backend/internal/model/tablePrefs"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 type fakeUC struct {

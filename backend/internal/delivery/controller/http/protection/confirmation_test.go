@@ -8,14 +8,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/protection"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // The gate asks a confirmation where the table says always, hands it to the use case where it says by case, and asks

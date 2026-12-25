@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Migration 0301 moves "hints are off for all tasks" onto the tasks themselves, and the two settings of showing into

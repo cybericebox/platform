@@ -11,13 +11,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/protection"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // stepUpUseCase is fakeUseCase with a recorded step-up.

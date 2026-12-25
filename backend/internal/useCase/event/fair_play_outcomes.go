@@ -9,16 +9,16 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // What a decision of the jury does, and how a revision undoes it. Everything here runs in the unit of work of the decision, so the

@@ -12,9 +12,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/labagent"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	"github.com/cybericebox/backend/pkg/agentcrypto"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/labagent"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	"github.com/cybericebox/platform/backend/pkg/agentcrypto"
 )
 
 // Registry lists the agents with their stored connection material.

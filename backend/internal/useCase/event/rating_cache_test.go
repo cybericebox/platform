@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A part begins by its schedule without any solve: the revision of the results does not move, and the rating must not keep the

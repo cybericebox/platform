@@ -1,7 +1,7 @@
 package exercise
 
 import (
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 func exportChoices(a exerciseModel.AnswerCheck, out *archiveAnswerV2) {

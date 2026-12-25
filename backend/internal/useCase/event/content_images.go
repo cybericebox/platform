@@ -10,9 +10,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 func eventContentImageURL(eventID, fileID uuid.UUID) string {

@@ -9,8 +9,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 func ids(n int) []uuid.UUID {

@@ -9,16 +9,16 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/inboxRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/inboxRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // Notifier is the one-recipient dispatch port (the notification dispatcher).

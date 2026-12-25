@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin/binding"
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 func TestTopologyDTORoundtripResourcesRoutes(t *testing.T) {

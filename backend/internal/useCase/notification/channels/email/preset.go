@@ -5,12 +5,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/render"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/emailTemplateRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
 )
 
 // NotificationEmailPresetUseCase implements CRUD for email block presets.

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
 )
 
 const (

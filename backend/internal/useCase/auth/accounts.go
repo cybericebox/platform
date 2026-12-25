@@ -6,11 +6,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // AccountRule answers what a person may do to the account of another one (rights.Accounts): the delegation rule, there

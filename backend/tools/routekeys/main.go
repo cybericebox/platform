@@ -27,7 +27,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz"
 )
 
 const defaultOut = "internal/delivery/controller/http/handler/testdata/routes.expected-keys"

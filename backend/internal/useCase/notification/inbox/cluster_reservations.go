@@ -7,9 +7,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
 // ReservationNotice is an event reservation part people hear about: it ends while the event runs, or it was made

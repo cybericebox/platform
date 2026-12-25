@@ -3,8 +3,8 @@ package platformAnalytics
 import (
 	"encoding/csv"
 
-	"github.com/cybericebox/backend/internal/model/usertext"
-	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	platformAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformAnalytics"
 )
 
 func writeUsersRegistrations(w *csv.Writer, v platformAnalyticsUseCase.UsersView) {

@@ -43,7 +43,7 @@ var pathArg = map[string]int{
 // RequireCaptcha does NOT count as a gate — it is bot protection, not
 // authorization — so recaptcha-only routes are listed here too.
 var publicRoutes = map[string]bool{
-	"POST pub/sign-in":                   true, // recaptcha-gated credential entry
+	"POST pub/sign-in": true, // recaptcha-gated credential entry
 	// the second step of a sign-in: the mark of the first step is the credential
 	"GET secondStep/":                    true,
 	"POST secondStep/totp":               true,

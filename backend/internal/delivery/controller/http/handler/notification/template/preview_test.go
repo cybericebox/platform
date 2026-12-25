@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 // ── fakeUseCase: preview ──

@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // Opening the results tells nobody: the organizers send the notice with its own button.

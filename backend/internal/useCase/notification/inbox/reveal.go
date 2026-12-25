@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
 // RevealTimeout is an all_ready barrier the reveal timeout opened while some teams of its cohort had no Ready lab.

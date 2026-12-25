@@ -1,4 +1,4 @@
-module github.com/cybericebox/backend
+module github.com/cybericebox/platform/backend
 
 go 1.27.0
 

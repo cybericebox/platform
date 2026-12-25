@@ -3,7 +3,7 @@ package dispatchModel
 import (
 	"errors"
 
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 // Reason codes of the platform's own lines in the mail journal: why a letter was skipped, put off or not sent. A code

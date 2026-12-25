@@ -9,8 +9,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestDeleteEventWithoutBodyReachesTheUseCaseWithAnEmptyName(t *testing.T) {

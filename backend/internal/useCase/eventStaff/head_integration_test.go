@@ -11,11 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
-	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	accessGroupModel "github.com/cybericebox/platform/backend/internal/model/accessGroup"
+	eventStaffModel "github.com/cybericebox/platform/backend/internal/model/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
 )
 
 func constraintOf(err error) string {

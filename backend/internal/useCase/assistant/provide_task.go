@@ -8,11 +8,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
-	pkgerr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
+	pkgerr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // The refusals of provide_task, as the brain's spec names them.

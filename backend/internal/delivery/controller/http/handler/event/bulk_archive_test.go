@@ -11,10 +11,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type bulkArchiveUC struct {

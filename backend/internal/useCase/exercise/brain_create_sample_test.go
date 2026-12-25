@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // testdata/brain/create is the archive of a brand-new task as the brain should return it: the edit sample of the same task with

@@ -3,7 +3,7 @@ package event_test
 import (
 	"go.uber.org/mock/gomock"
 
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
 )
 
 // allowJournal lets a mock-based test pass over the journal write: these tests

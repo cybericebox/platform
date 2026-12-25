@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	pkgerr "github.com/cybericebox/backend/pkg/err"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	pkgerr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 func TestPercentileNearestRank(t *testing.T) {

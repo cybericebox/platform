@@ -9,9 +9,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 func TestShowInlineServesOnlyShownTypesWithRanges(t *testing.T) {

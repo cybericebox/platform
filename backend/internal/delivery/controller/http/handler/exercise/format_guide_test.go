@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/pkg/exerciseformat"
+	"github.com/cybericebox/platform/backend/pkg/exerciseformat"
 )
 
 func TestFormatGuide_ReturnsTheTextOfTheLanguageWithAnETag(t *testing.T) {

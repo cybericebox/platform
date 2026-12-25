@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // ArchiveDocumentSchema is the JSON Schema (draft 2020-12) of the exercise document an import reads (`exercise.json`, or the same

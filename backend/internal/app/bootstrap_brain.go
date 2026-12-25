@@ -7,8 +7,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/config"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/config"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 // brainBootstrapper is the part of the assistant use case the startup needs.

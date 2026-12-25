@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/cybericebox/backend/internal/model/flagpattern"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/model/flagpattern"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 	"github.com/gofrs/uuid"
 )
 

@@ -15,15 +15,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	"github.com/cybericebox/backend/internal/limits"
-	errorJournalModel "github.com/cybericebox/backend/internal/model/errorJournal"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/sse"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	"github.com/cybericebox/platform/backend/internal/limits"
+	errorJournalModel "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	errorJournalUseCase "github.com/cybericebox/platform/backend/internal/useCase/errorJournal"
 )
 
 const (

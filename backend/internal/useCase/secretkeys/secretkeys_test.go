@@ -10,16 +10,16 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
-	mailUseCase "github.com/cybericebox/backend/internal/useCase/mail"
-	vpnUseCase "github.com/cybericebox/backend/internal/useCase/vpn"
-	"github.com/cybericebox/backend/pkg/secret"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	vpnModel "github.com/cybericebox/platform/backend/internal/model/vpn"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
+	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
+	vpnUseCase "github.com/cybericebox/platform/backend/internal/useCase/vpn"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 const (

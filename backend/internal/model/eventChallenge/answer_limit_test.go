@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 )
 
 func TestAnswerMaxBytesByQuestion(t *testing.T) {

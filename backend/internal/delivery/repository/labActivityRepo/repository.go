@@ -9,10 +9,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 type Queries interface {

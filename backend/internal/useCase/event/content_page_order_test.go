@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 type pagePublishRepo struct {

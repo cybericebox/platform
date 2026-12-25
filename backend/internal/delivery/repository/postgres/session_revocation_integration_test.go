@@ -7,14 +7,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/mediaRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/session"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/mediaRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/session"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 var revokeLifetimes = session.Lifetimes{Idle: time.Hour, Absolute: 48 * time.Hour}

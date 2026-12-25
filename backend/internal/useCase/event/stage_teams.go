@@ -8,11 +8,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
 
 // Who takes part in a part: everybody, or the teams the organizer chose. The choice is manual; "everybody who took part" in

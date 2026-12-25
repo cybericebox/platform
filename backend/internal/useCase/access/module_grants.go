@@ -11,12 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // Access to a catalog module is given by its author alone: the holder of module_owner. Full access does not give it;

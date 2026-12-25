@@ -8,8 +8,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
 // toolsImages is an image access that knows the start configuration of one tools image, and records the credential it is read with.

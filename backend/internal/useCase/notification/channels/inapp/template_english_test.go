@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	inAppUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/inapp"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	inAppUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/inapp"
 )
 
 // The English text is checked like the Ukrainian one: only the variables of the type.

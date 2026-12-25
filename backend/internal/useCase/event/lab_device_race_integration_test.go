@@ -2,8 +2,8 @@ package event_test
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 	"github.com/gofrs/uuid"
 	"testing"
 	"time"

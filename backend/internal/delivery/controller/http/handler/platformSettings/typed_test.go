@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	platformSettingsUseCase "github.com/cybericebox/backend/internal/useCase/platformSettings"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	platformSettingsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformSettings"
 )
 
 var typedUpdatedAt = time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)

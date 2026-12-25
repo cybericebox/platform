@@ -11,7 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 var testPNG = []byte("\x89PNG\r\n\x1a\n0123456789")

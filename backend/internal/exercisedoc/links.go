@@ -13,7 +13,7 @@ import (
 	"github.com/gofrs/uuid"
 	"golang.org/x/text/unicode/norm"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // maxAttachmentNameRunes caps the shown name of an attachment.

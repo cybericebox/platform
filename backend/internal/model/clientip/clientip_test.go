@@ -3,7 +3,7 @@ package clientip_test
 import (
 	"testing"
 
-	"github.com/cybericebox/backend/internal/model/clientip"
+	"github.com/cybericebox/platform/backend/internal/model/clientip"
 )
 
 func TestPublic(t *testing.T) {

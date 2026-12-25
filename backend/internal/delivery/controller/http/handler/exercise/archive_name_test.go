@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/exercise"
 )
 
 func TestArchiveFilenameIsTheModulesName(t *testing.T) {

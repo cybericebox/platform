@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // The stream of the run (the button, the countdown, the parts) is a signal only: "the run of the event changed, read it

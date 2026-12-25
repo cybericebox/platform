@@ -6,10 +6,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 // TemplateQueries is the slice of the sqlc Querier the broadcast templates need.

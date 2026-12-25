@@ -1,6 +1,6 @@
 package exercisedoc
 
-import exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+import exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 
 // What the import does with the versions of a document it has read, in its order. The import runs these functions and
 // stops at the first failure; pkg/exercisecheck runs the same ones and takes every failure.

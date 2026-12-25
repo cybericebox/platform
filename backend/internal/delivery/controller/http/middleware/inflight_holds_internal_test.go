@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/config"
 )
 
 // One session may wait on a few reads only, and the callers without one share a part of the holds.

@@ -11,11 +11,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 // previewContractUC is a read-only Event member: manage is forbidden, so the

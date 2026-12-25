@@ -4,16 +4,16 @@ import (
 	"encoding/json"
 	"time"
 
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/pkg/labaccess"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/labview"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 type deployListItem struct {

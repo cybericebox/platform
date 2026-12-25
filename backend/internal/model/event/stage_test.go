@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 var (

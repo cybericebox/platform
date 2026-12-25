@@ -8,12 +8,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/internal/model/usertext"
-	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	platformAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformAnalytics"
 )
 
 // TasksUseCase is the port of the tasks section.

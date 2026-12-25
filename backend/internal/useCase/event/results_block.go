@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // ResultsBlockRef names a results block of a published page. A reader who is

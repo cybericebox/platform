@@ -5,10 +5,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // Handler exposes the read-only notification type catalog (types, channels,

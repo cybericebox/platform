@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // The bounds of the text people are searched by, in characters.

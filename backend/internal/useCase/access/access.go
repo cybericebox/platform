@@ -16,12 +16,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 const (

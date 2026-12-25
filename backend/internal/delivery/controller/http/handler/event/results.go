@@ -11,17 +11,17 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
-	"github.com/cybericebox/backend/internal/limits"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
-	"github.com/cybericebox/backend/internal/model/usertext"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/cybericebox/backend/pkg/pagination"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/sse"
+	"github.com/cybericebox/platform/backend/internal/limits"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 type resultsFreezeStateResponse struct {

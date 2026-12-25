@@ -12,10 +12,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/platformStandRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	labMonitoringModel "github.com/cybericebox/backend/internal/model/labMonitoring"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformStandRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
 )
 
 // ErrUnknownFacetField: the facet was asked for a field the table has no facet for.

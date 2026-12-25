@@ -5,9 +5,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
 // IImageAccess checks a lab's images right before its deploy and gives the

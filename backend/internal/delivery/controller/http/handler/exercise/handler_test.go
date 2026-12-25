@@ -18,28 +18,28 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
-	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
-	"github.com/cybericebox/backend/pkg/labaccess"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	exerciseHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
+	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 // fakeUC satisfies exerciseHandler.IUseCase.
 type fakeUC struct {
 	// secretsErr refuses what is secret-level in an export.
 	secretsErr error
-	runChecks string
-	reimport  previewCalls
+	runChecks  string
+	reimport   previewCalls
 	// deployLength is the run length the last deploy asked for.
 	deployLength time.Duration
 	// limits are the archive limits in force (nil: the defaults); limitReads counts the reads, exportLimits and

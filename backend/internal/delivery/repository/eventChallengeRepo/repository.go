@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 )
 
 type Queries interface {

@@ -9,8 +9,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
 )
 
 type recordingQueries struct {

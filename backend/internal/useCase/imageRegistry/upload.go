@@ -13,14 +13,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/imageRegistryRepo"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/imageRegistryRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
 // Image upload through the site. The browser reads the blob digests of a `docker save` archive, asks which ones

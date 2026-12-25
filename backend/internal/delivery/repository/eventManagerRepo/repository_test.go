@@ -8,9 +8,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerRepo "github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	eventManagerRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 )
 
 type fakeQueries struct {

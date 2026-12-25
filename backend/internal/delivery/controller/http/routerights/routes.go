@@ -1,6 +1,6 @@
 package routerights
 
-import "github.com/cybericebox/backend/internal/authz/rights"
+import "github.com/cybericebox/platform/backend/internal/authz/rights"
 
 // routes says, for every route that asks for more than a session or a relation, which rights it needs. The path is the
 // one the router mounts, without the /api prefix.

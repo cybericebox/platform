@@ -9,7 +9,7 @@ import (
 
 	"github.com/pquerna/otp"
 
-	"github.com/cybericebox/backend/pkg/totp"
+	"github.com/cybericebox/platform/backend/pkg/totp"
 )
 
 func b32(seed string) string { return base32.StdEncoding.EncodeToString([]byte(seed)) }

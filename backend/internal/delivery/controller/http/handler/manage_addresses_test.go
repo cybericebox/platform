@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz"
 )
 
 // Client addresses are platform-only (owner decision 2026-11-28, Q7: platform.addresses.read): no response struct of

@@ -2,7 +2,7 @@ package resourceCalendarUseCase
 
 import (
 	"encoding/json"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	"github.com/stretchr/testify/require"
 	"testing"
 )

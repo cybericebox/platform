@@ -3,7 +3,7 @@ package eventAnalytics
 import (
 	"testing"
 
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 )
 
 // The reasons are built with the same constants and helpers the stand engine writes them with, never with a copy of the text.

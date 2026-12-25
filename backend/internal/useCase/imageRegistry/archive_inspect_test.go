@@ -13,9 +13,9 @@ import (
 	"github.com/google/go-containerregistry/pkg/registry"
 	"github.com/stretchr/testify/require"
 
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	"github.com/cybericebox/backend/pkg/ociregistry"
-	"github.com/cybericebox/backend/pkg/ociregistry/archivetest"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry/archivetest"
 )
 
 // hubRegistry behaves like Docker Hub with access tokens: a token server on the same host hands the account

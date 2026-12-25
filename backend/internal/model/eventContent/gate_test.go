@@ -3,9 +3,9 @@ package eventContentModel_test
 import (
 	"testing"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	taskAccessModel "github.com/cybericebox/platform/backend/internal/model/taskAccess"
 )
 
 // A page and a required form block the same things under the same names: one mechanism, one vocabulary.

@@ -3,11 +3,11 @@ package controller
 import (
 	"context"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/controller/http"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/errjournal"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/protection"
 )
 
 type (

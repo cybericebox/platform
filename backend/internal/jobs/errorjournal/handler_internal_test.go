@@ -9,9 +9,9 @@ import (
 
 	"github.com/riverqueue/river/rivertype"
 
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	"github.com/cybericebox/backend/pkg/overload"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	"github.com/cybericebox/platform/backend/pkg/overload"
 )
 
 type collectingReporter struct {

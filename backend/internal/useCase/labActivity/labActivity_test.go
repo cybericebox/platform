@@ -10,12 +10,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labActivityRepo"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	"github.com/cybericebox/backend/internal/useCase/labActivity"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantStatsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labActivityRepo"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/useCase/labActivity"
 )
 
 // fakeAgent serves the pages in order and records the cursors it was asked with.

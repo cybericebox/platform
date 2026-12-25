@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 var (

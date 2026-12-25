@@ -9,17 +9,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/resourceCalendarRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/resourceCalendarRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
 )
 
 type fixedAgents []infraModel.AgentRecord

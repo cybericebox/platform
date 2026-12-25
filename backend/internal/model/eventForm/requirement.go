@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // Review says who accepts an answer of a delivery: nobody (it counts at once) or an organizer.

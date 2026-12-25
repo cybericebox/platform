@@ -4,8 +4,8 @@ import (
 	"slices"
 	"time"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // blockConditionsHold: the "show when" rules of a block, read on the server

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz"
 )
 
 // The declaration rules of plan P1b, checked over the keys column of routes.golden (the mounted tree, which

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // Before the start nothing of a task is open: every lifecycle state, both start modes, every thing a participant path

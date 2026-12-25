@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 func resultsBlockFixture(t *testing.T, visibility eventContentModel.PageVisibility, published bool) (*EventUseCase, uuid.UUID, uuid.UUID) {

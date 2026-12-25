@@ -14,14 +14,14 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/token"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/token"
 )
 
 // fakeAvatarStorage is a hand-rolled stub for auth.IAvatarStorage — no gomock

@@ -1,6 +1,6 @@
 package exercise
 
-import "github.com/cybericebox/backend/internal/exercisedoc"
+import "github.com/cybericebox/platform/backend/internal/exercisedoc"
 
 // The document of a task archive is read by internal/exercisedoc (pkg/exercisecheck uses the same code). The names the
 // import and the export know it by are here.

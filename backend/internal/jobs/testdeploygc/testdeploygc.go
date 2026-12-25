@@ -2,7 +2,7 @@ package testdeploygcJob
 
 import (
 	"context"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	"github.com/riverqueue/river"
 )
 

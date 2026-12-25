@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 const (

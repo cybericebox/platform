@@ -11,8 +11,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type openedResultsUC struct {

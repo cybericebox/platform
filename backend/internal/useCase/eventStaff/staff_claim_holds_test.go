@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 // Cases of the hostile review that the rules already held against: they stay as proof.

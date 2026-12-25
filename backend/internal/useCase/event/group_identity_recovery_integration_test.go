@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabAllocationRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabGroupRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabAllocationRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabGroupRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 	"github.com/stretchr/testify/require"
 )
 

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 )
 
 func TestTheToolsDeviceIsSizedFromItsHintWithinTheDeviceLimits(t *testing.T) {

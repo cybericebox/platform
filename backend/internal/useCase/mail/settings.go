@@ -10,18 +10,18 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/dispatchRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/model/usertext"
-	"github.com/cybericebox/backend/pkg/email"
-	liberr "github.com/cybericebox/backend/pkg/err"
-	"github.com/cybericebox/backend/pkg/pagination"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/dispatchRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	"github.com/cybericebox/platform/backend/pkg/email"
+	liberr "github.com/cybericebox/platform/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 const (

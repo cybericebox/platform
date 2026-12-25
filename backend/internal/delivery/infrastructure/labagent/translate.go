@@ -2,14 +2,14 @@ package labagent
 
 import (
 	"encoding/json"
-	"slices"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // The laboratory Lab spec is delivered to the agent as an opaque spec_json blob

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 )
 
 func TestAnswerLimitByKind(t *testing.T) {

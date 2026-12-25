@@ -15,11 +15,11 @@ import (
 	"github.com/caarlos0/env/v11"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/clientaddr"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 type (

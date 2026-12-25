@@ -6,11 +6,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventExerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
 
 // SetEventExerciseOrder places every active big task of the event in the given order, in one change with one journal

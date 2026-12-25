@@ -11,14 +11,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	event "github.com/cybericebox/backend/internal/useCase/event"
-	errs "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
+	errs "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // deletingLabInfra records the Labs the update deleted from the agent.

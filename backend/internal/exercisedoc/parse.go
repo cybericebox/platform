@@ -11,8 +11,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // descriptionToRaw maps a task description to the stored editor document: a string is plain text

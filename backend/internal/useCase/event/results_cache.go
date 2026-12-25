@@ -11,12 +11,12 @@ import (
 	"github.com/gofrs/uuid"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventResultRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 // Every viewer of an event reads the same results: one results page open in

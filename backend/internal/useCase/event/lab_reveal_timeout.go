@@ -7,11 +7,11 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRevealRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 )
 
 // openTimedOutReveals is the reveal timeout of the all_ready sets of the event: a set still waiting

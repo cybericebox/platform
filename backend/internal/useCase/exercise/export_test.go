@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // SetClock fixes the time of the lease checks.

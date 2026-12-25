@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // publicField is the public context field of an application error.

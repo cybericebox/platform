@@ -3,7 +3,7 @@ package exercise
 import (
 	"context"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // FirstSecretValueForTest exposes firstSecretValue to the external tests.

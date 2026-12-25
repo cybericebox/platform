@@ -7,11 +7,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	sessionPkg "github.com/cybericebox/backend/internal/session"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	sessionPkg "github.com/cybericebox/platform/backend/internal/session"
 )
 
 // Sessions limited to one event: the sign-in with an entry code. The route gate (delivery/.../protection) decides

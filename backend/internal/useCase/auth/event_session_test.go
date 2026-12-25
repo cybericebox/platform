@@ -11,11 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/session"
-	"github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/session"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 func past() pgtype.Timestamptz {

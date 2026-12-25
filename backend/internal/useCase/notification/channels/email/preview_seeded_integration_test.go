@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	_ "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	_ "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 // The seeded inactive-account warning (migration 0089) opens in the admin

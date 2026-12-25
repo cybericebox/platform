@@ -26,7 +26,9 @@ func seatVariant(opponents ...Opponent) Variant {
 	idle := Device{ID: uuid.Must(uuid.NewV7()), Name: "idle", Type: DeviceTypeNode, Interfaces: nic("eth0"), SerialPorts: serial}
 	sw := Device{ID: uuid.Must(uuid.NewV7()), Name: "sw", Type: DeviceTypeUnmanagedSwitch}
 	sw2 := Device{ID: uuid.Must(uuid.NewV7()), Name: "sw2", Type: DeviceTypeUnmanagedSwitch}
-	ep := func(d Device, port string) Endpoint { return Endpoint{Kind: EndpointDevice, DeviceID: d.ID, Interface: port} }
+	ep := func(d Device, port string) Endpoint {
+		return Endpoint{Kind: EndpointDevice, DeviceID: d.ID, Interface: port}
+	}
 	return Variant{
 		Tasks: []Task{{Key: "root", Name: "Root"}},
 		Topology: Topology{

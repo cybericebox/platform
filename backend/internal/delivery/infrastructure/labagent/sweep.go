@@ -10,7 +10,7 @@ import (
 
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
 
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 )
 
 // sweepSelector picks the groups the orphan sweep may judge: created by this platform instance and of

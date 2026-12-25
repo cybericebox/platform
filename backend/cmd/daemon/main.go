@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cybericebox/backend/internal/app"
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/useCase/keyrotation"
+	"github.com/cybericebox/platform/backend/internal/app"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/useCase/keyrotation"
 )
 
 const usage = "usage: daemon [admin-link | admin-reset-factor | recompute-lab-telemetry <event id or tag> [--force] | erase-lab-telemetry <user id> | keys status [--strict] | keys check [<family> <key id>] | keys reencrypt <family> [--dry-run] [--yes] [--expect-key <id>]]"

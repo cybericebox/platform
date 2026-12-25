@@ -8,10 +8,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/internal/model"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 // Deliver sends one rendered message. eventID is set only for participant

@@ -8,8 +8,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 var paiBase = time.Date(2026, 9, 10, 0, 0, 0, 0, time.UTC)

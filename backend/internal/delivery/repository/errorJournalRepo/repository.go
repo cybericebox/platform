@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/cybericebox/backend/pkg/safeconv"
-	"github.com/cybericebox/backend/pkg/worker"
+	"github.com/cybericebox/platform/backend/pkg/safeconv"
+	"github.com/cybericebox/platform/backend/pkg/worker"
 	"strings"
 	"time"
 
@@ -18,11 +18,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	errorJournalUseCase "github.com/cybericebox/platform/backend/internal/useCase/errorJournal"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.

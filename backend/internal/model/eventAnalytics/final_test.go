@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
 )
 
 func TestFinalAndFreeze(t *testing.T) {

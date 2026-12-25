@@ -8,11 +8,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	siteModel "github.com/cybericebox/backend/internal/model/site"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	siteModel "github.com/cybericebox/platform/backend/internal/model/site"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type fakeBanners struct{ items []siteBannerModel.Banner }

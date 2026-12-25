@@ -6,9 +6,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 type Queries interface {

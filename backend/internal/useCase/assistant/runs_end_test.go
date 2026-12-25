@@ -8,9 +8,9 @@ import (
 
 	"google.golang.org/grpc/codes"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/model/errorJournal"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // journalSink is the error journal of a test: what was reported.

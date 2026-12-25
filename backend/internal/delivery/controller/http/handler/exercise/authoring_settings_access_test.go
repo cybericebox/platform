@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // The editor's settings (lab capabilities and limits, the flag policy, the test-run lengths) are for who may author

@@ -24,16 +24,16 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
-	"github.com/cybericebox/backend/internal/limits"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	assistantUseCase "github.com/cybericebox/backend/internal/useCase/assistant"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/sse"
+	"github.com/cybericebox/platform/backend/internal/limits"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	assistantUseCase "github.com/cybericebox/platform/backend/internal/useCase/assistant"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 const (

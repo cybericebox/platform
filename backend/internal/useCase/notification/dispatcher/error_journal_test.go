@@ -11,16 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/model/notification/types"
-	dispatcherUseCase "github.com/cybericebox/backend/internal/useCase/notification/dispatcher"
-	"github.com/cybericebox/backend/internal/useCase/notification/dispatcher/mocks"
-	"github.com/cybericebox/backend/pkg/tools"
-	"github.com/cybericebox/backend/pkg/worker"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/model/notification/types"
+	dispatcherUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/dispatcher"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/dispatcher/mocks"
+	"github.com/cybericebox/platform/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/pkg/worker"
 )
 
 type collectingReporter struct {

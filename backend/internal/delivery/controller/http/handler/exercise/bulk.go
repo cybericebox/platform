@@ -7,10 +7,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 type (

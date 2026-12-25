@@ -9,12 +9,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/temporalCodeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // ISetupTokenSigner is the part of the token client the setup-link store needs.

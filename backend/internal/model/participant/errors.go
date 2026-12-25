@@ -1,9 +1,9 @@
 package participantModel
 
 import (
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // ParticipantObjectCode — next free detail code: 37

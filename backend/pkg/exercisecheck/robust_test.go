@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/pkg/exercisecheck"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
 )
 
 // The checks go on past a first failure, so each of them must stand input that another one refuses.

@@ -11,15 +11,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
-	broadcastUseCase "github.com/cybericebox/backend/internal/useCase/notification/broadcast"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	broadcastUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/broadcast"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 type (

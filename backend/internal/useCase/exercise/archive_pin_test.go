@@ -9,12 +9,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
 // pinningImages is the image registry of an import that also fixes external references by digest: a reference without a

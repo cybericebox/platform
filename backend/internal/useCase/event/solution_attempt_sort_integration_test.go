@@ -8,8 +8,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	challengeAttemptModel "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The sorted attempts log pages through rows with equal keys without repeating or losing one, in every column and

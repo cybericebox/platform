@@ -12,9 +12,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	settingsModel "github.com/cybericebox/backend/internal/model/notification/settings"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	settingsModel "github.com/cybericebox/platform/backend/internal/model/notification/settings"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 func (f *fakeUseCase) ListSignalDefaults(context.Context) ([]settingsModel.SignalDefault, error) {

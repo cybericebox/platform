@@ -10,9 +10,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRevealRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 )
 
 // revealTimeoutFixture is a frozen all_ready cohort (Blue and Red) where only Blue's lab is exactly Ready, and the

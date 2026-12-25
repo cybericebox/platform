@@ -4,26 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/token"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/token"
 )
 
 func newAccountUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {

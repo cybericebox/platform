@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestConfigCarriesTheTaskRevealMode(t *testing.T) {

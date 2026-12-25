@@ -4,10 +4,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // participantDetailResponse is the list row plus what the detail view shows.

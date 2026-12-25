@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventResultRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 const liveResultsReplayLimit int32 = 500

@@ -13,12 +13,12 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/app"
-	"github.com/cybericebox/backend/internal/delivery/repository/keyRotationRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/secretKeysRepo"
-	"github.com/cybericebox/backend/internal/useCase/keyrotation"
-	"github.com/cybericebox/backend/internal/useCase/secretkeys"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/app"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/keyRotationRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/secretKeysRepo"
+	"github.com/cybericebox/platform/backend/internal/useCase/keyrotation"
+	"github.com/cybericebox/platform/backend/internal/useCase/secretkeys"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 func (w *world) ciphers() secretkeys.Ciphers {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // MissingRequired lists the keys of the required questions the answers leave

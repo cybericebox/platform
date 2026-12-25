@@ -8,8 +8,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
 )
 
 // The cluster reservation parts of the in-memory store.

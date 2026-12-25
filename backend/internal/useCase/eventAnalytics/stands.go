@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 )
 
 // maxTeamFailures bounds the failures listed per team; the counters cover

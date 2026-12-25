@@ -1,7 +1,7 @@
 package settingsUseCase
 
 import (
-	"github.com/cybericebox/backend/internal/delivery/repository/notificationSettingsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/notificationSettingsRepo"
 )
 
 type (

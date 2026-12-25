@@ -15,10 +15,10 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
-	"github.com/cybericebox/backend/pkg/agentcrypto"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain/brainfake"
+	"github.com/cybericebox/platform/backend/pkg/agentcrypto"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // control enrolls at the fake over HTTP and opens the gRPC control client with the issued certificate and the pinned CA.

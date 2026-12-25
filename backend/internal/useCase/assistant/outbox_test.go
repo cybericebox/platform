@@ -11,10 +11,10 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/useCase/assistant"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain/brainfake"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/useCase/assistant"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // outboxFrame is one request of the brain's outbox, written as the JSON of its kind: {"request_id", "type", ...the fields of the

@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // permanentAges is how many days ago each moment of a permanent event happened; a negative number: it never did.

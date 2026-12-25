@@ -9,13 +9,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	labTraffic "github.com/cybericebox/backend/internal/model/labTraffic"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	labTraffic "github.com/cybericebox/platform/backend/internal/model/labTraffic"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
 )
 
 // reviewStore keeps the organizers' notes in memory.

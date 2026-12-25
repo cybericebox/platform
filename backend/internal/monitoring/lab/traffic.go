@@ -7,9 +7,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	labTraffic "github.com/cybericebox/backend/internal/model/labTraffic"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	labTraffic "github.com/cybericebox/platform/backend/internal/model/labTraffic"
 )
 
 // TrafficSink receives the lab traffic reports of a monitoring update. They

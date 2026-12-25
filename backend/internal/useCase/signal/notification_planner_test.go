@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
 )
 
 type plannerQueries struct {

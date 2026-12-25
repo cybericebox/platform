@@ -7,11 +7,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventActivityRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventActivityRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // ctTeam is one team of the counted-teams data set: its own user, its board of the seeded

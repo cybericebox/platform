@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/mediaRepo"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/mediaRepo"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // IRepository is the narrow data port: the whole mediaRepo query slice (file

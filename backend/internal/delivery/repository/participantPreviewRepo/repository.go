@@ -4,8 +4,8 @@ package participantPreviewRepo
 import (
 	"context"
 	"encoding/json"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	preview "github.com/cybericebox/backend/internal/model/participantPreview"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	preview "github.com/cybericebox/platform/backend/internal/model/participantPreview"
 	"github.com/gofrs/uuid"
 	"time"
 )

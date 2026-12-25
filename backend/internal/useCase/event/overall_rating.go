@@ -8,11 +8,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventResultRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 // RatingPartView is the standing of one team in one part: the points, the rating 0..100 against the best counted team of

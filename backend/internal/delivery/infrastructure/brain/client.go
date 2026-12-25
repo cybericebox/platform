@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 const (

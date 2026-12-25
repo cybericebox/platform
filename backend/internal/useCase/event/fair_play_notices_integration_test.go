@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The bell of a jury message cannot be switched off, and the letter can.

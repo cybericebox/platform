@@ -12,13 +12,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // fakeUseCase satisfies IUseCase for handler tests.

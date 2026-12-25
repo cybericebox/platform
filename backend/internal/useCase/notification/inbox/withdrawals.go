@@ -8,9 +8,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
 // LabWithdrawalAlert is a group of labs a lab cluster withdrew again and again: not every pod of it got a node within

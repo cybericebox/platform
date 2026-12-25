@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	coverModel "github.com/cybericebox/backend/internal/model/cover"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 type ExerciseView struct {

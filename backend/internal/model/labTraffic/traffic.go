@@ -12,7 +12,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 type Surface string

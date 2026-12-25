@@ -2,10 +2,10 @@ package postgres_test
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/labTrafficRepo"
-	labTraffic "github.com/cybericebox/backend/internal/model/labTraffic"
-	"github.com/cybericebox/backend/internal/testhelpers"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labTrafficRepo"
+	labTraffic "github.com/cybericebox/platform/backend/internal/model/labTraffic"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 	"testing"
 	"time"
 )

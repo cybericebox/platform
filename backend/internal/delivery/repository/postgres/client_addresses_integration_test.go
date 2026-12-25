@@ -8,11 +8,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/labActivityRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labActivityRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Client addresses are erased after the period: the sign-in log goes, the audit entry keeps its row without the

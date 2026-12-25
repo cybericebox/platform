@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	labMonitoringModel "github.com/cybericebox/backend/internal/model/labMonitoring"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
 )
 
 // infraMailStore serves the infrastructure and mail ports and records what

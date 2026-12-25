@@ -9,10 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/model"
-	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/model"
+	draftKeyModel "github.com/cybericebox/platform/backend/internal/model/draftKey"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // SetDraftKeyCipher sets the key the draft keys are sealed with at rest (PLATFORM_SECRETS_KEY). Without it no draft

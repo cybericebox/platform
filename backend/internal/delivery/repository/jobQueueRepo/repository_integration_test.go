@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/jobQueueRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/jobQueueRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestCancelEventNotificationsCancelsOnlyUnstartedNoticesOfThatEvent(t *testing.T) {

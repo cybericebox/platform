@@ -3,7 +3,7 @@ package exercise_test
 import (
 	"slices"
 
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // roleHolds is the access of the fakes of these tests, by the role of the session: what a real caller may do is decided

@@ -12,8 +12,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestPublicPageResponseContainsOnlyPublishedContent(t *testing.T) {

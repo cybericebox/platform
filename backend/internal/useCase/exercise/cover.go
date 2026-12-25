@@ -1,8 +1,8 @@
 package exercise
 
 import (
-	coverModel "github.com/cybericebox/backend/internal/model/cover"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // cover is the generated cover of a module as the caller reads it: from the name, tags and description shown to them.

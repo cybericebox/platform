@@ -16,14 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/assistant"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	labActivityUseCase "github.com/cybericebox/backend/internal/useCase/labActivity"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain/brainfake"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantRunRepo"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/assistant"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	labActivityUseCase "github.com/cybericebox/platform/backend/internal/useCase/labActivity"
 )
 
 // memRuns is the run store in memory.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybericebox/backend/internal/model"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/model"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 )
 
 type (

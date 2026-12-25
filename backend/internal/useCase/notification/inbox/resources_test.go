@@ -7,17 +7,17 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 func TestRequestRouter_ResourceChangeGoesToAdminsAndTheDecisionToTheOrganizer(t *testing.T) {

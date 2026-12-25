@@ -11,10 +11,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // templateUseCase records the scope and the input of every template call.

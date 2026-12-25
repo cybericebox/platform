@@ -9,14 +9,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	signalUseCase "github.com/cybericebox/backend/internal/useCase/signal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	signalUseCase "github.com/cybericebox/platform/backend/internal/useCase/signal"
 )
 
 // resultsNotice is when the notice about the results was sent (nil: not) and how many people it reaches.
