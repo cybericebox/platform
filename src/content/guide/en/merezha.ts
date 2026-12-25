@@ -12,7 +12,7 @@ ${pre(`participant ══VPN══ [vpn-1] ──── [switch] ──┬──
                                            └── jump.eth0
                                     jump.eth1 ──┬── db.eth0     inner network
                                                 └── files.eth0  (your own addresses)`)}
-<p><strong>Why a route of your own does not help.</strong> A participant can add a route on their computer, but WireGuard sends into the tunnel only the networks of its config file, and the VPN server forwards only into the perimeter network. The ways deeper are a proxy or a tunnel on the perimeter device, or a workstation with a console inside: <a href="/guide/pryklady/#pivot">example</a>.</p>
+<p><strong>Why a route of your own does not help.</strong> A participant can add a route on their computer, but the inner network is not in the range of the VPN file, and the VPN server forwards only into the gateway networks of their own labs. The ways deeper are a proxy or a tunnel on the perimeter device, or a workstation with a console inside: <a href="/guide/pryklady/#pivot">example</a>.</p>
 <p>A network is devices connected by cables directly or through switches and hubs. A network without a gateway is an ordinary inner network.</p>
 <h2 id="addresses">Addresses of the perimeter</h2>
 <p>You cannot choose the /24 of a gateway: the laboratory assigns it at every start. Only the host numbers are known in advance.</p>
@@ -36,7 +36,7 @@ ${ul([
   "For your own (literal) addresses use the other private ranges: 10.0.0.0 – 10.127.255.255, 172.16.0.0/12, 192.168.0.0/16.",
   "An own address inside 10.128.0.0/9 is allowed but may overlap a gateway or participant network.",
   "Whoever changes this standard in their laboratory has to change the documentation and the modules to match.",
-  "The participant gets a route only to the gateway subnets allowed to them, so a network with your own addresses is never reached directly: only through a device that stands in both.",
+  "The VPN file covers the whole standard range 10.128.0.0/9, so it never has to be downloaded again, but the VPN server lets a participant only into the gateway networks of their own labs. An inner network with its own addresses is not in that range, so the participant never reaches it directly: only through a device that stands in both networks.",
   "Do not give a host number inside the DHCP range of the same gateway: DHCP may give it to someone else.",
   "Two different networks of one device must not overlap in addresses.",
 ])}
@@ -89,7 +89,7 @@ ${pre(`topology:
 <p>The participant opens the web server by its link or by the perimeter address with host number 10. The database is not seen directly: it is not in the perimeter and has no access entry. The flag of the database differs for every team and appears in it at the start.</p>
 <h2 id="reach">Who reaches whom</h2>
 ${table(["From → to", "Possible", "On what condition"], [
-  ["Participant → perimeter", "Yes: any port, TCP, UDP, ping.", "VPN. The participant gets a route to the gateway subnet only."],
+  ["Participant → perimeter", "Yes: any port, TCP, UDP, ping.", "VPN. The server lets a participant only into the gateway networks of their own labs."],
   ["Participant → deeper network", "Not directly.", "Only through a perimeter device: the participant gets control of it by solving its task, or it has a proxy or a tunnel that is part of the module."],
   ["Device → device on one network", "Yes.", "A cable or a switch."],
   ["Device → another network", "Only through a go-between.", "A router and routes on both sides."],

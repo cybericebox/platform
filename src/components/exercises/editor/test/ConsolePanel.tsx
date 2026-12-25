@@ -153,8 +153,8 @@ export function ConsolePanel({ deployId, device, port = 0, access = "terminal", 
   else if (link.kind === "refused") body = <LoadError className="h-full" message={text("refused", { device })} help={text("refusedHelp")} actions={newTab} />
   else if (link.kind === "failed") body = <LoadError className="h-full" message={text("failed", { device })} help={text("failedHelp")} error={link.cause} onRetry={retry} actions={newTab} />
   else body = <>
-    {/* sandbox: scripts and the lab's own origin (its cookies) are needed by the console page; forms carry the file upload,
-        downloads the file download. No top navigation, no popups, no modals. clipboard-*: copy and paste in the terminal.
+    {/* sandbox: scripts and the lab's own origin (its cookies) are needed by the console page; forms post the grant.
+        No top navigation, no popups, no modals. clipboard-*: copy and paste in the terminal.
         The grant is posted into this named frame by a form (never in the frame's address); the referrer carries this site's
         origin, which the lab checks against its list of allowed ancestors. */}
     {/* eslint-disable-next-line @eslint-react/dom-no-unsafe-iframe-sandbox -- the console page is served from the labs domain, a

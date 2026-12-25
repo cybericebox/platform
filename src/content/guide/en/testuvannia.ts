@@ -45,12 +45,12 @@ ${stages([
   ["Turn the connection on", "Import the file into WireGuard and turn it on (or with a terminal command from the folder where the file is)."],
 ])}
 ${ul([
-  "Network addresses differ on every start: after starting a new laboratory check that they are reachable, and if not, download the file again.",
+  "The file never has to be downloaded again: it covers the whole standard address range, although the networks differ on every start. The server lets you only into your own laboratories.",
   "Do not give the file to others. When you finish, turn the VPN off, and do not delete the file before that.",
 ])}
 <p>Gateways are devices: on the “Devices” and “Diagram” tabs they have their own state. The gateway card on the diagram shows its subnet, DHCP and (for a VPN gateway) the state of reverse connections.</p>
 <h2>Finishing</h2>
-${note("warn", "<strong>“End test” deletes the laboratory.</strong> With everything changed in it. The VPN configuration and web access stop working. If the time has run out, the laboratory is deleted by itself.")}
+${note("warn", "<strong>“End test” deletes the laboratory.</strong> With everything changed in it. The networks of the laboratory and web access are no longer reachable. If the time has run out, the laboratory is deleted by itself.")}
 <h2>What is worth checking</h2>
 ${ul([
   "Every variant: the laboratory starts, its answers are counted.",
