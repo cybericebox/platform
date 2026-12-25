@@ -7,7 +7,7 @@ exercise:
 versions:
   - variants:
       - tasks:
-          - key: branch
+          - key: remote
             name: "Дістань прапор з другого офісу"
             description: "Ви за робочим компʼютером першого офісу {{desk}}. Сервер другого офісу має адресу 10.20.0.10."
             difficulty: easy
@@ -48,7 +48,7 @@ versions:
                     addresses: [10.20.0.10/24]
                     routes: [{dst: 10.10.0.0/24, via: 10.20.0.1}]
               bootstrap:
-                files: [{path: /srv/index.html, content: "{{task.branch}}"}]
+                files: [{path: /srv/index.html, content: "{{task.remote}}"}]
           connections:
             - endpoints: [{kind: device, device: desk, interface: eth0}, {kind: device, device: router, interface: eth0}]
             - endpoints: [{kind: device, device: router, interface: eth1}, {kind: device, device: branch, interface: eth0}]

@@ -20,6 +20,8 @@ versions:
             - name: web
               type: node
               image: nginx:1.27
+              # The database first. A container is ready when its conditions hold; the site still retries if the database restarts.
+              start_after: [db]
               access: [{kind: http, port: 80, protocol: http}]
               interfaces:
                 # Perimeter: the subnet is chosen at the start, only the host number is fixed.

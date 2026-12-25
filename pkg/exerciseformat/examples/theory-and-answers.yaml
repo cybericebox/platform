@@ -1,0 +1,77 @@
+# Title: A story, theory, choices and pairs
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: теорія та види відповідей"
+  description: "Модуль без лабораторії: історія, теорія, вибір, пари, текст і підказки."
+  tags: [приклад, теорія]
+versions:
+  # A note for the authors; participants do not see it.
+  - admin_note: "Перевірити, що варіанти відповідей не підказують правильний порядком."
+    narrative:
+      # A cover and shared files go here too (cover: files/cover.png, files: [{file: files/brief.txt}]);
+      # every named file has to lie in the archive next to this document.
+      story: |
+        Вас узяли на першу зміну в мережевий відділ.
+
+        Спочатку згадайте, як пристрої знаходять одне одного.
+    variants:
+      - tasks:
+          - key: basics
+            name: "Як знаходять адресу"
+            kind: theory
+            content:
+              - {type: text, doc: "ARP за IP-адресою сусіда знаходить його MAC-адресу."}
+              - {type: text, doc: "DNS за назвою знаходить IP-адресу, DHCP видає адресу новому пристрою."}
+          - key: one_of
+            name: "Один правильний варіант"
+            description: "Який протокол за IP-адресою знаходить MAC-адресу?"
+            difficulty: elementary
+            check:
+              answer:
+                type: one
+                options:
+                  - {text: "ARP", correct: true}
+                  - {text: "DNS"}
+                  - {text: "DHCP"}
+            hints:
+              - {text: "Перечитайте теорію.", level: nudge}
+              - {text: "Йдеться про протокол усередині однієї мережі.", level: direction}
+          - key: several
+            name: "Кілька правильних варіантів"
+            description: "Які з цих адрес приватні?"
+            difficulty: easy
+            check:
+              answer:
+                type: many
+                options:
+                  - {text: "10.1.2.3", correct: true}
+                  - {text: "192.168.0.10", correct: true}
+                  - {text: "8.8.8.8"}
+                  - {text: "1.1.1.1"}
+          - key: pairs
+            name: "Пари: служба і порт"
+            description: "Зіставте службу з її типовим портом."
+            difficulty: easy
+            check:
+              answer:
+                type: match
+                pairs:
+                  - {left: "HTTP", right: "80"}
+                  - {left: "HTTPS", right: "443"}
+                  - {left: "SSH", right: "22"}
+                # An extra item on the right: the last pair cannot be found by elimination.
+                distractors:
+                  - {text: "25"}
+          - key: word
+            name: "Відповідь словом"
+            description: "Як називається пристрій, що пересилає пакети між мережами?"
+            difficulty: easy
+            # It opens after the choice above is solved. A theory task cannot be named here.
+            requires: [one_of]
+            check:
+              answer:
+                type: text
+                accept: ["маршрутизатор", "router", "роутер"]
+                ignore_case: true
+            hints:
+              - {text: "Він стоїть на межі двох мереж.", level: nudge}

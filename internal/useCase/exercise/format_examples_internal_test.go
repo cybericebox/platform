@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"strings"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/cybericebox/backend/internal/exercisedoc"
 	"github.com/cybericebox/backend/pkg/exercisecheck"
@@ -21,6 +24,12 @@ func TestFormatExamplesImportAndPublish(t *testing.T) {
 	files, err := fs.Glob(os.DirFS("../../../pkg/exerciseformat/examples"), "*.yaml")
 	require.NoError(t, err)
 	require.Len(t, examples, len(files), "every file is in the list and every listed file exists")
+	raw, err := jsonschema.UnmarshalJSON(bytes.NewReader(exercisecheck.Schema()))
+	require.NoError(t, err)
+	compiler := jsonschema.NewCompiler()
+	require.NoError(t, compiler.AddResource("cib-exercise.schema.json", raw))
+	schema, err := compiler.Compile("cib-exercise.schema.json")
+	require.NoError(t, err)
 	for _, example := range examples {
 		t.Run(example.Name, func(t *testing.T) {
 			assert.NotEmpty(t, example.TitleUK)
@@ -30,6 +39,9 @@ func TestFormatExamplesImportAndPublish(t *testing.T) {
 			problems, err := exercisecheck.Check(payload)
 			require.NoError(t, err)
 			require.Empty(t, problems)
+			value, err := jsonschema.UnmarshalJSON(bytes.NewReader(payload))
+			require.NoError(t, err)
+			require.NoError(t, schema.Validate(value), "the schema of the document accepts it")
 
 			// The check does not judge whether a laboratory can run the diagram: the start of a test does.
 			document, err := exercisedoc.DecodeJSON(payload)
