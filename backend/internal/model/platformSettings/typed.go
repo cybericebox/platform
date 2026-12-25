@@ -108,12 +108,12 @@ func DescribeKey(key string) (Description, bool) {
 	case ArchiveLimitsKey:
 		return Description{
 			Uk: usertext.SettingArchiveLimits,
-			En: "Size and content limits for imported task archives.",
+			En: "Size and content limits for imported exercise archives.",
 		}, true
 	case TestRunsKey:
 		return Description{
 			Uk: usertext.SettingTestRuns,
-			En: "Limits for task test runs: duration, count and resources.",
+			En: "Limits for exercise test runs: duration, count and resources.",
 		}, true
 	case NodeProfilesKey:
 		return Description{

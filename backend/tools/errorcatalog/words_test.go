@@ -14,7 +14,8 @@ import (
 	"unicode"
 )
 
-// The words people read: the module (the container), inside it the variant, then the task. «Прапор» is the flag and
+// The words people read: the module (the container), inside it the variant, then the task. In English the container is
+// an «exercise» everywhere and a «module» on the catalog site; a «task» is only a part of it. «Прапор» is the flag and
 // «бали» are the points. The words below are the old ones and must not come back into the error catalog and the mail
 // and notification texts.
 var oldWords = []*regexp.Regexp{
@@ -22,7 +23,7 @@ var oldWords = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)прапор(ець|ц)`),
 	regexp.MustCompile(`(?i)(^|[^а-яіїєґʼ])(очок|очк(о|а|и|ів|ам|ами|ах|у))($|[^а-яіїєґʼ])`),
 	regexp.MustCompile(`(?i)велик(е|ого|ому|им|і|их) завдан`),
-	regexp.MustCompile(`(?i)\b(sub-?tasks?|exercises?|challenges?|big tasks?)\b`),
+	regexp.MustCompile(`(?i)\b(sub-?tasks?|challenges?|big tasks?)\b`),
 }
 
 // «Модуль» is a word of the catalog site only; everywhere else the same thing is a «завдання» (task).
@@ -131,8 +132,30 @@ func TestCatalogSaysModuleOnlyForCatalogObjects(t *testing.T) {
 	}
 }
 
+// The errors about the container as a whole outside the catalog name it an exercise, never a task.
+var wholeCodes = strings.Fields(`
+	21801 21802 21807 21814 21815 21816 22702 22704 32007 34215 41803 61811 71123 71141
+	71150 71419 71805 71806 71808 71810 71812 71813 71817 71818 71819 71820 72001
+`)
+
+func TestCatalogSaysExerciseForTheWhole(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "error-catalog", "errors.en.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts map[string]string
+	if err = json.Unmarshal(raw, &texts); err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range wholeCodes {
+		if text := texts[code]; !regexp.MustCompile(`(?i)\bexercises?\b`).MatchString(text) {
+			t.Errorf("code %s must say «exercise»: %q", code, text)
+		}
+	}
+}
+
 func TestOldWordIn(t *testing.T) {
-	for _, text := range []string{"Назва підзавдання", "прапорець", "Ви отримали 5 очок", "3 очки", "Exercise not found", "a big task"} {
+	for _, text := range []string{"Назва підзавдання", "прапорець", "Ви отримали 5 очок", "3 очки", "A challenge", "a big task"} {
 		if oldWordIn(text) == "" {
 			t.Errorf("%q passes", text)
 		}

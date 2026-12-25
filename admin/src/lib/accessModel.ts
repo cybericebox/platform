@@ -7,8 +7,8 @@ const SEEDED: Record<string, string> = {
   super_admin: "Full access", admin: "Administrator", admin_viewer: "Observer", sysadmin: "Infrastructure", support: "Support",
   event_owner: "Owner", event_manager: "Manager", event_moderator: "Moderator", event_jury: "Jury", event_teams: "Teams",
   event_content: "Content", event_lab_operator: "Labs", event_communications: "Communications", event_observer: "Observer",
-  event_analyst: "Analyst", event_task_author: "Module author", module_uses: "Uses", catalog_reader: "Reads", catalog_author: "Author",
-  catalog_editor: "Editor", module_export: "Export", module_owner: "Module owner", catalog_manager: "Catalog owner", cyberbrain_user: "Cyber Brain",
+  event_analyst: "Analyst", event_task_author: "Exercise author", module_uses: "Uses", catalog_reader: "Reads", catalog_author: "Author",
+  catalog_editor: "Editor", module_export: "Export", module_owner: "Exercise owner", catalog_manager: "Catalog owner", cyberbrain_user: "Cyber Brain",
 }
 
 export const SEEDED_ROLES: ReadonlySet<string> = new Set(Object.keys(SEEDED))

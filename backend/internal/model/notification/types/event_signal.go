@@ -85,8 +85,8 @@ type eventModulesUnscheduledSignalPayload struct {
 	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
 	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
 	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
-	ManageURL     string `var:"manage_url" desc:"Organisers' page of the tasks" default:"https://ctf-2026.example.org/manage/exercises"`
-	Count         string `var:"count" desc:"Number of tasks without a show time" default:"3"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the exercises" default:"https://ctf-2026.example.org/manage/exercises"`
+	Count         string `var:"count" desc:"Number of exercises without a show time" default:"3"`
 	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
 	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
 	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
@@ -102,7 +102,7 @@ type eventModulesNoneVisibleSignalPayload struct {
 	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
 	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
 	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
-	ManageURL     string `var:"manage_url" desc:"Organisers' page of the tasks" default:"https://ctf-2026.example.org/manage/exercises"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the exercises" default:"https://ctf-2026.example.org/manage/exercises"`
 	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
 	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
 	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`

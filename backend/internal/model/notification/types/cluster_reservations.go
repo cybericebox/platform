@@ -32,7 +32,7 @@ func (reservationEndPayload) Marshal() (json.RawMessage, error) { return json.Ra
 type testLabEndPayload struct {
 	Type          NotificationType
 	DeployID      string `var:"deploy_id" desc:"Test laboratory identifier" default:"01900000-0000-7000-8000-00000000000a"`
-	ExerciseName  string `var:"exercise_name" desc:"Task name" default:"Web basics"`
+	ExerciseName  string `var:"exercise_name" desc:"Exercise name" default:"Web basics"`
 	EndsAt        string `var:"ends_at" desc:"When the laboratory is deleted (Kyiv time; ending only)" default:"18:05"`
 	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
 	UserEmail     string `var:"user_email" desc:"Recipient email" default:"admin@example.org"`

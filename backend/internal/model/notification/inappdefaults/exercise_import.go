@@ -9,7 +9,7 @@ func init() {
 		Template{"exercise.import.failed", "Імпорт не вдався", "Завдання не імпортовано, нічого не створено. Відкрийте каталог завдань і натисніть «Подробиці» біля імпорту.", ""},
 	)
 	en = append(en,
-		Template{"exercise.import.done", "Import finished", "Tasks imported: {{.count}}. They are in the catalog now.", ""},
-		Template{"exercise.import.failed", "Import failed", "The tasks were not imported, nothing was created. Open the task catalog and press «Details» next to the import.", ""},
+		Template{"exercise.import.done", "Import finished", "Exercises imported: {{.count}}. They are in the catalog now.", ""},
+		Template{"exercise.import.failed", "Import failed", "The exercises were not imported, nothing was created. Open the exercise catalog and press «Details» next to the import.", ""},
 	)
 }

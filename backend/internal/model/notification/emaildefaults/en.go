@@ -160,16 +160,16 @@ func enTemplates() []Template {
 				rich(para("Check the team’s lab on the «Labs» page of the event panel."))),
 		},
 		{
-			Type: "event.modules.unscheduled", Subject: "Tasks without a show time: {{.count}}. Event «{{.event_name}}»", Preheader: "Participants will not see them",
+			Type: "event.modules.unscheduled", Subject: "Exercises without a show time: {{.count}}. Event «{{.event_name}}»", Preheader: "Participants will not see them",
 			Body: blocks(logo(),
-				rich(heading("Tasks without a show time"), para("Event «", variable("event_name"), "» (start ", variable("start_at"), ") has tasks with no show time chosen: ", variable("count"), ". Participants will not see them.")),
-				button("Review the tasks", "{{manage_url}}")),
+				rich(heading("Exercises without a show time"), para("Event «", variable("event_name"), "» (start ", variable("start_at"), ") has exercises with no show time chosen: ", variable("count"), ". Participants will not see them.")),
+				button("Review the exercises", "{{manage_url}}")),
 		},
 		{
-			Type: "event.modules.none_visible", Subject: "Participants see no task. Event «{{.event_name}}»", Preheader: "The event started without tasks",
+			Type: "event.modules.none_visible", Subject: "Participants see no exercise. Event «{{.event_name}}»", Preheader: "The event started without exercises",
 			Body: blocks(logo(),
-				rich(heading("Participants see no task"), para("Event «", variable("event_name"), "» has started (", variable("start_at"), "), no task is shown and none is planned.")),
-				button("Review the tasks", "{{manage_url}}")),
+				rich(heading("Participants see no exercise"), para("Event «", variable("event_name"), "» has started (", variable("start_at"), "), no exercise is shown and none is planned.")),
+				button("Review the exercises", "{{manage_url}}")),
 		},
 		{
 			Type: "participant.approval_registration.submitted", Participant: true,
