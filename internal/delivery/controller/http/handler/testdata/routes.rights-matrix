@@ -483,6 +483,7 @@ GET /exercises/files/:fileID/chunks/:index | module.files | all: admin,catalog_m
 GET /exercises/files/:fileID/inline | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
 GET /exercises/files/:fileID/meta | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
 GET /exercises/flag-policy | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+GET /exercises/format-guide | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
 POST /exercises/import | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
 GET /exercises/import/example | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
 GET /exercises/import/example/document | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
