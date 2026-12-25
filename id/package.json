@@ -10,6 +10,8 @@
     "dev": "next dev -p 3001",
     "build": "node scripts/build-locales.mjs",
     "start": "next start -p 3001",
+    "cloudflare:build": "npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/cloudflare-assets.mjs",
+    "cloudflare:deploy": "npx --yes wrangler@4.177.0 deploy",
     "lint": "eslint .",
     "sync:ds": "node scripts/sync-ds.mjs",
     "check:ds": "node scripts/sync-ds.mjs --check",
