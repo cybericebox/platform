@@ -60,7 +60,7 @@ func (r *Repository) State(ctx context.Context, userID uuid.UUID) (guard.State, 
 	case err != nil:
 		return guard.State{}, err
 	}
-	return guard.State{Version: row.AccessVersion, InUse: row.InUse}, nil
+	return guard.State{Version: row.AccessVersion, Admitted: row.Admitted, Active: row.Active}, nil
 }
 
 // InTransaction implements guard.Source.
