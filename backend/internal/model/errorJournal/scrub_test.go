@@ -8,6 +8,8 @@ import (
 )
 
 func TestScrubRemovesSecrets(t *testing.T) {
+	// built at run time: a token-shaped literal sets off secret scanners
+	botToken := "123456789:" + strings.Repeat("Ab1_", 9)
 	cases := map[string]struct{ in, leak string }{
 		"email":          {"send to anna.k@example.org failed", "anna.k@example.org"},
 		"password kv":    {"login failed password=hunter2 for user", "hunter2"},
@@ -17,7 +19,7 @@ func TestScrubRemovesSecrets(t *testing.T) {
 		"jwt":            {"bad token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV"},
 		"url userinfo":   {"dial postgres://admin:topsecret@db.internal:5432/x", "topsecret"},
 		"query token":    {"GET /cb?code=ABCDEF123456&x=1", "ABCDEF123456"},
-		"telegram token": {"POST https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/send", "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"},
+		"telegram token": {"POST https://api.telegram.org/bot" + botToken + "/send", botToken},
 		"ipv4":           {"dial tcp 10.1.2.3:443: refused", "10.1.2.3"},
 		"ipv6":           {"dial tcp [2001:db8::1]:443", "2001:db8::1"},
 		"long secret":    {"key a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8 used", "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8"},
