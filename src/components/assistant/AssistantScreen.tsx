@@ -158,6 +158,17 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   // long after the request was answered. refused is why the request itself was turned down.
   const [tried, setTried] = useState<{ archive: SessionState["archive"]; seq: number; refused: { reason: string | null } | null } | null>(null)
 
+  // A page opened again asks whether an earlier save still runs. A failure among the events may be from a try before that
+  // one, so it asks again then. An answer that does not come leaves the button as it is.
+  const [running, setRunning] = useState(false)
+  const failureSeq = state.saveFailure?.seq
+  useEffect(() => {
+    if (!sessionId) return
+    let live = true
+    source.saveRunning(sessionId).then((value) => { if (live) setRunning(value) }, () => {})
+    return () => { live = false }
+  }, [sessionId, source, failureSeq])
+
   async function save() {
     const attempt = { archive: state.archive, seq: state.seq, refused: null }
     setTried(attempt)
@@ -171,9 +182,11 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
 
   // A new build makes another archive: what was asked and said about the old one no longer holds.
   const current = tried && tried.archive === state.archive ? tried : null
-  const failedEvent = state.saveFailure && state.saveFailure.seq > (tried?.seq ?? 0) ? state.saveFailure : null
   const saved = state.savedExerciseId !== null
-  const saving = current !== null && current.refused === null && failedEvent === null && !saved && state.status !== "closed"
+  // What the page was told at its opening holds until the author asks for a save here.
+  const resumed = tried === null && running
+  const failedEvent = !resumed && state.saveFailure && state.saveFailure.seq > (tried?.seq ?? 0) ? state.saveFailure : null
+  const saving = !saved && state.status !== "closed" && (resumed || (current !== null && current.refused === null && failedEvent === null))
   const saveProblem = !saved && (current?.refused || failedEvent)
     ? { editing: state.messages.some((message) => message.code === "edit_loaded"), reason: current?.refused ? current.refused.reason : catalogError(new ApiError(0, null, undefined, undefined, Number(failedEvent?.code) || undefined)) }
     : null

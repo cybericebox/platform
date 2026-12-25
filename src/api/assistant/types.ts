@@ -140,5 +140,7 @@ export interface AssistantSource {
   download(sessionId: string): Promise<{ blob: Blob; filename: string }>
   /** Imports the finished task into the catalog as the author. The `saved` event carries its id. */
   save(sessionId: string): Promise<void>
+  /** Whether a save of the session still runs: the events say how it ended, not that it goes on. */
+  saveRunning(sessionId: string): Promise<boolean>
   close(sessionId: string): Promise<void>
 }
