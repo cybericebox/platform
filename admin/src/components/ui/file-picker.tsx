@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef } from "react"
 import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 
 // DS file picker: "Choose file", the chosen file name and a clear action
 // instead of the browser's native control.
@@ -15,6 +15,7 @@ export function FilePicker({ id, fileName, onFile, accept, disabled = false, des
   disabled?: boolean
   describedBy?: string
 }) {
+  const t = useT()
   const input = useRef<HTMLInputElement | null>(null)
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -29,7 +30,7 @@ export function FilePicker({ id, fileName, onFile, accept, disabled = false, des
         className="sr-only"
         onChange={(e) => { const file = e.target.files?.[0] ?? null; e.target.value = ""; onFile(file) }}
       />
-      <Button type="button" variant="outline" size="sm" disabled={disabled} aria-describedby={describedBy} onClick={() => input.current?.click()}>
+      <Button type="button" variant="outline" disabled={disabled} aria-describedby={describedBy} onClick={() => input.current?.click()}>
         {t("admin.files.choose")}
       </Button>
       <span className={fileName ? "min-w-0 flex-1 truncate text-sm text-foreground" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>

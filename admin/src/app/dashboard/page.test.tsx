@@ -36,6 +36,12 @@ describe("dashboard", () => {
     expect(screen.getByRole("link", { name: /admin.dashboard.attention.open_errors/ })).toHaveAttribute("href", "/errors")
   })
 
+  it("says that mail is not set up and leads to the mail settings", async () => {
+    api.get.mockResolvedValue({ ...wire, Attention: [{ Kind: "mail_not_set_up", Count: 0, Target: "mail", Items: [] }] })
+    render(<Page />)
+    expect(await screen.findByRole("link", { name: /admin.dashboard.attention.mail_not_set_up/ })).toHaveAttribute("href", "/settings/mail")
+  })
+
   it("shows running events with their counts, the 7-day trends and the infrastructure", async () => {
     render(<Page />)
     expect(await screen.findByRole("link", { name: "Осінній CTF" })).toHaveAttribute("href", "/events/detail?id=e1")
@@ -43,7 +49,7 @@ describe("dashboard", () => {
     expect(screen.getAllByRole("img", { name: /admin.dashboard.trendLabel/ })).toHaveLength(3)
     expect(screen.getByText("41,5%")).toBeInTheDocument()
     expect(screen.getByText("60%")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "admin.dashboard.action.createEvent" })).toHaveAttribute("href", "/events/new")
+    expect(screen.getByRole("link", { name: "admin.dashboard.action.createEvent" })).toHaveAttribute("href", "/events?new=1")
     expect(screen.getByRole("link", { name: "admin.dashboard.action.invite" })).toHaveAttribute("href", "/users?invite=1")
   })
 
@@ -56,6 +62,17 @@ describe("dashboard", () => {
     expect(screen.queryByText("admin.dashboard.trends")).not.toBeInTheDocument()
     expect(screen.queryByText("admin.dashboard.infrastructure")).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "admin.dashboard.action.createEvent" })).not.toBeInTheDocument()
+  })
+
+  it("leaves out a series the person may not see, whether it comes empty or null", async () => {
+    for (const hidden of [[], null]) {
+      api.get.mockResolvedValue({ ...wire, Trends7d: { ...wire.Trends7d, Solves: hidden } })
+      const { unmount } = render(<Page />)
+      expect(await screen.findByText("admin.dashboard.trend.signups")).toBeInTheDocument()
+      expect(screen.queryByText("admin.dashboard.trend.solves")).not.toBeInTheDocument()
+      expect(screen.getAllByRole("img", { name: /admin.dashboard.trendLabel/ })).toHaveLength(2)
+      unmount()
+    }
   })
 
   it("offers a retry when the first load fails and keeps the page when a refresh fails", async () => {

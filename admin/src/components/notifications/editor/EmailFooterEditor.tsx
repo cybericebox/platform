@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { SelectMenu } from "@/components/ui/select-menu"
@@ -11,6 +11,7 @@ import { BlockEditor } from "./BlockEditor"
 import type { BlockPreset } from "@/api/notifications/emailTemplates"
 import type { EmailBodyBlock } from "./emailBlocks"
 import type { VariableDef } from "./variableUtils"
+import { Input } from "@/components/ui/input"
 
 type Props = {
   presetId: string
@@ -22,6 +23,7 @@ type Props = {
 }
 
 export function EmailFooterEditor({ presetId, presets, variables, readOnly, onSelect, onCreate }: Props) {
+  const t = useT()
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState("")
   const [blocks, setBlocks] = useState<EmailBodyBlock[]>([])
@@ -37,7 +39,7 @@ export function EmailFooterEditor({ presetId, presets, variables, readOnly, onSe
       setName("")
       setBlocks([])
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.notif.tpl.saveError")))
+      toast.error(errorOr(err, t("admin.notif.tpl.saveError")))
     } finally {
       setSaving(false)
     }
@@ -58,7 +60,7 @@ export function EmailFooterEditor({ presetId, presets, variables, readOnly, onSe
     </div>
     {creating && !readOnly && <div className="mt-4 space-y-3 border-t border-border pt-4">
       <label className="block text-xs font-medium text-foreground">{t("admin.notif.editor.footerName")}
-        <input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
+        <Input value={name} onChange={(event) => setName(event.target.value)} className="mt-1" />
       </label>
       <BlockEditor value={blocks} onChange={setBlocks} variables={variables} presets={[]} onSavePreset={async () => {}} showPresetSave={false} />
       <div className="flex gap-2">

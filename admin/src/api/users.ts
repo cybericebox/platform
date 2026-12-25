@@ -6,7 +6,7 @@
 //   POST /api/users/bulk/{action}                    {UserIDs} (max 200) -> {Results: [{UserID, Ok, Code?, Error?}]}, in request order
 import { apiGet, apiPost } from "@/api/client"
 import type { OffsetPage } from "@/api/pagination"
-import { isComplete, type FilterBag } from "@/components/table/filters"
+import { appendChosen, chosen, type FilterBag } from "@/components/table/filters"
 
 export type UserRow = {
   ID: string
@@ -17,6 +17,8 @@ export type UserRow = {
   Picture?: string
   SignInMethods?: string[]
   Role: string
+  /** Keys of the roles held on everything (a server with the new access model). */
+  Roles?: string[]
   Status: string
   LastSeen?: string
   CreatedAt: string
@@ -47,12 +49,12 @@ export type UserQuery = {
 
 /** The filters a user's bag sends: only operators the backend knows (see the page's FilterDefs). */
 export function userFilterParams(bag: FilterBag, p: URLSearchParams = new URLSearchParams()): URLSearchParams {
-  const value = (key: string) => (isComplete(bag[key]) ? bag[key].v : [])
-  value("role").forEach((role) => p.append("role", role))
-  if (value("status")[0]) p.set("status", value("status")[0])
+  const value = (key: string) => chosen(bag, key)
+  for (const key of ["role", "status", "signIn", "event", "group"]) appendChosen(p, key, bag)
   if (value("confirmed")[0]) p.set("emailConfirmed", value("confirmed")[0])
-  if (value("signIn")[0]) p.set("signIn", value("signIn")[0])
   if (value("inactive")[0]) p.set("inactiveDays", value("inactive")[0])
+  if (value("part").length) p.set("eventPart", value("part").length > 1 ? "everyone" : value("part")[0])
+  if (value("active")[0]) p.set("active", value("active")[0])
   return p
 }
 

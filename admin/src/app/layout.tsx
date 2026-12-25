@@ -1,15 +1,16 @@
 import "./globals.css"
 import { GeistSans } from "geist/font/sans"
 import { GeistMono } from "geist/font/mono"
-import { RoleProvider } from "@/lib/useRole"
-import { AdminShell } from "@/components/shell/AdminShell"
+import { AppFrame } from "@/components/shell/AppFrame"
 import { ServiceStatusGate } from "@/components/ServiceStatusGate"
 import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
-import { ToastProvider } from "@/components/ui/toast"
+import { OverflowTipLayer } from "@/components/ui/overflow-tip"
 import { APP_ROOT_ID } from "@/lib/appRoot"
 import { t } from "@/i18n/t"
+import { BUILD_LANG, LANGUAGE_BOOT_SCRIPT } from "@/lib/language"
+import { DocumentLanguage } from "@/components/DocumentLanguage"
 import { Analytics } from "@/components/consent/Analytics"
 import { settingsAttrs } from "@/lib/settings"
 
@@ -18,18 +19,19 @@ export const metadata = { title: t("meta.title"), robots: { index: false, follow
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uk" className={`${GeistSans.variable} ${GeistMono.variable}`} data-scroll-behavior="smooth" {...settingsAttrs()} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} /></head>
+    <html lang={BUILD_LANG} className={`${GeistSans.variable} ${GeistMono.variable}`} data-scroll-behavior="smooth" {...settingsAttrs()} suppressHydrationWarning>
+      {/* the language script runs first: a visitor who chose the other language leaves this page before anything else of it runs */}
+      <head><script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} /></head>
       {/* Browser extensions can add attributes to body before React hydrates. */}
       <body className="grid-bg" suppressHydrationWarning>
         <ChunkRecovery />
+        <DocumentLanguage />
         {/* the outage overlay dims and inerts this root; it stays rendered */}
         <div id={APP_ROOT_ID}>
-          <RoleProvider>
-            <ToastProvider><AdminShell>{children}</AdminShell></ToastProvider>
-          </RoleProvider>
+          <AppFrame>{children}</AppFrame>
         </div>
         <ServiceStatusGate />
+        <OverflowTipLayer />
         {/* the consent panel is always mounted ("Cookie settings"); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />
       </body>

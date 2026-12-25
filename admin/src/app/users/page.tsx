@@ -1,16 +1,16 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { Send } from "lucide-react"
-import { ApiError } from "@/api/client"
 import { bulkUsers, getUserFacets, listUsers, resendInvitation, type BulkAction, type UserQuery, type UserRow } from "@/api/users"
-import { t } from "@/i18n/t"
 import { tPlural } from "@/i18n/plural"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
+import { Badge } from "@/components/ui/badge"
 import { Avatar } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { PageHeader } from "@/components/ui/page-header"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
@@ -22,11 +22,15 @@ import { columnWidth } from "@/components/table/columns"
 import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { useTableView } from "@/components/table/view"
 import { useUrlState } from "@/lib/useUrlState"
+import { hasCached, useCachedState } from "@/lib/pageCache"
+import { onServiceRestored } from "@/lib/serviceStatus"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useRole } from "@/lib/useRole"
 import { PLATFORM_ROLES, roleLabel } from "@/lib/roles"
-import { canManageAccount } from "@/lib/assignableRoles"
+import { PEOPLE_FILTER_KEYS, usePeopleFilters, withEventPart } from "@/components/users/peopleFilters"
+import { useAccess, useManagesAccounts } from "@/lib/access"
+import { roleName } from "@/lib/accessModel"
 import InviteUsersDialog from "@/components/users/InviteUsersDialog"
 import { LoadingArea } from "@/components/ui/spinner"
 import { TablePagination } from "@/components/ui/table-pagination"
@@ -62,7 +66,7 @@ const COLUMNS = [
 const ALL_KEYS = COLUMNS.map((c) => c.key)
 const IDENTITY = "user"
 const colOf = (key: string) => COLUMNS.find((c) => c.key === key)!
-const FILTER_KEYS = ["role", "status", "confirmed", "signIn", "inactive"]
+const FILTER_KEYS = ["role", "status", "confirmed", "signIn", "inactive", ...PEOPLE_FILTER_KEYS]
 
 // What a bulk action does: the permission it needs, the confirmation texts and the busy label (AGENTS.md: ConfirmDialog, busy buttons).
 const BULK: Record<BulkAction, { permission: string; danger: boolean; busy: string }> = {
@@ -74,6 +78,7 @@ const BULK: Record<BulkAction, { permission: string; danger: boolean; busy: stri
 const BULK_ORDER: BulkAction[] = ["resend-invitation", "block", "unblock", "end-sessions"]
 
 function UsersList() {
+  const t = useT()
   const { view, cols, update, reset, changed, serverView } = useTableView({ table: "admin.users", allKeys: ALL_KEYS, identity: IDENTITY, defaultCols: ALL_KEYS })
   const filterDefaults = Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), ""]))
   const [query, setQuery] = useUrlState({ q: "", page: "1", size: view.size ?? "50", sort: view.sort ?? "created", dir: view.dir ?? "desc", ...filterDefaults })
@@ -92,23 +97,36 @@ function UsersList() {
   const sortDir: "asc" | "desc" = query.dir === "asc" ? "asc" : "desc"
   const debounced = query.q
 
+  const access = useAccess()
+  const manages = useManagesAccounts()
+  const byAccess = access.status === "ready"
+  const roleHeader = t(byAccess ? "admin.users.col.roles" : "admin.users.col.role")
+  // The roles of the list: those held on everything, «user» for who holds none.
+  const roleOptions = useMemo(() => byAccess && access.roles.length
+    ? ["user", ...access.roles.filter((r) => r.Kind === "platform").map((r) => r.Key)].map((value) => ({ value, label: value === "user" ? roleLabel(value) : roleName(value, access.roles.find((r) => r.Key === value)?.Name) }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
+    : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles, t])
+
+  const people = usePeopleFilters(!!(query as Record<string, string>)[urlKey("event")])
   // The page declares its fields once; the operators are the ones the API understands.
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "role", label: t("admin.users.col.role"), type: "choice", ops: ["in"], options: PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })) },
-    { key: "status", label: t("admin.users.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
+    { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
+    { key: "status", label: t("admin.users.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
-    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", single: true, ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
+    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
-  ], [])
+    ...people,
+  ], [roleHeader, roleOptions, people, t])
   const bag = bagFromUrl(query, defs)
 
   const [search, setSearch] = useState(query.q)
-  const [users, setUsers] = useState<UserRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
+  // The same request opened again shows its rows at once and refreshes them quietly.
+  const cacheKey = `users:${JSON.stringify({ search: query.q, bag, page, pageSize, sortBy, sortDir })}`
+  const [{ users, total }, setList] = useCachedState<{ users: UserRow[]; total: number }>(cacheKey, { users: [], total: 0 }, true)
+  const [loading, setLoading] = useState(() => !hasCached(cacheKey))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
 
-  const { can, me, role: callerRole } = useRole()
+  const { can, me } = useRole()
   // The dashboard's "Invite users" opens the list with the invitation dialog (?invite=1).
   const [inviteOpen, setInviteOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("invite"))
   const [reloadKey, setReloadKey] = useState(0)
@@ -129,8 +147,9 @@ function UsersList() {
     setQuery(patch)
     if ("size" in patch) update({ size: patch.size })
   }
-  function setBag(next: FilterBag) {
-    change({ page: "1", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), serializeCond(next[def.key])])) })
+  function setBag(chosen: FilterBag) {
+    const next = withEventPart(chosen)
+    change({ page: "1", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), serializeCond(next[key])])) })
   }
 
   // Debounce the search box into the URL; an unchanged query must not reset the page the user moved to.
@@ -146,13 +165,15 @@ function UsersList() {
 
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(`users:${requestKey}`)); setError(null) } })
     listUsers(JSON.parse(requestKey) as UserQuery)
-      .then((d) => { if (active) { setUsers(d.Items ?? []); setTotal(d.Total ?? 0) } })
+      .then((d) => { if (active) setList({ users: d.Items ?? [], total: d.Total ?? 0 }) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [requestKey, reloadKey])
+  }, [requestKey, reloadKey, setList])
+
+  useEffect(() => onServiceRestored(() => setReloadKey((key) => key + 1)), [])
 
   function goToPage(next: number) {
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0
@@ -178,7 +199,7 @@ function UsersList() {
   const stateKind = error ? "error" : firstLoad ? "loading" : users.length === 0 ? "empty" : null
 
   // The viewer and accounts of an equal or higher role cannot be selected (the server refuses them too).
-  const selectable = (u: UserRow) => u.ID !== me?.ID && canManageAccount(callerRole, u.Role)
+  const selectable = (u: UserRow) => u.ID !== me?.ID && manages(u)
   const selectableIds = users.filter(selectable).map((u) => u.ID)
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))
   useEffect(() => {
@@ -206,7 +227,7 @@ function UsersList() {
       }
       setSelected(ids)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.users.loadError")))
+      toast.error(errorOr(err, t("admin.users.loadError")))
     } finally {
       setGathering(false)
     }
@@ -229,7 +250,7 @@ function UsersList() {
       setSelected(new Set())
       setReloadKey((k) => k + 1)
     } catch (err) {
-      setBulkError(overloadOr(err, t("admin.users.bulk.error")))
+      setBulkError(errorOr(err, t("admin.users.bulk.error")))
     } finally {
       setBulkBusy(false)
     }
@@ -241,7 +262,7 @@ function UsersList() {
       await resendInvitation(user.ID)
       toast.success(t("admin.users.resend.done", { email: user.Email }))
     } catch (err) {
-      toast.error(err instanceof ApiError ? overloadOr(err, t("admin.users.resend.error")) : t("admin.users.resend.error"))
+      toast.error(errorOr(err, t("admin.users.resend.error")))
     } finally {
       setResending(null)
     }
@@ -259,10 +280,14 @@ function UsersList() {
     switch (key) {
       case "user": return <div className="ib-person">
         <Avatar picture={u.Picture} firstName={u.FirstName} lastName={u.LastName} email={u.Email} />
-        <Link href={`/users/detail?id=${u.ID}`} title={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
+        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
       </div>
       case "email": return u.Email
-      case "role": return <RoleBadge role={u.Role} size="sm" />
+      case "role": {
+        if (!byAccess) return <RoleBadge role={u.Role} size="sm" />
+        const held = (u.Roles ?? []).filter((key) => key !== "user")
+        return held.length ? <span className="inline-flex flex-wrap gap-1 align-middle">{held.map((key) => <Badge key={key} size="sm">{roleName(key, access.roles.find((r) => r.Key === key)?.Name)}</Badge>)}</span> : "—"
+      }
       case "status": return <StatusBadge status={u.Status} size="sm" />
       case "signIn": return u.SignInMethods?.length ? u.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"
       case "lastSeen": return isUnsetDate(u.LastSeen) ? t("admin.users.never") : <HoverTooltip text={formatListDateTime(u.LastSeen)}><span><TimeText iso={u.LastSeen}>{relativeTime(u.LastSeen)}</TimeText></span></HoverTooltip>
@@ -273,13 +298,11 @@ function UsersList() {
   const toolbar = selectCount > 0 && hasSelect
     ? <SelectionBar count={selectCount} onClear={() => setSelected(new Set())} selectAll={canSelectAll ? { total, busy: gathering, onSelect: () => void selectAllMatching() } : undefined}>
       {bulkActions.map((action) => (
-        <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.users.bulk.${action}`)}</Button>
+        <Button key={action} type="button" variant="outline" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.users.bulk.${action}`)}</Button>
       ))}
     </SelectionBar>
     : <>
-      <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("admin.users.search")} aria-label={t("admin.users.search")}
-        className="min-w-[min(100%,14rem)] flex-1 lg:max-w-sm" />
+      <SearchInput value={search} onChange={setSearch} label={t("admin.users.search")} />
       <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={view.pinned ?? []} onPinned={(pinned) => update({ pinned })} facets={facets} />
       <ResetFilters active={filtered} onReset={resetFilters} />
       <span className="ml-auto">
@@ -289,9 +312,8 @@ function UsersList() {
 
   return (
     <div className="ib-index">
-      <PageHeader title={t("admin.users.title")} count={loading && users.length === 0 ? undefined : total}
-        actions={can("users.invite") ? <Button className="h-10 shrink-0 text-sm" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined}
-        filters={toolbar} />
+      <PageHeader title={t("admin.users.title")} onTitleLine="always"
+        actions={can("users.invite") ? <Button className="shrink-0" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined} />
 
       <InviteUsersDialog
         open={inviteOpen}
@@ -299,7 +321,9 @@ function UsersList() {
         onClosed={() => { goToPage(1); setError(null); setReloadKey((k) => k + 1) }}
       />
 
-      <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0">
+      <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0" toolbar={toolbar}
+        footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
+          onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />}>
         <table aria-busy={loading} style={{ width: tableWidth, minWidth: "100%" }}
           className={`ib-table ib-table--cards ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
           <colgroup>
@@ -315,7 +339,7 @@ function UsersList() {
               </th>}
               {cols.map((key) => {
                 const col = colOf(key)
-                return <SortTh key={key} className={key === IDENTITY ? "ib-table__pin" : undefined} label={t(col.label)} field={col.sort} activeField={sortBy} direction={sortDir} onSort={sort}>
+                return <SortTh key={key} className={key === IDENTITY ? "ib-table__pin" : undefined} label={key === "role" ? roleHeader : t(col.label)} field={col.sort} activeField={sortBy} direction={sortDir} onSort={sort}>
                   <ResizeHandle width={widthOf(key)} label={t(col.label)} onLive={(w) => setLive((current) => ({ ...current, [key]: w }))}
                     onCommit={(w) => { setLive((current) => { const next = { ...current }; delete next[key]; return next }); update({ widths: { ...view.widths, [key]: w } }) }} />
                 </SortTh>
@@ -325,7 +349,8 @@ function UsersList() {
           </thead>
           {stateKind ? (
             <TableState colSpan={colCount} kind={stateKind}
-              message={error ? t("admin.users.loadError") : t(filtered ? "admin.users.empty" : "admin.users.emptyInitial")}
+              message={error ? t("admin.users.loadError") : t(filtered ? "admin.users.empty" : can("users.invite") ? "admin.users.emptyInitial" : "admin.users.emptyInitialReadonly")}
+              picture={filtered ? "search" : "table"} onReset={filtered ? resetFilters : undefined}
               error={error?.cause} onRetry={retry} />
           ) : (
             <tbody className={loading ? "pointer-events-none" : undefined}>
@@ -336,10 +361,10 @@ function UsersList() {
                   </td>}
                   {cols.map((key) => key === IDENTITY
                     ? <td key={key} className="ib-table__primary ib-table__pin">{cell(key, u)}</td>
-                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={t(colOf(key).label)}>{cell(key, u)}</td>)}
+                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}>{cell(key, u)}</td>)}
                   <td className="ib-table__actions">
                     {canResend && u.Status === "incomplete" && selectable(u) && (
-                      <Button type="button" variant="outline" size="sm" className="min-w-max" busy={resending === u.ID} busyLabel={t("busy.sending")} onClick={() => void resend(u)}>
+                      <Button type="button" variant="outline" className="min-w-max" busy={resending === u.ID} busyLabel={t("busy.sending")} onClick={() => void resend(u)}>
                         <Send aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.users.resend.button")}
                       </Button>
                     )}
@@ -350,8 +375,6 @@ function UsersList() {
           )}
         </table>
       </TableWrap>
-      <TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
-        onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />
 
       <ConfirmDialog open={bulk !== null} onCancel={() => { if (!bulkBusy) setBulk(null) }} tone={bulk && BULK[bulk].danger ? "danger" : "default"}
         busy={bulkBusy} busyLabel={t(bulk ? BULK[bulk].busy : "busy.applying")} error={bulkError}
@@ -364,6 +387,7 @@ function UsersList() {
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
       <UsersList />

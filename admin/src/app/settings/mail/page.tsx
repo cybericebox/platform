@@ -1,18 +1,18 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { MAIL_NAME_MAX, getMailSettings, isValidEmail, isValidSendingDomain, saveMailIdentity, type MailFieldSource, type MailSettings } from "@/api/mail/settings"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { NoAccess } from "@/components/rbac/NoAccess"
-import { PageHeader } from "@/components/ui/page-header"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { MailFooterCard } from "@/components/settings/MailFooterCard"
 import { MailProvidersCard } from "@/components/settings/MailProvidersCard"
-import { SettingsTabs } from "@/components/settings/SettingsTabs"
+import { SettingsPage } from "@/components/settings/SettingsPage"
 import { useRole } from "@/lib/useRole"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
 import { sameTemplateValue } from "@/lib/templateEditorState"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldHelp } from "@/components/ui/field-help"
@@ -44,11 +44,13 @@ function validateIdentity(form: IdentityForm): Partial<Record<keyof IdentityForm
 }
 
 export default function Page() {
+  const t = useT()
   const { can } = useRole()
   const allowed = can("platform.settings.read")
   const canWrite = can("platform.settings.write")
-  const [settings, setSettings] = useState<MailSettings | null>(null)
-  const [identity, setIdentity] = useState<IdentityForm | null>(null)
+  const [settings, setSettings] = useCachedState<MailSettings | null>("settings:mail", null)
+  const identityEdits = useRef(0)
+  const [identity, setIdentity] = useState<IdentityForm | null>(() => (settings ? identityFrom(settings) : null))
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   const [validated, setValidated] = useState(false)
   const [domainError, setDomainError] = useState("")
@@ -57,13 +59,13 @@ export default function Page() {
   const [notice, setNotice] = useState("")
   // The save busies only its own button: nothing else on the page is disabled while it runs.
   const [identityBusy, setIdentityBusy] = useState(false)
-  const identityEdits = useRef(0)
   const identityDirty = !!identity && !!settings && !sameTemplateValue(identityInput(identity), identityInput(identityFrom(settings)))
 
   const apply = useCallback((next: MailSettings) => {
     setSettings(next)
-    setIdentity(identityFrom(next))
-  }, [])
+    // The kept settings may already be in the form: a quiet refresh never overwrites what was typed since.
+    if (identityEdits.current === 0) setIdentity(identityFrom(next))
+  }, [setSettings])
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -81,6 +83,15 @@ export default function Page() {
     if (key === "SendingDomain") setDomainError("")
     setIdentity((current) => current && { ...current, [key]: value })
     setNotice("")
+  }
+
+  function cancelIdentity() {
+    if (!settings) return
+    identityEdits.current = 0
+    setIdentity(identityFrom(settings))
+    setValidated(false)
+    setDomainError("")
+    setError("")
   }
 
   function saveIdentity() {
@@ -108,20 +119,14 @@ export default function Page() {
   const reloadProviders = useCallback(async () => {
     const next = await getMailSettings()
     setSettings((current) => current && { ...current, Providers: next.Providers })
-  }, [])
+  }, [setSettings])
 
   const disabled = !canWrite
   const effective = settings?.Effective
   const sendingDomain = settings?.SendingDomain || ""
 
   return (
-    <RequirePermission
-      perm="platform.settings.read"
-      fallback={<NoAccess message={t("admin.settings.noAccess")} />}
-    >
-      <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.mail.title")} sub={t("admin.mail.description")} />
-        <SettingsTabs />
+    <SettingsPage>
 
         {loadError ? (
           <LoadError message={t("admin.mail.loadError")} error={loadError.cause} onRetry={() => void load()} className="flex-1" />
@@ -135,9 +140,8 @@ export default function Page() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <section className="space-y-2">
-                  <SectionTitle id="mail-sending-domain-title" title={t("admin.mail.sendingDomain")} help={withSource(t("admin.mail.sendingDomainHelp"), settings.Sources.SendingDomain, "SMTP_SENDER_EMAIL")} />
+                  <SectionTitle id="mail-sending-domain-title" title={t("admin.mail.sendingDomain")} help={`${withSource(t("admin.mail.sendingDomainHelp"), settings.Sources.SendingDomain, "SMTP_SENDER_EMAIL")} ${t("admin.mail.eventSenderHint", { domain: sendingDomain || t("admin.mail.domainPlaceholder") })}`} />
                   <FieldValidation label={t("admin.mail.sendingDomain")} error={fields.SendingDomain || domainError}><div className="grid gap-4 md:grid-cols-2"><Input id="mail-sending-domain" aria-labelledby="mail-sending-domain-title" value={identity.SendingDomain} onChange={(event) => changeIdentity("SendingDomain", event.target.value)} disabled={disabled} placeholder={settings.EnvSendingDomain || t("admin.mail.domainPlaceholder")} autoComplete="off" spellCheck={false} /></div></FieldValidation>
-                  <p className="text-sm text-muted-foreground">{t("admin.mail.eventSenderHint", { domain: sendingDomain || t("admin.mail.domainPlaceholder") })}</p>
                 </section>
                 <section className="space-y-2">
                   <SectionTitle title={t("admin.mail.senderTitle")} help={t("admin.mail.senderDescription")} />
@@ -156,7 +160,7 @@ export default function Page() {
                 {error && <p role="alert" className="rounded-md bg-[var(--ib-danger-bg)] p-3 text-sm text-[var(--ib-danger)]">{error}</p>}
                 {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}
                 <RequirePermission perm="platform.settings.write">
-                  <SaveButton dirty={identityDirty} onClick={saveIdentity} busy={identityBusy}>{t("admin.mail.save")}</SaveButton>
+                  <CardActions dirty={identityDirty} busy={identityBusy} saveLabel={t("admin.mail.save")} onSave={saveIdentity} onCancel={cancelIdentity} />
                 </RequirePermission>
               </CardContent>
             </Card>
@@ -167,9 +171,7 @@ export default function Page() {
 
           </>
         )}
-      </div>
-
-    </RequirePermission>
+    </SettingsPage>
   )
 }
 
@@ -184,7 +186,7 @@ function SectionTitle({ id, title, help }: { id?: string; title: string; help: s
 
 function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: React.ReactNode; error?: string }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center gap-1.5">
         <label htmlFor={id} className="block text-sm font-medium">{label}</label>
         {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}

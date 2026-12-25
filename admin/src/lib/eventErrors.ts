@@ -7,10 +7,13 @@
  * Unknown code → generic + backend Status.Message. 401/403 never reach here.
  */
 import { ApiError } from '@/api/client'
+import { localizedError } from '@/i18n/apiError'
 import { t } from '@/i18n/t'
 
 export const ERR_EVENT_EXISTS = 41102
 export const ERR_EVENT_MODIFIED = 71103
+/** The event to copy carries modules the person may not add. */
+export const ERR_MODULE_NOT_AVAILABLE = 61811
 
 export const CODE_TO_KEY: Record<number, string> = {
   31101: 'admin.events.err.notFound',
@@ -24,6 +27,9 @@ export const CODE_TO_KEY: Record<number, string> = {
   71123: 'admin.events.err.infrastructureUnavailable',
   71140: 'admin.events.err.infrastructureLocked',
   71141: 'admin.events.err.infrastructureInUse',
+  71162: 'admin.events.err.deleteWhilePublished',
+  21163: 'admin.events.err.deleteNameMismatch',
+  71164: 'admin.events.err.notArchived',
 }
 
 type EnvelopeBody = { Status?: { Code?: number; Message?: string } }
@@ -42,10 +48,19 @@ export function eventErrorMessage(e: unknown): string {
   if (code !== null) {
     const key = CODE_TO_KEY[code]
     if (key) return t(key)
+    const known = localizedError(e)
+    if (known !== t('error.generic')) return known
     const message = ((e as ApiError).body as EnvelopeBody | null | undefined)?.Status?.Message
     if (message) return t('admin.events.err.genericWith', { message })
   }
   return t('admin.events.err.generic')
+}
+
+/** The names of the modules a copy was refused for (the public context of the error); empty from an older server. */
+export function refusedModules(error: unknown): string[] {
+  if (eventErrorCode(error) !== ERR_MODULE_NOT_AVAILABLE) return []
+  const modules = ((error as ApiError).body as { Status?: { Context?: { modules?: unknown } } }).Status?.Context?.modules
+  return Array.isArray(modules) ? modules.filter((name): name is string => typeof name === "string" && name !== "") : []
 }
 
 /** Only codes that identify a specific edit control belong beside that control. */

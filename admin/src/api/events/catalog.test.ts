@@ -13,6 +13,7 @@ import {
   createEvent,
   updateEvent,
   archiveEvent,
+  restoreEvent,
   deleteEvent,
   listEventManagers,
 } from './catalog'
@@ -84,9 +85,9 @@ describe('createEvent', () => {
   beforeEach(() => vi.clearAllMocks())
   it('POSTs the input body to the base path', async () => {
     mockApiPost.mockResolvedValueOnce(rawEvent)
-    await createEvent(input)
+    await createEvent({ ...input, HeadEmail: 'head@example.com' })
     expect(mockApiPost.mock.calls[0][0]).toBe('/api/events')
-    expect(mockApiPost.mock.calls[0][1]).toEqual(input)
+    expect(mockApiPost.mock.calls[0][1]).toEqual({ ...input, HeadEmail: 'head@example.com' })
   })
 })
 
@@ -113,10 +114,24 @@ describe('archiveEvent', () => {
 
 describe('deleteEvent', () => {
   beforeEach(() => vi.clearAllMocks())
-  it('DELETEs /:id', async () => {
+  it('DELETEs /:id with the event name in the body', async () => {
     mockApiDelete.mockResolvedValueOnce(undefined)
-    await deleteEvent(EV_ID)
+    await deleteEvent(EV_ID, 'Spring CTF')
     expect(mockApiDelete.mock.calls[0][0]).toBe(`/api/events/${EV_ID}`)
+    expect(JSON.parse(String(mockApiDelete.mock.calls[0][1]?.body))).toEqual({ Name: 'Spring CTF' })
+  })
+})
+
+describe('restoreEvent', () => {
+  beforeEach(() => vi.clearAllMocks())
+  it('POSTs /:id/unarchive and returns what came back', async () => {
+    mockApiPost.mockResolvedValueOnce({ Event: rawEvent, TimesRestored: false, TimesLost: true, ArchiveAtRestored: false, NotRestored: null })
+    const result = await restoreEvent(EV_ID)
+    expect(mockApiPost.mock.calls[0][0]).toBe(`/api/events/${EV_ID}/unarchive`)
+    expect(mockApiPost.mock.calls[0][1]).toEqual({})
+    expect(result.TimesLost).toBe(true)
+    expect(result.NotRestored).toEqual([])
+    expect(result.Event.ID).toBe(EV_ID)
   })
 })
 

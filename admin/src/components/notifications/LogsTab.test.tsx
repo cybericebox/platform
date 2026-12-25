@@ -41,8 +41,9 @@ vi.mock('@/lib/userNames', () => ({
 }))
 
 // useRole — events.read unlocks the event filter (listEvents)
+const rights = vi.hoisted(() => ({ people: true }))
 vi.mock('@/lib/useRole', () => ({
-  useRole: () => ({ can: (perm: string) => perm === 'events.read' || perm === 'notifications.broadcast' }),
+  useRole: () => ({ can: (perm: string) => perm === 'events.read' || perm === 'notifications.broadcast' || (rights.people && perm === 'users.read') }),
 }))
 
 // next/link — render a plain <a> so href / onClick are testable in jsdom
@@ -112,6 +113,7 @@ describe('LogsTab', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    rights.people = true
     window.history.replaceState(null, '', '/test/')
     window.localStorage.clear()
     mockApiGet.mockImplementation((url: string) => {
@@ -156,7 +158,7 @@ describe('LogsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'admin.notif.logs.filterByUser' }))
     await waitFor(() => expect((mockApiGet.mock.calls as [string][]).some(([url]) => url.includes('user=u1'))).toBe(true))
     expect(screen.getByRole('button', { name: /admin.table.filterEdit/ })).toBeInTheDocument()
-    expect(window.location.search).toContain('f.user=is%3Au1')
+    expect(window.location.search).toContain('f.user=in%3Au1')
     mockApiGet.mockClear()
     fireEvent.click(screen.getByRole('button', { name: /admin.table.filterRemove/ }))
     await waitFor(() => {
@@ -164,6 +166,13 @@ describe('LogsTab', () => {
       expect(lists.length).toBeGreaterThan(0)
       expect(lists.every(([url]) => !url.includes('user='))).toBe(true)
     })
+  })
+
+  it('offers no recipient filter without the right to see people, whose filter it would be', async () => {
+    rights.people = false
+    render(<LogsTab />)
+    await screen.findByRole('link', { name: 'Ann Lee' })
+    expect(screen.queryByRole('button', { name: 'admin.notif.logs.filterByUser' })).not.toBeInTheDocument()
   })
 
   it('detail dialog target pill shows translated status label for error status', async () => {
@@ -221,6 +230,30 @@ describe('LogsTab', () => {
 
     await waitFor(() => expect(screen.getByText('admin.notif.status.deferred')).toBeInTheDocument())
     expect(screen.getByText(/Відкладено: вичерпано добовий ліміт/)).toBeInTheDocument()
+  })
+
+  it('a reason code is told in our words, an unknown one keeps the text of the server', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url.startsWith('/api/notifications/dispatches/')) {
+        return Promise.resolve({
+          ...DISPATCH_ROW,
+          Targets: [
+            { Channel: 'email', Status: 'skipped', Error: 'Пропущено: …', ReasonCode: 'skipped_reserved_domain', Attempts: 0, UpdatedAt: '2026-06-01T00:00:00Z' },
+            { Channel: 'in_app', Status: 'error', Error: 'cannot parse', ReasonCode: 'a_code_of_tomorrow', Attempts: 1, UpdatedAt: '2026-06-01T00:00:00Z' },
+          ],
+        })
+      }
+      return Promise.resolve(LIST_RESPONSE)
+    })
+
+    render(<LogsTab />)
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Ann Lee' })).toBeInTheDocument())
+    fireEvent.click(within(screen.getAllByRole('cell')[1].closest('tr')!).getAllByRole('button')[0])
+
+    await waitFor(() => expect(screen.getByText('admin.notif.status.skipped')).toBeInTheDocument())
+    expect(screen.getByText(/admin\.notif\.logs\.reasonCode\.skipped_reserved_domain/)).toBeInTheDocument()
+    expect(screen.queryByText(/Пропущено: …/)).not.toBeInTheDocument()
+    expect(screen.getByText(/cannot parse/)).toBeInTheDocument()
   })
 
   it('pages by offset and keeps the rows while the next page loads', async () => {

@@ -21,6 +21,9 @@ export type SiteBannerDTO = {
   Kind: BannerKind
   Title?: string
   Text: string
+  // The English copy of a personal banner; empty or absent when there is none.
+  TitleEn?: string
+  TextEn?: string
   LinkURL: string
   LinkLabel: string
   Level: BannerLevel
@@ -84,7 +87,7 @@ export function deleteBanner(id: string): Promise<void> {
 /** Public banners for the render place (works without a session). */
 export function fetchSiteBanners(): Promise<SiteBannerDTO[]> {
   return apiGet<SiteBannerDTO[] | null>('/api/notifications/banners?site=admin')
-    .then((rows) => (rows ?? []).map((row) => (row.Kind === 'personal' && !row.Text ? { ...row, Text: row.Title ?? '' } : row)))
+    .then((rows) => (rows ?? []).map((row) => (row.Kind === 'personal' && !row.Text ? { ...row, Text: row.Title ?? '', TextEn: row.TextEn || row.TitleEn } : row)))
 }
 
 /** Dismiss a personal banner on the server (site and system banners are dismissed locally). */

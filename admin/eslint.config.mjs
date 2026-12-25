@@ -6,11 +6,24 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 // TypeScript 7 runs the build check; the TypeScript 6 API powers typescript-eslint.
+// The browser's own tooltip (the `title` attribute) is not ours. It is banned on HTML elements (an iframe needs its
+// title for accessibility) and on the components that pass it on to the DOM.
+const NATIVE_TITLE_MESSAGE =
+  "No native title tooltips. For text cut off by an ellipsis use data-overflow-tip={text}; for a hint use our tooltip component (and keep aria-label on icon buttons)."
+const DOM_COMPONENTS =
+  "Link|Button|Input|PasswordInput|Textarea|Label|Badge|Checkbox|Switch|Table(Head|Row|Cell)?|SelectTrigger|DialogTrigger|DialogContent|DropdownMenu(Trigger|Content|Item|Label|CheckboxItem|RadioItem|SubTrigger)|Popover(Trigger|Content)"
+const noNativeTitle = [
+  "error",
+  { selector: "JSXOpeningElement[name.name=/^[a-z]/][name.name!='iframe'] > JSXAttribute[name.name='title']", message: NATIVE_TITLE_MESSAGE },
+  { selector: `JSXOpeningElement[name.name=/^(${DOM_COMPONENTS})$/] > JSXAttribute[name.name='title']`, message: NATIVE_TITLE_MESSAGE },
+]
+
 const eslintConfig = tseslint.config(
   {
     ignores: [
       ".next/**",
       "out/**",
+      "out-en/**",
       "build/**",
       "node_modules/**",
       ".claude/worktrees/**",
@@ -33,6 +46,7 @@ const eslintConfig = tseslint.config(
     },
     linterOptions: { reportUnusedDisableDirectives: "off" },
     rules: {
+      "no-restricted-syntax": noNativeTitle,
       // These are React 19 modernization suggestions for existing components,
       // not regressions introduced by the dependency upgrade.
       "@eslint-react/no-forward-ref": "off",

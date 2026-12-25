@@ -1,10 +1,10 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import DOMPurify from "isomorphic-dompurify"
-import { t } from "@/i18n/t"
 import { accentOf } from "./inAppOptions"
-import { NotificationMessageCard } from "../NotificationMessageCard"
-import { NotificationPopIn } from "../NotificationPopIn"
-import { popInDuration } from "../popInDuration"
+import { NotificationMessageCard } from "@/components/user-menus/NotificationCard"
+import { NotificationPopIn } from "@/components/user-menus/NotificationPopIn"
+import { popInDuration } from "@/components/user-menus/inboxModel"
 
 // ── Variable substitution ─────────────────────────────────────────────────────
 
@@ -86,6 +86,7 @@ export function InAppPreview({
   actions,
   previewValues,
 }: InAppPreviewProps) {
+  const t = useT()
   const accent = accentOf({ Tone: tone, AccentColor: accentColor })
 
   const titleText = substitute(title, previewValues)

@@ -46,7 +46,7 @@ describe("elevations list", () => {
   beforeEach(() => { window.localStorage.clear() })
 
   it("opens on the requests that wait for a decision and lists author, date, device count and status in a table", async () => {
-    apiGet.mockResolvedValue([request(), request({ ID: "r2", ExerciseName: "XSS", Requested: [] })])
+    apiGet.mockResolvedValue([request(), request({ ID: "r2", ExerciseName: "XSS", Requested: [] }), request({ ID: "r3", ExerciseName: "Approved one", Status: "approved" })])
     render(<ElevationsPage />)
     const link = await screen.findByRole("link", { name: "SQL injection" })
     expect(link).toHaveAttribute("href", "/elevations/detail?id=r1")
@@ -54,8 +54,8 @@ describe("elevations list", () => {
     expect(within(row).getByText("Олена")).toBeInTheDocument()
     expect(within(row).getByText("Пристроїв: 1")).toBeInTheDocument()
     expect(within(row).getByText("Очікує")).toBeInTheDocument()
-    expect(apiGet).toHaveBeenCalledWith("/api/exercises/elevations?status=pending")
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2")
+    expect(apiGet).toHaveBeenCalledWith("/api/exercises/elevations")
+    expect(screen.queryByRole("link", { name: "Approved one" })).not.toBeInTheDocument()
   })
 
   it("sorts by any column and searches by exercise or author", async () => {
@@ -72,10 +72,10 @@ describe("elevations list", () => {
   it("changes the status filter through the chip and sends no status for «all»", async () => {
     apiGet.mockResolvedValue([])
     render(<ElevationsPage />)
-    expect(await screen.findByText("За цими умовами запитів не знайдено")).toBeInTheDocument()
+    expect(await screen.findByText("Запитів не знайдено")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /Прибрати фільтр/ }))
     await waitFor(() => expect(apiGet).toHaveBeenLastCalledWith("/api/exercises/elevations"))
-    expect(await screen.findByText("Запитів ще немає")).toBeInTheDocument()
+    expect(await screen.findByText(/^Запитів ще немає\./)).toBeInTheDocument()
   })
 
   it("shows the centered load error with a retry", async () => {
@@ -84,7 +84,7 @@ describe("elevations list", () => {
     const retry = await screen.findByRole("button", { name: /Спробувати ще раз/ })
     apiGet.mockResolvedValue([])
     fireEvent.click(retry)
-    expect(await screen.findByText("За цими умовами запитів не знайдено")).toBeInTheDocument()
+    expect(await screen.findByText("Запитів не знайдено")).toBeInTheDocument()
   })
 })
 

@@ -1,26 +1,19 @@
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/origins", () => ({ exercisesOrigin: "https://exercises.example.test" }))
-import { parseAuditTarget } from "./auditTarget"
+import { auditTargetLink } from "./auditTarget"
 
-const A = "11111111-1111-4111-8111-111111111111"
-const B = "22222222-2222-4222-8222-222222222222"
+const target = (Kind: string, over: object = {}) => ({ Kind, ID: "a1", Name: "Name", Exists: true, ...over })
 
-describe("parseAuditTarget", () => {
-  it("links events, users, agents, labs and exercises", () => {
-    expect(parseAuditTarget(`event:${A} team:${B}`)).toEqual([
-      { kind: "event", id: A, href: `/events/detail?id=${A}` },
-      { kind: "team", id: B },
-    ])
-    expect(parseAuditTarget(`userID:${A}`)[0]).toMatchObject({ kind: "user", href: `/users/detail?id=${A}` })
-    expect(parseAuditTarget(`agent:${A}`)[0].href).toBe("/agents")
-    expect(parseAuditTarget(`test-lab:${A} device:web`)).toEqual([{ kind: "test-lab", id: A, href: "/labs" }, { kind: "device", id: "web" }])
-    expect(parseAuditTarget(`exercise:${A}`)[0]).toMatchObject({ href: `https://exercises.example.test/detail?id=${A}`, external: true })
+describe("auditTargetLink", () => {
+  it("leads to the page of the object, or to its list", () => {
+    expect(auditTargetLink(target("event"))).toEqual({ href: "/events/detail?id=a1" })
+    expect(auditTargetLink(target("role"))).toEqual({ href: "/access/role?key=a1" })
+    expect(auditTargetLink(target("agent"))).toEqual({ href: "/agents" })
+    expect(auditTargetLink(target("exercise"))).toEqual({ href: "https://exercises.example.test/detail?id=a1", external: true })
   })
-
-  it("does not link an ambiguous id or a malformed one, and handles empty", () => {
-    expect(parseAuditTarget(`id:${A}`)).toEqual([{ kind: "id", id: A }])
-    expect(parseAuditTarget("event:not-a-uuid")).toEqual([{ kind: "event", id: "not-a-uuid" }])
-    expect(parseAuditTarget("")).toEqual([])
+  it("gives no link to what is gone or has no page", () => {
+    expect(auditTargetLink(target("event", { Exists: false }))).toBeNull()
+    expect(auditTargetLink(target("team"))).toBeNull()
   })
 })

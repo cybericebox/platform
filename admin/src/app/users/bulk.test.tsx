@@ -24,10 +24,10 @@ describe("admin users table standard", () => {
     mocks.post.mockResolvedValue({ Results: [{ ID: "anna", Ok: true }] })
   })
 
-  it("shows the found count in the header, avatar with the name and a sortable column for every data column", async () => {
+  it("shows the found count under the table, avatar with the name and a sortable column for every data column", async () => {
     render(<Page />)
     await screen.findByText("anna Тест")
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("4")
+    expect(screen.getByText('admin.table.totalCount:{"total":4}')).toBeInTheDocument()
     for (const column of ["user", "email", "role", "status", "signIn", "lastSeen", "created"]) expect(screen.getByRole("button", { name: new RegExp(`admin.users.col.${column}`) })).toBeInTheDocument()
   })
 

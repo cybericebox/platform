@@ -36,6 +36,8 @@ const crossFlag = {
 }
 const integrity = { Items: [item, crossFlag], Total: 2, Counts: counts }
 
+const integrityTable = () => screen.findByRole("table", { name: "admin.events.analytics.integrity.tableLabel" })
+
 function setup({ canOpenJournal = false }: { canOpenJournal?: boolean } = {}) {
   return render(<EventAnalyticsTab eventID="event-1" tag="spring" canOpenJournal={canOpenJournal} />)
 }
@@ -84,14 +86,18 @@ describe("EventAnalyticsTab", () => {
 
   it("filters by signal kind and review state", async () => {
     setup()
-    await screen.findByRole("table", { name: "admin.events.analytics.integrity.tableLabel" })
-    await waitFor(() => expect(mock.integrity).toHaveBeenLastCalledWith("event-1", { signal: null, reviewed: "no" }))
-    fireEvent.click(screen.getByRole("button", { name: /admin.events.analytics.integrity.kind.too_fast/ }))
-    await waitFor(() => expect(mock.integrity).toHaveBeenLastCalledWith("event-1", { signal: "too_fast", reviewed: "no" }))
-    fireEvent.click(screen.getByRole("button", { name: "admin.events.analytics.integrity.reviewedOption.all" }))
-    await waitFor(() => expect(mock.integrity).toHaveBeenLastCalledWith("event-1", { signal: "too_fast", reviewed: "all" }))
+    await screen.findByText("Red Team")
+    await waitFor(() => expect(mock.integrity).toHaveBeenLastCalledWith("event-1", { signals: [], reviewed: "no" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.table.addFilter" }))
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.events.analytics.integrity.signalFilter/ }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: /admin.events.analytics.integrity.kind.too_fast/ }))
+    await waitFor(() => expect(mock.integrity).toHaveBeenLastCalledWith("event-1", { signals: ["too_fast"], reviewed: "no" }))
+    // Both review states ticked are the same as no restriction.
+    fireEvent.click(screen.getByRole("button", { name: /admin.table.filterEdit.*integrity.reviewedFilter/ }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: /integrity.reviewedOption.yes/ }))
+    await waitFor(() => expect(mock.integrity).toHaveBeenLastCalledWith("event-1", { signals: ["too_fast"], reviewed: "all" }))
     // the previous rows stay while the new answer is on its way
-    expect(screen.getByRole("table")).toBeInTheDocument()
+    expect(screen.getByText("Red Team")).toBeInTheDocument()
   })
 
   it("shows the centered empty state when nothing is flagged", async () => {
@@ -102,7 +108,7 @@ describe("EventAnalyticsTab", () => {
 
   it("offers no attempts link to a moderator who is not assigned", async () => {
     setup({ canOpenJournal: false })
-    await screen.findByRole("table")
+    await screen.findByText("Red Team")
     expect(screen.queryByText("admin.events.analytics.integrity.openJournal")).not.toBeInTheDocument()
     expect(document.querySelector('a[href*="/manage/submissions"]')).toBeNull()
   })
@@ -143,7 +149,8 @@ describe("EventAnalyticsTab", () => {
     await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2))
     for (const alert of screen.getAllByRole("alert")) fireEvent.click(within(alert).getByRole("button", { name: "error.load.retry" }))
     expect(await screen.findByText("120")).toBeInTheDocument()
-    expect(await screen.findByRole("table")).toBeInTheDocument()
+    expect(await screen.findByText("Red Team")).toBeInTheDocument()
+    expect(await integrityTable()).toBeInTheDocument()
   })
 
   it("opens the event's analytics on the event site in a new tab", async () => {

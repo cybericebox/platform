@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useEffect, useMemo, useState } from "react"
@@ -10,7 +11,7 @@ import { EmailHtmlFrame } from "@/components/notifications/editor/EmailPreview"
 import { RichTextEditor } from "@/components/notifications/editor/RichTextEditor"
 import type { VariableDef } from "@/components/notifications/editor/variableUtils"
 import { Button } from "@/components/ui/button"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { sameTemplateValue } from "@/lib/templateEditorState"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -60,14 +61,16 @@ function byteLength(doc: LexicalState): number {
 }
 
 export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFooter; canWrite: boolean; onSaved: (settings: MailSettings) => void }) {
-  const { draft, setDraft, dirty, accept } = useSavedDraft(footerDraft(footer), footerValue)
+  const t = useT()
+  const { draft, setDraft, baseline, dirty, accept } = useSavedDraft(footerDraft(footer), footerValue)
   const [preview, setPreview] = useState<PreviewState>({ status: "loading" })
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState("")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [retry, setRetry] = useState(0)
-  const variables = useMemo(() => footerVariables(footer.Variables), [footer.Variables])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
+  const variables = useMemo(() => footerVariables(footer.Variables), [footer.Variables, t])
 
   // Live preview: the backend renders the unsaved footer exactly as send appends it.
   useEffect(() => {
@@ -143,7 +146,7 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
               ) : preview.preview.HTML ? (
                 <EmailHtmlFrame html={preview.preview.HTML} className="h-40" />
               ) : (
-                <EmptyState compact message={t("admin.mail.footer.previewEmpty")} />
+                <EmptyState picture="doc" message={t("admin.mail.footer.previewEmpty")} />
               )}
             </div>
           </div>
@@ -153,10 +156,9 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
         {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}
 
         <RequirePermission perm="platform.settings.write">
-          <div className="flex flex-wrap gap-2">
-            <SaveButton dirty={dirty} onClick={() => void save()} busy={busy}>{t("admin.mail.save")}</SaveButton>
+          <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)}>
             <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>
-          </div>
+          </CardActions>
         </RequirePermission>
       </CardContent>
     </Card>

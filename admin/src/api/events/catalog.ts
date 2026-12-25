@@ -7,9 +7,10 @@
  * response carries a NextCursor).
  */
 import { apiGet, apiPost, apiPut, apiDelete } from "@/api/client"
+import type { PersonPick } from "@/api/people"
 import type { CursorPage, OffsetPage } from "@/api/pagination"
 import { isUnsetEventDate } from "@/lib/eventDates"
-import { isComplete, withoutKey, type FilterBag } from "@/components/table/filters"
+import { appendChosen, isComplete, withoutKey, type FilterBag } from "@/components/table/filters"
 
 const BASE = "/api/events"
 
@@ -38,7 +39,12 @@ export type Event = {
   InfrastructureAllowed?: boolean
   CreatedAt: string
   UpdatedAt: string
+  /** Who heads the event (the admin list and card). */
+  Head?: EventHead
 }
+
+/** The one head of an event. Assigned is false while there is none; InvitedEmail names an invitation that waits. */
+export type EventHead = { Email: string; FirstName: string; LastName: string; Assigned: boolean; Inactive: boolean; InvitedEmail: string }
 
 /** A row of the admin list: the event with its counts (null/absent while the backend does not send them). */
 export type EventRow = Event & { ParticipantsCount?: number; TeamsCount?: number; StandsReady?: number; StandsTotal?: number; StartAt?: string | null; FinishAt?: string | null }
@@ -52,7 +58,11 @@ export type EventInput = {
 
 /** Creation-only fields: the infrastructure flag cannot change after creation. */
 export type EventCreateInput = EventInput & {
-  /** Copy the schedule, settings and organizers of this event (name, tag and start come from the body). */
+  /** The one head of the event: an account, or an invitation when there is none yet. */
+  HeadEmail?: string
+  /** The account chosen from the search, instead of the address. */
+  HeadUserID?: string
+  /** Copy the schedule, settings, moderators and observers of this event (name, tag and start come from the body). */
   CopyFromEventID?: string
   /** Omitted: the backend enables it when infrastructure is available. */
   InfrastructureAllowed?: boolean
@@ -119,6 +129,11 @@ export async function getInfrastructureAvailable(): Promise<boolean> {
   return status.Available && status.Healthy !== false
 }
 
+/** PUT /api/events/:id/manage/head: pass the event to another owner; Pending means an invitation waits. */
+export async function setEventHead(id: string, input: PersonPick & { Reason: string }): Promise<{ Email: string; Pending: boolean }> {
+  return apiPut<{ Email: string; Pending: boolean }>(`${BASE}/${id}/manage/head`, input)
+}
+
 /** PUT /api/events/:id */
 export async function updateEvent(id: string, input: EventInput): Promise<Event> {
   return normalizeEvent(await apiPut<Event>(`${BASE}/${id}`, input))
@@ -134,9 +149,28 @@ export async function archiveEvent(id: string): Promise<Event> {
   return normalizeEvent(await apiPost<Event>(`${BASE}/${id}/archive`, {}))
 }
 
-/** DELETE /api/events/:id */
-export function deleteEvent(id: string): Promise<void> {
-  return apiDelete<void>(`${BASE}/${id}`)
+/** What a restore brought back (POST /api/events/:id/unarchive). */
+export type EventRestoreResult = {
+  Event: Event
+  /** The schedule and the window end are the ones from before the archive. */
+  TimesRestored: boolean
+  /** The event was archived before the schedule was kept: its former times are gone and have to be set again. */
+  TimesLost: boolean
+  /** The window end is the one from before the archive (cleared when it has passed meanwhile). */
+  ArchiveAtRestored: boolean
+  /** What a restore never brings back: "stands", "reservations". */
+  NotRestored: string[]
+}
+
+/** POST /api/events/:id/unarchive (empty body) */
+export async function restoreEvent(id: string): Promise<EventRestoreResult> {
+  const res = await apiPost<EventRestoreResult>(`${BASE}/${id}/unarchive`, {})
+  return { ...res, Event: normalizeEvent(res.Event), NotRestored: res.NotRestored ?? [] }
+}
+
+/** DELETE /api/events/:id {Name}: the server compares the name with the event's (the tag when it has no name). */
+export function deleteEvent(id: string, name: string): Promise<void> {
+  return apiDelete<void>(`${BASE}/${id}`, { body: JSON.stringify({ Name: name }) })
 }
 
 /** GET /api/events/:id/managers */
@@ -152,14 +186,13 @@ export function getEventSchedule(id: string): Promise<EventSchedule> {
 }
 
 // ---- The admin list (docs/specs/ADMIN.md §2) ----
-export type EventListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc"; /** Only events with labs and no reservation (the resources page). */ needsReservation?: boolean }
+export type EventListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc"; /** Only events with labs and no reservation (the resources page). */ needsReservation?: boolean; /** Only events the person may copy (the source of a new event). */ copySource?: boolean }
 
 const value = (bag: FilterBag, key: string) => (isComplete(bag[key]) ? bag[key] : undefined)
 
 /** The filters of a bag as query parameters: status, start period (startFrom, startTo exclusive), organizer, infrastructure. */
 export function eventFilterParams(bag: FilterBag, p: URLSearchParams = new URLSearchParams()): URLSearchParams {
-  const status = value(bag, "status")?.v[0]
-  if (status) p.set("status", status)
+  appendChosen(p, "status", bag)
   const period = value(bag, "period")
   if (period) {
     const [a = "", b = ""] = period.v
@@ -170,8 +203,7 @@ export function eventFilterParams(bag: FilterBag, p: URLSearchParams = new URLSe
     // «to» is exclusive on the server: the chosen day itself belongs to the period.
     if (to) p.set("startTo", day(to, 1))
   }
-  const organizer = value(bag, "organizer")?.v[0]
-  if (organizer) p.set("organizer", organizer)
+  appendChosen(p, "organizer", bag)
   const infra = value(bag, "infrastructure")?.v[0]
   if (infra) p.set("infrastructure", infra)
   return p
@@ -182,6 +214,7 @@ export async function listEventsIndex(query: EventListQuery): Promise<OffsetPage
   if (query.search) params.set("search", query.search)
   eventFilterParams(query.bag, params)
   if (query.needsReservation) params.set("needsReservation", "true")
+  if (query.copySource) params.set("copySource", "true")
   params.set("page", String(query.page))
   params.set("pageSize", String(query.pageSize))
   params.set("sortBy", query.sortBy)

@@ -1,21 +1,24 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import Link from "next/link"
+import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { bulkErrorGroups, listErrorGroups, parseReference, setErrorGroupStatus, type BulkErrorAction, ERROR_KINDS, ERROR_STATUSES, type ErrorFilters, type ErrorKind, type ErrorStatus } from "@/api/errorJournal"
-import { Input } from "@/components/ui/input"
-import { FilterField } from "@/components/common/FilterField"
 import { SortTh, TableState, TableWrap, TimeText } from "@/components/common/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
-import { SelectMenu } from "@/components/ui/select-menu"
 import { TablePagination } from "@/components/ui/table-pagination"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ColumnsMenu } from "@/components/table/ColumnsMenu"
+import { useTableView } from "@/components/table/view"
+import { FilterBar } from "@/components/table/FilterBar"
+import { ResetFilters } from "@/components/table/ResetFilters"
+import type { FilterBag, FilterDef } from "@/components/table/filters"
+import { SearchInput } from "@/components/ui/search-input"
 import { SelectionBar } from "@/components/table/SelectionBar"
 import { tPlural } from "@/i18n/plural"
 import { toast } from "@/components/ui/toast"
-import { ChevronDown } from "lucide-react"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { formatDateTime, formatNumber } from "@/lib/locale"
 import { applyStreamEvent, replaceGroup, type GroupPage } from "@/lib/errorJournal"
@@ -23,19 +26,26 @@ import { createStatusQueue } from "@/lib/statusQueue"
 import { useErrorStream } from "@/lib/errorStream"
 import { useDebounced } from "@/lib/useDebounced"
 import { useRole } from "@/lib/useRole"
-import { errorGroupHref, KindBadge, kindLabel, StatusSwitch } from "./shared"
+import { errorGroupHref, errorTitle, KindBadge, kindLabel, StatusSelect } from "./shared"
 
 export const PERIODS = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const
 const PERIOD_KEYS = Object.keys(PERIODS) as (keyof typeof PERIODS)[]
+const COLUMNS = ["title", "kind", "status", "occurrences", "lastSeen", "firstSeen"] as const
+const WIDTHS: Record<string, number> = { title: 460, kind: 170, status: 160, occurrences: 120, lastSeen: 180, firstSeen: 180 }
 const cap = (value: string) => value[0].toUpperCase() + value.slice(1)
 
 export function ErrorGroupsList() {
+  const t = useT()
   const { can } = useRole()
   const canWrite = can("platform.errors.write")
   const [url, setUrl] = useUrlState({ q: "", ref: "", kind: "", status: "open", period: "", page: "1", size: "50", sort: "lastSeen", dir: "desc" })
   const kinds = useMemo(() => url.kind.split(",").filter((value): value is ErrorKind => (ERROR_KINDS as readonly string[]).includes(value)), [url.kind])
   // Explicit "all" survives reloads: useUrlState removes empty values, and an absent status defaults to open.
-  const status = url.status === "all" || url.status === "" ? "" : (ERROR_STATUSES as readonly string[]).includes(url.status) ? url.status as ErrorStatus : "open"
+  const statuses = useMemo<ErrorStatus[]>(() => {
+    if (url.status === "all" || url.status === "") return []
+    const known = url.status.split(",").filter((value): value is ErrorStatus => (ERROR_STATUSES as readonly string[]).includes(value))
+    return known.length ? known : ["open"]
+  }, [url.status])
   const period = url.period in PERIODS ? url.period : ""
   const [qInput, setQInput] = useState(url.q)
   const q = useDebounced(qInput.trim())
@@ -54,22 +64,23 @@ export function ErrorGroupsList() {
   // Groups that appeared (or came back) since the page was opened; "Show" refetches and clears the count.
   const [newCount, setNewCount] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [pinned, setPinned] = useState<string[]>([])
   const [bulk, setBulk] = useState<BulkErrorAction | null>(null)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkError, setBulkError] = useState<string | null>(null)
   // The last answer stays on screen while the next loads (and while live events change it).
-  const [data, setData] = useState<{ key: string; filterKey: string; page: GroupPage } | null>(null)
+  const [data, setData] = useCachedState<{ key: string; filterKey: string; page: GroupPage } | null>("errors:groups", null)
   const [failure, setFailure] = useState<{ key: string; cause: unknown } | null>(null)
 
   const kindsKey = kinds.join(",")
-  const filterKey = `${kindsKey}|${status}|${period}|${q}|${request ?? ""}|${pageSize}|${page}`
+  const filterKey = `${kindsKey}|${statuses.join(",")}|${period}|${q}|${request ?? ""}|${pageSize}|${page}`
   const key = `${filterKey}|${reload}`
   const offset = (page - 1) * pageSize
 
   const currentFilters = useCallback((): ErrorFilters => ({
-    kinds, status, q, request,
+    kinds, statuses, q, request,
     from: period ? new Date(Date.now() - PERIODS[period as keyof typeof PERIODS]).toISOString() : undefined,
-  }), [kinds, status, q, request, period])
+  }), [kinds, statuses, q, request, period])
   const live = useRef({ currentFilters, pageSize, offset })
   useEffect(() => { live.current = { currentFilters, pageSize, offset } })
 
@@ -79,7 +90,7 @@ export function ErrorGroupsList() {
       .then((list) => { setData({ key, filterKey, page: { items: list.Items, total: list.Total } }); setFailure(null) })
       .catch((cause) => { if (!controller.signal.aborted) setFailure({ key, cause }) })
     return () => controller.abort()
-  }, [key, filterKey, currentFilters, pageSize, offset])
+  }, [key, filterKey, currentFilters, pageSize, offset, setData])
 
   // Live: update the page in place. A (re)connect or a break refetches once, quietly.
   const resync = useCallback(() => setReload((value) => value + 1), [])
@@ -110,12 +121,13 @@ export function ErrorGroupsList() {
     if (sortField === "lastSeen" && sortDir === "desc") return items
     const factor = sortDir === "asc" ? 1 : -1
     const pick = (g: (typeof items)[number]): string | number =>
-      sortField === "kind" ? kindLabel(g.Kind) : sortField === "title" ? g.Title : sortField === "status" ? g.Status : sortField === "occurrences" ? g.Occurrences : sortField === "firstSeen" ? g.FirstSeenAt : g.LastSeenAt
+      sortField === "kind" ? kindLabel(g.Kind) : sortField === "title" ? errorTitle(g.Title) : sortField === "status" ? g.Status : sortField === "occurrences" ? g.Occurrences : sortField === "firstSeen" ? g.FirstSeenAt : g.LastSeenAt
     return [...items].sort((a, b) => {
       const x = pick(a), y = pick(b)
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
     })
-  }, [items, sortField, sortDir])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
+  }, [items, sortField, sortDir, t])
   const allIds = rows.map((group) => group.ID)
   const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id))
   const toggleOne = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
@@ -132,89 +144,76 @@ export function ErrorGroupsList() {
       setBulk(null); setSelected(new Set()); setReload((value) => value + 1)
     } catch (err) { setBulkError(errorOr(err, t("admin.errors.bulk.error"))) } finally { setBulkBusy(false) }
   }
+  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.errors", allKeys: COLUMNS, identity: "title", defaultCols: COLUMNS, remote: false })
+  const cell = (group: (typeof items)[number], column: string) => {
+    switch (column) {
+      case "title": return <span className="block min-w-0">
+        <Link href={errorGroupHref(group.ID, request)} data-overflow-tip={group.Title} className="block truncate font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{errorTitle(group.Title)}</Link>
+        {group.Source && <span className="block truncate font-mono text-xs text-muted-foreground" data-overflow-tip={group.Source}>{group.Source}</span>}
+      </span>
+      case "kind": return <KindBadge kind={group.Kind} />
+      case "status": return <StatusSelect status={group.Status} readOnly={!canWrite} label={t("admin.errors.statusFor", { title: group.Title })} onChange={(next) => queue.set(group.ID, group.Status, next)} />
+      case "occurrences": return formatNumber(group.Occurrences)
+      default: { const iso = column === "firstSeen" ? group.FirstSeenAt : group.LastSeenAt; return <TimeText iso={iso}>{formatDateTime(iso)}</TimeText> }
+    }
+  }
   const sort = (field: string) => setUrl({ sort: field, dir: sortField === field && sortDir === "asc" ? "desc" : "asc" })
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
-  const filtered = !!(kinds.length || status || period || q || request)
+  // The default status (open) is not a filter of the person's own, and "all" only widens it.
+  const filtered = !!(kinds.length || (statuses.length && statuses.join() !== "open") || period || q || request)
+  const resetFilters = () => { setQInput(""); setRefInput(""); setUrl({ q: "", ref: "", kind: "", status: "open", period: "", page: "1" }) }
   const setPage = (value: number) => setUrl({ page: String(value) })
   const resetPage = () => setUrl({ page: "1" })
 
+  const defs: FilterDef[] = [
+    { key: "kind", label: t("admin.errors.filter.kindLabel"), type: "choice", ops: ["in"], options: ERROR_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) })) },
+    { key: "status", label: t("admin.errors.filter.statusLabel"), type: "choice", ops: ["in"], options: ERROR_STATUSES.map((value) => ({ value, label: t(`admin.errors.status.${value}`) })) },
+    { key: "period", label: t("admin.errors.filter.periodLabel"), type: "choice", single: true, ops: ["in"], options: PERIOD_KEYS.map((value) => ({ value, label: t(`admin.errors.filter.period${cap(value)}`) })) },
+    { key: "ref", label: t("admin.errors.filter.refLabel"), type: "text", ops: ["is"] },
+  ]
+  const bag: FilterBag = {
+    ...(kinds.length ? { kind: { op: "in", v: kinds } } : {}), ...(statuses.length ? { status: { op: "in", v: statuses } } : {}),
+    ...(period ? { period: { op: "in", v: [period] } } : {}), ...(refInput.trim() ? { ref: { op: "is", v: [refInput.trim()] } } : {}),
+  }
+  const setBag = (next: FilterBag) => {
+    setRefInput(next.ref?.v[0] ?? "")
+    setUrl({ kind: (next.kind?.v ?? []).join(","), status: next.status?.v.join(",") || "all", period: next.period?.v[0] ?? "", page: "1" })
+  }
+  const toolbar = canWrite && selected.size > 0
+    ? <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
+      {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
+    </SelectionBar>
+    : <>
+      <SearchInput value={qInput} onChange={(value) => { setQInput(value); resetPage() }} label={t("admin.errors.filter.search")} />
+      <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
+      <ResetFilters active={filtered} onReset={resetFilters} />
+      <span className="ml-auto flex items-center gap-3" data-stream-mode={mode}>
+        {newCount > 0 && <Button type="button" variant="outline" onClick={showNew}>{tPlural("admin.errors.newGroups", newCount)}</Button>}
+        <ColumnsMenu cols={cols} allKeys={COLUMNS} identity="title" label={(column) => t(`admin.errors.col.${column}`)} onChange={(next) => updateView({ cols: next })} onReset={resetView} resettable={viewChanged} />
+      </span>
+      {refInvalid && <p role="alert" className="w-full text-xs text-destructive">{t("admin.errors.filter.refInvalid")}</p>}
+    </>
+
   return (
-    <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0">
-      <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-3">
-        <FilterField label={t("admin.errors.filter.searchLabel")} className="min-w-[min(100%,14rem)] flex-1 lg:max-w-xs">
-          <Input value={qInput} onChange={(event) => { setQInput(event.target.value); resetPage() }} placeholder={t("admin.errors.filter.search")} aria-label={t("admin.errors.filter.search")} />
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.refLabel")} className="min-w-[min(100%,12rem)] flex-1 lg:max-w-[14rem]">
-          <Input value={refInput} onChange={(event) => { setRefInput(event.target.value); resetPage() }} placeholder={t("admin.errors.filter.refPlaceholder")} aria-label={t("admin.errors.filter.refLabel")} aria-invalid={refInvalid || undefined} aria-describedby={refInvalid ? "error-reference-validation" : undefined} className="font-mono" />
-          {refInvalid && <p id="error-reference-validation" role="alert" className="text-xs text-destructive">{t("admin.errors.filter.refInvalid")}</p>}
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.kindLabel")} className="min-w-44">
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" className="h-10 min-w-44 justify-between font-normal" aria-label={t("admin.errors.filter.kind")}>
-                <span className="truncate">{kinds.length === 0 ? t("admin.errors.filter.kindAll") : kinds.length === 1 ? kindLabel(kinds[0]) : t("admin.errors.filter.kindCount", { count: kinds.length })}</span>
-                <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 overflow-auto">
-              {ERROR_KINDS.map((kind) => (
-                <DropdownMenuCheckboxItem key={kind} checked={kinds.includes(kind)} onSelect={(event) => event.preventDefault()}
-                  onCheckedChange={(checked) => { setUrl({ kind: (checked ? [...kinds, kind] : kinds.filter((value) => value !== kind)).join(","), page: "1" }) }}>
-                  {kindLabel(kind)}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.statusLabel")} className="min-w-44">
-          <SelectMenu value={status} onChange={(value) => setUrl({ status: value || "all", page: "1" })} ariaLabel={t("admin.errors.filter.status")}
-            options={[{ value: "", label: t("admin.errors.filter.statusAll") }, ...ERROR_STATUSES.map((value) => ({ value, label: t(`admin.errors.status.${value}`) }))]} />
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.periodLabel")} className="min-w-44">
-          <SelectMenu value={period} onChange={(value) => setUrl({ period: value, page: "1" })} ariaLabel={t("admin.errors.filter.period")}
-            options={[{ value: "", label: t("admin.errors.filter.periodAll") }, ...PERIOD_KEYS.map((value) => ({ value, label: t(`admin.errors.filter.period${cap(value)}`) }))]} />
-        </FilterField>
-        <span className="ml-auto flex items-center gap-3 pb-2 text-xs text-muted-foreground">
-          {newCount > 0 && <Button type="button" variant="outline" size="sm" onClick={showNew}>{tPlural("admin.errors.newGroups", newCount)}</Button>}
-          <span data-stream-mode={mode}>{t(`admin.errors.stream.${mode}`)}</span>
-        </span>
-      </div>
-
-      {canWrite && selected.size > 0 && <div className="mb-3"><SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
-        {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
-      </SelectionBar></div>}
-
-      <TableWrap label={t("admin.errors.table")} rows={10} className="min-h-0">
-        <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
+    <div className="ib-index">
+      <TableWrap fill label={t("admin.errors.table")} rows={10} className="min-h-0" toolbar={toolbar}
+        footer={data && !failed ? <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} /> : null}>
+        <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table ib-table--fixed" style={{ width: cols.reduce((sum, column) => sum + WIDTHS[column], canWrite ? 44 : 0), minWidth: "100%" }}>
+          <colgroup>{canWrite && <col style={{ width: 44 }} />}{cols.map((column) => <col key={column} style={{ width: WIDTHS[column] }} />)}</colgroup>
           <thead>
             <tr>
               {canWrite && <th scope="col" className="w-10"><Checkbox aria-label={t("admin.table.selectAll")} checked={allSelected} disabled={allIds.length === 0} onChange={() => setSelected(allSelected ? new Set() : new Set(allIds))} /></th>}
-              <SortTh label={t("admin.errors.col.kind")} field="kind" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.title")} field="title" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.status")} field="status" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.occurrences")} field="occurrences" activeField={sortField} direction={sortDir} onSort={sort} num />
-              <SortTh label={t("admin.errors.col.lastSeen")} field="lastSeen" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.firstSeen")} field="firstSeen" activeField={sortField} direction={sortDir} onSort={sort} />
+              {cols.map((column) => <SortTh key={column} label={t(`admin.errors.col.${column}`)} field={column} activeField={sortField} direction={sortDir} onSort={sort} />)}
             </tr>
           </thead>
-          {state ? <TableState colSpan={canWrite ? 7 : 6} kind={state}
+          {state ? <TableState colSpan={cols.length + (canWrite ? 1 : 0)} kind={state}
             message={state === "error" ? t("admin.errors.loadError") : t(filtered ? "admin.errors.emptyFiltered" : "admin.errors.empty")}
-            error={failed?.cause} onRetry={resync} /> : (
+            picture={filtered ? "search" : "table"} onReset={filtered ? resetFilters : undefined} error={failed?.cause} onRetry={resync} /> : (
             <tbody>
               {rows.map((group) => (
                 <tr key={group.ID} aria-selected={selected.has(group.ID) || undefined}>
                   {canWrite && <td><Checkbox aria-label={t("admin.table.selectRow", { name: group.Title })} checked={selected.has(group.ID)} onChange={() => toggleOne(group.ID)} /></td>}
-                  <td><KindBadge kind={group.Kind} /></td>
-                  <td className="max-w-xl !whitespace-normal py-1">
-                    <a href={errorGroupHref(group.ID, request)} className="break-words font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{group.Title}</a>
-                    {group.Source && <div className="break-all font-mono text-xs text-muted-foreground">{group.Source}</div>}
-                  </td>
-                  <td>
-                    <StatusSwitch status={group.Status} readOnly={!canWrite} label={t("admin.errors.statusFor", { title: group.Title })} onChange={(next) => queue.set(group.ID, group.Status, next)} />
-                  </td>
-                  <td className="ib-table__num">{formatNumber(group.Occurrences)}</td>
-                  <td className="ib-table__dim"><TimeText iso={group.LastSeenAt}>{formatDateTime(group.LastSeenAt)}</TimeText></td>
-                  <td className="ib-table__dim"><TimeText iso={group.FirstSeenAt}>{formatDateTime(group.FirstSeenAt)}</TimeText></td>
+                  {cols.map((column) => <td key={column} className={column === "title" ? "ib-table__primary" : column === "lastSeen" || column === "firstSeen" ? "ib-table__dim" : undefined}>{cell(group, column)}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -224,7 +223,6 @@ export function ErrorGroupsList() {
       <ConfirmDialog open={bulk !== null} onCancel={() => { if (!bulkBusy) setBulk(null) }} tone={bulk === "ignore" ? "danger" : "default"} busy={bulkBusy} busyLabel={t("busy.applying")} error={bulkError}
         title={bulk ? tPlural(`admin.errors.bulk.${bulk}.title`, selected.size) : ""} description={bulk ? t(`admin.errors.bulk.${bulk}.body`) : undefined}
         confirmLabel={bulk ? t(`admin.errors.bulk.${bulk}.confirm`) : ""} onConfirm={() => void runBulk()} />
-      {data && !failed && <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} />}
     </div>
   )
 }

@@ -1,11 +1,11 @@
-import { UI_LOCALE } from "@/lib/locale"
+import { getLocale } from "@/lib/language"
 import type { Metric } from "@/api/platformAnalyticsOverview"
 import { t } from "@/i18n/t"
 
-const number = new Intl.NumberFormat(UI_LOCALE)
+const number = () => new Intl.NumberFormat(getLocale())
 
 export function formatCount(value: number | null | undefined): string {
-  return value === null || value === undefined ? "–" : number.format(value)
+  return value === null || value === undefined ? "–" : number().format(value)
 }
 
 type Delta = { text: string; tone: "up" | "down" | "flat" }
@@ -22,14 +22,14 @@ export function deltaOf(metric: Metric | undefined, inverse = false): Delta | un
   const rising = change > 0
   const tone = rising !== inverse ? "up" : "down"
   const sign = rising ? "+" : "−"
-  if (metric.Previous === 0) return { text: `${sign}${number.format(Math.abs(change))}`, tone }
-  return { text: `${sign}${number.format(Math.round((Math.abs(change) / metric.Previous) * 100))}%`, tone }
+  if (metric.Previous === 0) return { text: `${sign}${number().format(Math.abs(change))}`, tone }
+  return { text: `${sign}${number().format(Math.round((Math.abs(change) / metric.Previous) * 100))}%`, tone }
 }
 
 /** "was 10" under a tile; nothing for all time. */
 export function previousLine(metric: Metric | undefined): string | undefined {
   if (!metric || metric.Previous === null) return undefined
-  return t("admin.platformAnalytics.overview.was", { previous: number.format(metric.Previous) })
+  return t("admin.platformAnalytics.overview.was", { previous: number().format(metric.Previous) })
 }
 
 /** The change of one headline number against the previous period of "Compare with the previous period"; none without a previous report or a number. */

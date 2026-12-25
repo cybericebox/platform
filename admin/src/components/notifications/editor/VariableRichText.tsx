@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -11,7 +12,6 @@ import {
   type VariableDef,
 } from "./variableUtils";
 import { cn } from "@/utils/cn";
-import { t } from "@/i18n/t";
 import { Braces, ChevronDown } from "lucide-react";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { VariablePickerMenu } from "./VariablePickerMenu";
@@ -38,6 +38,7 @@ export function VariableRichText({
   error,
   dotted = false,
 }: Props) {
+  const t = useT()
   const errorId = useId();
   const divRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -213,7 +214,7 @@ export function VariableRichText({
         onMouseUp={() => { const selection = window.getSelection(); if (selection?.rangeCount) savedRangeRef.current = selection.getRangeAt(0).cloneRange() }}
         data-placeholder={placeholder}
         className={cn(
-          "variable-richtext min-h-[2rem] px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground",
+          "variable-richtext min-h-8 pointer-coarse:min-h-11 px-3 py-[5px] text-sm rounded-md border border-border bg-card text-foreground",
           "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           "[&_.var-pill]:mx-0.5 [&_.var-pill]:rounded [&_.var-pill]:border [&_.var-pill]:border-transparent [&_.var-pill]:bg-[var(--ib-warn-bg)] [&_.var-pill]:px-1 [&_.var-pill]:text-[var(--ib-warn)]",
           "[&_.var-pill-invalid]:border-destructive/40 [&_.var-pill-invalid]:bg-destructive/10 [&_.var-pill-invalid]:text-destructive [&_.var-pill-invalid]:underline [&_.var-pill-invalid]:decoration-wavy dark:[&_.var-pill-invalid]:border-destructive/50 dark:[&_.var-pill-invalid]:bg-destructive/15 dark:[&_.var-pill-invalid]:text-destructive",

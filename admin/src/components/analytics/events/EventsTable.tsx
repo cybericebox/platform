@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { CsvExportButton, type Column } from "@/components/analytics"
 import { PagedTable } from "@/components/analytics/PagedTable"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
-import { t } from "@/i18n/t"
 import type { EventAnalyticsRow } from "@/api/platformAnalyticsCatalog"
 import { formatCount, formatDateTime, formatDuration, formatPercent } from "./format"
 
@@ -14,13 +14,16 @@ export function eventHref(id: string): string {
 
 /** The event's own analytics: the /manage/analytics page of its site. */
 export function EventAnalyticsLink({ tag }: { tag: string }) {
+  const t = useT()
   return <EventSiteLink tag={tag} path="/manage/analytics" tooltip={t("admin.platformAnalytics.events.openAnalytics")} />
 }
 
+const STATUSES = ["not_published", "published", "started", "finished", "withdrawn"]
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null)
 
 /** The per-event table: every event of the period with its aggregates, paged, searched and sorted on the server. */
 export function EventsTable() {
+  const t = useT()
   const columns: Column<EventAnalyticsRow>[] = [
     { key: "name", header: t("admin.platformAnalytics.events.col.name"), sortValue: (row) => row.Name || row.Tag,
       cell: (row) => <Link href={eventHref(row.ID)} className="font-medium text-primary hover:underline">{row.Name || row.Tag}</Link> },
@@ -39,7 +42,8 @@ export function EventsTable() {
     { key: "analytics", header: t("admin.platformAnalytics.events.col.analytics"), cell: (row) => <EventAnalyticsLink tag={row.Tag} /> },
   ]
   return <PagedTable<EventAnalyticsRow> section="events" path="table" columns={columns} rowKey={(row) => row.ID} title={t("admin.platformAnalytics.events.table.title")} hint={t("admin.platformAnalytics.events.table.hint")}
-    actions={({ loading, error, empty }) => <CsvExportButton section="events" table="events" disabled={loading || !!error || empty} />}
-    ariaLabel={t("admin.platformAnalytics.events.table.title")} emptyMessage={t("admin.platformAnalytics.events.table.empty")} errorMessage={t("admin.platformAnalytics.events.table.error")}
+    filters={[{ key: "status", label: t("admin.platformAnalytics.events.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.events.lifecycle.${value}`) })) }]}
+    actions={({ loading, error, empty, params }) => <CsvExportButton section="events" table="events" params={params} disabled={loading || !!error || empty} />}
+    ariaLabel={t("admin.platformAnalytics.events.table.title")} emptyMessage={t("admin.platformAnalytics.events.table.empty")} notFoundMessage={t("admin.platformAnalytics.events.table.notFound")} errorMessage={t("admin.platformAnalytics.events.table.error")}
     searchLabel={t("admin.platformAnalytics.events.table.search")} defaultSort={{ field: "start", direction: "desc" }} />
 }

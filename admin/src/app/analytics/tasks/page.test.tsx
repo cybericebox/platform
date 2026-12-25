@@ -23,7 +23,7 @@ const dead = row({ ExerciseID: "x2", TaskID: "t2", Exercise: "Crypto", Task: "Br
 const report: TasksAnalytics = {
   Period: period,
   Totals: { TasksUsed: 2, Uses: 4, Attempts: 45, Solves: 9, NeverSolved: 1, SolveRate: 0.6 },
-  Categories: ["crypto", "web"], Levels: ["trivial", "easy", "medium", "hard", "insane"],
+  Categories: ["crypto", "web"], Levels: ["elementary", "easy", "medium", "hard", "expert"],
   Tasks: [row({}), dead], TasksTotal: 2, TasksLimit: 200,
   Unsolved: [dead], UnsolvedTotal: 1,
   ByCategory: [{ Category: "web", Tasks: 1, Uses: 3 }, { Category: "crypto", Tasks: 1, Uses: 1 }],
@@ -38,11 +38,20 @@ const empty: TasksAnalytics = {
 function serve(overview: TasksAnalytics) {
   mocks.apiGet.mockImplementation((path: string) => String(path).startsWith("/api/analytics/tasks/table")
     ? Promise.resolve({ Items: overview.Tasks, Total: overview.TasksTotal, Page: 1, PageSize: 25 })
-    : Promise.resolve(overview))
+    : String(path).startsWith("/api/analytics/tasks/unsolved")
+      ? Promise.resolve({ Items: overview.Unsolved, Total: overview.UnsolvedTotal, Page: 1, PageSize: 25 })
+      : Promise.resolve(overview))
 }
 const tableCalls = () => mocks.apiGet.mock.calls.map((c) => String(c[0])).filter((path) => path.startsWith("/api/analytics/tasks/table"))
 
 beforeEach(() => mocks.apiGet.mockReset())
+
+/** «Фільтр» → the field → one of its values. */
+async function addFilter(field: string, value: string) {
+  fireEvent.click(screen.getAllByRole("button", { name: "Фільтр" })[0])
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: new RegExp(`^${field}`) }))
+  fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`^${value}`) }))
+}
 
 describe("platform analytics: task catalog", () => {
   it("shows the crest while loading", async () => {
@@ -68,18 +77,18 @@ describe("platform analytics: task catalog", () => {
     expect(within(unsolved).getByText("Broken RSA")).toBeInTheDocument()
     expect(within(unsolved).queryByText("Login bypass")).toBeNull()
     expect((await screen.findAllByTestId("echart")).length).toBe(2)
-    expect(screen.getAllByRole("button", { name: "Експорт CSV" })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: "Дії сторінки" })).toHaveLength(2)
   })
 
   it("filters by category and level through the request, the options come from the response", async () => {
     serve(report)
     render(<Page />)
     await screen.findByRole("table", { name: "Використання й калібрування" })
-    fireEvent.keyDown(screen.getByRole("button", { name: "Категорія" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "web" }))
+    await addFilter("Теги", "web")
     await waitFor(() => expect(tableCalls().at(-1)).toMatch(/category=web/))
-    fireEvent.keyDown(screen.getAllByRole("button", { name: "Рівень" })[0], { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Складний" }))
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    await addFilter("Рівень", "Складний")
     await waitFor(() => expect(tableCalls().at(-1)).toMatch(/category=web&level=hard/))
   })
 
@@ -87,11 +96,11 @@ describe("platform analytics: task catalog", () => {
     serve(report)
     render(<Page />)
     const usage = await screen.findByRole("table", { name: "Використання й калібрування" })
-    expect(screen.getByText("Усього: 2")).toBeInTheDocument()
+    expect(screen.getAllByText("Усього: 2")[0]).toBeInTheDocument()
     expect(tableCalls()[0]).toMatch(/page=1.*pageSize=25.*sortBy=eventsUsed.*sortDir=desc/)
     fireEvent.click(within(usage).getByRole("button", { name: /Спроби/ }))
     await waitFor(() => expect(tableCalls().some((path) => path.includes("sortBy=attempts"))).toBe(true))
-    fireEvent.change(screen.getByLabelText("Пошук за завданням"), { target: { value: "sql" } })
+    fireEvent.change(screen.getAllByRole("searchbox", { name: "Пошук за завданням" })[0], { target: { value: "sql" } })
     await waitFor(() => expect(tableCalls().some((path) => path.includes("search=sql") && path.includes("page=1"))).toBe(true))
   })
 

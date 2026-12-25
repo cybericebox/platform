@@ -17,19 +17,20 @@
  *   (new)       → editable; Save button; type selector visible
  */
 
+import { useT } from "@/i18n/useT"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { Send, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
+import { History, Send, Trash2 } from "lucide-react"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
 import { NotFoundBlock } from "@/components/ErrorPage"
-import { Alert } from "@/components/ui/alert"
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { TestNotificationModal } from "@/components/notifications/editor/TestNotificationModal"
@@ -48,7 +49,7 @@ import { VariableRichText } from "@/components/notifications/editor/VariableRich
 import { InAppBodyEditor } from "@/components/notifications/editor/InAppBodyEditor"
 import { NotificationPreview } from "@/components/notifications/editor/NotificationPreview"
 import { templateFieldError, validTemplateLink } from "@/components/notifications/editor/templateValidation"
-import { popInDuration } from "@/components/notifications/popInDuration"
+import { popInDuration } from "@/components/user-menus/inboxModel"
 import { NotificationAppearancePicker } from "@/components/notifications/editor/NotificationAppearancePicker"
 import { useNotificationTypes } from "@/components/notifications/templateTypes"
 import { notifTypeLabel } from "@/utils/notifType"
@@ -60,12 +61,15 @@ import { sameTemplateValue } from "@/lib/templateEditorState"
 import { SaveButton } from "@/components/ui/save-button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
+import { PageMenu } from "@/components/ui/page-menu"
+import { TemplateFrame } from "@/components/notifications/editor/TemplateFrame"
 import { FieldHelp } from "@/components/ui/field-help"
 import { toast } from "@/components/ui/toast"
 
 // ── Detail inner component (needs Suspense for useSearchParams) ───────────────
 
 function Detail({ id, initialType = "" }: { id: string; initialType?: string }) {
+  const t = useT()
   const router = useRouter()
   const canWrite = useRole().can("notifications.templates.write")
 
@@ -81,6 +85,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   const [versionRevision, setVersionRevision] = useState(0)
   const [publishOpen, setPublishOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
 
   // ── Load nonce — incremented whenever we (re)populate form from server data ──
   // Changing this causes mount-initialized editors (VariableRichText) to remount
@@ -96,6 +101,10 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   const [notificationType, setNotificationType] = useState(initialType)
   const [title, setTitle] = useState("")
   const [body, setBody] = useState("")
+  const [titleEn, setTitleEn] = useState("")
+  const [bodyEn, setBodyEn] = useState("")
+  // Which language of the two text fields is shown (and previewed).
+  const [textLang, setTextLang] = useState<"uk" | "en">("uk")
   const [link, setLink] = useState("")
   const [icon, setIcon] = useState("bell")
   const [tone, setTone] = useState("neutral")
@@ -119,6 +128,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         setNotificationType(tpl.NotificationType)
         setTitle(tpl.Title)
         setBody(tpl.Body)
+        setTitleEn(tpl.TitleEn)
+        setBodyEn(tpl.BodyEn)
         setLink(tpl.Link)
         setIcon(tpl.Icon)
         setTone(tpl.Tone)
@@ -170,6 +181,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       const payload = {
         Title:         title,
         Body:          body,
+        TitleEn:       titleEn,
+        BodyEn:        bodyEn,
         Link:          link,
         Icon:          icon,
         Tone:          tone,
@@ -210,8 +223,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       await deleteInAppTemplate(template.ID)
       toast.success(t("admin.notif.tpl.draftDeleted"))
       router.replace("/notifications/templates/in-app")
-    } catch {
-      toast.error(t("admin.notif.tpl.deleteError"))
+    } catch (cause) {
+      toast.error(errorOr(cause, t("admin.notif.tpl.deleteError")))
     } finally {
       setBusyAction("")
       setDeleteOpen(false)
@@ -243,6 +256,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       // Re-sync form state from the rolled-back template
       setTitle(updated.Title)
       setBody(updated.Body)
+      setTitleEn(updated.TitleEn)
+      setBodyEn(updated.BodyEn)
       setLink(updated.Link)
       setIcon(updated.Icon)
       setTone(updated.Tone)
@@ -275,6 +290,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         NotificationType: template.NotificationType,
         Title:         title,
         Body:          body,
+        TitleEn:       titleEn,
+        BodyEn:        bodyEn,
         Link:          link,
         Icon:          icon,
         Tone:          tone,
@@ -313,13 +330,13 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
   if (loading) {
     return (
-      <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
+      <LoadingArea className="h-full" label={t("admin.loading")} />
     )
   }
 
   if (loadError) {
     return (
-      <div className="frost-panel frost-in flex h-full flex-col rounded-lg p-8">
+      <div className="flex h-full flex-col">
         <Link href="/notifications/templates/in-app" className="text-sm text-primary hover:underline">{t("admin.notif.back.inappTemplates")}</Link>
         <LoadError error={loadError.cause} className="flex-1" onRetry={() => { setLoadError(null); setLoading(true); load() }} />
       </div>
@@ -328,7 +345,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
   if (notFound) {
     return (
-      <div className="frost-panel frost-in flex h-full flex-col rounded-lg p-8">
+      <div className="flex h-full flex-col">
         <NotFoundBlock title={t("admin.notif.tpl.notFound")} />
       </div>
     )
@@ -339,6 +356,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   const isDraft    = template?.Status === "draft"
   const isDirty = template
     ? title !== template.Title || body !== template.Body || link !== template.Link
+      || titleEn !== template.TitleEn || bodyEn !== template.BodyEn
       || icon !== template.Icon || tone !== template.Tone || accentColor !== template.AccentColor
       || surface !== template.Surface || autoDismissMs !== (template.AutoDismissMs == null ? null : popInDuration(template.AutoDismissMs))
       || dismissible !== (template.Dismissible ?? true) || !sameTemplateValue(actions, template.Actions ?? [])
@@ -347,23 +365,20 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   // ── Main layout ───────────────────────────────────────────────────────────
 
   return (
-    <div className="frost-panel frost-in rounded-lg p-6">
-
-      <PageHeader
+    <TemplateFrame header={<PageHeader onTitleLine="always"
         crumbs={[
           { label: t("admin.notif.tpl.inapp"), href: "/notifications/templates/in-app" },
           { label: notificationType ? notifTypeLabel(notificationType) : t("admin.notif.tpl.choose") },
         ]}
         title={notificationType ? notifTypeLabel(notificationType) : t("admin.notif.tpl.choose")}
-        sub={template ? <StatusPill status={template.Status} label={t(statusLabelKey(template.Status))} /> : undefined}
+        badge={template ? <StatusPill status={template.Status} label={t(statusLabelKey(template.Status))} /> : undefined}
+        help={template && canWrite && isReadOnly ? t("admin.notif.tpl.readonlyHint") : undefined}
         actions={<>
-          {/* Send test: shown when a template is loaded */}
-          {template !== null && canWrite && (
-            <Button variant="outline" onClick={() => setTestOpen(true)}>
-              <Send aria-hidden className="mr-2 h-4 w-4" />
-              {t("admin.notif.test.button")}
-            </Button>
-          )}
+          <PageMenu items={[
+            template !== null && canWrite && { label: t("admin.notif.test.button"), icon: Send, onSelect: () => setTestOpen(true) },
+            template !== null && { label: t("admin.notif.versions.title"), icon: History, onSelect: () => setVersionsOpen(true) },
+            isDraft && canWrite && { label: t("admin.notif.tpl.deleteDraft"), icon: Trash2, danger: true, onSelect: () => setDeleteOpen(true) },
+          ]} />
           {/* Save becomes the primary action only when there are local changes. */}
           {!isReadOnly && (
             <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
@@ -376,13 +391,6 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
               {t("admin.notif.tpl.publish")}
             </Button>
           )}
-          {/* A saved draft can be discarded; the published version stays live. */}
-          {isDraft && !isNew && canWrite && (
-            <Button variant="outline" onClick={() => setDeleteOpen(true)} disabled={busy}>
-              <Trash2 aria-hidden className="mr-2 h-4 w-4" />
-              {t("admin.notif.tpl.deleteDraft")}
-            </Button>
-          )}
           {/* Edit: published/unpublished → open (or create) the type's draft */}
           {canWrite && isReadOnly && (
             <Button onClick={() => void handleEdit()} busy={busyAction === "edit"} busyLabel={t("busy.opening")} disabled={busy}>
@@ -390,18 +398,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             </Button>
           )}
         </>}
-      />
-
-      {/* ── Read-only notice: one orange warning under the header ── */}
-      {template && isReadOnly && (
-        <Alert variant="warning" data-testid="body-readonly" className="mb-5">
-          {t("admin.notif.tpl.readonlyHint")}
-        </Alert>
-      )}
-
-      {template && <TemplateVersions channel="in-app" notificationType={template.NotificationType} currentId={template.ID}
-        canWrite={canWrite} dirty={isDirty} busy={busy} refreshKey={versionRevision} onRestore={handleRollback} />}
-
+      />}
+      form={isReadOnly ? null : <div className="space-y-5">
       {/* ── Type selector (new template only) ── */}
       {isNew && (
         <div className="mb-4">
@@ -420,11 +418,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         </div>
       )}
 
-      {/* ── Two-column editor layout ── */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]">
 
-        {/* ── Left column: editor fields ── */}
-        <div className="space-y-5 min-w-0">
 
 
           {/* Editable fields wrapper — inert when read-only */}
@@ -434,36 +428,79 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             className={isReadOnly ? "opacity-60 space-y-5" : "space-y-5"}
           >
 
-            {/* Title */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                {t("admin.notif.tpl.title")}
-              </label>
-              <VariableRichText
-                key={`title-${loadNonce}`}
-                error={templateFieldError(title, inAppVariables)}
-                value={title}
-                onChange={setTitle}
-                variables={inAppVariables}
-                placeholder={t("admin.notif.tpl.title")}
-                dotted
-              />
-            </div>
+            {/* Title and body, in Ukrainian and (optionally) in English */}
+            <Tabs value={textLang} onValueChange={(value) => setTextLang(value as "uk" | "en")}>
+              <TabsList aria-label={t("admin.notif.tpl.textLanguage")}>
+                <TabsTrigger value="uk">{t("lang.uk")}</TabsTrigger>
+                <TabsTrigger value="en">{t("lang.en")}</TabsTrigger>
+              </TabsList>
+              {/* both stay mounted: an editor keeps its text and undo history while the other language is shown */}
+              <TabsContent value="uk" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
+                {/* Title */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.title")}
+                  </label>
+                  <VariableRichText
+                    key={`title-${loadNonce}`}
+                    error={templateFieldError(title, inAppVariables)}
+                    value={title}
+                    onChange={setTitle}
+                    variables={inAppVariables}
+                    placeholder={t("admin.notif.tpl.title")}
+                    dotted
+                  />
+                </div>
 
-            {/* Body */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                {t("admin.notif.tpl.body")}
-              </label>
-              <InAppBodyEditor
-                key={`body-${loadNonce}`}
-                error={templateFieldError(body, inAppVariables)}
-                value={body}
-                onChange={setBody}
-                variables={inAppVariables}
-                disabled={isReadOnly}
-              />
-            </div>
+                {/* Body */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.body")}
+                  </label>
+                  <InAppBodyEditor
+                    key={`body-${loadNonce}`}
+                    error={templateFieldError(body, inAppVariables)}
+                    value={body}
+                    onChange={setBody}
+                    variables={inAppVariables}
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </TabsContent>
+              <TabsContent value="en" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
+                <p className="text-xs text-muted-foreground">{t("admin.notif.tpl.englishHint")}</p>
+                {/* Title */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.title")}
+                  </label>
+                  <VariableRichText
+                    key={`title-en-${loadNonce}`}
+                    error={templateFieldError(titleEn, inAppVariables)}
+                    value={titleEn}
+                    onChange={setTitleEn}
+                    variables={inAppVariables}
+                    placeholder={t("admin.notif.tpl.title")}
+                    dotted
+                  />
+                </div>
+
+                {/* Body */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.body")}
+                  </label>
+                  <InAppBodyEditor
+                    key={`body-en-${loadNonce}`}
+                    error={templateFieldError(bodyEn, inAppVariables)}
+                    value={bodyEn}
+                    onChange={setBodyEn}
+                    variables={inAppVariables}
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </TabsContent>
+            </Tabs>
 
             {/* Link */}
             <div>
@@ -492,7 +529,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 <label htmlFor="notification-popin-seconds" className="block text-sm font-medium text-foreground">{t("admin.notif.inapp.autoDismissMs")}</label>
                 <FieldHelp text={t("admin.notif.inapp.popInHelp")} />
               </div>
-              <input
+              <Input
                 id="notification-popin-seconds"
                 type="number"
                 min="3"
@@ -508,7 +545,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                   }
                 }}
                 placeholder={t("admin.notif.inapp.autoDismissPlaceholder")}
-                className="h-10 w-40 rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="w-40"
               />
             </div>}
 
@@ -521,7 +558,6 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 </div>
                 <Button
                   variant="outline"
-                  size="sm"
                   onClick={addAction}
                   type="button"
                   disabled={actions.length >= 1}
@@ -532,25 +568,24 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
               <div className="space-y-2" role="group" aria-label={t("admin.notif.inapp.actions")} aria-invalid={formError && actions.length > 1} aria-describedby={formError && actions.length > 1 ? "inapp-action-count-error" : undefined}>
                 {actions.map((action, i) => (
                   <div key={i} className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                    <FieldValidation label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })} error={formError && !action.label.trim() ? t("admin.notif.inapp.actionsInvalid") : ""}><input
+                    <FieldValidation label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })} error={formError && !action.label.trim() ? t("admin.notif.inapp.actionsInvalid") : ""}><Input
                       type="text"
                       value={action.label}
                       onChange={(e) => updateAction(i, "label", e.target.value)}
                       placeholder={t("admin.notif.inapp.actionLabel")}
                       aria-label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })}
-                      className="min-w-0 w-full rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="min-w-0"
                     /></FieldValidation>
-                    <FieldValidation label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })} error={(formError && (!/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) || (rejectedLinks && !validTemplateLink(action.href)) ? t("admin.notif.inapp.actionsInvalid") : ""}><input
+                    <FieldValidation label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })} error={(formError && (!/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) || (rejectedLinks && !validTemplateLink(action.href)) ? t("admin.notif.inapp.actionsInvalid") : ""}><Input
                       type="text"
                       value={action.href}
                       onChange={(e) => updateAction(i, "href", e.target.value)}
                       placeholder={t("admin.notif.inapp.actionHref")}
                       aria-label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })}
-                      className="min-w-0 w-full rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="min-w-0"
                     /></FieldValidation>
                     <Button
                       variant="outline"
-                      size="sm"
                       onClick={() => removeAction(i)}
                       type="button"
                     >
@@ -563,21 +598,12 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             </div>
 
           </div>
-        </div>
-
-        {/* ── Right column: live in-app preview ── */}
-        <div className="min-w-0">
-          <div className="mb-2 text-sm font-semibold text-foreground">
-            {t("admin.notif.editor.previewInApp")}
-          </div>
-          <div className="sticky top-4">
-            <NotificationPreview inApp={{
-              title, body, link, icon, tone, accentColor, surface, autoDismissMs, actions, previewValues,
-            }} />
-          </div>
-        </div>
-
-      </div>
+      </div>}
+      preview={<NotificationPreview inApp={{
+              title: (textLang === "en" && titleEn) || title, body: (textLang === "en" && bodyEn) || body, link, icon, tone, accentColor, surface, autoDismissMs, actions, previewValues,
+            }} />}>
+      {template && <TemplateVersions channel="in-app" notificationType={template.NotificationType} currentId={template.ID} open={versionsOpen} onOpenChange={setVersionsOpen}
+        canWrite={canWrite} dirty={isDirty} busy={busy} refreshKey={versionRevision} onRestore={handleRollback} />}
 
       <ConfirmDialog open={publishOpen} onCancel={() => setPublishOpen(false)}
         busy={busyAction === "publish"} busyLabel={t("busy.publishing")}
@@ -603,7 +629,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
           templateId={template?.ID}
         />
       )}
-    </div>
+    </TemplateFrame>
   )
 }
 
@@ -617,6 +643,7 @@ function RouteDetail() {
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <RequirePermission
       perm="notifications.templates.read"
@@ -624,7 +651,7 @@ export default function Page() {
     >
       <Suspense
         fallback={
-          <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
+          <LoadingArea className="h-full" label={t("admin.loading")} />
         }
       >
         <RouteDetail />

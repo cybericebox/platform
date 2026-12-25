@@ -1,14 +1,15 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import type { InfrastructureResource, KindHours } from "./types"
 
 const P = "admin.platformAnalytics.infrastructure."
 
 /** Active hours split by lab kind: event teams, the moderators team and catalog test labs. */
 export function KindHoursBlock({ res }: { res: InfrastructureResource }) {
+  const t = useT()
   const rows = res.data?.StandHours.Kinds
   const columns: Column<KindHours>[] = [
     { key: "kind", header: t(P + "kinds.kind"), sortValue: (row) => t(P + `kinds.${row.Kind}`), cell: (row) => <span className="font-medium text-foreground">{t(P + `kinds.${row.Kind}`)}</span> },

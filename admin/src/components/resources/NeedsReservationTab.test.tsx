@@ -26,7 +26,8 @@ describe("NeedsReservationTab", () => {
 
   it("hides the action without read access", () => {
     render(<NeedsReservationTab events={[event({})]} error={null} onRetry={vi.fn()} canRead={false} onEdit={vi.fn()} />)
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.getByRole("cell", { name: "Cup" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /admin.resources.editor.open/ })).not.toBeInTheDocument()
   })
 })
 

@@ -4,7 +4,11 @@
 // and the browser stores/sends the host-scoped __Host-session cookie. No
 // silent-auth bootstrap — a plain credentialed fetch is authoritative.
 
+import { actionToConfirm, confirmIdentity } from "@/lib/identityConfirm"
+import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
+import { needSecondFactor, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { apiOrigin, idOrigin } from "@/lib/origins"
+import { SECOND_FACTOR_ENROLMENT_REQUIRED, secondFactorRedirectTarget } from "@/lib/signInRedirect"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { COOKIE_RETURN_TO } from "@/lib/storageKeys"
 import { fetchWithOverloadRetry, parseRetryAfterSeconds } from "./retry"
@@ -43,6 +47,16 @@ export class ApiError extends Error {
 //   retry: false — return the first answer (a caller that retries on its own).
 export type ApiOptions = { required?: boolean; retry?: boolean }
 
+// STEP_UP_REQUIRED (HTTP 401): the action needs a fresh confirmation (POST /api/auth/step-up), the session is alive. It is
+// never sent to the sign-in page: request() asks for the confirmation (lib/identityConfirm) and repeats the request once;
+// a caller sees this code only when the person cancelled.
+export const STEP_UP_REQUIRED = 53801
+
+export { SECOND_FACTOR_NEEDED }
+
+// The confirmation itself never asks for a confirmation.
+const STEP_UP_PATH = "/api/auth/step-up"
+
 // portless strips the port from a URL and forces https:, matching the backend's
 // expectations for return_to (port-free, https-only). Returns the input unchanged
 // in non-browser contexts (SSR/static export safety).
@@ -78,23 +92,46 @@ function redirectToSignInPage(signInUrl: string | null): void {
   window.location.replace(signInUrl || `${idOrigin}/sign-in/`)
 }
 
+// A super admin without a second factor is held at enrolment: the backend answers 403 with
+// SECOND_FACTOR_ENROLMENT_REQUIRED. The browser goes to the ID second-factor page and comes
+// back to the current page afterwards. replace() keeps the held page out of the history.
+export function redirectToSecondFactor(): void {
+  if (typeof window === "undefined") return
+  const target = secondFactorRedirectTarget(portless(window.location.href))
+  if (target) window.location.replace(target)
+}
+
 /** Shared by JSON requests and the progress-reporting multipart upload. */
 export function redirectRequiredAuth(signInUrl: string | null): void {
   writeReturnToCookie()
   redirectToSignInPage(signInUrl)
 }
 
+// The envelope of a refusal, read from a copy so the body stays for finishRequest.
+async function envelopeOf(res: Response): Promise<{ Status?: { Code?: number } } | null> {
+  try {
+    return JSON.parse(await res.clone().text()) as { Status?: { Code?: number } } | null
+  } catch {
+    return null
+  }
+}
+
 // Shared by request() and apiPostMultipart(): 401 redirect, then envelope
 // unwrap into ApiError/Data. Split out so the multipart path can skip the
 // JSON-only fetch() call above without duplicating this logic.
-async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
+// byPerson: the answer to something the person did (a change, a download), not to a page reading its data.
+async function finishRequest<T>(res: Response, opts: ApiOptions, repeat?: () => Promise<T>, byPerson = true): Promise<T> {
   if (isUnreachableResponse(res.status, res.headers.get("X-Request-ID"), res.headers.get("Retry-After"))) reportServiceUnavailable()
 
   // Centralized auth handling: required (default true) → write cib_return_to cookie
   // and redirect to sign-in. Returning a never-resolving promise stops the
   // caller's success/catch paths from running while the browser navigates away.
   // required:false → fall through to throw ApiError so callers treat it as anon.
-  if (res.status === 401 && (opts.required ?? true)) {
+  // A step-up request is no dead session: the person confirms it is them and the same request goes again, once.
+  const refusal = res.status === 401 && res.headers.get("content-type")?.includes("application/json") ? await envelopeOf(res) : null
+  const code401 = refusal?.Status?.Code
+  if (code401 === STEP_UP_REQUIRED && repeat && await confirmIdentity(actionToConfirm(refusal))) return repeat()
+  if (res.status === 401 && (opts.required ?? true) && code401 !== STEP_UP_REQUIRED) {
     redirectRequiredAuth(res.headers.get("X-Sign-In-URL"))
     return new Promise<never>(() => {})
   }
@@ -119,6 +156,15 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
       ? (parsed as { Status?: { Code?: number; Message?: string }; Data?: unknown })
       : undefined
 
+  if (res.status === 403 && envelope?.Status?.Code === SECOND_FACTOR_ENROLMENT_REQUIRED) {
+    redirectToSecondFactor()
+    return new Promise<never>(() => {})
+  }
+
+  // A page that cannot be read says so in its own place (LoadError); the dialog answers an action only.
+  if (byPerson && res.status === 403 && envelope?.Status?.Code === SECOND_FACTOR_NEEDED) needSecondFactor()
+  if (res.status === 403 && typeof window !== "undefined") window.dispatchEvent(new Event(ACCESS_REFUSED_EVENT))
+
   if (!res.ok) {
     throw new ApiError(
       res.status,
@@ -138,7 +184,8 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  opts: ApiOptions = {}
+  opts: ApiOptions = {},
+  confirmed = false
 ): Promise<T> {
   const url = `${BASE_URL}${path}`
 
@@ -163,7 +210,7 @@ async function request<T>(
     throw error
   }
 
-  return finishRequest<T>(res, opts)
+  return finishRequest<T>(res, opts, confirmed || path.startsWith(STEP_UP_PATH) ? undefined : () => request<T>(path, init, opts, true), (init.method ?? "GET") !== "GET")
 }
 
 // apiPostMultipart — POST a FormData body (e.g. a file upload) with the same
@@ -177,7 +224,8 @@ async function request<T>(
 export async function apiPostMultipart<T>(
   path: string,
   form: FormData,
-  opts: ApiOptions = {}
+  opts: ApiOptions = {},
+  confirmed = false
 ): Promise<T> {
   const url = `${BASE_URL}${path}`
 
@@ -189,7 +237,7 @@ export async function apiPostMultipart<T>(
     throw error
   }
 
-  return finishRequest<T>(res, opts)
+  return finishRequest<T>(res, opts, confirmed ? undefined : () => apiPostMultipart<T>(path, form, opts, true))
 }
 
 /** File name from Content-Disposition (RFC 6266: filename* wins over filename). */
@@ -211,7 +259,7 @@ export type BlobResponse = { blob: Blob; filename: string | null }
 // Errors go through finishRequest so 401 redirects and ApiError codes match
 // every other call. The API is cross-origin: the backend must list
 // Content-Disposition in Access-Control-Expose-Headers, otherwise the name is null.
-export async function apiPostBlob(path: string, body: unknown, opts: ApiOptions = {}): Promise<BlobResponse> {
+export async function apiPostBlob(path: string, body: unknown, opts: ApiOptions = {}, confirmed = false): Promise<BlobResponse> {
   const url = `${BASE_URL}${path}`
   let res: Response
   try {
@@ -225,13 +273,13 @@ export async function apiPostBlob(path: string, body: unknown, opts: ApiOptions 
     if (isNetworkOutage(error)) reportServiceUnavailable()
     throw error
   }
-  if (!res.ok) return finishRequest<never>(res, opts)
+  if (!res.ok) return finishRequest<BlobResponse>(res, opts, confirmed ? undefined : () => apiPostBlob(path, body, opts, true))
   return { blob: await res.blob(), filename: filenameFromContentDisposition(res.headers.get("Content-Disposition")) }
 }
 
 // apiGetBlob — GET a binary body (e.g. a CSV export) with the same credentials,
 // 401 redirect and ApiError conventions as apiPostBlob.
-export async function apiGetBlob(path: string, opts: ApiOptions = {}): Promise<BlobResponse> {
+export async function apiGetBlob(path: string, opts: ApiOptions = {}, confirmed = false): Promise<BlobResponse> {
   const url = `${BASE_URL}${path}`
   let res: Response
   try {
@@ -241,7 +289,7 @@ export async function apiGetBlob(path: string, opts: ApiOptions = {}): Promise<B
     if (isNetworkOutage(error)) reportServiceUnavailable()
     throw error
   }
-  if (!res.ok) return finishRequest<never>(res, opts)
+  if (!res.ok) return finishRequest<BlobResponse>(res, opts, confirmed ? undefined : () => apiGetBlob(path, opts, true))
   return { blob: await res.blob(), filename: filenameFromContentDisposition(res.headers.get("Content-Disposition")) }
 }
 

@@ -45,6 +45,8 @@ vi.mock('@/api/notifications/broadcastTemplates', async (importOriginal) => ({
 
 // useUserNames — deterministic resolution for test user IDs
 vi.mock('@/lib/userNames', () => ({
+  // The list reads the editor's name while it builds its rows.
+  fetchUserName: async (id: string) => ({ id, name: id === 'u1' ? 'Ann Lee' : id.slice(0, 8), href: `/users/detail?id=${id}` }),
   useUserNames: (ids: (string | null | undefined)[]) => {
     const map: Record<string, { id: string; name: string; href: string }> = {
       u1: { id: 'u1', name: 'Ann Lee', href: '/users/detail?id=u1' },
@@ -63,7 +65,7 @@ import { latestEmailTemplates } from '@/api/notifications/emailTemplates'
 
 // ── Import component AFTER all mocks ──────────────────────────────────────────
 import Page from './page'
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, within } from '@testing-library/react'
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -103,7 +105,7 @@ function makeEntryWithDraftAndPublished(): LatestEntry {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-beforeEach(() => { custom.list.mockReset(); custom.list.mockResolvedValue([]) })
+beforeEach(() => { custom.list.mockReset(); custom.list.mockResolvedValue([]); window.localStorage.clear(); window.history.replaceState(null, '', '/test/') })
 
 describe('Email templates grouped list page', () => {
   beforeEach(() => {
@@ -240,14 +242,21 @@ describe('custom templates beside the triggered ones', () => {
     custom.list.mockResolvedValue([customTemplate('c1', 'Технічні роботи', ['email'])])
     render(<Page />)
     await screen.findByRole('link', { name: 'Технічні роботи' })
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'admin.notif.customTpl.filter.label' }), { button: 0, ctrlKey: false })
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'admin.notif.customTpl.filter.custom' }))
+    const kind = (value: string) => screen.getByRole('checkbox', { name: new RegExp(`^admin.notif.customTpl.kind.${value}`) })
+    fireEvent.click(screen.getByRole('button', { name: 'admin.table.addFilter' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^admin.notif.customTpl.col.kind/ }))
+    await screen.findByRole('checkbox', { name: /^admin.notif.customTpl.kind.custom/ })
+    fireEvent.click(kind('custom'))
     await waitFor(() => expect(screen.queryByText('User Account Created')).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Технічні роботи' })).toBeInTheDocument()
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'admin.notif.customTpl.filter.label' }), { button: 0, ctrlKey: false })
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'admin.notif.customTpl.filter.triggered' }))
+    // Back to every type, then only the triggered ones: the filter is edited from its chip.
+    fireEvent.click(screen.getByRole('button', { name: 'admin.table.filterRemove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.table.addFilter' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^admin.notif.customTpl.col.kind/ }))
+    await screen.findByRole('checkbox', { name: /^admin.notif.customTpl.kind.triggered/ })
+    fireEvent.click(kind('triggered'))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Технічні роботи' })).not.toBeInTheDocument())
-    expect(screen.getByText('User Account Created')).toBeInTheDocument()
+    expect(await screen.findByText('User Account Created')).toBeInTheDocument()
   })
 
   it('shows a load error when the custom templates fail and retries', async () => {

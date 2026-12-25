@@ -1,11 +1,13 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Download } from "lucide-react"
-import { t } from "@/i18n/t"
 import { ApiError, apiGetBlob } from "@/api/client"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { TablePagination } from "@/components/ui/table-pagination"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -22,31 +24,33 @@ import { EmailPreview } from "@/components/notifications/editor/EmailPreview"
 import { InAppPreview } from "@/components/notifications/editor/InAppPreview"
 import { statusLabelKey } from "@/lib/templateStatus"
 import { audienceLabel } from "./AudiencePicker"
+import { BroadcastDelivery } from "./BroadcastDelivery"
 import { broadcastSample, broadcastChannelLabel, broadcastHeading, broadcastPillStatus, broadcastStatusLabel } from "./broadcastLabels"
 
 const POLL_MS = 5_000
 const DELIVERY_STATUSES: DeliveryStatus[] = ["error", "done", "waiting"]
 
 function Deliveries({ id, sending }: { id: string; sending: boolean }) {
+  const t = useT()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
   const [status, setStatus] = useState<DeliveryStatus | "">("")
   // The rows stay on screen while another page or filter loads (no blink); only the first load shows the loader.
-  const [data, setData] = useState<DeliveriesPage | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useCachedState<DeliveriesPage | null>(`broadcast:${id}:deliveries:${page}:${pageSize}:${status}`, null, true)
+  const [loading, setLoading] = useState(() => !hasCached(`broadcast:${id}:deliveries:${page}:${pageSize}:${status}`))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
   const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(`broadcast:${id}:deliveries:${page}:${pageSize}:${status}`)); setError(null) } })
     listBroadcastDeliveries(id, { page, pageSize, status })
       .then((next) => { if (active) setData(next) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [id, page, pageSize, status, reload])
+  }, [id, page, pageSize, status, reload, setData])
 
   // While the broadcast is still sending, the list refreshes together with its counters.
   useEffect(() => {
@@ -68,7 +72,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
       link.remove()
       URL.revokeObjectURL(url)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.notif.broadcast.exportError")))
+      toast.error(errorOr(err, t("admin.notif.broadcast.exportError")))
     } finally {
       setExporting(false)
     }
@@ -84,7 +88,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
         <div className="flex flex-wrap items-center gap-2">
           <SelectMenu value={status} onChange={(value) => { setStatus(value as DeliveryStatus | ""); setPage(1) }} ariaLabel={t("admin.notif.broadcast.deliveryFilter")} className="min-w-44 text-sm"
             options={[{ value: "", label: t("admin.notif.broadcast.deliveryAll") }, ...DELIVERY_STATUSES.map((value) => ({ value, label: t(`admin.notif.broadcast.delivery.${value}`) }))]} />
-          <Button type="button" variant="outline" size="sm" busy={exporting} busyLabel={t("busy.exporting")} onClick={() => void exportCsv()}><Download aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.notif.broadcast.exportCsv")}</Button>
+          <Button type="button" variant="outline" busy={exporting} busyLabel={t("busy.exporting")} onClick={() => void exportCsv()}><Download aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.notif.broadcast.exportCsv")}</Button>
         </div>
       </div>
       <div className="flex min-h-56 flex-col rounded-md border border-border" aria-busy={loading}>
@@ -93,7 +97,8 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
         ) : firstLoad ? (
           <LoadingArea compact className="flex-1" label={t("admin.loading")} />
         ) : rows.length === 0 ? (
-          <EmptyState compact className="flex-1" message={t(status ? "admin.notif.broadcast.deliveriesEmptyFiltered" : "admin.notif.broadcast.deliveriesEmpty")} />
+          <EmptyState picture={status ? "search" : "table"} className="flex-1" message={t(status ? "admin.notif.broadcast.deliveriesEmptyFiltered" : "admin.notif.broadcast.deliveriesEmpty")}
+            action={status ? <Button type="button" variant="outline" onClick={() => { setStatus(""); setPage(1) }}>{t("admin.table.resetFilters")}</Button> : undefined} />
         ) : (
           <div className="overflow-auto">
             <table className={`ib-table${loading ? " is-refreshing" : ""}`} aria-label={t("admin.notif.broadcast.deliveries")}>
@@ -126,7 +131,8 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
 }
 
 export function BroadcastDetail({ id }: { id: string }) {
-  const [broadcast, setBroadcast] = useState<Broadcast | null>(null)
+  const t = useT()
+  const [broadcast, setBroadcast] = useCachedState<Broadcast | null>(`broadcast:${id}`, null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
   const sending = broadcast?.Status === "sending"
@@ -141,7 +147,7 @@ export function BroadcastDetail({ id }: { id: string }) {
       setCancelling(false)
       toast.success(t("admin.notif.broadcast.canceled"))
     } catch (err) {
-      setCancelError(overloadOr(err, t("admin.notif.broadcast.cancel.error")))
+      setCancelError(errorOr(err, t("admin.notif.broadcast.cancel.error")))
     } finally {
       setCancelBusy(false)
     }
@@ -153,7 +159,7 @@ export function BroadcastDetail({ id }: { id: string }) {
       .then((row) => { if (!cancelled) { setBroadcast(row); setError(null) } })
       .catch((cause) => { if (!cancelled) setError({ cause }) })
     return () => { cancelled = true }
-  }, [id, reload])
+  }, [id, reload, setBroadcast])
 
   useEffect(() => {
     if (!sending) return
@@ -161,7 +167,8 @@ export function BroadcastDetail({ id }: { id: string }) {
     return () => window.clearInterval(timer)
   }, [sending])
 
-  const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
+  const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [t])
   const crumbs = (label: string) => [{ label: t("admin.notif.broadcast.title"), href: "/notifications/broadcasts" }, { label }]
 
   if (error && !broadcast) {
@@ -198,10 +205,10 @@ export function BroadcastDetail({ id }: { id: string }) {
         {fact(t("admin.notif.broadcast.channels"), broadcast.Channels.map(broadcastChannelLabel).join(", "))}
         {fact(t("admin.notif.broadcast.audience.title"), audienceLabel(broadcast.Audience))}
         {fact(t("admin.notif.broadcast.col.recipients"), broadcast.RecipientCount)}
-        {fact(t("admin.notif.broadcast.col.delivery"), <>{broadcast.SentCount} / <span className={broadcast.FailedCount > 0 ? "text-destructive" : undefined}>{broadcast.FailedCount}</span></>)}
+        {fact(t("admin.notif.broadcast.col.delivery"), <BroadcastDelivery broadcast={broadcast} />)}
         {fact(t("admin.notif.broadcast.col.author"), broadcast.CreatedByName || "—")}
-        {fact(t("admin.notif.logs.created"), new Date(broadcast.CreatedAt).toLocaleString("uk-UA"))}
-        {broadcast.FinishedAt && fact(t("admin.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString("uk-UA"))}
+        {fact(t("admin.notif.logs.created"), new Date(broadcast.CreatedAt).toLocaleString(getLocale()))}
+        {broadcast.FinishedAt && fact(t("admin.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString(getLocale()))}
       </dl>
 
       <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">

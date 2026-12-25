@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EMPTY_MAIL } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import { useMemo, useState } from "react"
 import { useUrlState } from "@/lib/useUrlState"
 import { KpiTile, SectionPage, useAnalyticsResource } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { ChannelTableBlock } from "./ChannelTableBlock"
 import { DailyBlock } from "./DailyBlock"
 import { ErrorsBlock } from "./ErrorsBlock"
@@ -17,13 +17,15 @@ import { percent, transportLabel, typeLabel } from "./labels"
 import type { MailData, MailFilters, MailOptions } from "./types"
 
 const P = "admin.platformAnalytics.mail."
+const list = (value: string) => value.split(",").filter(Boolean)
 const NO_OPTIONS: MailOptions = { Transports: [], Types: [] }
 
 function Body() {
   // The filters live in the address (?channel=&transport=&type=&tests=1), so a link carries them.
+  const t = useT()
   const [url, setUrl] = useUrlState({ channel: "", transport: "", type: "", tests: "" })
-  const filters = useMemo<MailFilters>(() => ({ channel: url.channel as MailFilters["channel"], transport: url.transport, type: url.type, includeTests: url.tests === "1" }), [url.channel, url.transport, url.type, url.tests])
-  const setFilters = (next: MailFilters) => setUrl({ channel: next.channel, transport: next.transport, type: next.type, tests: next.includeTests ? "1" : "" })
+  const filters = useMemo<MailFilters>(() => ({ channel: list(url.channel) as MailFilters["channel"], transport: list(url.transport), type: list(url.type), includeTests: url.tests === "1" }), [url.channel, url.transport, url.type, url.tests])
+  const setFilters = (next: MailFilters) => setUrl({ channel: next.channel.join(), transport: next.transport.join(), type: next.type.join(), tests: next.includeTests ? "1" : "" })
   // The query and the CSV exports carry the same filters.
   const params = useMemo(() => ({ channel: filters.channel, transport: filters.transport, type: filters.type, includeTests: filters.includeTests ? "true" : undefined }), [filters])
   const { data, previous, loading, error, reload } = useAnalyticsResource<MailData>("mail", params, { defaults: EMPTY_MAIL })
@@ -46,12 +48,12 @@ function Body() {
     </div>
     <FunnelCards funnels={data?.Funnels} loading={loading} failed={failed} />
     <DailyBlock res={res} params={params} />
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
       <ChannelTableBlock res={res} params={params} />
-      <KeyTableBlock res={res} params={params} title={t(P + "byType.title")} hint={t(P + "byType.hint")} table="by_type" keyHeader={t(P + "col.type")} label={typeLabel} rows={data?.ByType} />
+      <KeyTableBlock res={res} params={params} title={t(P + "byType.title")} hint={t(P + "byType.hint")} table="by_type" keyHeader={t(P + "col.type")} label={typeLabel} searchLabel={t(P + "byType.search")} rows={data?.ByType} />
     </div>
     {/* Transport and SMTP failure reasons exist for email only. */}
-    {filters.channel !== "in_app" && <>
+    {filters.channel.join() !== "in_app" && <>
       <KeyTableBlock res={res} params={params} title={t(P + "byTransport.title")} hint={t(P + "byTransport.hint")} table="by_transport" keyHeader={t(P + "col.transport")} label={transportLabel} rows={data?.ByTransport} />
       <ErrorsBlock res={res} params={params} />
     </>}
@@ -60,6 +62,7 @@ function Body() {
 
 /** Platform analytics, "Notifications": delivery health of the email and in-app channels. No auto refresh, only a manual reload. */
 export function NotificationsAnalytics() {
+  const t = useT()
   return <SectionPage title={t("admin.platformAnalytics.mail.title")} subtitle={t("admin.platformAnalytics.mail.subtitle")}>
     <Body />
   </SectionPage>

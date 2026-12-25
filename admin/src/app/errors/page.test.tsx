@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { CREST_SRC } from "@/components/brand/Logo"
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn(), denied: new Set<string>() }))
 vi.mock("next/navigation", async () => {
@@ -48,9 +49,11 @@ describe("errors page", () => {
   it("lists groups linking to the detail path and sends the filters", async () => {
     render(<Page />)
     const link = await screen.findByRole("link", { name: "database is down" })
-    expect(link).toHaveAttribute("href", "/errors/?group=g1")
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.errors.filter.status" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "admin.errors.status.resolved" }))
+    expect(link).toHaveAttribute("href", "/errors?group=g1")
+    // The list opens on the open errors: their chip is edited to the resolved ones.
+    fireEvent.click(screen.getByRole("button", { name: /admin.table.filterEdit .*statusLabel/ }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: "admin.errors.status.resolved" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "admin.errors.status.open" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining("status=resolved"), expect.anything()))
     expect(screen.getByText("database is down")).toBeInTheDocument() // the rows stay while the next answer loads
   })
@@ -74,7 +77,7 @@ describe("errors page", () => {
 
   it("returns from a query-linked group to the list on Next query navigation", async () => {
     const id = "11111111-1111-4111-8111-111111111111"
-    window.history.pushState({}, "", `/errors/?group=${id}`)
+    window.history.pushState({}, "", `/errors?group=${id}`)
     mocks.get.mockImplementation((path: string) => Promise.resolve(path === `/api/admin/errors/${id}`
       ? { Group: group({ ID: id }), Samples: [] }
       : list([group()])))
@@ -108,14 +111,14 @@ describe("errors page", () => {
     mocks.patch.mockImplementation(() => new Promise((_, no) => { reject = no }))
     render(<Page />)
     await screen.findByText("second")
-    const first = screen.getAllByRole("radio", { name: "admin.errors.status.ignored" })[0]
-    fireEvent.click(first)
-    expect(first).toHaveAttribute("aria-checked", "true") // before the server answers
-    expect(screen.getAllByRole("radio", { name: "admin.errors.status.resolved" })[1]).toBeEnabled()
+    const status = (title: string) => screen.getByRole("button", { name: `admin.errors.statusFor {"title":"${title}"}`, hidden: true })
+    fireEvent.keyDown(status("database is down"), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "admin.errors.status.ignored" }))
+    expect(status("database is down")).toHaveTextContent("admin.errors.status.ignored") // before the server answers
+    expect(status("second")).toBeEnabled()
     await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith("/api/admin/errors/g1/status", { Status: "ignored" }))
     await act(async () => { reject(new Error("boom")) })
-    await waitFor(() => expect(screen.getAllByRole("radio", { name: "admin.errors.status.ignored" })[0]).toHaveAttribute("aria-checked", "false"))
-    expect(screen.getAllByRole("radio", { name: "admin.errors.status.open" })[0]).toHaveAttribute("aria-checked", "true")
+    await waitFor(() => expect(status("database is down")).toHaveTextContent("admin.errors.status.open"))
     expect(toastError).toHaveBeenCalled()
   })
 
@@ -123,10 +126,11 @@ describe("errors page", () => {
     mocks.denied = new Set(["platform.errors.write"])
     render(<Page />)
     await screen.findByText("database is down")
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /admin.errors.statusFor/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "admin.table.selectAll" })).not.toBeInTheDocument()
   })
 
-  it.each(["/errors/ID", "/errors/?group=ID"])("renders the group at %s, its stack as text and the user as a link", async (address) => {
+  it.each(["/errors/ID", "/errors?group=ID"])("renders the group at %s, its stack as text and the user as a link", async (address) => {
     const id = "11111111-1111-4111-8111-111111111111"
     const user = "22222222-2222-4222-8222-222222222222"
     window.history.pushState({}, "", address.replace("ID", id))
@@ -136,10 +140,11 @@ describe("errors page", () => {
     const { container } = render(<Page />)
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument()
     expect(mocks.get).toHaveBeenCalledWith(`/api/admin/errors/${id}`)
-    expect(container.querySelector("img")).toBeNull()
+    // The only pictures are the crests waiting in the buttons that can be busy.
+    expect(container.querySelector(`img:not([src="${CREST_SRC}"])`)).toBeNull()
     expect(container.querySelector("pre b")).toBeNull()
     expect(screen.getByText(/<b>frame<\/b>/)).toBeInTheDocument()
-    expect(await screen.findByRole("link", { name: "Олена Коваль" })).toHaveAttribute("href", `/users/detail/?id=${user}`)
+    expect(await screen.findByRole("link", { name: "Олена Коваль" })).toHaveAttribute("href", `/users/detail?id=${user}`)
     expect(screen.getByText("req-1", { exact: false })).toBeInTheDocument()
   })
 })

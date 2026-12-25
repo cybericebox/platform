@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import uk from "../../../messages/uk.json"
 import type { SignalDefault } from "@/api/notifications/signalDefaults"
 
@@ -110,20 +110,6 @@ describe("SignalDefaultsSection", () => {
     }))
   })
 
-  it("confirms a saved toggle with a localized success toast", async () => {
-    api.list.mockResolvedValue([enrolledEmail, enrolledInApp])
-    api.update.mockResolvedValue({ ...enrolledEmail, Enabled: true })
-    render(<SignalDefaultsSection />)
-
-    const emailSwitch = await screen.findByRole("switch", {
-      name: `${uk_["admin.notif.type.participant.enrolled"]} — ${uk_["admin.notif.channel.email"]}`,
-    })
-    emailSwitch.click()
-
-    expect(uk_["admin.notif.signalDefaults.saved"]).toBeTruthy()
-    await waitFor(() => expect(toastApi.success).toHaveBeenCalledWith(uk_["admin.notif.signalDefaults.saved"]))
-  })
-
   it("disables switches without notifications.settings.write", async () => {
     role.can.mockReturnValue(false)
     api.list.mockResolvedValue([enrolledEmail, enrolledInApp])
@@ -148,8 +134,10 @@ describe("SignalDefaultsSection", () => {
     expect(screen.getByRole("switch", { name: emailName })).toHaveAttribute("aria-checked", "true")
     expect(screen.getByRole("switch", { name: emailName })).toBeEnabled()
     expect(screen.getByRole("switch", { name: inAppName })).toBeEnabled()
-    finish({ ...enrolledEmail, Enabled: true })
-    await waitFor(() => expect(toastApi.success).toHaveBeenCalled())
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
+    await act(async () => finish({ ...enrolledEmail, Enabled: true }))
+    expect(screen.getByRole("switch", { name: emailName })).toHaveAttribute("aria-checked", "true")
+    expect(toastApi.error).not.toHaveBeenCalled()
   })
 
   it("queues quick changes and rolls a failed one back with a toast", async () => {

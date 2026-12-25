@@ -9,6 +9,8 @@ vi.mock("@/api/notifications/banners", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/notifications/banners")>()),
   listBanners: api.list, createBanner: api.create, updateBanner: api.update, deleteBanner: api.remove,
 }))
+const toastApi = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock("@/components/ui/toast", () => ({ toast: toastApi }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
 
 const banner = { ID: "b1", Text: "Планові роботи", LinkURL: "", LinkLabel: "", Level: "warning", ActiveFrom: null, ActiveTo: null, Dismissible: true, Audience: "everyone", IsActive: true }
@@ -27,7 +29,7 @@ describe("banners admin page", () => {
   it("shows the empty state", async () => {
     api.list.mockResolvedValue([])
     render(<BannersAdmin />)
-    expect(await screen.findByText("Банерів ще немає")).toBeInTheDocument()
+    expect(await screen.findByText(/^Банерів ще немає/)).toBeInTheDocument()
   })
 
   it("shows a load error with retry", async () => {
@@ -177,7 +179,7 @@ describe("banners admin page", () => {
     await screen.findByText("Планові роботи")
     fireEvent.click(screen.getByRole("button", { name: "Вимкнути" }))
     expect(screen.getByRole("button", { name: "Увімкнути" })).toBeInTheDocument()
-    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    await waitFor(() => expect(toastApi.error).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByRole("button", { name: "Вимкнути" })).toBeInTheDocument())
   })
 

@@ -1,9 +1,9 @@
 "use client"
+import { useLang, useT } from "@/i18n/useT"
 import { ListFilter } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { apiGet, apiPost } from "@/api/client"
-import { t } from "@/i18n/t"
 import { statusLabelKey } from "@/lib/templateStatus"
 import { useUserNames } from "@/lib/userNames"
 import { Button } from "@/components/ui/button"
@@ -17,17 +17,17 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { Badge } from "@/components/ui/badge"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
 import { formatListDateTime } from "@/lib/locale"
 import { IndexTable } from "@/components/table/IndexTable"
 import { useIndexList, type ColumnDef, type ListQuery } from "@/components/table/useIndexList"
-import { isComplete, type FilterDef } from "@/components/table/filters"
+import { appendChosen, chosen, isComplete, type FilterDef } from "@/components/table/filters"
 import { listEvents } from "@/api/events/catalog"
 import { useRole } from "@/lib/useRole"
 import { mailTransportLabel } from "@/utils/notifType"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { smtpErrorView } from "@/utils/smtpError"
+import { deliveryErrorView } from "@/utils/smtpError"
 
 // W7 journal fields (ScopeEventID … Targets) are optional so an older backend
 // without them still renders the list.
@@ -39,7 +39,9 @@ type Target = {
   Transport?: string
   ErrorKind?: string
   ErrorCode?: string
+  ReasonCode?: string
   FallbackError?: string
+  FallbackReasonCode?: string
   FallbackErrorKind?: string
   FallbackErrorCode?: string
   UpdatedAt: string
@@ -61,7 +63,9 @@ type Dispatch = {
 type DispatchDetail = Dispatch & { Targets: Target[] }
 const STATUSES = ["pending", "started", "done"]
 const CHANNELS = ["email", "in_app"]
-const RESULTS = [{ value: "done", label: "admin.notif.logs.resultDone" }, { value: "error", label: "admin.notif.logs.resultError" }, { value: "deferred", label: "admin.notif.logs.resultDeferred" }]
+const RESULTS = [{ value: "done", label: "admin.notif.logs.resultDone" }, { value: "error", label: "admin.notif.logs.resultError" }, { value: "deferred", label: "admin.notif.logs.resultDeferred" }, { value: "skipped", label: "admin.notif.logs.resultSkipped" }]
+// Not sent on purpose or put off: a reason to read, not a failure.
+const isQuiet = (status: string) => status === "deferred" || status === "skipped"
 const TRANSPORTS = ["event", "platform", "env"]
 const EVENT_OPTIONS_LIMIT = 100
 
@@ -82,14 +86,16 @@ function useEventOptions(enabled: boolean): EventOption[] {
 }
 
 // A compact error line for the journal row: the human text, the raw error in the tooltip.
-function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof smtpErrorView>; prefix?: string; className: string }) {
+function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof deliveryErrorView>; prefix?: string; className: string }) {
+  useLang()
   if (!view) return null
   const full = view.technical ? `${view.text}\n${view.technical}` : view.text
   return <HoverTooltip text={full} truncated className="max-w-full self-start"><span className={`max-w-72 truncate text-xs ${className}`}>{prefix}{view.text}</span></HoverTooltip>
 }
 
 // The error of a detail card: the human line, with the raw text under "Technical details".
-function DetailError({ label, view, tone }: { label: string; view: ReturnType<typeof smtpErrorView>; tone: string }) {
+function DetailError({ label, view, tone }: { label: string; view: ReturnType<typeof deliveryErrorView>; tone: string }) {
+  const t = useT()
   if (!view) return null
   return (
     <div className="mt-1 text-xs">
@@ -109,6 +115,7 @@ const NIL_UUID = "00000000-0000-0000-0000-000000000000"
 // The dispatch recipient: «Name (email)», the email alone without a name, «—» with neither.
 // A link to the user page only for a real user id.
 export function RecipientRow({ userID, name, email }: { userID?: string; name?: string; email?: string }) {
+  const t = useT()
   const text = name && email ? `${name} (${email})` : name || email || "—"
   const linkable = !!userID && userID !== NIL_UUID && text !== "—"
   return (
@@ -124,6 +131,7 @@ export function RecipientRow({ userID, name, email }: { userID?: string; name?: 
 }
 
 function TargetLine({ target }: { target: Target }) {
+  const t = useT()
   const transport = mailTransportLabel(target.Transport)
   return (
     <div className="flex flex-col gap-0.5">
@@ -133,8 +141,8 @@ function TargetLine({ target }: { target: Target }) {
         {transport && <span className="text-xs text-muted-foreground">{transport}</span>}
         {target.Attempts > 1 && <span className="text-xs text-muted-foreground">· {t("admin.notif.logs.attemptsLine", { count: target.Attempts })}</span>}
       </div>
-      {target.FallbackError && <ErrorText view={smtpErrorView(target.FallbackErrorKind, target.FallbackErrorCode, target.FallbackError)} prefix={t("admin.notif.logs.fallbackPrefix")} className="text-muted-foreground" />}
-      {target.Error && <ErrorText view={smtpErrorView(target.ErrorKind, target.ErrorCode, target.Error)} className={target.Status === "deferred" ? "text-muted-foreground" : "text-destructive"} />}
+      {target.FallbackError && <ErrorText view={deliveryErrorView(target.FallbackReasonCode, target.FallbackErrorKind, target.FallbackErrorCode, target.FallbackError)} prefix={t("admin.notif.logs.fallbackPrefix")} className="text-muted-foreground" />}
+      {target.Error && <ErrorText view={deliveryErrorView(target.ReasonCode, target.ErrorKind, target.ErrorCode, target.Error)} className={isQuiet(target.Status) ? "text-muted-foreground" : "text-destructive"} />}
     </div>
   )
 }
@@ -148,9 +156,8 @@ const dayAfter = (date: string) => new Date(new Date(`${date}T00:00:00`).getTime
 /** The query of the list, minus paging and sort: the filters the facets are counted under (GET …/dispatches/facets, the field's own filter ignored by the server). */
 function dispatchFilters(query: { search: string; bag: ListQuery["bag"] }): URLSearchParams {
   const p = new URLSearchParams()
-  const value = (key: string) => (isComplete(query.bag[key]) ? query.bag[key].v[0] : "")
-  for (const key of ["type", "status", "event", "channel", "result", "transport", "user"]) if (value(key)) p.set(key, value(key))
-  const recipient = query.search || value("recipient")
+  for (const key of ["type", "status", "event", "channel", "result", "transport", "user"]) appendChosen(p, key, query.bag)
+  const recipient = query.search || chosen(query.bag, "recipient")[0]
   if (recipient) p.set("recipient", recipient)
   const period = query.bag.period
   if (isComplete(period)) {
@@ -184,21 +191,23 @@ const COLUMNS = [
 ]
 
 export function LogsTab() {
+  const t = useT()
   const { can } = useRole()
   const canResend = can("notifications.broadcast")
   const eventOptions = useEventOptions(can("events.read"))
+  const seesPeople = can("users.read")
   const types = useNotificationTypes()
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "type", label: t("admin.notif.logs.type"), type: "choice", single: true, ops: ["in"], options: journalTypeValues(types.map((kind) => kind.Type)).map((kind) => ({ value: kind, label: notifTypeLabel(kind) })) },
-    { key: "status", label: t("admin.notif.logs.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((s) => ({ value: s, label: t(statusLabelKey(s)) })) },
-    { key: "result", label: t("admin.notif.logs.result"), type: "choice", single: true, ops: ["in"], options: RESULTS.map((r) => ({ value: r.value, label: t(r.label) })) },
-    { key: "channel", label: t("admin.notif.logs.channel"), type: "choice", single: true, ops: ["in"], options: CHANNELS.map((c) => ({ value: c, label: notifChannelLabel(c) })) },
-    { key: "transport", label: t("admin.notif.logs.transport"), type: "choice", single: true, ops: ["in"], options: TRANSPORTS.map((tr) => ({ value: tr, label: mailTransportLabel(tr) ?? tr })) },
-    { key: "event", label: t("admin.notif.logs.event"), type: "choice", single: true, ops: ["in"], options: eventOptions },
+    { key: "type", label: t("admin.notif.logs.type"), type: "choice", ops: ["in"], options: journalTypeValues(types.map((kind) => kind.Type)).map((kind) => ({ value: kind, label: notifTypeLabel(kind) })) },
+    { key: "status", label: t("admin.notif.logs.status"), type: "choice", ops: ["in"], options: STATUSES.map((s) => ({ value: s, label: t(statusLabelKey(s)) })) },
+    { key: "result", label: t("admin.notif.logs.result"), type: "choice", ops: ["in"], options: RESULTS.map((r) => ({ value: r.value, label: t(r.label) })) },
+    { key: "channel", label: t("admin.notif.logs.channel"), type: "choice", ops: ["in"], options: CHANNELS.map((c) => ({ value: c, label: notifChannelLabel(c) })) },
+    { key: "transport", label: t("admin.notif.logs.transport"), type: "choice", ops: ["in"], options: TRANSPORTS.map((tr) => ({ value: tr, label: mailTransportLabel(tr) ?? tr })) },
+    { key: "event", label: t("admin.notif.logs.event"), type: "choice", ops: ["in"], options: eventOptions },
     { key: "recipient", label: t("admin.notif.logs.recipient"), type: "text", ops: ["contains"] },
     { key: "period", label: t("admin.notif.logs.created"), type: "date" },
-    { key: "user", label: t("admin.notif.logs.recipientUser"), type: "text", ops: ["is"] },
-  ], [types, eventOptions])
+    ...(seesPeople ? [{ key: "user", label: t("admin.notif.logs.recipientUser"), type: "person" } as const] : []),
+  ], [types, eventOptions, seesPeople, t])
 
   const list = useIndexList<Dispatch>({
     table: "admin.notif.logs", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "created", dir: "desc" },
@@ -233,7 +242,7 @@ export function LogsTab() {
         {names[d.RecipientUserID]
           ? <Link href={names[d.RecipientUserID].href} className="truncate font-medium text-foreground hover:underline">{names[d.RecipientUserID].name}</Link>
           : d.RecipientName ? <span className="truncate font-medium text-foreground">{d.RecipientName}</span> : <span className="font-mono text-xs text-muted-foreground">{d.RecipientUserID.slice(0, 8)}</span>}
-        <HoverTooltip text={t("admin.notif.logs.filterByUser")}><button type="button" aria-label={t("admin.notif.logs.filterByUser")} onClick={() => list.setBag({ ...list.bag, user: { op: "is", v: [d.RecipientUserID] } })} className="admin-tap ml-0.5 inline-flex items-center rounded-sm text-muted-foreground hover:text-foreground"><ListFilter aria-hidden="true" className="h-3.5 w-3.5" /></button></HoverTooltip>
+        {seesPeople && <HoverTooltip text={t("admin.notif.logs.filterByUser")}><button type="button" aria-label={t("admin.notif.logs.filterByUser")} onClick={() => list.setBag({ ...list.bag, user: { op: "in", v: [d.RecipientUserID] } })} className="admin-tap ml-0.5 inline-flex items-center rounded-sm text-muted-foreground hover:text-foreground"><ListFilter aria-hidden="true" className="h-3.5 w-3.5" /></button></HoverTooltip>}
       </span>
       {d.RecipientEmail && <span className="block truncate text-xs text-muted-foreground">{d.RecipientEmail}</span>}
     </span> },
@@ -256,7 +265,7 @@ export function LogsTab() {
       if (done < ids.length) toast.error(t("admin.notif.logs.resend.partial", { done, skipped: ids.length - done }))
       else toast.success(tPlural("admin.notif.logs.resend.done", done))
       setResending(false); list.setSelected(new Set()); list.reload()
-    } catch (err) { setResendError(overloadOr(err, t("admin.notif.logs.resend.error"))) } finally { setBusy(false) }
+    } catch (err) { setResendError(errorOr(err, t("admin.notif.logs.resend.error"))) } finally { setBusy(false) }
   }
 
   return (
@@ -265,7 +274,7 @@ export function LogsTab() {
         list={list} columns={columns} identity="type" title={t("admin.nav.notif.logs")} rowId={(d) => d.ID} rowLabel={(d) => notifTypeLabel(d.NotificationType)}
         defs={defs} facets={(def) => getDispatchFacets(def.key, { search: list.request.search, bag: list.bag })} searchLabel={t("admin.notif.logs.search")} emptyLabel={t("admin.notif.logs.emptyFiltered")} emptyInitialLabel={t("admin.notif.logs.empty")} errorLabel={t("admin.notif.loadError")}
         actionsLabel={t("admin.notif.logs.actions")} selectable={hasFailedTarget}
-        bulk={canResend ? <Button type="button" variant="outline" size="sm" onClick={() => { setResendError(null); setResending(true) }}>{t("admin.notif.logs.resend")}</Button> : undefined}
+        bulk={canResend ? <Button type="button" variant="outline" onClick={() => { setResendError(null); setResending(true) }}>{t("admin.notif.logs.resend")}</Button> : undefined}
       />
 
       <ConfirmDialog open={resending} onCancel={() => { if (!busy) setResending(false) }} busy={busy} busyLabel={t("busy.sending")} error={resendError}
@@ -280,7 +289,7 @@ export function LogsTab() {
           ) : !detail ? (
             <LoadingArea compact label={t("admin.loading")} />
           ) : detail.Targets.length === 0 ? (
-            <EmptyState message={t("admin.notif.logs.noTargets")} compact />
+            <EmptyState picture="list" message={t("admin.notif.logs.noTargets")} />
           ) : (
             <div className="space-y-2">
               <RecipientRow userID={detail.RecipientUserID} name={detail.RecipientName} email={detail.RecipientEmail} />
@@ -294,8 +303,8 @@ export function LogsTab() {
                     {t("admin.notif.logs.attemptsLine", { count: tg.Attempts })}
                     {tg.Transport && <> · {t("admin.notif.logs.transportLine", { transport: mailTransportLabel(tg.Transport) })}</>}
                   </div>
-                  <DetailError label={t("admin.notif.logs.fallback")} view={smtpErrorView(tg.FallbackErrorKind, tg.FallbackErrorCode, tg.FallbackError)} tone="text-muted-foreground" />
-                  <DetailError label={t(tg.Status === "deferred" ? "admin.notif.logs.reason" : "admin.notif.logs.error")} view={smtpErrorView(tg.ErrorKind, tg.ErrorCode, tg.Error)} tone={tg.Status === "deferred" ? "text-muted-foreground" : "text-destructive"} />
+                  <DetailError label={t("admin.notif.logs.fallback")} view={deliveryErrorView(tg.FallbackReasonCode, tg.FallbackErrorKind, tg.FallbackErrorCode, tg.FallbackError)} tone="text-muted-foreground" />
+                  <DetailError label={t(isQuiet(tg.Status) ? "admin.notif.logs.reason" : "admin.notif.logs.error")} view={deliveryErrorView(tg.ReasonCode, tg.ErrorKind, tg.ErrorCode, tg.Error)} tone={isQuiet(tg.Status) ? "text-muted-foreground" : "text-destructive"} />
                 </div>
               ))}
             </div>

@@ -1,16 +1,22 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useEffect, useRef, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import Link from "next/link"
 import { apiGet, apiPatch, apiDelete } from "@/api/client"
-import { endUserSessions, listParticipations, resendInvitation, type Participation } from "@/api/users"
+import { endUserSessions, resendInvitation } from "@/api/users"
 import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr, localizedError } from "@/i18n/apiError"
 import { useRole, type Role } from "@/lib/useRole"
-import { assignableRoles, canManageAccount } from "@/lib/assignableRoles"
-import { participationRoleText, roleLabel } from "@/lib/roles"
+import { assignableRoles } from "@/lib/assignableRoles"
+import { Ban, History, LogOut, Mail, Plus, Trash2 } from "lucide-react"
+import { GrantsTable } from "@/components/access/GrantsTable"
+import { useAccess, useManagesAccounts } from "@/lib/access"
+import { roleLabel } from "@/lib/roles"
 import { Avatar } from "@/components/ui/avatar"
-import { EmptyState } from "@/components/ui/empty-state"
+import { PageMenu } from "@/components/ui/page-menu"
+import { PageTabs, usePageTab } from "@/components/ui/page-tabs"
+import { Participations } from "@/components/users/Participations"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Button } from "@/components/ui/button"
 import { SelectMenu } from "@/components/ui/select-menu"
@@ -49,24 +55,32 @@ const ROLE_RANK: Record<string, number> = { user: 0, admin_viewer: 1, admin: 2, 
 
 const usersCrumb = () => ({ label: t("admin.nav.users"), href: "/users" })
 
+const TABS = ["about", "events", "rights"] as const
+const KEEP = ["id"]
+
 function isNotFound(error: unknown): boolean {
   return !!error && typeof error === "object" && "status" in error && error.status === 404
 }
 
 function Detail() {
+  const t = useT()
   const params = useSearchParams()
   const id = params.get("id") ?? ""
   const router = useRouter()
   const { can, me, role: callerRole } = useRole()
+  const access = useAccess()
+  const manages = useManagesAccounts()
+  const byAccess = access.status === "ready"
+  const seesRoles = byAccess && access.has("roles.view")
 
-  const [user, setUser] = useState<UserDetail | null>(null)
+  const [user, setUser] = useCachedState<UserDetail | null>(`user:${id}`, null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -76,20 +90,10 @@ function Detail() {
       .catch((error) => { if (active) { setNotFound(isNotFound(error)); setLoadError(isNotFound(error) ? null : { cause: error }) } })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [id, reloadKey])
+  }, [id, reloadKey, setUser])
 
-  const [participations, setParticipations] = useState<Participation[] | null>(null)
-  const [participationsError, setParticipationsError] = useState<{ cause: unknown } | null>(null)
-  const [participationsKey, setParticipationsKey] = useState(0)
-  useEffect(() => {
-    if (!id) return
-    let active = true
-    queueMicrotask(() => { if (active) setParticipationsError(null) })
-    listParticipations(id)
-      .then((items) => { if (active) setParticipations(Array.isArray(items) ? items : []) })
-      .catch((cause) => { if (active) setParticipationsError({ cause }) })
-    return () => { active = false }
-  }, [id, participationsKey])
+  const [tab, setTab] = usePageTab(TABS, KEEP)
+  const [granting, setGranting] = useState(false)
 
   const [endingSessions, setEndingSessions] = useState(false)
   const [sessionsBusy, setSessionsBusy] = useState(false)
@@ -103,7 +107,7 @@ function Detail() {
       toast.success(t("admin.userDetail.sessionsEnded"))
       setEndingSessions(false)
     } catch (err) {
-      setSessionsError(overloadOr(err, t("admin.userDetail.actionError")))
+      setSessionsError(errorOr(err, t("admin.userDetail.actionError")))
     } finally {
       setSessionsBusy(false)
     }
@@ -114,7 +118,7 @@ function Detail() {
       await resendInvitation(id)
       toast.success(t("admin.users.resend.done", { email: user?.Email ?? "" }))
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.users.resend.error")))
+      toast.error(errorOr(err, t("admin.users.resend.error")))
     } finally {
       setResendBusy(false)
     }
@@ -129,7 +133,7 @@ function Detail() {
         await apiPatch(`/api/users/${id}/${path}`, body)
         toast.success(t(successKey))
       } catch (err) {
-        toast.error(overloadOr(err, t("admin.userDetail.actionError")))
+        toast.error(errorOr(err, t("admin.userDetail.actionError")))
         // Roll back by re-reading the user silently: no loader, the page keeps its content.
         try { setUser(await apiGet<UserDetail>(`/api/users/${id}`)) } catch { /* keep the shown value */ }
       }
@@ -159,22 +163,22 @@ function Detail() {
       }
       setPending(null)
     } catch (err) {
-      setPendingError(overloadOr(err, t("admin.userDetail.actionError")))
+      setPendingError(errorOr(err, t("admin.userDetail.actionError")))
     } finally {
       setPendingBusy(false)
     }
   }
   async function remove() {
     setDeleteBusy(true)
-    setDeleteError(false)
+    setDeleteError(null)
     try {
       await apiDelete(`/api/users/${id}`)
       toast.success(t("admin.userDetail.deleted"))
       router.push("/users")
-    } catch { setDeleteError(true); setDeleteBusy(false) }
+    } catch (err) { setDeleteError(localizedError(err)); setDeleteBusy(false) }
   }
 
-  if (loading && id) {
+  if (loading && !user && id) {
     return <LoadingArea className="h-full" label={t("admin.loading")} />
   }
   if (loadError) {
@@ -198,9 +202,9 @@ function Detail() {
   const isSelf = !!me && me.ID === user.ID
   // Only a higher role manages a role (backend rbac.CanManageAccount): an admin sees no actions on an admin,
   // admin_viewer or super_admin account.
-  const protectedAccount = !canManageAccount(callerRole, user.Role)
+  const protectedAccount = !manages(user)
   const name = fullName(user)
-  const canRole = can("users.role.write")
+  const canRole = !byAccess && can("users.role.write")
   const canStatus = can("users.status.write") && (user.Status === "active" || user.Status === "blocked")
   const canDelete = can("users.delete")
   const canSessions = can("users.status.write")
@@ -208,53 +212,40 @@ function Detail() {
   const raising = pending?.kind === "role" && (ROLE_RANK[pending.role] ?? 0) > (ROLE_RANK[user.Role] ?? 0)
   const pendingRole = pending?.kind === "role" ? roleLabel(pending.role) : ""
 
+  const acts = !isSelf && !protectedAccount
+  const canGrant = seesRoles && access.has("roles.grant") && !isSelf
+  const blocked = user.Status === "blocked"
+
   return (
-    <div className="space-y-6">
-      <PageHeader title={name} crumbs={[usersCrumb(), { label: name }]} sub={user.Email}
-        actions={<><RoleBadge role={user.Role} /><StatusBadge status={user.Status} /></>} />
+    <div className="ib-index">
+      <PageHeader onTitleLine="always" title={name} crumbs={[usersCrumb(), { label: name }]} sub={user.Email}
+        badge={<>{!byAccess && <RoleBadge role={user.Role} />}<StatusBadge status={user.Status} /></>}
+        actions={<>
+          <PageMenu items={[
+            { label: t("admin.userDetail.auditLink"), icon: History, href: `/audit?f.actor=in:${encodeURIComponent(user.ID)}` },
+            acts && canResend && !resendBusy && { label: t("admin.userDetail.resendInvitation"), icon: Mail, onSelect: () => void resend() },
+            acts && canSessions && { label: t("admin.userDetail.endSessions"), icon: LogOut, onSelect: () => access.act("users.status", () => { setSessionsError(null); setEndingSessions(true) }) },
+            acts && canStatus && !blocked && { label: t("admin.userDetail.block"), icon: Ban, danger: true, onSelect: () => access.act("users.status", () => ask({ kind: "block" })) },
+            acts && canDelete && { label: t("admin.userDetail.delete"), icon: Trash2, danger: true, onSelect: () => access.act("users.delete", () => { setDeleteError(null); setDeleting(true) }) },
+          ]} />
+          {acts && canStatus && blocked && <Button variant="outline" onClick={() => access.act("users.status", () => setStatus("active"))}>{t("admin.userDetail.unblock")}</Button>}
+          {tab === "rights" && canGrant && <Button onClick={() => access.act("roles.grant", () => setGranting(true))}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.access.grants.add")}</Button>}
+        </>} />
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
-        <Link href={`/audit?actor=${encodeURIComponent(user.ID)}&actorName=${encodeURIComponent(name)}`} className="text-sm font-medium text-primary hover:underline">{t("admin.userDetail.auditLink")}</Link>
-      </div>
-
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-        <Field label={t("admin.userDetail.signInMethods")}>
-          {user.SignInMethods.length ? user.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"}
-        </Field>
-        <Field label={t("admin.userDetail.emailConfirmed")}>{user.EmailConfirmed ? t("admin.userDetail.yes") : t("admin.userDetail.no")}</Field>
-        <Field label={t("admin.userDetail.lastSeen")}>
-          {!isUnsetDate(user.LastSeen) ? <time dateTime={user.LastSeen}>{formatListDateTime(user.LastSeen)}</time> : t("admin.userDetail.never")}
-        </Field>
-        <Field label={t("admin.userDetail.created")}>{user.CreatedAt ? <time dateTime={user.CreatedAt}>{formatListDate(user.CreatedAt)}</time> : "—"}</Field>
-      </dl>
-
-      <section aria-labelledby="user-participations" className="space-y-3 border-t border-border pt-6">
-        <h2 id="user-participations" className="text-base font-semibold text-foreground">{t("admin.userDetail.participations")}</h2>
-        <div className="min-h-32">
-          {participationsError ? <LoadError message={t("admin.userDetail.participationsError")} error={participationsError.cause} compact onRetry={() => setParticipationsKey((k) => k + 1)} />
-            : participations === null ? <LoadingArea compact label={t("admin.loading")} />
-            : participations.length === 0 ? <EmptyState compact message={t("admin.userDetail.participationsEmpty")} />
-            : <ul className="divide-y divide-border rounded-lg border border-border bg-card">{participations.map((item) => (
-              <li key={`${item.EventID}:${item.TeamID ?? ""}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                <Link href={`/events/detail?id=${encodeURIComponent(item.EventID)}`} className="min-w-0 break-words font-medium text-foreground hover:underline">{item.EventName || item.EventTag}</Link>
-                <span className="text-muted-foreground">{[item.TeamName, item.Role && participationRoleText(item.Role)].filter(Boolean).join(" · ") || "—"}</span>
-              </li>
-            ))}</ul>}
-        </div>
-      </section>
-
-      {isSelf && <p className="border-t border-border pt-6 text-sm text-muted-foreground">{t("admin.userDetail.selfNote")}</p>}
-
-      {!isSelf && protectedAccount && <p className="border-t border-border pt-6 text-sm text-muted-foreground">{t("admin.userDetail.protectedAccount")}</p>}
-
-      {!isSelf && !protectedAccount && (canRole || canStatus || canDelete || canSessions || canResend) && (
-        // Access controls on the left; the destructive delete stands apart on the right (below them on a phone).
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-border pt-6">
-          {(canRole || canStatus || canSessions || canResend) && <div className="flex flex-wrap items-end gap-3">
-            {canRole && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-foreground">{t("admin.userDetail.changeRole")}</span>
+      <PageTabs value={tab === "rights" && !seesRoles ? "about" : tab} onChange={setTab} label={t("admin.userDetail.tabs")} tabs={[
+        { value: "about", label: t("admin.userDetail.about"), content: <div className="space-y-4">
+          <div className="flex flex-wrap items-start gap-6 rounded-lg border border-border bg-card p-5">
+            <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
+            <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label={t("admin.userDetail.signInMethods")}>
+                {user.SignInMethods.length ? user.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"}
+              </Field>
+              <Field label={t("admin.userDetail.emailConfirmed")}>{user.EmailConfirmed ? t("admin.userDetail.yes") : t("admin.userDetail.no")}</Field>
+              <Field label={t("admin.userDetail.lastSeen")}>
+                {!isUnsetDate(user.LastSeen) ? <time dateTime={user.LastSeen}>{formatListDateTime(user.LastSeen)}</time> : t("admin.userDetail.never")}
+              </Field>
+              <Field label={t("admin.userDetail.created")}>{user.CreatedAt ? <time dateTime={user.CreatedAt}>{formatListDate(user.CreatedAt)}</time> : "—"}</Field>
+              {acts && canRole && <Field label={t("admin.userDetail.changeRole")}>
                 <SelectMenu
                   value={user.Role}
                   onChange={(role) => { if (role !== user.Role) ask({ kind: "role", role }) }}
@@ -262,29 +253,20 @@ function Detail() {
                   ariaLabel={t("admin.userDetail.changeRole")}
                   className="w-48"
                 />
-              </div>
-            )}
-            {canStatus && (
-              user.Status === "blocked" ? (
-                <Button variant="outline" onClick={() => setStatus("active")}>{t("admin.userDetail.unblock")}</Button>
-              ) : (
-                <Button variant="outline" onClick={() => ask({ kind: "block" })}>{t("admin.userDetail.block")}</Button>
-              )
-            )}
-            {canSessions && <Button variant="outline" onClick={() => { setSessionsError(null); setEndingSessions(true) }}>{t("admin.userDetail.endSessions")}</Button>}
-            {canResend && <Button variant="outline" busy={resendBusy} busyLabel={t("busy.sending")} onClick={() => void resend()}>{t("admin.userDetail.resendInvitation")}</Button>}
-          </div>}
-
-          {canDelete && (
-            <Button variant="destructive" onClick={() => { setDeleteError(false); setDeleting(true) }}>{t("admin.userDetail.delete")}</Button>
-          )}
-        </div>
-      )}
+              </Field>}
+            </dl>
+          </div>
+          {(isSelf || protectedAccount) && <p className="text-sm text-muted-foreground">{t(isSelf ? "admin.userDetail.selfNote" : "admin.userDetail.protectedAccount")}</p>}
+        </div> },
+        { value: "events", label: t("admin.userDetail.participations"), content: <Participations userID={user.ID} /> },
+        ...(seesRoles ? [{ value: "rights" as const, label: t("admin.access.tab.rights"),
+          content: <GrantsTable subject={{ type: "user", id }} own={isSelf} adding={granting} onAdding={setGranting} onChanged={access.reload} /> }] : []),
+      ]} />
 
       <ConfirmDialog open={deleting} onCancel={() => setDeleting(false)} tone="danger" busy={deleteBusy} busyLabel={t("busy.deleting")}
         title={t("admin.userDetail.deleteConfirmTitle", { name })} description={t("admin.userDetail.deleteConfirmBody")}
         cancelLabel={t("admin.userDetail.cancel")} confirmLabel={t("admin.userDetail.deleteConfirm")}
-        error={deleteError ? t("admin.userDetail.actionError") : null} onConfirm={() => void remove()} />
+        error={deleteError} onConfirm={() => void remove()} />
 
       <ConfirmDialog open={endingSessions} onCancel={() => { if (!sessionsBusy) setEndingSessions(false) }} tone="danger" busy={sessionsBusy} busyLabel={t("busy.endingSessions")}
         title={t("admin.userDetail.endSessionsConfirm.title", { name })} description={t("admin.userDetail.endSessionsConfirm.body")}
@@ -309,6 +291,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
       <Detail />

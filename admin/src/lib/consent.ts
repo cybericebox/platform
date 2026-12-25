@@ -32,6 +32,7 @@ export const CONSENT_OPEN_EVENT = "cib:consent-open"
 export const CONSENT_CHANGE_EVENT = "cib:consent-change"
 
 export const ACCEPT_ALL: ConsentPrefs = { analytics: true, functional: true }
+export const NECESSARY_ONLY: ConsentPrefs = { analytics: false, functional: false }
 
 export const CONSENT_DEFAULTS: ConsentState = {
   analytics_storage: "denied",
@@ -130,9 +131,8 @@ export function functionalAllowed(): boolean {
   return readConsent()?.functional === true
 }
 
-// Everything of the functional category goes when its consent is withdrawn: browser storage by name or prefix, the
-// sign-in hint cookie, and the backend's last-address cookie (HttpOnly, so the backend deletes it).
-function clearFunctionalData(domain: string | undefined): void {
+// The functional entries of this site: browser storage by name or prefix, and the sign-in hint cookie.
+function clearFunctionalStorage(domain: string | undefined): void {
   for (const [storage, names, prefixes] of [
     [window.localStorage, FUNCTIONAL_STORAGE.local, FUNCTIONAL_STORAGE.localPrefixes],
     [window.sessionStorage, FUNCTIONAL_STORAGE.session, FUNCTIONAL_STORAGE.sessionPrefixes],
@@ -148,7 +148,27 @@ function clearFunctionalData(domain: string | undefined): void {
     document.cookie = `${name}=; path=/; max-age=0`
     if (domain) document.cookie = `${name}=; path=/; max-age=0; domain=.${domain}`
   }
+}
+
+// Everything of the functional category goes when its consent is withdrawn; the backend's last-address cookie is
+// HttpOnly, so the backend deletes it.
+function clearFunctionalData(domain: string | undefined): void {
+  clearFunctionalStorage(domain)
   void fetch(`https://${hosts().api}/api/auth/last-email`, { method: "DELETE", credentials: "include" }).catch(() => {})
+}
+
+/**
+ * A refusal made on another site of the platform cannot reach this site's storage, so it is applied here at load:
+ * with a stored choice that refuses the functional category, this site's functional entries are removed. Without a
+ * choice nothing is touched.
+ */
+export function purgeFunctionalOnLoad(): void {
+  if (readConsent()?.functional === false) clearFunctionalStorage(hosts().cookieDomain)
+}
+
+// Once per load, before anything reads the storage: the consent panel imports this module on every page.
+if (typeof window !== "undefined") {
+  try { purgeFunctionalOnLoad() } catch { /* no storage or no base domain: nothing to remove */ }
 }
 
 /** Persist the choice on the parent domain and apply it to a running gtag. */

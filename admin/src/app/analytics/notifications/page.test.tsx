@@ -27,6 +27,20 @@ const empty = { ...report, Sent: 0, Failed: 0, Total: 0, FailureRate: 0, Fallbac
 
 beforeEach(() => { window.history.replaceState(null, "", "/test/"); mocks.apiGet.mockReset(); mocks.apiGetBlob.mockReset() })
 
+// Every block keeps its export in its own «⋯».
+const exportMenus = () => screen.getAllByRole("button", { name: "Дії сторінки" })
+async function exportFrom(menu: HTMLElement) {
+  fireEvent.keyDown(menu, { key: "ArrowDown" })
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Експорт CSV" }))
+}
+
+/** «Фільтр» → the field → one of its values. */
+async function addFilter(field: string, value: string) {
+  fireEvent.click(screen.getAllByRole("button", { name: "Фільтр" })[0])
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: new RegExp(`^${field}`) }))
+  fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`^${value}`) }))
+}
+
 describe("notifications analytics page", () => {
   it("shows the crest inside every block while loading", () => {
     mocks.apiGet.mockReturnValue(new Promise(() => {}))
@@ -86,16 +100,21 @@ describe("notifications analytics page", () => {
     await screen.findByText("550 5.1.1")
     expect(mocks.apiGet.mock.calls[0][0]).not.toContain("channel=")
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Канал", expanded: false }), { key: "ArrowDown" })
-    expect(await screen.findByRole("menuitemradio", { name: "Пошта" })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "На сайті" }))
+    await addFilter("Канал", "На сайті")
     await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toContain("channel=in_app"))
     await waitFor(() => expect(screen.queryByRole("table", { name: "За транспортом" })).not.toBeInTheDocument())
     expect(screen.queryByText("Найчастіші помилки")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Транспорт" })).not.toBeInTheDocument()
+    // The transport belongs to email: it is not offered as a filter any more.
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    fireEvent.click(screen.getAllByRole("button", { name: "Фільтр" })[0])
+    const fields = await screen.findByRole("dialog")
+    expect(within(fields).queryByRole("button", { name: /^Транспорт/ })).not.toBeInTheDocument()
+    expect(within(fields).getByRole("button", { name: /^Тип/ })).toBeInTheDocument()
+    fireEvent.keyDown(fields, { key: "Escape" })
     expect(screen.getByRole("table", { name: "За каналом" })).toBeInTheDocument()
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Експорт CSV" })[0])
+    await exportFrom(exportMenus()[0])
     await waitFor(() => expect(mocks.apiGetBlob).toHaveBeenCalled())
     expect(mocks.apiGetBlob.mock.calls[0][0]).toContain("channel=in_app")
   })
@@ -108,14 +127,13 @@ describe("notifications analytics page", () => {
     render(<Page />)
     await screen.findByText("550 5.1.1")
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Транспорт", expanded: false }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Платформа" }))
+    await addFilter("Транспорт", "Платформа")
     await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toContain("transport=platform"))
     fireEvent.click(screen.getByRole("switch", { name: /Враховувати тестові листи/ }))
     await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toMatch(/transport=platform.*includeTests=true|includeTests=true.*transport=platform/))
     await screen.findByText("550 5.1.1")
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Експорт CSV" })[0])
+    await exportFrom(exportMenus()[0])
     await waitFor(() => expect(mocks.apiGetBlob).toHaveBeenCalled())
     const path = mocks.apiGetBlob.mock.calls[0][0] as string
     expect(path).toContain("/api/analytics/mail/export.csv")

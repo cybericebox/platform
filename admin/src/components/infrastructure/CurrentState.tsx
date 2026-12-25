@@ -1,13 +1,18 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
-import { Switch } from "@/components/ui/switch"
+import { useT } from "@/i18n/useT"
+import { useState } from "react"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
+import { DataTable, type Column } from "@/components/analytics/DataTable"
+import { TimeText } from "@/components/common/DsTable"
+import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
+import { Switch } from "@/components/ui/switch"
 import type { CurrentLab } from "@/api/infrastructure"
 import { MonitoringFacts } from "@/components/infrastructure/MonitoringFacts"
 import { formatListDateTime } from "@/lib/locale"
-import { t } from "@/i18n/t"
+
+const rowKey = (row: CurrentLab) => `${row.EventID}:${row.EventTeamID}:${row.LabGroupName}`
 
 // The full merged current state of every lab group of the shown events.
 export function CurrentState({ rows, includeRecent, onIncludeRecent, loadError, errorCause, onRetry }: {
@@ -18,31 +23,24 @@ export function CurrentState({ rows, includeRecent, onIncludeRecent, loadError, 
   errorCause?: unknown
   onRetry: () => void
 }) {
-  return <Card>
-    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-      <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.obs.title")}<FieldHelp text={t("admin.labs.obs.titleHelp")} /></CardTitle>
-      <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-        <Switch checked={includeRecent} onCheckedChange={onIncludeRecent} aria-label={t("admin.labs.obs.includeRecent")} />
-        <span>{t("admin.labs.obs.includeRecent")}</span>
-        <FieldHelp text={t("admin.labs.obs.includeRecentHelp")} />
-      </span>
-    </CardHeader>
-    <CardContent>
-      <TableWrap label={t("admin.labs.obs.title")} rows={4}>
-        <table aria-label={t("admin.labs.obs.title")} className="ib-table">
-          <thead><tr><Th>{t("admin.labs.obs.event")}</Th><Th>{t("admin.labs.obs.team")}</Th><Th>{t("admin.labs.obs.observed")}</Th><Th>{t("admin.labs.obs.data")}</Th></tr></thead>
-          {loadError ? <TableState colSpan={4} kind="error" message={loadError} error={errorCause} onRetry={onRetry} />
-            : rows.length === 0 ? <TableState colSpan={4} kind="empty" message={t("admin.labs.obs.empty")} />
-            : <tbody>
-              {rows.map((row) => <tr key={`${row.EventID}:${row.EventTeamID}:${row.LabGroupName}`}>
-                <td className="ib-table__name">{row.EventName}</td>
-                <td>{row.TeamName || t("admin.labs.moderatorsTeam")}<span className="block text-xs text-muted-foreground">{row.LabGroupName}</span></td>
-                <td className="ib-table__dim"><TimeText iso={row.UpdatedAt}>{formatListDateTime(row.UpdatedAt)}</TimeText></td>
-                <td className="!whitespace-normal"><details><summary className="cursor-pointer text-primary">{t("admin.labs.obs.viewMetrics")}</summary><MonitoringFacts payload={row.Payload} /></details></td>
-              </tr>)}
-            </tbody>}
-        </table>
-      </TableWrap>
-    </CardContent>
-  </Card>
+  const t = useT()
+  const [open, setOpen] = useState<string | null>(null)
+  const teamOf = (row: CurrentLab) => row.TeamName || t("admin.labs.moderatorsTeam")
+  const columns: Column<CurrentLab>[] = [
+    { key: "event", header: t("admin.labs.obs.event"), sortValue: (row) => row.EventName, filterValues: (row) => [{ value: row.EventID, label: row.EventName }], cell: (row) => <span className="font-medium">{row.EventName}</span> },
+    { key: "team", header: t("admin.labs.obs.team"), sortValue: teamOf, cell: (row) => <>{teamOf(row)}<span className="block text-xs text-muted-foreground">{row.LabGroupName}</span></> },
+    { key: "observed", header: t("admin.labs.obs.observed"), sortValue: (row) => row.UpdatedAt, cell: (row) => <span className="text-muted-foreground"><TimeText iso={row.UpdatedAt}>{formatListDateTime(row.UpdatedAt)}</TimeText></span> },
+  ]
+  return <AnalyticsBlock title={t("admin.labs.obs.title")} hint={t("admin.labs.obs.titleHelp")}
+    actions={<span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+      <Switch checked={includeRecent} onCheckedChange={onIncludeRecent} aria-label={t("admin.labs.obs.includeRecent")} />
+      <span>{t("admin.labs.obs.includeRecent")}</span>
+      <FieldHelp text={t("admin.labs.obs.includeRecentHelp")} />
+    </span>}>
+    <DataTable<CurrentLab> ariaLabel={t("admin.labs.obs.title")} columns={columns} rows={rows} rowKey={rowKey} defaultSort={{ field: "observed", direction: "desc" }}
+      error={loadError ? errorCause ?? true : undefined} errorMessage={loadError} onRetry={onRetry} emptyMessage={t("admin.labs.obs.empty")}
+      search={{ label: t("admin.labs.obs.search"), text: (row) => `${row.EventName} ${teamOf(row)} ${row.LabGroupName}` }}
+      actionsLabel={t("admin.labs.obs.data")} rowActions={(row) => <Button type="button" variant="ghost" aria-expanded={open === rowKey(row)} onClick={() => setOpen((now) => now === rowKey(row) ? null : rowKey(row))}>{t("admin.labs.obs.viewMetrics")}</Button>}
+      renderDetail={(row) => open === rowKey(row) ? <div className="bg-[var(--ib-table-head)] px-4 py-2"><MonitoringFacts payload={row.Payload} /></div> : null} />
+  </AnalyticsBlock>
 }

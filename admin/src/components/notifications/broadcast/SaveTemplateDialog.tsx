@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ApiError } from "@/api/client"
 import { createBroadcastTemplate, TEMPLATE_NAME_MAX, TEMPLATE_NAME_TAKEN } from "@/api/notifications/broadcastTemplates"
@@ -18,6 +19,7 @@ export function templateSaveError(cause: unknown): { name?: string; form?: strin
 
 // The template name field with its error beside it.
 export function TemplateNameField({ id, value, onChange, onBlur, error }: { id: string; value: string; onChange: (value: string) => void; onBlur?: () => void; error: string }) {
+  const t = useT()
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium text-foreground">{t("admin.notif.customTpl.field.name")}</label>
@@ -30,6 +32,7 @@ export function TemplateNameField({ id, value, onChange, onBlur, error }: { id: 
 
 // "Save as template" in the composer: asks for a name and stores the message (not the audience) as a template.
 export function SaveTemplateDialog({ open, message, onClose }: { open: boolean; message: BroadcastMessage; onClose: () => void }) {
+  const t = useT()
   const [name, setName] = useState("")
   const [left, setLeft] = useState(false)
   const [saving, setSaving] = useState(false)

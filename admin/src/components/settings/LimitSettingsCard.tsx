@@ -1,4 +1,6 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
@@ -12,12 +14,13 @@ import { bestUnit, fromBase, toBase, type Unit } from "@/lib/limitUnits"
 import { useRole } from "@/lib/useRole"
 import { cn } from "@/utils/cn"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { LoadError } from "@/components/ui/load-error"
 import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Select } from "@/components/ui/select"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
@@ -93,15 +96,16 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   units: Record<string, Unit[]>
   labelKey: (key: string) => string
 }) {
+  const t = useT()
   const canWrite = useRole().can("platform.settings.write")
   const idPrefix = useId()
-  const [settings, setSettings] = useState<LimitSettings | null>(null)
+  const [settings, setSettings] = useCachedState<LimitSettings | null>(`limits:${card}`, null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   // The Privacy Policy's periods (retention card only): they cap the values and fill the note under the fields.
   // A failed load only costs the note and the check, never the saving. "off": the installation has no retention file (NEXT_PUBLIC_RETENTION_URL empty),
   // so nothing is fetched, compared or shown for it.
   const [policy, setPolicy] = useState<{ status: "loading" } | { status: "off" } | { status: "error"; cause: unknown } | { status: "ready"; periods: PolicyRetention }>({ status: "loading" })
-  const [draft, setDraft] = useState<Draft>({})
+  const [draft, setDraft] = useState<Draft>(() => (settings ? draftOf(settings, units) : {}))
   const [checked, setChecked] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
   const [saveBusy, setSaveBusy] = useState(false)
@@ -118,15 +122,16 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
 
   const load = useCallback(async () => {
     setLoadError(null)
-    setSettings(null)
+    if (!hasCached(`limits:${card}`)) setSettings(null)
     try {
       const next = await getLimitSettings(card)
       setSettings(next)
-      setDraft(draftOf(next, fixedUnits))
+      // The kept values may already be in the form: a quiet refresh never overwrites what was typed since.
+      if (edits.current === 0) setDraft(draftOf(next, fixedUnits))
     } catch (cause) {
       setLoadError({ cause })
     }
-  }, [card, fixedUnits])
+  }, [card, fixedUnits, setSettings])
 
   useEffect(() => { queueMicrotask(() => void load()) }, [load])
 
@@ -223,6 +228,13 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
     }
   }
 
+  function cancel() {
+    if (!settings) return
+    setDraft(draftOf(settings, fixedUnits))
+    setChecked(false)
+    setServerErrors({})
+  }
+
   async function reset() {
     setResetBusy(true)
     setResetError("")
@@ -276,8 +288,8 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
     const error = serverErrors[field.Key] ?? clientErrors[field.Key]
     const current = canWrite ? baseOf(entry) : field.Value
     return (
-      <div key={field.Key} data-field={field.Key} className="min-w-0 space-y-1.5">
-        <label htmlFor={canWrite ? id : undefined} className="block text-sm font-medium">{label}</label>
+      <div key={field.Key} data-field={field.Key} className="min-w-0 space-y-1">
+        <label htmlFor={canWrite ? id : undefined} className="block text-sm font-medium">{label}{canWrite && <span aria-hidden="true" className="ml-1 text-destructive">*</span>}</label>
         {canWrite ? (
           <FieldValidation error={error}>
             <div className="flex flex-wrap items-center gap-2">
@@ -307,8 +319,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+        <CardTitle className="flex items-center gap-1.5 text-base">{title}{description && <FieldHelp text={description} />}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {loadError ? (
@@ -334,12 +345,11 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
               )
             })}
             {canWrite && (
-              <div className="flex flex-wrap items-center gap-3">
-                <SaveButton dirty={dirty} busy={saveBusy} onClick={() => void save()}>{t("admin.limits.save")}</SaveButton>
+              <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel}>
                 {settings.Custom && (
                   <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>
                 )}
-              </div>
+              </CardActions>
             )}
           </>
         )}

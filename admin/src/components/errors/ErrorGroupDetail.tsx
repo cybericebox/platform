@@ -1,4 +1,7 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import Link from "next/link"
+import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { getErrorGroup, setErrorGroupStatus, type ErrorGroupDetail, type ErrorSample } from "@/api/errorJournal"
 import { ErrorDeliveries } from "./ErrorDeliveries"
@@ -8,7 +11,6 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { ApiError } from "@/api/client"
-import { t } from "@/i18n/t"
 import { roleLabel } from "@/lib/roles"
 import { errorOr } from "@/i18n/apiError"
 import { formatDateTime, formatNumber } from "@/lib/locale"
@@ -19,7 +21,7 @@ import { useRole } from "@/lib/useRole"
 import { useUrlState } from "@/lib/useUrlState"
 import { cn } from "@/utils/cn"
 import { parseReference } from "@/api/errorJournal"
-import { KindBadge, StatusSwitch } from "./shared"
+import { errorTitle, KindBadge, StatusSwitch } from "./shared"
 
 const MAX_SAMPLES = 50
 
@@ -28,6 +30,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userName?: { name: string; href: string }; matched?: boolean }) {
+  const t = useT()
   const details = Object.entries(sample.Details ?? {})
   const articleRef = useRef<HTMLElement>(null)
   useEffect(() => { if (matched) articleRef.current?.scrollIntoView?.({ block: "nearest" }) }, [matched])
@@ -46,11 +49,11 @@ function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userNa
         {sample.Method && <Field label={t("admin.errors.sample.method")}>{sample.Method}</Field>}
         {sample.Route && <Field label={t("admin.errors.sample.route")}><span className="font-mono">{sample.Route}</span></Field>}
         {sample.HTTPStatus != null && <Field label={t("admin.errors.sample.status")}>{sample.HTTPStatus}</Field>}
-        {sample.UserID && <Field label={t("admin.errors.sample.user")}><a href={`/users/detail/?id=${encodeURIComponent(sample.UserID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{userName?.name ?? sample.UserID.slice(0, 8)}</a></Field>}
+        {sample.UserID && <Field label={t("admin.errors.sample.user")}><Link href={`/users/detail/?id=${encodeURIComponent(sample.UserID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{userName?.name ?? sample.UserID.slice(0, 8)}</Link></Field>}
         {sample.Role && <Field label={t("admin.errors.sample.role")}>{roleLabel(sample.Role)}</Field>}
         {sample.Permission && <Field label={t("admin.errors.sample.permission")}><span className="font-mono">{sample.Permission}</span></Field>}
         {sample.Limiter && <Field label={t("admin.errors.sample.limiter")}><span className="font-mono">{sample.Limiter}</span></Field>}
-        {sample.DispatchID && <Field label={t("admin.errors.sample.dispatch")}><a href={`/notifications/logs/?dispatch=${encodeURIComponent(sample.DispatchID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{t("admin.errors.sample.dispatchOpen")}</a></Field>}
+        {sample.DispatchID && <Field label={t("admin.errors.sample.dispatch")}><Link href={`/notifications/logs/?dispatch=${encodeURIComponent(sample.DispatchID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{t("admin.errors.sample.dispatchOpen")}</Link></Field>}
         {details.map(([name, value]) => <Field key={name} label={name}>{value}</Field>)}
       </dl>
       {sample.Stack && (
@@ -64,9 +67,10 @@ function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userNa
 }
 
 export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
+  const t = useT()
   const { can } = useRole()
   const canWrite = can("platform.errors.write")
-  const [detail, setDetail] = useState<ErrorGroupDetail | null>(null)
+  const [detail, setDetail] = useCachedState<ErrorGroupDetail | null>(`errors:group:${groupID}`, null)
   const [failure, setFailure] = useState<unknown>(null)
   const [reload, setReload] = useState(0)
   // ?ref= from the list search: the sample with that request id is highlighted and scrolled into view.
@@ -79,11 +83,11 @@ export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
       .then((value) => { if (active) { setDetail(value); setFailure(null) } })
       .catch((cause) => { if (active) setFailure(cause ?? new Error("failed")) })
     return () => { active = false }
-  }, [groupID, reload])
+  }, [groupID, reload, setDetail])
 
   const onNotified = useCallback((time: string | null) => {
     setDetail((current) => current ? { ...current, Group: { ...current.Group, LastNotifiedAt: time } } : current)
-  }, [])
+  }, [setDetail])
 
   const resync = useCallback(() => setReload((value) => value + 1), [])
   useErrorStream({
@@ -115,8 +119,8 @@ export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0 gap-4">
-      <PageHeader title={group?.Title ?? t("admin.nav.errors")} crumbs={[{ label: t("admin.nav.errors"), href: "/errors" }, { label: group?.Title ?? t("admin.loading") }]} />
-      {missing ? <EmptyState message={t("admin.errors.notFound")} className="flex-1" />
+      <PageHeader title={group ? errorTitle(group.Title) : t("admin.nav.errors")} crumbs={[{ label: t("admin.nav.errors"), href: "/errors" }, { label: group ? errorTitle(group.Title) : t("admin.loading") }]} />
+      {missing ? <EmptyState picture="search" message={t("admin.errors.notFound")} className="flex-1" />
         : failure && !detail ? <LoadError message={t("admin.errors.detailLoadError")} error={failure} onRetry={resync} className="flex-1" />
         : !detail || !group ? <LoadingArea className="flex-1" label={t("admin.loading")} />
         : <>
@@ -136,7 +140,7 @@ export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
           <ErrorDeliveries key={groupID} groupID={groupID} initial={detail.Deliveries ?? []} onNotified={onNotified} />
           <section aria-label={t("admin.errors.detail.samples")} className="min-h-0 flex-1 space-y-3 overflow-auto">
             <h2 className="text-sm font-semibold text-foreground">{t("admin.errors.detail.samples")}</h2>
-            {detail.Samples.length === 0 ? <EmptyState message={t("admin.errors.detail.noSamples")} /> : detail.Samples.map((sample) => <SampleCard key={sample.ID} matched={!!request && sample.RequestID.toLowerCase().replaceAll("-", "").startsWith(request)} sample={sample} userName={sample.UserID ? names[sample.UserID] : undefined} />)}
+            {detail.Samples.length === 0 ? <EmptyState picture="list" message={t("admin.errors.detail.noSamples")} /> : detail.Samples.map((sample) => <SampleCard key={sample.ID} matched={!!request && sample.RequestID.toLowerCase().replaceAll("-", "").startsWith(request)} sample={sample} userName={sample.UserID ? names[sample.UserID] : undefined} />)}
           </section>
         </>}
     </div>

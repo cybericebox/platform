@@ -17,9 +17,9 @@ describe("parseReference", () => {
 
 describe("groupListPath", () => {
   it("sends request next to the other filters", () => {
-    const path = groupListPath({ kinds: ["panic"], status: "", q: "", request: "a1b2c3d4" }, 50, 0)
+    const path = groupListPath({ kinds: ["panic"], statuses: [], q: "", request: "a1b2c3d4" }, 50, 0)
     expect(path).toContain("request=a1b2c3d4")
     expect(path).toContain("kind=panic")
-    expect(groupListPath({ kinds: [], status: "", q: "" }, 50, 0)).not.toContain("request")
+    expect(groupListPath({ kinds: [], statuses: [], q: "" }, 50, 0)).not.toContain("request")
   })
 })

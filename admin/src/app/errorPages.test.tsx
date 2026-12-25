@@ -11,6 +11,9 @@ import NotFound from "./not-found"
 vi.mock("geist/font/sans", () => ({ GeistSans: { variable: "font-sans" } }))
 vi.mock("geist/font/mono", () => ({ GeistMono: { variable: "font-mono" } }))
 
+// the app router's context, which the global error screen renders inside
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => {} }) }))
+
 const noop = () => {}
 const error = Object.assign(new Error("secret stack detail"), { digest: "d1" })
 
@@ -31,7 +34,10 @@ describe("error pages", () => {
     expect(html).toMatch(/^<html lang="uk"/)
     expect(html).toContain("<title>Не вдалося завантажити сторінку</title>")
     expect(html).toContain(">Спробувати ще раз<")
-    expect(html).toContain("ib-error--page")
+    // inside the site frame: the menu column and the top bar stand around the error
+    expect(html).toContain("data-frame-side")
+    expect(html).toContain("ib-topbar")
+    expect(html).toContain("<h1")
     expect(html).toContain('href="mailto:')
     expect(html).not.toContain("secret stack detail")
   })

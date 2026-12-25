@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { PartPhase, ReservationPart } from "@/api/resourceCalendar"
 import { t } from "@/i18n/t"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
@@ -17,6 +18,7 @@ export function partPhase(phase: PartPhase): { label: string; tone: Tone } {
  * against what it reserves, its phase and whether the agent has the last change.
  */
 export function ReservationParts({ parts }: { parts: ReservationPart[] | null | undefined }) {
+  const t = useT()
   const shown = (parts ?? []).filter((part) => !part.Retiring)
   if (shown.length === 0) return null
   return <section aria-labelledby="reservation-parts-title" className="space-y-2" data-testid="reservation-parts">

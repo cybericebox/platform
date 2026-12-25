@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react"
 import { ErrorPage } from "@/components/ErrorPage"
 import { PageHeader } from "@/components/ui/page-header"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { AutoRefresh } from "./AutoRefresh"
 import { PeriodFilter } from "./PeriodFilter"
 import { SectionContext, type SectionContextValue } from "./sectionContext"
@@ -24,6 +24,7 @@ type Props = {
 }
 
 function Inner({ title, subtitle, showPeriod = true, autoRefresh, actions, children }: Props) {
+  const t = useT()
   const period = usePlatformPeriod()
   const [auto, setAuto] = useState(autoRefresh === "on")
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
@@ -35,11 +36,10 @@ function Inner({ title, subtitle, showPeriod = true, autoRefresh, actions, child
   const value = useMemo<SectionContextValue>(() => ({ period, autoRefresh: auto, reportUpdated, reportBusy, reportForbidden: setForbidden }), [period, auto, reportUpdated, reportBusy])
   return <SectionContext.Provider value={value}>
     <div className="space-y-6">
-      <PageHeader title={title} sub={subtitle} actions={<>
-        {autoRefresh && <AutoRefresh enabled={auto} onChange={setAuto} updatedAt={updatedAt} refreshing={busy > 0} />}
-        {actions}
+      <PageHeader title={title} help={subtitle} actions={actions} filters={(showPeriod || autoRefresh) && <div className="flex w-full flex-wrap items-center gap-3">
         {showPeriod && <PeriodFilter period={period} />}
-      </>} />
+        {autoRefresh && <div className="ml-auto"><AutoRefresh enabled={auto} onChange={setAuto} updatedAt={updatedAt} refreshing={busy > 0} /></div>}
+      </div>} />
       {forbidden
         ? <ErrorPage mode="block" status={403} title={t("admin.platformAnalytics.forbidden")} text={t("error.page.body")} onRetry={() => { setForbidden(false); setAttempt((n) => n + 1) }} />
         : <div key={attempt}>{typeof children === "function" ? children(period) : children}</div>}
@@ -54,5 +54,6 @@ function Inner({ title, subtitle, showPeriod = true, autoRefresh, actions, child
  * content with the admin error screen.
  */
 export function SectionPage(props: Props) {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="min-h-64" label={t("admin.loading")} />}><Inner {...props} /></Suspense>
 }

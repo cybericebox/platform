@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useRef, useState } from "react"
 import {
   REGISTRY_PROVIDERS, checkImageRegistryNow, clearImageRegistrySettings, listImageRegistryRepositories, registryFailure, saveImageRegistrySettings,
@@ -14,7 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { toast } from "@/components/ui/toast"
 import { RegistryCheckLine } from "@/components/settings/RegistryCheckLine"
@@ -29,11 +30,11 @@ function failureText(err: unknown): string {
   return failure.token ? t("admin.imageRegistry.failedToken", { reason, token: t(`admin.imageRegistry.token.${failure.token}`) }) : t("admin.imageRegistry.failed", { reason })
 }
 
-function Field({ id, label, help, children }: { id?: string; label: string; help?: string; children: React.ReactNode }) {
+function Field({ id, label, help, optional, children }: { id?: string; label: string; help?: string; optional?: boolean; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+        <label htmlFor={id} className="block text-sm font-medium">{label}{!optional && <span aria-hidden="true" className="ml-1 text-destructive">*</span>}</label>
         {help && <FieldHelp text={help} />}
       </div>
       {children}
@@ -50,6 +51,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
   canWrite: boolean
   onChange: (next: ImageRegistrySettings) => void
 }) {
+  const t = useT()
   const [provider, setProvider] = useState<RegistryProvider>(settings.Provider || "dockerhub")
   const [account, setAccount] = useState(settings.Account)
   const [pushToken, setPushToken] = useState("")
@@ -86,6 +88,14 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
     setError("")
     setInfo("")
     if (resetRepository) { target.current += 1; setRepositories(null); setRepository(""); setClearPull(false) }
+  }
+
+  function cancel() {
+    edit(() => {
+      setProvider(settings.Provider || "dockerhub"); setAccount(settings.Account); setRepository(settings.Repository)
+      setPushToken(""); setPullToken(""); setClearPull(false); setRepositories(null)
+    })
+    target.current += 1
   }
 
   async function list() {
@@ -161,12 +171,10 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("admin.imageRegistry.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.imageRegistry.title")}<FieldHelp text={t("admin.imageRegistry.note")} /></CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         {settings.SecretsKeyMissing && <Alert variant="warning">{t("admin.imageRegistry.secretsKeyMissing")}</Alert>}
-        <p className="text-sm text-muted-foreground">{t("admin.imageRegistry.note")}</p>
-
         {settings.Configured && pullToken === "" && !(settings.PullTokenSet && sameAccount && !clearPull) && (
           <Alert variant="warning">{t("admin.imageRegistry.noPullTokenWarning")}</Alert>
         )}
@@ -192,7 +200,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
               placeholder={settings.PushTokenSet && sameAccount ? t("admin.imageRegistry.tokenSet") : t("admin.imageRegistry.tokenPlaceholder")}
               onChange={(event) => edit(() => setPushToken(event.target.value))} />
           </Field>
-          <Field id="registry-pull-token" label={t("admin.imageRegistry.pullToken")} help={t("admin.imageRegistry.pullTokenHelp")}>
+          <Field optional id="registry-pull-token" label={t("admin.imageRegistry.pullToken")} help={t("admin.imageRegistry.pullTokenHelp")}>
             <PasswordInput writeOnly id="registry-pull-token" value={pullToken} disabled={disabled || clearPull} autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false}
               placeholder={settings.PullTokenSet && sameAccount && !clearPull ? t("admin.imageRegistry.tokenSet") : t("admin.imageRegistry.tokenPlaceholder")}
               onChange={(event) => edit(() => setPullToken(event.target.value))} />
@@ -226,7 +234,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
             {settings.PullTokenSet && <RegistryCheckLine label={t("admin.imageRegistry.check.pull")} check={settings.PullCheck} />}
             {checkError && <Alert variant="destructive">{checkError}</Alert>}
             {canWrite && (
-              <Button type="button" variant="outline" size="sm" busy={checkBusy} busyLabel={t("busy.checking")} onClick={() => void checkNow()}>{t("admin.imageRegistry.check.now")}</Button>
+              <Button type="button" variant="outline" busy={checkBusy} busyLabel={t("busy.checking")} onClick={() => void checkNow()}>{t("admin.imageRegistry.check.now")}</Button>
             )}
           </div>
         )}
@@ -235,12 +243,11 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
         {info && <Alert variant="info">{info}</Alert>}
 
         {canWrite && (
-          <div className="flex flex-wrap items-center gap-3">
-            <SaveButton dirty={dirty && canSave} busy={saveBusy} onClick={() => void save()}>{t("admin.imageRegistry.save")}</SaveButton>
+          <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel}>
             {settings.Configured && (
               <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>
             )}
-          </div>
+          </CardActions>
         )}
       </CardContent>
 

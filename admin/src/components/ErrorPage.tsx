@@ -1,14 +1,13 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { useState } from "react"
 import Link from "next/link"
 import { Check, Copy } from "lucide-react"
 
-import { CREST_SRC } from "@/components/brand/Logo"
-import { FeedbackLink } from "@/components/FeedbackLink"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
-import { BRAND } from "@/i18n/brand"
+import { LoadErrorPicture, NoAccessPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
 import { isServerError, reference, reportHref } from "@/lib/errorReport"
@@ -24,17 +23,15 @@ export function goBack() {
 }
 
 /**
- * The one error / not-found layout (DS patterns/error-page): big muted status, title, one
+ * The one error / not-found layout (DS patterns/error-page): the state picture of the status, title, one
  * line, actions and, for an error that carries a platform code, the faint "Error code" line.
- * `page` = the shell could not render (global error): centred in the viewport with the
- * thin footer (crest, brand, "Go home", "Send feedback"). `block` = the shell is
- * already there and only the page failed: the same column inside the content area, no
- * footer, no crest. `onRetry` makes "Reload" the primary action, otherwise "Go home";
+ * It always sits inside a site frame (the bar stays). `page` = the failure is the whole page (global error, failed
+ * session check): its title is the h1. `block` = only a part of the page failed. `onRetry` makes "Reload" the primary action, otherwise "Go home";
  * "Back" is always the quiet second one. `title` may be two lines.
  */
 export function ErrorPage({ mode, status, title, text, onRetry, error, report = false }: {
   mode: "page" | "block"
-  /** The HTTP status shown as the big code. */
+  /** The HTTP status: it picks the picture. */
   status: number
   title: string | readonly [string, string]
   text: string
@@ -48,14 +45,14 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
    */
   report?: boolean
 }) {
+  const t = useT()
   const ref = report ? reference(error) : undefined
   const code = ref ? undefined : errorCode(error)
   const body = report && isServerError(error) ? t("error.page.serverBody") : text
-  const page = mode === "page"
-  const Heading = page ? "h1" : "h2"
+  const Heading = mode === "page" ? "h1" : "h2"
   const column = (
     <>
-      <p className="ib-error__code" aria-hidden="true">{status}</p>
+      {status === 404 ? <NotFoundPicture /> : status === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
       <Heading className="ib-error__title">
         {typeof title === "string" ? title : title.map((line) => <span key={line} className="ib-error__line">{line}</span>)}
       </Heading>
@@ -64,39 +61,25 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
         {onRetry
           ? <Button onClick={onRetry}>{t("error.page.retry")}</Button>
           : <Button asChild><Link href={HOME}>{t("error.goHome")}</Link></Button>}
-        <button type="button" className="ib-error__back" onClick={goBack}>{t("error.page.back")}</button>
+        <Button variant="link" onClick={goBack}>{t("error.page.back")}</Button>
       </div>
       {ref && <Reference value={ref} />}
       {code !== undefined && <p className="ib-error__ref">{t("error.load.code", { code })}</p>}
       {report && <ReportLink error={error} />}
     </>
   )
-  if (!page) return <div role="alert" className="ib-error ib-error--block ib-error--fill"><div className="ib-error__main">{column}</div></div>
-  return (
-    <div className="ib-error ib-error--page">
-      <main id="main" tabIndex={-1} className="ib-error__main">{column}</main>
-      <footer className="ib-error__footer">
-        {/* a plain anchor: the router is gone when the root layout failed */}
-        <a className="ib-error__brand" href={HOME}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={CREST_SRC} width={18} height={18} alt="" />{BRAND}
-        </a>
-        <nav className="ib-error__links" aria-label={t("error.page.links")}>
-          <a href={HOME}>{t("error.goHome")}</a>
-          <FeedbackLink />
-        </nav>
-      </footer>
-    </div>
-  )
+  return <div role="alert" className="ib-error ib-error--block ib-error--fill"><div className="ib-error__main">{column}</div></div>
 }
 
 /** The route-level 404 inside the shell, or an in-page «not found» block with its own context title. */
 export function NotFoundBlock({ title = t("error.notFound"), body = t("error.notFoundDescription") }: { title?: string; body?: string }) {
+  useLang()
   return <ErrorPage mode="block" status={404} title={title} text={body} />
 }
 
 /** "Reference number: …" with a small copy button; the result is announced through a live region. */
 function Reference({ value }: { value: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const copy = () => {
     void navigator.clipboard?.writeText(value).then(() => {
@@ -117,7 +100,8 @@ function Reference({ value }: { value: string }) {
 
 /** The feedback mail prefilled with the page, time and the reference (or the crash message); built at click time, the URL and clock are the browser's. */
 function ReportLink({ error }: { error: unknown }) {
+  const t = useT()
   const fill = (event: { currentTarget: HTMLAnchorElement }) => { event.currentTarget.href = reportHref(error) }
   const ref = reference(error)
-  return <a className="ib-error__back" href={feedbackHref(ref ? t("error.report.subjectRef", { ref }) : t("error.report.subject"))} onClick={fill} onAuxClick={fill}>{t("error.report.link")}</a>
+  return <Button asChild variant="link"><a href={feedbackHref(ref ? t("error.report.subjectRef", { ref }) : t("error.report.subject"))} onClick={fill} onAuxClick={fill}>{t("error.report.link")}</a></Button>
 }

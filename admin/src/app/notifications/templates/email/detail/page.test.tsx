@@ -154,9 +154,16 @@ function makeDraftTemplate(overrides?: Partial<EmailTemplate>): EmailTemplate {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
+// The rare actions of a template stand in the page's «⋯».
+const openMenu = async () => fireEvent.keyDown(await screen.findByRole('button', { name: 'ui.pageMenu' }), { key: 'ArrowDown' })
+const choose = async (name: string) => { await openMenu(); fireEvent.click(await screen.findByRole('menuitem', { name })) }
+// A version that cannot be changed is only its preview, with «Edit» to open a draft of it.
+const readOnly = () => screen.findByRole('button', { name: 'admin.notif.tpl.edit' })
+
 describe('Email template editor page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     // Default: point at a known template id
     mockSearchParams.set('id', 'tpl-001')
     mockSearchParams.delete('type')
@@ -299,7 +306,7 @@ describe('Email template editor page', () => {
   it('asks for confirmation before deleting a draft and only then deletes it', async () => {
     vi.mocked(deleteEmailTemplate).mockResolvedValue(undefined)
     render(<Page />)
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.tpl.deleteDraft' }))
+    await choose('admin.notif.tpl.deleteDraft')
     expect(deleteEmailTemplate).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'admin.notif.tpl.deleteDraftConfirm' }))
@@ -308,16 +315,16 @@ describe('Email template editor page', () => {
 
   // ── Published state ───────────────────────────────────────────────────────
 
-  it('shows restore button and read-only body for an unpublished template', async () => {
+  it('shows only the preview of an unpublished template and offers to restore it from the versions', async () => {
     vi.mocked(getEmailTemplate).mockResolvedValue(
       makeDraftTemplate({ Status: 'unpublished' }),
     )
+    vi.mocked(listEmailTemplates).mockResolvedValue({ Templates: [makeDraftTemplate({ ID: 'tpl-old', Status: 'unpublished' })], MissingActiveFor: [] })
     render(<Page />)
-    vi.mocked(listEmailTemplates).mockResolvedValue({ Templates: [makeDraftTemplate({ Status: 'unpublished' })], MissingActiveFor: [] })
-    await waitFor(() => {
-      expect(screen.getByTestId('body-readonly')).toBeInTheDocument()
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'admin.notif.versions.title' }))
+    await readOnly()
+    expect(screen.queryByTestId('block-editor')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('subject-wrapper')).not.toBeInTheDocument()
+    await choose('admin.notif.versions.title')
     expect(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' })).toBeInTheDocument()
   })
 
@@ -384,60 +391,37 @@ describe('Email template editor page', () => {
 
   // ── inert read-only wrappers ───────────────────────────────────────────────
 
-  it('adds inert attribute to Subject and Preheader wrappers when template is published', async () => {
+  it('offers no fields to type in while the template is published', async () => {
     vi.mocked(getEmailTemplate).mockResolvedValue(
       makeDraftTemplate({ Status: 'published' }),
     )
     render(<Page />)
-
-    await waitFor(() => {
-      const subjectWrapper = document.querySelector('[data-testid="subject-wrapper"]')
-      const preheaderWrapper = document.querySelector('[data-testid="preheader-wrapper"]')
-      expect(subjectWrapper).not.toBeNull()
-      expect(preheaderWrapper).not.toBeNull()
-      expect(subjectWrapper).toHaveAttribute('inert')
-      expect(preheaderWrapper).toHaveAttribute('inert')
-    })
+    await readOnly()
+    for (const id of ['subject-wrapper', 'preheader-wrapper', 'styling-wrapper']) expect(screen.queryByTestId(id)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('block-editor')).not.toBeInTheDocument()
   })
 
-  it('does NOT add inert attribute to Subject wrapper when template is a draft', async () => {
+  it('keeps the fields of a draft open to typing', async () => {
     render(<Page />)
-
-    await waitFor(() => {
-      const subjectWrapper = document.querySelector('[data-testid="subject-wrapper"]')
-      expect(subjectWrapper).not.toBeNull()
-      expect(subjectWrapper).not.toHaveAttribute('inert')
-    })
+    expect(await screen.findByTestId('subject-wrapper')).not.toHaveAttribute('inert')
+    expect(screen.getByTestId('preheader-wrapper')).not.toHaveAttribute('inert')
   })
 
   // ── Send test button + modal ──────────────────────────────────────────────
 
-  it('shows a Send test button when a template is loaded', async () => {
+  it('offers to send a test when a template is loaded', async () => {
     render(<Page />)
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'admin.notif.test.button' }),
-      ).toBeInTheDocument()
-    })
+    await screen.findByTestId('subject-wrapper')
+    await openMenu()
+    expect(await screen.findByRole('menuitem', { name: 'admin.notif.test.button' })).toBeInTheDocument()
   })
 
   it('opens TestNotificationModal with correct notificationType and templateId on Send test click', async () => {
     render(<Page />)
-
-    // Wait for template to load and Send test button to appear
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'admin.notif.test.button' }),
-      ).toBeInTheDocument()
-    })
-
-    // Click the button
-    fireEvent.click(screen.getByRole('button', { name: 'admin.notif.test.button' }))
-
-    // Assert modal rendered with correct props from the loaded template fixture
+    await screen.findByTestId('subject-wrapper')
+    await choose('admin.notif.test.button')
     await waitFor(() => {
       const modal = screen.getByTestId('test-notification-modal')
-      expect(modal).toBeInTheDocument()
       expect(modal).toHaveAttribute('data-notification-type', 'user.welcome')
       expect(modal).toHaveAttribute('data-template-id', 'tpl-001')
     })
@@ -458,19 +442,16 @@ describe('Email template editor page', () => {
 
     render(<Page />)
 
-    // Archived state: body-readonly shown, BlockEditor NOT rendered
-    await waitFor(() => {
-      expect(screen.getByTestId('body-readonly')).toBeInTheDocument()
-      expect(screen.queryByTestId('block-editor')).not.toBeInTheDocument()
-    })
+    // Archived state: only the preview, BlockEditor NOT rendered
+    await readOnly()
+    expect(screen.queryByTestId('block-editor')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'admin.notif.versions.title' }))
+    await choose('admin.notif.versions.title')
     fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.notif.tpl.rollback' }))
 
     // After rollback to draft: BlockEditor appears with rolled-back block count (0)
     await waitFor(() => {
-      expect(screen.queryByTestId('body-readonly')).not.toBeInTheDocument()
       const editor = screen.getByTestId('block-editor')
       expect(editor).toBeInTheDocument()
       expect(editor).toHaveTextContent('blocks: 0')
@@ -482,7 +463,7 @@ describe('Email template editor page', () => {
     vi.mocked(listEmailTemplates).mockResolvedValue({ Templates: [makeDraftTemplate(), published], MissingActiveFor: [] })
     vi.mocked(rollbackEmailTemplate).mockResolvedValue(makeDraftTemplate({ Subject: 'Live subject' }))
     render(<Page />)
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.versions.title' }))
+    await choose('admin.notif.versions.title')
     fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.notif.tpl.rollback' }))
     await waitFor(() => expect(rollbackEmailTemplate).toHaveBeenCalledWith('tpl-published'))
@@ -491,34 +472,22 @@ describe('Email template editor page', () => {
 
   // ── Translated status in read-only banner ─────────────────────────────────
 
-  it('shows translated status and a read-only body hint for a published template', async () => {
+  it('shows the translated status and says behind «?» why a published template is read only', async () => {
     vi.mocked(getEmailTemplate).mockResolvedValue(
       makeDraftTemplate({ Status: 'published' }),
     )
-    render(<Page />)
-
-    await waitFor(() => {
-      const banner = screen.getByTestId('body-readonly')
-      expect(banner).toHaveTextContent('admin.notif.tpl.readonlyHint')
-      expect(screen.getByText('admin.notif.status.published')).toBeInTheDocument()
-    })
-  })
-
-  it('puts the read-only notice at the top as a warning, outside the body section, and none on a draft', async () => {
-    vi.mocked(getEmailTemplate).mockResolvedValue(makeDraftTemplate({ Status: 'published' }))
     const { unmount } = render(<Page />)
-    const notice = await screen.findByTestId('body-readonly')
-    expect(notice.className).toContain('--ib-warn-bg')
-    expect(notice.className).not.toMatch(/border-l|shadow/)
-    expect(notice.compareDocumentPosition(screen.getByTestId('subject-wrapper')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByText('admin.notif.tpl.body')).not.toBeInTheDocument()
+    await readOnly()
+    expect(screen.getByText('admin.notif.status.published')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { description: 'admin.notif.tpl.readonlyHint' })).toBeInTheDocument()
     unmount()
 
     vi.mocked(getEmailTemplate).mockResolvedValue(makeDraftTemplate({ Status: 'draft' }))
     render(<Page />)
     await screen.findByText('admin.notif.tpl.body')
-    expect(screen.queryByTestId('body-readonly')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { description: 'admin.notif.tpl.readonlyHint' })).not.toBeInTheDocument()
   })
+
 
   // ── Styling px unit fix ───────────────────────────────────────────────────
 

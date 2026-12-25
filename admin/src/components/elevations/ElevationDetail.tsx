@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { cacheGeneration, recall, remember } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import { decideElevation, ELEVATION_WRITE_PERM, getElevation, getResourcePresets, listAuthorElevations, type ElevationRequest, type ResourcePreset } from "@/api/elevations"
 import Link from "next/link"
@@ -46,6 +48,7 @@ const HISTORY_SHOWN = 5
 
 /** The cluster's free room beside what this request asks: the deciding person sees whether it fits. */
 function CapacityCard({ capacity }: { capacity: NonNullable<ElevationRequest["Capacity"]> }) {
+  const t = useT()
   const cpu = (millicores: number) => `${formatNumber(millicores)} ${t("admin.elevations.unit.millicores")}`
   const memory = (bytes: number) => formatBytes(bytes)
   return <Card className="space-y-3 p-4" data-testid="elevation-capacity">
@@ -64,6 +67,7 @@ function CapacityCard({ capacity }: { capacity: NonNullable<ElevationRequest["Ca
 
 /** The author's other requests, newest first: how often they ask and how it went. */
 function AuthorHistory({ authorId, currentId, authorName }: { authorId: string; currentId: string; authorName: string }) {
+  const t = useT()
   const [state, setState] = useState<{ key: string; items?: ElevationRequest[]; error?: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const key = `${authorId}|${attempt}`
@@ -83,7 +87,7 @@ function AuthorHistory({ authorId, currentId, authorName }: { authorId: string; 
     <div className="min-h-16">
       {!ready ? <LoadingArea compact label={t("admin.loading")} />
         : ready.error ? <LoadError message={t("admin.elevations.history.error")} error={ready.error} compact onRetry={() => setAttempt((n) => n + 1)} />
-        : items.length === 0 ? <EmptyState compact message={t("admin.elevations.history.none")} />
+        : items.length === 0 ? <EmptyState picture="list" message={t("admin.elevations.history.none")} />
         : <ul className="divide-y divide-border">{items.map((entry) => <li key={entry.ID} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
           <Link href={`/elevations/detail?id=${encodeURIComponent(entry.ID)}`} className="min-w-0 truncate font-medium text-primary hover:underline">{entry.ExerciseName}</Link>
           <span className="text-muted-foreground">{formatDateTime(entry.RequestedAt)}</span><StatusBadge status={entry.Status} />
@@ -97,10 +101,12 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export function ElevationDetail({ id }: { id: string }) {
+  const t = useT()
   const { can } = useRole()
   const canReview = can(ELEVATION_WRITE_PERM)
   const [state, setState] = useState<{ id: string; item: ElevationRequest | null; error: unknown }>({ id: "", item: null, error: null })
   const [attempt, setAttempt] = useState(0)
+  const [born] = useState(cacheGeneration)
   const [decision, setDecision] = useState<Decision | null>(null)
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
@@ -112,10 +118,10 @@ export function ElevationDetail({ id }: { id: string }) {
     if (!id) return
     let cancelled = false
     getElevation(id)
-      .then((item) => { if (!cancelled) setState({ id, item, error: null }) })
+      .then((item) => { if (!cancelled) { remember(`elevation:${id}`, item, born); setState({ id, item, error: null }) } })
       .catch((cause) => { if (!cancelled) setState({ id, item: null, error: cause }) })
     return () => { cancelled = true }
-  }, [id, attempt])
+  }, [id, attempt, born])
 
   useEffect(() => {
     if (!canReview) return
@@ -124,8 +130,10 @@ export function ElevationDetail({ id }: { id: string }) {
     return () => { cancelled = true }
   }, [canReview])
 
-  const settled = state.id === id
-  const item = settled ? state.item : null
+  // A request opened before shows at once while the same read runs quietly behind.
+  const kept = state.id === id ? undefined : recall<ElevationRequest>(`elevation:${id}`)
+  const settled = state.id === id || !!kept
+  const item = state.id === id ? state.item : kept ?? null
   const retry = () => { setState({ id: "", item: null, error: null }); setAttempt((value) => value + 1) }
 
   if (!id || (settled && state.error instanceof ApiError && state.error.status === 404)) return <NotFoundBlock title={t("admin.elevations.notFound")} />
@@ -152,6 +160,7 @@ export function ElevationDetail({ id }: { id: string }) {
         // Blocks go out only when something was lowered; otherwise the request is approved as it is.
         ...(decision === "approve" && reduced ? { Devices: item.Requested.map((device) => ({ DeviceID: device.DeviceID, Blocks: approvedBlocks(device) })) } : {}),
       })
+      remember(`elevation:${id}`, saved, born)
       setState({ id, item: saved, error: null })
       setDecision(null)
       toast.success(t(`admin.elevations.${decision}.done`))
@@ -205,7 +214,7 @@ export function ElevationDetail({ id }: { id: string }) {
                 {editing && <td>
                   {options.some((preset) => preset.Blocks === device.Blocks)
                     ? <Select value={String(approvedBlocks(device))} onChange={(event) => setEdit(device, Number(event.target.value))}
-                        aria-label={t("admin.elevations.edit.block", { name })} className="h-8 min-w-56">
+                        aria-label={t("admin.elevations.edit.block", { name })} className="min-w-56">
                         {options.map((preset) => <option key={preset.ID} value={preset.Blocks}>{presetName(preset.Blocks, presets)} · {sizeText(preset)}</option>)}
                       </Select>
                     : <span className="text-xs text-muted-foreground">{presetName(device.Blocks, presets)}</span>}
@@ -230,7 +239,7 @@ export function ElevationDetail({ id }: { id: string }) {
       confirmLabel={decision ? t(`admin.elevations.${decision}.confirm`) : ""}
       onConfirm={() => void confirm()}>
       {decision === "approve" && reduced && <p data-testid="elevation-reduced" className="text-sm text-foreground">{t("admin.elevations.approve.reduced")}</p>}
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label htmlFor="elevation-note" className="text-sm font-medium">{t("admin.elevations.noteLabel")}</label>
         <Textarea id="elevation-note" rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
       </div>

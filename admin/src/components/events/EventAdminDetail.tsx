@@ -1,14 +1,20 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { hasCached, useCachedState } from "@/lib/pageCache"
+import { useRouter } from "next/navigation"
+import { MoreHorizontal } from "lucide-react"
+import { EventActionDialog, EventActionItems, type Confirming } from "@/components/events/EventLifecycle"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
-import { EventParticipantsCard } from "@/components/events/EventParticipantsCard"
 import { useEventSiteAddress } from "@/lib/eventSite"
 import { formatListDateTime } from "@/lib/locale"
 import { isUnsetEventDate } from "@/lib/eventDates"
 import { ExternalLink } from "lucide-react"
 import { EventAnalyticsTab } from "@/components/events/EventAnalyticsTab"
-import { EventManagersCard } from "@/components/events/EventManagersCard"
+import { EventHeadCard } from "@/components/events/EventHeadCard"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
 import { EventStatusBadge } from "@/components/events/EventStatusBadge"
 import { PageHeader } from "@/components/ui/page-header"
@@ -31,7 +37,6 @@ import { FieldValidation } from "@/components/ui/field-validation"
 import { eventErrorField, eventErrorMessage } from "@/lib/eventErrors"
 import { eventFormSchema, isoToLocal, localToIso } from "@/lib/eventSchemas"
 import { useRole } from "@/lib/useRole"
-import { t } from "@/i18n/t"
 
 function formOf(event: Event) {
   return {
@@ -47,10 +52,17 @@ function payloadOf(draft: ReturnType<typeof formOf> | null) {
 
 const dash = (value: number | undefined | null) => value === undefined || value === null ? "—" : String(value)
 
-/** The summary on top of the card: dates, participants, teams, stands and the ways to the event panel and site. */
+/** The way into the event itself: its organisers' panel. */
+function PanelButton({ tag }: { tag: string }) {
+  const t = useT()
+  const { address } = useEventSiteAddress(tag, "/manage")
+  if (!address) return null
+  return <Button asChild><a href={address} target="_blank" rel="noopener noreferrer">{t("admin.events.summary.panel")}<ExternalLink aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></a></Button>
+}
+
+/** The summary on top of the card: dates, participants, teams and stands. */
 function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSchedule | null }) {
-  const panel = useEventSiteAddress(event.Tag, "/manage").address
-  const site = useEventSiteAddress(event.Tag, "").address
+  const t = useT()
   const when = (iso: string | null | undefined) => !iso || isUnsetEventDate(iso) ? "—" : formatListDateTime(iso)
   const facts: [string, string][] = [
     [t("admin.events.summary.start"), when(event.StartAt ?? (schedule?.Configured ? schedule.StartAt : null))],
@@ -59,19 +71,27 @@ function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSch
     [t("admin.events.summary.teams"), dash(event.TeamsCount)],
     [t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`],
   ]
-  return <Card><CardContent className="space-y-4 pt-5">
+  return <Card><CardContent className="pt-5">
     <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd></div>)}
     </dl>
-    <div className="flex flex-wrap gap-3 text-sm font-medium">
-      {panel && <a href={panel} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline">{t("admin.events.summary.panel")}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>}
-      {site && <a href={site} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline">{t("admin.events.summary.site")}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>}
-    </div>
   </CardContent></Card>
 }
 
-export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: string | null }) {
+export function EventAdminDetail({ id, initialTab, initialReserve = false }: { id: string; initialTab?: string | null; initialReserve?: boolean }) {
+  const t = useT()
   const { can, me } = useRole()
+  const router = useRouter()
+  const [action, setAction] = useState<Confirming | null>(null)
+  // A just created event opens with the reservation editor (?reserve=1); closing it forgets that.
+  const [reserve, setReserve] = useState(initialReserve)
+  function forgetReserve() {
+    setReserve(false)
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has("reserve")) return
+    url.searchParams.delete("reserve")
+    window.history.replaceState(null, "", url)
+  }
   const [tab, setTab] = useState(initialTab === "analytics" ? "analytics" : "overview")
 
   // The tab lives in the address (?tab=analytics), so the way back from the event site lands on it.
@@ -80,20 +100,17 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     const url = new URL(window.location.href)
     if (next === "overview") url.searchParams.delete("tab")
     else url.searchParams.set("tab", next)
-    window.history.replaceState(window.history.state, "", url)
+    window.history.replaceState(null, "", url)
   }
-  const [event, setEvent] = useState<Event | null>(null)
-  const [managers, setManagers] = useState<EventManager[]>([])
+  const [event, setEvent] = useCachedState<Event | null>(`event:${id}`, null)
+  const [managers, setManagers] = useCachedState<EventManager[]>(`event:${id}:managers`, [])
   const { draft, setDraft, dirty: isDirty, accept } = useSavedDraft(event ? formOf(event) : null, payloadOf)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !hasCached(`event:${id}`))
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
-  const [schedule, setSchedule] = useState<EventSchedule | null>(null)
+  const [schedule, setSchedule] = useCachedState<EventSchedule | null>(`event:${id}:schedule`, null)
   const [tagConfirm, setTagConfirm] = useState(false)
-  const [managersLoading, setManagersLoading] = useState(true)
-  const [managersError, setManagersError] = useState<{ cause: unknown } | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState("")
   const [infraTarget, setInfraTarget] = useState<boolean | null>(null)
   const [infraBusy, setInfraBusy] = useState(false)
   const [infraError, setInfraError] = useState("")
@@ -108,18 +125,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     } finally {
       setLoading(false)
     }
-  }, [id])
-
-  const loadManagers = useCallback(async () => {
-    try {
-      setManagers(await listEventManagers(id))
-      setManagersError(null)
-    } catch (cause) {
-      setManagersError({ cause })
-    } finally {
-      setManagersLoading(false)
-    }
-  }, [id])
+  }, [id, setEvent])
 
   useEffect(() => {
     if (!id) return
@@ -133,26 +139,14 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
       .catch((cause) => { if (active) setLoadError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     getEventSchedule(id).then((value) => { if (active) setSchedule(value) }).catch(() => { /* the summary shows the access date */ })
-    listEventManagers(id)
-      .then((memberships) => {
-        if (!active) return
-        setManagers(memberships)
-        setManagersError(null)
-      })
-      .catch((cause) => { if (active) setManagersError({ cause }) })
-      .finally(() => { if (active) setManagersLoading(false) })
+    listEventManagers(id).then((memberships) => { if (active) setManagers(memberships) }).catch(() => { /* only the link to the attempts journal depends on it */ })
     return () => { active = false }
-  }, [id])
+  }, [id, setEvent, setManagers, setSchedule])
 
   function retryEvent() {
     setLoading(true)
     setLoadError(null)
     void load()
-  }
-
-  function retryManagers() {
-    setManagersLoading(true)
-    void loadManagers()
   }
 
   // The raw attempts journal is for the event's assigned write moderators only (owner or manager).
@@ -168,7 +162,6 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
 
   async function doSave() {
     if (!event || !draft || !writable || !isDirty || saving) return
-    setSaveError("")
     const result = eventFormSchema.safeParse(draft)
     if (!result.success) {
       setFields(Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message])))
@@ -179,7 +172,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     const submitted = payloadOf(draft)!
     try {
       const next = await updateEvent(event.ID, submitted)
-      setEvent(next)
+      setEvent({ ...next, Head: next.Head ?? event.Head })
       accept(formOf(next), submitted)
       toast.success(t("admin.events.details.saved"))
     } catch (error) {
@@ -223,9 +216,23 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     <LoadError message={t("admin.events.loadError")} error={loadError?.cause} onRetry={id ? retryEvent : undefined} className="flex-1" />
   </div>
 
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     <PageHeader title={event.Name || event.Tag} crumbs={[{ label: t("admin.nav.events"), href: "/events" }, { label: event.Name || event.Tag }]}
-      sub={<EventSiteLink tag={event.Tag} />} actions={<EventStatusBadge event={event} size={undefined} />} />
+      badge={<EventStatusBadge event={event} size={undefined} />} sub={<EventSiteLink tag={event.Tag} />} actions={<>
+        {can("events.write") && <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="icon" aria-label={t("admin.events.action.more", { name: event.Name || event.Tag })}><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end"><EventActionItems event={event} onAsk={(kind) => setAction({ kind, event })} /></DropdownMenuContent>
+        </DropdownMenu>}
+        <PanelButton tag={event.Tag} />
+      </>} />
+
+    <EventActionDialog confirming={action} onClose={() => setAction(null)} onDone={(kind) => {
+      setAction(null)
+      if (kind === "delete") router.push("/events")
+      else { void load(); getEventSchedule(id).then(setSchedule).catch(() => { /* the summary shows the access date */ }) }
+    }} />
 
     <EventSummary event={event as EventRow} schedule={schedule} />
 
@@ -234,15 +241,15 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
       <TabsTrigger value="overview">{t("admin.events.tabs.overview")}</TabsTrigger>
       <TabsTrigger value="analytics">{t("admin.events.tabs.analytics")}</TabsTrigger>
     </TabsList>
-    <TabsContent value="overview" className="mt-5 space-y-5">
+    <TabsContent value="overview" className="space-y-4">
     <Card><CardContent className="pt-5">
-      <div className="mb-4"><h2 className="text-base font-semibold text-foreground">{t("admin.events.details.title")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("admin.events.details.description")}</p></div>
+      <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-foreground">{t("admin.events.details.title")}<FieldHelp text={t("admin.events.details.description")} /></h2>
       <form className="space-y-4" onSubmit={save}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="event-name" className="text-sm font-medium">{t("admin.events.field.name")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.nameHelp")} /></div><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="event-name" value={draft.Name} onChange={(e) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
-          <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="event-tag" className="text-sm font-medium">{t("admin.events.field.tag")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.tagHelp")} /></div><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><Input id="event-tag" value={draft.Tag} onChange={(e) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
-          <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label className="text-sm font-medium">{t("admin.events.field.availableFrom")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.availableFromHelp")} /></div><FieldValidation label={t("admin.events.field.availableFrom")} error={fields.AvailableFrom}><DateTimePicker value={draft.AvailableFrom} onChange={(value) => { setFields((current) => ({ ...current, AvailableFrom: "" })); setDraft({ ...draft, AvailableFrom: value }) }} aria-label={t("admin.events.field.availableFrom")} disabled={!writable} /></FieldValidation></div>
-          <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label className="text-sm font-medium">{t("admin.events.field.archiveAt")}</label><FieldHelp text={t("admin.events.field.archiveAtHelp")} /></div><FieldValidation label={t("admin.events.field.archiveAt")} error={fields.ArchiveAt}><DateTimePicker value={draft.ArchiveAt} onChange={(value) => { setFields((current) => ({ ...current, ArchiveAt: "" })); setDraft({ ...draft, ArchiveAt: value }) }} aria-label={t("admin.events.field.archiveAt")} allowClear disabled={!writable} /></FieldValidation></div>
+          <div className="space-y-1"><div className="flex items-center gap-1.5"><label htmlFor="event-name" className="text-sm font-medium">{t("admin.events.field.name")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.nameHelp")} /></div><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="event-name" value={draft.Name} onChange={(e) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
+          <div className="space-y-1"><div className="flex items-center gap-1.5"><label htmlFor="event-tag" className="text-sm font-medium">{t("admin.events.field.tag")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.tagHelp")} /></div><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><Input id="event-tag" value={draft.Tag} onChange={(e) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
+          <div className="space-y-1"><div className="flex items-center gap-1.5"><label className="text-sm font-medium">{t("admin.events.field.availableFrom")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.availableFromHelp")} /></div><FieldValidation label={t("admin.events.field.availableFrom")} error={fields.AvailableFrom}><DateTimePicker value={draft.AvailableFrom} onChange={(value) => { setFields((current) => ({ ...current, AvailableFrom: "" })); setDraft({ ...draft, AvailableFrom: value }) }} aria-label={t("admin.events.field.availableFrom")} disabled={!writable} /></FieldValidation></div>
+          <div className="space-y-1"><div className="flex items-center gap-1.5"><label className="text-sm font-medium">{t("admin.events.field.archiveAt")}</label><FieldHelp text={t("admin.events.field.archiveAtHelp")} /></div><FieldValidation label={t("admin.events.field.archiveAt")} error={fields.ArchiveAt}><DateTimePicker value={draft.ArchiveAt} onChange={(value) => { setFields((current) => ({ ...current, ArchiveAt: "" })); setDraft({ ...draft, ArchiveAt: value }) }} aria-label={t("admin.events.field.archiveAt")} allowClear disabled={!writable} /></FieldValidation></div>
         </div>
         <div className="flex items-center gap-1.5" data-testid="event-infrastructure">
           {infraEditable
@@ -251,22 +258,15 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
           <label htmlFor="event-infrastructure" className="cursor-pointer select-none text-sm font-medium">{t("admin.events.field.infrastructure")}</label>
           <FieldHelp text={t("admin.events.field.infrastructureHelp")} />
         </div>
-        {event.InfrastructureAllowed && <div className="flex items-center gap-3" data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} /></div>}
-        {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+        {event.InfrastructureAllowed && event.Status !== "archived" && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} initialOpen={reserve} onClosed={forgetReserve} /></div>}
         {writable && <div className="flex justify-end"><SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton></div>}
       </form>
     </CardContent></Card>
 
-    {managersLoading ? <LoadingArea label={t("admin.loading")} /> : managersError ? <Card><CardContent className="pt-5"><LoadError message={t("admin.events.access.loadError")} error={managersError.cause} onRetry={retryManagers} /></CardContent></Card> : <EventManagersCard
-      eventID={event.ID}
-      managers={managers}
-      editable={can("events.write")}
-      onChanged={(manager) => setManagers((current) => current.some((item) => item.UserID === manager.UserID) ? current.map((item) => item.UserID === manager.UserID ? manager : item) : [...current, manager])}
-      onRemoved={(userID) => setManagers((current) => current.filter((item) => item.UserID !== userID))}
-    />}
-    <EventParticipantsCard eventID={event.ID} editable={can("events.write")} />
+    <EventHeadCard eventID={event.ID} head={event.Head} editable={writable} onChanged={() => void load()} />
+
     </TabsContent>
-    <TabsContent value="analytics" className="mt-5">
+    <TabsContent value="analytics">
       <EventAnalyticsTab eventID={event.ID} tag={event.Tag} canOpenJournal={canOpenJournal} />
     </TabsContent>
     </Tabs>

@@ -1,13 +1,14 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { getErrorGroup, type ErrorDelivery } from "@/api/errorJournal"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 
 export function ErrorDeliveries({ groupID, initial, onNotified }: { groupID: string; initial: ErrorDelivery[]; onNotified?: (time: string | null) => void }) {
+  const t = useT()
   const [rows, setRows] = useState(initial)
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -30,12 +31,12 @@ export function ErrorDeliveries({ groupID, initial, onNotified }: { groupID: str
   return <section className="shrink-0 space-y-3 rounded-lg border border-border bg-card p-4" aria-label={t("admin.errors.delivery.title")}>
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-sm font-semibold text-foreground">{t("admin.errors.delivery.title")}</h2>
-      <Button type="button" variant="outline" size="sm" busy={refreshing} busyLabel={t("busy.updating")} onClick={() => { setRefreshing(true); setReload((value) => value + 1) }}>{t("admin.errors.delivery.refresh")}</Button>
+      <Button type="button" variant="outline" busy={refreshing} busyLabel={t("busy.updating")} onClick={() => { setRefreshing(true); setReload((value) => value + 1) }}>{t("admin.errors.delivery.refresh")}</Button>
     </div>
     <p className="text-xs text-muted-foreground">{t("admin.errors.delivery.help")}</p>
     <div className="max-h-64 min-h-24 overflow-auto">
       {failure ? <LoadError compact message={t("admin.errors.delivery.loadError")} error={failure.cause} className="min-h-24" onRetry={() => setReload((value) => value + 1)} />
-        : rows.length === 0 ? <EmptyState compact className="min-h-24" message={t("admin.errors.delivery.empty")} />
+        : rows.length === 0 ? <EmptyState picture="table" className="min-h-24" message={t("admin.errors.delivery.empty")} />
           : <ul className="divide-y divide-border">
             {rows.map((row) => {
               const state = row.DeliveredAt ? "sent" : row.CancelledAt ? "cancelled" : row.Attempts > 0 ? "retrying" : "queued"

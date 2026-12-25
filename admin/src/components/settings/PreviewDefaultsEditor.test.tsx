@@ -19,16 +19,17 @@ async function openList() {
 }
 beforeEach(() => {
   vi.clearAllMocks(); api.write = true
-  api.get.mockResolvedValue({Inherit: false, GroupName: "Тестові завдання", GroupNameOverride: null, Selections: [selected], EffectiveSelections: [selected]})
+  api.get.mockResolvedValue({Inherit: false, Selections: [selected], EffectiveSelections: [selected]})
   api.catalog.mockResolvedValue(catalog)
-  api.save.mockImplementation(async ({GroupName, Selections}) => ({Inherit: false, GroupName, GroupNameOverride: null, Selections, EffectiveSelections: Selections}))
+  api.save.mockImplementation(async ({Selections}) => ({Inherit: false, Selections, EffectiveSelections: Selections}))
 })
 
 it("loads platform defaults and saves an explicit empty selection", async () => {
   render(<PreviewDefaultsEditor />)
+  expect(await screen.findByRole("heading", {name: /^Завдання для тестування заходу/})).toBeInTheDocument()
   fireEvent.click(await screen.findByRole("button", {name: "Прибрати «Файл»"}))
   fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
-  await waitFor(() => expect(api.save).toHaveBeenCalledWith({GroupName: "Тестові завдання", Selections: []}))
+  await waitFor(() => expect(api.save).toHaveBeenCalledWith({Selections: []}))
 })
 
 it("keeps controls enabled and newer edits when a save completes", async () => {
@@ -41,7 +42,7 @@ it("keeps controls enabled and newer edits when a save completes", async () => {
   fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
   expect(service).not.toBeDisabled()
   fireEvent.click(service)
-  await act(async () => finish({Inherit: false, GroupName: "Тестові завдання", GroupNameOverride: null, Selections: [selected, {ExerciseVersionID: "v2", VariantID: "b", Name: "Сервіс"}], EffectiveSelections: []}))
+  await act(async () => finish({Inherit: false, Selections: [selected, {ExerciseVersionID: "v2", VariantID: "b", Name: "Сервіс"}], EffectiveSelections: []}))
   expect(service).not.toBeChecked()
   expect(screen.getByRole("button", {name: "Зберегти"})).not.toBeDisabled()
 })
@@ -62,14 +63,6 @@ it("shows the set without editing or catalog requests for a read-only viewer", a
   expect(await screen.findByText("Файл")).toBeTruthy()
   expect(screen.queryByRole("button", {name: "Зберегти"})).toBeNull()
   expect(api.catalog).not.toHaveBeenCalled()
-})
-
-
-it("saves the single group name with the selected exercises", async () => {
-  render(<PreviewDefaultsEditor />)
-  fireEvent.change(await screen.findByRole("textbox", {name: "Назва групи"}), {target: {value: "Підготовка"}})
-  fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
-  await waitFor(() => expect(api.save).toHaveBeenCalledWith({GroupName: "Підготовка", Selections: [selected]}))
 })
 
 it("lists tasks that cannot be chosen muted with a reason, after the choosable ones, inside the dropdown", async () => {

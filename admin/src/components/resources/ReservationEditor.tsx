@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useEffect, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
@@ -20,7 +21,6 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { formatCpu } from "@/lib/infrastructureMonitoring"
 import { isoToLocal, localToIso } from "@/lib/eventSchemas"
 import { CODE_NO_RESERVATION, formatGBValue, gbText, gbToAmount, shrinksBelowUse } from "@/lib/resourceCalendar"
@@ -97,6 +97,7 @@ function Field({ label, help, required, children }: { label: string; help?: stri
 
 /** What the reservation holds, in GB. Information only: no verdict on whether it fits. */
 export function Summary({ result, used }: { result: ReservationResult; used: number | null }) {
+  const t = useT()
   const r = result.Reservation
   const total = formatGBValue(r.Size.MemoryBytes)
   return <div className="space-y-1.5 rounded-md bg-muted/40 p-4 text-sm" data-testid="editor-summary">
@@ -121,6 +122,7 @@ export function ReservationEditor({ target, canWrite, onClose, onSaved, onCancel
   onSaved: (close: boolean) => void
   onCancelReservation: (target: { eventID: string; name: string }) => void
 }) {
+  const t = useT()
   const eventID = target?.eventID ?? null
   const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading")
   const [loadError, setLoadError] = useState<unknown>(null)

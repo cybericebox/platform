@@ -8,12 +8,11 @@ export type SegmentedOption<V extends string> = { value: V; label: ReactNode; ar
 // DS segmented control (components/segmented/segmented.css) as a radiogroup: a choice that must stay selected
 // (theme, scope, status). Roving tabindex (only the checked radio is in the Tab order); arrows move and select, Home/End jump.
 // For a filter or view switch where nothing has to be selected use buttons with aria-pressed instead.
-export function Segmented<V extends string>({ value, onChange, options, label, small, block, className }: {
+export function Segmented<V extends string>({ value, onChange, options, label, block, className }: {
   value: V
   onChange: (value: V) => void
   options: readonly SegmentedOption<V>[]
   label: string
-  small?: boolean
   block?: boolean
   className?: string
 }) {
@@ -41,7 +40,7 @@ export function Segmented<V extends string>({ value, onChange, options, label, s
   const tabStop = options.findIndex((option) => option.value === value && !option.disabled)
   const fallback = tabStop === -1 ? enabled[0]?.index : tabStop
   return (
-    <div role="radiogroup" aria-label={label} className={cn("ib-seg", small && "ib-seg--sm", block && "ib-seg--block", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("ib-seg", block && "ib-seg--block", className)}>
       {options.map((option, index) => (
         <button
           key={option.value}

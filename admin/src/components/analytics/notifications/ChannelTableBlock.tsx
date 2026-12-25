@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import type { AnalyticsParams } from "@/api/platformAnalytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { notifChannelLabel } from "@/utils/notifType"
 import { percent } from "./labels"
 import type { MailKeyRow, MailResource } from "./types"
@@ -12,6 +12,7 @@ const P = "admin.platformAnalytics.mail."
 
 /** Channel × delivered / failed / deferred counts. */
 export function ChannelTableBlock({ res, params }: { res: MailResource; params: AnalyticsParams }) {
+  const t = useT()
   const rows = res.data?.ByChannel
   const columns: Column<MailKeyRow>[] = [
     { key: "key", header: t(P + "col.channel"), sortValue: (row) => notifChannelLabel(row.Key), cell: (row) => <span className="font-medium text-foreground">{notifChannelLabel(row.Key)}</span> },

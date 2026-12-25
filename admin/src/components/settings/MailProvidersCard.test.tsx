@@ -74,7 +74,7 @@ describe("MailProvidersCard", () => {
 
   it("shows the empty state with the add button when there are no providers", () => {
     render(<Host initial={settings([])} />)
-    expect(screen.getByText("Провайдерів ще немає. Додайте першого, щоб платформа надсилала листи.")).toBeInTheDocument()
+    expect(screen.getByText("Без провайдера платформа не надсилає листи.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Додати провайдера" })).toBeInTheDocument()
   })
 
@@ -115,7 +115,7 @@ describe("MailProvidersCard", () => {
       LastError: "535 authentication failed", LastErrorAt: "2026-10-01T09:00:00Z", LastUsedAt,
     })])} />)
     expect(screen.queryByTestId("mail-provider-error")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Історія помилок" })).toHaveAttribute("href", "/errors/?kind=mail&status=all&q=smtp-provider%3Ap1")
+    expect(screen.getByRole("link", { name: "Історія помилок" })).toHaveAttribute("href", "/errors?kind=mail&status=all&q=smtp-provider%3Ap1")
     expect(latest?.Providers[0].LastError).toBe("535 authentication failed")
   })
 

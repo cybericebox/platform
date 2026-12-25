@@ -1,6 +1,6 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { t } from "@/i18n/t"
 import { Sidebar } from "./Sidebar"
 
 // The navigation on narrow screens (AGENTS.md «Mobile menu»): an overlay that opens under the header (the site banners and
@@ -9,6 +9,7 @@ import { Sidebar } from "./Sidebar"
 // returns to the menu button. `top` is the bottom edge of the header in px. The desktop sidebar is not mounted at the same
 // time, so there is one navigation landmark.
 export function MobileDrawer({ open, onOpenChange, top }: { open: boolean; onOpenChange: (open: boolean) => void; top: number }) {
+  const t = useT()
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>

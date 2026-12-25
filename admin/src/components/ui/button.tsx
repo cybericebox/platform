@@ -12,9 +12,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[var(--ib-action-hover)]",
+          "btn-on-fill bg-primary text-primary-foreground hover:bg-[var(--ib-action-hover)]",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
+          "btn-on-fill bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
         outline:
           "border border-border bg-card hover:bg-accent hover:text-accent-foreground",
         secondary:
@@ -23,10 +23,9 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
-        icon: "h-10 w-10",
+        // One control height everywhere: 32px, 44px on touch screens. There is no small or large button on purpose.
+        default: "h-8 px-3 py-1 pointer-coarse:h-11",
+        icon: "h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11",
       },
     },
     defaultVariants: {
@@ -35,6 +34,10 @@ const buttonVariants = cva(
     },
   }
 )
+
+// An icon-only control that deletes (a bin) or removes a saved thing from a list (an X) turns red on hover and on
+// keyboard focus, on whatever variant it uses.
+const dangerIconClass = "hover:bg-[var(--ib-danger-bg)] hover:text-[var(--ib-danger)] focus-visible:bg-[var(--ib-danger-bg)] focus-visible:text-[var(--ib-danger)]"
 
 // A button that can be busy must say what it is doing (AGENTS.md «Busy buttons show the operation»): `busyLabel` is
 // required whenever `busy` is passed, in the present tense ("Saving").
@@ -46,13 +49,13 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
     asChild?: boolean
   }
 
-// The crest of a busy button: decorative, the busy label names the operation. Idle, an empty box of the same size
-// keeps the hidden busy face as wide as when it shows.
+// The crest of a busy button: decorative, the busy label names the operation. Idle, the same picture waits in the
+// hidden busy face, in a box of the same size: it is loaded before the button becomes busy (the same element is then
+// shown, so there is never a gap), and the face is as wide as when it shows.
 function BusyMark({ idle }: { idle?: boolean }) {
-  if (idle) return <span aria-hidden="true" className="mr-2 inline-block h-[1em] shrink-0 aspect-[375/368] text-[20px]" />
-  return <span aria-hidden="true" className="crest-loader crest-loader-sm mr-2 shrink-0">
+  return <span aria-hidden="true" className={cn("mr-2 shrink-0", idle ? "inline-block h-[1em] aspect-[375/368] text-[20px]" : "crest-loader crest-loader-sm")}>
     {/* eslint-disable-next-line @next/next/no-img-element -- static export, unoptimized images */}
-    <img src={CREST_SRC} alt="" />
+    <img src={CREST_SRC} alt="" className="h-full w-full object-contain" />
   </span>
 }
 
@@ -84,4 +87,4 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 )
 Button.displayName = "Button"
 
-export { Button, buttonVariants }
+export { Button, buttonVariants, dangerIconClass }

@@ -42,3 +42,17 @@ export function saveLimitSettings(card: LimitCard, values: Record<string, number
 export function resetLimitSettings(card: LimitCard): Promise<LimitSettings> {
   return apiDelete<LimitSettings>(path(card))
 }
+
+export type NodeProfile = "Container" | "MicroVM" | "VM"
+
+/** The supported node profiles: fields are 1 (ticked) or 0. RunnableNow: a connected agent can run the profile now. */
+export type NodeProfileSettings = LimitSettings & { RunnableNow: Record<NodeProfile, boolean> }
+
+export function getNodeProfiles(): Promise<NodeProfileSettings> {
+  return apiGet<NodeProfileSettings>("/api/settings/node-profiles")
+}
+
+/** Saves all three ticks at once; the server refuses a partial set and a set with no tick. */
+export function saveNodeProfiles(values: Record<NodeProfile, number>): Promise<NodeProfileSettings> {
+  return apiPut<NodeProfileSettings>("/api/settings/node-profiles", { Values: values })
+}

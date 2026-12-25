@@ -20,7 +20,7 @@ describe("AnalyticsChart", () => {
   it("shows the empty state", () => {
     const { container } = render(<AnalyticsChart empty ariaLabel="chart" />)
     expect(container.querySelector("[data-empty-state]")).not.toBeNull()
-    expect(screen.getByText("Немає даних за цей період")).toBeInTheDocument()
+    expect(screen.getByText("Немає даних за цей період. Оберіть інший.")).toBeInTheDocument()
   })
   it("renders the option once ready, also as a function of the theme", async () => {
     render(<AnalyticsChart ariaLabel="chart" option={(theme) => lineOption([{ name: "a", data: [[1, 2]] }], { theme })} />)

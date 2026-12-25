@@ -1,7 +1,9 @@
+"use client"
+
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import type { AllocationView, ComputeView, ManagedGroupView, ManagedLabView } from "@/api/labLifecycle"
 import { Badge } from "@/components/ui/badge"
-import { t } from "@/i18n/t"
 import { currentObservation, decimalCpu, decimalMemory } from "@/lib/labResourceObservation"
 import { formatListDateTime } from "@/lib/locale"
 
@@ -11,6 +13,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /** The caller must establish parent currency; standalone facts default to unknown. */
 export function AllocationFacts({ resources, current = false }: { resources: AllocationView; current?: boolean }) {
+  const t = useT()
   const computeText = (value: ComputeView) => t("admin.labs.resources.computeValue", { cpu: decimalCpu(value.CPUMillicores), memory: decimalMemory(value.MemoryBytes) })
   const observed = current && resources.RuntimeState !== "Unknown" && resources.ObservedAt !== null && Number.isFinite(Date.parse(resources.ObservedAt))
   const unknown = t("admin.resources.observation.unknown")
@@ -30,6 +33,7 @@ export function AllocationFacts({ resources, current = false }: { resources: All
 }
 
 export function LifecycleFacts({ lab, stale = false }: { lab: ManagedLabView; stale?: boolean }) {
+  const t = useT()
   const current = !stale && currentObservation(lab)
   return <section data-lab-id={lab.ID} aria-label={t("admin.labs.lifecycle.title")} className="space-y-3 rounded-lg border border-border p-3">
     <div className="flex flex-wrap gap-2">
@@ -56,6 +60,7 @@ export function LifecycleFacts({ lab, stale = false }: { lab: ManagedLabView; st
 }
 
 export function GroupLifecycleFacts({ group, stale = false }: { group: ManagedGroupView; stale?: boolean }) {
+  const t = useT()
   const current = !stale && currentObservation(group)
   return <section data-group-name={group.Name} aria-label={t("admin.labs.group.title")} className="space-y-3 rounded-lg border border-border p-3">
     <h3 className="font-medium text-foreground">{t("admin.labs.group.title")}</h3>

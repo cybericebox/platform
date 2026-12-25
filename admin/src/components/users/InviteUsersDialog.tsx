@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, useMemo, useRef, useState } from "react"
 import { apiPost } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
@@ -12,9 +13,9 @@ import { FilePicker } from "@/components/ui/file-picker"
 import { toast } from "@/components/ui/toast"
 import EmailTagInput, { addChips, type EmailChip } from "./EmailTagInput"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { assignableRoles } from "@/lib/assignableRoles"
 import { csvTemplate, knownRoles, parseUserInviteCsv, userInviteColumns, type CsvIssue } from "@/lib/inviteCsv"
-import { useRole, type Role } from "@/lib/useRole"
+import { useAccess, useAssignableRoles } from "@/lib/access"
+import { roleName } from "@/lib/accessModel"
 import { roleLabel } from "@/lib/roles"
 import { t } from "@/i18n/t"
 
@@ -24,7 +25,7 @@ interface InviteUsersDialogProps {
   onClosed?: () => void
 }
 
-type InviteResult = { Email: string; Role?: Role; Code?: string }
+type InviteResult = { Email: string; Role?: string; Code?: string }
 
 const INVITE_LIMIT = 200
 
@@ -50,11 +51,14 @@ function downloadTemplate() {
 // first_name, last_name, role. A CSV role overrides the default role below;
 // the server re-checks every role against the caller's rights.
 export default function InviteUsersDialog({ open, onOpenChange, onClosed }: InviteUsersDialogProps) {
+  const t = useT()
   const id = useId()
-  const { can, role: callerRole } = useRole()
-  const roles = useMemo(() => assignableRoles(can, callerRole), [can, callerRole])
+  const access = useAccess()
+  // The last one is the default.
+  const roles = useAssignableRoles()
+  const known = useMemo<readonly string[]>(() => access.status === "ready" ? ["user", ...access.roles.map((r) => r.Key)] : knownRoles, [access])
   const [chips, setChips] = useState<EmailChip[]>([])
-  const [role, setRole] = useState<Role | "">("")
+  const [role, setRole] = useState("")
   const [busy, setBusy] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
@@ -63,7 +67,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
 
   // Derive the effective role each render: respect an explicit user choice, otherwise
   // default to the last (lowest-privilege) assignable role once roles load.
-  const effectiveRole: Role | "" = role !== "" ? role : (roles.length > 0 ? roles[roles.length - 1] : "")
+  const effectiveRole = role !== "" ? role : (roles.length > 0 ? roles[roles.length - 1] : "")
 
   const invalidCount = chips.filter((c) => c.status === "invalid").length
   const sendable = chips.filter((c) => c.status === "pending" || c.status === "failed")
@@ -120,7 +124,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
     if (!file) { setFileName(null); setCsvIssues([]); return }
     setFileName(file.name)
     try {
-      const { entries, issues } = parseUserInviteCsv(await file.text(), roles)
+      const { entries, issues } = parseUserInviteCsv(await file.text(), roles, known)
       setCsvIssues(issues)
       setChips((prev) => addChips(prev, entries))
     } catch {
@@ -139,7 +143,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
     }
   }
 
-  const columnsHelp = [t("admin.users.invite.csv.columnsIntro"), ...userInviteColumns.map((column) => `• ${column === "email" ? t("admin.users.invite.csv.columnRequired", { column }) : column}`), t("admin.users.invite.csv.columnsNote", { roles: knownRoles.join(", ") })].join("\n")
+  const columnsHelp = [t("admin.users.invite.csv.columnsIntro"), ...userInviteColumns.map((column) => `• ${column === "email" ? t("admin.users.invite.csv.columnRequired", { column }) : column}`), t("admin.users.invite.csv.columnsNote", { roles: known.join(", ") })].join("\n")
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -150,7 +154,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label htmlFor={`${id}-emails`} className="text-sm font-medium">
               {t("admin.users.invite.emailsLabel")} <span className="text-destructive" aria-hidden="true">*</span>
             </label>
@@ -170,7 +174,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
                 <label htmlFor={`${id}-csv`} className="text-sm font-medium">{t("admin.users.invite.csv.label")}</label>
                 <FieldHelp text={columnsHelp} />
               </div>
-              <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>
+              <Button type="button" variant="link" className="h-auto px-0 pointer-coarse:h-auto" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>
             </div>
             <FilePicker id={`${id}-csv`} fileName={fileName} onFile={(file) => void onFile(file)} accept=".csv,text/csv" disabled={busy} describedBy={csvIssues.length ? `${id}-csv-issues` : undefined} />
             {csvIssues.length > 0 && (
@@ -181,12 +185,12 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="text-sm font-medium">{t("admin.users.invite.roleLabel")}</label>
             <SelectMenu
               value={effectiveRole}
-              onChange={(v) => setRole(v as Role)}
-              options={roles.map((r) => ({ value: r, label: roleLabel(r) }))}
+              onChange={setRole}
+              options={roles.map((r) => ({ value: r, label: access.status === "ready" && r !== "user" ? roleName(r, access.roles.find((found) => found.Key === r)?.Name) : roleLabel(r) }))}
               ariaLabel={t("admin.users.invite.roleLabel")}
               disabled={busy}
               className="w-full"

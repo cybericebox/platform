@@ -1,6 +1,8 @@
+"use client"
+
+import { useT } from "@/i18n/useT"
 import { cn } from "@/utils/cn"
 import { CREST_SRC } from "@/components/brand/Logo"
-import { t } from "@/i18n/t"
 import "./spinner.css"
 
 const SIZE_CLASS = {
@@ -20,6 +22,7 @@ export function Spinner({
   label?: string
   className?: string
 }) {
+  const t = useT()
   return (
     <span
       role="status"
@@ -38,11 +41,13 @@ export function Spinner({
 // Block-level loading state: the crest is centered in the area being loaded
 // and scales with that area's inline size instead of inheriting a page-wide size.
 export function LoadingArea({ label, message, compact = false, className }: { label?: string; message?: string; compact?: boolean; className?: string }) {
+  const t = useT()
   return <div className={cn("loading-area", compact ? "loading-area-compact" : "loading-area-panel", className)}><Spinner size="auto" label={label ?? message ?? t("admin.loading")} />{message && <span className="loading-area-label" aria-hidden="true">{message}</span>}</div>
 }
 
 // Full-screen centered loader for page-level loading states.
 export function PageLoader({ label, message }: { label?: string; message?: string }) {
+  const t = useT()
   return (
     <div className="loading-area loading-area-page fixed inset-0 z-50 bg-background">
       <Spinner size="auto" label={label ?? message ?? t("admin.loading")} />

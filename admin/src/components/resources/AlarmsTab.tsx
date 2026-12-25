@@ -1,20 +1,20 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { RefreshCw } from "lucide-react"
-import { acknowledgeAlarm, listOpenAlarms, recheckNow, type Alarm } from "@/api/resourceCalendar"
+import { acknowledgeAlarm, listOpenAlarms, type Alarm } from "@/api/resourceCalendar"
 import { Button } from "@/components/ui/button"
-import { TableState, TableWrap, TimeText } from "@/components/common/DsTable"
-import { toast } from "@/components/ui/toast"
+import { DataTable, type Column } from "@/components/analytics/DataTable"
+import { TimeText } from "@/components/common/DsTable"
 import { toastApiError } from "@/components/ui/toastApiError"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
-import { Badge, Th, formatAmount, useCalendarResource } from "./resourceView"
+import { Badge, useCalendarResource } from "./resourceView"
+import { amountColumn } from "./StatsTab"
 
 export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean; version: number; onChanged: () => void }) {
-  const { data, error, refresh, setData } = useCalendarResource(listOpenAlarms, true, String(version))
+  const t = useT()
+  const { data, error, refresh, setData } = useCalendarResource("alarms", listOpenAlarms, true, String(version))
   const [busy, setBusy] = useState<string | null>(null)
-  const [rechecking, setRechecking] = useState(false)
 
   async function acknowledge(alarm: Alarm) {
     setBusy(alarm.ID)
@@ -29,40 +29,18 @@ export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean;
     }
   }
 
-  async function recheck() {
-    setRechecking(true)
-    try {
-      await recheckNow()
-      toast.success(t("admin.resources.alarms.rechecked"))
-      await refresh(true)
-      onChanged()
-    } catch (err) {
-      toastApiError(err, () => void recheck())
-    } finally {
-      setRechecking(false)
-    }
-  }
-
-  return <div className="space-y-4">
-    {canWrite && <div className="flex justify-end">
-      <Button type="button" variant="outline" busy={rechecking} busyLabel={t("busy.checking")} onClick={() => void recheck()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />{t("admin.resources.alarms.recheck")}</Button>
-    </div>}
-    <TableWrap label={t("admin.resources.tabs.alarms")} rows={6}>
-      <table aria-label={t("admin.resources.tabs.alarms")} className="ib-table">
-        <thead><tr><Th>{t("admin.resources.col.event")}</Th><Th>{t("admin.resources.alarms.kind")}</Th><Th>{t("admin.resources.col.agent")}</Th><Th>{t("admin.resources.alarms.shortage")}</Th><Th>{t("admin.resources.alarms.raised")}</Th><Th className="w-32"><span className="sr-only">{t("admin.resources.col.actions")}</span></Th></tr></thead>
-        {error && data === null ? <TableState colSpan={6} kind="error" message={t("admin.resources.alarms.loadError")} error={error} onRetry={() => void refresh(true)} />
-          : data === null ? <TableState colSpan={6} kind="loading" />
-          : data.length === 0 ? <TableState colSpan={6} kind="empty" message={t("admin.resources.alarms.empty")} />
-          : <tbody>{data.map((alarm) => <tr key={alarm.ID} data-testid={`alarm-${alarm.ID}`}>
-            <td className="font-medium">{alarm.EventName || alarm.EventTag || "—"}</td>
-            <td><span className="inline-flex flex-wrap items-center gap-1.5"><Badge tone="warn">{t(`admin.resources.alarms.kind.${alarm.Kind}`)}</Badge><span className="text-xs text-muted-foreground">{t("admin.resources.alarms.stage", { stage: alarm.Stage })}</span></span></td>
-            <td className="ib-table__dim">{alarm.AgentName || "—"}{alarm.Units > 0 ? ` ×${alarm.Units}` : ""}</td>
-            <td>{formatAmount(alarm.Shortage)}</td>
-            <td className="ib-table__dim"><TimeText iso={alarm.RaisedAt}>{formatDateTime(alarm.RaisedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText></td>
-            <td className="ib-table__actions">{alarm.AckedAt ? <Badge>{t("admin.resources.alarms.acked")}</Badge>
-              : canWrite && <Button type="button" variant="outline" size="sm" busy={busy === alarm.ID} busyLabel={t("busy.confirming")} onClick={() => void acknowledge(alarm)}>{t("admin.resources.alarms.acknowledge")}</Button>}</td>
-          </tr>)}</tbody>}
-      </table>
-    </TableWrap>
-  </div>
+  const name = (alarm: Alarm) => alarm.EventName || alarm.EventTag || "—"
+  const kind = (alarm: Alarm) => t(`admin.resources.alarms.kind.${alarm.Kind}`)
+  const acked = (alarm: Alarm) => alarm.AckedAt ? { value: "acked", label: t("admin.resources.alarms.acked") } : { value: "open", label: t("admin.resources.alarms.open") }
+  const columns: Column<Alarm>[] = [
+    { key: "event", header: t("admin.resources.col.event"), sortValue: name, cell: (alarm) => <span className="font-medium text-foreground">{name(alarm)}</span> },
+    { key: "kind", header: t("admin.resources.alarms.kind"), sortValue: kind, filterValues: (alarm) => [{ value: alarm.Kind, label: kind(alarm) }], cell: (alarm) => <span className="inline-flex flex-wrap items-center gap-1.5"><Badge tone="warn">{kind(alarm)}</Badge><span className="text-xs text-muted-foreground">{t("admin.resources.alarms.stage", { stage: alarm.Stage })}</span></span> },
+    { key: "agent", header: t("admin.resources.col.agent"), sortValue: (alarm) => alarm.AgentName, filterValues: (alarm) => alarm.AgentID ? [{ value: alarm.AgentID, label: alarm.AgentName }] : [], cell: (alarm) => alarm.Units > 0 ? `${alarm.AgentName || "—"} ×${alarm.Units}` : alarm.AgentName || "—" },
+    amountColumn("shortage", t("admin.resources.alarms.shortage"), (alarm) => alarm.Shortage),
+    { key: "raised", header: t("admin.resources.alarms.raised"), sortValue: (alarm) => Date.parse(alarm.RaisedAt), cell: (alarm) => <TimeText iso={alarm.RaisedAt}>{formatDateTime(alarm.RaisedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText> },
+    { key: "state", header: t("admin.resources.col.state"), sortValue: (alarm) => acked(alarm).label, filterValues: (alarm) => [acked(alarm)], cell: (alarm) => alarm.AckedAt || !canWrite ? <Badge>{acked(alarm).label}</Badge>
+      : <Button type="button" variant="outline" busy={busy === alarm.ID} busyLabel={t("busy.confirming")} onClick={() => void acknowledge(alarm)}>{t("admin.resources.alarms.acknowledge")}</Button> },
+  ]
+  return <DataTable fill columns={columns} rows={data ?? undefined} rowKey={(alarm) => alarm.ID} loading={data === null && !error} error={data === null ? error ?? undefined : undefined} onRetry={() => void refresh(true)} ariaLabel={t("admin.resources.tabs.alarms")}
+    search={{ label: t("admin.resources.alarms.search"), text: (alarm) => `${name(alarm)} ${alarm.AgentName}` }} defaultSort={{ field: "raised", direction: "desc" }} emptyMessage={t("admin.resources.alarms.empty")} errorMessage={t("admin.resources.alarms.loadError")} />
 }

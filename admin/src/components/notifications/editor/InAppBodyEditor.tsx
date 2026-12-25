@@ -1,9 +1,10 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { useT } from "@/i18n/useT"
 import { useEffect, useId, useRef, useState } from "react"
 import DOMPurify from "isomorphic-dompurify"
 import { Bold, Braces, ChevronDown, Italic } from "lucide-react"
-import { t } from "@/i18n/t"
 import { INVALID_PILL_CLASS, VARIABLE_TOKEN, unknownVariableHint, type VariableDef } from "./variableUtils"
 import { VariablePickerMenu } from "./VariablePickerMenu"
 import { historyDirection, placeCaretAtEnd, TemplateFieldHistory } from "./templateFieldHistory"
@@ -90,6 +91,7 @@ function decorateVariables(editor: HTMLElement, variables: VariableDef[]) {
 type Props = { value: string; onChange: (value: string) => void; variables: VariableDef[]; disabled?: boolean; error?: string }
 
 export function InAppBodyEditor({ value, onChange, variables, disabled = false, error }: Props) {
+  const t = useT()
   const errorId = useId()
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
@@ -160,7 +162,7 @@ export function InAppBodyEditor({ value, onChange, variables, disabled = false, 
     emit()
   }
 
-  return <div className="rounded-md border border-border bg-background">
+  return <div className="rounded-md border border-border bg-card">
     <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
       <HoverTooltip text={t("admin.notif.editor.bold")}><button type="button" aria-label={t("admin.notif.editor.bold")} disabled={disabled}
         onMouseDown={(event) => event.preventDefault()} onClick={() => format("strong")}
@@ -169,9 +171,8 @@ export function InAppBodyEditor({ value, onChange, variables, disabled = false, 
         onMouseDown={(event) => event.preventDefault()} onClick={() => format("em")}
         className="rounded p-1.5 text-foreground hover:bg-accent disabled:opacity-40"><Italic className="h-4 w-4" /></button></HoverTooltip>
       {variables.length > 0 && <div className="relative ml-auto">
-        <button type="button" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => setMenuOpen((open) => !open)}
-          aria-label={t("admin.notif.editor.insertVariable")}
-          className="inline-flex h-8 items-center gap-1 rounded border border-border px-2 text-xs font-medium text-primary hover:bg-accent"><Braces className="h-3.5 w-3.5" />{t("admin.notif.editor.insertVariable")}<ChevronDown className="h-3 w-3" /></button>
+        <Button type="button" variant="outline" className="gap-1 text-primary" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => setMenuOpen((open) => !open)}
+          aria-label={t("admin.notif.editor.insertVariable")}><Braces className="h-3.5 w-3.5" />{t("admin.notif.editor.insertVariable")}<ChevronDown className="h-3 w-3" /></Button>
         {menuOpen && <VariablePickerMenu variables={variables}
           onSelect={(name) => { insertNode(variablePill(name)); setMenuOpen(false) }}
           onClose={() => { setMenuOpen(false); editorRef.current?.focus() }}

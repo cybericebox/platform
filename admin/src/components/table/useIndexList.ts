@@ -2,6 +2,8 @@
 // The state of an index page (docs/specs/UI-TABLES.md): search, filters (the address, f.<key>), sort, page and size
 // (the address, saved with the view), the saved view (columns, widths), the rows of the current request and the selection.
 import { useEffect, useMemo, useRef, useState } from "react"
+import { hasCached, useCachedState } from "@/lib/pageCache"
+import { onServiceRestored } from "@/lib/serviceStatus"
 import { useUrlState } from "@/lib/useUrlState"
 import { columnWidth } from "./columns"
 import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "./filters"
@@ -18,13 +20,19 @@ export type ColumnDef<Row> = {
   /** Dim text (secondary data). */
   dim?: boolean
   cell: (row: Row) => React.ReactNode
+  /** The cell as plain text, for the export. */
+  text?: (row: Row) => string
 }
 export type ListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc" }
 export type ListPage<Row> = { Items?: Row[] | null; Total?: number }
 
-export function useIndexList<Row>({ table, columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200 }: {
+export function useIndexList<Row>({ table, scope = "", hidden, columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200 }: {
   table: string
+  /** The object the rows belong to, for a table on an object's page. */
+  scope?: string
   columns: readonly { key: string; width: number }[]
+  /** Columns off until the person switches them on; a constant of the page. */
+  hidden?: readonly string[]
   identity: string
   defs: readonly FilterDef[]
   defaultSort: { key: string; dir: "asc" | "desc" }
@@ -35,7 +43,8 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
   selectLimit?: number
 }) {
   const allKeys = useMemo(() => columns.map((c) => c.key), [columns])
-  const { view, cols, update, reset, changed, serverView } = useTableView({ table, allKeys, identity, defaultCols: allKeys })
+  const defaultCols = useMemo(() => hidden ? allKeys.filter((key) => !hidden.includes(key)) : allKeys, [allKeys, hidden])
+  const { view, cols, update, reset, changed, serverView } = useTableView({ table, allKeys, identity, defaultCols })
   const filterDefaults = Object.fromEntries(defs.map((def) => [urlKey(def.key), ""]))
   const [query, setQuery] = useUrlState({ q: "", page: "1", size: view.size ?? "50", sort: view.sort ?? defaultSort.key, dir: view.dir ?? defaultSort.dir, ...filterDefaults })
 
@@ -57,9 +66,13 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
   const debounced = query.q
   const [search, setSearch] = useState(query.q)
 
-  const [rows, setRows] = useState<Row[]>([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const request: ListQuery = { search: debounced, bag, page, pageSize, sortBy, sortDir }
+  const requestKey = JSON.stringify(request)
+  // The same request opened again shows its rows at once and refreshes them quietly. A request not read before
+  // keeps the previous rows under the loading state, as a change of filters always did.
+  const cacheKey = `table:${table}${scope && `:${scope}`}:${requestKey}`
+  const [{ rows, total }, setKept] = useCachedState<{ rows: Row[]; total: number }>(cacheKey, { rows: [], total: 0 }, true)
+  const [loading, setLoading] = useState(() => !hasCached(cacheKey))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -69,18 +82,18 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
   const fetchRef = useRef(fetch)
   useEffect(() => { fetchRef.current = fetch })
 
-  const request: ListQuery = { search: debounced, bag, page, pageSize, sortBy, sortDir }
-  const requestKey = JSON.stringify(request)
-
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(cacheKey)); setError(null) } })
     fetchRef.current(JSON.parse(requestKey) as ListQuery)
-      .then((d) => { if (active) { setRows(d.Items ?? []); setTotal(d.Total ?? 0) } })
+      .then((d) => { if (active) setKept({ rows: d.Items ?? [], total: d.Total ?? 0 }) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [requestKey, reloadKey])
+  }, [requestKey, reloadKey, cacheKey, setKept])
+
+  // After an outage the rows are read again; the page itself stays.
+  useEffect(() => onServiceRestored(() => setReloadKey((k) => k + 1)), [])
 
   // Debounce the search box into the address; an unchanged query must not reset the page the person moved to.
   useEffect(() => {
@@ -123,14 +136,24 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
     } catch (cause) { onError(cause) } finally { setGathering(false) }
   }
 
+  /** Every row of the current search and filters, page by page, in the current order. */
+  async function allRows(): Promise<Row[]> {
+    const all = new Map<string, Row>()
+    for (let at = 1; ; at += 1) {
+      const items = (await fetchRef.current({ ...request, page: at, pageSize: 100 })).Items ?? []
+      for (const row of items) all.set(rowId(row), row)
+      if (items.length < 100) return [...all.values()]
+    }
+  }
+
   const byKey = new Map(columns.map((c) => [c.key, c]))
   const widthOf = (key: string) => live[key] ?? columnWidth(byKey.get(key)?.width, view.widths?.[key])
   return {
     request, bag, setBag, search, setSearch, filtered: activeCount(bag) > 0 || query.q !== "", resetFilters,
     page, pageSize, sortBy, sortDir, sort, goToPage, setPageSize: (size: number) => change({ size: String(size), page: "1" }),
-    rows, total, loading, error, retry: () => { setError(null); setLoading(true); setReloadKey((k) => k + 1) }, reload: () => setReloadKey((k) => k + 1),
+    rows, total, loading, error, patch: (id: string, part: Partial<Row>) => setKept((kept) => ({ ...kept, rows: kept.rows.map((row) => (rowId(row) === id ? { ...row, ...part } : row)) })), retry: () => { setError(null); setLoading(true); setReloadKey((k) => k + 1) }, reload: () => setReloadKey((k) => k + 1),
     view, cols, update, resetView: reset, viewChanged: changed, allKeys, widthOf, setLive, scrollRef,
-    selected, setSelected, toggle, toggleAll, allSelected, selectableIds, canSelectAll, gathering, selectAllMatching,
+    selected, setSelected, toggle, toggleAll, allSelected, selectableIds, canSelectAll, gathering, selectAllMatching, allRows,
   }
 }
 export type IndexList<Row> = ReturnType<typeof useIndexList<Row>>

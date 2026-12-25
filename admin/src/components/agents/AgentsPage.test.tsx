@@ -34,6 +34,9 @@ function serve(items: Agent[] | Error) {
 beforeEach(() => {
   for (const m of [apiGet, apiPost, apiPut, apiDelete]) m.mockReset()
   permissions = ["infrastructure.read", "infrastructure.write"]
+  // The filters live in the address and the view of the table in the browser: every test starts without them.
+  window.history.replaceState(null, "", "/")
+  window.localStorage.clear()
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -53,16 +56,25 @@ describe("agent view helpers", () => {
   })
 })
 
+// A table row, found by the agent's name in its first column.
+const row = async (name: string) => (await screen.findByText(name, { selector: ".ib-table__name" })).closest("tr")!
+
+async function filterByState(state: string) {
+  fireEvent.click(screen.getByRole("button", { name: "Фільтр" }))
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Стан/ }))
+  fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`^${state}`) }))
+}
+
 describe("agents page", () => {
   it("lists agents with status, source, tenant, capacity and features", async () => {
     serve([agent(), agent({ ID: "a2", Name: "Львів", Source: "env", Priority: 20, Features: null, Connected: false })])
     render(<AgentsPage />)
-    const row = await screen.findByTestId("agent-a1")
-    expect(within(row).getByText("На звʼязку")).toBeInTheDocument()
-    expect(within(row).getByText("Додано вручну")).toBeInTheDocument()
-    expect(within(row).getByText(/tenant-a/)).toBeInTheDocument()
-    expect(within(row).getByText(/Збереження стану: так/)).toBeInTheDocument()
-    const second = screen.getByTestId("agent-a2")
+    const first = await row("Київ")
+    expect(within(first).getByText("На звʼязку")).toBeInTheDocument()
+    expect(within(first).getByText("Додано вручну")).toBeInTheDocument()
+    expect(within(first).getByText(/tenant-a/)).toBeInTheDocument()
+    expect(within(first).getByText(/Збереження стану: так/)).toBeInTheDocument()
+    const second = await row("Львів")
     expect(within(second).getByText("З конфігурації")).toBeInTheDocument()
     expect(within(second).getByText("Не підключено")).toBeInTheDocument()
     expect(within(second).getByText("Агент ще не повідомив свої можливості")).toBeInTheDocument()
@@ -72,12 +84,13 @@ describe("agents page", () => {
   it("flags an agent below the platform requirements", async () => {
     serve([agent(), agent({ ID: "a2", Name: "Львів", MeetsRequirements: false, Unmet: [{ Resource: "deviceCpu", Required: 250, Max: 100 }, { Resource: "devices", Required: 32, Max: 16 }] })])
     render(<AgentsPage />)
-    const flagged = await screen.findByTestId("agent-a2")
-    expect(within(flagged).getByTestId("agent-unmet")).toHaveTextContent("Не відповідає вимогам платформи")
-    expect(within(flagged).getByText(/Агент не використовується/)).toBeInTheDocument()
-    expect(within(flagged).getByText(/CPU на пристрій: потрібно 250 .*, є 100 /)).toBeInTheDocument()
-    expect(within(flagged).getByText(/Пристроїв на лабораторію: потрібно 32, є 16/)).toBeInTheDocument()
-    expect(within(screen.getByTestId("agent-a1")).queryByTestId("agent-unmet")).toBeNull()
+    // The reasons are behind the «problem» mark of the state column, read out as its name.
+    const why = within(await row("Львів")).getByTestId("agent-problem")
+    expect(why).toHaveTextContent("Є проблема")
+    expect(why).toHaveAccessibleName(/Агент не використовується/)
+    expect(why).toHaveAccessibleName(/CPU на пристрій: потрібно 250 .*, є 100 /)
+    expect(why).toHaveAccessibleName(/Пристроїв на лабораторію: потрібно 32, є 16/)
+    expect(within(await row("Київ")).queryByTestId("agent-problem")).toBeNull()
   })
 
   it("shows the centered empty state and the load error with a retry", async () => {
@@ -91,11 +104,12 @@ describe("agents page", () => {
     expect(screen.getByRole("button", { name: "Спробувати ще раз" })).toBeInTheDocument()
   })
 
-  it("loads archived agents with the toggle", async () => {
+  it("loads archived agents when the state filter asks for them", async () => {
     serve([agent()])
     render(<AgentsPage />)
-    await screen.findByTestId("agent-a1")
-    fireEvent.click(screen.getByRole("switch", { name: "Показати видалені" }))
+    await row("Київ")
+    expect(apiGet).not.toHaveBeenCalledWith("/api/infrastructure/agents?archived=1")
+    await filterByState("Видалено")
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/api/infrastructure/agents?archived=1"))
   })
 
@@ -104,7 +118,7 @@ describe("agents page", () => {
     let finish: (value: Agent) => void = () => undefined
     apiPut.mockImplementation(() => new Promise<Agent>((resolve) => { finish = resolve }))
     render(<AgentsPage />)
-    await screen.findByTestId("agent-a1")
+    await row("Київ")
     const first = screen.getByRole("switch", { name: "Агент «Київ» увімкнено" })
     const second = screen.getByRole("switch", { name: "Агент «Львів» увімкнено" })
     fireEvent.click(first)
@@ -120,7 +134,7 @@ describe("agents page", () => {
     serve([agent()])
     apiPut.mockRejectedValue(new ApiError(409, null, "x", undefined, 71415))
     render(<AgentsPage />)
-    await screen.findByTestId("agent-a1")
+    await row("Київ")
     fireEvent.click(screen.getByRole("switch", { name: "Агент «Київ» увімкнено" }))
     await waitFor(() => expect(screen.getByRole("switch", { name: "Агент «Київ» увімкнено" })).toHaveAttribute("aria-checked", "true"))
   })
@@ -131,25 +145,29 @@ describe("agents page", () => {
     render(<AgentsPage />)
     fireEvent.click(await screen.findByRole("button", { name: /Додати агента/ }))
     const dialog = await screen.findByRole("dialog")
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати" }))
+    const next = () => fireEvent.click(within(dialog).getByRole("button", { name: "Далі" }))
+    const submit = () => fireEvent.click(within(dialog).getByRole("button", { name: "Додати" }))
+    next()
     expect(await within(dialog).findByText("Вкажіть назву агента, до 64 символів.")).toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText(/^Назва/), { target: { value: "Київ" } })
     fireEvent.change(within(dialog).getByLabelText(/^Адреса/), { target: { value: "https://x" } })
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати" }))
+    next()
     expect(await within(dialog).findByText(/хост:порт/)).toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText(/^Адреса/), { target: { value: "agent.test:443" } })
+    next()
     const token = within(dialog).getByLabelText(/^Токен реєстрації/)
     expect(token).toHaveAttribute("type", "password")
     fireEvent.change(token, { target: { value: "secret" } })
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати" }))
+    expect(apiPost).not.toHaveBeenCalled()
+    submit()
     expect(await within(dialog).findByText("Агент відхилив токен реєстрації")).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати" }))
+    submit()
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(apiPost).toHaveBeenLastCalledWith("/api/infrastructure/agents", { Name: "Київ", Endpoint: "agent.test:443", EnrollmentToken: "secret", CAPEM: "", Enabled: true, Priority: 100 })
   })
 
   async function openMenu(name: string) {
-    await screen.findByTestId("agent-a1")
+    await row("Київ")
     fireEvent.pointerDown(screen.getByRole("button", { name: "Дії з агентом «Київ»" }), { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole("menuitem", { name }))
   }
@@ -225,33 +243,34 @@ describe("agents page", () => {
     permissions = ["infrastructure.read"]
     serve([agent()])
     render(<AgentsPage />)
-    await screen.findByTestId("agent-a1")
+    await row("Київ")
     expect(screen.queryByRole("button", { name: /Додати агента/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Дії з агентом «Київ»" })).not.toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Агент «Київ» увімкнено" })).toBeDisabled()
   })
 })
 
-describe("agents summary and filters", () => {
-  it("counts the agents by state on top and filters by search text and by state", async () => {
+describe("agents filters and menu", () => {
+  it("filters by search text and by state", async () => {
     serve([agent({ ID: "a1", Name: "Київ" }), agent({ ID: "a2", Name: "Львів", Enabled: false }), agent({ ID: "a3", Name: "Харків", Tenant: "tenant-x" })])
     render(<AgentsPage />)
-    const summary = await screen.findByTestId("agents-summary")
-    expect(within(summary).getByText("Вимкнено").nextSibling).toHaveTextContent("1")
-    fireEvent.change(screen.getByLabelText("Пошук за назвою, адресою або орендарем"), { target: { value: "tenant-x" } })
-    expect(screen.queryByText("Київ")).not.toBeInTheDocument()
+    await row("Київ")
+    const search = () => screen.getByRole("searchbox", { name: "Пошук за назвою, адресою або орендарем" })
+    fireEvent.change(search(), { target: { value: "tenant-x" } })
+    await waitFor(() => expect(screen.queryByText("Київ")).not.toBeInTheDocument())
     expect(screen.getByText("Харків")).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText("Пошук за назвою, адресою або орендарем"), { target: { value: "" } })
-    fireEvent.keyDown(screen.getByRole("button", { name: "Фільтр за станом" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Вимкнено" }))
+    fireEvent.change(search(), { target: { value: "" } })
+    await row("Київ")
+    await filterByState("Вимкнено")
+    await waitFor(() => expect(screen.queryByText("Київ")).not.toBeInTheDocument())
     expect(screen.getByText("Львів")).toBeInTheDocument()
-    expect(screen.queryByText("Київ")).not.toBeInTheDocument()
   })
 
   it("keeps the dangerous actions apart from the ordinary ones in the menu", async () => {
     serve([agent({ HasCA: true })])
     render(<AgentsPage />)
-    fireEvent.pointerDown(await screen.findByRole("button", { name: /Дії/ }), { button: 0, ctrlKey: false })
+    await row("Київ")
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Дії з агентом «Київ»" }), { button: 0, ctrlKey: false })
     const menu = await screen.findByRole("menu")
     const items = within(menu).getAllByRole("menuitem").map((item) => item.textContent)
     expect(items.indexOf("Видалити")).toBeGreaterThan(items.findIndex((text) => /ключ/i.test(text ?? "")))

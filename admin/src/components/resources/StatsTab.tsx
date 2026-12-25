@@ -1,58 +1,70 @@
 "use client"
 
-import type { Stats } from "@/api/resourceCalendar"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { TableState, TableWrap } from "@/components/common/DsTable"
+import { useT } from "@/i18n/useT"
+import type { Amount, Stats } from "@/api/resourceCalendar"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
+import { DataTable, type Column } from "@/components/analytics/DataTable"
+import { KpiTile } from "@/components/analytics/KpiTile"
 import { LoadError } from "@/components/ui/load-error"
-import { LoadingArea } from "@/components/ui/spinner"
 import { t } from "@/i18n/t"
-import { Badge, BLOCK, Th, formatAmount, formatWindow } from "./resourceView"
+import { Badge, formatAmount, formatWindow } from "./resourceView"
 import { ObservationFacts } from "./ObservationFacts"
 
+type AgentStat = NonNullable<Stats["Agents"]>[number]
+type EventStat = NonNullable<Stats["Events"]>[number]
+
+/** An amount as a column: sorted by its CPU, then by its memory. */
+export function amountColumn<Row>(key: string, header: string, of: (row: Row) => Amount | null | undefined): Column<Row> {
+  return { key, header, cell: (row) => formatAmount(of(row)), sortValue: (row) => (of(row)?.CPUMillicores ?? 0) + (of(row)?.MemoryBytes ?? 0) / 2 ** 50 }
+}
+const eventName = (row: EventStat) => row.EventName || row.EventTag
+const state = (value: string, label: string) => ({ value, label })
+const agentStates = (row: AgentStat) => [
+  ...(row.Used ? [] : [state("unused", t("admin.resources.stats.notUsed"))]),
+  row.Connected ? state("online", t("admin.resources.stats.online")) : state("offline", t("admin.resources.stats.offline")),
+]
+const eventStates = (row: EventStat) => [
+  row.Upcoming ? state("upcoming", t("admin.resources.stats.upcoming")) : state("now", t("admin.resources.stats.now")),
+  ...(row.Covered ? [] : [state("uncovered", t("admin.resources.uncovered"))]),
+]
+
 export function StatsTab({ stats, error, onRetry }: { stats: Stats | null; error: unknown; onRetry: () => void }) {
-  if (error && stats === null) return <LoadError className={BLOCK} message={t("admin.resources.stats.loadError")} error={error} onRetry={onRetry} />
-  if (stats === null) return <LoadingArea className={BLOCK} label={t("admin.loading")} />
-  const agents = stats.Agents ?? []
-  const events = stats.Events ?? []
+  const t = useT()
+  const loading = stats === null && !error
+  const failed = stats === null ? error : undefined
+  const help = t("admin.resources.stats.accountingHelp")
+  const agents: Column<AgentStat>[] = [
+    { key: "agent", header: t("admin.resources.col.agent"), sortValue: (row) => row.Name, cell: (row) => <span className="font-medium text-foreground">{row.Name}</span> },
+    amountColumn("capacity", t("admin.resources.col.capacity"), (row) => row.Capacity),
+    amountColumn("allocated", t("admin.resources.col.allocated"), (row) => row.Allocated),
+    amountColumn("inUse", t("admin.resources.col.inUse"), (row) => row.InUse),
+    amountColumn("free", t("admin.resources.col.free"), (row) => row.Free),
+    { key: "state", header: t("admin.resources.col.state"), filterValues: agentStates, sortValue: (row) => agentStates(row).map((s) => s.label).join(),
+      cell: (row) => <span className="inline-flex flex-wrap gap-1.5">{agentStates(row).map((s) => <Badge key={s.value} tone={s.value === "offline" ? "warn" : s.value === "online" ? "ok" : "muted"}>{s.label}</Badge>)}</span> },
+  ]
+  const events: Column<EventStat>[] = [
+    { key: "event", header: t("admin.resources.col.event"), sortValue: eventName, cell: (row) => <span className="font-medium text-foreground">{eventName(row)}</span> },
+    { key: "window", header: t("admin.resources.col.window"), sortValue: (row) => Date.parse(row.From), cell: (row) => <span className="whitespace-nowrap">{formatWindow(row.From, row.To)}</span> },
+    amountColumn("allocated", t("admin.resources.col.allocated"), (row) => row.Allocated),
+    amountColumn("inUse", t("admin.resources.col.inUse"), (row) => row.InUse),
+    amountColumn("free", t("admin.resources.col.free"), (row) => row.Free),
+    { key: "state", header: t("admin.resources.col.state"), filterValues: eventStates, sortValue: (row) => eventStates(row).map((s) => s.label).join(),
+      cell: (row) => <span className="inline-flex flex-wrap gap-1.5">{eventStates(row).map((s) => <Badge key={s.value} tone={s.value === "uncovered" ? "warn" : s.value === "now" ? "ok" : "muted"}>{s.label}</Badge>)}</span> },
+  ]
   return <div className="space-y-4">
-    {error != null && <LoadError compact message={t("admin.resources.stats.loadError")} error={error} onRetry={onRetry} />}
-    <Card>
-      <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.observation.title")}</CardTitle></CardHeader>
-      <CardContent className="pt-3"><ObservationFacts observation={stats.Observation ?? null} stale={error != null} /></CardContent>
-    </Card>
-    <p className="text-xs text-muted-foreground">{t("admin.resources.stats.accountingHelp")}</p>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{t("admin.resources.stats.testPool")}</p><p className="mt-1 text-sm font-medium tabular-nums">{formatAmount(stats.TestPool)}</p></CardContent></Card>
-      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{t("admin.resources.stats.testLabsHeld")}</p><p className="mt-1 text-sm font-medium tabular-nums">{formatAmount(stats.TestLabsHeld)}</p></CardContent></Card>
+    {error != null && stats !== null && <LoadError compact message={t("admin.resources.stats.loadError")} error={error} onRetry={onRetry} />}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <KpiTile label={t("admin.resources.stats.testPool")} hint={help} value={stats && formatAmount(stats.TestPool)} loading={loading} empty={!!failed} />
+      <KpiTile label={t("admin.resources.stats.testLabsHeld")} hint={help} value={stats && formatAmount(stats.TestLabsHeld)} loading={loading} empty={!!failed} />
     </div>
-    <Card>
-      <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.stats.agents")}</CardTitle></CardHeader>
-      <CardContent className="pt-3">
-        <TableWrap label={t("admin.resources.stats.agents")} rows={3} className="border-0"><table aria-label={t("admin.resources.stats.agents")} className="ib-table">
-          <thead><tr><Th>{t("admin.resources.col.agent")}</Th><Th>{t("admin.resources.col.capacity")}</Th><Th>{t("admin.resources.col.allocated")}</Th><Th>{t("admin.resources.col.inUse")}</Th><Th>{t("admin.resources.col.free")}</Th></tr></thead>
-          {agents.length === 0 ? <TableState colSpan={5} kind="empty" message={t("admin.resources.stats.noAgents")} /> : <tbody>{agents.map((agent) => <tr key={agent.ID} data-testid={`agent-stat-${agent.ID}`}>
-            <td><span className="block font-medium leading-tight">{agent.Name}</span>
-              <span className="inline-flex gap-1.5">{!agent.Used && <Badge>{t("admin.resources.stats.notUsed")}</Badge>}{!agent.Connected && <Badge tone="warn">{t("admin.resources.stats.offline")}</Badge>}</span></td>
-            <td >{formatAmount(agent.Capacity)}</td>
-            <td >{formatAmount(agent.Allocated)}</td>
-            <td >{formatAmount(agent.InUse)}</td>
-            <td >{formatAmount(agent.Free)}</td>
-          </tr>)}</tbody>}</table></TableWrap>
-      </CardContent>
-    </Card>
-    <Card>
-      <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.stats.events")}</CardTitle></CardHeader>
-      <CardContent className="pt-3">
-        <TableWrap label={t("admin.resources.stats.events")} rows={3} className="border-0"><table aria-label={t("admin.resources.stats.events")} className="ib-table">
-          <thead><tr><Th>{t("admin.resources.col.event")}</Th><Th>{t("admin.resources.col.window")}</Th><Th>{t("admin.resources.col.allocated")}</Th><Th>{t("admin.resources.col.inUse")}</Th><Th>{t("admin.resources.col.free")}</Th></tr></thead>
-          {events.length === 0 ? <TableState colSpan={5} kind="empty" message={t("admin.resources.stats.noEvents")} /> : <tbody>{events.map((event) => <tr key={event.ReservationID} data-testid={`event-stat-${event.ReservationID}`}>
-            <td><span className="block font-medium leading-tight">{event.EventName || event.EventTag}</span>{event.Upcoming && <Badge>{t("admin.resources.stats.upcoming")}</Badge>}{!event.Covered && <Badge tone="warn">{t("admin.resources.uncovered")}</Badge>}</td>
-            <td className="ib-table__dim">{formatWindow(event.From, event.To)}</td>
-            <td >{formatAmount(event.Allocated)}</td>
-            <td >{formatAmount(event.InUse)}</td>
-            <td >{formatAmount(event.Free)}</td>
-          </tr>)}</tbody>}</table></TableWrap>
-      </CardContent>
-    </Card>
+    <AnalyticsBlock title={t("admin.resources.stats.agents")} hint={help}>
+      <DataTable columns={agents} rows={stats?.Agents ?? (stats ? [] : undefined)} rowKey={(row) => row.ID} loading={loading} error={failed} onRetry={onRetry} minHeight={280} ariaLabel={t("admin.resources.stats.agents")}
+        search={{ label: t("admin.resources.stats.searchAgent"), text: (row) => row.Name }} emptyMessage={t("admin.resources.stats.noAgents")} errorMessage={t("admin.resources.stats.loadError")} defaultSort={{ field: "agent", direction: "asc" }} />
+    </AnalyticsBlock>
+    <AnalyticsBlock title={t("admin.resources.stats.events")} hint={help}>
+      <DataTable columns={events} rows={stats?.Events ?? (stats ? [] : undefined)} rowKey={(row) => row.ReservationID} loading={loading} error={failed} onRetry={onRetry} minHeight={280} ariaLabel={t("admin.resources.stats.events")}
+        search={{ label: t("admin.resources.requests.search"), text: (row) => `${row.EventName} ${row.EventTag}` }} emptyMessage={t("admin.resources.stats.noEvents")} errorMessage={t("admin.resources.stats.loadError")} defaultSort={{ field: "window", direction: "asc" }} />
+    </AnalyticsBlock>
+    {stats && <AnalyticsBlock title={t("admin.resources.observation.title")}><ObservationFacts observation={stats.Observation ?? null} stale={error != null} /></AnalyticsBlock>}
   </div>
 }

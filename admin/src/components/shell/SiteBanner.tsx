@@ -1,12 +1,13 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLang, getLocale } from "@/lib/language"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { X } from "lucide-react"
 import { dismissPersonalBanner, fetchSiteBanners, type BannerLevel, type SiteBannerDTO } from "@/api/notifications/banners"
 import { hasBanners } from "@/api/notifications/pulse"
 import { getPulseLoop } from "@/lib/pulse"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { keepBrand } from "@/i18n/brand"
@@ -32,7 +33,7 @@ const TONE: Record<BannerLevel, string> = {
   critical: "border-[color-mix(in_srgb,var(--ib-danger)_25%,transparent)] bg-[var(--ib-danger-bg)] text-[var(--ib-danger)]",
 }
 
-export type SiteBannerView = Pick<SiteBannerDTO, "Text" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">
+export type SiteBannerView = Pick<SiteBannerDTO, "Text" | "TextEn" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">
 
 function safeHref(href: string): string | null {
   const trimmed = href.trim()
@@ -43,12 +44,13 @@ function safeHref(href: string): string | null {
 
 /** Pure presentation of one banner; also used by the admin banner editor preview. */
 export function SiteBanner({ banner, onDismiss, extraAction, className }: { banner: SiteBannerView; onDismiss?: () => void; extraAction?: ReactNode; className?: string }) {
+  const t = useT()
   const href = safeHref(banner.LinkURL ?? "")
   const external = href ? /^https?:\/\//i.test(href) : false
   return (
     <div role="status" aria-live="polite" data-level={banner.Level} className={cn("flex items-start gap-3 border-b px-4 py-2.5 md:px-6", TONE[banner.Level] ?? TONE.info, className)}>
       <p className="min-w-0 flex-1 text-sm leading-6">
-        <span>{keepBrand(banner.Text)}</span>
+        <span>{keepBrand((getLang() === "en" && banner.TextEn) || banner.Text)}</span>
         {href && <>{" "}<a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="admin-tap font-medium underline underline-offset-2">{keepBrand(banner.LinkLabel || t("admin.shell.banner.more"))}</a></>}
         {extraAction && <span className="ml-3 inline-block align-middle">{extraAction}</span>}
       </p>
@@ -83,6 +85,7 @@ export function forgetHeldBanners(): void { held = null }
 
 /** Loads the banner list when the shared pulse reports a new version, and renders the primary banner and a disclosure for the rest. */
 export function SiteBannerBar() {
+  const t = useT()
   const panelTitle = useId()
   const panelTitleRef = useRef<HTMLHeadingElement>(null)
   const [banners, setBanners] = useState<SiteBannerDTO[]>(() => held?.banners ?? [])
@@ -119,7 +122,7 @@ export function SiteBannerBar() {
 
   if (visible.length === 0) return null
   const [primary, ...remaining] = visible
-  const category = new Intl.PluralRules("uk").select(remaining.length)
+  const category = new Intl.PluralRules(getLocale()).select(remaining.length)
   return <div className="shrink-0">
     <Popover.Root modal={false}>
       <SiteBanner banner={primary} onDismiss={primary.Dismissible ? () => dismiss(primary) : undefined} extraAction={remaining.length > 0 ? <Popover.Trigger asChild>

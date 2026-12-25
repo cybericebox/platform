@@ -5,7 +5,7 @@
 import { apiGet, apiPatch, apiPost, apiPut } from "@/api/client"
 import { apiOrigin } from "@/lib/origins"
 
-export const ERROR_KINDS = ["http_5xx", "panic", "http_403", "http_429", "job", "queue", "mail", "lab_agent_offline", "lab_deploy", "lab_cert_expiry", "lab_component"] as const
+export const ERROR_KINDS = ["http_5xx", "panic", "http_403", "http_429", "job", "queue", "mail", "lab_agent_offline", "lab_deploy", "lab_cert_expiry", "lab_component", "lab_readiness", "security"] as const
 export type ErrorKind = (typeof ERROR_KINDS)[number]
 export const ERROR_STATUSES = ["open", "resolved", "ignored"] as const
 export type ErrorStatus = (typeof ERROR_STATUSES)[number]
@@ -50,7 +50,7 @@ export type ErrorGroupDetail = { Group: ErrorGroup; Samples: ErrorSample[]; Deli
 
 export type ErrorFilters = {
   kinds: ErrorKind[]
-  status: ErrorStatus | ""
+  statuses: ErrorStatus[]
   q: string
   /** Request-id prefix (8+ hex), from the reference number of a 500 page: groups with a sample of that request. */
   request?: string
@@ -71,7 +71,7 @@ export function parseReference(input: string): string | undefined {
 export function groupListPath(filters: ErrorFilters, limit: number, offset: number): string {
   const params = new URLSearchParams()
   if (filters.kinds.length) params.set("kind", filters.kinds.join(","))
-  if (filters.status) params.set("status", filters.status)
+  for (const status of filters.statuses) params.append("status", status)
   if (filters.q) params.set("q", filters.q)
   if (filters.request) params.set("request", filters.request)
   if (filters.from) params.set("from", filters.from)

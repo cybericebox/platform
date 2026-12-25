@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Hourglass, TriangleAlert } from "lucide-react"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import type { StandQueue } from "@/api/infrastructure"
@@ -34,6 +35,7 @@ export function standQueueLabs(queue: StandQueue | null | undefined): number {
 /** The scheduler state of a lab or stand: its queue place while pods wait to be sent, or «waiting for a node» once every pod is sent
  * and some have no node yet. Nothing when neither. */
 export function LabQueueIndicator({ queue, labs }: { queue: QueueLike | null | undefined; labs?: number }) {
+  const t = useT()
   if (!queue) return null
   if (queue.Reason === "NodeStarting") {
     const reason = queueReasonLabel(queue.Reason, queue)
@@ -49,6 +51,7 @@ export function LabQueueIndicator({ queue, labs }: { queue: QueueLike | null | u
 
 /** «In queue N/M» chip; the tooltip says why the lab waits. */
 export function QueueBadge({ position, length, reason, details, labs }: { position: number; length: number; reason: string; details?: QueueDetails; labs?: number }) {
+  const t = useT()
   const label = position > 0 && length > 0 ? t("admin.labs.queue.badge", { position, length }) : t("admin.labs.queue.badgeShort")
   const hint = labs && labs > 1 ? t("admin.labs.queue.reasonLabs", { reason: queueReasonLabel(reason, details), count: labs }) : queueReasonLabel(reason, details)
   return <HoverTooltip text={hint}>
@@ -60,6 +63,7 @@ export function QueueBadge({ position, length, reason, details, labs }: { positi
 
 /** An image of the lab is pulled by tag, not pinned to a digest. */
 export function ImageWarningIcon({ detail }: { detail?: string }) {
+  const t = useT()
   const text = detail ? t("admin.labs.imageWarningDetail", { detail }) : t("admin.labs.imageWarning")
   return <HoverTooltip text={text}>
     <span tabIndex={0} role="img" aria-label={text} className="inline-flex text-[var(--ib-warn)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">

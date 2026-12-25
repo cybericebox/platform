@@ -27,6 +27,10 @@ const settingProblems = ["NEXT_PUBLIC_MAIN_SITE_URL", "NEXT_PUBLIC_COOKIES_URL",
 })
 if (settingProblems.length > 0) throw new Error(`Invalid optional settings: ${settingProblems.join("; ")}`)
 
+// The interface language of this build (src/lib/language.ts): the English one lives under /en.
+const LOCALE = process.env.NEXT_PUBLIC_LOCALE || "uk"
+if (LOCALE !== "uk" && LOCALE !== "en") throw new Error(`NEXT_PUBLIC_LOCALE must be uk or en, got: ${LOCALE}`)
+
 // Dev-only: DEV_ALLOWED_ORIGINS (comma list of hosts) when set, otherwise the configured hosts and event sites.
 const devOrigins = process.env.DEV_ALLOWED_ORIGINS
   ? process.env.DEV_ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
@@ -83,9 +87,18 @@ const nextConfig: NextConfig = {
   // route (profile, profile/sessions) exported both profile.html and a profile/ directory, which nginx answered with 403.
   // nginx redirects a slashless page path once to the slashed one (deploy/nginx/server.conf).
   trailingSlash: true,
+  basePath: LOCALE === "en" ? "/en" : "",
+  // Each export bundles its own catalog and fetches the other only for a switch (src/i18n/own.ts): a constant condition
+  // does not drop an imported JSON module, so the English build resolves the module itself.
+  ...(LOCALE === "en" ? { turbopack: { resolveAlias: { "@/i18n/own": "./src/i18n/own.en.ts" } } } : {}),
   // Build version for the "Report details" mail of a frontend crash.
   env: { NEXT_PUBLIC_APP_VERSION: process.env.APP_VERSION || process.env.npm_package_version || "dev" },
   allowedDevOrigins: [...new Set(devOrigins)],
+  devIndicators: false,
+  // Dev in a container: file events of a mounted folder get lost there, so the files are polled (DEV_POLL_MS).
+  // DEV_ASSET_ID goes into the address of every file, so a cache on the way never serves files of an earlier start.
+  ...(process.env.DEV_ASSET_ID ? { deploymentId: process.env.DEV_ASSET_ID } : {}),
+  ...(process.env.DEV_POLL_MS ? { watchOptions: { pollIntervalMs: Number(process.env.DEV_POLL_MS) } } : {}),
 }
 
 export default nextConfig

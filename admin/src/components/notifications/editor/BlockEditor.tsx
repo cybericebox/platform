@@ -13,16 +13,17 @@
  * uncontrolled after mount).
  */
 
+import { useT } from "@/i18n/useT"
 import React, { useId, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, Trash2, Save, Upload } from "lucide-react";
 
 import { cn } from "@/utils/cn";
-import { t } from "@/i18n/t";
 import { tPlural } from "@/i18n/plural";
-import { Button } from "@/components/ui/button";
+import { Button, dangerIconClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { VariableRichText } from "@/components/notifications/editor/VariableRichText";
 import { RichTextEditor } from "@/components/notifications/editor/RichTextEditor";
 import { defaultBlockForType } from "@/components/notifications/editor/emailBlocks";
 import type {
@@ -120,6 +121,7 @@ export function BlockEditor({
   // Keys follow internal add/remove/reorder operations. For a parent-initiated
   // length change, adjust them before rendering children so mounted editors keep
   // their identity and no ref is read or mutated during render.
+  const t = useT()
   const errorId = useId();
   const [keyState, setKeyState] = useState(() => ({ value, keys: value.map(newKey) }));
   if (keyState.value !== value) {
@@ -270,7 +272,6 @@ export function BlockEditor({
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               onClick={() => setShowSaveForm(true)}
               aria-label={t("admin.notif.editor.savePreset")}
             >
@@ -283,12 +284,11 @@ export function BlockEditor({
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
                 placeholder={t("admin.notif.editor.presetNamePlaceholder")}
-                className="h-7 w-40 text-xs"
+                className="w-40"
                 onKeyDown={(e) => { if (e.key === "Enter") void handleSavePreset(); }}
               />
               <Button
                 type="button"
-                size="sm"
                 busy={savingPreset} busyLabel={t("busy.saving")}
                 disabled={!presetName.trim()}
                 onClick={() => void handleSavePreset()}
@@ -299,7 +299,6 @@ export function BlockEditor({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 onClick={cancelSaveForm}
                 aria-label={t("admin.notif.editor.cancel")}
               >
@@ -372,7 +371,7 @@ export function BlockEditor({
                   type="button"
                   onClick={() => removeBlock(i)}
                   aria-label={t("admin.notif.editor.removeBlock")}
-                  className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                  className={cn("p-1.5 rounded-lg text-muted-foreground transition-colors", dangerIconClass)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -399,20 +398,11 @@ export function BlockEditor({
 
             {block.type === "button" && (
               <div className="space-y-2">
-                <Input
-                  value={(block as ButtonBlock).label}
-                  onChange={(e) =>
-                    updateBlock(i, { ...(block as ButtonBlock), label: e.target.value })
-                  }
-                  placeholder={t("admin.notif.editor.buttonLabelPlaceholder")}
-                />
-                <Input
-                  value={(block as ButtonBlock).url}
-                  onChange={(e) =>
-                    updateBlock(i, { ...(block as ButtonBlock), url: e.target.value })
-                  }
-                  placeholder="https://…"
-                />
+                {/* The same field as the subject: a variable stands in it as a chip, not in braces. */}
+                <VariableRichText dotted variables={variables} value={(block as ButtonBlock).label} placeholder={t("admin.notif.editor.buttonLabelPlaceholder")}
+                  onChange={(label) => updateBlock(i, { ...(block as ButtonBlock), label })} />
+                <VariableRichText dotted variables={variables} value={(block as ButtonBlock).url} placeholder={t("admin.notif.editor.buttonUrl")}
+                  onChange={(url) => updateBlock(i, { ...(block as ButtonBlock), url })} />
                 <label className="block text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.alignment")}</span>
                   <SelectMenu value={(block as ButtonBlock).align ?? "center"} onChange={(next) => updateBlock(i, { ...(block as ButtonBlock), align: next as "left" | "center" | "right" })} ariaLabel={t("admin.notif.editor.alignment")} options={[{ value: "left", label: t("admin.notif.editor.alignLeft") }, { value: "center", label: t("admin.notif.editor.alignCenter") }, { value: "right", label: t("admin.notif.editor.alignRight") }]} className="mt-1 w-full" />
@@ -451,7 +441,6 @@ export function BlockEditor({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     aria-invalid={Boolean(uploadState[stableKey]?.error)}
                     aria-describedby={uploadState[stableKey]?.error ? `image-upload-error-${stableKey}` : undefined}
                     busy={uploadState[stableKey]?.uploading} busyLabel={t("busy.uploading")}
@@ -494,28 +483,14 @@ export function BlockEditor({
               <div className="space-y-2">
                 {(block as FactsBlock).items.map((item, row) => (
                   <div key={row} className="flex items-center gap-2">
-                    <Input
-                      value={item.label}
-                      aria-label={t("admin.notif.editor.factLabelPlaceholder")}
-                      onChange={(e) => {
-                        const items = (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, label: e.target.value } : it));
-                        updateBlock(i, { ...(block as FactsBlock), items });
-                      }}
-                      placeholder={t("admin.notif.editor.factLabelPlaceholder")}
-                    />
-                    <Input
-                      value={item.value}
-                      aria-label={t("admin.notif.editor.factValuePlaceholder")}
-                      onChange={(e) => {
-                        const items = (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, value: e.target.value } : it));
-                        updateBlock(i, { ...(block as FactsBlock), items });
-                      }}
-                      placeholder={t("admin.notif.editor.factValuePlaceholder")}
-                    />
+                    {(["label", "value"] as const).map((field) => <div key={field} className="min-w-0 flex-1">
+                      <VariableRichText dotted variables={variables} value={item[field]} placeholder={t(field === "label" ? "admin.notif.editor.factLabelPlaceholder" : "admin.notif.editor.factValuePlaceholder")}
+                        onChange={(text) => updateBlock(i, { ...(block as FactsBlock), items: (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, [field]: text } : it)) })} />
+                    </div>)}
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      className={dangerIconClass}
                       aria-label={t("admin.notif.editor.removeFactRow")}
                       onClick={() => {
                         const items = (block as FactsBlock).items.filter((_, k) => k !== row);
@@ -529,7 +504,6 @@ export function BlockEditor({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={() =>
                     updateBlock(i, { ...(block as FactsBlock), items: [...(block as FactsBlock).items, { label: "", value: "" }] })
                   }
@@ -559,7 +533,7 @@ export function BlockEditor({
                 </label>
                 <label className="block text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.logoWidth")}</span>
-                  <input
+                  <Input
                     type="number"
                     min={16}
                     max={600}
@@ -568,10 +542,7 @@ export function BlockEditor({
                     onChange={(e) =>
                       updateBlock(i, { ...(block as LogoBlock), width_px: parseInt(e.target.value, 10) || 64 })
                     }
-                    className={cn(
-                      "mt-1 flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground",
-                      "focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
-                    )}
+                    className="mt-1"
                   />
                 </label>
               </div>
@@ -607,15 +578,9 @@ export function BlockEditor({
         </div>
         <div className="flex flex-wrap gap-2 mb-4">
           {ADD_BLOCK_TYPES.filter((type) => !hiddenBlockTypes.includes(type)).map((type) => (
-            <button
-              key={type}
-              type="button"
-              aria-label={t(ADD_BLOCK_ARIA_KEYS[type])}
-              onClick={() => addBlock(type)}
-              className="px-2.5 py-1 rounded text-xs font-medium border border-border bg-card hover:bg-muted transition-colors"
-            >
+            <Button key={type} type="button" variant="outline" aria-label={t(ADD_BLOCK_ARIA_KEYS[type])} onClick={() => addBlock(type)}>
               {t(BLOCK_LABEL_KEYS[type])}
-            </button>
+            </Button>
           ))}
         </div>
 

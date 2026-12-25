@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { ApiError } from "@/api/client"
 import type { ChangeRequest } from "@/api/resourceCalendar"
 import { t } from "@/i18n/t"
@@ -19,17 +19,22 @@ const request = (over: Partial<ChangeRequest> = {}): ChangeRequest => ({
 })
 const apiError = (status: number, code: number) => new ApiError(status, {}, "x", undefined, code)
 
-beforeEach(() => { apiGet.mockReset(); apiPost.mockReset() })
+// The table keeps its columns in the browser.
+beforeEach(() => { apiGet.mockReset(); apiPost.mockReset(); window.localStorage.clear() })
+const loaded = () => screen.findByRole("cell", { name: "CTF" })
 
 describe("ChangeRequestsTab", () => {
-  it("loads pending requests by default and filters by status", async () => {
-    apiGet.mockResolvedValue([request()])
+  it("loads every request, pending first, and filters by status", async () => {
+    apiGet.mockResolvedValue([request({ ID: "c2", EventName: "Old", Status: "rejected" }), request()])
     render(<ChangeRequestsTab canWrite version={0} onDecided={vi.fn()} />)
-    expect(await screen.findByTestId("request-c1")).toBeTruthy()
-    expect(apiGet.mock.calls[0][0]).toContain("status=pending")
-    fireEvent.keyDown(screen.getByRole("button", { name: t("admin.resources.requests.filterStatus") }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: t("admin.resources.requests.status.rejected") }))
-    await waitFor(() => expect(apiGet.mock.calls.at(-1)?.[0]).toContain("status=rejected"))
+    await loaded()
+    expect(apiGet.mock.calls[0][0]).toContain("/change-requests")
+    const names = () => screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent)
+    expect(names()).toEqual(["CTF", "Old"])
+    fireEvent.click(screen.getByRole("button", { name: t("admin.table.addFilter") }))
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: new RegExp(`^${t("admin.resources.col.state")}`) }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: t("admin.resources.requests.status.rejected") }))
+    await waitFor(() => expect(names()).toEqual(["Old"]))
   })
 
   it("approves with a note", async () => {
@@ -37,7 +42,7 @@ describe("ChangeRequestsTab", () => {
     apiPost.mockResolvedValue(request({ Status: "approved" }))
     const onDecided = vi.fn()
     render(<ChangeRequestsTab canWrite version={0} onDecided={onDecided} />)
-    await screen.findByTestId("request-c1")
+    await loaded()
     fireEvent.click(screen.getByRole("button", { name: t("admin.resources.requests.approve") }))
     fireEvent.change(await screen.findByRole("textbox", { name: t("admin.resources.requests.note") }), { target: { value: "ok" } })
     fireEvent.click(screen.getAllByRole("button", { name: t("admin.resources.requests.approve") }).at(-1)!)
@@ -51,7 +56,7 @@ describe("ChangeRequestsTab", () => {
     apiPost.mockRejectedValueOnce(apiError(409, 72504)).mockResolvedValueOnce(request({ Status: "approved" }))
     const onDecided = vi.fn()
     render(<ChangeRequestsTab canWrite version={0} onDecided={onDecided} />)
-    await screen.findByTestId("request-c1")
+    await loaded()
     fireEvent.click(screen.getByRole("button", { name: t("admin.resources.requests.approve") }))
     fireEvent.click(screen.getAllByRole("button", { name: t("admin.resources.requests.approve") }).at(-1)!)
     expect(await screen.findByText(t("admin.resources.conflict.title"))).toBeTruthy()
@@ -64,7 +69,7 @@ describe("ChangeRequestsTab", () => {
     apiGet.mockResolvedValue([request()])
     apiPost.mockResolvedValue(request({ Status: "rejected" }))
     render(<ChangeRequestsTab canWrite version={0} onDecided={vi.fn()} />)
-    await screen.findByTestId("request-c1")
+    await loaded()
     fireEvent.click(screen.getByRole("button", { name: t("admin.resources.requests.reject") }))
     fireEvent.click(screen.getAllByRole("button", { name: t("admin.resources.requests.reject") }).at(-1)!)
     await waitFor(() => expect(apiPost).toHaveBeenCalled())
@@ -74,7 +79,7 @@ describe("ChangeRequestsTab", () => {
   it("hides the decision buttons without infrastructure.write", async () => {
     apiGet.mockResolvedValue([request()])
     render(<ChangeRequestsTab canWrite={false} version={0} onDecided={vi.fn()} />)
-    await screen.findByTestId("request-c1")
+    await loaded()
     expect(screen.queryByRole("button", { name: t("admin.resources.requests.approve") })).toBeNull()
   })
 

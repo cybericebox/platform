@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { useLang, useT } from "@/i18n/useT"
 import {
   createContext,
   useCallback,
@@ -121,7 +124,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
-import { t } from "@/i18n/t";
 import { VARIABLE_TOKEN, type VariableDef } from "./variableUtils";
 import { VariablePickerMenu } from "./VariablePickerMenu";
 import {
@@ -255,6 +257,7 @@ export class VariableNode extends DecoratorNode<JSX.Element> {
 }
 
 function VariablePreview({ name, formats }: { name: string; formats: TextFormatType[] }): JSX.Element {
+  const t = useT()
   const { definitions, unavailableLabels, onEdit, highlight, showNames } = useContext(VariablePreviewContext);
   const definition = definitions.get(name);
   const missing = name.startsWith("ph_") && !definition;
@@ -341,6 +344,7 @@ function ToolbarPlugin({
   highlightVariables: boolean;
   onToggleVariableHighlight: () => void;
 }): JSX.Element {
+  const t = useT()
   const [editor] = useLexicalComposerContext();
   const [formats, setFormats] = useState<Set<FormatType>>(new Set());
   const [blockType, setBlockType] = useState<string>("paragraph");
@@ -682,7 +686,7 @@ function ToolbarPlugin({
 
       {showLinkInput && (
         <div className="flex gap-2 px-3 py-2 border-t border-input">
-          <input
+          <Input
             ref={linkInputRef}
             type="url"
             aria-label={t("admin.notif.editor.insertLink")}
@@ -699,12 +703,11 @@ function ToolbarPlugin({
               }
             }}
             placeholder="https://…"
-            className="h-8 flex-1 text-sm border border-input rounded-md px-2 outline-none focus:border-primary bg-background text-foreground"
+            className="flex-1"
           />
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleLinkInsert} disabled={!linkUrl}
-            className="h-8 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          <Button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleLinkInsert} disabled={!linkUrl}>
             {t("admin.notif.editor.addLink")}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -731,6 +734,7 @@ interface VariablePluginProps {
 }
 
 function VariablePlugin({ variables }: VariablePluginProps): JSX.Element | null {
+  useLang()
   const [editor] = useLexicalComposerContext();
   const { showNames } = useContext(VariablePreviewContext);
   const [queryString, setQueryString] = useState<string | null>(null);
@@ -875,7 +879,9 @@ function ExternalStateSync({ value, lastEmittedRef }: { value: LexicalState | nu
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
-    const serialized = value ? JSON.stringify(value) : null;
+    // A document with nothing in it is an empty editor: Lexical takes no state without a paragraph.
+    const empty = (value as { root?: { children?: unknown[] } } | null)?.root?.children?.length === 0;
+    const serialized = value && !empty ? JSON.stringify(value) : null;
     if (serialized === lastEmittedRef.current) return;
     lastEmittedRef.current = serialized;
     // Defer past the current React flush — Lexical's setEditorState calls
@@ -934,6 +940,7 @@ export function $convertVariableTokens(): boolean {
 }
 
 function VariableTokenPlugin({ enabled }: { enabled: boolean }): null {
+  useLang()
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -995,6 +1002,7 @@ function variableTransformer(known: Set<string>): TextMatchTransformer {
 }
 
 function MarkdownPastePlugin({ variables }: { variables: VariableDef[] }): null {
+  useLang()
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -1066,6 +1074,7 @@ export function RichTextEditor({
   disabled = false,
   showVariableNames = false,
 }: RichTextEditorProps): JSX.Element {
+  useLang()
   const [highlightVariables, setHighlightVariables] = useState(!onInsertVariable);
   const lastEmitted = useRef<string | null>(null);
   const initialConfig = {

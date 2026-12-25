@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ResourceObservation } from "@/api/labLifecycle"
 import type { Stats } from "@/api/resourceCalendar"
 import { resourceObservation } from "@/test/labLifecycle"
@@ -23,6 +23,8 @@ const stats: Stats = {
 const renderStats = (value: Stats = stats, error: unknown = null) => render(<StatsTab stats={value} error={error} onRetry={vi.fn()} />)
 const fact = (label: string) => screen.getByText(label).closest("div")!
 
+const tableRow = (name: string) => screen.getByRole("cell", { name }).closest("tr")!
+
 describe("aggregate resource observations", () => {
   it("uses the shared centered empty state for a missing observation", () => {
     const { container } = render(<ObservationFacts observation={null} />)
@@ -39,13 +41,13 @@ describe("aggregate resource observations", () => {
     expect(screen.getByTestId("observation-state")).toHaveTextContent("Неповні спостереження")
     expect(screen.getByTestId("observation-storage")).toHaveTextContent("Невідомо")
     expect(fact("Утримана квота знімків")).toHaveTextContent("1 МіБ")
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(within(screen.getAllByRole("region", { name: "Підтверджені ресурси" })[0]).queryByRole("button")).not.toBeInTheDocument()
   })
 
   it("preserves a legacy numeric summary with centered unknown observation rather than zero amounts", () => {
     const { container } = renderStats({ ...stats, Observation: undefined })
-    expect(screen.getByTestId("agent-stat-a1")).toHaveTextContent("500 мілі-ядер · 200 МіБ")
-    expect(screen.getByTestId("event-stat-r1")).toHaveTextContent("Cup")
+    expect(tableRow("Agent")).toHaveTextContent("500 мілі-ядер · 200 МіБ")
+    expect(tableRow("Cup")).toHaveTextContent("Cup")
     expect(container.querySelector("[data-empty-state]")).toHaveTextContent("Невідомо")
     expect(screen.queryByTestId("observation-held")).not.toBeInTheDocument()
   })
@@ -102,19 +104,19 @@ describe("aggregate resource observations", () => {
     let fail!: (error: Error) => void
     const load = vi.fn<() => Promise<Stats>>().mockResolvedValueOnce({ ...stats, Observation: { ...observation, Complete: true, PhysicalStorageBytesAvailable: true, PhysicalStorageBytes: "1048576" } }).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
     function PollingStats() {
-      const resource = useCalendarResource(load, true)
+      const resource = useCalendarResource("test", load, true)
       return <><button onClick={() => void resource.refresh(true)}>Refresh fixture</button><StatsTab stats={resource.data} error={resource.error} onRetry={() => void resource.refresh(true)} /></>
     }
     render(<PollingStats />)
     const held = await screen.findByTestId("observation-held")
-    const reservation = screen.getByTestId("event-stat-r1")
+    const reservation = tableRow("Cup")
     fireEvent.click(screen.getByRole("button", { name: "Refresh fixture" }))
     expect(held).toHaveTextContent("500 мілі-ядер · 200 МіБ")
     expect(screen.queryByRole("status")).not.toBeInTheDocument()
     fail(new Error("offline"))
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Не вдалося завантажити статистику"))
     expect(screen.getByTestId("observation-held")).toBe(held)
-    expect(screen.getByTestId("event-stat-r1")).toBe(reservation)
+    expect(tableRow("Cup")).toBe(reservation)
     expect(held).toHaveTextContent("500 мілі-ядер · 200 МіБ")
     expect(screen.getByTestId("observation-state")).toHaveTextContent("Неповні спостереження")
     expect(screen.getByTestId("observation-storage")).toHaveTextContent("Невідомо")
@@ -124,11 +126,11 @@ describe("aggregate resource observations", () => {
 describe("events of the statistics", () => {
   it("labels a reservation whose window has not started", () => {
     renderStats({ ...stats, Events: [{ ...stats.Events![0], Upcoming: true }] })
-    expect(screen.getByTestId("event-stat-r1")).toHaveTextContent("ще не почалось")
+    expect(tableRow("Cup")).toHaveTextContent("ще не почалось")
   })
 
   it("has no label for a running reservation", () => {
     renderStats()
-    expect(screen.getByTestId("event-stat-r1")).not.toHaveTextContent("ще не почалось")
+    expect(tableRow("Cup")).not.toHaveTextContent("ще не почалось")
   })
 })

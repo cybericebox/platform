@@ -1,12 +1,13 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Columns3, GripVertical, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { t } from "@/i18n/t"
 import { columnsMenuList, insertionIndex, moveCol, moveColBy, toggleCol } from "./columns"
 
 /**
@@ -23,6 +24,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
   onReset: () => void
   resettable: boolean
 }) {
+  const t = useT()
   const [search, setSearch] = useState("")
   const [drag, setDrag] = useState<{ key: string; to: number } | null>(null)
   const rows = useRef(new Map<string, HTMLLIElement>())
@@ -56,7 +58,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
 
   return <Popover.Root onOpenChange={(open) => { if (!open) { setSearch(""); setDrag(null) } }}>
     <Popover.Trigger asChild>
-      <Button type="button" variant="outline" className="h-10 shrink-0 text-sm"><Columns3 aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.table.columns")}</Button>
+      <Button type="button" variant="outline" className="shrink-0"><Columns3 aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.table.columns")}</Button>
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content align="end" sideOffset={6} collisionPadding={12} aria-label={t("admin.table.columns")}
@@ -67,10 +69,10 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
             const index = shownKeys.indexOf(entry.key)
             const line = drag && !needle && entry.on && drag.to === index
             return <li key={entry.key} ref={(node) => { if (node) rows.current.set(entry.key, node); else rows.current.delete(entry.key) }}
-              className={`relative flex items-center gap-2 rounded-md px-1 py-1 ${drag?.key === entry.key ? "bg-accent" : ""}`}>
+              className={`relative flex items-center gap-2 rounded-md px-1 py-1 hover:bg-accent ${drag?.key === entry.key ? "bg-accent" : ""}`}>
               {line && <span aria-hidden="true" className="absolute inset-x-1 -top-px h-0.5 rounded bg-[var(--ib-action)]" />}
               {entry.locked
-                ? <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground" title={t("admin.table.columnsPinned")}><Lock aria-hidden="true" className="h-3.5 w-3.5" /></span>
+                ? <HoverTooltip text={t("admin.table.columnsPinned")}><span role="img" aria-label={t("admin.table.columnsPinned")} className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground"><Lock aria-hidden="true" className="h-3.5 w-3.5" /></span></HoverTooltip>
                 : entry.on
                   ? <button type="button" aria-label={t("admin.table.columnsMove", { name: label(entry.key) })} disabled={!!needle}
                     className="inline-flex h-7 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-accent disabled:cursor-default disabled:opacity-40"
@@ -82,7 +84,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
           })}
           {drag && !needle && drag.to >= shownKeys.length && <li aria-hidden="true" className="relative h-0"><span className="absolute inset-x-1 -top-px h-0.5 rounded bg-[var(--ib-action)]" /></li>}
         </ul>
-        <Button type="button" variant="ghost" size="sm" disabled={!resettable} onClick={onReset}>{t("admin.table.resetView")}</Button>
+        <Button type="button" variant="ghost" disabled={!resettable} onClick={onReset}>{t("admin.table.resetView")}</Button>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>

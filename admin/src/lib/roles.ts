@@ -1,5 +1,6 @@
 // Role labels: one canonical name per role, the same in every app (keys role.* in messages).
 import { t } from "@/i18n/t"
+import { roleName } from "@/lib/accessModel"
 
 // Platform roles stored on the user (AP Backend rbac.Role).
 export const PLATFORM_ROLES = ["super_admin", "admin", "admin_viewer", "user"] as const
@@ -11,7 +12,7 @@ export type EventRoleCode = keyof typeof EVENT_ROLES
 
 /** Label of a platform role; an unknown role shows as is. */
 export function roleLabel(role: string): string {
-  return (PLATFORM_ROLES as readonly string[]).includes(role) ? t(`role.${role}`) : role
+  return (PLATFORM_ROLES as readonly string[]).includes(role) ? t(`role.${role}`) : roleName(role)
 }
 
 /** Label of an event management role by its code; an unknown code shows as is. */

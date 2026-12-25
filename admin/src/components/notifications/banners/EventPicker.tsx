@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { getEvent, listEventsPage, type Event } from "@/api/events/catalog"
-import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -13,6 +13,7 @@ import { TablePagination } from "@/components/ui/table-pagination"
 
 /** Uses the events catalog's debounced search and offset pagination, without a selection cap. */
 export function EventPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  const t = useT()
   const [search, setSearch] = useState("")
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(1)
