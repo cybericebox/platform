@@ -10,6 +10,8 @@
     "dev": "next dev -p 3005",
     "dev:fixtures": "NEXT_PUBLIC_EDITOR_FIXTURES=1 NEXT_PUBLIC_DOMAIN=localhost NEXT_PUBLIC_SUPPORT_EMAIL=dev@example.test next dev -p 3005",
     "build": "node scripts/build-locales.mjs",
+    "cloudflare:build": "npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/cloudflare-assets.mjs",
+    "cloudflare:deploy": "npx --yes wrangler@4.177.0 deploy",
     "check:cfg": "node scripts/check-cfg.mjs",
     "start": "next start -p 3005",
     "lint": "eslint .",

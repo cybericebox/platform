@@ -1,0 +1,20 @@
+// Cloudflare Workers static assets: the static export (out/) with no Worker code.
+// Build: `mise run build`, then `mise run cloudflare:assets` (scripts/cloudflare-assets.mjs). No account or domain is written here:
+// the account and the token come from the environment, domains are attached in the dashboard. Another Worker name: `--name`.
+{
+  "$schema": "https://developers.cloudflare.com/schemas/wrangler.json",
+  "name": "id-frontend",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // The <name>.<account>.workers.dev address is for a first look; set false once a domain is attached.
+  "workers_dev": true,
+  "preview_urls": false,
+  // A second Worker <name>-staging from the same repository (deploy command with `--env staging`); it inherits everything here.
+  "env": { "staging": {} },
+  "assets": {
+    "directory": "./out",
+    // /path redirects to /path/ (the export is trailingSlash); an unknown address gets the nearest 404.html (so /en/ has its own).
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
