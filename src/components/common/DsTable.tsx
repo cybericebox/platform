@@ -67,7 +67,7 @@ export function TableState({ colSpan, kind, message, picture = "table", onReset,
     {kind === "loading" && <LoadingArea label={loadingLabel ?? t("admin.loading")} />}
     {kind === "error" && <LoadError className="w-full" message={message} error={error} onRetry={onRetry} />}
     {kind === "empty" && <EmptyState className="w-full" picture={picture} message={message ?? t("admin.platformAnalytics.table.empty")}
-      action={onReset && <Button type="button" variant="outline" size="sm" onClick={onReset}>{t("admin.table.resetFilters")}</Button>} />}
+      action={onReset && <Button type="button" variant="outline" onClick={onReset}>{t("admin.table.resetFilters")}</Button>} />}
   </div></td></tr></tbody>
 }
 

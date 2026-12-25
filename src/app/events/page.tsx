@@ -51,7 +51,7 @@ function PanelLink({ tag }: { tag: string }) {
   const { address } = useEventSiteAddress(tag, "/manage")
   if (!address) return null
   return <HoverTooltip text={t("admin.events.action.panel")}>
-    <Button asChild type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
+    <Button asChild type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
       <a href={address} target="_blank" rel="noopener noreferrer" aria-label={`${t("admin.events.action.panel")}: ${tag}`}><LayoutDashboard aria-hidden="true" className="h-4 w-4" /></a>
     </Button>
   </HoverTooltip>
@@ -140,13 +140,13 @@ function EventsList() {
         actions={writable ? <Button className="shrink-0" onClick={() => setCreating(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.events.create.button")}</Button> : undefined}
         actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 100 : 56}
         selectable={(ev) => ev.Status !== "archived"}
-        bulk={writable ? <Button type="button" variant="outline" size="sm" onClick={() => { setConfirmError(null); setBulkArchive(true) }}>{t("admin.events.bulk.archive")}</Button> : undefined}
+        bulk={writable ? <Button type="button" variant="outline" onClick={() => { setConfirmError(null); setBulkArchive(true) }}>{t("admin.events.bulk.archive")}</Button> : undefined}
         rowActions={(ev) => <span className="flex justify-end gap-1">
           <PanelLink tag={ev.Tag} />
           {writable && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" aria-label={t("admin.events.action.more", { name: eventName(ev) })}>
+                <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" aria-label={t("admin.events.action.more", { name: eventName(ev) })}>
                   <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>

@@ -39,7 +39,6 @@ export function ThemeSwitch() {
   const [choice, select] = useThemeChoice()
 
   return <Segmented
-    small
     value={choice}
     onChange={select}
     label={t("theme.label")}

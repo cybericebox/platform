@@ -129,14 +129,14 @@ export function ErrorNotifySettings() {
             {writable && <Button type="button" variant="outline" size="icon" className={cn("shrink-0", dangerIconClass)} aria-label={t("admin.errors.settings.removeEmail", { value: email || String(index + 1) })} onClick={() => setRemoveRecipient(email)}><X aria-hidden="true" className="h-4 w-4" /></Button>}
           </div>
         })}
-        {draft.emails.length === 0 && <EmptyState compact message={t("admin.errors.settings.noEmails")} />}
+        {draft.emails.length === 0 && <EmptyState picture="list" message={t("admin.errors.settings.noEmails")} />}
         {issuesOf("emails").map((issue, index) => <p key={index} role="alert" className="text-sm text-destructive">{t(issue.key, issue.vars)}</p>)}
         {writable && canReadUsers && (pickerOpen
           ? <ErrorEmailPicker selected={draft.emails} canInvite={can("users.invite")} onClose={() => setPickerOpen(false)} onSelect={(email, recipient) => {
             setRecipients((previous) => ({ ...previous, [email.toLowerCase()]: recipient }))
             set({ emails: [...draft.emails, email] })
           }} />
-          : <Button type="button" variant="outline" size="sm" disabled={draft.emails.length >= MAX_NOTIFY_EMAILS} onClick={() => setPickerOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addEmail")}</Button>)}
+          : <Button type="button" variant="outline" disabled={draft.emails.length >= MAX_NOTIFY_EMAILS} onClick={() => setPickerOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addEmail")}</Button>)}
       </div></AnalyticsBlock>
 
       <AnalyticsBlock title={t("admin.errors.settings.telegram")} hint={t("admin.errors.settings.telegramHelp")}><div className="space-y-3">
@@ -155,9 +155,9 @@ export function ErrorNotifySettings() {
             </div>
           )
         })}
-        {draft.chats.length === 0 && <EmptyState compact message={t("admin.errors.settings.noChats")} />}
+        {draft.chats.length === 0 && <EmptyState picture="list" message={t("admin.errors.settings.noChats")} />}
         {issuesOf("chats").filter((issue) => issue.vars?.value === undefined).map((issue, index) => <p key={index} role="alert" className="text-sm text-destructive">{t(issue.key, issue.vars)}</p>)}
-        {writable && <Button type="button" variant="outline" size="sm" disabled={draft.chats.length >= MAX_NOTIFY_CHATS} onClick={() => set({ chats: [...draft.chats, { chatID: "", label: "" }] })}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addChat")}</Button>}
+        {writable && <Button type="button" variant="outline" disabled={draft.chats.length >= MAX_NOTIFY_CHATS} onClick={() => set({ chats: [...draft.chats, { chatID: "", label: "" }] })}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addChat")}</Button>}
       </div></AnalyticsBlock>
 
       {writable && (
@@ -174,7 +174,7 @@ export function ErrorNotifySettings() {
       {results && (
         <section aria-label={t("admin.errors.settings.results")} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4" aria-live="polite">
           <h3 className="text-sm font-semibold text-foreground">{t("admin.errors.settings.results")}</h3>
-          {results.length === 0 && <EmptyState compact message={t("admin.errors.settings.noTargets")} />}
+          {results.length === 0 && <EmptyState picture="list" message={t("admin.errors.settings.noTargets")} />}
           <ul className="space-y-3">
             {results.map((result, index) => (
               <li key={`${result.Channel}:${result.Target}:${index}`} className="grid min-w-0 gap-1.5 border-t border-border pt-3 text-sm first:border-t-0 first:pt-0 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-3">

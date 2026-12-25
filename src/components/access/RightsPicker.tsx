@@ -50,7 +50,7 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
     <TableWrap fill label={t("admin.access.tab.rights")} rows={8}
       toolbar={<>
         <SearchInput value={search} onChange={setSearch} label={t("admin.access.rights.search")} />
-        {classes.length > 1 && <Segmented<ObjectClass> small label={t("admin.access.tabs")} value={current} onChange={setTab}
+        {classes.length > 1 && <Segmented<ObjectClass> label={t("admin.access.tabs")} value={current} onChange={setTab}
           options={classes.map((c) => ({ value: c, label: `${t(`admin.access.class.${c}`)}${filtering ? ` · ${found(c)}` : ""}` }))} />}
         <span className="ml-auto flex items-center gap-2 text-sm">
           <Switch id="rights-factor-only" checked={factorOnly} onCheckedChange={setFactorOnly} />

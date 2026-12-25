@@ -244,7 +244,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.mail.providers.title")}<FieldHelp text={t("admin.mail.providers.description")} /></CardTitle>
-        {canWrite && <Button size="sm" className="ml-auto" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}
+        {canWrite && <Button className="ml-auto" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}
       </CardHeader>
       <CardContent className="space-y-4">
         {env && (
@@ -255,7 +255,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
                 <p className="text-sm font-medium text-foreground">{t("admin.mail.providers.envName")}</p>
                 <p className="truncate text-sm text-muted-foreground">{t(env.ReplyTo ? "admin.mail.envSummaryReplyTo" : "admin.mail.envSummary", { host: env.Host, port: env.Port, name: env.FromName, address: env.FromAddress, replyTo: env.ReplyTo })}</p>
               </div>
-              {canWrite && <Button size="sm" variant="outline" busy={!!testing.env} busyLabel={t("busy.sending")} onClick={() => void runTest("env", testMailTransportInUse)}>{t("admin.mail.providers.test")}</Button>}
+              {canWrite && <Button variant="outline" busy={!!testing.env} busyLabel={t("busy.sending")} onClick={() => void runTest("env", testMailTransportInUse)}>{t("admin.mail.providers.test")}</Button>}
             </div>
             {results.env && <Alert variant={results.env.Sent ? "success" : "destructive"}>{testText(results.env)}</Alert>}
           </div>
@@ -360,13 +360,13 @@ function ProviderRow({ provider, position, first, last, canWrite, testing, resul
           {canWrite && (
             <>
               <div className="flex items-center justify-end gap-1">
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={first} aria-label={t("admin.mail.providers.moveUp", { name: provider.Name })} onClick={() => onMove(-1)}><ChevronUp className="h-4 w-4" /></Button>
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={last} aria-label={t("admin.mail.providers.moveDown", { name: provider.Name })} onClick={() => onMove(1)}><ChevronDown className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" disabled={first} aria-label={t("admin.mail.providers.moveUp", { name: provider.Name })} onClick={() => onMove(-1)}><ChevronUp className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" disabled={last} aria-label={t("admin.mail.providers.moveDown", { name: provider.Name })} onClick={() => onMove(1)}><ChevronDown className="h-4 w-4" /></Button>
               </div>
-              <Button type="button" variant="outline" size="sm" busy={testing} busyLabel={t("busy.sending")} aria-label={t("admin.mail.providers.testVia", { name: provider.Name })} onClick={onTest}>{t("admin.mail.providers.test")}</Button>
+              <Button type="button" variant="outline" busy={testing} busyLabel={t("busy.sending")} aria-label={t("admin.mail.providers.testVia", { name: provider.Name })} onClick={onTest}>{t("admin.mail.providers.test")}</Button>
               <div className="flex items-center justify-end gap-1">
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.mail.providers.edit", { name: provider.Name })} onClick={onEdit}><Pencil className="h-4 w-4" /></Button>
-                <Button type="button" variant="ghost" size="icon" className={cn("h-8 w-8", dangerIconClass)} aria-label={t("admin.mail.providers.delete", { name: provider.Name })} onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("admin.mail.providers.edit", { name: provider.Name })} onClick={onEdit}><Pencil className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" className={dangerIconClass} aria-label={t("admin.mail.providers.delete", { name: provider.Name })} onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>
               </div>
             </>
           )}
@@ -501,7 +501,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
             {form.ClearPassword ? (
               <div className="flex h-10 items-center justify-between gap-3 rounded-md border border-border bg-secondary px-3 text-sm">
                 <span className="text-muted-foreground">{t("admin.mail.passwordWillClear")}</span>
-                <Button type="button" variant="ghost" size="sm" onClick={() => change("ClearPassword", false)}>{t("admin.mail.cancel")}</Button>
+                <Button type="button" variant="ghost" onClick={() => change("ClearPassword", false)}>{t("admin.mail.cancel")}</Button>
               </div>
             ) : (
               <div className="flex gap-2">
@@ -552,7 +552,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
 
 function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: React.ReactNode; error?: string }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center gap-1.5">
         <label htmlFor={id} className="block text-sm font-medium">{label}</label>
         {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}

@@ -151,7 +151,7 @@ function Members({ groupID, canManage, onChanged }: { groupID: string; canManage
   return <>
     <IndexTable bare list={list} columns={columns} identity="name" title={t("admin.access.groups.members")} rowId={(m) => m.UserID} rowLabel={(m) => personName(asPerson(m))} defs={defs}
       searchLabel={t("admin.users.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.noMembers")} errorLabel={t("admin.access.groups.loadError")} actionsLabel={t("admin.users.col.actions")}
-      rowActions={canManage ? (m) => <Button variant="outline" size="sm" className={dangerIconClass} onClick={() => act("groups.manage", () => { setError(null); setRemoving(m) })}>{t("admin.access.groups.remove")}</Button> : undefined} />
+      rowActions={canManage ? (m) => <Button variant="outline" className={dangerIconClass} onClick={() => act("groups.manage", () => { setError(null); setRemoving(m) })}>{t("admin.access.groups.remove")}</Button> : undefined} />
     <ConfirmDialog open={removing !== null} tone="danger" busy={busy} busyLabel={t("busy.removing")} error={error}
       title={removing ? t("admin.access.groups.removeTitle", { name: personName(asPerson(removing)) }) : ""} description={t("admin.access.groups.removeBody")} confirmLabel={t("admin.access.groups.remove")}
       onCancel={() => { if (!busy) setRemoving(null) }} onConfirm={() => void remove()} />

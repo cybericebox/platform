@@ -88,7 +88,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
         <div className="flex flex-wrap items-center gap-2">
           <SelectMenu value={status} onChange={(value) => { setStatus(value as DeliveryStatus | ""); setPage(1) }} ariaLabel={t("admin.notif.broadcast.deliveryFilter")} className="min-w-44 text-sm"
             options={[{ value: "", label: t("admin.notif.broadcast.deliveryAll") }, ...DELIVERY_STATUSES.map((value) => ({ value, label: t(`admin.notif.broadcast.delivery.${value}`) }))]} />
-          <Button type="button" variant="outline" size="sm" busy={exporting} busyLabel={t("busy.exporting")} onClick={() => void exportCsv()}><Download aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.notif.broadcast.exportCsv")}</Button>
+          <Button type="button" variant="outline" busy={exporting} busyLabel={t("busy.exporting")} onClick={() => void exportCsv()}><Download aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.notif.broadcast.exportCsv")}</Button>
         </div>
       </div>
       <div className="flex min-h-56 flex-col rounded-md border border-border" aria-busy={loading}>
@@ -98,7 +98,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
           <LoadingArea compact className="flex-1" label={t("admin.loading")} />
         ) : rows.length === 0 ? (
           <EmptyState picture={status ? "search" : "table"} className="flex-1" message={t(status ? "admin.notif.broadcast.deliveriesEmptyFiltered" : "admin.notif.broadcast.deliveriesEmpty")}
-            action={status ? <Button type="button" variant="outline" size="sm" onClick={() => { setStatus(""); setPage(1) }}>{t("admin.table.resetFilters")}</Button> : undefined} />
+            action={status ? <Button type="button" variant="outline" onClick={() => { setStatus(""); setPage(1) }}>{t("admin.table.resetFilters")}</Button> : undefined} />
         ) : (
           <div className="overflow-auto">
             <table className={`ib-table${loading ? " is-refreshing" : ""}`} aria-label={t("admin.notif.broadcast.deliveries")}>

@@ -23,10 +23,9 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-8 px-3 py-1",
-        sm: "h-7 rounded-md px-2.5 text-xs",
-        lg: "h-10 rounded-md px-8",
-        icon: "h-8 w-8",
+        // One control height everywhere: 32px, 44px on touch screens. There is no small or large button on purpose.
+        default: "h-8 px-3 py-1 pointer-coarse:h-11",
+        icon: "h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11",
       },
     },
     defaultVariants: {

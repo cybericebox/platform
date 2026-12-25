@@ -87,7 +87,7 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
       <div className="min-h-40">
         {loadError && <LoadError message={t("admin.notif.versions.loadError")} error={loadError.cause} compact onRetry={() => { setLoadError(null); setVersions(null); setAttempt((key) => key + 1) }} />}
         {!loadError && versions === null && <LoadingArea compact label={t("admin.loading")} />}
-        {!loadError && versions?.length === 0 && <EmptyState message={t("admin.notif.versions.empty")} compact />}
+        {!loadError && versions?.length === 0 && <EmptyState picture="doc" message={t("admin.notif.versions.empty")} />}
         {!loadError && versions?.map((version) => <div key={version.ID} className="flex flex-wrap items-center gap-3 border-b border-border py-2.5 last:border-b-0">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -99,8 +99,8 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
           {version.ID === currentId
             ? <span className="text-xs font-medium text-muted-foreground">{t("admin.notif.versions.current")}</span>
             : <Link href={`/notifications/templates/${channel}/detail?id=${version.ID}`} className="text-xs font-medium text-primary hover:underline">{t("admin.notif.versions.open")}</Link>}
-          {version.ID !== currentId && <Button type="button" size="sm" variant="outline" onClick={() => setDiffId(version.ID)}>{t("admin.notif.diff.action")}</Button>}
-          {canWrite && version.Status !== "draft" && <Button type="button" size="sm" variant="outline" disabled={busy || restoring}
+          {version.ID !== currentId && <Button type="button" variant="outline" onClick={() => setDiffId(version.ID)}>{t("admin.notif.diff.action")}</Button>}
+          {canWrite && version.Status !== "draft" && <Button type="button" variant="outline" disabled={busy || restoring}
             onClick={() => { setRestoreError(false); setRestoreSource(version) }}>
             {t("admin.notif.tpl.rollback")}
           </Button>}

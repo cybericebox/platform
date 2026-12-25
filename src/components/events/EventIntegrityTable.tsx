@@ -48,7 +48,7 @@ function JournalLink({ tag, item }: { tag: string; item: IntegrityItem }) {
   const t = useT()
   const { address } = useEventSiteAddress(tag, integrityJournalPath(item))
   if (!address) return null
-  return <Button asChild variant="outline" size="sm"><a href={address} target="_blank" rel="noopener noreferrer">{t(`${P}.openJournal`)}</a></Button>
+  return <Button asChild variant="outline"><a href={address} target="_blank" rel="noopener noreferrer">{t(`${P}.openJournal`)}</a></Button>
 }
 
 /**

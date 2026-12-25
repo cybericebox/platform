@@ -272,7 +272,6 @@ export function BlockEditor({
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               onClick={() => setShowSaveForm(true)}
               aria-label={t("admin.notif.editor.savePreset")}
             >
@@ -285,12 +284,11 @@ export function BlockEditor({
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
                 placeholder={t("admin.notif.editor.presetNamePlaceholder")}
-                className="h-7 w-40 text-xs"
+                className="w-40"
                 onKeyDown={(e) => { if (e.key === "Enter") void handleSavePreset(); }}
               />
               <Button
                 type="button"
-                size="sm"
                 busy={savingPreset} busyLabel={t("busy.saving")}
                 disabled={!presetName.trim()}
                 onClick={() => void handleSavePreset()}
@@ -301,7 +299,6 @@ export function BlockEditor({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 onClick={cancelSaveForm}
                 aria-label={t("admin.notif.editor.cancel")}
               >
@@ -444,7 +441,6 @@ export function BlockEditor({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     aria-invalid={Boolean(uploadState[stableKey]?.error)}
                     aria-describedby={uploadState[stableKey]?.error ? `image-upload-error-${stableKey}` : undefined}
                     busy={uploadState[stableKey]?.uploading} busyLabel={t("busy.uploading")}
@@ -494,7 +490,6 @@ export function BlockEditor({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
                       className={dangerIconClass}
                       aria-label={t("admin.notif.editor.removeFactRow")}
                       onClick={() => {
@@ -509,7 +504,6 @@ export function BlockEditor({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={() =>
                     updateBlock(i, { ...(block as FactsBlock), items: [...(block as FactsBlock).items, { label: "", value: "" }] })
                   }
@@ -539,7 +533,7 @@ export function BlockEditor({
                 </label>
                 <label className="block text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.logoWidth")}</span>
-                  <input
+                  <Input
                     type="number"
                     min={16}
                     max={600}
@@ -548,10 +542,7 @@ export function BlockEditor({
                     onChange={(e) =>
                       updateBlock(i, { ...(block as LogoBlock), width_px: parseInt(e.target.value, 10) || 64 })
                     }
-                    className={cn(
-                      "mt-1 flex h-8 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground",
-                      "focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
-                    )}
+                    className="mt-1"
                   />
                 </label>
               </div>
@@ -587,15 +578,9 @@ export function BlockEditor({
         </div>
         <div className="flex flex-wrap gap-2 mb-4">
           {ADD_BLOCK_TYPES.filter((type) => !hiddenBlockTypes.includes(type)).map((type) => (
-            <button
-              key={type}
-              type="button"
-              aria-label={t(ADD_BLOCK_ARIA_KEYS[type])}
-              onClick={() => addBlock(type)}
-              className="px-2.5 py-1 rounded text-xs font-medium border border-border bg-card hover:bg-muted transition-colors"
-            >
+            <Button key={type} type="button" variant="outline" aria-label={t(ADD_BLOCK_ARIA_KEYS[type])} onClick={() => addBlock(type)}>
               {t(BLOCK_LABEL_KEYS[type])}
-            </button>
+            </Button>
           ))}
         </div>
 

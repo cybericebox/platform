@@ -195,7 +195,7 @@ function JournalTable() {
 
 function Chip({ name, label, onClear }: { name: string; label: string; onClear: () => void }) {
   return (
-    <div className="inline-flex h-8 max-w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
+    <div className="inline-flex h-8 pointer-coarse:h-11 max-w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
       <span className="min-w-0 max-w-64 truncate">{name}</span>
       <button type="button" onClick={onClear} aria-label={label} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
     </div>

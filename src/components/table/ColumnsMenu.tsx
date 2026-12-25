@@ -84,7 +84,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
           })}
           {drag && !needle && drag.to >= shownKeys.length && <li aria-hidden="true" className="relative h-0"><span className="absolute inset-x-1 -top-px h-0.5 rounded bg-[var(--ib-action)]" /></li>}
         </ul>
-        <Button type="button" variant="ghost" size="sm" disabled={!resettable} onClick={onReset}>{t("admin.table.resetView")}</Button>
+        <Button type="button" variant="ghost" disabled={!resettable} onClick={onReset}>{t("admin.table.resetView")}</Button>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>

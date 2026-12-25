@@ -20,7 +20,7 @@ function OpenSiteButton({ tag }: { tag: string }) {
   const t = useT()
   const { address } = useEventSiteAddress(tag, "/manage/analytics")
   if (!address) return null
-  return <Button asChild variant="outline" size="sm"><a href={address} target="_blank" rel="noopener noreferrer">{t(`${P}.openSite`)}<ExternalLink aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></a></Button>
+  return <Button asChild variant="outline"><a href={address} target="_blank" rel="noopener noreferrer">{t(`${P}.openSite`)}<ExternalLink aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></a></Button>
 }
 
 function Kpis({ eventID, tag }: { eventID: string; tag: string }) {

@@ -24,7 +24,7 @@ import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { AGENT_NAME_MAX, AGENT_PRIORITY_MAX, parsePriority } from "./agentView"
 
 export function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: ReactNode; error?: string }) {
-  return <div className="space-y-1.5">
+  return <div className="space-y-1">
     <div className="flex items-center gap-1.5">
       <label htmlFor={id} className="block text-sm font-medium">{label}</label>
       {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}

@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { t } from "@/i18n/t";
 import { cn } from "@/utils/cn";
 import type { VariableDef } from "./variableUtils";
+import { Input } from "@/components/ui/input"
 import { EmptyState } from "@/components/ui/empty-state";
 
 /**
@@ -107,14 +108,13 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </div>
-      <input
+      <Input
         type="search"
         value={query}
         onChange={(event) => { setQuery(event.target.value); setActive(0); }}
         placeholder={t("admin.notif.varPicker.search")}
         aria-label={t("admin.notif.varPicker.search")}
         autoFocus
-        className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
       {filtered.length === 0 ? (
         <EmptyState message={t("admin.notif.varPicker.empty")} compact />

@@ -6,6 +6,8 @@ import { Pipette } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { FieldHelp } from "@/components/ui/field-help";
 import { THEME_TOKENS, PLATFORM_BRAND } from "@/components/notifications/editor/emailBlocks";
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 interface Props {
   value: string;
@@ -241,7 +243,7 @@ export function ColorPicker({ value, onChange, label, help }: Props) {
           style={{ background: hex }}
           aria-label={t("admin.notif.editor.openColorPicker")}
         />
-        <input
+        <Input
           type="text"
           value={hexInput}
           onChange={(e) => setHexInput(e.target.value)}
@@ -249,11 +251,7 @@ export function ColorPicker({ value, onChange, label, help }: Props) {
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur();
           }}
-          className={cn(
-            "px-2 py-1 w-24 text-sm rounded-md border border-border font-mono",
-            "bg-secondary/40 text-foreground placeholder:text-placeholder",
-            "focus:outline-none focus:ring-1 focus:ring-ring"
-          )}
+          className="w-24 font-mono"
         />
       </div>
       {/* Brand theme-token chips — pick a `theme:*` token instead of a literal hex. */}
@@ -329,17 +327,13 @@ export function ColorPicker({ value, onChange, label, help }: Props) {
                 <span className="text-xs font-semibold text-muted-foreground">
                   {ch}
                 </span>
-                <input
+                <Input
                   type="number"
                   min={0}
                   max={255}
                   value={Math.round(rgb[ch])}
                   onChange={(e) => onRgbInput(ch, e.target.value)}
-                  className={cn(
-                    "w-full px-1 py-1 text-xs text-center rounded-md border border-border",
-                    "bg-secondary/40 text-foreground",
-                    "focus:outline-none focus:ring-1 focus:ring-ring"
-                  )}
+                  className="px-1 text-center"
                 />
               </label>
             ))}
@@ -347,19 +341,10 @@ export function ColorPicker({ value, onChange, label, help }: Props) {
 
           {/* EyeDropper (feature-detected) */}
           {hasEyeDropper && (
-            <button
-              type="button"
-              onClick={openEyeDropper}
-              className={cn(
-                "mt-3 w-full flex items-center justify-center gap-2 py-1.5",
-                "rounded-md border border-border text-xs font-medium",
-                "text-foreground hover:bg-accent hover:text-accent-foreground",
-                "transition-colors"
-              )}
-            >
+            <Button type="button" variant="outline" className="mt-3 w-full gap-2" onClick={openEyeDropper}>
               <Pipette size={14} />
               {t("admin.notif.editor.pickFromScreen")}
-            </button>
+            </Button>
           )}
         </div>
       )}

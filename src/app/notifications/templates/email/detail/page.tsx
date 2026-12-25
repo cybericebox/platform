@@ -30,6 +30,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
 import { NotFoundBlock } from "@/components/ErrorPage"
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
@@ -519,7 +520,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("admin.notif.editor.ctaBorderRadius")}
                 </span>
-                <input
+                <Input
                   type="number"
                   min={0}
                   max={50}
@@ -529,14 +530,14 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                   }
                   disabled={isReadOnly}
                   aria-label={t("admin.notif.editor.ctaBorderRadius")}
-                  className="w-20 rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
+                  className="w-20"
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("admin.notif.editor.ctaFontSize")}
                 </span>
-                <input
+                <Input
                   type="number"
                   min={8}
                   max={48}
@@ -546,7 +547,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                   }
                   disabled={isReadOnly}
                   aria-label={t("admin.notif.editor.ctaFontSize")}
-                  className="w-20 rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
+                  className="w-20"
                 />
               </label>
               <details className="col-span-2 rounded-md border border-border p-3">

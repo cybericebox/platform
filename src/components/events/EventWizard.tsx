@@ -109,32 +109,32 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
   const steps: (WizardStep & { key: Step })[] = [
     { key: "event", title: t("admin.events.create.step.event"), check: () => check("event"), content: <div className="grid max-w-xl gap-4">
       <FieldValidation label={t("admin.events.create.copyFrom")} error={fields.CopyFrom}><EventSourcePicker value={source} onChange={chooseSource} help={<FieldHelp text={t("admin.events.create.copyHelp")} />} /></FieldValidation>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <FieldLabel htmlFor="new-event-name" required help={t("admin.events.field.nameHelp")}>{t("admin.events.field.name")}</FieldLabel>
         <FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="new-event-name" autoFocus aria-required value={draft.Name} onChange={(event) => change("Name", event.target.value)} /></FieldValidation>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <FieldLabel htmlFor="new-event-tag" required help={t("admin.events.field.tagHelp")}>{t("admin.events.field.tag")}</FieldLabel>
-        <FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><div className="flex h-8 min-w-0 items-center overflow-hidden rounded-md border border-border bg-card text-sm text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40"><span className="shrink-0 pl-3 text-muted-foreground">https://</span><Input id="new-event-tag" aria-required value={draft.Tag} onChange={(event) => change("Tag", event.target.value)} autoComplete="off" spellCheck={false} placeholder={t("admin.events.field.tagPlaceholder")} className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 font-mono shadow-none focus-visible:border-0 focus-visible:ring-0" />{eventDomain && <span className="shrink-0 pr-3 font-mono text-muted-foreground">.{eventDomain}</span>}</div></FieldValidation>
+        <FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><div className="flex h-8 pointer-coarse:h-11 min-w-0 items-center overflow-hidden rounded-md border border-border bg-card text-sm text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40"><span className="shrink-0 pl-3 text-muted-foreground">https://</span><Input id="new-event-tag" aria-required value={draft.Tag} onChange={(event) => change("Tag", event.target.value)} autoComplete="off" spellCheck={false} placeholder={t("admin.events.field.tagPlaceholder")} className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 font-mono shadow-none focus-visible:border-0 focus-visible:ring-0" />{eventDomain && <span className="shrink-0 pr-3 font-mono text-muted-foreground">.{eventDomain}</span>}</div></FieldValidation>
       </div>
       {canReadInfrastructure && <div className="space-y-1.5">
         <div className="flex items-center gap-2"><Switch id="new-event-infrastructure" checked={infrastructureAvailable === true && (infrastructure ?? true)} onCheckedChange={setInfrastructure} disabled={infrastructureAvailable !== true} />
-          <FieldLabel htmlFor="new-event-infrastructure" help={t("admin.events.field.infrastructureHelp")}>{t("admin.events.field.infrastructure")}</FieldLabel></div>
+          <FieldLabel inRow htmlFor="new-event-infrastructure" help={t("admin.events.field.infrastructureHelp")}>{t("admin.events.field.infrastructure")}</FieldLabel></div>
         {fields.InfrastructureAllowed && <p role="alert" className="text-xs text-destructive">{fields.InfrastructureAllowed}</p>}
         {infrastructureAvailable === false && <p className="text-xs text-muted-foreground">{t("admin.events.field.infrastructureUnavailable")}</p>}
       </div>}
     </div> },
     { key: "time", title: t("admin.events.create.step.time"), check: () => check("time"), content: <div className="grid max-w-xl gap-4">
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <FieldLabel required help={t("admin.events.field.availableFromHelp")}>{t("admin.events.field.availableFrom")}</FieldLabel>
         <FieldValidation label={t("admin.events.field.availableFrom")} error={fields.AvailableFrom}><DateTimePicker value={draft.AvailableFrom} onChange={(value) => change("AvailableFrom", value)} aria-label={t("admin.events.field.availableFrom")} /></FieldValidation>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <FieldLabel help={t("admin.events.field.archiveAtHelp")}>{t("admin.events.field.archiveAt")}</FieldLabel>
         <FieldValidation label={t("admin.events.field.archiveAt")} error={fields.ArchiveAt}><DateTimePicker value={draft.ArchiveAt} onChange={(value) => change("ArchiveAt", value)} aria-label={t("admin.events.field.archiveAt")} allowClear /></FieldValidation>
       </div>
     </div> },
-    { key: "owner", title: t("admin.events.create.step.owner"), check: () => check("owner"), content: <div className="max-w-xl space-y-1.5">
+    { key: "owner", title: t("admin.events.create.step.owner"), check: () => check("owner"), content: <div className="max-w-xl space-y-1">
       <FieldLabel htmlFor="new-event-head" required help={t("admin.events.head.help")}>{t("admin.events.head.title")}</FieldLabel>
       <FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><PersonField id="new-event-head" invite aria-required onChange={(person) => { clear("HeadEmail"); setHead(person) }} /></FieldValidation>
     </div> },

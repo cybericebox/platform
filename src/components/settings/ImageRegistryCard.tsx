@@ -32,7 +32,7 @@ function failureText(err: unknown): string {
 
 function Field({ id, label, help, optional, children }: { id?: string; label: string; help?: string; optional?: boolean; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center gap-1.5">
         <label htmlFor={id} className="block text-sm font-medium">{label}{!optional && <span aria-hidden="true" className="ml-1 text-destructive">*</span>}</label>
         {help && <FieldHelp text={help} />}
@@ -234,7 +234,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
             {settings.PullTokenSet && <RegistryCheckLine label={t("admin.imageRegistry.check.pull")} check={settings.PullCheck} />}
             {checkError && <Alert variant="destructive">{checkError}</Alert>}
             {canWrite && (
-              <Button type="button" variant="outline" size="sm" busy={checkBusy} busyLabel={t("busy.checking")} onClick={() => void checkNow()}>{t("admin.imageRegistry.check.now")}</Button>
+              <Button type="button" variant="outline" busy={checkBusy} busyLabel={t("busy.checking")} onClick={() => void checkNow()}>{t("admin.imageRegistry.check.now")}</Button>
             )}
           </div>
         )}

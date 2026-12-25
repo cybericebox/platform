@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { useLang, useT } from "@/i18n/useT"
 import {
   createContext,
@@ -684,7 +686,7 @@ function ToolbarPlugin({
 
       {showLinkInput && (
         <div className="flex gap-2 px-3 py-2 border-t border-input">
-          <input
+          <Input
             ref={linkInputRef}
             type="url"
             aria-label={t("admin.notif.editor.insertLink")}
@@ -701,12 +703,11 @@ function ToolbarPlugin({
               }
             }}
             placeholder="https://…"
-            className="h-8 flex-1 text-sm border border-input rounded-md px-2 outline-none focus:border-primary bg-background text-foreground"
+            className="flex-1"
           />
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleLinkInsert} disabled={!linkUrl}
-            className="h-8 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          <Button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleLinkInsert} disabled={!linkUrl}>
             {t("admin.notif.editor.addLink")}
-          </button>
+          </Button>
         </div>
       )}
     </div>

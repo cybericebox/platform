@@ -288,7 +288,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
     const error = serverErrors[field.Key] ?? clientErrors[field.Key]
     const current = canWrite ? baseOf(entry) : field.Value
     return (
-      <div key={field.Key} data-field={field.Key} className="min-w-0 space-y-1.5">
+      <div key={field.Key} data-field={field.Key} className="min-w-0 space-y-1">
         <label htmlFor={canWrite ? id : undefined} className="block text-sm font-medium">{label}{canWrite && <span aria-hidden="true" className="ml-1 text-destructive">*</span>}</label>
         {canWrite ? (
           <FieldValidation error={error}>

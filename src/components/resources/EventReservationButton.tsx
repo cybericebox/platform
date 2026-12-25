@@ -56,7 +56,7 @@ export function EventReservationButton({ eventID, name, initialOpen = false, onC
         <p className="text-sm tabular-nums">{reserved
           ? t("admin.events.reservation.allocated", { gb: formatGBValue(reserved.Reservation.Size.MemoryBytes), window: formatWindow(reserved.Reservation.From, reserved.Reservation.To) })
           : t("admin.events.reservation.none")}</p>
-        {canWrite && <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}><CalendarClock className="mr-2 h-4 w-4" aria-hidden />{t("admin.resources.editor.open")}</Button>}
+        {canWrite && <Button type="button" variant="outline" onClick={() => setEditing(true)}><CalendarClock className="mr-2 h-4 w-4" aria-hidden />{t("admin.resources.editor.open")}</Button>}
       </>}
     <ReservationEditor target={editing && canWrite ? target : null} canWrite={canWrite} onClose={close} onSaved={(done) => { void load(); if (done) close() }}
       onCancelReservation={() => { close(); setCancelling(true) }} />

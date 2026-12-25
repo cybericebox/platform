@@ -37,7 +37,7 @@ export type MessageFieldState = {
 export function ChannelsField({ value, onChange, state: { fieldErrors, clearField, touch, touched } }: { value: Pick<BroadcastMessage, "email" | "inApp">; onChange: (patch: Partial<BroadcastMessage>) => void; state: MessageFieldState }) {
   const t = useT()
   const change = (patch: Partial<BroadcastMessage>) => { clearField("channels"); touch("channels"); onChange(patch) }
-  return <section className="space-y-1.5" aria-label={t("admin.notif.broadcast.channels")}>
+  return <section className="space-y-1" aria-label={t("admin.notif.broadcast.channels")}>
     <FieldLabel required>{t("admin.notif.broadcast.channels")}</FieldLabel>
     <FieldValidation label={t("admin.notif.broadcast.channels")} error={fieldErrors.channels || (messageChannels(value).length === 0 && touched("channels") ? t("admin.notif.broadcast.channelsRequired") : "")}><div className="flex flex-wrap gap-x-6 gap-y-2">
       <Checkbox checked={value.email} onChange={(event) => change({ email: event.target.checked })} label={t("admin.notif.broadcast.channel.email")} />

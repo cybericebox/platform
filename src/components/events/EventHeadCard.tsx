@@ -69,9 +69,9 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
       description={current ? t("admin.events.head.changeDescription", { email: current }) : t("admin.events.head.assignDescription")}
       confirmLabel={t(current ? "admin.events.head.change" : "admin.events.head.assign")} onConfirm={() => void confirm()}>
       <div className="space-y-3">
-        <div className="space-y-1.5"><FieldLabel htmlFor="head-email" required help={t("admin.events.head.emailHelp")}>{t("admin.events.head.email")}</FieldLabel>
+        <div className="space-y-1"><FieldLabel htmlFor="head-email" required help={t("admin.events.head.emailHelp")}>{t("admin.events.head.email")}</FieldLabel>
           <PersonField id="head-email" invite aria-required onChange={(pick, name) => setPerson(pick && { pick, name })} /></div>
-        <div className="space-y-1.5"><FieldLabel htmlFor="head-reason" required help={t("admin.events.head.reasonHelp")}>{t("admin.events.head.reason")}</FieldLabel>
+        <div className="space-y-1"><FieldLabel htmlFor="head-reason" required help={t("admin.events.head.reasonHelp")}>{t("admin.events.head.reason")}</FieldLabel>
           <Textarea id="head-reason" aria-required rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
       </div>
     </ConfirmDialog>

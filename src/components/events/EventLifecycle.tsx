@@ -100,7 +100,7 @@ export function EventActionDialog({ confirming, onClose, onDone }: { confirming:
       </Alert>
     )}
     {confirming?.kind === "delete" && (
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label htmlFor="event-delete-name" className="text-sm font-medium text-foreground">{t("admin.events.delete.nameLabel", { name })}</label>
         <Input id="event-delete-name" value={typedName} onChange={(e) => setTypedName(e.target.value)} autoComplete="off" spellCheck={false}
           aria-invalid={mismatch} aria-describedby={mismatch ? "event-delete-name-error" : undefined} />

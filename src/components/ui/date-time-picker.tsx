@@ -6,6 +6,7 @@ import * as Popover from "@radix-ui/react-popover"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
 import { t } from "@/i18n/t"
 import { getLocale } from "@/lib/language"
+import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 // Same picker as event-frontend's EventDateTimePicker (copied, not imported):
@@ -162,7 +163,7 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
   }
 
   return <Popover.Root open={open} onOpenChange={openChange}>
-    <Popover.Trigger {...rest} ref={ref} id={id} name={name} type="button" aria-label={ariaLabel} aria-describedby={describedBy} aria-haspopup="dialog" data-invalid={invalid} disabled={disabled} onBlur={onBlur} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50">
+    <Popover.Trigger {...rest} ref={ref} id={id} name={name} type="button" aria-label={ariaLabel} aria-describedby={describedBy} aria-haspopup="dialog" data-invalid={invalid} disabled={disabled} onBlur={onBlur} className="flex h-8 pointer-coarse:h-11 w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50">
       <span className={`min-w-0 flex-1 truncate tabular-nums ${chosen ? "" : "text-placeholder"}`}>{chosen ? t("ui.dateTime.value", { date: dateLabel(chosen), time: `${pad(time.hour)}:${pad(time.minute)}` }) : t("ui.dateTime.placeholder")}</span>
       {chosen && <HoverTooltip text={t("ui.dateTime.zone", { zone, offset })} className="shrink-0"><span className="text-xs tabular-nums text-muted-foreground">{offset}</span></HoverTooltip>}
       <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -171,9 +172,9 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
       <Popover.Content align="start" sideOffset={4} collisionPadding={8} aria-label={ariaLabel} className="z-[80] grid max-h-[var(--radix-popover-content-available-height)] w-[min(21rem,calc(100vw-1rem))] gap-2 overflow-y-auto rounded-lg border border-border bg-popover p-3 text-popover-foreground outline-none"
         onOpenAutoFocus={(event) => { event.preventDefault(); gridRef.current?.querySelector<HTMLButtonElement>("[tabindex='0']")?.focus() }}>
         <div className="flex items-center justify-between gap-2">
-          <button type="button" aria-label={t("ui.dateTime.prevMonth")} onClick={() => changeMonth(-1)} className="rounded-md p-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
+          <Button type="button" variant="ghost" size="icon" aria-label={t("ui.dateTime.prevMonth")} onClick={() => changeMonth(-1)}><ChevronLeft aria-hidden="true" className="h-4 w-4" /></Button>
           <strong id={`${calendarId}-month`} aria-live="polite" className="text-sm font-semibold">{monthTitle(month)}</strong>
-          <button type="button" aria-label={t("ui.dateTime.nextMonth")} onClick={() => changeMonth(1)} className="rounded-md p-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
+          <Button type="button" variant="ghost" size="icon" aria-label={t("ui.dateTime.nextMonth")} onClick={() => changeMonth(1)}><ChevronRight aria-hidden="true" className="h-4 w-4" /></Button>
         </div>
         <div aria-hidden="true" className="grid grid-cols-7 gap-0.5 text-center text-xs text-muted-foreground">{WEEKDAY_KEYS.map((key) => <span key={key} className="py-1">{t(key)}</span>)}</div>
         <div ref={gridRef} role="group" aria-labelledby={`${calendarId}-month`} className="grid grid-cols-7 gap-0.5">{days.map((day) => {
@@ -191,13 +192,13 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
               <input aria-label={t(`ui.dateTime.${part}`)} inputMode="numeric" autoComplete="off" maxLength={2} value={shown[part]}
                 onFocus={(event) => event.currentTarget.select()} onChange={(event) => typePart(part, event.target.value)}
                 onBlur={(event) => commitPart(part, event.currentTarget.value)} onKeyDown={(event) => partKey(event, part)}
-                className="h-8 w-10 rounded-md border border-border bg-card text-center tabular-nums focus-visible:outline-2 focus-visible:outline-primary" />
+                className="h-8 pointer-coarse:h-11 w-10 rounded-md border border-border bg-card text-center tabular-nums focus-visible:outline-2 focus-visible:outline-primary" />
             </span>)}
             <span className="ml-auto text-xs text-muted-foreground">{t("ui.dateTime.zone", { zone, offset })}</span>
           </div>
           <div className="flex items-center justify-end gap-2">
-            {allowClear && chosen && <button type="button" onClick={() => { onChange(""); setOpen(false) }} className="rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent">{t("ui.dateTime.clear")}</button>}
-            <Popover.Close type="button" className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-[var(--ib-action-hover)]">{t("ui.dateTime.done")}</Popover.Close>
+            {allowClear && chosen && <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => { onChange(""); setOpen(false) }}>{t("ui.dateTime.clear")}</Button>}
+            <Popover.Close asChild><Button type="button">{t("ui.dateTime.done")}</Button></Popover.Close>
           </div>
         </div>
       </Popover.Content>

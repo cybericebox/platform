@@ -6,20 +6,11 @@ import { describe, expect, it } from "vitest"
 // (EmptyState compact or tray) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
 // into this list only when its block is one of those.
 const SMALL_PLACES: string[] = [
-  "components/elevations/ElevationDetail.tsx",
   "components/errors/ErrorEmailPicker.tsx",
-  "components/errors/ErrorNotifySettings.tsx",
   "components/events/EventSourcePicker.tsx",
-  "components/infrastructure/LabDetailDialogs.tsx",
-  "components/infrastructure/LabLiveView.tsx",
   "components/infrastructure/MonitoringFacts.tsx",
-  "components/notifications/LogsTab.tsx",
   "components/notifications/banners/EventPicker.tsx",
-  "components/notifications/editor/TemplateVersions.tsx",
   "components/notifications/editor/VariablePickerMenu.tsx",
-  "components/notifications/editor/VersionDiffDialog.tsx",
-  "components/resources/ObservationFacts.tsx",
-  "components/settings/MailFooterCard.tsx",
   "components/table/PersonSearch.tsx",
   "components/user-menus/site.tsx",
 ]

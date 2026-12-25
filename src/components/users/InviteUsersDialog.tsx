@@ -154,7 +154,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label htmlFor={`${id}-emails`} className="text-sm font-medium">
               {t("admin.users.invite.emailsLabel")} <span className="text-destructive" aria-hidden="true">*</span>
             </label>
@@ -174,7 +174,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
                 <label htmlFor={`${id}-csv`} className="text-sm font-medium">{t("admin.users.invite.csv.label")}</label>
                 <FieldHelp text={columnsHelp} />
               </div>
-              <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>
+              <Button type="button" variant="link" className="h-auto px-0 pointer-coarse:h-auto" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>
             </div>
             <FilePicker id={`${id}-csv`} fileName={fileName} onFile={(file) => void onFile(file)} accept=".csv,text/csv" disabled={busy} describedBy={csvIssues.length ? `${id}-csv-issues` : undefined} />
             {csvIssues.length > 0 && (
@@ -185,7 +185,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="text-sm font-medium">{t("admin.users.invite.roleLabel")}</label>
             <SelectMenu
               value={effectiveRole}

@@ -100,8 +100,8 @@ function StandDetail({ stand, canWrite, onClose }: { stand: Stand; canWrite: boo
         {detail.Reason && <span className="break-words text-sm text-muted-foreground">{standReasonText(detail.Reason)}</span>}
       </div>
       {detail.Group && <GroupLifecycleFacts group={detail.Group} stale={!!error} />}
-      {!detail.LaboratoriesAvailable ? <EmptyState compact message={t("admin.labs.detail.unavailable")} />
-        : detail.Labs.length === 0 ? <EmptyState compact message={t("admin.labs.detail.stand.empty")} />
+      {!detail.LaboratoriesAvailable ? <EmptyState picture="labs" message={t("admin.labs.detail.unavailable")} />
+        : detail.Labs.length === 0 ? <EmptyState picture="labs" message={t("admin.labs.detail.stand.empty")} />
         : <ul className="space-y-4">{detail.Labs.map((lab) => <li key={lab.Lab?.ID ?? lab.ChallengeID} className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 break-words font-medium text-foreground">{lab.Lab?.ExerciseName ?? lab.ChallengeName}</h3>
