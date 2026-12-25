@@ -38,6 +38,24 @@ describe("ExportDialog", () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it("offers the source code only when a chosen module keeps it, and protects such an archive", async () => {
+    mockDownload.mockResolvedValue({ blob: new Blob(["zip"]), filename: "x.zip" })
+    const { unmount } = render(<ExportDialog exerciseIds={["e1"]} onClose={vi.fn()} />)
+    expect(screen.getByRole("switch", { name: "ed.a.export.sources" })).toBeDisabled()
+    expect(screen.getByText("ed.a.export.noSources")).toBeInTheDocument()
+    unmount()
+    render(<ExportDialog exerciseIds={["e1"]} hasSources onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole("switch", { name: "ed.a.export.sources" }))
+    expect(screen.getByText("ed.a.export.warnSources")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^admin\.exExport\.password/), { target: { value: "s3cret" } })
+    fireEvent.change(screen.getByLabelText(/^admin\.exExport\.confirm/), { target: { value: "s3cret" } })
+    fireEvent.click(screen.getByRole("switch", { name: "ed.a.export.secrets" }))
+    expect(screen.getAllByLabelText(/^admin\.exExport\.password/)).toHaveLength(1)
+    fireEvent.click(screen.getByRole("switch", { name: "ed.a.export.secrets" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.exExport.submit" }))
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledWith({ IDs: ["e1"], IncludeSecrets: false, Password: "s3cret", IncludeSources: true }, expect.any(Function), expect.any(AbortSignal)))
+  })
+
   it("one reveal toggle shows and hides both the password and its confirmation", () => {
     render(<ExportDialog exerciseIds={["e1"]} onClose={vi.fn()} />)
     fireEvent.click(screen.getByRole("switch", { name: "ed.a.export.secrets" }))
@@ -148,7 +166,7 @@ describe("ExportDialog", () => {
     render(<ExportDialog exerciseIds={["e1"]} onClose={vi.fn()} />)
     expect(screen.getByRole("switch", { name: "ed.a.export.images" })).not.toBeChecked()
     // The explanation sits in the «?» of the switch, not under it (A3).
-    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(3)
     expect(screen.getByText("ed.a.export.warnOff")).toBeInTheDocument()
   })
 

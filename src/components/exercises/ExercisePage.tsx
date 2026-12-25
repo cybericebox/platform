@@ -511,7 +511,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     {dialog === "import" && exercise && <ImportDialog fixedExercise={{ ID: exercise.ID, Name: selectedName }}
       onClose={() => setDialog(null)} prepareReplacement={editor.prepareImportReplacement} cancelReplacement={editor.cancelImportReplacement}
       recordDispatch={editor.recordImportDispatch} onReconcile={editor.reconcileImportReplacement} />}
-    {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} onClose={() => setDialog(null)} />}
+    {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} hasSources={Boolean(exercise.Sources)} onClose={() => setDialog(null)} />}
     {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void refreshExercise(exercise.ID)}
       onHandedOver={() => void refreshExercise(exercise.ID)} />}
     {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}

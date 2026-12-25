@@ -1900,6 +1900,8 @@
   "admin.exGeneral.resourcesMaxHelp": "За найбільшим варіантом — стільки потрібно на одне розвʼязання.",
   "admin.exGeneral.resourcesValue": "{cpu} CPU · {memory}",
   "admin.exGeneral.owner": "Власник",
+  "admin.exGeneral.sources": "Вихідний код",
+  "admin.exGeneral.sourcesValue": "Файлів: {count}, {size}",
   "admin.exGeneral.authorLabel": "Автор",
   "admin.exGeneral.usedIn": "Використовується",
   "admin.exTask.actions": "Порядок і видалення",
