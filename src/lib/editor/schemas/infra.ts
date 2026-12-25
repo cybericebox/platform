@@ -374,6 +374,7 @@ const deviceSchema = z
     Bootstrap: bootstrapSchema,
     Persistence: z.object({ Enabled: z.boolean(), Debounce: z.string() }).optional(),
     WaitReadyFile: z.boolean().optional(),
+    StartAfter: z.array(z.string()).optional(),
     DHCP: z.boolean(),
     DHCPRanges: z.array(z.object({ Start: z.number().int(), End: z.number().int() })),
     DNS: z.string(),
@@ -661,6 +662,7 @@ export function deviceToForm(d: NormalizedDevice): DeviceFormValues {
     },
     Persistence: { Enabled: d.Persistence?.Enabled ?? false, Debounce: d.Persistence?.Debounce ?? "" },
     WaitReadyFile: d.WaitReadyFile ?? false,
+    ...(d.StartAfter?.length ? { StartAfter: d.StartAfter } : {}),
     KernelLog: d.KernelLog ?? false,
     VM: { Firmware: d.VM?.Firmware ?? "bios", DiskSizeGiB: d.VM?.DiskSizeGiB ? String(d.VM.DiskSizeGiB) : "", ClipboardAgent: d.VM?.ClipboardAgent ?? false },
     ConsolePorts: (d.ConsolePorts ?? []).map(consolePortToForm),
@@ -790,6 +792,7 @@ function deviceToDTO(d: DeviceFormValues): DeviceDTO {
     ...(bootstrap ? { Bootstrap: bootstrap } : {}),
     ...(d.Profile === "container" && d.Persistence?.Enabled ? { Persistence: { Enabled: true, ...(d.Persistence.Debounce ? { Debounce: d.Persistence.Debounce } : {}) } satisfies PersistenceDTO } : {}),
     ...(d.WaitReadyFile ? { WaitReadyFile: true } : {}),
+    ...(d.StartAfter?.length ? { StartAfter: d.StartAfter } : {}),
     // Absent when the device has none.
     ...portsToDTO(d),
     // The author's flag goes out as it is (a node only): a flag no port can carry is saved too, and the form shows its error.

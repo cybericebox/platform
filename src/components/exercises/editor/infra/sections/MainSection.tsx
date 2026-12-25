@@ -11,6 +11,7 @@ import { MAX_DEVICE_NAME_LEN, type DraftFormValues } from "@/lib/exerciseSchemas
 import { resourcesFor, selectedPreset } from "@/lib/deviceResources"
 import { topologyIconFor } from "@/lib/topologyIcons"
 import { IconPicker } from "../IconPicker"
+import { StartAfterField } from "./StartAfterField"
 import { fieldProps } from "../../fieldErrors"
 import { DeviceImageField } from "../../../ImageUpload"
 import { ResourceSelect } from "../../../ResourceSelect"
@@ -122,6 +123,7 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
       <FieldLabel as="span" className="mb-1" text={t("ed.c.main.icon")} help={{ intro: t("ed.c.main.iconHelp"), default: t("ed.c.main.iconDefault") }} />
       <IconPicker id={fieldProps(`${dp}.Icon`, undefined).id} ariaLabel={t("ed.c.main.icon")} value={icon} disabled={disabled} onChange={setIcon} />
     </div>
+    <StartAfterField variantIndex={variantIndex} deviceIndex={deviceIndex} deviceId={deviceId} disabled={disabled} />
     {vm && <details className="min-w-0 @md:col-span-2">
       <summary className="w-fit cursor-pointer text-sm font-medium text-primary">{t("ed.c.vm.advanced")}</summary>
       <SelectField name={`${dp}.VM.Firmware`} label={t("ed.c.vm.firmware")} disabled={disabled} className="mt-3 max-w-64" options={[{ value: "bios", label: "BIOS" }, { value: "uefi", label: "UEFI" }]} help={{ intro: t("ed.c.vm.firmwareHelp") }} />

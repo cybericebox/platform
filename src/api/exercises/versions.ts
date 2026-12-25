@@ -135,6 +135,8 @@ export type DeviceDTO = {
   Persistence?: PersistenceDTO
   /** The device counts as ready only once the app creates /run/ready. Absent = off (exercises saved before it). */
   WaitReadyFile?: boolean
+  /** Nodes only: ids of the nodes this one is started after. */
+  StartAfter?: string[]
   /** Gateways only (vpn_gateway, internet_gateway); any of these keys on another device is an error. */
   DHCP?: boolean
   DHCPRanges?: DHCPRangeDTO[]
@@ -339,6 +341,7 @@ export type NormalizedDevice = {
   Bootstrap: NormalizedBootstrap
   Persistence?: PersistenceDTO | null
   WaitReadyFile?: boolean
+  StartAfter?: string[]
   /** Gateways only; every device carries them filled (false / [] / ""), a non-gateway never sends them. */
   DHCP: boolean
   DHCPRanges: DHCPRangeDTO[]
@@ -515,6 +518,7 @@ function normalizeDevice(raw: DeviceDTO): NormalizedDevice {
     },
     Persistence: raw.Persistence?.Enabled ? { Enabled: true, Debounce: raw.Persistence.Debounce ?? "" } : null,
     WaitReadyFile: raw.WaitReadyFile ?? false,
+    ...(raw.StartAfter?.length ? { StartAfter: raw.StartAfter } : {}),
     DHCP: raw.DHCP ?? false,
     DHCPRanges: (raw.DHCPRanges ?? []).map(({ Start, End }) => ({ Start, End })),
     DNS: raw.DNS ?? "",

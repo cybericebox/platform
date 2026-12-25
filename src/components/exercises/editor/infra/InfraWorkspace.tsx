@@ -33,6 +33,7 @@ import { CableSwatch, ConnectionsTable } from "./ConnectionsTable"
 import { DeviceDialog } from "./DeviceDialog"
 import { DevicesTable } from "./DevicesTable"
 import { LayoutProblems } from "./LayoutProblems"
+import { withoutStartAfter } from "@/lib/editor/startOrder"
 import { GatewayDialog } from "./GatewayDialog"
 import { NodePanel } from "./NodePanel"
 import { VariablesTable } from "./VariablesTable"
@@ -276,7 +277,7 @@ export function InfraWorkspace() {
     const target = pendingRemoval
     const removed = devices.find((device) => device.ID === target)
     setValue(`${base}.Connections`, getValues(`${base}.Connections`).filter((connection) => !connection.Endpoints.some((endpoint) => endpoint.DeviceID === target)), { shouldDirty: true, shouldValidate: true })
-    let rest = getValues(`${base}.Devices`).filter((device) => device.ID !== target)
+    let rest = withoutStartAfter(getValues(`${base}.Devices`).filter((device) => device.ID !== target), target)
     if (removed && isGatewayType(removed.Type)) {
       rewriteStoryGateway({ getValues, setValue }, variantIndex, removed.Name, null)
       // Addresses, gateways and routes that named it are cleared; the placeholders of the tasks lose their gateway.

@@ -743,5 +743,10 @@
   "ed.c.layout.icon": "Значок «{icon}» не підходить пристрою «{device}»",
   "ed.c.layout.remove": "Прибрати: {entry}",
   "ed.c.warn.platformRange": "Адреса з діапазону {range}, з якого платформа видає мережі лабораторій: вона може збігтися з виданою.",
-  "ed.c.warn.dhcpNoServer": "У цій мережі жоден шлюз не видає адреси через DHCP."
+  "ed.c.warn.dhcpNoServer": "У цій мережі жоден шлюз не видає адреси через DHCP.",
+  "ed.c.main.startAfter": "Запускати після",
+  "ed.c.main.startAfterHelp": "Пристрій запуститься, коли обрані будуть готові.",
+  "ed.c.main.startAfterNone": "не обрано",
+  "ed.c.main.startAfter.circle": "Вийде коло: той пристрій уже чекає на цей",
+  "ed.c.main.startAfter.limit": "Не більше 8"
 }
