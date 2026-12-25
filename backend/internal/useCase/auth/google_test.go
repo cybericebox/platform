@@ -81,7 +81,7 @@ func TestGoogleAuth_LinkedSignsIn(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	uc, repo := newGoogleUC(t, &oauth.GoogleUser{GoogleID: "g-1", Email: "a@b.test", Name: "Jane"})
 	repo.EXPECT().GetUserByProvider(gomock.Any(), postgres.GetUserByProviderParams{Provider: "google", ProviderUserID: "g-1"}).
-		Return(postgres.User{ID: uid, Email: "a@b.test", Role: "user"}, nil)
+		Return(postgres.User{ID: uid, Email: "a@b.test"}, nil)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(postgres.Session{ID: uuid.Must(uuid.NewV7()), UserID: uid, ExpiresAt: time.Now().Add(time.Hour)}, nil)
 
 	cookie, redirect, err := uc.GoogleAuth(context.Background(), "code", "state", authModel.SessionMetadata{})
@@ -113,7 +113,7 @@ func TestBeginGoogleRegistration_LinkedActiveSignsIn(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	uc, repo := newGoogleUC(t, &oauth.GoogleUser{GoogleID: "g-1", Email: "a@b.test"})
 	repo.EXPECT().GetUserByProvider(gomock.Any(), postgres.GetUserByProviderParams{Provider: "google", ProviderUserID: "g-1"}).
-		Return(postgres.User{ID: uid, Email: "a@b.test", Role: "user", Status: string(userModel.UserStatusActive)}, nil)
+		Return(postgres.User{ID: uid, Email: "a@b.test", Status: string(userModel.UserStatusActive)}, nil)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.CreateSessionParams) (postgres.Session, error) {
 			if arg.UserID != uid {
@@ -143,7 +143,7 @@ func TestBeginGoogleRegistration_LinkedIncompleteResumesSetup(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	uc, repo := newGoogleUC(t, &oauth.GoogleUser{GoogleID: "g-1", Email: "a@b.test"})
 	repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).
-		Return(postgres.User{ID: uid, Email: "a@b.test", Role: "user", Status: string(userModel.UserStatusIncomplete)}, nil)
+		Return(postgres.User{ID: uid, Email: "a@b.test", Status: string(userModel.UserStatusIncomplete)}, nil)
 	// No CreateSession — setup is not finished.
 
 	res, err := uc.BeginGoogleRegistration(context.Background(), "code", "state", authModel.SessionMetadata{})
@@ -210,7 +210,7 @@ func TestBeginGoogleRegistration_LinkedActiveLandsOnReturnTo(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	uc, repo := newGoogleUCRedirect(t, &oauth.GoogleUser{GoogleID: "g-1", Email: "a@b.test"}, "https://event.test/e/1")
 	repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).
-		Return(postgres.User{ID: uid, Role: "user", Status: string(userModel.UserStatusActive)}, nil)
+		Return(postgres.User{ID: uid, Status: string(userModel.UserStatusActive)}, nil)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
 		Return(postgres.Session{ID: uuid.Must(uuid.NewV7()), UserID: uid, ExpiresAt: time.Now().Add(time.Hour)}, nil)
 
@@ -570,7 +570,7 @@ func TestLinkGoogleToSetupFromOAuth_AdoptsGoogleNamesWhenEmpty(t *testing.T) {
 		token.MustNew(token.Config{TokenSignature: prefillSigningKey}),
 		uid,
 	)
-	user := postgres.User{ID: uid, Email: "a@b.test", Status: "incomplete", Role: "user"}
+	user := postgres.User{ID: uid, Email: "a@b.test", Status: "incomplete"}
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(user, nil).AnyTimes()
 	repo.EXPECT().
 		GetUserByProvider(gomock.Any(), gomock.Any()).
@@ -646,7 +646,7 @@ func TestGoogleAuth_VerifiedEmailLinksTheExistingAccountAndSignsIn(t *testing.T)
 	uc, repo := newGoogleUC(t, &oauth.GoogleUser{GoogleID: "g-9", Email: " Owner@GMail.com ", EmailVerified: true})
 	repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(postgres.User{}, pgx.ErrNoRows).Times(2)
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "owner@gmail.com").
-		Return(postgres.User{ID: uid, Email: "owner@gmail.com", Role: "user", Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
+		Return(postgres.User{ID: uid, Email: "owner@gmail.com", Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
 	repo.EXPECT().GetUserProviders(gomock.Any(), uid).Return(nil, nil)
 	repo.EXPECT().CreateUserProvider(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.CreateUserProviderParams) (postgres.UserProvider, error) {

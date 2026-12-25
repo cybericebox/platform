@@ -3,11 +3,12 @@ package eventStaff_test
 import (
 	"context"
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
@@ -158,7 +159,6 @@ func newFixture(t *testing.T) *fixture {
 
 func newFixtureOn(t *testing.T, db *testhelpers.TestDB) *fixture {
 	t.Helper()
-	testhelpers.GrantAccountRoles(t, db)
 	f := &fixture{t: t, db: db, mail: &fakeMail{}, old: &fakeOld{db: db}}
 	f.rights = rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
 	f.uc = eventStaff.New(eventStaff.Dependencies{
@@ -196,8 +196,9 @@ func (f *fixture) scalar(sql string, args ...any) int {
 func (f *fixture) user(mail, status, role string) uuid.UUID {
 	f.t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	f.exec(`INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-VALUES ($1, $2, 'A', 'B', $3, $4, true, now(), now())`, id, mail, role, status)
+	f.exec(`INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+VALUES ($1, $2, 'A', 'B', $3, true, now(), now())`, id, mail, status)
+	testhelpers.SetRole(f.t, f.db, id, role)
 	return id
 }
 
@@ -213,7 +214,7 @@ func (f *fixture) as(user uuid.UUID) context.Context {
 	f.t.Helper()
 	var role string
 	var version int64
-	require.NoError(f.t, f.db.Pool.QueryRow(context.Background(), `SELECT role::text, access_version FROM users WHERE id = $1`, user).Scan(&role, &version))
+	require.NoError(f.t, f.db.Pool.QueryRow(context.Background(), `SELECT access_user_role(id), access_version FROM users WHERE id = $1`, user).Scan(&role, &version))
 	return rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: user, Role: rbac.Role(role), AccessVersion: version})
 }
 

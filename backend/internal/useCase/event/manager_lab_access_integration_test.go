@@ -21,8 +21,8 @@ import (
 func (f *standFixture) person(t *testing.T, mail string) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	_, err := f.db.Pool.Exec(context.Background(), `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-VALUES ($1, $2, 'A', 'B', 'user', 'active', true, now(), now())`, id, mail)
+	_, err := f.db.Pool.Exec(context.Background(), `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+VALUES ($1, $2, 'A', 'B', 'active', true, now(), now())`, id, mail)
 	require.NoError(t, err)
 	return id
 }

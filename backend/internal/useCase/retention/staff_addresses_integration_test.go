@@ -30,7 +30,7 @@ func TestRetention_StaffInvitationAddressesDoNotStayForever(t *testing.T) {
 		}
 	}
 	creator := uuid.Must(uuid.NewV7())
-	exec("INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at) VALUES ($1, 'c@x.test', 'A', 'B', 'user', 'active', true, now(), now())", creator)
+	exec("INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at) VALUES ($1, 'c@x.test', 'A', 'B', 'active', true, now(), now())", creator)
 	e, err := eventModel.NewEvent("hostile", "Hostile", t0.AddDate(-2, 0, 0), t0.AddDate(1, 0, 0), creator, t0.AddDate(-2, 0, 0))
 	if err != nil {
 		t.Fatal(err)

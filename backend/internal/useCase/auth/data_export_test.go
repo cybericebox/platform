@@ -59,11 +59,11 @@ func expectOwnRows(repo *postgresMocks.MockQuerier, uid uuid.UUID) {
 	now := time.Now()
 	eventID := uuid.Must(uuid.NewV7())
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{
-		ID:             uid,
-		Email:          "me@b.test",
-		FirstName:      "Me",
-		LastName:       "Myself",
-		Role:           "user",
+		ID:        uid,
+		Email:     "me@b.test",
+		FirstName: "Me",
+		LastName:  "Myself",
+
 		Status:         "active",
 		HashedPassword: pgtype.Text{String: exportHash, Valid: true},
 		TosAcceptedAt:  pgtype.Timestamptz{Time: now, Valid: true},

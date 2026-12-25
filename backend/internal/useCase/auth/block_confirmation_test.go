@@ -27,7 +27,7 @@ func TestEveryBlockIsConfirmed(t *testing.T) {
 			uc, repo := newAdminUC(t)
 			uid := uuid.Must(uuid.NewV7())
 			holdsRole(uid, role)
-			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(role), Status: "active"}, nil)
+			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: "active"}, nil)
 			err := uc.UpdateUserStatus(unconfirmed(adminCtx(rbac.RoleSuperAdmin)), uid, userModel.UserStatusBlocked)
 			if !errors.Is(err, secondFactorModel.ErrStepUpRequired.Err()) {
 				t.Fatalf("got %v, want the confirmation", err)
@@ -41,7 +41,7 @@ func TestAnAdministratorCannotBlockFullAccess(t *testing.T) {
 	uc, repo := newAdminUC(t)
 	root := uuid.Must(uuid.NewV7())
 	holdsRole(root, rbac.RoleSuperAdmin)
-	repo.EXPECT().GetUserByID(gomock.Any(), root).Return(postgres.User{ID: root, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil).AnyTimes()
+	repo.EXPECT().GetUserByID(gomock.Any(), root).Return(postgres.User{ID: root, Status: "active"}, nil).AnyTimes()
 
 	err := uc.UpdateUserStatus(adminCtx(rbac.RoleAdmin), root, userModel.UserStatusBlocked)
 	if !errors.Is(err, authModel.ErrInsufficientPermission.Err()) {

@@ -32,7 +32,7 @@ func TestEventSessionQueries(t *testing.T) {
 	}
 	person := func() uuid.UUID {
 		id := uuid.Must(uuid.NewV7())
-		exec(`INSERT INTO users (id, email, role, status) VALUES ($1, $2, 'user', 'active')`, id, id.String()+"@example.test")
+		exec(`INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')`, id, id.String()+"@example.test")
 		return id
 	}
 	state := func(user uuid.UUID) postgres.GetEventSessionStateRow {

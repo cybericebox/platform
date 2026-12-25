@@ -174,7 +174,7 @@ func TestKeysCheck_LiveDraftKeysBlockTheKeyThatSealsThem(t *testing.T) {
 	w := newWorld(t)
 	w.smtp(1, w.seal(w.ring, "p1", w.ctxs.SMTP(id(1))))
 	user := id(50)
-	w.exec(`INSERT INTO users (id, email, first_name, last_name, role, status, created_at) VALUES ($1, 'draft@keys.test', 'A', 'B', 'user', 'active', now())`, user)
+	w.exec(`INSERT INTO users (id, email, first_name, last_name, status, created_at) VALUES ($1, 'draft@keys.test', 'A', 'B', 'active', now())`, user)
 	sealedOld := w.seal(w.oldC, "draft", []byte("draft-key:x"))
 	w.exec(`INSERT INTO user_draft_keys (id, user_id, key_ciphertext, created_at, last_used_at) VALUES ('stale', $1, $2, now() - interval '3 days', now() - interval '49 hours')`, user, sealedOld)
 	v, err := w.checkReport().Verdict(secretkeys.FamilyPlatform, "k1")

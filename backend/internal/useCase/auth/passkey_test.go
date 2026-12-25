@@ -67,8 +67,8 @@ func newPasskeyEnv(t *testing.T, withPassword bool) *passkeyEnv {
 		ID:        uuid.Must(uuid.NewV7()),
 		Email:     "a@b.test",
 		FirstName: "Ann",
-		Role:      "user",
-		Status:    string(userModel.UserStatusActive),
+
+		Status: string(userModel.UserStatusActive),
 	}
 	if withPassword {
 		hashed, _ := pw.Hash(passkeyPass)

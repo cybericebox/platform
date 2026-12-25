@@ -51,7 +51,7 @@ func newCompleteUC(t *testing.T, superAdminEmail string) (*auth.AuthUseCase, *po
 func incompleteRow(uid uuid.UUID, email string) postgres.User {
 	return postgres.User{
 		ID: uid, Email: email,
-		Role: string(rbac.RoleUser), Status: string(userModel.UserStatusIncomplete),
+		Status: string(userModel.UserStatusIncomplete),
 	}
 }
 

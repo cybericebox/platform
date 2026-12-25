@@ -65,7 +65,7 @@ func TestSignIn_SuccessClearsAccountFailures(t *testing.T) {
 	uc, repo, pw := newUC(t)
 	hashed, _ := pw.Hash("Secret!1")
 	uid := uuid.Must(uuid.NewV7())
-	row := postgres.User{ID: uid, Role: "user", HashedPassword: pgtype.Text{String: hashed, Valid: true}}
+	row := postgres.User{ID: uid, HashedPassword: pgtype.Text{String: hashed, Valid: true}}
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(row, nil).AnyTimes()
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
 		Return(postgres.Session{ID: uuid.Must(uuid.NewV7()), UserID: uid, ExpiresAt: time.Now().Add(time.Hour)}, nil).AnyTimes()
@@ -233,7 +233,7 @@ func TestSignIn_EvictsTheOldestSessionsOverTheCap(t *testing.T) {
 	})
 	hashed, _ := pw.Hash("Secret!1")
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(postgres.User{ID: uid, Role: "user", HashedPassword: pgtype.Text{String: hashed, Valid: true}}, nil)
+	repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(postgres.User{ID: uid, HashedPassword: pgtype.Text{String: hashed, Valid: true}}, nil)
 	repo.EXPECT().CreateSignInAttempt(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	now := time.Now()
 	fresh, mid, old1, old2 := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())

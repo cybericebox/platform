@@ -18,6 +18,7 @@ import (
 	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 	"github.com/cybericebox/platform/backend/internal/useCase/auth"
 	"github.com/cybericebox/platform/backend/pkg/password"
 	"github.com/cybericebox/platform/backend/pkg/token"
@@ -26,8 +27,9 @@ import (
 // makeSuperAdmin gives the person of the environment the platform super_admin role.
 func (e *factorEnv) makeSuperAdmin() {
 	e.t.Helper()
-	_, err := e.db.Pool.Exec(context.Background(), `UPDATE users SET role = 'super_admin', status = 'active' WHERE id = $1`, e.userID)
+	_, err := e.db.Pool.Exec(context.Background(), `UPDATE users SET status = 'active' WHERE id = $1`, e.userID)
 	require.NoError(e.t, err)
+	testhelpers.SetRole(e.t, e.db, e.userID, "super_admin")
 }
 
 func (e *factorEnv) claims(role rbac.Role) rbac.Claims {

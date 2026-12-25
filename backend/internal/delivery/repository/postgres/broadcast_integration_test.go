@@ -38,14 +38,13 @@ func bcIDs(rs []broadcastModel.Recipient) map[uuid.UUID]bool {
 
 func TestBroadcastAudience_PlatformScope(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := broadcastRepo.New(db.Queries)
 	a := mustSeedUser(t, db, "bc-plat-a@test.test")
 	b := mustSeedUser(t, db, "bc-plat-b@test.test")
 	blocked := mustSeedUser(t, db, "bc-plat-blocked@test.test")
 	bcActivate(t, db, a, b)
-	rtExec(t, db, `UPDATE users SET role = 'admin' WHERE id = $1`, b)
+	testhelpers.SetRole(t, db, b, "admin")
 
 	all, err := repo.Audience(ctx, nil, broadcastModel.Audience{Kind: broadcastModel.KindAll})
 	if err != nil {

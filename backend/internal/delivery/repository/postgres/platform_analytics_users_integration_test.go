@@ -13,11 +13,10 @@ import (
 // registration and active counts are shared with the overview.
 func TestPlatformAnalyticsUsers_RolesAndBlocked(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := platformAnalyticsRepo.New(db.Queries)
 	f := paovSeed(t, db)
-	rtExec(t, db, `UPDATE users SET role = 'super_admin' WHERE id = $1`, f.u1)
+	testhelpers.SetRole(t, db, f.u1, "super_admin")
 	rtExec(t, db, `UPDATE users SET status = 'blocked' WHERE id = $1`, f.u2)
 
 	roles, err := repo.UsersByRole(ctx)

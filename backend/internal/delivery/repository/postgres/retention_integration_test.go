@@ -337,7 +337,6 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 // since.
 func TestRetentionInactivityQueries(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := retentionRepo.New(db.Queries)
 	inactiveSince := rtNow.AddDate(-3, 0, 0)
@@ -351,7 +350,7 @@ func TestRetentionInactivityQueries(t *testing.T) {
 	dormant := seed("dormant@test.test", inactiveSince.Add(-time.Hour))
 	seed("recent@test.test", inactiveSince.Add(time.Hour))
 	admin := seed("admin@test.test", inactiveSince.Add(-time.Hour))
-	rtExec(t, db, `UPDATE users SET role = $2 WHERE id = $1`, admin, string(rbac.RoleSuperAdmin))
+	testhelpers.SetRole(t, db, admin, string(rbac.RoleSuperAdmin))
 
 	toWarn, err := repo.ListInactiveAccountsToWarn(ctx, inactiveSince, 10)
 	if err != nil {

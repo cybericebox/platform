@@ -304,7 +304,7 @@ func (q *Queries) CountUsersFacet(ctx context.Context, arg CountUsersFacetParams
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, status,
                    email_confirmed, last_seen, updated_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, email, first_name, last_name, hashed_password, picture, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 `
 
 type CreateUserParams struct {
@@ -345,7 +345,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.LastName,
 		&i.HashedPassword,
 		&i.Picture,
-		&i.Role,
 		&i.Status,
 		&i.EmailConfirmed,
 		&i.LastSeen,
@@ -384,7 +383,7 @@ func (q *Queries) GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAcces
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+SELECT id, email, first_name, last_name, hashed_password, picture, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 FROM users
 WHERE email = $1
   AND deleted_at IS NULL
@@ -402,7 +401,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.LastName,
 		&i.HashedPassword,
 		&i.Picture,
-		&i.Role,
 		&i.Status,
 		&i.EmailConfirmed,
 		&i.LastSeen,
@@ -421,7 +419,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+SELECT id, email, first_name, last_name, hashed_password, picture, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
@@ -437,7 +435,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.LastName,
 		&i.HashedPassword,
 		&i.Picture,
-		&i.Role,
 		&i.Status,
 		&i.EmailConfirmed,
 		&i.LastSeen,
@@ -586,7 +583,7 @@ func (q *Queries) ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]ListU
 }
 
 const listUsersCursor = `-- name: ListUsersCursor :many
-SELECT id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+SELECT id, email, first_name, last_name, hashed_password, picture, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 FROM users
 WHERE deleted_at IS NULL
   AND ($1::text = '' OR email ILIKE '%' || $1::text || '%'
@@ -650,7 +647,6 @@ func (q *Queries) ListUsersCursor(ctx context.Context, arg ListUsersCursorParams
 			&i.LastName,
 			&i.HashedPassword,
 			&i.Picture,
-			&i.Role,
 			&i.Status,
 			&i.EmailConfirmed,
 			&i.LastSeen,
@@ -676,7 +672,7 @@ func (q *Queries) ListUsersCursor(ctx context.Context, arg ListUsersCursorParams
 }
 
 const listUsersPage = `-- name: ListUsersPage :many
-SELECT id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+SELECT id, email, first_name, last_name, hashed_password, picture, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 FROM users
 WHERE deleted_at IS NULL
   AND ($1::text = '' OR email ILIKE '%' || $1::text || '%'
@@ -770,7 +766,6 @@ func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([
 			&i.LastName,
 			&i.HashedPassword,
 			&i.Picture,
-			&i.Role,
 			&i.Status,
 			&i.EmailConfirmed,
 			&i.LastSeen,

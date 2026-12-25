@@ -133,7 +133,7 @@ func TestEventSession_AfterTheFinish(t *testing.T) {
 		if _, err := uc.LoadCaller(context.Background(), eventPass(userID, eventID)); (err == nil) != c.open {
 			t.Errorf("finished %v ago: open session allowed %v, want %v (%v)", c.finished, err == nil, c.open, err)
 		}
-		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "active"}, nil)
+		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Status: "active"}, nil)
 		if _, err := uc.CreateEventSession(context.Background(), userID, eventID, authModel.SessionMetadata{}); !errors.Is(err, authModel.ErrAuthEventSessionEventOver.Err()) {
 			t.Errorf("finished %v ago: a new session must be refused, got %v", c.finished, err)
 		}
@@ -165,7 +165,7 @@ func TestLoadCaller_UnfinishedAccount(t *testing.T) {
 	}{{"", true}, {"Ann", false}} { // no documents are configured here, so the name is the step
 		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: "incomplete"}, nil)
 		repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
-		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "incomplete",
+		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Status: "incomplete",
 			FirstName: c.first, LastName: "Lee"}, nil)
 		claims, err := uc.LoadCaller(context.Background(), eventPass(userID, eventID))
 		if err != nil || !claims.ProfileUnfinished || claims.EventStepPending != c.pending {
@@ -200,7 +200,7 @@ func TestCreateEventSession(t *testing.T) {
 	rt := testSessions(t)
 	uc, repo := sessionUC(t, rt)
 	userID, eventID, sessionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "active"}, nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Status: "active"}, nil)
 	repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
 	repo.EXPECT().RevokeUserEventSessions(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.RevokeUserEventSessionsParams) ([]postgres.RevokeUserEventSessionsRow, error) {

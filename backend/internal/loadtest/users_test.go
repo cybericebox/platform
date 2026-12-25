@@ -107,8 +107,8 @@ func TestCreateThenDeleteTouchesOnlyTheRun(t *testing.T) {
 	svc, codec, db := newService(t, now)
 	ctx := context.Background()
 
-	if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-		VALUES (gen_random_uuid(), 'real.person@example.com', 'Real', 'Person', 'user', 'active', true, now(), now())`); err != nil {
+	if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+		VALUES (gen_random_uuid(), 'real.person@example.com', 'Real', 'Person', 'active', true, now(), now())`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,7 +123,7 @@ func TestCreateThenDeleteTouchesOnlyTheRun(t *testing.T) {
 	if len(file.Accounts) != 8 || file.CookieName != "__Host-session" || !file.CookieExpiresAt.Equal(now.Add(12*time.Hour)) {
 		t.Fatalf("file = %+v", file)
 	}
-	if n := countUsers(t, db, `email LIKE 'lt-run1-%@loadtest.invalid' AND status = 'active' AND email_confirmed AND role = 'user'`); n != 8 {
+	if n := countUsers(t, db, `email LIKE 'lt-run1-%@loadtest.invalid' AND status = 'active' AND email_confirmed AND access_user_role(id) = 'user'`); n != 8 {
 		t.Fatalf("active confirmed users = %d, want 5", n)
 	}
 

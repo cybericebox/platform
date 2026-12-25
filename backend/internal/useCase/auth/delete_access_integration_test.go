@@ -36,7 +36,7 @@ func TestDeletedAccountKeepsNoAccess(t *testing.T) {
 	require.Equal(t, 1, count(`SELECT count(*) FROM access_group_members WHERE user_id = $1`), "nothing changed")
 
 	// Somebody else holds full access: the account goes, and everything it held with it.
-	exec(`INSERT INTO users (id, email, role, status, created_at, updated_at) VALUES ('00000000-0000-7000-8000-00000000f021', 'other@example.test', 'user', 'active', now(), now())`)
+	exec(`INSERT INTO users (id, email, status, created_at, updated_at) VALUES ('00000000-0000-7000-8000-00000000f021', 'other@example.test', 'active', now(), now())`)
 	exec(`INSERT INTO access_grants (subject_id, role_key) VALUES ('00000000-0000-7000-8000-00000000f021', 'super_admin')`)
 	require.NoError(t, e.uc.DeleteAccount(e.signedIn(0), e.userID, factorPass))
 	require.Zero(t, count(`SELECT count(*) FROM access_grants WHERE subject_id = $1`))

@@ -54,7 +54,7 @@ func TestEventShowsOnlyThePinnedVersionToAnOrganiserWithoutAccess(t *testing.T) 
 
 	organiser := f.ownerID
 	var moderator uuid.UUID
-	require.NoError(t, f.db.Pool.QueryRow(ctx, `INSERT INTO users (id, email, role, status, created_at, updated_at) VALUES (gen_random_uuid(), 'moderator@shown.test', 'user', 'active', now(), now()) RETURNING id`).Scan(&moderator))
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `INSERT INTO users (id, email, status, created_at, updated_at) VALUES (gen_random_uuid(), 'moderator@shown.test', 'active', now(), now()) RETURNING id`).Scan(&moderator))
 	manager, err := eventManagerModel.New(f.eventID, moderator, eventManagerModel.RoleManager, now)
 	require.NoError(t, err)
 	_, err = eventManagerRepo.New(f.db.Queries).Upsert(ctx, manager)
