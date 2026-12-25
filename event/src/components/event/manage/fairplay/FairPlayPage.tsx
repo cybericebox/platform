@@ -6,11 +6,6 @@ import {useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {CASE_RULES, CASE_STATUSES, getCases, getReports, getTasks, type CaseItem, type CaseStatus, type Report} from "@/api/manageFairplay";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {isJuryView} from "@/components/event/manage/managerContext";
-import {ManageTabs, manageTabID, manageTabPanelID} from "@/components/event/manage/ManageTabs";
-import {AnalyticsIntegrity} from "@/components/event/manage/analytics/AnalyticsIntegrity";
-import {useAnalyticsAccess} from "@/components/event/manage/analytics/useAnalyticsAccess";
-import {showIntegrity} from "@/utils/origins";
 import {ManageTable} from "@/components/event/manage/ManageTable";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {CaseDialog} from "./CaseDialog";
@@ -18,13 +13,11 @@ import {ReportDialog, machinesLine} from "./ReportDialog";
 import {levelLabel, outcomeLabel, ruleLabel, when} from "./fairplayModel";
 import "./fairplay.css";
 
-type Tab = "cases" | "signals";
+type Tab = "cases" | "reports";
 const all = "all";
 
-// «Чесна гра» in two tabs. «Випадки» is what needs a decision: the cases (facts about one or two teams, one decision
-// with a reason) and the reports of the teams with their appeals. «Сигнали» is the automatic hints about solves, for a
-// person to check; it has its own right and is not there for a juror who is no organiser.
-export function FairPlayPage({initialTab, signalFilters}: {initialTab?: string; signalFilters?: {teamId?: string; challengeId?: string}}) {
+// «Чесна гра»: the cases (facts about one or two teams, one decision with a reason) and the reports of the teams.
+export function FairPlayPage() {
     const t = useT()
     const {event, canManage, keys} = useManager();
     const eventID = event.EventID;
@@ -32,15 +25,7 @@ export function FairPlayPage({initialTab, signalFilters}: {initialTab?: string; 
     const canDecide = keys ? keys.includes("event.verdicts.decide") : canManage;
     // A problem is answered with attempts.update, an appeal with the decision key; either of them opens a case from a report.
     const canProblem = keys ? keys.includes("event.attempts.update") : canManage;
-    const access = useAnalyticsAccess(eventID, showIntegrity && !isJuryView(keys));
-    const signals = showIntegrity && !isJuryView(keys) && !!access.data?.Sensitive && !!access.data.Sections;
-    const [selected, setSelected] = useRememberedState<string>(`fairplay ${initialTab ?? ""}`, initialTab ?? "cases");
-    // A link to the signals waits for the right instead of opening the other tab first.
-    const tab: Tab = selected === "signals" && (signals || access.isLoading) ? "signals" : "cases";
-    function change(value: Tab) {
-        setSelected(value);
-        window.history.replaceState(null, "", value === "signals" ? "/manage/fairplay?tab=signals" : "/manage/fairplay");
-    }
+    const [tab, setTab] = useRememberedState<Tab>("fairplay.tab", "cases");
     const [openCase, setOpenCase] = useState<string | null>(null);
     const [openReport, setOpenReport] = useState<Report | null>(null);
     // The names of the tasks come from the page's own route, so the jury needs no other part of the panel to read a case.
@@ -48,13 +33,12 @@ export function FairPlayPage({initialTab, signalFilters}: {initialTab?: string; 
     const taskNames = useMemo(() => Object.fromEntries((tasks.data ?? []).map(item => [item.ID, item.Name])), [tasks.data]);
     return <div className="event-manage-settings event-fairplay-page">
         <header className="event-manage-heading"><div><h1>{t("manage.fairplay.title")}</h1></div></header>
-        {(signals || tab === "signals") && <ManageTabs idPrefix="fairplay" label={t("manage.fairplay.title")} tabs={(["cases", "signals"] as const).map(value => ({value, label: t(`manage.fairplay.tab.${value}`)}))} value={tab} onChange={change} />}
-        <div className="ib-tabpanel" role="tabpanel" id={manageTabPanelID("fairplay")} aria-labelledby={signals ? manageTabID("fairplay", tab) : undefined}>
-            {tab === "signals" ? <AnalyticsIntegrity initialFilters={signalFilters} />
-                : <div className="event-fairplay-page__lists"><CasesTab eventID={eventID} onOpen={setOpenCase} /><ReportsTab eventID={eventID} onOpen={setOpenReport} /></div>}
+        <div className="ib-seg event-fairplay-page__tabs" role="group" aria-label={t("manage.fairplay.title")}>
+            {(["cases", "reports"] as const).map(item => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(`manage.fairplay.tab.${item}`)}</button>)}
         </div>
+        {tab === "cases" ? <CasesTab eventID={eventID} onOpen={setOpenCase} /> : <ReportsTab eventID={eventID} onOpen={setOpenReport} />}
         {openCase && <CaseDialog key={openCase} caseID={openCase} taskNames={taskNames} canDecide={canDecide} onClose={() => setOpenCase(null)} />}
-        {openReport && <ReportDialog key={openReport.ID} report={openReport} taskNames={taskNames} canDecide={canDecide} canProblem={canProblem} onCase={id => {setOpenReport(null); setOpenCase(id);}} onClose={() => setOpenReport(null)} />}
+        {openReport && <ReportDialog key={openReport.ID} report={openReport} taskNames={taskNames} canDecide={canDecide} canProblem={canProblem} onCase={id => {setOpenReport(null); setTab("cases"); setOpenCase(id);}} onClose={() => setOpenReport(null)} />}
     </div>;
 }
 
@@ -95,7 +79,6 @@ function ReportsTab({eventID, onOpen}: {eventID: string; onOpen: (report: Report
     const filtered = kind !== all;
     return <ManageTable emptyPicture={filtered ? "search" : "table"} onReset={filtered ? () => setKind(all) : undefined} event={event} state={state} fit cards label={t("manage.fairplay.tab.reports")} loadingLabel={t("manage.fairplay.loading")} emptyMessage={t(filtered ? "manage.fairplay.reportsNotFound" : "manage.fairplay.reportsEmpty")} errorMessage={t("manage.fairplay.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
         toolbar={<>
-            <h2 className="event-fairplay-page__title">{t("manage.fairplay.tab.reports")}</h2>
             <EventSelect prefix={t("manage.fairplay.filter.kind")} ariaLabel={t("manage.fairplay.filter.kind")} value={kind} options={[{value: all, label: t("manage.fairplay.filter.all")}, {value: "problem", label: t("manage.fairplay.kind.problem")}, {value: "appeal", label: t("manage.fairplay.kind.appeal")}]} onValueChange={setKind} />
             <div className="ib-seg" role="group" aria-label={t("manage.fairplay.status")}>{(["open", "answered", all] as const).map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}>{t(`manage.fairplay.reportStatus.${item}`)}</button>)}</div>
         </>}

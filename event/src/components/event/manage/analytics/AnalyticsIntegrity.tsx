@@ -197,6 +197,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         placeholderData: keepPreviousData,
     });
     const data = query.data;
+    const title = t("manage.analytics.section.integrity.title");
     const description = t("manage.analytics.section.integrity.description");
     const patchFilters = (patch: Partial<IntegrityFilters>) => setFilters(current => ({...current, ...patch}));
     const actions = <>
@@ -220,16 +221,16 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         }
     }
 
-    if (access.isPending || (allowed && query.isPending)) return <AnalyticsPage description={description}>
+    if (access.isPending || (allowed && query.isPending)) return <AnalyticsPage title={title} description={description}>
         <div className="event-analytics__block"><EventLoading event={event} label={t("manage.analytics.integrity.loading")} /></div>
     </AnalyticsPage>;
-    if (access.isError) return <AnalyticsPage description={description}>
+    if (access.isError) return <AnalyticsPage title={title} description={description}>
         <div className="event-analytics__block"><EventLoadError message={t("manage.analytics.integrity.loadFailed")} error={access.error} onRetry={() => void access.refetch()} /></div>
     </AnalyticsPage>;
-    if (!allowed) return <AnalyticsPage description={description}>
+    if (!allowed) return <AnalyticsPage title={title} description={description}>
         <div className="event-analytics__block"><div data-empty-state className="event-block-state ib-empty"><NoAccessPicture /><p className="ib-empty__text">{t("manage.analytics.integrity.noAccess")}</p></div></div>
     </AnalyticsPage>;
-    if (!data) return <AnalyticsPage description={description} actions={actions}>
+    if (!data) return <AnalyticsPage title={title} description={description} actions={actions}>
         <div className="event-analytics__block"><EventLoadError message={t("manage.analytics.integrity.loadFailed")} error={query.error} onRetry={() => void query.refetch()} /></div>
     </AnalyticsPage>;
 
@@ -239,7 +240,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
     const toggle = (key: string) => setExpanded(current => {const next = new Set(current); if (!next.delete(key)) next.add(key); return next;});
     const applied = data.Thresholds;
 
-    return <AnalyticsPage description={description} actions={actions} filter={<AnalyticsPeriodFilter period={filter} />}>
+    return <AnalyticsPage title={title} description={description} actions={actions} filter={<AnalyticsPeriodFilter period={filter} />}>
         <div className="ib-seg event-integrity__views" role="group" aria-label={t("manage.analytics.integrity.views")}>
             {(["solves", "dismissals"] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{t(`manage.analytics.integrity.view.${value}`)}</button>)}
         </div>

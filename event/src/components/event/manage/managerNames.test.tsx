@@ -35,6 +35,7 @@ const pages: Record<string, [string, string]> = {
     "/manage/analytics/tasks": ["analytics/tasks/AnalyticsTasks.tsx", "manage.analytics.section.tasks.title"],
     "/manage/analytics/teams": ["analytics/teams/AnalyticsTeams.tsx", "manage.analytics.teams.title"],
     "/manage/analytics/summary": ["analytics/AnalyticsSummary.tsx", "manage.analytics.summary.title"],
+    "/manage/analytics/integrity": ["analytics/AnalyticsIntegrity.tsx", "manage.analytics.section.integrity.title"],
     "/manage/content/landing": ["../../../app/manage/content/landing/page.tsx", "manage.content.landing.title"],
     "/manage/results": ["../../../app/manage/results/page.tsx", "manage.results.title"],
     "/manage/results-settings": ["../../../app/manage/results-settings/page.tsx", "manage.nav.resultsSettings"],

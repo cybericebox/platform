@@ -164,7 +164,7 @@ export function integrityJournalHref(solve: {TeamID: string; ChallengeID: string
 
 // The integrity page narrowed to a team and a task (the journal marker links here).
 export function integrityPageHref(solve: {TeamID: string; ChallengeID: string}): string {
-    return `/manage/fairplay?${new URLSearchParams({tab: "signals", challengeId: solve.ChallengeID, teamId: solve.TeamID}).toString()}`;
+    return `/manage/analytics/integrity?${new URLSearchParams({challengeId: solve.ChallengeID, teamId: solve.TeamID}).toString()}`;
 }
 
 async function reviewRequest(eventID: string, teamChallengeID: string, method: "PUT" | "DELETE", note?: string): Promise<void> {

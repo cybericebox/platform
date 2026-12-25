@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ManageApiError} from "@/api/manage";
 import {fairplayError} from "@/api/manageFairplay";
@@ -12,19 +12,14 @@ vi.mock("@/api/manageFairplay", async importOriginal => ({...await importOrigina
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true, keys: manager.keys})}));
 vi.mock("@/api/manageTeams", () => ({getManageTeamProfile: vi.fn().mockResolvedValue({Team: {Members: []}})}));
 
-const analytics = vi.hoisted(() => ({data: undefined as {Sections: boolean; Sensitive: boolean} | undefined}));
-vi.mock("@/components/event/manage/analytics/useAnalyticsAccess", () => ({useAnalyticsAccess: () => ({data: analytics.data, isLoading: false})}));
-vi.mock("@/components/event/manage/analytics/AnalyticsIntegrity", () => ({AnalyticsIntegrity: () => <p>signals of the event</p>}));
-
 const {FairPlayPage} = await import("./FairPlayPage");
 const names = () => api.tasks.mockResolvedValue([{ID: ID(30), Name: "Мережа"}]);
 beforeEach(() => {
     names();
-    api.reports.mockResolvedValue([]);
     HTMLDialogElement.prototype.showModal = function () {this.open = true;};
     HTMLDialogElement.prototype.close = function () {this.open = false;};
 });
-afterEach(() => { manager.keys = undefined; analytics.data = undefined; cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
+afterEach(() => { manager.keys = undefined; cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const teams = [{ID: ID(1), Role: "subject", Name: "Альфа"}, {ID: ID(2), Role: "related", Name: "Бета"}];
@@ -55,10 +50,9 @@ describe("FairPlayPage", () => {
         const report = (n: number, over: object) => reportSchema.parse({ID: ID(n), TeamID: ID(1), Kind: "problem", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", ...over});
         api.reports.mockResolvedValue([report(50, {Body: "Хтось підказує прапори", OpenedCaseID: ID(10)}), report(51, {Body: "Інше", OpenedCaseID: ID(11)})]);
         mount();
-        fireEvent.click(await screen.findByRole("row", {name: /: Альфа$/}));
-        const dialog = within(await screen.findByRole("dialog"));
-        expect(await dialog.findByText("Хтось підказує прапори")).toBeTruthy();
-        expect(dialog.queryByText("Інше")).toBeNull();
+        fireEvent.click(await screen.findByText(/Альфа/));
+        expect(await screen.findByText("Хтось підказує прапори")).toBeTruthy();
+        expect(screen.queryByText("Інше")).toBeNull();
     });
     it("shows deleted texts of an old case and reads nothing from its facts", async () => {
         const erased = caseDetailSchema.parse({...item, Status: "decided", TextsErased: true, TeamNotifiedAt: "2026-10-02T10:00:00Z", Facts: [{Kind: "rare_wrong_shared", ChallengeID: ID(30), At: "2026-10-01T10:00:00Z", Payload: {}}, {Kind: "report_filed", ChallengeID: null, At: "2026-10-01T10:00:00Z", Payload: {}}],
@@ -151,12 +145,14 @@ describe("FairPlayPage", () => {
         fireEvent.keyDown(document.activeElement ?? document.body, {key: "Escape"});
         cleanup();
         mount();
+        fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
         fireEvent.click(await screen.findByText("Незгода"));
         expect(await screen.findByRole("button", {name: "Відкрити випадок"})).toBeTruthy();
         expect(screen.queryByRole("button", {name: "Надіслати відповідь"})).toBeNull();
         cleanup();
         manager.keys = ["event.stats.sensitive.read", "event.verdicts.decide"];
         mount();
+        fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
         fireEvent.click(await screen.findByText("Незгода"));
         expect(await screen.findByRole("button", {name: "Надіслати відповідь"})).toBeTruthy();
     });
@@ -164,24 +160,12 @@ describe("FairPlayPage", () => {
         const report = reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", ChallengeID: ID(30), Body: "Машина не стартує", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: "Running", actual: "Running", ready: true}}});
         api.cases.mockResolvedValue([]); api.reports.mockResolvedValue([report]); api.answer.mockResolvedValue({});
         mount();
+        fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
         fireEvent.click(await screen.findByText("Машина не стартує"));
         expect((await screen.findAllByText("Машини: працюють")).length).toBe(2);
         expect(screen.getByRole("button", {name: "Відкрити випадок"})).toBeTruthy();
         fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "Перезапустили"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати відповідь"}));
         await waitFor(() => expect(api.answer).toHaveBeenCalledWith("e1", ID(50), "Перезапустили"));
-    });
-    it("has the signals as a second tab, for the sensitive level only", async () => {
-        api.cases.mockResolvedValue([item]);
-        mount();
-        expect(screen.queryByRole("tab", {name: "Сигнали"})).toBeNull();
-        cleanup();
-        analytics.data = {Sections: true, Sensitive: true};
-        mount();
-        fireEvent.click(screen.getByRole("tab", {name: "Сигнали"}));
-        expect(screen.getByText("signals of the event")).toBeTruthy();
-        expect(window.location.search).toBe("?tab=signals");
-        fireEvent.click(screen.getByRole("tab", {name: "Випадки"}));
-        expect(await screen.findByText("Чужий прапор")).toBeTruthy();
     });
 });

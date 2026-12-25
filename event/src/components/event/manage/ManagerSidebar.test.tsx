@@ -116,16 +116,19 @@ describe("participation navigation", () => {
             ]);
         });
 
-        it("has fair play as one item, with the sensitive level only", () => {
+        it("keeps integrity beside fair play, for the sensitive level of an analytics viewer only", () => {
             const challenges = () => {
                 fireEvent.click(screen.getByRole("button", {name: "Модулі завдань"}));
                 return Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a")).map(link => link.getAttribute("href"));
             };
             renderAnalytics({Sections: true, Sensitive: true, People: true});
-            expect(challenges().slice(-1)).toEqual(["/manage/fairplay"]);
+            expect(challenges().slice(-2)).toEqual(["/manage/fairplay", "/manage/analytics/integrity"]);
             cleanup();
             renderAnalytics({Sections: true, Sensitive: false, People: true});
-            expect(challenges()).not.toContain("/manage/fairplay");
+            expect(challenges()).not.toContain("/manage/analytics/integrity");
+            cleanup();
+            renderAnalytics({Sections: false, Sensitive: true, People: false});
+            expect(challenges().slice(-1)).toEqual(["/manage/fairplay"]);
         });
     });
 
