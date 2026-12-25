@@ -41,7 +41,7 @@ func TestUsersQueries_CreateGetRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetUserByID: %v", err)
 	}
-	if got.Email != "it@test.test" || got.Role != string(rbac.RoleUser) {
+	if got.Email != "it@test.test" {
 		t.Fatalf("unexpected row: %+v", got)
 	}
 

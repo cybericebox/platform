@@ -22,7 +22,6 @@ import (
 // the platform nor the operator's link nor the break-glass gives it back.
 func TestTheDesignatedAddressGetsNothingOnceSomebodyElseHoldsFullAccess(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	users := userRepo.New(db.Queries)
 	person := func(email string) uuid.UUID {
@@ -33,8 +32,7 @@ func TestTheDesignatedAddressGetsNothingOnceSomebodyElseHoldsFullAccess(t *testi
 		return u.ID
 	}
 	holder, designated := person("holder@example.test"), person("root@example.test")
-	_, err := db.Pool.Exec(ctx, `UPDATE users SET role = 'super_admin' WHERE id = $1`, holder)
-	require.NoError(t, err)
+	testhelpers.SetRole(t, db, holder, "super_admin")
 	store := rightsRepo.New(db.Queries)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     db.Queries,

@@ -129,7 +129,6 @@ func TestUserParticipationsListEventsAndTeams(t *testing.T) {
 // The facet of a field counts the users per value under the other filters.
 func TestUsersFacets(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := userRepo.New(db.Queries)
 	seed := func(name, role string, confirmed, password, google bool) {
@@ -149,8 +148,7 @@ func TestUsersFacets(t *testing.T) {
 		}
 		_, err := db.Queries.CreateUser(ctx, params)
 		require.NoError(t, err)
-		_, err = db.Pool.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, role)
-		require.NoError(t, err)
+		testhelpers.SetRole(t, db, id, string(role))
 		if google {
 			_, err = db.Pool.Exec(
 				ctx,

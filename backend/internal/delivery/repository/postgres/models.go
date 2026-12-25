@@ -1501,7 +1501,6 @@ type User struct {
 	LastName             string             `json:"last_name"`
 	HashedPassword       pgtype.Text        `json:"hashed_password"`
 	Picture              string             `json:"picture"`
-	Role                 string             `json:"role"`
 	Status               string             `json:"status"`
 	EmailConfirmed       bool               `json:"email_confirmed"`
 	LastSeen             time.Time          `json:"last_seen"`

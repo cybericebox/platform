@@ -285,8 +285,8 @@ func TestAdoptLegacyAvatarIsConditional(t *testing.T) {
 		if deleted {
 			deletedAt = now
 		}
-		if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at, deleted_at, picture)
-VALUES ($1, $2, 'a', 'b', 'user', $3, true, $4, $4, $5, $6)`, id, email, status, now, deletedAt, picture); err != nil {
+		if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at, deleted_at, picture)
+VALUES ($1, $2, 'a', 'b', $3, true, $4, $4, $5, $6)`, id, email, status, now, deletedAt, picture); err != nil {
 			t.Fatalf("insert user: %v", err)
 		}
 		return id
@@ -338,8 +338,8 @@ func TestMedia_DeleteUnreferencedFile(t *testing.T) {
 	now := time.Now().UTC()
 	owner, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	for _, user := range []uuid.UUID{owner, other} {
-		if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-VALUES ($1, $2, 'a', 'b', 'user', 'active', true, $3, $3)`, user, user.String()+"@x.test", now); err != nil {
+		if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+VALUES ($1, $2, 'a', 'b', 'active', true, $3, $3)`, user, user.String()+"@x.test", now); err != nil {
 			t.Fatalf("insert user: %v", err)
 		}
 	}

@@ -66,7 +66,7 @@ func newLinkFixture(t *testing.T, gu *oauth.GoogleUser) *linkFixture {
 }
 
 func (f *linkFixture) user(withPassword string) postgres.User {
-	u := postgres.User{ID: f.uid, Email: account, FirstName: "Olena", Role: "user", Status: string(userModel.UserStatusActive), EmailConfirmed: true}
+	u := postgres.User{ID: f.uid, Email: account, FirstName: "Olena", Status: string(userModel.UserStatusActive), EmailConfirmed: true}
 	if withPassword != "" {
 		hashed, _ := f.pw.Hash(withPassword)
 		u.HashedPassword = pgtype.Text{String: hashed, Valid: true}

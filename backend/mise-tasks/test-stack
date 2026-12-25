@@ -71,8 +71,10 @@ EOF
   local event; event="$("${psql[@]}" -c "select id || ' ' || tag from events limit 1")"
   local first; first="$(sed -n 's/.*"userId": *"\([^"]*\)".*/\1/p' "$state/accounts.json" | head -1)"
   # The organizer: a platform admin (a super admin needs a second factor) and the owner of the event.
-  "${psql[@]}" -c "update users set role='admin', access_version=access_version+1 where id='$first'" > /dev/null
-  "${psql[@]}" -c "insert into event_managers(event_id,user_id,role,created_at) values ('${event%% *}','$first',0,now())" > /dev/null
+  "${psql[@]}" -c "insert into access_grants(subject_id,role_key,reason) values ('$first','admin','test stack') on conflict do nothing" > /dev/null
+  "${psql[@]}" -c "delete from event_access_grants where event_id='${event%% *}' and role_key='event_owner'" > /dev/null
+  "${psql[@]}" -c "insert into event_access_grants(event_id,subject_id,role_key,reason) values ('${event%% *}','$first','event_owner','test stack')" > /dev/null
+  "${psql[@]}" -c "update users set access_version=access_version+1 where id='$first'" > /dev/null
 
   cat > "$state/stack.env" <<EOF
 TEST_STACK_API=http://127.0.0.1:$port

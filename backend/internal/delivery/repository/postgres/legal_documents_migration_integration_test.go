@@ -41,8 +41,8 @@ func TestLegalDocumentsMigration(t *testing.T) {
 	require.True(t, have["tos_version"])
 
 	insert := func(email, acceptedAt string) {
-		_, execErr := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, tos_accepted_at, tos_version, updated_at, created_at)
-			VALUES (gen_random_uuid(), $1, 'A', 'B', 'user', 'active', true, `+acceptedAt+`, `+map[bool]string{true: "1", false: "NULL"}[acceptedAt != "NULL"]+`, now(), now())`, email)
+		_, execErr := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, tos_accepted_at, tos_version, updated_at, created_at)
+			VALUES (gen_random_uuid(), $1, 'A', 'B', 'active', true, `+acceptedAt+`, `+map[bool]string{true: "1", false: "NULL"}[acceptedAt != "NULL"]+`, now(), now())`, email)
 		require.NoError(t, execErr)
 	}
 	insert("accepted@x.test", "now()")

@@ -67,9 +67,9 @@ func TestLinkGoogleToSetupFromOAuth_AdoptsAvatar(t *testing.T) {
 			uc, repo, av, _, downloads := newGoogleAvatarUC(t, "a@b.test", http.StatusOK)
 			tk := token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"})
 			setupToken := liveSetupLink(t, repo, tk, uid)
-			user := postgres.User{ID: uid, Email: "a@b.test", Status: "incomplete", Role: "user"}
+			user := postgres.User{ID: uid, Email: "a@b.test", Status: "incomplete"}
 			if invited {
-				user.FirstName, user.LastName, user.Role, user.EmailConfirmed = "Invited", "Person", "admin_viewer", true
+				user.FirstName, user.LastName, user.EmailConfirmed = "Invited", "Person", true
 			}
 			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(user, nil).AnyTimes()
 			repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(postgres.User{}, pgx.ErrNoRows)
@@ -171,7 +171,7 @@ func TestBeginGoogleRegistration_ResumedSetupAdoptsMissingAvatar(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	uc, repo, av, _, downloads := newGoogleAvatarUC(t, "a@b.test", http.StatusOK)
 	allowSetupLinkIssue(repo)
-	user := postgres.User{ID: uid, Email: "a@b.test", Status: "incomplete", Role: "user"}
+	user := postgres.User{ID: uid, Email: "a@b.test", Status: "incomplete"}
 	repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(user, nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(user, nil)
 	var savedPicture string

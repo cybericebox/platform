@@ -37,7 +37,7 @@ func newBootstrapUC(t *testing.T, email string) (*auth.AuthUseCase, *postgresMoc
 func TestPromoteSuperAdmin_PromotesExistingNonSuperAdmin(t *testing.T) {
 	uc, repo := newBootstrapUC(t, "root@b.test")
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uid, Email: "root@b.test", Role: string(rbac.RoleAdmin), Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
+	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uid, Email: "root@b.test", Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
 	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleSuperAdmin)}).Return(nil)
 	if err := uc.PromoteSuperAdminIfDesignated(context.Background()); err != nil {
 		t.Fatalf("promote: %v", err)
@@ -46,7 +46,7 @@ func TestPromoteSuperAdmin_PromotesExistingNonSuperAdmin(t *testing.T) {
 
 func TestPromoteSuperAdmin_NoopWhenAlreadySuperAdmin(t *testing.T) {
 	uc, repo := newBootstrapUC(t, "root@b.test")
-	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Role: string(rbac.RoleSuperAdmin), Status: string(userModel.UserStatusActive)}, nil)
+	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Status: string(userModel.UserStatusActive)}, nil)
 	// no UpdateUserRole expected
 	if err := uc.PromoteSuperAdminIfDesignated(context.Background()); err != nil {
 		t.Fatalf("promote: %v", err)
@@ -57,7 +57,7 @@ func TestPromoteSuperAdmin_NoopWhenIncomplete(t *testing.T) {
 	uc, repo := newBootstrapUC(t, "root@b.test")
 	// A half-registered account must not be crowned super_admin at startup —
 	// the register path (CompleteRegistration) handles it atomically instead.
-	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Email: "root@b.test", Role: string(rbac.RoleUser), Status: string(userModel.UserStatusIncomplete)}, nil)
+	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Email: "root@b.test", Status: string(userModel.UserStatusIncomplete)}, nil)
 	// no UpdateUserRole expected
 	if err := uc.PromoteSuperAdminIfDesignated(context.Background()); err != nil {
 		t.Fatalf("promote: %v", err)
@@ -83,7 +83,7 @@ func TestPromoteSuperAdmin_NoopWhenEmailUnset(t *testing.T) {
 // An active account whose address nobody confirmed is not crowned by the address alone.
 func TestPromoteSuperAdmin_NoopWhenTheAddressWasNeverConfirmed(t *testing.T) {
 	uc, repo := newBootstrapUC(t, "root@b.test")
-	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Email: "root@b.test", Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive), EmailConfirmed: false}, nil)
+	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Email: "root@b.test", Status: string(userModel.UserStatusActive), EmailConfirmed: false}, nil)
 	// no UpdateUser expected
 	if err := uc.PromoteSuperAdminIfDesignated(context.Background()); err != nil {
 		t.Fatalf("promote: %v", err)

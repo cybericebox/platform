@@ -52,7 +52,6 @@ func newCodeEnv(t *testing.T) *codeEnv {
 	t.Helper()
 	e := &codeEnv{t: t, db: testhelpers.SetupTestDB(t),
 		cfg: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("example.test")}}
-	testhelpers.GrantAccountRoles(t, e.db)
 	e.auth = e.instance()
 	e.events = event.NewEventUseCase(event.Dependencies{Repo: e.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(e.db.Pool))})
 	e.events.SetEntryCodes(testEntryKeys, e.auth)
@@ -77,7 +76,8 @@ func (e *codeEnv) person(role, status string) uuid.UUID {
 	id := uuid.Must(uuid.NewV7())
 	_, err := userRepo.New(e.db.Queries).Create(context.Background(), userModel.NewGoogleUser(id, id.String()+"@example.test", "Ann", "Lee", time.Now()))
 	require.NoError(e.t, err)
-	e.exec(`UPDATE users SET role = $2, status = $3 WHERE id = $1`, id, role, status)
+	e.exec(`UPDATE users SET status = $2 WHERE id = $1`, id, status)
+	testhelpers.SetRole(e.t, e.db, id, role)
 	return id
 }
 
@@ -208,7 +208,7 @@ func TestIssueSignInCode_Refusals(t *testing.T) {
 		sql  string
 		want error
 	}{
-		"platform role": {`UPDATE users SET role = 'admin' WHERE id = $1`, authModel.ErrAuthEventSessionStaff.Err()},
+		"platform role": {`INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin')`, authModel.ErrAuthEventSessionStaff.Err()},
 		"blocked":       {`UPDATE users SET status = 'blocked' WHERE id = $1`, authModel.ErrAuthEventSessionBlocked.Err()},
 		"rejected":      {`UPDATE event_participants SET status = 3 WHERE user_id = $1`, authModel.ErrAuthEventSessionNotMember.Err()},
 	} {

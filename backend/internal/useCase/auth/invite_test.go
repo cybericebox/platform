@@ -144,9 +144,9 @@ func TestInviteUser_AdminCannotReinviteHigherAccount(t *testing.T) {
 	uc, repo, notifier := newInviteUC(t)
 	uid := uuid.Must(uuid.NewV7())
 	holdsRole(uid, rbac.RoleAdminViewer)
-	repo.EXPECT().GetUserByEmail(gomock.Any(), "inc@b.test").Return(postgres.User{ID: uid, Role: string(rbac.RoleAdminViewer), Status: string(userModel.UserStatusIncomplete)}, nil)
+	repo.EXPECT().GetUserByEmail(gomock.Any(), "inc@b.test").Return(postgres.User{ID: uid, Status: string(userModel.UserStatusIncomplete)}, nil)
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), uid).Return(int64(0), nil).AnyTimes()
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleAdminViewer), Status: string(userModel.UserStatusIncomplete)}, nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: string(userModel.UserStatusIncomplete)}, nil)
 	err := uc.InviteUser(inviteCtx(rbac.RoleAdmin), "inc@b.test", rbac.RoleUser, "A", "B")
 	if !errors.Is(err, authModel.ErrCannotAssignRole.Err()) {
 		t.Fatalf("want ErrCannotAssignRole, got %v", err)

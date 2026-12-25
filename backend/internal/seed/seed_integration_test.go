@@ -55,8 +55,8 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	opts := options(t, &out)
 
 	// Something that is not ours and must survive.
-	if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-		VALUES (gen_random_uuid(), 'real.person@example.com', 'Real', 'Person', 'user', 'active', true, now(), now())`); err != nil {
+	if _, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+		VALUES (gen_random_uuid(), 'real.person@example.com', 'Real', 'Person', 'active', true, now(), now())`); err != nil {
 		t.Fatal(err)
 	}
 

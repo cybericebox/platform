@@ -502,8 +502,6 @@ WITH batch AS (
     DELETE FROM event_access_grants WHERE subject_type = 'user' AND subject_id IN (SELECT id FROM batch)
 ), platform_grants AS (
     DELETE FROM access_grants WHERE subject_type = 'user' AND subject_id IN (SELECT id FROM batch)
-), managers AS (
-    DELETE FROM event_managers WHERE user_id IN (SELECT id FROM batch)
 ), user_sessions AS (
     DELETE FROM sessions WHERE user_id IN (SELECT id FROM batch)
 ), providers AS (

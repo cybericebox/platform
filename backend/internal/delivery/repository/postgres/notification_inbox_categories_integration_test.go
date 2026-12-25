@@ -183,7 +183,6 @@ func TestInbox_ActionRequiredOnlyForRequests(t *testing.T) {
 
 func TestInbox_RecipientsAreHoldersOfTheRight(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	q := db.Queries
 	admin := newInboxUser(t, q, "A", "", rbac.RoleAdmin)
 	super := newInboxUser(t, q, "S", "", rbac.RoleSuperAdmin)

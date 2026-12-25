@@ -20,7 +20,7 @@ func TestAssistantSessions_BelongToTheirAuthor(t *testing.T) {
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	author, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	for _, id := range []uuid.UUID{author, other} {
-		_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, role, status) VALUES ($1, $2, 'user', 'active')`, id, id.String()+"@example.test")
+		_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')`, id, id.String()+"@example.test")
 		require.NoError(t, err)
 	}
 

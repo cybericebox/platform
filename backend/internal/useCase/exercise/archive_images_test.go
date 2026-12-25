@@ -330,7 +330,7 @@ func newImportFixture(t *testing.T) *importFixture {
 		}
 		return postgres.ExerciseImportJob{}, pgx.ErrNoRows
 	}).AnyTimes()
-	q.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{ID: importer, Role: "super_admin", Status: "active"}, nil).AnyTimes()
+	q.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{ID: importer, Status: "active"}, nil).AnyTimes()
 	q.EXPECT().LockExerciseImportJob(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.ExerciseImportJob, error) {
 		j := f.jobs[id]
 		if j.Generation == 0 {

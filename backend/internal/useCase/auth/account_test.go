@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
 	"testing"
 	"time"
+
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
 
 	"github.com/gofrs/uuid"
 
@@ -46,7 +47,7 @@ func TestGetAccount_MapsProvidersAndPassword(t *testing.T) {
 	uc, repo := newAccountUC(t)
 	uid := uuid.Must(uuid.NewV7())
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{
-		ID: uid, Email: "a@b.test", FirstName: "Jane", Role: "user",
+		ID: uid, Email: "a@b.test", FirstName: "Jane",
 		HashedPassword: pgtype.Text{String: "h", Valid: true},
 	}, nil)
 	repo.EXPECT().GetUserProviders(gomock.Any(), uid).Return([]postgres.UserProvider{{Provider: "google"}}, nil)
@@ -128,7 +129,7 @@ func TestDeleteAccount_LastSuperAdmin_Blocked(t *testing.T) {
 
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).
-		Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
+		Return(postgres.User{ID: uid, Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(1), nil)
 	// no UpdateUser / RevokeUserSessions expectations: the cascade must not run
 
@@ -145,7 +146,7 @@ func TestDeleteAccount_SuperAdminWithPeer_Allowed(t *testing.T) {
 
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).
-		Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
+		Return(postgres.User{ID: uid, Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(2), nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(1), nil)

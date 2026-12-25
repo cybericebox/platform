@@ -95,7 +95,7 @@ func TestSignIn_Success(t *testing.T) {
 	sid := uuid.Must(uuid.NewV7())
 
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(postgres.User{
-		ID: uid, Email: "a@b.test", Role: "user",
+		ID: uid, Email: "a@b.test",
 		HashedPassword: pgtype.Text{String: hashed, Valid: true},
 	}, nil)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(postgres.Session{

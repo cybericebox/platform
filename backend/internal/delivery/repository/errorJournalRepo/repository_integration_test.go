@@ -22,7 +22,6 @@ var t0 = time.Date(2026, 10, 2, 12, 0, 0, 0, time.UTC)
 func newRepo(t *testing.T) (*errorJournalRepo.Repository, *testhelpers.TestDB) {
 	t.Helper()
 	db := testhelpers.SetupTestDB(t)
-	testhelpers.GrantAccountRoles(t, db)
 	return errorJournalRepo.New(db.Queries, db.Pool), db
 }
 
@@ -232,9 +231,10 @@ func TestErrorManagerEmailsListsOnlyActiveHolders(t *testing.T) {
 		{"blocked@example.org", "super_admin", "blocked"},
 		{"admin@example.org", "admin", "active"},
 	} {
-		_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, role, status, created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now())`,
-			uuid.Must(uuid.NewV7()), u.email, u.role, u.status)
+		id := uuid.Must(uuid.NewV7())
+		_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, status, created_at, updated_at) VALUES ($1, $2, $3, now(), now())`, id, u.email, u.status)
 		require.NoError(t, err)
+		testhelpers.SetRole(t, db, id, u.role)
 	}
 	emails, err := r.ErrorManagerEmails(ctx)
 	require.NoError(t, err)

@@ -229,8 +229,8 @@ func TestFilesEncryptionAdoptLegacyAvatarWaitsForARemoval(t *testing.T) {
 	defer cancel()
 
 	userID := uuid.Must(uuid.NewV7())
-	_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at, picture)
-VALUES ($1, 'owner@x.test', 'a', 'b', 'user', 'active', true, $2, $2, '/api/auth/avatar/x?v=1')`, userID, filesNow)
+	_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at, picture)
+VALUES ($1, 'owner@x.test', 'a', 'b', 'active', true, $2, $2, '/api/auth/avatar/x?v=1')`, userID, filesNow)
 	require.NoError(t, err)
 	file, err := newFile(t, db, "avatar-hash", filesNow, false, "media/enc/av", "w")
 	require.NoError(t, err)
@@ -280,8 +280,8 @@ WHERE wait_event_type = 'Lock' AND query LIKE '%file_references%'`).Scan(&waitin
 
 	// The other order: the adopt commits first, the removal comes after and takes the reference away.
 	other := uuid.Must(uuid.NewV7())
-	_, err = db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at, picture)
-VALUES ($1, 'other@x.test', 'a', 'b', 'user', 'active', true, $2, $2, '/api/auth/avatar/y?v=1')`, other, filesNow)
+	_, err = db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at, picture)
+VALUES ($1, 'other@x.test', 'a', 'b', 'active', true, $2, $2, '/api/auth/avatar/y?v=1')`, other, filesNow)
 	require.NoError(t, err)
 	n, err := db.Queries.AdoptLegacyAvatar(ctx, postgres.AdoptLegacyAvatarParams{UserID: other, FileID: file.ID})
 	require.NoError(t, err)
@@ -340,8 +340,8 @@ func TestFilesEncryptionMigration(t *testing.T) {
 	_, err = db.Pool.Exec(ctx, `DELETE FROM file_blobs WHERE content_hash = 'encrypted-row'`)
 	require.NoError(t, err)
 	userID := uuid.Must(uuid.NewV7())
-	_, err = db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-VALUES ($1, 'u@x.test', 'a', 'b', 'user', 'active', true, $2, $2)`, userID, filesNow)
+	_, err = db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+VALUES ($1, 'u@x.test', 'a', 'b', 'active', true, $2, $2)`, userID, filesNow)
 	require.NoError(t, err)
 	uploadID := uuid.Must(uuid.NewV7())
 	_, err = db.Pool.Exec(ctx, `INSERT INTO media_uploads (id, created_by, name, content_type, size_bytes, chunk_bytes, created_at, expires_at, purpose, wrapped_key)

@@ -46,7 +46,7 @@ func (f *fixture) exec(sql string, args ...any) {
 
 func (f *fixture) user(email string) uuid.UUID {
 	id := uuid.Must(uuid.NewV7())
-	f.exec(`INSERT INTO users (id, email, role, status, created_at, updated_at) VALUES ($1, $2, 'user', 'active', now(), now())`, id, email)
+	f.exec(`INSERT INTO users (id, email, status, created_at, updated_at) VALUES ($1, $2, 'active', now(), now())`, id, email)
 	return id
 }
 

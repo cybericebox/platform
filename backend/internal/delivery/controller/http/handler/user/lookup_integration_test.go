@@ -66,8 +66,8 @@ func TestPeopleLookup(t *testing.T) {
 	ctx := context.Background()
 	person := func(first, last, email, status string) uuid.UUID {
 		id := uuid.Must(uuid.NewV7())
-		_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, role, status, email_confirmed, last_seen, created_at)
-VALUES ($1, $2, $3, $4, 'user', $5, true, now(), now())`, id, email, first, last, status)
+		_, err := db.Pool.Exec(ctx, `INSERT INTO users (id, email, first_name, last_name, status, email_confirmed, last_seen, created_at)
+VALUES ($1, $2, $3, $4, $5, true, now(), now())`, id, email, first, last, status)
 		require.NoError(t, err)
 		return id
 	}

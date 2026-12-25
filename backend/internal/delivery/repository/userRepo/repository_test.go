@@ -82,7 +82,7 @@ func TestGetByID_MapsRowToDomain(t *testing.T) {
 	tos := now.Add(-time.Hour)
 
 	q.EXPECT().GetUserByID(gomock.Any(), id).Return(postgres.User{
-		ID: id, Email: "x@y.test", Role: "admin", Status: "active",
+		ID: id, Email: "x@y.test", Status: "active",
 		HashedPassword: pgtype.Text{String: "h", Valid: true},
 		TosAcceptedAt:  pgtype.Timestamptz{Time: tos, Valid: true},
 		LegalDocuments: []string{"terms", "privacy"},
