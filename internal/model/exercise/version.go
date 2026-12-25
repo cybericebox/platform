@@ -484,11 +484,25 @@ func (v *ExerciseVersion) publishFailures(f *failures) {
 	}
 }
 
+// imageFailures: a node runs an image, so one without any cannot be published (a draft keeps it). Switches, hubs and
+// gateways have none. A linked variant is checked as rebuilt from its base, with its own images written in.
+func (v Variant) imageFailures(f *failures) {
+	for _, d := range v.Topology.Devices {
+		if d.Type.IsNode() && strings.TrimSpace(d.Image) == "" {
+			f.add(ErrDeviceRuntimeInvalid.WithPublicContext("device", d.Name).
+				WithPublicContext("field", "image").
+				WithPublicContext("reason", ReasonImageMissing).
+				Err())
+		}
+	}
+}
+
 // variantPublishFailures is the publish check of one variant: its graph, its checks and the content of its tasks.
 func variantPublishFailures(f *failures, variant Variant) {
 	variant.Topology.graphFailures(f)
 	// Before the delivery rule: a Windows device that cannot take a value says why.
 	variant.vmFailures(f)
+	variant.imageFailures(f)
 	variant.requireCheckFailures(f)
 	delivered := variant.DeliveredTaskKeys()
 	// A substitution that cannot be read hides what it delivers: the delivery rule would then blame a sound task.
