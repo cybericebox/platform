@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
+	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
@@ -359,6 +361,8 @@ type saveRig struct {
 	brainSaveStatus   int
 	brainFailedStatus int
 	failedBodies      []string
+	// accepted counts the save_failed calls the brain took.
+	accepted int
 }
 
 func newSaveRig(t *testing.T, images bool) *saveRig {
@@ -391,6 +395,19 @@ func newSaveRig(t *testing.T, images bool) *saveRig {
 			s.failedBodies = append(s.failedBodies, string(b))
 			status := s.brainFailedStatus
 			s.mu.Unlock()
+			// As strict as cyber-brain's handler: the code is a non-empty string, other fields are ignored.
+			var told struct {
+				Code string `json:"code"`
+			}
+			if json.Unmarshal(b, &told) != nil || strings.TrimSpace(told.Code) == "" {
+				brainfake.Fail(w, http.StatusBadRequest, "bad_request", "bad request")
+				return
+			}
+			if status == 0 {
+				s.mu.Lock()
+				s.accepted++
+				s.mu.Unlock()
+			}
 			if status != 0 {
 				brainfake.Fail(w, status, "x", "x")
 				return
@@ -916,13 +933,55 @@ func failedBodies(s *saveRig) []string {
 	return append([]string(nil), s.failedBodies...)
 }
 
-func codeIn(t *testing.T, body string) int {
+type saveFailed struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Context map[string]any `json:"context"`
+}
+
+func failureIn(t *testing.T, body string) saveFailed {
 	t.Helper()
-	var sent map[string]int
-	if err := json.Unmarshal([]byte(body), &sent); err != nil || len(sent) != 1 {
+	var sent saveFailed
+	if err := json.Unmarshal([]byte(body), &sent); err != nil || sent.Message == "" {
 		t.Fatalf("save_failed body: %q %v", body, err)
 	}
-	return sent["code"]
+	return sent
+}
+
+func codeIn(t *testing.T, body string) int {
+	t.Helper()
+	code, err := strconv.Atoi(failureIn(t, body).Code)
+	if err != nil {
+		t.Fatalf("save_failed body: %q %v", body, err)
+	}
+	return code
+}
+
+func TestSaveFailedIsTakenByTheBrainWithItsMessageAndPlace(t *testing.T) {
+	s := newSaveRig(t, false)
+	s.importer.err = exerciseModel.ErrExerciseForbidden.WithPublicContext("field", "tasks[0].name").WithContext("internal", "secret").Err()
+	_, _ = s.save(t)
+	bodies := failedBodies(s)
+	if len(bodies) != 1 || s.accepted != 1 {
+		t.Fatalf("the brain did not take it: %v", bodies)
+	}
+	told := failureIn(t, bodies[0])
+	if told.Message != exerciseModel.ErrExerciseForbidden.Err().StatusCode().Message() || len(told.Context) != 1 || told.Context["field"] != "tasks[0].name" {
+		t.Fatalf("told: %+v", told)
+	}
+}
+
+func TestAnInternalFailureTellsTheBrainNoDetail(t *testing.T) {
+	s := newSaveRig(t, false)
+	s.importer.err = model.ErrPlatform.WithError(errors.New("database host unreachable")).WithMessage("Failed to write the row").Err()
+	_, _ = s.save(t)
+	bodies := failedBodies(s)
+	if len(bodies) != 1 || s.accepted != 1 {
+		t.Fatalf("save_failed: %v", bodies)
+	}
+	if told := failureIn(t, bodies[0]); told.Message != "The module could not be saved" || told.Context != nil {
+		t.Fatalf("told: %+v", told)
+	}
 }
 
 func TestAFailedSynchronousImportTellsTheBrainWithTheStableCode(t *testing.T) {
@@ -1010,13 +1069,16 @@ func TestAFailedBackgroundImportTellsTheBrainWithTheJobsCode(t *testing.T) {
 	if len(failedBodies(s)) != 0 {
 		t.Fatal("not failed yet")
 	}
-	s.importer.setJob(exerciseUseCase.ImportJobView{State: exerciseModel.ImportJobFailed, Error: &exerciseModel.ImportJobError{Code: 70995}})
+	s.importer.setJob(exerciseUseCase.ImportJobView{State: exerciseModel.ImportJobFailed, Error: &exerciseModel.ImportJobError{Code: 70995, Message: "no room", Context: map[string]any{"file": "a.img"}}})
 	if err := s.uc.SettleSaves(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	bodies := failedBodies(s)
-	if len(bodies) != 1 || codeIn(t, bodies[0]) != 70995 {
+	if len(bodies) != 1 || codeIn(t, bodies[0]) != 70995 || s.accepted != 1 {
 		t.Fatalf("save_failed: %v", bodies)
+	}
+	if told := failureIn(t, bodies[0]); told.Message != "no room" || told.Context["file"] != "a.img" {
+		t.Fatalf("told: %+v", told)
 	}
 	if r, _ := s.saves.row("s1"); r.State != assistantModel.SaveFailed || !r.Notified || r.FailureCode != 70995 {
 		t.Fatalf("row: %+v", r)
