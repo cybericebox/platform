@@ -35,7 +35,7 @@
     "geist": "^1.10.0",
     "isomorphic-dompurify": "^4.10.0",
     "lexical": "0.54.0",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.95.0",
     "next": "16.5.3",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
@@ -64,7 +64,7 @@
     "tailwindcss": "4.3.5",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "5.1.2"
   },
   "engines": {
