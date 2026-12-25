@@ -25594,6 +25594,56 @@ const docTemplate = `{
                 }
             }
         },
+        "/exercises/format-guide": {
+            "get": {
+                "description": "The text of the guide button \"for a language model\" and of the authoring assistant. ETag with 304.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "The description of the module document format, as given to a language model",
+                "parameters": [
+                    {
+                        "enum": [
+                            "uk",
+                            "en"
+                        ],
+                        "type": "string",
+                        "description": "uk (default) or en",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.formatGuideResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/import": {
             "post": {
                 "description": "200 with the created tasks; an archive naming device image files is stored as a file and imported\nin the background: 202 {JobID} (see GET /exercises/import/jobs/{jobID}).\nThis raw multipart route is legacy all-NEW. Target selections/UPDATE use the immutable UploadID/FileID routes so confirmation binds the same source.",
@@ -25710,7 +25760,7 @@ const docTemplate = `{
                 "tags": [
                     "exercises"
                 ],
-                "summary": "The example task document as text: the commented YAML and the same content as JSON",
+                "summary": "The example task document as text (commented YAML and JSON) and the laboratory examples of the guide",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -52469,6 +52519,12 @@ const docTemplate = `{
         "exercise.exampleDocumentResponse": {
             "type": "object",
             "properties": {
+                "Examples": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.formatExampleResponse"
+                    }
+                },
                 "Json": {
                     "type": "string"
                 },
@@ -53088,6 +53144,37 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "VersionID": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.formatExampleResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                },
+                "TitleEN": {
+                    "type": "string"
+                },
+                "TitleUK": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.formatGuideResponse": {
+            "type": "object",
+            "properties": {
+                "Language": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                },
+                "Version": {
                     "type": "string"
                 }
             }

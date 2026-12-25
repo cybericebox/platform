@@ -492,6 +492,7 @@ var routes = map[string]Need{
 	"GET /exercises/files/:fileID/inline":                                                                    oneOf(rights.ModuleFiles),
 	"GET /exercises/files/:fileID/meta":                                                                      oneOf(rights.ModuleFiles),
 	"GET /exercises/flag-policy":                                                                             oneOf(rights.ModuleList),
+	"GET /exercises/format-guide":                                                                            oneOf(rights.ModuleList),
 	"POST /exercises/import":                                                                                 oneOf(rights.ModuleImport),
 	"GET /exercises/import/example":                                                                          oneOf(rights.ModuleImport),
 	"GET /exercises/import/example/document":                                                                 oneOf(rights.ModuleImport),

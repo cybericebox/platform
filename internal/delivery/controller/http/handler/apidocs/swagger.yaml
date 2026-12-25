@@ -11142,6 +11142,10 @@ definitions:
     type: object
   exercise.exampleDocumentResponse:
     properties:
+      Examples:
+        items:
+          $ref: '#/definitions/exercise.formatExampleResponse'
+        type: array
       Json:
         type: string
       Yaml:
@@ -11597,6 +11601,26 @@ definitions:
       ExerciseName:
         type: string
       VersionID:
+        type: string
+    type: object
+  exercise.formatExampleResponse:
+    properties:
+      Name:
+        type: string
+      Text:
+        type: string
+      TitleEN:
+        type: string
+      TitleUK:
+        type: string
+    type: object
+  exercise.formatGuideResponse:
+    properties:
+      Language:
+        type: string
+      Text:
+        type: string
+      Version:
         type: string
     type: object
   exercise.hintDTO:
@@ -36054,6 +36078,38 @@ paths:
       summary: Size, chunk layout and hash of a stored file (start of a chunked download)
       tags:
       - exercises
+  /exercises/format-guide:
+    get:
+      description: The text of the guide button "for a language model" and of the
+        authoring assistant. ETag with 304.
+      parameters:
+      - description: uk (default) or en
+        enum:
+        - uk
+        - en
+        in: query
+        name: lang
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.formatGuideResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The description of the module document format, as given to a language
+        model
+      tags:
+      - exercises
   /exercises/import:
     post:
       consumes:
@@ -36142,8 +36198,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/response.Response'
-      summary: 'The example task document as text: the commented YAML and the same
-        content as JSON'
+      summary: The example task document as text (commented YAML and JSON) and the
+        laboratory examples of the guide
       tags:
       - exercises
   /exercises/import/jobs:

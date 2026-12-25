@@ -1,0 +1,50 @@
+# Title: A connection back to the participant
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: зворотне зʼєднання"
+  description: "Пристрій сам зʼєднується з компʼютером учасника."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: report
+            name: "Прийми звіт"
+            description: "Запусти слухач на своєму компʼютері й на сторінці {{sender}} вкажи свою VPN-адресу та порт."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: sender, kind: external.link, device_name: sender, access: http}
+        topology:
+          devices:
+            # Without reverse_connections the device could only answer the participant, never call.
+            - {name: vpn-1, type: vpn_gateway, reverse_connections: true}
+            - name: sender
+              type: node
+              image: python:3.13-alpine
+              command: [python, /app/send.py]
+              access: [{kind: http, port: 8080, protocol: http}]
+              interfaces:
+                - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+              bootstrap:
+                files:
+                  - {path: /app/flag.txt, content: "{{task.report}}", mode: "0400"}
+                  - path: /app/send.py
+                    content: |
+                      import http.server, socket, urllib.parse
+                      class Page(http.server.BaseHTTPRequestHandler):
+                          def do_GET(self):
+                              query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                              body = b"?host=YOUR_VPN_ADDRESS&port=4444"
+                              try:
+                                  if query:
+                                      with socket.create_connection((query["host"][0], int(query["port"][0])), timeout=5) as link:
+                                          link.sendall(open("/app/flag.txt", "rb").read())
+                                      body = b"sent"
+                              except Exception as error:
+                                  body = str(error).encode()
+                              self.send_response(200)
+                              self.end_headers()
+                              self.wfile.write(body)
+                      http.server.ThreadingHTTPServer(("", 8080), Page).serve_forever()
+          connections:
+            - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: sender, interface: eth0}]

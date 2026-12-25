@@ -1,0 +1,62 @@
+# Title: A DNS server of the scenario
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: власний DNS"
+  description: "Імена в мережі дає DNS-сервер, який є частиною сценарію."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: by_name
+            name: "Знайди сервер за іменем"
+            description: "Сторінка {{portal}} читає файли з сервера files.corp.lan. Прапор на ньому."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: portal, kind: external.link, device_name: portal, access: http}
+        topology:
+          devices:
+            - name: portal
+              type: node
+              image: nginx:1.27
+              command: [nginx, -g, "daemon off;"]
+              access: [{kind: http, port: 80, protocol: http}]
+              interfaces: [{name: eth0, ip: {type: static, addresses: [10.10.10.10/24]}}]
+              bootstrap:
+                files:
+                  - path: /etc/nginx/conf.d/default.conf
+                    content: |
+                      server {
+                          listen 80;
+                          resolver 10.10.10.53;
+                          location / {
+                              set $files files.corp.lan;
+                              proxy_pass http://$files;
+                          }
+                      }
+            - name: dns
+              type: node
+              image: coredns/coredns:1.12.0
+              command: [/coredns, -conf, /etc/coredns/Corefile]
+              interfaces: [{name: eth0, ip: {type: static, addresses: [10.10.10.53/24]}}]
+              bootstrap:
+                files:
+                  - path: /etc/coredns/Corefile
+                    content: |
+                      .:53 {
+                          hosts {
+                              10.10.10.20 files.corp.lan
+                          }
+                      }
+            - name: files
+              type: node
+              image: busybox:1.37
+              command: [httpd, -f, -p, "80", -h, /srv]
+              interfaces: [{name: eth0, ip: {type: static, addresses: [10.10.10.20/24]}}]
+              bootstrap:
+                files: [{path: /srv/index.html, content: "{{task.by_name}}"}]
+            - {name: sw1, type: unmanaged-switch}
+          connections:
+            - endpoints: [{kind: device, device: portal, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/1}]
+            - endpoints: [{kind: device, device: dns, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/2}]
+            - endpoints: [{kind: device, device: files, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/3}]

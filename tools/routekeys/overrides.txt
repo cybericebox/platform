@@ -3,6 +3,7 @@
 # "-METHOD /api/path | reason" retires a route of A.3 that the platform no longer mounts.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
 # spec: 83580d5e49a72263df33a3ab0edde11582f6d801
++GET /api/exercises/format-guide | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog | the description of the module format for a language model; the same rule as the list of modules (owner wish 2026-12-25)
 +GET /api/brain/connection | keys: cyberbrain.settings.read @ platform | the connection to Cyber Brain made in the admin panel (owner decision 2026-12-24); right brain.connection, held by full access only
 +POST /api/brain/connection | keys: cyberbrain.settings.update @ platform | connect or reconnect Cyber Brain (owner decision 2026-12-24)
 +POST /api/brain/connection/check | keys: cyberbrain.settings.update @ platform | check the Cyber Brain connection now (owner decision 2026-12-24)
