@@ -7,8 +7,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabAllocationRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabAllocationRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // reservationEnder is the optional part of the resource gate that tells when the event's reservation window ends.

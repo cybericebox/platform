@@ -8,23 +8,23 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 // JoinEvent records a self-service join attempt. The registration window is

@@ -9,13 +9,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
 )
 
 // The start by the button and the extension (parts of an event, wave 2). Every moment here comes from the clock of the

@@ -10,14 +10,14 @@ import (
 	"github.com/gofrs/uuid" //nolint:depguard // the uuid package of the whole repository
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/internal/useCase/retention"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/useCase/retention"
 )
 
 type fixedPolicy struct{}

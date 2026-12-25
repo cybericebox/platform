@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // asksAKey reports whether the declaration names a key beyond the ones every signed-in person or visitor holds.

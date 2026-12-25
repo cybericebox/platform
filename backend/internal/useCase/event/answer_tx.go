@@ -7,9 +7,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // finishWait is how long an answer pauses before it looks again whether the finish by hand is written.

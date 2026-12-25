@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 // columnSolves is the column or filter field name of that table.

@@ -5,9 +5,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 )
 
 // sensitiveDays is the number the form shows next to a sensitive question: how long after the event the answer is kept.

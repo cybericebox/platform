@@ -8,12 +8,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labCheckModel "github.com/cybericebox/backend/internal/model/labCheck"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	"github.com/cybericebox/backend/pkg/err"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labCheckModel "github.com/cybericebox/platform/backend/internal/model/labCheck"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // LabCheckStore keeps the manual runs of checks that were asked for (the rate limit). Nil: a manual run is refused.

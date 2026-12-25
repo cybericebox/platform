@@ -12,15 +12,15 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	payloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/token"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	payloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/token"
 )
 
 func newSignupUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *token.Client, *fakeNotifier) {

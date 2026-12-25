@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 )
 
 // An invitation does not outlive the rights of its author, and does not outlive the author's account either: a blocked author.

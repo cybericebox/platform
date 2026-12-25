@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/pkg/exercisecheck"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
 )
 
 // A node without an image cannot be published; the draft is still imported. Each such node is named, beside whatever

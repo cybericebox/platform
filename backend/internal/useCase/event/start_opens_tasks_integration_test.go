@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // Static tasks of a team that forms by itself at the start are prepared before it and open at the start moment:

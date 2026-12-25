@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/useCase/assistant"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain/brainfake"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantStatsRepo"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/assistant"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // The wire samples of the brain's local end-to-end runs live in <repo>/testdata/brain/wire (see its README). Every file is the

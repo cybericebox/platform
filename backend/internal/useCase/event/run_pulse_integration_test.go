@@ -8,15 +8,15 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
 )
 
 type pulseFixture struct {

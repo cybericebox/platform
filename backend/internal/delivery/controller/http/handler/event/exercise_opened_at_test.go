@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The list of the attachments tells when the button of a big task was pressed, and null before.

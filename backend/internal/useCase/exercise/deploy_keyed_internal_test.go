@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // Tasks with options or spellings pin no value, so a test run judges them by their key, as an event does.

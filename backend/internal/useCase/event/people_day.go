@@ -10,17 +10,17 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // The organiser's operations on people on the day of the event (spec event-redesign.md, «Organiser»). Most of them exist

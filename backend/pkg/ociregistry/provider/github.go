@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cybericebox/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
 type gitHub struct {

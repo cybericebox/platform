@@ -7,12 +7,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventFormRepo "github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	eventRepo "github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	eventFormRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
+	eventRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
 )
 
 const (

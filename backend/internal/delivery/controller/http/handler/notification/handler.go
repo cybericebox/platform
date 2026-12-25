@@ -3,15 +3,15 @@ package notification
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/catalog"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/inbox"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/pulse"
-	notificationSettings "github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/settings"
-	statsHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/stats"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/template"
-	testHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/test"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/catalog"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/pulse"
+	notificationSettings "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/settings"
+	statsHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/stats"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/template"
+	testHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/notification/test"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 type (

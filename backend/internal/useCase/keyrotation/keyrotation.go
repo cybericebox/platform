@@ -13,9 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/keyRotationRepo"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/keyRotationRepo"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // ErrUnknownFamily: the family names no key of the platform.

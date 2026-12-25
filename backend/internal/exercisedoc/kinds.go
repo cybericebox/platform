@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // archiveSchemaTheory is the document version with theory tasks and the answer kinds that list what is right. A document

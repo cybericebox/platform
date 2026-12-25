@@ -14,8 +14,7 @@ laboratory, while the laboratory also works on its own.
 - [Configuration](#configuration)
 - [Second factor and key rotation](#second-factor-and-key-rotation)
 - [Development](#development)
-- [Releases](#releases)
-- [License](#license)
+- [Contributing and licence](#contributing-and-licence)
 
 ## What it does
 
@@ -69,7 +68,7 @@ River jobs on the same PostgreSQL database (`internal/jobs`).
 ## Run locally
 
 1. Start PostgreSQL, plus an object store and a mail catcher if you need them.
-2. Create a git-ignored `.env` in the repository root with the settings below. Never commit it.
+2. Create a git-ignored `.env` in `backend/` with the settings below. Never commit it.
 3. Start the daemon:
 
 ```bash
@@ -169,15 +168,10 @@ Rules to keep in mind:
 
 - Edit the SQL in `internal/delivery/repository/postgres/queries`, then regenerate. Never edit generated files.
 - Add a Ukrainian text to `error-catalog/errors.uk.json` for every new error.
-- The laboratory module version is pinned in `go.mod`. To build against a local `../../laboratory`, run `mise run work`.
+- The laboratory module version is pinned in `go.mod`. To build against a local `../../../laboratory`, run `mise run work`.
 
-The branch cycle (`mise run dev-start`, `mise run dev-push`, `mise run dev-done`) is described in [CONTRIBUTING.md](CONTRIBUTING.md).
+The branch cycle (`mise run dev-start`, `mise run dev-push`, `mise run dev-done`) is described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Releases
+## Contributing and licence
 
-Branches, pull requests, release candidates, promotion and the retention of old releases are described in
-[CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
+Branches, checks and releases are the same for all parts: [CONTRIBUTING.md](../CONTRIBUTING.md). Licence: [Apache 2.0](../LICENSE).

@@ -7,14 +7,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/pkg/secret"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/temporalCodeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // payloadTTL outlives every River retry of a notify job (backoff stays well under it); the retention

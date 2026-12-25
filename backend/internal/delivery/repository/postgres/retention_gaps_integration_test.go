@@ -9,10 +9,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userExportRepo"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userExportRepo"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func rgCount(t *testing.T, db *testhelpers.TestDB, sql string, args ...any) (n int) {

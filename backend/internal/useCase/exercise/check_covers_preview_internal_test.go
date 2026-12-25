@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	appErr "github.com/cybericebox/backend/pkg/err"
-	"github.com/cybericebox/backend/pkg/exercisecheck"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
 )
 
 // Whatever the preview of an import says about the document, pkg/exercisecheck says too: the two run the same checks, and

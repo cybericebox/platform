@@ -1,8 +1,8 @@
 package eventAnalytics
 
 import (
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
 )
 
 // denseSeries lays the stored (non-empty) buckets over every bucket of the

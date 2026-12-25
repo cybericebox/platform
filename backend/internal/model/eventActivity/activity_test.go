@@ -7,13 +7,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	pkgerr "github.com/cybericebox/backend/pkg/err"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
+	pkgerr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 var at = time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)

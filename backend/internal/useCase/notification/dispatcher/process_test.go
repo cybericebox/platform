@@ -10,16 +10,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	"github.com/cybericebox/backend/internal/model/notification"
-	"github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/model/notification/types"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	dispatcherUseCase "github.com/cybericebox/backend/internal/useCase/notification/dispatcher"
-	"github.com/cybericebox/backend/internal/useCase/notification/dispatcher/mocks"
-	"github.com/cybericebox/backend/pkg/tools"
-	"github.com/cybericebox/backend/pkg/worker"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	"github.com/cybericebox/platform/backend/internal/model/notification"
+	"github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/model/notification/types"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	dispatcherUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/dispatcher"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/dispatcher/mocks"
+	"github.com/cybericebox/platform/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/pkg/worker"
 )
 
 // setup creates a dispatcher use case with no handlers wired.

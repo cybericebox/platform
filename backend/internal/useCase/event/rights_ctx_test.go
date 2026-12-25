@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 )
 
 // staffRights gives the person everything at the event while holds says so.

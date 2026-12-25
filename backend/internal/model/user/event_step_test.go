@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 func TestEventStep(t *testing.T) {

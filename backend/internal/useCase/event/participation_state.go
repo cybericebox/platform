@@ -3,10 +3,10 @@ package event
 import (
 	"time"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/platform/backend/internal/model/taskAccess"
 )
 
 // ParticipationReason says why a participation action is unavailable. The

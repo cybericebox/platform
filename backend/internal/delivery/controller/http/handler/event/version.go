@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // The version of a setting is the moment it was last written. A read answers with it in the ETag header; a write may send

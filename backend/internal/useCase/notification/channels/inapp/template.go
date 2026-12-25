@@ -7,14 +7,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/inAppTemplateRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/notificationSettingsRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	_ "github.com/cybericebox/backend/internal/model/notification/types/payloads"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/inAppTemplateRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/notificationSettingsRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	_ "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
 )
 
 type NotificationInAppTemplateUseCase struct {

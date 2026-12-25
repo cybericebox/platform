@@ -9,9 +9,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	siteModel "github.com/cybericebox/backend/internal/model/site"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	siteModel "github.com/cybericebox/platform/backend/internal/model/site"
 )
 
 // A session limited to one event (sign-in with an entry code) is let through on the routes listed here and on no

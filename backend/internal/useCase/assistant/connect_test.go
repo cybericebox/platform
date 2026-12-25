@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/useCase/assistant"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain/brainfake"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/useCase/assistant"
 )
 
 // panelRig has no BRAIN_*: the connection is made in the panel only.

@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
 )
 
 func TestCredentialIsCheckedOnlyAfterItsLayerMarkedIt(t *testing.T) {

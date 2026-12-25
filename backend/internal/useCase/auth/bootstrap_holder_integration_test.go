@@ -8,14 +8,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/token"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/token"
 )
 
 // The configured address is given full access only while nobody holds it: once somebody else does, neither the start of

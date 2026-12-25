@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	"github.com/cybericebox/backend/internal/model/notification/branding"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	"github.com/cybericebox/platform/backend/internal/model/notification/branding"
 )
 
 // AssetKind distinguishes the brand logo from an uploaded file.

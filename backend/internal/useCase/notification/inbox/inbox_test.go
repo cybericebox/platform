@@ -12,12 +12,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	"github.com/cybericebox/backend/internal/useCase/notification/inbox"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 func TestListInbox_PaginatesAndMapsReadState(t *testing.T) {

@@ -12,11 +12,11 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // memFiles is the file store: bytes by id.

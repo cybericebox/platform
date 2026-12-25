@@ -5,7 +5,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // Secrets guard modes.

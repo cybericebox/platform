@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // archiveSchema is the version of the document's `schema` key: the import reads only it and the export always writes it.

@@ -6,10 +6,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	coverModel "github.com/cybericebox/backend/internal/model/cover"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // ── catalog DTOs ──

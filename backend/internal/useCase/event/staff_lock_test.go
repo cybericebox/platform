@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // Every path that creates or approves a participation takes the lock of the person at the event and looks for staff

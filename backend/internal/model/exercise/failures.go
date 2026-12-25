@@ -4,7 +4,7 @@ import (
 	"errors"
 	"iter"
 
-	appErr "github.com/cybericebox/backend/pkg/err"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // The checks of this package are written once, as a run over everything they look at. A Validate function returns the

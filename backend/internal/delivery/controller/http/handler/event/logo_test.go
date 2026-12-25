@@ -11,8 +11,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type logoStreamFake struct{ eventHandler.IUseCase }

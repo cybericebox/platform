@@ -7,11 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	"github.com/cybericebox/backend/pkg/labaccess"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/labview"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 // labLinkOpener is the optional web-link capability of the use case. It is

@@ -9,12 +9,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // sensitiveData gives the captain a registration answer with a sensitive question, a file uploaded to it, and the team an

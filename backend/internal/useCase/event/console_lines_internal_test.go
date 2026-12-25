@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // consoleInfra is an infrastructure that only answers the console-line question.

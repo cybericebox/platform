@@ -11,16 +11,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	signalOutboxRepo "github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/model/usertext"
-	signalUseCase "github.com/cybericebox/backend/internal/useCase/signal"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	signalOutboxRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/signalOutboxRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	eventStaffModel "github.com/cybericebox/platform/backend/internal/model/eventStaff"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	signalUseCase "github.com/cybericebox/platform/backend/internal/useCase/signal"
 )
 
 // MaxHeadReasonLength bounds the reason of a change of the head, in characters.

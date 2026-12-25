@@ -8,8 +8,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantSessionRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantSessionRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // A chat session is found by its author only, cannot be taken over by its id, and leaves with the account.

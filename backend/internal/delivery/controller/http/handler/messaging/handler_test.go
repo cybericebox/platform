@@ -13,14 +13,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
-	broadcastUseCase "github.com/cybericebox/backend/internal/useCase/notification/broadcast"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	broadcastUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/broadcast"
 )
 
 // permProtection lets a request through only when its X-Perms header lists the

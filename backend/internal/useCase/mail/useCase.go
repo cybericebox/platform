@@ -12,18 +12,18 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/dispatchRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/mailRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/model"
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/pkg/email"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/dispatchRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/mailRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // ErrNotConfigured is the delivery error when neither the database nor the

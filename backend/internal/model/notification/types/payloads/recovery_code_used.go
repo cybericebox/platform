@@ -3,7 +3,7 @@ package notificationPayloads
 import (
 	"encoding/json"
 
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 // RecoveryCodeUsedPayload tells the owner that a one-time recovery code signed in to the account, how many codes are

@@ -2,18 +2,18 @@ package event_test
 
 import (
 	"context"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // shownTask is what a team saw of one task on its board.

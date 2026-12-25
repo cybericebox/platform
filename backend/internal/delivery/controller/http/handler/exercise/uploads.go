@@ -9,10 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // Resumable chunked upload. A request body is limited to 100 MB at the edge, so a file goes up in chunks of at most

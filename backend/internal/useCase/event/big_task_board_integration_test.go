@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // setPlace sets the place of the fixture's big task in the event.

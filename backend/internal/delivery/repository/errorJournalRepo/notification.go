@@ -3,9 +3,9 @@ package errorJournalRepo
 import (
 	"context"
 	"errors"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
-	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
+	errorJournalUseCase "github.com/cybericebox/platform/backend/internal/useCase/errorJournal"
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"

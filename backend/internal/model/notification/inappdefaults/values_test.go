@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
-	"github.com/cybericebox/backend/internal/model/usertext"
+	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 )
 
 // A text of the platform among the variables is put in English; data stays as it is.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 )
 
 // An account whose set-up is not finished may enter an event with an entry code. Before anything of the event opens it

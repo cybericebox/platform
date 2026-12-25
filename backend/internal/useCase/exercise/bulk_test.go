@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // bulkOutcome is "changed", "deny" or the unexpected error of one item.

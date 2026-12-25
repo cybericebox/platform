@@ -8,10 +8,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A correction accepts one more set of options beside the key: earlier and later answers with it get full credit, what

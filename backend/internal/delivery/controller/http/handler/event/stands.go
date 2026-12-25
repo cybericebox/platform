@@ -6,15 +6,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/cybericebox/backend/pkg/labaccess"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/labview"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 type standsResponse struct {

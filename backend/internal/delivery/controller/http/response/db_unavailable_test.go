@@ -15,9 +15,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/pkg/overload"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/pkg/overload"
 )
 
 func serveStoredError(failure error, canceled bool) (*httptest.ResponseRecorder, *gin.Context) {

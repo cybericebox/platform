@@ -7,7 +7,7 @@ import (
 
 	"go.uber.org/mock/gomock"
 
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
 )
 
 // notRebound lists the repositories a use case keeps on its pool on purpose after withTx. It is empty: a repository added

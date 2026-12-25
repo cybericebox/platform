@@ -10,13 +10,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	eventHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // accessContractUC answers the checks of the handlers: readErr for a right that only looks, manageErr for one that

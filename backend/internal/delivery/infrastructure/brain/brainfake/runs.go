@@ -13,7 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // Runs is the run side of the fake brain: StartRun, UploadMaterials, RunEvents, PostVerdict, PostLabFacts and StopRun. A test

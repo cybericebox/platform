@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A theory task is read and not credited: it is worth nothing, keeps a personal mark, holds nothing back and is not

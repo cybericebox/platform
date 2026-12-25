@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Only the attempt that solved the task carries the task's points in the

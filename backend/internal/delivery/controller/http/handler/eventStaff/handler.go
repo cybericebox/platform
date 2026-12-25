@@ -10,13 +10,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	eventStaffUseCase "github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
 )
 
 type IUseCase interface {

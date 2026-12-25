@@ -8,9 +8,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/passkeyRepo"
-	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/passkeyRepo"
+	passkeyModel "github.com/cybericebox/platform/backend/internal/model/passkey"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func newPasskey(user uuid.UUID, n int) passkeyModel.Passkey {

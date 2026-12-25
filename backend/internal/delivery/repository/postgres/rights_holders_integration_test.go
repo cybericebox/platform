@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Only an account in use holds anything, whether the role is its own or a group's: blocking or deleting it takes every

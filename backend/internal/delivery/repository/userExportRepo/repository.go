@@ -10,9 +10,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.

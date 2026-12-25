@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Migration 0315 names the creator of a catalog module its owner and gives the owners of events the use of what their

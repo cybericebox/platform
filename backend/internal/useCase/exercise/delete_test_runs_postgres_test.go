@@ -8,16 +8,16 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/testDeployRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 type testRunFixture struct {

@@ -7,12 +7,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // GetOwnParticipantAnswers returns the approved caller's latest registration

@@ -3,8 +3,8 @@ package event_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabObservationRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabObservationRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	"testing"
 	"time"
 )

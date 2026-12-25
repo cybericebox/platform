@@ -51,7 +51,7 @@ func TestNothingReadsTheOldRoleColumnsAndTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const row = "github.com/cybericebox/backend/internal/delivery/repository/postgres.User"
+	const row = "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres.User"
 	seen := 0
 	for _, pkg := range loaded {
 		if len(pkg.Errors) > 0 {

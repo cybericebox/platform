@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	liberr "github.com/cybericebox/backend/pkg/err"
+	liberr "github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
+	"github.com/cybericebox/platform/backend/internal/model"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
 )
 
 const (

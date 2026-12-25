@@ -8,12 +8,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
-	"github.com/cybericebox/backend/internal/model"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	labActivityUseCase "github.com/cybericebox/backend/internal/useCase/labActivity"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantRunRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	labActivityUseCase "github.com/cybericebox/platform/backend/internal/useCase/labActivity"
 )
 
 const (

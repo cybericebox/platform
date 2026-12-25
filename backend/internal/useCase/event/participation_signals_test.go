@@ -10,12 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type recordingSignalPublisher struct {

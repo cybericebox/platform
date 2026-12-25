@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // vpnAccessMock is the reads one request for the personal VPN profile makes before the profile itself.

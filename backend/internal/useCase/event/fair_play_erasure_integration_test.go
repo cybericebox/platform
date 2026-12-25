@@ -10,10 +10,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // eraseFairPlay runs every erasure step of fair play as the daily job does at the moment at.

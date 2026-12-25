@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.

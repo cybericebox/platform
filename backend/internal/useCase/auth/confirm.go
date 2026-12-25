@@ -6,9 +6,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // confirmation says what the step-up of an account with a second factor has to be made with.

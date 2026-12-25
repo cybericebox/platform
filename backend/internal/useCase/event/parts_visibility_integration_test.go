@@ -8,8 +8,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // The public read of the big tasks knows which of them belong to a part for chosen teams (the rule that keeps them off a public

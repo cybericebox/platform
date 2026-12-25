@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // The lists an organizer or the person reads name the solo team of an individual event by the person (the pseudonym), never by the

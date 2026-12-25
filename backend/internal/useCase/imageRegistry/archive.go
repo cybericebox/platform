@@ -9,9 +9,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/model"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	"github.com/cybericebox/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/internal/model"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
 // Images inside a task archive (`image: {file: …}`). The import reads each image file of the archive twice, straight

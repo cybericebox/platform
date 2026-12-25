@@ -6,9 +6,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // fullSnapshot: six teams in places 1..6, each with one solve of its own task,

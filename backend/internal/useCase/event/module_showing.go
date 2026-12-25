@@ -7,15 +7,15 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
 )
 
 // The notices about the modules go this long before the planned start, and once right after it.

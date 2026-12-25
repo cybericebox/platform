@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 func runWindow() eventModel.RunWindow {

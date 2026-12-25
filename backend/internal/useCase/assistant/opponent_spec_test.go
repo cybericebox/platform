@@ -16,9 +16,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 const pullSecret = "short-lived-pull-token-9f2c"

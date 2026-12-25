@@ -7,7 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // addressOf is the address a request names a person by: what was typed, or the address of the chosen account. Both go

@@ -8,8 +8,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func (f *flagAttemptFixture) bigTaskID(t *testing.T) uuid.UUID {

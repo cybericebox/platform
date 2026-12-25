@@ -11,12 +11,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/delivery/repository/vpnRepo"
-	"github.com/cybericebox/backend/internal/model"
-	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/pkg/secret"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/vpnRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	vpnModel "github.com/cybericebox/platform/backend/internal/model/vpn"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // IRepository is the narrow data port the vpnRepo wraps (the sqlc Querier

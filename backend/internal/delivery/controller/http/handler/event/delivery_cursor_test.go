@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestDeliveryCursorRoundTrip(t *testing.T) {

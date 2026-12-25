@@ -6,7 +6,7 @@ import (
 
 	"google.golang.org/grpc/codes"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 // The stream is reopened with after_seq = the last stored event, and anything at or below it that the brain sends again is

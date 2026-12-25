@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 type fakeUseCase struct {

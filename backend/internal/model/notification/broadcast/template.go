@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
 )
 
 // MaxTemplates bounds the templates one scope lists (the picker shows them all).

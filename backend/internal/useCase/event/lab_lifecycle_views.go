@@ -1,7 +1,7 @@
 package event
 
 import (
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	"github.com/gofrs/uuid"
 	"strconv"
 	"time"

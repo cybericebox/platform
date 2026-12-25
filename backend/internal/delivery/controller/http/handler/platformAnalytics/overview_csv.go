@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/cybericebox/backend/internal/model/usertext"
-	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	platformAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformAnalytics"
 )
 
 // csvPrevious prints the previous period's value; empty for all time.

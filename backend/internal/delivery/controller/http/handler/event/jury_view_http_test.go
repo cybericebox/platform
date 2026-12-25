@@ -10,7 +10,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A juror who is no organiser reads the appeals and the reports a case is tied to, and the timeline of the teams a case names; an

@@ -9,18 +9,18 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventStandRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labAccessSyncRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStandRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labAccessSyncRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestTeamGroupCleanupIsQueuedWithoutChallengeLabs(t *testing.T) {

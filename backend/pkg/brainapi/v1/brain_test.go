@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // TestServiceMethods fails when the Brain service of the contract loses or gains a method.

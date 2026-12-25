@@ -6,9 +6,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
 )
 
 // A person chosen from the search is named by their account: the same rules as for their address apply.

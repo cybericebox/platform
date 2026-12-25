@@ -7,12 +7,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userExportRepo"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	fairplayUseCase "github.com/cybericebox/backend/internal/useCase/fairplay"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userExportRepo"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	fairplayUseCase "github.com/cybericebox/platform/backend/internal/useCase/fairplay"
 )
 
 type fairplayFixture struct {

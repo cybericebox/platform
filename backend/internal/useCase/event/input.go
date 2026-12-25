@@ -2,20 +2,20 @@ package event
 
 import (
 	"encoding/json"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	challengeAttemptModel "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 type CreateEventInput struct {

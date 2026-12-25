@@ -7,8 +7,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
 // imageConfigs answers with the stored start configuration of each image; every other call of the registry is unused.

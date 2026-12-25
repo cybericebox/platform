@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/pkg/email"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"

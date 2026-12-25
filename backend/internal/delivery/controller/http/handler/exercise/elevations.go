@@ -7,11 +7,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
 )
 
 // requestElevation godoc

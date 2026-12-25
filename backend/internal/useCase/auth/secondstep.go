@@ -10,12 +10,12 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // Whoever has a second factor is asked for it at every sign-in that did not prove one: the first step (password,

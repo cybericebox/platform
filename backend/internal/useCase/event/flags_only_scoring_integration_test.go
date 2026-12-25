@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // Only a task answered by a flag earns points and a place. Every surface of the results reads the one scoring function:

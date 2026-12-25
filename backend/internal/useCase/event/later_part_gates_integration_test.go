@@ -11,16 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type laterPartTask struct {

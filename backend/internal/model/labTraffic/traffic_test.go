@@ -1,7 +1,7 @@
 package labTraffic
 
 import (
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 	"testing"
 	"time"
 

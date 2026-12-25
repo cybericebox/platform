@@ -11,8 +11,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 type Queries interface {

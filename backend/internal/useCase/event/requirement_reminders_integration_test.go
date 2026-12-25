@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 )
 
 func (f *flagAttemptFixture) notices(t *testing.T, signalType string) int {

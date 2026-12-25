@@ -10,9 +10,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/mailRepo"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/mailRepo"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestCreateProviderImportsSuccessfulUnsavedTestsOnlyOnce(t *testing.T) {

@@ -8,13 +8,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // ResultsAccess carries optional request identity for an event-wide result

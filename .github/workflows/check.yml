@@ -1,0 +1,165 @@
+name: Check
+
+# A PR into develop or into a release line (release/X.Y): tests plus the image build of the parts the change touches (.github/scripts/route.py).
+# Nothing is published and nothing is written to a registry: a check runs the code of the pull request, so it holds no Docker Hub credential
+# (those are secrets of the environments "candidate", "release" and "build") and pulls public images anonymously.
+# Into a line, backend/go.mod must pin a laboratory release or candidate (job "Laboratory pin").
+# main takes only the pull requests of Promote, which have their own gate (main-gate.yml, "Main gate"). The required check here is "Check passed":
+# there is no paths filter on the workflow, so it always reports.
+on:
+  pull_request:
+    # edited: a pull request that is moved from develop to a line (a new base) has to be checked again against the line
+    types: [ opened, synchronize, reopened, edited ]
+    branches: [ develop, 'release/*' ]
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.c.outputs.code }}
+      backend: ${{ steps.c.outputs.backend }}
+      id: ${{ steps.c.outputs.id }}
+      admin: ${{ steps.c.outputs.admin }}
+      exercises: ${{ steps.c.outputs.exercises }}
+      event: ${{ steps.c.outputs.event }}
+      sites: ${{ steps.c.outputs.sites }}
+      images: ${{ steps.c.outputs.images }}
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Which parts changed
+        id: c
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if files=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA"); then
+            python3 .github/scripts/route.py <<<"$files" >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/route.py --all </dev/null >> "$GITHUB_OUTPUT"
+          fi
+
+  scripts:
+    name: Release helpers
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the pinned tools (mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Tests of .github/scripts and scripts/dev.sh
+        run: mise run test-scripts
+      - name: shellcheck, actionlint and the secret scan of the history
+        run: |
+          mise run lint:ci
+          mise run lint:leaks
+
+  test-backend:
+    name: Test backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    uses: ./.github/workflows/test-backend.yml
+
+  test-id:
+    name: Test id
+    needs: changes
+    if: needs.changes.outputs.id == 'true'
+    uses: ./.github/workflows/test-id.yml
+
+  test-admin:
+    name: Test admin
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    uses: ./.github/workflows/test-admin.yml
+
+  test-exercises:
+    name: Test exercises
+    needs: changes
+    if: needs.changes.outputs.exercises == 'true'
+    uses: ./.github/workflows/test-exercises.yml
+
+  test-event:
+    name: Test event
+    needs: changes
+    if: needs.changes.outputs.event == 'true'
+    uses: ./.github/workflows/test-event.yml
+
+  lab-pin:
+    name: Laboratory pin
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' && startsWith(github.base_ref, 'release/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Laboratory is pinned to a release or a candidate
+        working-directory: backend
+        run: ../.github/scripts/lab-pin.sh require-candidate
+
+  image:
+    name: Image ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Laboratory pin
+        if: matrix.name == 'backend'
+        id: lab
+        working-directory: backend
+        run: |
+          echo "version=$(../.github/scripts/lab-pin.sh version)" >> "$GITHUB_OUTPUT"
+          echo "source=$(../.github/scripts/lab-pin.sh contract-source)" >> "$GITHUB_OUTPUT"
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: |
+            LABORATORY_VERSION=${{ steps.lab.outputs.version }}
+            LABORATORY_CONTRACT_SOURCE=${{ steps.lab.outputs.source }}
+          push: false
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=registry,ref=${{ matrix.image }}:buildcache-release
+
+  passed:
+    name: Check passed
+    if: ${{ always() }}
+    needs: [ changes, scripts, test-backend, test-id, test-admin, test-exercises, test-event, lab-pin, image ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac

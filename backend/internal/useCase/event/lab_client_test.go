@@ -3,20 +3,20 @@ package event
 import (
 	"context"
 	"errors"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
-	"github.com/cybericebox/backend/pkg/labaccess"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	vpnModel "github.com/cybericebox/platform/backend/internal/model/vpn"
+	"github.com/cybericebox/platform/backend/pkg/labaccess"
 )
 
 type clientStore struct {

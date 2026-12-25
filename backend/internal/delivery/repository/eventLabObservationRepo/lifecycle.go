@@ -2,9 +2,9 @@ package eventLabObservationRepo
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	"github.com/gofrs/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
 	"time"

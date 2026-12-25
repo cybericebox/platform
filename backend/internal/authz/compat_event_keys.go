@@ -1,6 +1,6 @@
 package authz
 
-import "github.com/cybericebox/backend/internal/authz/rights"
+import "github.com/cybericebox/platform/backend/internal/authz/rights"
 
 // eventKeyRights names, for every event key the panel of an event still asks by (GET /events/:id/manage/access), the
 // rights that stand for it; one of them is enough. It lives until the panel asks by rights.

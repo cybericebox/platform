@@ -5,9 +5,9 @@ package audit
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
 )
 
 const rightKey = "adminAuditRight"

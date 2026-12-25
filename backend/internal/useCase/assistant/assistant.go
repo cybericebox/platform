@@ -19,12 +19,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
-	"github.com/cybericebox/backend/internal/model"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	"github.com/cybericebox/backend/pkg/agentcrypto"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	"github.com/cybericebox/platform/backend/internal/model"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	"github.com/cybericebox/platform/backend/pkg/agentcrypto"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 const (

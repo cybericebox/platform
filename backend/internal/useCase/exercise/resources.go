@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 )
 
 // ResourceTotals is what a topology or a task version needs: its container devices and their CPU and memory.

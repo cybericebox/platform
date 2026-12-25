@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 )
 
 func TestNew_PreservesReceivedTime(t *testing.T) {

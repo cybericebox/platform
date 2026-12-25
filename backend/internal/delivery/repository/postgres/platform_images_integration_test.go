@@ -9,11 +9,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/imageRegistryRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/mediaRepo"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/imageRegistryRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/mediaRepo"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // Uploading the same image again refreshes its row (one row per digest and tag): the tag collector's grace

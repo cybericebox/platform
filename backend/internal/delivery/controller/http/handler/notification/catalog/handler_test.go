@@ -9,10 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	_ "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	_ "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // fakeProt satisfies IProtection; RequirePermission is a no-op pass-through.

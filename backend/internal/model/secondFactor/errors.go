@@ -3,9 +3,9 @@ package secondFactorModel
 import (
 	"net/http"
 
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // Error-code convention: see internal/model/auth/errors.go. Enforced by `mise run lint:errors`.

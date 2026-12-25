@@ -6,9 +6,9 @@ import (
 	"sort"
 	"testing"
 
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	_ "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	_ "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 var (

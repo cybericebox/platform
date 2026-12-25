@@ -1,8 +1,8 @@
 package exercise
 
 import (
-	"github.com/cybericebox/backend/internal/exercisedoc"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/exercisedoc"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 var workingImportVersion = exerciseModel.WorkingImportVersion

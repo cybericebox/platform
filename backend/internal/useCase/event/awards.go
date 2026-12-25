@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/challengeAttemptRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // solveMovesOthers reports whether a solve of this task, or taking one back, changes the points of other teams

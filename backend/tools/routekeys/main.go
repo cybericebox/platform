@@ -11,7 +11,7 @@
 //
 // Usage (from the repository root, after a change of the spec or of overrides.txt):
 //
-//	go run ./tools/routekeys -spec ../../docs/internal-docs/platform/specs/access-control-design.md
+//	go run ./tools/routekeys -spec ../../../docs/internal-docs/platform/specs/access-control-design.md
 package main
 
 import (
@@ -27,13 +27,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/authz"
 )
 
 const defaultOut = "internal/delivery/controller/http/handler/testdata/routes.expected-keys"
 
 func main() {
-	spec := flag.String("spec", "../../docs/internal-docs/platform/specs/access-control-design.md", "the access spec")
+	spec := flag.String("spec", "../../../docs/internal-docs/platform/specs/access-control-design.md", "the access spec")
 	overrides := flag.String("overrides", "tools/routekeys/overrides.txt", "owner and review decisions")
 	out := flag.String("out", defaultOut, "the expected declarations")
 	commit := flag.String("spec-commit", "", "the spec commit to record (default: the last commit of the spec file)")

@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"time"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 	"github.com/gofrs/uuid"
 )
 

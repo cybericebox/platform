@@ -6,10 +6,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 // emailPreviewRequest is a template draft to render; it need not be saved.

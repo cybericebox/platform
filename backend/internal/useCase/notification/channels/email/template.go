@@ -6,16 +6,16 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/broadcastRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/notificationSettingsRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	_ "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/render"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/broadcastRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/emailTemplateRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/notificationSettingsRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	_ "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
 )
 
 type NotificationEmailTemplateUseCase struct {

@@ -9,12 +9,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
-	"github.com/cybericebox/backend/internal/model"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/secondFactorRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // securityPage is where the letters about the protection of an account lead: the sign-in and security part of the profile.

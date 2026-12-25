@@ -11,10 +11,10 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
-	"github.com/cybericebox/backend/pkg/overload"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
+	"github.com/cybericebox/platform/backend/pkg/overload"
 )
 
 // ErrorHandler is River's error handler: it reports to the installed error journal reporter. It never changes how a

@@ -1,4 +1,4 @@
-# admin-frontend
+# Admin
 
 The platform panel of Cyber&nbsp;ICE&nbsp;Box. Platform administrators use it to manage users, events, labs, agents,
 notifications and platform settings, and to read analytics and the audit log.
@@ -78,7 +78,7 @@ field; saving is never blocked. The format is in `retention.schema.json`, with a
 | `npm test` | Unit tests (Vitest with Testing Library) |
 | `npm run check:cfg` | Checks that config placeholders survive the build |
 | `npm run check:ds` | Fails if a copied design-system file was edited by hand |
-| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (needs a `daemon` checkout at `../daemon`) |
+| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (reads `../backend/error-catalog`) |
 
 `scripts/test-nginx-tls.sh` checks the container's TLS and client-certificate modes (needs Docker).
 
@@ -97,10 +97,6 @@ mounted. The config is in `deploy/nginx/`; `deploy/nginx-entrypoint.sh` validate
 on a bad combination. At start, `deploy/csp.sh` hashes the inline scripts and writes the Content Security Policy
 header; the origin of the retention file is the only extra `connect-src` source.
 
-## Releases and contributing
+## Contributing and licence
 
-Branches, pull requests and releases: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
+Branches, checks and releases are the same for all parts: [CONTRIBUTING.md](../CONTRIBUTING.md). Licence: [Apache 2.0](../LICENSE).

@@ -8,14 +8,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnswerFileRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnswerFileRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 )
 
 // Team fields use the same document and answer validation as participant

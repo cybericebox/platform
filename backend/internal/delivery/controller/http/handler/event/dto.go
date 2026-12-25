@@ -2,19 +2,19 @@ package event
 
 import (
 	"encoding/json"
-	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
-	"github.com/cybericebox/backend/pkg/pagination"
+	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type eventResponse struct {

@@ -9,7 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 )
 
 // StaffVisibleSettingKey is the platform setting (app_settings, a JSON boolean) that lets event staff see the findings. While

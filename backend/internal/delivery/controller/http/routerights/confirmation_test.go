@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/routerights"
 )
 
 // Every change that takes a right with a second factor says whether it asks a confirmation: a new one cannot be left

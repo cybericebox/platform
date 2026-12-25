@@ -19,10 +19,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // HeaderRequestID carries the request id in and out.

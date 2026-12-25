@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 )
 
 // txGuard records the statements sent to the pool while a transaction is held: by its context, or by the goroutine that
@@ -81,7 +81,7 @@ func (g *txGuard) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.
 	ofCode := false
 	for {
 		frame, more := frames.Next()
-		if strings.Contains(frame.Function, "cybericebox/backend/internal/") && !strings.HasSuffix(frame.File, ".sql.go") {
+		if strings.Contains(frame.Function, "cybericebox/platform/backend/internal/") && !strings.HasSuffix(frame.File, ".sql.go") {
 			ofCode = ofCode || !strings.HasSuffix(frame.File, "_test.go") && !strings.Contains(frame.File, "/testhelpers/")
 			path = append(path, frame.File[strings.LastIndex(frame.File, "/internal/")+1:]+":"+strconv.Itoa(frame.Line))
 		}

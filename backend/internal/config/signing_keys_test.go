@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 const (

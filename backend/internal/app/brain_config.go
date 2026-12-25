@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/useCase"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/useCase"
 )
 
 // withBrainConfig hands the cyber-brain settings (BRAIN_*) to the use cases. Without them the assistant use case sees no

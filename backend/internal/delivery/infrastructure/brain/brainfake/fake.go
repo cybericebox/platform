@@ -24,7 +24,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // Tenant is the CN of every certificate the fake issues.

@@ -2,15 +2,15 @@ package postgres_test
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/model/eventContent/testutil"
+	"github.com/cybericebox/platform/backend/internal/model/eventContent/testutil"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventContentRepo"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestEventPageDraftsPublishAndNavigationOrderRoundTrip(t *testing.T) {

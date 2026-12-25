@@ -6,11 +6,11 @@ import (
 	"context"
 	"time"
 
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 
 	"github.com/riverqueue/river"
 
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 )
 
 type IUseCase interface {

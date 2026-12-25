@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
 // QuestionCorrection is a correction of a broken question and the people it is told to: the members of the teams

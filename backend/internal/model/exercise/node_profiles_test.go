@@ -11,8 +11,8 @@ import (
 
 	labnames "github.com/cybericebox/laboratory/pkg/names"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
 )
 
 func TestDevice_FormerContainerLoadsAsNodeWithContainerProfile(t *testing.T) {

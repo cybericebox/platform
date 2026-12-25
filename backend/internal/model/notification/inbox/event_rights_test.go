@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/model/notification/emaildefaults"
-	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model/notification/emaildefaults"
+	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 // aboutAnEvent reports whether the type is a notification about one event.

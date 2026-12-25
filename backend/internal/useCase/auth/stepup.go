@@ -9,9 +9,9 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
+	"github.com/cybericebox/platform/backend/internal/model"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	temporalCodeModel "github.com/cybericebox/platform/backend/internal/model/temporalCode"
 )
 
 // StepUpRequest is one confirmation: a passkey assertion (CeremonyID + Credential, from BeginPasskeyStepUp), a code of

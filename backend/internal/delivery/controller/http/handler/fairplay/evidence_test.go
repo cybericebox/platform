@@ -10,10 +10,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	fairplayUseCase "github.com/cybericebox/backend/internal/useCase/fairplay"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	fairplayUseCase "github.com/cybericebox/platform/backend/internal/useCase/fairplay"
 )
 
 type fakeUseCase struct {

@@ -12,10 +12,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // checkedForm creates a required form with one question that the organizer checks, and delivers it to the captain; it holds

@@ -10,14 +10,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	"github.com/cybericebox/backend/internal/model/notification/branding"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/emailTemplateRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	"github.com/cybericebox/platform/backend/internal/model/notification/branding"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 type fixedEventBrand struct{ brand emailUseCase.Brand }

@@ -7,13 +7,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // ownResultsPage publishes a page with a results block.

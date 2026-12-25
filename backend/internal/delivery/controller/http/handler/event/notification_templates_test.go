@@ -9,12 +9,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	eventHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/event"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type templateContractUC struct {

@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 const (

@@ -24,13 +24,13 @@ func TestContentCaptionPosterAndSubtitles(t *testing.T) {
 		block ContentBlock
 		field string
 	}{
-		"a caption of a file":        {ContentBlock{Type: ContentFile, FileID: newID(), Name: "a.zip", Caption: "x"}, "content[1].caption"},
-		"a caption of two lines":     {ContentBlock{Type: ContentImage, FileID: newID(), Name: "a.png", Caption: "a\nb"}, "content[1].caption"},
-		"a poster of a picture":      {ContentBlock{Type: ContentImage, FileID: newID(), Name: "a.png", Poster: ref}, "content[1].poster"},
-		"a poster without a file":    {ContentBlock{Type: ContentVideo, FileID: newID(), Name: "a.mp4", Poster: &AttachmentRef{Name: "p.png"}}, "content[1].poster"},
-		"a poster with a path":       {ContentBlock{Type: ContentVideo, FileID: newID(), Name: "a.mp4", Poster: &AttachmentRef{FileID: newID(), Name: "../p"}}, "content[1].poster"},
-		"subtitles of an embed":      {ContentBlock{Type: ContentEmbed, Provider: EmbedVimeo, VideoID: "123456789", Subtitles: ref}, "content[1].subtitles"},
-		"subtitles without a name":   {ContentBlock{Type: ContentVideo, FileID: newID(), Name: "a.mp4", Subtitles: &AttachmentRef{FileID: newID()}}, "content[1].subtitles"},
+		"a caption of a file":      {ContentBlock{Type: ContentFile, FileID: newID(), Name: "a.zip", Caption: "x"}, "content[1].caption"},
+		"a caption of two lines":   {ContentBlock{Type: ContentImage, FileID: newID(), Name: "a.png", Caption: "a\nb"}, "content[1].caption"},
+		"a poster of a picture":    {ContentBlock{Type: ContentImage, FileID: newID(), Name: "a.png", Poster: ref}, "content[1].poster"},
+		"a poster without a file":  {ContentBlock{Type: ContentVideo, FileID: newID(), Name: "a.mp4", Poster: &AttachmentRef{Name: "p.png"}}, "content[1].poster"},
+		"a poster with a path":     {ContentBlock{Type: ContentVideo, FileID: newID(), Name: "a.mp4", Poster: &AttachmentRef{FileID: newID(), Name: "../p"}}, "content[1].poster"},
+		"subtitles of an embed":    {ContentBlock{Type: ContentEmbed, Provider: EmbedVimeo, VideoID: "123456789", Subtitles: ref}, "content[1].subtitles"},
+		"subtitles without a name": {ContentBlock{Type: ContentVideo, FileID: newID(), Name: "a.mp4", Subtitles: &AttachmentRef{FileID: newID()}}, "content[1].subtitles"},
 	} {
 		err := validateKind(theoryWith(c.block))
 		require.ErrorIs(t, err, ErrTheoryContentInvalid.Err(), name)

@@ -4,7 +4,7 @@
 // plane only.
 //
 // HOME: the generated Go is committed in the PUBLIC platform backend repo as package
-// github.com/cybericebox/backend/pkg/brainapi/v1 (the backend repo is public and its CI cannot fetch a
+// github.com/cybericebox/platform/backend/pkg/brainapi/v1 (the backend repo is public and its CI cannot fetch a
 // private module). The private Brain imports the SAME package, so it gets no backend internals — only
 // this generated contract compiles into it. The .proto is AUTHORED by the Brain side and landed into
 // that package by the backend; both generate from one source of truth.
@@ -2978,7 +2978,7 @@ const file_brain_proto_rawDesc = "" +
 	"\vGetOpponent\x12(.cybericebox.brain.v1.GetOpponentRequest\x1a\".cybericebox.brain.v1.OpponentSpec\x12T\n" +
 	"\bPushData\x12%.cybericebox.brain.v1.PushDataRequest\x1a!.cybericebox.brain.v1.PushDataAck\x12Z\n" +
 	"\x11UploadTaskArchive\x12\".cybericebox.brain.v1.ArchiveChunk\x1a\x1f.cybericebox.brain.v1.UploadAck(\x01\x12V\n" +
-	"\bRequests\x12#.cybericebox.brain.v1.RequestAnswer\x1a!.cybericebox.brain.v1.ServerFrame(\x010\x01B;Z9github.com/cybericebox/backend/pkg/brainapi/v1;brainapiv1b\x06proto3"
+	"\bRequests\x12#.cybericebox.brain.v1.RequestAnswer\x1a!.cybericebox.brain.v1.ServerFrame(\x010\x01BDZBgithub.com/cybericebox/platform/backend/pkg/brainapi/v1;brainapiv1b\x06proto3"
 
 var (
 	file_brain_proto_rawDescOnce sync.Once

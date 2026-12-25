@@ -3,7 +3,7 @@ package taskAccessModel
 import (
 	"testing"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 func running() Facts {

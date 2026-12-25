@@ -7,9 +7,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // One person may download their data dataExportLimit times in dataExportInterval: a file the browser did not save can be
@@ -45,10 +45,10 @@ func (u *AuthUseCase) ExportMyData(
 	out := &userModel.DataExport{
 		ExportedAt: time.Now().UTC(),
 		Profile: userModel.ExportProfile{
-			ID:        user.ID,
-			Email:     user.Email,
-			FirstName: user.FirstName,
-			LastName:  user.LastName,
+			ID:             user.ID,
+			Email:          user.Email,
+			FirstName:      user.FirstName,
+			LastName:       user.LastName,
 			Role:           strings.Join(roles[userID], ", "),
 			Status:         string(user.Status),
 			EmailConfirmed: user.EmailConfirmed,

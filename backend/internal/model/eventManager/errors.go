@@ -1,9 +1,9 @@
 package eventManagerModel
 
 import (
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // EventManagerObjectCode — next free detail code: 8

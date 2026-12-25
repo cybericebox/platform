@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // The role and blocked counts are the admin stats' own statements; the

@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // archiveInvalid is the one place ErrArchiveInvalid is raised; reason is shown to the author.

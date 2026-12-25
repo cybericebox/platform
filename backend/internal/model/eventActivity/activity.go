@@ -11,11 +11,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 )
 
 type Kind string

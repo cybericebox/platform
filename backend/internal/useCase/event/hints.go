@@ -6,16 +6,16 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventCorrectionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 )
 
 // UnlockHint opens one hint of a board challenge for the caller's whole

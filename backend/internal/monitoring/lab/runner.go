@@ -14,8 +14,8 @@ import (
 	"github.com/rs/zerolog/log"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	labMonitoringModel "github.com/cybericebox/backend/internal/model/labMonitoring"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
 )
 
 const advisoryLockKey int64 = 0x434943454c41424d // "CICELABM"

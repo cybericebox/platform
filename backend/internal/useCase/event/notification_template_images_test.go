@@ -13,14 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	"github.com/cybericebox/backend/internal/model/notification/branding"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	"github.com/cybericebox/backend/internal/useCase/event"
-	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	"github.com/cybericebox/platform/backend/internal/model/notification/branding"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
+	emailUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/email"
 )
 
 // templateMediaFake is an in-memory emailUseCase.TemplateMedia for Event

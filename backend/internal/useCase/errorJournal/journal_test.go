@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	"github.com/cybericebox/backend/pkg/telegram"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	"github.com/cybericebox/platform/backend/pkg/telegram"
 )
 
 var ctx = context.Background()

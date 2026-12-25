@@ -8,16 +8,16 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	"github.com/cybericebox/backend/internal/useCase/retention"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/useCase/retention"
 )
 
 var now = time.Date(2026, 9, 29, 3, 0, 0, 0, time.UTC)

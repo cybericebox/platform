@@ -1,8 +1,8 @@
 package exerciseModel
 
 import (
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // The warnings of a module: codes for what is told and refuses nothing (see warnings.go).

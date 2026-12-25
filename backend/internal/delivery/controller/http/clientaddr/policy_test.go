@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/clientaddr"
 )
 
 // testCA is a self-signed CA certificate; chain is what a verified connection of that CA reports.

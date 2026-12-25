@@ -57,8 +57,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/cybericebox/backend/internal/exercisedoc"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/exercisedoc"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // Stage says what a problem keeps from happening.

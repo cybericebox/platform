@@ -13,14 +13,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/model"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 type (

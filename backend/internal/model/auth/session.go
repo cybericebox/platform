@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model/clientip"
+	"github.com/cybericebox/platform/backend/internal/model/clientip"
 )
 
 // Session represents a session stored in the database.

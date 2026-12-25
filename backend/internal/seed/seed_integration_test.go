@@ -11,10 +11,10 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	"github.com/cybericebox/backend/internal/seed"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/pkg/password"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/seed"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/pkg/password"
 )
 
 func newSeeder(t *testing.T) (*seed.Seeder, *testhelpers.TestDB) {

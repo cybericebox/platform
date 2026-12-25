@@ -10,11 +10,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	sessionPkg "github.com/cybericebox/backend/internal/session"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	sessionPkg "github.com/cybericebox/platform/backend/internal/session"
 )
 
 // fakeHashedPassword is a valid bcrypt hash used for constant-time comparison

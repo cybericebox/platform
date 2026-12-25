@@ -6,15 +6,15 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/platform/backend/internal/model/taskAccess"
 	"github.com/gofrs/uuid"
 )
 

@@ -8,11 +8,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/siteBannerRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/siteBannerRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
 )
 
 type Dependencies struct {

@@ -1,6 +1,6 @@
 package inappdefaults
 
-import "github.com/cybericebox/backend/internal/model/usertext"
+import "github.com/cybericebox/platform/backend/internal/model/usertext"
 
 // Some variables of a notification are texts of the platform itself, not data: the reason of a readiness alarm, the
 // name of a ready role, the sentence of a head change and the neutral messages of fair play. The emitters give them

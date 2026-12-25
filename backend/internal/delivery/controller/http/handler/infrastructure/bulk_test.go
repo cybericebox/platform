@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	infrastructureUseCase "github.com/cybericebox/backend/internal/useCase/infrastructure"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	infrastructureUseCase "github.com/cybericebox/platform/backend/internal/useCase/infrastructure"
 )
 
 type bulkBody struct {

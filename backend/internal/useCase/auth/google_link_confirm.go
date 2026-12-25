@@ -16,15 +16,15 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/googleLinkTicketRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/limits"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/pkg/oauth"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/googleLinkTicketRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/limits"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/pkg/oauth"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // A Google identity that signed in with the verified address of an existing account is linked and signed in at once

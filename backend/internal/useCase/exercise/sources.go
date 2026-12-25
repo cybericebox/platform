@@ -14,10 +14,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/exercisedoc"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/exercisedoc"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 // The sources of a module travel in the reserved folder sources/ of its task folder. No document may link a file in

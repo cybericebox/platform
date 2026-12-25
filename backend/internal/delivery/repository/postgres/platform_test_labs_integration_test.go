@@ -7,12 +7,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/platformStandRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformStandRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/testDeployRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // The platform test-lab list reads every author's deploys with the exercise

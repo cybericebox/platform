@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 var now = time.Date(2026, 7, 12, 12, 0, 0, 0, time.UTC)

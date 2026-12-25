@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/routerights"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // Whoever is asked to confirm is told what: a route that asks has the code of its action.

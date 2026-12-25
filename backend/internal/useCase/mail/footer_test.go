@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 func requireFooter(t *testing.T, msg email.Message, supportEmail string) {

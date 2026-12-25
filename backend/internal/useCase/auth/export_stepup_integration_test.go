@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	"github.com/cybericebox/backend/internal/useCase/auth"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // A session downloads the data after a confirmation on it, the password one for an account without a factor.

@@ -1,0 +1,19 @@
+# gitleaks: the secret scan of `mise run lint:leaks` over the whole history (of the five old repositories too).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures (fake keys and tokens) and the self-signed localhost certificate of the 2025 manifests"
+paths = ['''_test\.go$''', '''^(backend/)?internal/testhelpers/''', '''^(backend/)?deploy/manifests/certificates\.yaml$''']
+
+[[allowlists]]
+description = "Content hashes of the design-system files"
+paths = ['''^(id/)?src/styles/ds/(manifest|ds\.lock)\.json$''']
+
+[[allowlists]]
+description = "Content hashes of the design-system files"
+paths = ['''^(admin/)?src/styles/ds/(manifest|ds\.lock)\.json$''']
+
+[[allowlists]]
+description = "Test fixtures"
+paths = ['''\.test\.tsx?$''']

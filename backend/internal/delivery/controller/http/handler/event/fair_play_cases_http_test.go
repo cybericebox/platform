@@ -9,9 +9,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/event"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type fairPlayHTTPUC struct {

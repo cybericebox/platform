@@ -7,9 +7,9 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/pkg/ociregistry"
-	"github.com/cybericebox/backend/pkg/ociregistry/provider"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry/provider"
 )
 
 const (

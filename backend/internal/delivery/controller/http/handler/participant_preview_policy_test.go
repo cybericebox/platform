@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	"strings"
 	"testing"
 )

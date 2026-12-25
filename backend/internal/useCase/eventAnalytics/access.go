@@ -5,10 +5,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/model"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // EventAnalyticsAccess is what the viewer may see in the event's analytics, by their rights at the event. Which routes

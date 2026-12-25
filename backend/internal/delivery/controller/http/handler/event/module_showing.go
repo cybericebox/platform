@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 )
 
 type showingRequest struct {

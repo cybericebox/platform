@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
 )
 
 // Deleting an account takes its roles and group memberships with it, in the same change and with the journal; the last

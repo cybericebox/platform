@@ -5,9 +5,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 func ratingFixture() (red, blue, green uuid.UUID, cells []scoreboardRepo.RatingCell, stages []eventModel.Stage, board []ScoreboardEntryView) {

@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 func randomScreenToken(t *testing.T) string {

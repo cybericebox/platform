@@ -6,13 +6,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventFormRepo "github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	eventFormRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // FormAssignmentView is one delivery rule of a form with what it blocks and whether the gates hold now.

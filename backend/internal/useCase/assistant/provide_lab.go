@@ -9,13 +9,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
-	pkgerr "github.com/cybericebox/backend/pkg/err"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
+	pkgerr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // More refusals of an outbox request, next to the ones in outbox.go.

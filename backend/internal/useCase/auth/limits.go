@@ -4,10 +4,10 @@ import (
 	"math"
 	"time"
 
-	"github.com/cybericebox/backend/internal/limits"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/pkg/err"
-	"github.com/cybericebox/backend/pkg/ratelimit"
+	"github.com/cybericebox/platform/backend/internal/limits"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/ratelimit"
 )
 
 // The abuse limits of the auth flows (config.LimitsConfig, LIMIT_* env keys).

@@ -2,21 +2,21 @@ package event
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labBindingRepo"
 	"sort"
 	"time"
 
 	"github.com/gofrs/uuid"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 // StandDetailView is one team stand with the live state of each of its Labs: launch queue,

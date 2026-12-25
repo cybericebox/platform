@@ -7,8 +7,8 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The deliveries of a form come by pages with a cursor; the plain list is still the first page, so a screen that never heard of

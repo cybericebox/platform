@@ -10,11 +10,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 )
 
 // IElevations is the data port of the resource elevation requests (satisfied by *exerciseRepo.Repository).

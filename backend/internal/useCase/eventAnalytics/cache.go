@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/cybericebox/backend/internal/useCase/analyticsCache"
+	"github.com/cybericebox/platform/backend/internal/useCase/analyticsCache"
 )
 
 // Analytics reports are shared by every staff viewer of an event, and a

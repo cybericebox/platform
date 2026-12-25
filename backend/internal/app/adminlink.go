@@ -7,13 +7,13 @@ import (
 	"io"
 	"time"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/token"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/token"
 )
 
 // adminLinkIssuer is the part of the auth use case the admin-link command needs.

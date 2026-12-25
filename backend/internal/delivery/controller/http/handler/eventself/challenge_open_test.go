@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 func (fakeUseCase) MarkTheoryRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error { return nil }

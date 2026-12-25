@@ -8,7 +8,7 @@
 package taskAccessModel
 
 import (
-	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // State is the answer for one task.

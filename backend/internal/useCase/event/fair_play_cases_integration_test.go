@@ -14,11 +14,11 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/require"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/useCase/event"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type fairPlayFixture struct {

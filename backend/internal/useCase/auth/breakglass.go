@@ -7,11 +7,11 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 var (

@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/gin-gonic/gin"
 )
 

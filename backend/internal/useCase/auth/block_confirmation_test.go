@@ -8,12 +8,12 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 func unconfirmed(ctx context.Context) context.Context {

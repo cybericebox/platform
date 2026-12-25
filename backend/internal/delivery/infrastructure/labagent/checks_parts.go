@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // The mapping of one observation of a condition to the laboratory message (agent API contract 1.5, built-in observations

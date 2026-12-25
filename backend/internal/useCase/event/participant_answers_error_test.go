@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"testing"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	pkgerr "github.com/cybericebox/backend/pkg/err"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	pkgerr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 func TestMissingRequiredAnswerIsABadRequestNamingTheField(t *testing.T) {

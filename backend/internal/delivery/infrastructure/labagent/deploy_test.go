@@ -16,10 +16,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labAccessModel "github.com/cybericebox/platform/backend/internal/model/labAccess"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 )
 
 // fakeAgent is an in-memory LabManager: it records the requests and answers each item with the

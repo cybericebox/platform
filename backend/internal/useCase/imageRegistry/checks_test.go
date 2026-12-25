@@ -15,10 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
-	"github.com/cybericebox/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
 // recordingNotifier records the alerts a check raised.

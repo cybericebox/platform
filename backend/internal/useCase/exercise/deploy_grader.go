@@ -12,12 +12,12 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	testDeployRepo "github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
+	testDeployRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/testDeployRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labAccessModel "github.com/cybericebox/platform/backend/internal/model/labAccess"
 )
 
 // What the assistant's runs need of a test lab: to know when it is ready, to give a run its own WireGuard client (made

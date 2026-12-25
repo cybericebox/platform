@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventJournalRepo"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventJournalRepo"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
 
 // labelCollector gathers the ids a page of the log shows, by what they name, each once.

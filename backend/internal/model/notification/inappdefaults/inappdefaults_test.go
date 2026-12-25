@@ -6,12 +6,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/model/notification/emaildefaults"
-	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	_ "github.com/cybericebox/backend/internal/model/notification/types/payloads"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/render"
+	"github.com/cybericebox/platform/backend/internal/model/notification/emaildefaults"
+	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	_ "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
 )
 
 var banned = regexp.MustCompile(`(?i)поді[яїюй]|івент|імейл|кукі|noreply|\bcookie|CyberICEBox`)

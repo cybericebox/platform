@@ -3,8 +3,8 @@ package authModel
 import (
 	"time"
 
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // EventSessionState is what an event-only session depends on at this moment: the event and the person in it.

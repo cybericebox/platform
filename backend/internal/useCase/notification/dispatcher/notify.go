@@ -5,15 +5,15 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/dispatchRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
-	"github.com/cybericebox/backend/internal/model"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/pkg/tools"
-	"github.com/cybericebox/backend/pkg/worker"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/dispatchRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/temporalCodeRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/pkg/worker"
 )
 
 // Notify creates the dispatch row and enqueues the job. The template vars are

@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 )
 
 type Queries interface {
@@ -277,7 +277,6 @@ func (r *Repository) UnlocksAfter(ctx context.Context, teamChallengeID uuid.UUID
 func (r *Repository) FreezePoints(ctx context.Context, correctionID, eventID, eventChallengeID uuid.UUID) error {
 	return r.q.CreateCorrectionFrozenPoints(ctx, postgres.CreateCorrectionFrozenPointsParams{CorrectionID: correctionID, EventID: eventID, EventChallengeID: eventChallengeID})
 }
-
 
 // Members are the approved people of the given teams.
 func (r *Repository) Members(ctx context.Context, eventID uuid.UUID, teamIDs []uuid.UUID) ([]uuid.UUID, error) {

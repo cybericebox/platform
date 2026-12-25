@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/pkg/email"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 func TestReasonCode(t *testing.T) {

@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 // testdata/brain/edit holds the archive the platform gives the brain to edit an existing task (ExportTaskVersionForEdit): the

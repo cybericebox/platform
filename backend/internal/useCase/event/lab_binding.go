@@ -4,22 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	"sync"
 	"time"
 
 	"github.com/cybericebox/laboratory/pkg/vpnprobe"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
-	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/platform/backend/internal/model/taskAccess"
+	vpnModel "github.com/cybericebox/platform/backend/internal/model/vpn"
 )
 
 // GetOwnChallengeLabStatus exposes a Lab only after the exact team challenge

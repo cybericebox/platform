@@ -8,10 +8,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // The resource totals read only the size fields of the devices of the published version (or of the pinned

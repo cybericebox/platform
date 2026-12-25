@@ -7,15 +7,15 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttemptRepo "github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
-	teamChallengeRepo "github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/model"
-	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	"github.com/cybericebox/backend/pkg/pagination"
+	challengeAttemptRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/challengeAttemptRepo"
+	teamChallengeRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	challengeAttemptModel "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionAttemptsFilter) (SolutionAttemptsListResult, error) {

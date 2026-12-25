@@ -12,10 +12,10 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	authHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // registerCallback drives the register-intent Google callback against uc.

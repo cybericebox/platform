@@ -11,7 +11,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model/flagpattern"
+	"github.com/cybericebox/platform/backend/internal/model/flagpattern"
 )
 
 // Limits of the device runtime keys and of the variables. Each is part of the document contract.

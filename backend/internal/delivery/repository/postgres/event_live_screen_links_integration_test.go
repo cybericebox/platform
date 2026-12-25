@@ -8,10 +8,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/liveScreenRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/liveScreenRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func TestEventLiveScreenLinkIsOnePerScreen(t *testing.T) {

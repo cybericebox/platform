@@ -8,10 +8,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	taskAccessModel "github.com/cybericebox/platform/backend/internal/model/taskAccess"
 )
 
 // bigTaskNamed says a big task may be named on a public screen with its number of questions: the rule of the board

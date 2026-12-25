@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/protection"
 )
 
 const eventSessionPath = "testdata/routes.event-session"

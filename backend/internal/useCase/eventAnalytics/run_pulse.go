@@ -8,9 +8,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 )
 
 // The run pulse is what the organisers' "Now" page reads while an event runs: one read instead of five. It is computed

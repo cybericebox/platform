@@ -13,9 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.

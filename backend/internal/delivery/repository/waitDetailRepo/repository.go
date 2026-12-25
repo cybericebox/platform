@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 )
 
 type Repository struct{ db postgres.DBTX }

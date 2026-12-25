@@ -1,7 +1,7 @@
 package infrastructure
 
 import (
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 	"github.com/stretchr/testify/require"
 	"testing"
 )

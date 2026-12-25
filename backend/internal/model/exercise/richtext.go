@@ -7,7 +7,7 @@ import (
 	"iter"
 	"strings"
 
-	appErr "github.com/cybericebox/backend/pkg/err"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // A rich text (a description, a story, the text of a theory block, a hint) is a document of the editor:

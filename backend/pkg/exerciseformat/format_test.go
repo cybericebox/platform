@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/pkg/exercisecheck"
-	"github.com/cybericebox/backend/pkg/exerciseformat"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
+	"github.com/cybericebox/platform/backend/pkg/exerciseformat"
 )
 
 // notForAuthors are the names of the schema the text leaves out on purpose, each with its reason.

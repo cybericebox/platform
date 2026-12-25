@@ -15,14 +15,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository"
-	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	"github.com/cybericebox/backend/internal/loadtest"
-	sessionPkg "github.com/cybericebox/backend/internal/session"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	"github.com/cybericebox/platform/backend/internal/loadtest"
+	sessionPkg "github.com/cybericebox/platform/backend/internal/session"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 func main() {

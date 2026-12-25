@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
 )
 
 // EventExerciseUpdateTeam is a team whose stand the update would recreate.

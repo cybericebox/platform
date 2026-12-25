@@ -7,9 +7,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/brainConnectionRepo"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/brainConnectionRepo"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // There is one stored connection: a new one and the mark of a disconnect leave no other row, and a renewal of a

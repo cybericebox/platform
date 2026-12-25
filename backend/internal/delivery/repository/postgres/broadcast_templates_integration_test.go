@@ -10,13 +10,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/broadcastRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/broadcastRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func btInput(name string) broadcastModel.TemplateInput {

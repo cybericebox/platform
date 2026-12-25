@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tablePrefsModel "github.com/cybericebox/backend/internal/model/tablePrefs"
+	tablePrefsModel "github.com/cybericebox/platform/backend/internal/model/tablePrefs"
 )
 
 func TestTablePrefs_RoutesNeedASession(t *testing.T) {

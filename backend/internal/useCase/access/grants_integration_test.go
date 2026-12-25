@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
-	"github.com/cybericebox/backend/internal/useCase/access"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	accessRoleModel "github.com/cybericebox/platform/backend/internal/model/accessRole"
+	"github.com/cybericebox/platform/backend/internal/useCase/access"
 )
 
 // Giving a role again with an earlier end takes part of it away, so it needs the right to take it back.

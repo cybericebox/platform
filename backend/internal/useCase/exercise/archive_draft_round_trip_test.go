@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/useCase/exercise"
-	"github.com/cybericebox/backend/pkg/exerciseformat"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/pkg/exerciseformat"
 )
 
 // unfinishedVersions is a draft left unfinished in every place a draft save lets it be.

@@ -7,12 +7,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventActivityRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventActivityRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // anSecondTeam adds a team "Red" with one approved member and its board of

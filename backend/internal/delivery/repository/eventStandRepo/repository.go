@@ -12,14 +12,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 )
 
 type Queries interface {

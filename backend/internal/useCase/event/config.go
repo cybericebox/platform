@@ -9,16 +9,16 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventExerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRevealRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // GetEventConfig returns the event's config. Route gate: events.read.
@@ -172,51 +172,11 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 	var c eventConfigModel.EventConfig
 	// The checks of the change read in its transaction: a second connection asked for while it is held can stop a full pool.
 	err := u.inUnit(ctx, func(ctx context.Context, u *EventUseCase) (err error) {
-	c, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionConfigUpdated, func(cfg *eventConfigModel.EventConfig) error {
-		teamsChanged = !sameLimit(cfg.MaxTeams, in.MaxTeams)
-		participationChanged := in.Participation != nil && (cfg.Participation == nil || *cfg.Participation != *in.Participation)
-		teamSizeChanged := (in.MaxTeamSize != 0 && in.MaxTeamSize != cfg.MaxTeamSize) || !sameLimit(cfg.MinTeamSize, in.MinTeamSize)
-		if participationChanged || teamSizeChanged {
-			event, eventErr := u.events.GetByID(ctx, eventID)
-			if eventErr != nil {
-				if repositoryTools.IsObjectNotFoundError(eventErr) {
-					return eventModel.ErrEventNotFound.Err()
-				}
-				return model.ErrPlatform.WithError(eventErr).WithMessage("Failed to get event").Err()
-			}
-			published := event.Lifecycle.Configured && !now.Before(event.Lifecycle.PublishAt)
-			if published && teamSizeChanged {
-				return eventConfigModel.ErrTeamSizeLocked.Err()
-			}
-			if participationChanged {
-				if err := cfg.SetParticipation(*in.Participation, published, now, by); err != nil {
-					return err
-				}
-			}
-		}
-		if !u.acceptablePreviewPicture(eventID, in.PreviewPicture, cfg.PreviewPicture) {
-			return eventConfigModel.ErrPreviewPictureInvalid.Err()
-		}
-		if err := cfg.Update(in.toConfigInput(*cfg), now, by); err != nil {
-			return err
-		}
-		if in.ShowPartNamesBeforeOpen != nil {
-			cfg.ShowPartNamesBeforeOpen = *in.ShowPartNamesBeforeOpen
-		}
-		if in.BoardView != nil {
-			if !in.BoardView.Valid() {
-				return eventConfigModel.ErrBoardViewInvalid.Err()
-			}
-			cfg.BoardView = *in.BoardView
-		}
-		if in.LabPolicy != nil {
-			if err := cfg.SetLabPolicy(in.LabPolicy.Resolve(cfg.EffectiveLabPolicy()), now, by); err != nil {
-				return err
-			}
-		}
-		if in.TaskRevealMode != nil {
-			started := false
-			if *in.TaskRevealMode != cfg.TaskRevealMode {
+		c, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionConfigUpdated, func(cfg *eventConfigModel.EventConfig) error {
+			teamsChanged = !sameLimit(cfg.MaxTeams, in.MaxTeams)
+			participationChanged := in.Participation != nil && (cfg.Participation == nil || *cfg.Participation != *in.Participation)
+			teamSizeChanged := (in.MaxTeamSize != 0 && in.MaxTeamSize != cfg.MaxTeamSize) || !sameLimit(cfg.MinTeamSize, in.MinTeamSize)
+			if participationChanged || teamSizeChanged {
 				event, eventErr := u.events.GetByID(ctx, eventID)
 				if eventErr != nil {
 					if repositoryTools.IsObjectNotFoundError(eventErr) {
@@ -224,21 +184,61 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 					}
 					return model.ErrPlatform.WithError(eventErr).WithMessage("Failed to get event").Err()
 				}
-				started = event.Lifecycle.HasStarted(now)
+				published := event.Lifecycle.Configured && !now.Before(event.Lifecycle.PublishAt)
+				if published && teamSizeChanged {
+					return eventConfigModel.ErrTeamSizeLocked.Err()
+				}
+				if participationChanged {
+					if err := cfg.SetParticipation(*in.Participation, published, now, by); err != nil {
+						return err
+					}
+				}
 			}
-			if err := cfg.SetTaskRevealMode(*in.TaskRevealMode, started, now, by); err != nil {
+			if !u.acceptablePreviewPicture(eventID, in.PreviewPicture, cfg.PreviewPicture) {
+				return eventConfigModel.ErrPreviewPictureInvalid.Err()
+			}
+			if err := cfg.Update(in.toConfigInput(*cfg), now, by); err != nil {
 				return err
+			}
+			if in.ShowPartNamesBeforeOpen != nil {
+				cfg.ShowPartNamesBeforeOpen = *in.ShowPartNamesBeforeOpen
+			}
+			if in.BoardView != nil {
+				if !in.BoardView.Valid() {
+					return eventConfigModel.ErrBoardViewInvalid.Err()
+				}
+				cfg.BoardView = *in.BoardView
+			}
+			if in.LabPolicy != nil {
+				if err := cfg.SetLabPolicy(in.LabPolicy.Resolve(cfg.EffectiveLabPolicy()), now, by); err != nil {
+					return err
+				}
+			}
+			if in.TaskRevealMode != nil {
+				started := false
+				if *in.TaskRevealMode != cfg.TaskRevealMode {
+					event, eventErr := u.events.GetByID(ctx, eventID)
+					if eventErr != nil {
+						if repositoryTools.IsObjectNotFoundError(eventErr) {
+							return eventModel.ErrEventNotFound.Err()
+						}
+						return model.ErrPlatform.WithError(eventErr).WithMessage("Failed to get event").Err()
+					}
+					started = event.Lifecycle.HasStarted(now)
+				}
+				if err := cfg.SetTaskRevealMode(*in.TaskRevealMode, started, now, by); err != nil {
+					return err
+				}
+				if u.lifecycleControls {
+					return u.validateExistingGroupSizing(ctx, eventID, *cfg)
+				}
+				return nil
 			}
 			if u.lifecycleControls {
 				return u.validateExistingGroupSizing(ctx, eventID, *cfg)
 			}
 			return nil
-		}
-		if u.lifecycleControls {
-			return u.validateExistingGroupSizing(ctx, eventID, *cfg)
-		}
-		return nil
-	})
+		})
 		return err
 	})
 	if err != nil {

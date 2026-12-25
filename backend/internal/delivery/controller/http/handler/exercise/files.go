@@ -7,17 +7,17 @@ import (
 	"regexp"
 	"strconv"
 
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	mediaUseCase "github.com/cybericebox/platform/backend/internal/useCase/media"
 )
 
 // multipartOverheadSlack is added on top of the use case's own upload cap

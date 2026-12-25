@@ -8,11 +8,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabGroupRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabGroupRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 // groupLocator says which agent holds a lab group (the fleet).

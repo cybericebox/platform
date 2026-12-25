@@ -8,10 +8,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/model"
-	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	labTrafficModel "github.com/cybericebox/backend/internal/model/labTraffic"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
+	labTrafficModel "github.com/cybericebox/platform/backend/internal/model/labTraffic"
 )
 
 // usageSessionsPerUser bounds the session list of one participant; the totals

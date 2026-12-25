@@ -9,8 +9,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
 )
 
 type Queries interface {

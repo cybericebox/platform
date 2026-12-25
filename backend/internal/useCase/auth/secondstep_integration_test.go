@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
-	"github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/secondFactorRepo"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 func (e *factorEnv) sessions() int {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // The start configuration of a tools image is read from its registry with the brain's pull credential, and nothing is stored:

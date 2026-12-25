@@ -5,7 +5,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
-	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/config"
 )
 
 func TestRateLimitConfigDefaultsAndValidation(t *testing.T) {

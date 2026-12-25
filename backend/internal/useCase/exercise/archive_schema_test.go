@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 const archiveSchemaFile = brainFixtures + "/schema/cib-exercise-1.0.schema.json"

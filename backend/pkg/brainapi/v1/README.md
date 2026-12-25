@@ -1,6 +1,6 @@
 # brainapi/v1: the Brain gRPC contract
 
-Package `brainapiv1` (`github.com/cybericebox/backend/pkg/brainapi/v1`) is the gRPC contract between a client (the platform backend) and the Brain service: `brain.proto` and the Go generated from it (`brain.pb.go`, `brain_grpc.pb.go`).
+Package `brainapiv1` (`github.com/cybericebox/platform/backend/pkg/brainapi/v1`) is the gRPC contract between a client (the platform backend) and the Brain service: `brain.proto` and the Go generated from it (`brain.pb.go`, `brain_grpc.pb.go`).
 
 - `brain.proto` is authored by the Brain side and landed here as is. Do not edit it in this repository by hand; a change comes from the Brain side and goes through a pull request into this repository.
 - The Brain imports this package, so it imports only `google.golang.org/grpc` and `google.golang.org/protobuf` and nothing else of this module (a test enforces it).

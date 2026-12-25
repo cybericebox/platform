@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 const privacyFormDocument = `{"blocks":[

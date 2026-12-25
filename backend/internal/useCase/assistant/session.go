@@ -12,9 +12,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
-	"github.com/cybericebox/backend/internal/model"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	"github.com/cybericebox/platform/backend/internal/model"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 )
 
 const (

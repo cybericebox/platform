@@ -2,11 +2,11 @@ package labAccessSyncRepo_test
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/labAccessSyncRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labAccessSyncRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 	"google.golang.org/protobuf/encoding/protojson"

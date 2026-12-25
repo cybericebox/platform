@@ -3,10 +3,10 @@ package auth
 import (
 	"context"
 
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // PromoteSuperAdminIfDesignated ensures the configured SuperAdminEmail account,

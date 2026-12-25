@@ -6,15 +6,15 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
-	coverModel "github.com/cybericebox/backend/internal/model/cover"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/labview"
+	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 type ownChallengeResponse struct {

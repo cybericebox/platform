@@ -1,6 +1,6 @@
 package inboxModel
 
-import "github.com/cybericebox/backend/internal/authz/rights"
+import "github.com/cybericebox/platform/backend/internal/authz/rights"
 
 // eventStaffRights names, for every notification about an event that goes to its organisers, the right the notice is
 // about: only holders of that right through a role at the event get it.

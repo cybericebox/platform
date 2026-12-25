@@ -3,8 +3,8 @@ package exercise
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/pkg/exerciseformat"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/pkg/exerciseformat"
 )
 
 // formatGuideResponse is the description of the module document format in one language. Version changes with the text.

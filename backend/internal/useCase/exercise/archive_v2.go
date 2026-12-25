@@ -9,8 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 	"github.com/gofrs/uuid"
 )
 

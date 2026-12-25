@@ -3,7 +3,7 @@ package notificationTypes
 import (
 	"encoding/json"
 
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
 // labRevealTimeoutPayload is the alarm to the organizers of an event: the tasks of an all_ready set were shown after the

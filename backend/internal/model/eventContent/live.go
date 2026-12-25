@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/cybericebox/backend/internal/model/usertext"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 )
 
 // LiveLayout is the published or draft canvas for a projector/LED screen.

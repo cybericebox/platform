@@ -7,10 +7,10 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	media "github.com/cybericebox/backend/internal/useCase/media"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	media "github.com/cybericebox/platform/backend/internal/useCase/media"
 )
 
 // A stored file nobody uses is removed at once by the one who stored it: the row goes (only an unreferenced file of that owner),

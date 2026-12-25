@@ -9,11 +9,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
-	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
-	errpkg "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	accessGroupModel "github.com/cybericebox/platform/backend/internal/model/accessGroup"
+	eventStaffModel "github.com/cybericebox/platform/backend/internal/model/eventStaff"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
+	errpkg "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 func (f *fixture) give(ctx context.Context, mail string, role string, until *time.Time) error {

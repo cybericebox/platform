@@ -6,9 +6,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	assistantUseCase "github.com/cybericebox/backend/internal/useCase/assistant"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	assistantUseCase "github.com/cybericebox/platform/backend/internal/useCase/assistant"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 // BrainConnection is the connection to cyber-brain with the answer of its last check.

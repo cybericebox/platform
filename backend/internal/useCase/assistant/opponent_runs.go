@@ -10,13 +10,13 @@ import (
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc/codes"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
-	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
-	"github.com/cybericebox/backend/internal/model"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantRunRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 // The defaults of the budget every opponent run gets when the platform sets none.

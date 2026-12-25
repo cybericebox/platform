@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	"github.com/cybericebox/backend/internal/seed"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/seed"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 func main() {

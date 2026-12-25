@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+	eventAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
 )
 
 func TestToRunPulseResponse_AnswerTextsOnlyWithTheRight(t *testing.T) {

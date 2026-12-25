@@ -1,4 +1,4 @@
-# event-frontend
+# Event site
 
 The event site of the Cyber&nbsp;ICE&nbsp;Box platform. Participants use it to join an event, solve tasks, follow the
 scoreboard and connect to their lab. Event managers use its `/manage` area to set the event up and watch it run.
@@ -83,7 +83,7 @@ value, not shown":
 | `npm test` | Unit tests (Vitest; the time zone is pinned to Europe/Kyiv) |
 | `npm run check:cfg` | Checks that config placeholders survive the build |
 | `npm run check:ds` | Fails if a copied design-system file was edited by hand |
-| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (needs a `daemon` checkout at `../daemon`) |
+| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (reads `../backend/error-catalog`) |
 
 ## Rules for changes
 
@@ -98,10 +98,6 @@ nginx sits in front of the Node server (`deploy/Dockerfile`, `deploy/entrypoint.
 listener on 8081 (`/healthz` only), and TLS on 8443 when `/tls/tls.crt` and `/tls/tls.key` are mounted. The nginx config
 is in `deploy/nginx/`.
 
-## Releases and contributing
+## Contributing and licence
 
-Branches, pull requests and releases: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
+Branches, checks and releases are the same for all parts: [CONTRIBUTING.md](../CONTRIBUTING.md). Licence: [Apache 2.0](../LICENSE).

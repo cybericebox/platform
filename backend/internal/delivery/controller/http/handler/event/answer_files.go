@@ -8,12 +8,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // maxAnswerFileRequestBytes caps the multipart body before it is parsed: the

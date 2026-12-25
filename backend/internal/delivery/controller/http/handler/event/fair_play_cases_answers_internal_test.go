@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The text of a wrong answer a team sent is in the facts of a case, and it is shown only to who may read answers.

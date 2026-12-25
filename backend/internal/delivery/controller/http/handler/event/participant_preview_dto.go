@@ -1,8 +1,8 @@
 package event
 
 import (
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/labview"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 	"github.com/gofrs/uuid"
 	"time"
 )

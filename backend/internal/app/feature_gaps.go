@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 )
 
 // featureGapJournal is the part of the error journal the reporter writes to.

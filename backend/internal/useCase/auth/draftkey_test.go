@@ -11,12 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
-	"github.com/cybericebox/backend/internal/secretctx"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	draftKeyModel "github.com/cybericebox/platform/backend/internal/model/draftKey"
+	"github.com/cybericebox/platform/backend/internal/secretctx"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
 func newDraftKeyUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *secret.Cipher) {

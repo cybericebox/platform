@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/pkg/exercisecheck"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
 )
 
 // pkg/exercisecheck says "structure" exactly when the import refuses the document.
@@ -24,7 +24,7 @@ func TestExerciseCheckAgreesWithTheImport(t *testing.T) {
 	variant := func(tasks, topology string) string {
 		return version(`[{"tasks": [` + tasks + `], "topology": ` + topology + `}]`)
 	}
-	devices := func(list string) string { return variant(task, `{"devices": [` + list + `]}`) }
+	devices := func(list string) string { return variant(task, `{"devices": [`+list+`]}`) }
 	cases := map[string]string{
 		"sound":                     variant(task, `{}`),
 		"comments":                  "// a comment\n" + variant(task, `{}`),

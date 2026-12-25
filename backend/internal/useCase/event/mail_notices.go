@@ -8,10 +8,10 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/mailRepo"
-	"github.com/cybericebox/backend/internal/model"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/mailRepo"
+	"github.com/cybericebox/platform/backend/internal/model"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
 )
 
 // kyiv formats participant-facing times; the platform audience is Ukrainian.

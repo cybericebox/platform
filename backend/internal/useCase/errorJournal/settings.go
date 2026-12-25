@@ -5,8 +5,8 @@ import (
 	"net/mail"
 	"strings"
 
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	"github.com/cybericebox/backend/pkg/telegram"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	"github.com/cybericebox/platform/backend/pkg/telegram"
 )
 
 // Limits of the notification lists.

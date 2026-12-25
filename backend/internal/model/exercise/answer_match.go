@@ -3,7 +3,7 @@ package exerciseModel
 import (
 	"strings"
 
-	"github.com/cybericebox/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 )
 
 // MatchesListed reports whether what was typed is right for a text answer that lists it: one of the accepted spellings,

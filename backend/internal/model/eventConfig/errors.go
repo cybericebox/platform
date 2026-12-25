@@ -2,9 +2,9 @@
 package eventConfigModel
 
 import (
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // Error-code convention: see internal/model/exercise/errors.go. Enforced by

@@ -13,12 +13,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	"github.com/cybericebox/backend/internal/useCase/accessGroup"
-	errpkg "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	accessGroupModel "github.com/cybericebox/platform/backend/internal/model/accessGroup"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/useCase/accessGroup"
+	errpkg "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 var clock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)

@@ -12,9 +12,9 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/cybericebox/backend/internal/exercisedoc"
-	"github.com/cybericebox/backend/pkg/exercisecheck"
-	"github.com/cybericebox/backend/pkg/exerciseformat"
+	"github.com/cybericebox/platform/backend/internal/exercisedoc"
+	"github.com/cybericebox/platform/backend/pkg/exercisecheck"
+	"github.com/cybericebox/platform/backend/pkg/exerciseformat"
 )
 
 // Every example of the guide goes through the decoder of the import and the rules of a publication: a file the guide

@@ -6,9 +6,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // exerciseOrderVersion is the version of the order the listed exercises stand in.

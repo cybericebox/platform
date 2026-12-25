@@ -8,14 +8,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	mailUseCase "github.com/cybericebox/backend/internal/useCase/mail"
-	"github.com/cybericebox/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 // The sorted journal pages through rows with equal keys without repeating or losing one, in every column and direction.

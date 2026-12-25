@@ -13,11 +13,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 var (

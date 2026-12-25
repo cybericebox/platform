@@ -2,8 +2,8 @@ package errorJournalUseCase
 
 import (
 	"context"
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 )

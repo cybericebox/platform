@@ -15,7 +15,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/pkg/email"
 )
 
 type TLSMode string

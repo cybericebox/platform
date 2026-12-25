@@ -9,11 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	"github.com/cybericebox/backend/pkg/exerciseformat"
+	exerciseHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/exercise"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	"github.com/cybericebox/platform/backend/pkg/exerciseformat"
 )
 
 func TestImportExampleDocument_ServesBothForms(t *testing.T) {

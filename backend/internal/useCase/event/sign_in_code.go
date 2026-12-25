@@ -6,14 +6,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventSignInRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventSignInRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 )
 
 // The organizer's side of the sign-in by entry code: the switch of the event and the code of a person.

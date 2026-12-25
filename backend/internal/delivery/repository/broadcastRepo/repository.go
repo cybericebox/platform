@@ -8,11 +8,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.

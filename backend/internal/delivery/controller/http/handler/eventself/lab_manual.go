@@ -2,10 +2,10 @@ package eventself
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/labview"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 	"strconv"

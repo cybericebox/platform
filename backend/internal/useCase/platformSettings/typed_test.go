@@ -16,14 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 const daySeconds = int64(24 * 60 * 60)

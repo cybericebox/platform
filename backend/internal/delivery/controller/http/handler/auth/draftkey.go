@@ -10,9 +10,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	draftKeyModel "github.com/cybericebox/backend/internal/model/draftKey"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	draftKeyModel "github.com/cybericebox/platform/backend/internal/model/draftKey"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 // draftKeyRequestsPerMinute bounds the draft-key requests of one person: the editor asks once per draft it opens.

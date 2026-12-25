@@ -3,12 +3,12 @@ package app
 import (
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/pkg/oauth"
-	"github.com/cybericebox/backend/pkg/password"
-	"github.com/cybericebox/backend/pkg/secret"
-	"github.com/cybericebox/backend/pkg/storage"
-	"github.com/cybericebox/backend/pkg/token"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/pkg/oauth"
+	"github.com/cybericebox/platform/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/secret"
+	"github.com/cybericebox/platform/backend/pkg/storage"
+	"github.com/cybericebox/platform/backend/pkg/token"
 )
 
 // clients hold the infra wired before the aggregator.

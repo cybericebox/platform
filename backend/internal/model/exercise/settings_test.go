@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 const mib = int64(1 << 20)

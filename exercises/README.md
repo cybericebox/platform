@@ -1,4 +1,4 @@
-# exercises-frontend
+# Exercises
 
 The task catalog of Cyber&nbsp;ICE&nbsp;Box. People browse tasks, authors write and edit them, and staff review
 proposals. Authors can also deploy a task in a test lab and try it before it is published.
@@ -70,7 +70,7 @@ any environment. A missing required value fails the build or the container start
 | `npm test` | Unit tests (Vitest with Testing Library) |
 | `npm run check:cfg` | Checks that config placeholders survive the build |
 | `npm run check:ds` | Fails if a copied design-system file was edited by hand |
-| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (needs a `daemon` checkout at `../daemon`) |
+| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (reads `../backend/error-catalog`) |
 | `npm run sync:icons` | Copies the backend's schema pictogram list to `src/lib/topology-icons.json` (needs a `backend` checkout at `../backend`) |
 
 `scripts/test-nginx-tls.sh` checks the container's TLS and client-certificate modes (needs Docker).
@@ -90,10 +90,6 @@ mounted. The config is in `deploy/nginx/`; `deploy/nginx-entrypoint.sh` validate
 on a bad combination. At start, `deploy/csp.sh` hashes the inline scripts and writes the Content Security Policy
 header.
 
-## Releases and contributing
+## Contributing and licence
 
-Branches, pull requests and releases: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
+Branches, checks and releases are the same for all parts: [CONTRIBUTING.md](../CONTRIBUTING.md). Licence: [Apache 2.0](../LICENSE).

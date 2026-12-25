@@ -18,14 +18,14 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
-	"github.com/cybericebox/backend/internal/model/challengeAttempt"
-	"github.com/cybericebox/backend/internal/model/errorJournal"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
-	labActivityUseCase "github.com/cybericebox/backend/internal/useCase/labActivity"
-	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
+	"github.com/cybericebox/platform/backend/internal/delivery/infrastructure/brain"
+	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
+	"github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
+	labActivityUseCase "github.com/cybericebox/platform/backend/internal/useCase/labActivity"
+	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
 )
 
 const (

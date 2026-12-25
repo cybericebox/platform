@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	"github.com/gofrs/uuid"
 	"google.golang.org/protobuf/proto"
 )

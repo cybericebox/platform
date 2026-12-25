@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 func TestUpdateMaxFlagAttempts(t *testing.T) {

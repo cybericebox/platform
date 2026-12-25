@@ -3,8 +3,8 @@ package mailModel
 import (
 	"net/http"
 
-	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // MailObjectCode — next free detail code: 11.

@@ -11,11 +11,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	clientAddressHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/clientAddress"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	clientAddressUseCase "github.com/cybericebox/backend/internal/useCase/clientAddress"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	clientAddressHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/clientAddress"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	clientAddressUseCase "github.com/cybericebox/platform/backend/internal/useCase/clientAddress"
 )
 
 type fakeUC struct {

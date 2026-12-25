@@ -10,9 +10,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 const defaultPoints int32 = 100

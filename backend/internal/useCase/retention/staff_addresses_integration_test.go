@@ -7,13 +7,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
-	"github.com/cybericebox/backend/internal/testhelpers"
-	"github.com/cybericebox/backend/internal/useCase/auth"
-	"github.com/cybericebox/backend/internal/useCase/retention"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/retentionRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/useCase/auth"
+	"github.com/cybericebox/platform/backend/internal/useCase/retention"
 )
 
 // The addresses of people who never signed up (letter attempts and invitations) are personal data: the limits need one day of attempts, so

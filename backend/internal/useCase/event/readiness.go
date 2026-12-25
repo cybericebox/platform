@@ -6,12 +6,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/flagFilterRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
-	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/flagFilterRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
 )
 
 // ReadinessView is the organizers' one look before the start: which tasks participants still do not see and which

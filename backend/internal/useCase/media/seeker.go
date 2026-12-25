@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/model"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 // OpenFileSeek gives a seekable stream of a stored file, for answers that serve byte ranges (a film in a page). One

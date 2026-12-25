@@ -7,10 +7,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	settingsModel "github.com/cybericebox/backend/internal/model/notification/settings"
-	"github.com/cybericebox/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	settingsModel "github.com/cybericebox/platform/backend/internal/model/notification/settings"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
 
 type (

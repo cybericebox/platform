@@ -9,7 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 const (

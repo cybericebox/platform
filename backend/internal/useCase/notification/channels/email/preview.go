@@ -10,14 +10,14 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/model"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/render"
-	appErr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/internal/model"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
 // PreviewInput is an email template draft to render (it need not be saved).

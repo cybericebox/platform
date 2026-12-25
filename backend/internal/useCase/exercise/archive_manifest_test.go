@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	yzip "github.com/yeka/zip"
 )
 

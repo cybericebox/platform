@@ -1,9 +1,9 @@
 package fairPlayCaseModel
 
 import (
-	"github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/err"
 
-	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/model"
 )
 
 // The errors of fair play have an object code of their own (model.FairPlayObjectCode); the detail codes start at 1 and stay below 100.

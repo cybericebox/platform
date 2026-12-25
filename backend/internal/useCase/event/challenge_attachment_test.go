@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestOwnChallengeAttachmentRequiresPublishedSnapshotReference(t *testing.T) {

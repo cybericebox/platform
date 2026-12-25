@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // The email change asks for the confirmation before the bot-check token is used, so the client repeats the same

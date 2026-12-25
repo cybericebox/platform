@@ -3,8 +3,8 @@ package exerciseModel
 import (
 	"time"
 
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
 )
 
 // Default archive limits, one set for import and export: the export refuses what the import would refuse, so an

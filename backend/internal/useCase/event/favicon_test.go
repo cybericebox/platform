@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestFaviconPNGIsPublishedOnlyAfterAppearanceSave(t *testing.T) {

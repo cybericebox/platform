@@ -6,9 +6,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/config"
-	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
+	"github.com/cybericebox/platform/backend/internal/config"
+	errorJournalUseCase "github.com/cybericebox/platform/backend/internal/useCase/errorJournal"
 )
 
 // errorJournalConfig maps the ERROR_JOURNAL_* tunables to the journal's configuration. Links in messages point at

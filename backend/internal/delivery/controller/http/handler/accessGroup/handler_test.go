@@ -11,12 +11,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	accessGroupHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/accessGroup"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	accessGroupUseCase "github.com/cybericebox/backend/internal/useCase/accessGroup"
+	"github.com/cybericebox/platform/backend/internal/authz"
+	accessGroupHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/accessGroup"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	accessGroupModel "github.com/cybericebox/platform/backend/internal/model/accessGroup"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	accessGroupUseCase "github.com/cybericebox/platform/backend/internal/useCase/accessGroup"
 )
 
 type fakeUC struct {

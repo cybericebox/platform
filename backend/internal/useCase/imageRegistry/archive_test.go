@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	"github.com/cybericebox/backend/pkg/ociregistry"
-	"github.com/cybericebox/backend/pkg/ociregistry/archivetest"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry/archivetest"
 )
 
 // archiveSource serves b and counts how often it was opened.

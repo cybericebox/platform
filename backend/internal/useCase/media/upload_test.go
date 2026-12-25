@@ -15,12 +15,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/config"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	media "github.com/cybericebox/backend/internal/useCase/media"
+	"github.com/cybericebox/platform/backend/internal/config"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	media "github.com/cybericebox/platform/backend/internal/useCase/media"
 )
 
 var uploadCfg = config.MediaConfig{MaxUploadBytes: 100, UploadChunkBytes: 4, UploadTTL: time.Hour}

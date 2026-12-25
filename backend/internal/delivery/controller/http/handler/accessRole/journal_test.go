@@ -10,7 +10,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
+	accessUseCase "github.com/cybericebox/platform/backend/internal/useCase/access"
 )
 
 type journalUC struct {

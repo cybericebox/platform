@@ -12,10 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/broadcastRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/broadcastRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // oldPicture stores a file that is past the grace of the media cleanup.

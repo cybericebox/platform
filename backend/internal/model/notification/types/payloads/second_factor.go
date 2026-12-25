@@ -3,7 +3,7 @@ package notificationPayloads
 import (
 	"encoding/json"
 
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 )
 
 // SecondFactorConfirmationPayload carries the one-time link that confirms the first second factor of a platform

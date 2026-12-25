@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 const sourcesDocument = `{"schema":"cib-exercise/1.0","exercise":{"name":"Built task"},"versions":[{"status":"draft","variants":[{"tasks":[{"name":"One"}]}]}]}`

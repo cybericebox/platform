@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	"strings"
 	"testing"
 	"time"
@@ -15,12 +15,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	event "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	event "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 const fileFormDocument = `{"blocks":[

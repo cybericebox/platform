@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 )
 
 func TestCorrectionEntryHidesTheAcceptedAnswerFromWhoMayNotReadAnswers(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // The old routes PUT and DELETE /events/:id/managers/:userID set and remove a moderator or an observer. They answer through the

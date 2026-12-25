@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // pagesShowingScreen: titles of the pages whose published document or draft

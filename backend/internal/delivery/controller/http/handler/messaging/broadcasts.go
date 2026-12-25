@@ -13,17 +13,17 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	broadcastUseCase "github.com/cybericebox/backend/internal/useCase/notification/broadcast"
-	"github.com/cybericebox/backend/pkg/pagination"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	broadcastUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/broadcast"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 func marshalJSON(v any, fallback string) (json.RawMessage, error) {

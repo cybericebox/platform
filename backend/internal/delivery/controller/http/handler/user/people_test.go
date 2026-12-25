@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 func TestParsePeopleFilter(t *testing.T) {

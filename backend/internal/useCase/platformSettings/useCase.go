@@ -6,15 +6,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/platformSettingsRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	preview "github.com/cybericebox/backend/internal/model/participantPreview"
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	retentionModel "github.com/cybericebox/backend/internal/model/retention"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformSettingsRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	preview "github.com/cybericebox/platform/backend/internal/model/participantPreview"
+	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
 )
 
 type (

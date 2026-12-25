@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 const (

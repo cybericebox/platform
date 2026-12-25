@@ -7,13 +7,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
-	"github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
+	"github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
 )
 
 func (f *flagAttemptFixture) pulseWaiting(t *testing.T) eventAnalytics.RunPulseWaitingChecks {

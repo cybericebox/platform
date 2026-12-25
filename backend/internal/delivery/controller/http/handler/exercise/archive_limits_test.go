@@ -9,10 +9,10 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 )
 
 func smallLimits(archiveBytes int64, entries int) *exerciseModel.ArchiveLimits {

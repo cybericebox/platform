@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
 // Every rule that can become true as time goes on is kept by the server, one case per variable.

@@ -7,9 +7,9 @@ import (
 
 	labpb "github.com/cybericebox/laboratory/pkg/agent/protobuf"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/labActivityRepo"
-	"github.com/cybericebox/backend/internal/model/clientip"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labActivityRepo"
+	"github.com/cybericebox/platform/backend/internal/model/clientip"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
 // SurfaceVPN is the surface of an address seen on a VPN peer.

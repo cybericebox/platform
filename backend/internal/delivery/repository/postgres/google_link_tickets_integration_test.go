@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/googleLinkTicketRepo"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/googleLinkTicketRepo"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 // The pending Google link: one ticket per (account, Google identity), single-use, short-lived, with a bounded number

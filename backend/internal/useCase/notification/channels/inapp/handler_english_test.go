@@ -7,13 +7,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/model/usertext"
-	inAppUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/inapp"
-	"github.com/cybericebox/backend/pkg/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
+	inAppUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/channels/inapp"
+	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
 // The message is rendered twice with the same variables; a template without English text stores none.

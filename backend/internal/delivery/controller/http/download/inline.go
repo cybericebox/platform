@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 // ShowInline answers with a stored file shown inside a page, when its content is one of the shown types; anything

@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
+	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 )
 
 func TestLockedSnapshotKeepsOnlyNameDifficultyAndKind(t *testing.T) {

@@ -11,9 +11,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 func TestEventInfoResponsesIncludeTheSavedFavicon(t *testing.T) {

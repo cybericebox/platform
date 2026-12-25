@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
-	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
+	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
 func seedElevationRequest(t *testing.T, q *postgres.Queries, recipient, elevationID uuid.UUID) uuid.UUID {

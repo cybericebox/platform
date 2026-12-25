@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	"github.com/cybericebox/backend/pkg/err"
+	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
 func TestRateLimitSince(t *testing.T) {

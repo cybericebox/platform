@@ -6,7 +6,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
 // toolsServiceReader reads the start configuration (entrypoint, cmd, user, working directory) of a tools image, with the pull

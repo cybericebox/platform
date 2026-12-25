@@ -9,9 +9,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
-	"github.com/cybericebox/backend/pkg/email"
-	"github.com/cybericebox/backend/pkg/telegram"
+	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
+	"github.com/cybericebox/platform/backend/pkg/email"
+	"github.com/cybericebox/platform/backend/pkg/telegram"
 )
 
 var errNotFound = errors.New("not found")

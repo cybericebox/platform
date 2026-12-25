@@ -8,9 +8,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
-	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
 // An invitation gives any role of the platform as a grant; the list shows and filters by it, and sending the invitation

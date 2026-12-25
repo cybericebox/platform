@@ -8,10 +8,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	eventModel "github.com/cybericebox/backend/internal/model/event"
-	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
-	broadcastUseCase "github.com/cybericebox/backend/internal/useCase/notification/broadcast"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
+	broadcastUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/broadcast"
 )
 
 // Each field of a filter narrows the accounts, its values are alternatives, and fields narrow together.

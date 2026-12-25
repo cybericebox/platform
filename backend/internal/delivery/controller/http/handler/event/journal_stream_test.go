@@ -11,8 +11,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/sse"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // journalStreamUC returns the first stamp once, then the second one.

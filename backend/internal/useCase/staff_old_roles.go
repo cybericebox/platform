@@ -6,9 +6,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
-	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
+	eventStaffUseCase "github.com/cybericebox/platform/backend/internal/useCase/eventStaff"
 )
 
 // headAppointer gives the creation of an event the appointment of its head by the staff of the event.

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/cybericebox/backend/pkg/password"
+	"github.com/cybericebox/platform/backend/pkg/password"
 )
 
 func defaultConfig() password.Config {

@@ -9,8 +9,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // personalDataUC returns one address on every manage screen that lists people and records whether the lists were

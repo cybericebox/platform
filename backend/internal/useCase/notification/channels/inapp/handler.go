@@ -5,19 +5,19 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/inAppTemplateRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/inboxRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/backend/internal/model"
-	mailModel "github.com/cybericebox/backend/internal/model/mail"
-	notificationModel "github.com/cybericebox/backend/internal/model/notification"
-	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
-	inAppModel "github.com/cybericebox/backend/internal/model/notification/inapp"
-	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
-	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
-	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	userModel "github.com/cybericebox/backend/internal/model/user"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/render"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/inAppTemplateRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/inboxRepo"
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
+	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
+	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
 )
 
 // handlerPort composes the aggregate-repository query slices the delivery
