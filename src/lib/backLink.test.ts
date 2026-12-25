@@ -47,6 +47,15 @@ describe("back link", () => {
     expect(resolveBack({ returnTo: null, referrer: "", currentHost: here }, hosts, memoryStorage())).toBeNull()
   })
 
+  it("keeps the finer stored address over a bare referrer of the same site", () => {
+    const storage = memoryStorage()
+    const here = "exercises.cybericebox.local"
+    resolveBack({ returnTo: "https://admin.cybericebox.local/events/1", referrer: "", currentHost: here }, hosts, storage)
+    // A reload after return_to left the address: the referrer is only the origin.
+    expect(resolveBack({ returnTo: null, referrer: "https://admin.cybericebox.local/", currentHost: here }, hosts, storage)?.href).toBe("https://admin.cybericebox.local/events/1")
+    expect(resolveBack({ returnTo: null, referrer: "https://ctf.cybericebox.local/", currentHost: here }, hosts, storage)?.kind).toBe("event")
+  })
+
   it("works without storage", () => {
     const broken = { getItem: () => { throw new Error("denied") }, setItem: () => { throw new Error("denied") } }
     expect(resolveBack({ returnTo: "https://admin.cybericebox.local/", referrer: "", currentHost: "x" }, hosts, broken)?.kind).toBe("admin")

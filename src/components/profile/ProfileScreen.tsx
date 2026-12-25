@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useCleanReturnAddress } from "@/lib/returnAddress"
 import Link from "next/link"
 import {
   ChevronLeft,
@@ -77,11 +78,15 @@ function ProfileShell() {
   // return_to: rendered as a "Back" affordance when present. Sanitized via
   // safeReturnTo (same-platform https only) to prevent open-redirect / javascript:
   // URL injection; an invalid value falls back to "" so the Back link is hidden.
-  const returnTo = safeReturnTo(searchParams.get("return_to") ?? "", "")
+  const returnParam = searchParams.get("return_to")
+  const returnTo = safeReturnTo(returnParam ?? "", "")
   // Coming from admin, an event site or the catalog (return_to, else the referrer; kept for the
   // tab): the arrow leads there with a destination tooltip. Otherwise it stays the plain Back.
-  const back = useBackLink(searchParams.get("return_to"))
+  const back = useBackLink(returnParam)
   const backKey = backLabel(back)
+  // The value leaves the address once kept; a way back without a tooltip of its own (the landing) then comes from there.
+  useCleanReturnAddress(returnParam)
+  const plainBack = returnTo || (back?.kind === "landing" ? back.href : "")
 
   // The section lives in the URL (?tab=): reload, Back and a shared link keep the place. Without ?tab= desktop shows
   // the first section and mobile shows the list of sections.
@@ -221,9 +226,9 @@ function ProfileShell() {
             <Tooltip content={t(backKey)} align="start">
               <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
             </Tooltip>
-          ) : returnTo && (
+          ) : plainBack && (
             <Tooltip content={t("common.back")} align="start">
-              <Link href={returnTo} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
+              <Link href={plainBack} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
             </Tooltip>
           )}
           <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
