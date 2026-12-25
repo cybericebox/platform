@@ -1,6 +1,6 @@
 # The standalone runtime is JavaScript (sharp is excluded in next.config.mjs).
 # Install and compile natively: emulated ARM64 npm can crash QEMU and hang.
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 
 FROM base AS deps
 WORKDIR /app
@@ -37,7 +37,7 @@ RUN npm run build \
        fi
 
 # The runtime binary must still match the requested output architecture.
-FROM mirror.gcr.io/library/node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS target-node
+FROM mirror.gcr.io/library/node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS target-node
 
 # The node binary of the base image, without its symbol table and DWARF (about 22 MB); the runtime needs neither.
 FROM mirror.gcr.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS node-bin
