@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"strings"
 
 	appErr "github.com/cybericebox/backend/pkg/err"
@@ -47,6 +48,13 @@ func richTextInvalid(field string) appErr.ErrorCreator {
 
 // ValidateRichText checks the texts of the tasks of a variant that comes in; field is the path under the task.
 func (v Variant) ValidateRichText() error {
+	return firstFailure(v.richTextFailures)
+}
+
+// RichTextFailures is every failure of ValidateRichText, one per task.
+func (v Variant) RichTextFailures() iter.Seq[error] { return every(v.richTextFailures) }
+
+func (v Variant) richTextFailures(f *failures) {
 	for _, task := range v.Tasks {
 		field := ""
 		if !isRichText(task.Description) {
@@ -63,10 +71,9 @@ func (v Variant) ValidateRichText() error {
 			}
 		}
 		if field != "" {
-			return forTask(richTextInvalid(field), task).Err()
+			f.add(forTask(richTextInvalid(field), task).Err())
 		}
 	}
-	return nil
 }
 
 // ValidateRichText checks the story of a narrative that comes in.

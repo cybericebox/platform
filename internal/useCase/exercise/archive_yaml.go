@@ -14,9 +14,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// maxExerciseDocBytes caps one exercise document (JSON or YAML) before it is parsed.
-const maxExerciseDocBytes = 4 << 20
-
 // maxYAMLDepth bounds nesting so the tree walk cannot be driven deep.
 const maxYAMLDepth = 64
 

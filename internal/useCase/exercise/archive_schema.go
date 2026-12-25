@@ -14,7 +14,7 @@ import (
 )
 
 // ArchiveDocumentSchema is the JSON Schema (draft 2020-12) of the exercise document an import reads (`exercise.json`, or the same
-// keys in `exercise.yaml`), generated from the Go structs of archive_v2.go and the domain types they reuse. It describes the SHAPE
+// keys in `exercise.yaml`), generated from the Go structs of internal/exercisedoc and the domain types they reuse. It describes the SHAPE
 // the strict decoder accepts: the exact, case-sensitive keys, their types and the enum spellings, and the keys a document cannot do
 // without. The rules that need the whole task (a check on every task, a resolving device graph, a single flag, names and limits, no
 // secret without a value at publish) are checked by the platform on import and publish, not here; testdata/brain/create/README.md
@@ -28,7 +28,7 @@ func ArchiveDocumentSchema() ([]byte, error) {
 	doc := map[string]any{
 		"$schema":     "https://json-schema.org/draft/2020-12/schema",
 		"title":       archiveSchema,
-		"description": "The exercise document of a task archive (exercise.json). Generated from internal/useCase/exercise/archive_v2.go; the platform checks the rest (publish rules, limits, linked files) on import and publish.",
+		"description": "The exercise document of a task archive (exercise.json). Generated from internal/exercisedoc/document.go; the platform checks the rest (publish rules, limits, linked files) on import and publish.",
 		"$ref":        root["$ref"],
 		"$defs":       g.defs,
 	}

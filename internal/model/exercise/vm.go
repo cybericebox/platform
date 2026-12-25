@@ -101,6 +101,10 @@ func (d Device) vmViolation() (field, reason string) {
 
 // validateVM is the publish check of the vm settings and of the checks that observe a vm device.
 func (v Variant) validateVM() error {
+	return firstFailure(v.vmFailures)
+}
+
+func (v Variant) vmFailures(f *failures) {
 	vm := map[string]string{}
 	for _, d := range v.Topology.Devices {
 		if field, reason := d.vmViolation(); reason != "" {
@@ -109,7 +113,7 @@ func (v Variant) validateVM() error {
 			if reason == ReasonVMInterfaces {
 				failure = failure.WithPublicContext("limit", MaxVMInterfaces)
 			}
-			return failure.Err()
+			f.add(failure.Err())
 		}
 		if d.IsVM() {
 			vm[d.ID.String()] = d.Name
@@ -118,10 +122,9 @@ func (v Variant) validateVM() error {
 	for _, task := range v.StateTasks() {
 		for _, c := range task.Check.State.Conditions {
 			if name, ok := vm[c.DeviceID.String()]; ok {
-				return forTask(ErrDeviceRuntimeInvalid, task).WithPublicContext("device", name).
-					WithPublicContext("field", "check.state").WithPublicContext("reason", ReasonVMUnsupported).Err()
+				f.add(forTask(ErrDeviceRuntimeInvalid, task).WithPublicContext("device", name).
+					WithPublicContext("field", "check.state").WithPublicContext("reason", ReasonVMUnsupported).Err())
 			}
 		}
 	}
-	return nil
 }

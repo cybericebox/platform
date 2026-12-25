@@ -161,25 +161,33 @@ func validateInlinePlaceholderRefs(description json.RawMessage, placeholders []P
 // nodes absent from the topology. Ported from the legacy daemon; the subnet
 // contract for IP references is a fixed /24.
 func (t Topology) validatePlaceholders(phs []Placeholder) error {
+	return firstFailure(func(f *failures) { t.placeholderFailures(f, phs) })
+}
+
+func (t Topology) placeholderFailures(f *failures, phs []Placeholder) {
 	deviceByName := make(map[string]Device, len(t.Devices))
 	for _, d := range t.Devices {
 		deviceByName[d.Name] = d
 	}
 	for _, p := range phs {
-		if p.Kind == PlaceholderIP && ipLinkInvalid(p) {
-			return ErrPlaceholderLinkInvalid.WithContext("placeholder", string(p.Kind)).Err()
+		f.add(t.placeholderFailure(deviceByName, p))
+	}
+}
+
+func (t Topology) placeholderFailure(deviceByName map[string]Device, p Placeholder) error {
+	if p.Kind == PlaceholderIP && ipLinkInvalid(p) {
+		return ErrPlaceholderLinkInvalid.WithContext("placeholder", string(p.Kind)).Err()
+	}
+	malformed, missingNode := classifyPlaceholder(t, deviceByName, p)
+	if malformed {
+		return ErrPlaceholderInvalid.WithContext("placeholder", string(p.Kind)).Err()
+	}
+	if missingNode {
+		failure := ErrPlaceholderNode.WithContext("placeholder", string(p.Kind))
+		if p.Kind == PlaceholderExternalLink {
+			failure = failure.WithPublicContext("device", p.DeviceName).WithPublicContext("access", string(p.EffectiveAccess()))
 		}
-		malformed, missingNode := classifyPlaceholder(t, deviceByName, p)
-		if malformed {
-			return ErrPlaceholderInvalid.WithContext("placeholder", string(p.Kind)).Err()
-		}
-		if missingNode {
-			failure := ErrPlaceholderNode.WithContext("placeholder", string(p.Kind))
-			if p.Kind == PlaceholderExternalLink {
-				failure = failure.WithPublicContext("device", p.DeviceName).WithPublicContext("access", string(p.EffectiveAccess()))
-			}
-			return failure.Err()
-		}
+		return failure.Err()
 	}
 	return nil
 }

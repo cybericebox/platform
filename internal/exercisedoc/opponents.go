@@ -1,4 +1,4 @@
-package exercise
+package exercisedoc
 
 import (
 	"encoding/json"

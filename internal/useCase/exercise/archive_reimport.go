@@ -9,22 +9,7 @@ func importItemKey(prefix string) string {
 	return prefix
 }
 
-// workingImportVersion is the source working copy: the draft, else the published version, else the first one. An
-// import (new or update) brings only this snapshot. A history-only export is already ordered newest first; do not
-// reorder a manually authored archive.
-func workingImportVersion(versions []exerciseModel.ExerciseVersion) int {
-	for _, status := range []exerciseModel.VersionStatus{exerciseModel.VersionStatusDraft, exerciseModel.VersionStatusPublished} {
-		for i := range versions {
-			if versions[i].Status == status {
-				return i
-			}
-		}
-	}
-	if len(versions) > 0 {
-		return 0
-	}
-	return -1
-}
+var workingImportVersion = exerciseModel.WorkingImportVersion
 
 // keepOneVersionAsDraft reduces a parsed archive to the one version the import brings: the working copy (see
 // workingImportVersion). Whatever status the document gave it, it becomes a draft: an import never publishes. The

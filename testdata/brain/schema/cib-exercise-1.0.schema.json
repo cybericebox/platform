@@ -1501,6 +1501,6 @@
   },
   "$ref": "#/$defs/archiveDocV2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "The exercise document of a task archive (exercise.json). Generated from internal/useCase/exercise/archive_v2.go; the platform checks the rest (publish rules, limits, linked files) on import and publish.",
+  "description": "The exercise document of a task archive (exercise.json). Generated from internal/exercisedoc/document.go; the platform checks the rest (publish rules, limits, linked files) on import and publish.",
   "title": "cib-exercise/1.0"
 }

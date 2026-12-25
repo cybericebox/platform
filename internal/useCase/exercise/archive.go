@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/backend/internal/exercisedoc"
 	"github.com/cybericebox/backend/internal/model"
 	appErr "github.com/cybericebox/backend/pkg/err"
 	yzip "github.com/yeka/zip"
@@ -32,6 +33,7 @@ type archiveManifest struct {
 	Version   int               `json:"version"`
 	Checksums map[string]string `json:"checksums"`
 }
+
 type ExportOptions struct {
 	IncludeSecrets bool
 	// IncludeSources writes the sources of the working copy into sources/. They are secret-level: whoever asks needs
@@ -48,10 +50,6 @@ type ExportOptions struct {
 // protected tells whether the archive must be encrypted with the password.
 func (o ExportOptions) protected() bool { return o.IncludeSecrets || o.IncludeSources }
 
-type exportedFile struct {
-	Name        string `json:"name"`
-	ContentType string `json:"content_type"`
-}
 type ParsedExerciseArchive struct {
 	// EditBase is what the document says its edit started from (zero for a document that is not an edit export).
 	EditBase EditBase
@@ -149,7 +147,7 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
-	parsed, err := doc.toParsedWithImages(files, images)
+	parsed, err := toParsedWithImages(doc, files, images)
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
@@ -164,22 +162,14 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 
 // decodeDocument reads exercise.yaml or exercise.json (by base name) into the document.
 func decodeDocument(name string, body []byte) (archiveDocV2, error) {
-	var err error
-	switch {
-	case path.Base(name) == "exercise.yaml":
-		body, err = yamlToJSON(body)
-	case len(body) > maxExerciseDocBytes: // the same cap as YAML, before any work on the bytes
-		err = archiveInvalid("the document is too large")
-	default:
-		body, err = stripJSONComments(body)
+	if path.Base(name) != "exercise.yaml" {
+		return exercisedoc.DecodeJSON(body)
 	}
+	body, err := yamlToJSON(body)
 	if err != nil {
 		return archiveDocV2{}, err
 	}
-	if err = probeArchiveSchema(body); err != nil {
-		return archiveDocV2{}, err
-	}
-	return decodeArchiveV2(body)
+	return exercisedoc.Decode(body)
 }
 
 // ExpandExerciseArchiveBundle splits an archive into one single-task archive per task folder (any depth,
@@ -264,14 +254,8 @@ func (u *ExerciseUseCase) validateImportContent(
 		return err
 	}
 	for i := range parsed.Versions {
-		if err := parsed.Versions[i].ValidateLinkedAnswers(); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
-		}
-		if err := exerciseModel.ValidateDeviceNames(parsed.Versions[i].Variants); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
-		}
-		if err := exerciseModel.ValidateConsoleLines(parsed.Versions[i].Variants); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
+		for failure := range parsed.Versions[i].ImportContentFailures() {
+			return withImportedPath(failure, i, parsed.Versions[i].Variants)
 		}
 	}
 	// Every version, drafts and history included, may carry only the profiles the platform supports.
@@ -284,12 +268,9 @@ func (u *ExerciseUseCase) validateImportContent(
 	// would not select. Never create a first task before discovering invalid
 	// metadata in a later snapshot or archive item.
 	for i := range parsed.Versions {
-		v := &parsed.Versions[i]
-		metadata := exerciseModel.Exercise{}
-		if err := metadata.UpdateIdentity(v.Name, v.Description, v.Tags, uuid.Nil, time.Time{}); err != nil {
-			return withImportedPath(err, i, v.Variants)
+		if err := parsed.Versions[i].NormalizeMetadata(); err != nil {
+			return withImportedPath(err, i, parsed.Versions[i].Variants)
 		}
-		v.Name, v.Description, v.Tags = metadata.Name, metadata.Description, metadata.Tags
 	}
 	// Only an archive that really was protected may carry secret values: a typed password proves nothing.
 	if secretPath := firstSecretValue(parsed.Versions); !protected && secretPath != "" {
@@ -385,7 +366,7 @@ func firstSecretValue(versions []exerciseModel.ExerciseVersion) string {
 // it is published, not on import.
 func validateImportedVersions(versions []exerciseModel.ExerciseVersion) error {
 	if len(versions) == 0 {
-		return archiveInvalid("versions: at least one version is required")
+		return exercisedoc.NoVersions()
 	}
 	return nil
 }
@@ -1152,15 +1133,6 @@ func archiveFilesWithManifest(files map[string][]byte) map[string][]byte {
 	return withManifest
 }
 
-func sortedArchiveNames(files map[string][]byte) []string {
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
 // validateArchiveManifest verifies every manifest.json in the archive and removes it from the result. No
 // manifest means nothing to verify. A manifest at the root covers every entry by its full path; one inside a
 // task folder (older bundles) covers that folder, its paths relative to it. A manifest.json elsewhere, or in a
@@ -1233,12 +1205,4 @@ func archiveChecksumMismatch(file string) error {
 	return exerciseModel.ErrArchiveChecksumMismatch.WithPublicContext("file", file).Err()
 }
 
-func safeArchivePath(n string) bool {
-	return n != "" && n != "." && n != ".." && n == path.Clean(n) && !strings.HasPrefix(n, "/") && !strings.HasPrefix(n, "../") && !strings.Contains(n, "\\") && !hasDriveLetter(n) && n != "manifest.json"
-}
-
-// hasDriveLetter tells a Windows drive path ("C:/x"): it is absolute there, so an archive may not carry it.
-func hasDriveLetter(n string) bool {
-	return len(n) >= 2 && n[1] == ':' && (n[0] >= 'a' && n[0] <= 'z' || n[0] >= 'A' && n[0] <= 'Z')
-}
 func hashBytes(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
