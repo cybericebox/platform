@@ -2,7 +2,7 @@ module github.com/cybericebox/platform/backend
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	cloud.google.com/go/recaptchaenterprise/v2 v2.30.0
