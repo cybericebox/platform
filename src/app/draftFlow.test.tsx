@@ -17,9 +17,7 @@ vi.mock("@/api/exercises/capabilities", () => ({ getExerciseCapabilities: vi.fn(
 vi.mock("@/api/exercises/catalog", () => ({
   createExercise: vi.fn(), getExercise: vi.fn(), listExercisesPage: vi.fn().mockResolvedValue({ Items: [], Total: 0, Page: 1, PageSize: 50 }), updateExercise: vi.fn(), updateExerciseKeepalive: vi.fn(),
   listExerciseTags: vi.fn().mockResolvedValue([]), getExerciseUsage: vi.fn().mockResolvedValue({ Events: [] }),
-  deleteExercise: vi.fn(), archiveExercise: vi.fn(), unarchiveExercise: vi.fn(),
-  getCatalogColumns: vi.fn().mockResolvedValue(null), saveCatalogColumns: vi.fn().mockResolvedValue(undefined),
-}))
+  deleteExercise: vi.fn(), archiveExercise: vi.fn(), unarchiveExercise: vi.fn(),}))
 vi.mock("@/api/exercises/archive", () => ({ EXPORT_LIMIT: 100 }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/components/shell/AccessContext", () => ({ useExerciseAccess: () => ({ access: null, loading: false }) }))

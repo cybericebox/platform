@@ -212,7 +212,6 @@ export function installFixtures(): void {
     }
     if (path === "/api/exercises/flag-policy") return json({ RandomHexLength: 16, RandomBits: 64, WarningBits: 24 })
     if (path === "/api/exercises/test-runs/lengths") return json({ AllowedMinutes: [30, 60, 120], DefaultMinutes: 60 })
-    if (path === "/api/exercises/preferences/catalog-columns") return json(method === "PUT" ? body : [])
     if (path === "/api/exercises/tags") {
       // The tags that exist in the catalog, most used first; the daemon matches the prefix.
       const prefix = (url.searchParams.get("prefix") ?? "").toLowerCase()
