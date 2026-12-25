@@ -70,10 +70,12 @@ export function RefControl({ path, variantIndex, disabled, placeholder, ariaLabe
 }
 
 /** A one-of-many choice bound to a form path (the dot mark of the menu is the foundation's). */
-export function ChoiceControl({ path, options, disabled, ariaLabel, className, menuClassName = "min-w-56", value, onChoose }: {
+export function ChoiceControl({ path, options, disabled, placeholder, ariaLabel, className, menuClassName = "min-w-56", value, onChoose }: {
   path: string
   options: SelectMenuOption[]
   disabled?: boolean
+  /** Shown while nothing is chosen. */
+  placeholder?: string
   ariaLabel: string
   className?: string
   /** A fixed menu width for options with long descriptions, so they wrap instead of stretching the list. */
@@ -87,7 +89,7 @@ export function ChoiceControl({ path, options, disabled, ariaLabel, className, m
   const error = useFieldError(path)
   return <Controller control={control} name={path} render={({ field }) => (
     <SelectMenu {...fieldProps(path, error)} value={value ?? String(field.value ?? "")} onChange={(next) => (onChoose ? onChoose(next) : field.onChange(next))}
-      options={options} disabled={disabled} ariaLabel={ariaLabel} className={cn("w-full", className)} menuClassName={menuClassName} />
+      options={options} disabled={disabled} placeholder={placeholder} ariaLabel={ariaLabel} className={cn("w-full", className)} menuClassName={menuClassName} />
   )} />
 }
 

@@ -100,6 +100,7 @@ export function draftIssues(values: DraftFormValues): EditorIssue[] {
       })
       return
     }
+    if (!task.Difficulty) at(["Difficulty"], t("ed.b.val.difficultyRequired"))
     if (!richTextHasContent(task.Description)) at(["Description"], t("admin.ex.err.taskDescriptionRequired"))
     if (task.Check.Kind !== "answer") return
     const answer = task.Check.Answer
