@@ -50,6 +50,10 @@ export type LabCapabilities = {
   VPNReverse: LabSupportValue
   /** Console ports, serial ports and console cables (older servers do not send it: nothing is said). */
   ConsoleCables?: LabSupportValue
+  /** A device can be set to start after others. */
+  StartOrder?: LabSupportValue
+  /** The ranges the laboratories take their own networks from; absent: the standard one. */
+  LabNetworks?: string[]
   /** Which profiles the platform offers at all (absent: an older server, no virtual machines). */
   PlatformProfiles?: { container: boolean; microvm: boolean; vm: boolean }
 }

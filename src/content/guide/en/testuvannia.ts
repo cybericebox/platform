@@ -26,7 +26,7 @@ ${terms([
   ["Introduction", "When the module has a story, a cover or files, the test opens with the “Introduction” screen; the “To the tasks” button goes on."],
   ["Theory", "Blocks in order; a YouTube or Vimeo video opens as a link in a new tab. Theory does not count in the solved counter."],
   ["Tasks with a state", "The laboratory checks on its own schedule; if allowed, there is “Check now”. Too many requests give a waiting countdown (no more than 3 a minute)."],
-  ["The “Devices”, “Diagram” and “For the author” tabs", lines("Device state: “Waiting”, “Starting”, “Initialization”, “Ready”, “Failed”. For initialization the attempt out of 3 is shown.", "The laboratory diagram can be opened full screen; “Hide the laboratory” removes the panel.")],
+  ["The “Devices”, “Diagram” and “For the author” tabs", lines("Device state: “Waiting”, “Starting”, “Initialization”, “Ready”, “Failed”. For initialization the attempt out of 3 is shown. A device with “Start after” shows “Waits for …”, and if that one did not start, “Did not start because … did not start”.", "The laboratory diagram can be opened full screen; “Hide the laboratory” removes the panel.")],
   ["Author data", "The “Author data” switch and the “For the author” tab show what the participant does not see: check results, details and causes of errors. Turn it off to see the module through the participant's eyes."],
 ])}
 <h2>Working with devices</h2>

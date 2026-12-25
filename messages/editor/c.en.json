@@ -743,5 +743,10 @@
   "ed.c.layout.icon": "Icon “{icon}” does not fit device “{device}”",
   "ed.c.layout.remove": "Remove: {entry}",
   "ed.c.warn.platformRange": "An address from {range}, where the platform takes lab networks from: it may meet one the platform gives out.",
-  "ed.c.warn.dhcpNoServer": "No gateway in this network gives addresses over DHCP."
+  "ed.c.warn.dhcpNoServer": "No gateway in this network gives addresses over DHCP.",
+  "ed.c.main.startAfter": "Start after",
+  "ed.c.main.startAfterHelp": "The device starts once the chosen ones are ready.",
+  "ed.c.main.startAfterNone": "none",
+  "ed.c.main.startAfter.circle": "A circle: that device already waits for this one",
+  "ed.c.main.startAfter.limit": "At most 8"
 }

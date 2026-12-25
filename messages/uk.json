@@ -2312,5 +2312,7 @@
   "exercises.assistant.step.snapshot": "Збереження стану",
   "exercises.assistant.specReady": "Опис модуля готовий. Перевірте його й натисніть «Створити модуль» або напишіть, що змінити.",
   "exercises.assistant.failure.export": "Cyber Brain ще не вміє додавати в каталог модулі з машинами.",
-  "exercises.assistant.improve": "Доопрацювати з Cyber Brain"
+  "exercises.assistant.improve": "Доопрацювати з Cyber Brain",
+  "admin.exLive.failure.DependencyFailed": "не запустився пристрій, після якого він запускається",
+  "admin.exLive.failure.dependency": "Не запустився {device}."
 }

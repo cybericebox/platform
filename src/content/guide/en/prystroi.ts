@@ -25,6 +25,7 @@ ${fieldTable([
   [field("Launch profile"), c("devices[].profile"), "How the device is run.", lines("“Container”: an ordinary application.", "“MicroVM (Kata Containers)”: a separate kernel, full isolation.", "“Virtual machine”: its own system from a disk, Linux or Windows. See <a href=\"/guide/prystroi/#vm\">below</a>.", "The platform sets which profiles are available: unavailable ones are disabled.")],
   [field("Resource size", "Basic"), c("devices[].resource_preset"), lines("How many processors and how much memory the device gets.", "The panel shows what each size gives and marks those that need approval. The sum over all devices is shown above the diagram."), lines("The set of sizes and what each gives is defined by the platform; do not rely on fixed names or numbers.", "A size above the limit without approval can be saved, but the module cannot be published until the elevation is approved. The “Request elevation” button sends a request to the platform administrator.")],
   [field("Security profile"), c("devices[].security_preset"), "The set of rights of the container.", items("Values:", "“Standard”: ordinary rights and process debugging", "“Extended”: adds network administration (NET_RAW, NET_ADMIN) and /dev/net/tun; needed for NAT, filtering rules, tunnels and traffic capture")],
+  [field("Start after", "Basic"), c("devices[].start_after"), "The device starts when the chosen ones are ready. It holds only at the start of the whole laboratory.", lines("Nodes only, up to 8; never itself and never in a circle.", "None by default.", "<a href=\"/guide/merezha/#start\">Details</a>.")],
   [field("Icon on the schema"), c("visual_render"), "How the device looks on the schema. It does not affect the lab.", lines("Icons are grouped: network, servers, workplaces, security, industrial and IoT. There is a search by name.", "Default: server. It is saved in the module and travels with the archive; do not write it by hand (<a href=\"/guide/infrastruktura/#layout\">in the file</a>).")],
 ])}
 <h2 id="vm">Virtual machine</h2>
@@ -107,7 +108,7 @@ ${pre(`bootstrap:
 ${terms([
   ["When", "At the start of the laboratory, not when the image is built: at the first start, a reset and a restart without saved state. The image does not change."],
   ["Who and with what", "The script runs as root by the interpreter from the directory /. The default time limit is 5 minutes."],
-  ["What is already there", "The files are written, the interfaces have their static and dhcp-preset addresses and routes, the environment variables are the ones the service gets. Neighbour devices may not be ready yet. A “DHCP in the image” address appears only with the client of the image."],
+  ["What is already there", "The files are written, the interfaces have their static and dhcp-preset addresses and routes, the environment variables are the ones the service gets. Neighbour devices, other than those chosen in “Start after”, may not be ready yet. A “DHCP in the image” address appears only with the client of the image."],
   ["Output", "Kept nowhere. A failure is reported only as an exit code or a time limit."],
   ["Failure", "Three attempts with pauses of 10 and 30 seconds. After that the service does not start and the laboratory does not become ready. A virtual machine has one attempt and reports no state."],
 ])}
@@ -143,6 +144,7 @@ ${ol([
   `the file ${c("/run/ready")} exists (if “Own readiness signal” is on).`,
 ])}
 <p>A device without any such condition is ready as soon as it has started. A “Browser terminal” entry adds no conditions.</p>
+<p>A microVM becomes ready the same way as a container. A virtual machine is ready once the machine itself runs: its guest may still be booting.</p>
 <h2>Access</h2>
 <p>An access entry is only the participant’s way through the browser. Devices inside the laboratory need no entries: they reach one another over the network. A device without entries is seen by the participant only by VPN, if it is in the perimeter, or from another device.</p>
 ${ul([
@@ -151,14 +153,14 @@ ${ul([
 ])}
 ${fieldTable([
   [field("Web access", "Switch"), `${c("access: {kind: http, port, protocol}")}`, "Publishes the port of the device's web service as a laboratory link. The port is part of the readiness conditions.", lines("“Port” 1–65535.", `“Protocol”: ${c("http")} or ${c("https")}; ${c("http")} by default.`)],
-  [field("Browser terminal", "Switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty: see <a href="/guide/prystroi/#console-user">below</a>).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
+  [field("Browser terminal", "Switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty means the user of the image; see <a href="/guide/prystroi/#console-user">below</a>).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
   [field("Screen", "Virtual machine only"), c("kind: vnc"), "The machine's screen in the browser. See <a href=\"/guide/prystroi/#vm\">Virtual machine</a>.", "No port. Other kinds of access are forbidden for a machine."],
   [field("RDP"), c("kind: rdp"), "Reserved: saved, but not started.", "Do not use it."],
 ])}
 <h3 id="console-user">Which user the console opens as</h3>
 ${ul([
-  "An empty “User” field: if the device has initialization files or a script, an own command, arguments or ports, the console opens as <strong>root</strong>. Without them as the user of the image (root if the image names none).",
-  "For privilege escalation always set a user other than root. Such a console has no kernel capabilities, while sudo and setuid programs work.",
+  "An empty “User” field: the console always opens as the user of the image (root if the image names none), also on a device with initialization or an own command.",
+  "For privilege escalation, when the image runs as root, set another user. Such a console has no kernel capabilities, while sudo and setuid programs work.",
   "A name or uid[:gid]. The name is looked up in /etc/passwd of the device only when the console is opened, so the initialization script may create the user.",
   "If there is no such name the console does not open; the laboratory still becomes ready, so check it in a test.",
 ])}

@@ -6,13 +6,30 @@ import { GATEWAY_PORT, isForwardingPort } from "@/lib/topologyPorts"
 /** What is allowed and yet worth telling the author (the backend warns the same way at import): nothing here stops a
  *  save or a publication. */
 
-/** The platform gives the labs their networks from 10.128.0.0/9. */
+/** The range a laboratory gives the labs their networks from unless it says otherwise. */
 export const PLATFORM_RANGE = "10.128.0.0/9"
 
-/** Whether an address typed by hand, with or without its mask, may meet one the platform hands out. */
-export function inPlatformRange(address: string): boolean {
-  const match = /^10\.(\d{1,3})\.\d{1,3}\.\d{1,3}(\/\d{1,2})?$/.exec(address.trim())
-  return match !== null && Number(match[1]) >= 128 && Number(match[1]) <= 255
+const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/
+
+function parseIPv4(value: string): { number: number; bits: number } | null {
+  const match = IPV4_RE.exec(value.trim())
+  if (!match) return null
+  const octets = match.slice(1, 5).map(Number)
+  if (octets.some((octet) => octet > 255)) return null
+  return { number: octets.reduce((sum, octet) => sum * 256 + octet, 0), bits: Number(match[5] ?? 32) }
+}
+
+/** The range of the laboratories (the standard one when they say none) that an address typed by hand, with or without its
+ *  mask, falls in and so may meet one the laboratory hands out; null when it is outside. */
+export function platformRangeOf(address: string, reported?: string[]): string | null {
+  const own = parseIPv4(address)
+  if (!own) return null
+  return (reported?.length ? reported : [PLATFORM_RANGE]).find((range) => {
+    const parsed = parseIPv4(range)
+    if (!parsed || parsed.bits > 32) return false
+    const size = 2 ** (32 - parsed.bits)
+    return Math.floor(own.number / size) === Math.floor(parsed.number / size)
+  }) ?? null
 }
 
 /** An interface that asks for DHCP in a network (it is cabled) where no gateway serves it. */

@@ -12,7 +12,7 @@ const NO_RESOURCES_REASONS = new Set(["InsufficientResources", "NoSchedulableNod
   "ReservationNotActive", "ReservationFull", "Withdrawn"])
 /** How long a starting lab may take before the author gets a reassuring second line. */
 export const LONG_WAIT_MS = 30_000
-const FAILURE_REASONS = new Set(["ImagePull", "CrashLoop", "Unschedulable", "StartupTimeout", "DoesNotFit"])
+const FAILURE_REASONS = new Set(["ImagePull", "CrashLoop", "Unschedulable", "StartupTimeout", "DoesNotFit", "DependencyFailed"])
 
 /** The second line of a starting lab: null before the long wait, then «a cluster node starts» while sent pods wait for a new node,
  * «not enough resources» for a resource reason (a withdrawn launch included) or the generic «almost there». */

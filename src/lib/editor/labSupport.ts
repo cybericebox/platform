@@ -17,6 +17,7 @@ export type LabKind =
   | "checks"
   | "vpnReverse"
   | "consoleCables"
+  | "startOrder"
 
 export type LabSupport = { state: "ok" | "warn" | "disabled"; reason: string }
 
@@ -29,6 +30,7 @@ function valueOf(caps: LabCapabilities, kind: LabKind): LabSupportValue {
   if (kind === "checks") return caps.Checks
   if (kind === "vpnReverse") return caps.VPNReverse
   if (kind === "consoleCables") return caps.ConsoleCables ?? "unknown"
+  if (kind === "startOrder") return caps.StartOrder ?? "unknown"
   if ("observation" in kind) {
     const key = kind.observation === "file.type" || kind.observation === "file.checksum" ? kind.observation : OBSERVATION_WIRE[kind.observation]
     return caps.Observations[key]

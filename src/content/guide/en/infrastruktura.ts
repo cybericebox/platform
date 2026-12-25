@@ -124,6 +124,6 @@ ${table(["Notation in the file", "What it is", "Where it works"], [
 <p>An unresolved reference is an error naming the field. Two literal curly braces are written as ${c("\\{{")}.</p>
 ${note("note", "<strong>Shared values are better kept in diagram variables.</strong> An environment variable of a device is always visible to a participant inside the device (see “<a href=\"/guide/prystroi/\">Device setup</a>”).")}
 <h2>Laboratory readiness</h2>
-<p>A laboratory is ready when all its devices are ready. The readiness conditions of a device add up rather than replace each other; they are described on the “<a href="/guide/prystroi/">Device setup</a>” page. The order in which devices start relative to each other is <a href="/guide/merezha/#start">not guaranteed</a>.</p>
+<p>A laboratory is ready when all its devices are ready. The readiness conditions of a device add up rather than replace each other; they are described on the “<a href="/guide/prystroi/">Device setup</a>” page. The order in which devices start <a href="/guide/merezha/#start">can be set</a>.</p>
 `
 export const lead = "The laboratory of a variant: diagram, devices, connections, variables and gateways."
