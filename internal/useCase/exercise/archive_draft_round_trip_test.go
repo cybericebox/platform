@@ -9,9 +9,11 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v3"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/useCase/exercise"
+	"github.com/cybericebox/backend/pkg/exerciseformat"
 )
 
 // unfinishedVersions is a draft left unfinished in every place a draft save lets it be.
@@ -140,6 +142,20 @@ func TestExportsOfFinishedModulesSatisfyTheSchema(t *testing.T) {
 				file = brainFixtures + "/schema/cib-exercise-1.0.schema.json"
 			}
 			require.NoError(t, validateDocument(t, compileSchemaFile(t, file), document), head.Schema)
+		})
+	}
+}
+
+// The examples of the format guide are finished modules: the schema takes each.
+func TestFormatExamplesSatisfyTheSchema(t *testing.T) {
+	schema := compileSchemaFile(t, archiveSchema2File)
+	for _, example := range exerciseformat.Examples() {
+		t.Run(example.Name, func(t *testing.T) {
+			var tree any
+			require.NoError(t, yaml.Unmarshal([]byte(example.Text), &tree))
+			document, err := json.Marshal(tree)
+			require.NoError(t, err)
+			require.NoError(t, validateDocument(t, schema, document))
 		})
 	}
 }
