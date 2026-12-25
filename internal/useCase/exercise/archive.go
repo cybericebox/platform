@@ -246,48 +246,29 @@ func (u *ExerciseUseCase) validateImportContent(
 	parsed *ParsedExerciseArchive,
 	protected bool,
 ) error {
-	// A linked variant holds only its own parts in the archive: the base fills in the rest before validation.
-	if err := syncImportedLinks(parsed.Versions); err != nil {
-		return err
-	}
-	if err := validateImportedVersions(parsed.Versions); err != nil {
-		return err
-	}
-	for i := range parsed.Versions {
-		for failure := range parsed.Versions[i].ImportContentFailures() {
+	return exercisedoc.PrepareVersions(parsed.Versions, exercisedoc.Preparation{
+		Fail: func(i int, failure error) error {
 			return withImportedPath(failure, i, parsed.Versions[i].Variants)
-		}
-	}
-	// Every version, drafts and history included, may carry only the profiles the platform supports.
-	for i := range parsed.Versions {
-		if err := u.requireProfilesSupported(ctx, parsed.Versions[i].Variants); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
-		}
-	}
-	// Every authored snapshot is validated, including history that an update
-	// would not select. Never create a first task before discovering invalid
-	// metadata in a later snapshot or archive item.
-	for i := range parsed.Versions {
-		if err := parsed.Versions[i].NormalizeMetadata(); err != nil {
-			return withImportedPath(err, i, parsed.Versions[i].Variants)
-		}
-	}
-	// Only an archive that really was protected may carry secret values: a typed password proves nothing.
-	if secretPath := firstSecretValue(parsed.Versions); !protected && secretPath != "" {
-		return archiveInvalid(secretPath + ": a secret value needs a password-protected archive")
-	}
-	if firstSecretValue(parsed.Versions) != "" && u.cipher == nil {
-		return exerciseModel.ErrSecretsNotConfigured.Err()
-	}
-	// A secret is bound to its variant id: the ids are final before anything is sealed.
-	for i := range parsed.Versions {
-		normalizeContentIDs(parsed.Versions[i].Variants)
-	}
-	// The ids the base just got (tasks, hints, devices, placeholder keys) flow into its linked variants.
-	if err := syncImportedLinks(parsed.Versions); err != nil {
-		return err
-	}
-	return nil
+		},
+		// Every version, drafts and history included, may carry only the profiles the platform supports.
+		Platform: func(i int) error {
+			if err := u.requireProfilesSupported(ctx, parsed.Versions[i].Variants); err != nil {
+				return withImportedPath(err, i, parsed.Versions[i].Variants)
+			}
+			return nil
+		},
+		// Only an archive that really was protected may carry secret values: a typed password proves nothing.
+		Secrets: func() error {
+			secretPath := firstSecretValue(parsed.Versions)
+			if !protected && secretPath != "" {
+				return archiveInvalid(secretPath + ": a secret value needs a password-protected archive")
+			}
+			if secretPath != "" && u.cipher == nil {
+				return exerciseModel.ErrSecretsNotConfigured.Err()
+			}
+			return nil
+		},
+	})
 }
 
 // storeImport uploads the attachments of a prepared task and creates it.
@@ -322,16 +303,6 @@ func (u *ExerciseUseCase) adoptImportedFiles(ctx context.Context, exerciseID uui
 	return nil
 }
 
-// syncImportedLinks rebuilds the linked variants of every version from their bases.
-func syncImportedLinks(versions []exerciseModel.ExerciseVersion) error {
-	for i := range versions {
-		if err := versions[i].SyncLinkedVariants(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // firstSecretValue gives the 1-based path of the first secret env value, or "" when there is none.
 func firstSecretValue(versions []exerciseModel.ExerciseVersion) string {
 	for vi, version := range versions {
@@ -359,16 +330,6 @@ func firstSecretValue(versions []exerciseModel.ExerciseVersion) string {
 		}
 	}
 	return ""
-}
-
-// validateImportedVersions checks that the archive brought a version. The parser already reduced the versions to the
-// one that is imported (as a draft), so statuses decide nothing here; a draft may be incomplete and is checked when
-// it is published, not on import.
-func validateImportedVersions(versions []exerciseModel.ExerciseVersion) error {
-	if len(versions) == 0 {
-		return exercisedoc.NoVersions()
-	}
-	return nil
 }
 
 // withImportedPath adds the archive path to a publish-gate error as its public "field": the version, and the

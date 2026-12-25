@@ -1,6 +1,11 @@
 package exerciseModel
 
-import "iter"
+import (
+	"errors"
+	"iter"
+
+	appErr "github.com/cybericebox/backend/pkg/err"
+)
 
 // The checks of this package are written once, as a run over everything they look at. A Validate function returns the
 // first failure of the run; a caller that wants every one of them (a checker of a document) iterates over them.
@@ -29,6 +34,12 @@ func (f *failures) inVariant(number int) *failures {
 		f.add(InVariant(failure, number))
 		return !f.stopped
 	}}
+}
+
+// sameFailure reports whether two failures of one item have the same code.
+func sameFailure(a, b error) bool {
+	var first, second appErr.Error
+	return errors.As(a, &first) && errors.As(b, &second) && first.Equal(second)
 }
 
 func every(run func(*failures)) iter.Seq[error] {

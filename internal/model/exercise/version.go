@@ -325,12 +325,21 @@ func (v *ExerciseVersion) structureFailures(f *failures) {
 // variantStructureFailures is the per-item shape check of one variant against the first one (its tasks line up with the
 // first variant's). The caller names the variant (inVariant).
 func variantStructureFailures(f *failures, variantIndex int, variant Variant, canonicalTasks []Task) {
-	if len(variant.Tasks) != len(canonicalTasks) {
+	mismatch := len(variant.Tasks) != len(canonicalTasks)
+	if mismatch {
 		f.add(ErrTaskCountMismatch.Err())
-	} else {
-		for taskIndex, task := range variant.Tasks {
-			f.add(validateTaskShape(variantIndex, task, canonicalTasks[taskIndex]))
+	}
+	for taskIndex, task := range variant.Tasks {
+		// What is wrong with the task by itself; with other numbers of tasks nothing lines up, so that is all there is.
+		alone := validateTaskShape(variantIndex, task, task)
+		if !mismatch {
+			lined := validateTaskShape(variantIndex, task, canonicalTasks[taskIndex])
+			f.add(lined)
+			if sameFailure(lined, alone) {
+				continue
+			}
 		}
+		f.add(alone)
 	}
 	variant.Topology.structureFailures(f)
 	imageOverrideFailures(f, variantIndex, variant)

@@ -336,8 +336,6 @@ func stripJSONComments(in []byte) ([]byte, error) {
 	return out, nil
 }
 
-func noVersions() error { return archiveInvalid("versions: at least one version is required") }
-
 // MaxDocumentBytes caps one exercise document (JSON or YAML) before it is parsed.
 const MaxDocumentBytes = 4 << 20
 

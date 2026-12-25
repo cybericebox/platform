@@ -75,8 +75,6 @@ var (
 	StripJSONComments   = stripJSONComments
 	DescriptionToRaw    = descriptionToRaw
 	PlainTextToDocument = plainTextToDocument
-	// NoVersions raises the refusal of a document that brings no version.
-	NoVersions = noVersions
 	// FreshID is a new id.
 	FreshID = freshID
 	// SortedNames are the names of the files, sorted.

@@ -39,7 +39,6 @@ import (
 	"fmt"
 
 	"github.com/cybericebox/backend/internal/exercisedoc"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	appErr "github.com/cybericebox/backend/pkg/err"
 )
 
@@ -111,29 +110,20 @@ func (c *collection) check(document []byte) {
 		c.add(StageStructure, 0, err)
 		return
 	}
-	kept := exerciseModel.WorkingImportVersion(read.Versions)
-	if kept < 0 {
-		c.add(StageStructure, 0, exercisedoc.NoVersions())
-		return
-	}
-	version, number := read.Versions[kept], kept+1
-	if err = version.SyncLinkedVariants(); err != nil {
+	versions, number := exercisedoc.KeepImportVersion(read.Versions)
+	// The preparation of the import itself; here no failure ends it.
+	err = exercisedoc.PrepareVersions(versions, exercisedoc.Preparation{
+		Fail: func(_ int, failure error) error {
+			c.add(StageStructure, number, failure)
+			return nil
+		},
+	})
+	if err != nil {
 		c.add(StageStructure, number, err)
 		return
 	}
-	for failure := range version.ImportContentFailures() {
-		c.add(StageStructure, number, failure)
-	}
-	for failure := range version.MetadataFailures() {
-		c.add(StageStructure, number, failure)
-	}
-	// A refused name or tag stays as written: the checks below do not read them.
-	_ = version.NormalizeMetadata()
-	exerciseModel.NormalizeContentIDs(version.Variants)
-	if err = version.SyncLinkedVariants(); err != nil {
-		c.add(StageStructure, number, err)
-		return
-	}
+	// The publication gate runs the first of these; its other gates need the platform or the files.
+	version := versions[0]
 	for failure := range version.PublishFailures() {
 		c.add(StagePublish, number, failure)
 	}
