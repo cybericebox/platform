@@ -151,7 +151,7 @@ function Catalog() {
     {bulk.dialogs}
     {making && <ModuleWizard access={access} eventId={target} userId={me?.ID ?? null} brain={brain === true} canImport={canImport} onImport={() => { setMaking(false); setImporting("") }} onClose={() => setMaking(false)} />}
     {copying && <DuplicateDialog module={copying} onClose={() => setCopying(null)} />}
-    {exporting && <ExportDialog exerciseIds={[...list.selected]} onClose={() => setExporting(false)} onExported={() => list.setSelected(new Set())} />}
+    {exporting && <ExportDialog exerciseIds={[...list.selected]} hasSources={chosenRows.some((row) => row.Sources)} onClose={() => setExporting(false)} onExported={() => list.setSelected(new Set())} />}
     {importing !== null && <ImportDialog key={importing || "new"} jobId={importing || undefined} isOriginActive={() => shown.current} targets={ownerOptions(access, t("exercises.owner.catalog"))} initialTarget={target}
       onClose={() => setImporting(null)} onImported={list.reload} />}
   </div>

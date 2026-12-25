@@ -1900,6 +1900,8 @@
   "admin.exGeneral.resourcesMaxHelp": "From the largest variant: what one solution needs.",
   "admin.exGeneral.resourcesValue": "{cpu} CPU · {memory}",
   "admin.exGeneral.owner": "Owner",
+  "admin.exGeneral.sources": "Source code",
+  "admin.exGeneral.sourcesValue": "Files: {count}, {size}",
   "admin.exGeneral.authorLabel": "Author",
   "admin.exGeneral.usedIn": "Used in",
   "admin.exTask.actions": "Order and removal",

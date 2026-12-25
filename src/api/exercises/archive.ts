@@ -27,7 +27,7 @@ const BASE = "/api/exercises"
 /** Backend limit per export request. */
 export const EXPORT_LIMIT = 100
 
-export type ExportInput = { IDs: string[]; IncludeSecrets: boolean; Password: string; IncludeImages?: boolean }
+export type ExportInput = { IDs: string[]; IncludeSecrets: boolean; Password: string; IncludeImages?: boolean; IncludeSources?: boolean }
 export type ExportedArchive = { blob: Blob; filename: string }
 
 export type StoredExport = { FileID: string; Name: string }
@@ -48,7 +48,10 @@ export async function createExport(input: ExportInput, onStage?: (stage: Archive
   if (input.IDs.length === 0 || input.IDs.length > EXPORT_LIMIT) {
     throw new RangeError(`export accepts 1..${EXPORT_LIMIT} exercises`)
   }
-  const body: ExportInput = input.IncludeSecrets ? { ...input } : { IDs: input.IDs, IncludeSecrets: false, Password: "" }
+  // Secrets and sources both make the archive password-protected.
+  const body: ExportInput = input.IncludeSecrets || input.IncludeSources ? { ...input } : { IDs: input.IDs, IncludeSecrets: false, Password: "" }
+  if (input.IncludeSources) body.IncludeSources = true
+  else delete body.IncludeSources
   if (input.IncludeImages) body.IncludeImages = true
   else delete body.IncludeImages
   const answer = await apiPost<StoredExport | Started>(`${BASE}/export`, body)

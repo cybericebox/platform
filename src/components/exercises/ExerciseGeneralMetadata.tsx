@@ -8,6 +8,7 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { Badge } from "@/components/ui/badge"
 import { DIFFICULTY_LEVELS, difficultyName } from "@/lib/catalogList"
 import { formatCPU, formatMemory } from "@/lib/deviceResources"
+import { formatBytes } from "@/lib/formatBytes"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { formatExerciseDate, formatExerciseDateTime } from "@/lib/exerciseStatus"
 
@@ -52,6 +53,7 @@ export function ExerciseGeneralMetadata({ exercise, publishedVersion, publishedA
         <dd>{counts.average === null ? "—" : t(`admin.ex.difficulty.${difficultyName(counts.average)}`)}</dd></div>
       {largest && largest.Devices > 0 && <div><dt className="flex items-center gap-1">{t("admin.exGeneral.resources")}<FieldHelp text={t("admin.exGeneral.resourcesMaxHelp")} /></dt>
         <dd>{t("admin.exGeneral.resourcesValue", { cpu: formatCPU(largest.CPUMillicores), memory: formatMemory(largest.MemoryBytes) })}</dd></div>}
+      {exercise.Sources && <div><dt>{t("admin.exGeneral.sources")}</dt><dd>{t("admin.exGeneral.sourcesValue", { count: exercise.Sources.Files, size: formatBytes(Math.max(exercise.Sources.Size, 1024)) })}</dd></div>}
       {owner && <div><dt>{t("admin.exGeneral.owner")}</dt><dd>{owner}</dd></div>}
       <div><dt>{t("admin.exGeneral.authorLabel")}</dt><dd>{exercise.AuthorName || t("exercises.author.unknown")}</dd></div>
       {usageEvents.length > 0 && <div><dt>{t("admin.exGeneral.usedIn")}</dt><dd>{usageEvents.join(", ")}</dd></div>}

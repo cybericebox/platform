@@ -12,25 +12,33 @@ ${pre(`example-task.zip
 │   ├── cover.png            (module cover)
 │   ├── journal.log
 │   └── r2-frr.conf
-└── images/                  (device images, if they are in the archive)
-    └── web.tar`)}
+├── images/                  (device images, if they are in the archive)
+│   └── web.tar
+└── sources/                 (source code, optional)
+    └── web/Dockerfile`)}
 ${ul([
   "A module lies in the root of the archive or in its own folder. Several folders in one archive are several modules.",
   `A module folder holds ${c("exercise.yaml")} or ${c("exercise.json")}, not both, plus the files named in the document.`,
-  "<strong>Every file must be named in the document</strong>: an extra file is an error, and so is a missing one.",
+  "<strong>Every file must be named in the document</strong>: an extra file is an error, and so is a missing one. The sources/ folder is the exception.",
   `Keys are written exactly as in this guide (lower case, snake_case). <strong>An unknown key is an error</strong>, including a key that does not exist in this version of the format.`,
   `The ${c("schema")} field is ${c("cib-exercise/2.0")} or ${c("cib-exercise/1.0")}. Other values are rejected.`,
   "A 1.0 document is read as before, but without theory and the new kinds of answer. Export writes 2.0 only for a module that needs it, and 1.0 for any other.",
   `Import always creates a <strong>draft</strong>. The ${c("status")} field in the document decides nothing and never publishes.`,
   "If the document holds several versions, one is taken: the draft, otherwise the published one, otherwise the newest. A generator writes exactly one version.",
   "The cover, pictures, videos and theory files lie in the archive as ordinary files named in the document.",
-  "The source materials of a module are not stored on the platform: the archive carries only what the laboratory runs and what the participant sees or downloads.",
   "The archive size, number of entries and unpacked volume are set by the platform configuration.",
+])}
+<h2>Source code</h2>
+${ul([
+  `The ${c("sources/")} folder in a module folder is the source code the images and files were built from. The document does not link to these files.`,
+  "The platform keeps it with the module, apart from the files for participants. Participants never see it; access to it is the same as to secrets.",
+  "An update from an archive replaces the content in full: an archive without sources/ leaves the new draft without source code.",
 ])}
 <h2>Export</h2>
 <p>The “Export” item of the “…” menu opens the “Export module” window.</p>
 ${table(["Option", "What it does"], [
   ["With images", "Device images go into the archive. The archive becomes very large and takes longer to prepare."],
+  ["With source code", "The sources/ folder goes into the archive. The archive is encrypted with a password, as with secrets."],
   ["Include secrets", lines("Secret variables of devices go into the archive.", "A password and its confirmation are required: the whole archive is encrypted with the password.", "Such an archive cannot be opened without it, so keep it safe.")],
 ])}
 ${note("warn", `<strong>Export without a password.</strong> Answers, files for devices and the initialization script lie in the archive <strong>in the open</strong>. Secret variables do not get into such an archive: after import their values will be empty. A secret value is allowed only in a password-protected archive; in an unprotected one it is rejected.`)}

@@ -64,6 +64,8 @@ export type ExerciseOwnership = {
   PendingProposalID: string | null
   /** null when the server sent none (older API) — callers fall back to RBAC. */
   Permissions: ExercisePermissions | null
+  /** The source code the module keeps; sent only to whoever may edit it. */
+  Sources?: { Files: number; Size: number }
 }
 
 export type ExerciseListItem = ExerciseOwnership & {
@@ -210,6 +212,7 @@ export function normalizeOwnership(raw: RawOwnership): ExerciseOwnership {
     ResourceHeavy: raw.ResourceHeavy ?? false,
     PendingProposalID: raw.PendingProposalID ?? null,
     Permissions: raw.Permissions ?? null,
+    ...(raw.Sources ? { Sources: raw.Sources } : {}),
   }
 }
 
