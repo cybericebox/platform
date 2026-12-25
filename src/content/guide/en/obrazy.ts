@@ -26,12 +26,13 @@ ${ul([
 ${pre(`FROM scratch
 COPY disk.qcow2 /disk.qcow2
 COPY top /top          # one line: disk.qcow2`)}
+<p>Examples of machines that take such an image: “<a href="/guide/pryklady/">Laboratory examples</a>”.</p>
 <h2>What the image runs</h2>
 ${terms([
   ["Platform image", "Uploaded to the platform registry. The editor knows its start command, user and working directory and shows them as defaults taken from the image."],
-  ["Referenced image", "From an external registry: it is not pulled while editing, so the platform does not know this."],
+  ["Referenced image", "From an external registry. Layers are not pulled while editing; the platform reads the start configuration from the registry at publication: without a key or with the event's registry key."],
 ])}
-${note("warn", "<strong>A referenced image with initialization.</strong> If the device has files or a script, give your own “Service command” in the “Service” section, otherwise the start is rejected with the name of the device.")}
+${note("warn", "<strong>The registry must give the image configuration.</strong> A device with files, a script, an own command, arguments or ports needs it: the service user is taken from the configuration. A closed registry without an event key, or a different user in amd64 and arm64, and the module cannot be published, even with your own command. Then upload the image to the platform.")}
 <h2>Why an image is rejected</h2>
 ${table(["Reason", "Code", "What it is", "What to do"], [
   ["Compressed", c("gzip"), "The image in the archive is compressed.", "Save it without compression."],

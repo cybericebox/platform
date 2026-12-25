@@ -4,12 +4,13 @@ import { c, field, fieldTable, fileOnly, items, lines, note, pre, table, terms, 
 export const html = `
 <h2>When a laboratory is needed</h2>
 <p>A laboratory is needed when the module cannot be reduced to files and an answer: you need a running service, several machines interacting or a value that lies inside a device.</p>
+<p>This page is about the fields of the editor. Who reaches whom and how addresses work is explained in “<a href="/guide/merezha/">Laboratory network</a>”; ready diagrams with files are in “<a href="/guide/pryklady/">Laboratory examples</a>”.</p>
 <p>Theory, cryptography, forensics or OSINT with files need none: leave the infrastructure empty.</p>
 ${ul([
   "All tasks of a variant work in that variant's single laboratory.",
   "A linked variant takes the diagram from the main one and may change only the device images.",
 ])}
-${note("note", "<strong>Limits of a laboratory.</strong> Devices see only their own laboratory; the way out is possible only through an “Internet gateway”, if there is one. Devices are real containers (linux/amd64), not emulation. A switch and a hub are unmanaged and have no settings.")}
+${note("note", "<strong>Limits of a laboratory.</strong> Devices see only their own laboratory; the way to the internet is possible only through an “Internet gateway”, if there is one. Devices are real containers (linux/amd64) or virtual machines, not emulation. A switch and a hub are unmanaged and have no settings.")}
 <h2>Subsections</h2>
 <p>This is the <strong>Infrastructure</strong> tab. In the file it is the ${c("topology")} section.</p>
 ${table(["Subsection", "What is in it"], [
@@ -29,8 +30,8 @@ ${table(["Node", "What it is"], [
   ["Host (node)", `Runs an image. Details: “<a href="/guide/prystroi/">Device setup</a>”.`],
   ["Switch", "Unmanaged. No settings: connection ports are created by themselves."],
   ["Hub", "Network hub. No settings. Every connection takes an automatic virtual port in a shared segment."],
-  ["VPN gateway", "The participant's way into the laboratory. Without a connection to it the laboratory is unreachable, and an address from this gateway is not available."],
-  ["Internet gateway", "The way out of the laboratory to the internet for the connected segment."],
+  ["VPN gateway", "The participant's way over the network: the VPN leads into the network of this gateway. Without a VPN gateway the participant reaches devices only through the browser. An address “from a gateway” can be taken only by an interface in that gateway's network."],
+  ["Internet gateway", 'The way to the internet for the connected segment, but not a full one: <a href="/guide/merezha/#internet">what gets through</a>.'],
 ])}
 <h2>Gateways: VPN and Internet</h2>
 <p>A gateway is a device of the diagram of a special kind: ${c("type: vpn_gateway")} or ${c("type: internet_gateway")}.</p>
@@ -45,7 +46,7 @@ ${fieldTable([
   [field("Name"), c("devices[].name"), "The name of the gateway on the diagram and in references to it: addresses, default gateways and interface routes, task placeholders.", lines("Lower case Latin letters, digits, hyphens; does not repeat names of other devices.", "vpn-1, vpn-2, internet-1 by default.", "Renaming updates all references to the gateway.")],
   [field("DHCP server"), c("devices[].dhcp"), "The gateway gives IP, mask and gateway to interfaces in DHCP mode. When off, addresses are set by hand.", "On by default for a new gateway."],
   [field("DHCP address ranges", "“Add range”"), c("devices[].dhcp_ranges"), "DHCP gives addresses only from the listed ranges. The bounds are host numbers in a /24 subnet.", lines("2–254.", "The start is not greater than the end, ranges do not overlap.", "If DHCP is on, at least one is needed.")],
-  [field("DNS server", "Internet gateway"), c("devices[].dns"), "The IPv4 address of a DNS that the gateway's DHCP passes to clients of the segment.", "Empty means no DNS is passed."],
+  [field("DNS server", "Internet gateway"), c("devices[].dns"), "The IPv4 address of a DNS that the gateway's DHCP passes to clients of the segment.", "Empty means no DNS is passed. Requests to port 53 that go through this gateway are served by the gateway itself."],
   [field("Allow reverse connections", "VPN gateway"), c("devices[].reverse_connections"), "Whether devices of the laboratory may start connections to the participant's computer themselves.", lines("Off by default: devices only answer connections the participant started.", "Only for a VPN gateway; on an Internet gateway the key is an error.")],
 ])}
 <p>The address, default gateway, destination and next hop of an interface route can be taken from a gateway network: “from a gateway” and the name of the gateway.</p>
@@ -73,6 +74,7 @@ ${pre(`login ──── VPN ──── [switch] ──┬── web.eth0
                               └── db.eth0
 Internet ── [hub] ──────────┬── web.eth1
                             └── db.eth1`)}
+<p>Ready diagrams with explanations and files are on the “<a href="/guide/pryklady/">Laboratory examples</a>” page.</p>
 <h2>Diagram variables</h2>
 <p>A variable is a value, one for the whole infrastructure of a variant.</p>
 ${ul([
@@ -99,6 +101,6 @@ ${table(["Notation in the file", "What it is", "Where it works"], [
 <p>An unresolved reference is an error naming the field. Two literal curly braces are written as ${c("\\{{")}.</p>
 ${note("note", "<strong>Shared values are better kept in diagram variables.</strong> An environment variable of a device is always visible to a participant inside the device (see “<a href=\"/guide/prystroi/\">Device setup</a>”).")}
 <h2>Laboratory readiness</h2>
-<p>A laboratory is ready when all its devices are ready. The readiness conditions of a device add up rather than replace each other; they are described on the “<a href="/guide/prystroi/">Device setup</a>” page.</p>
+<p>A laboratory is ready when all its devices are ready. The readiness conditions of a device add up rather than replace each other; they are described on the “<a href="/guide/prystroi/">Device setup</a>” page. The order in which devices start relative to each other is <a href="/guide/merezha/#start">not guaranteed</a>.</p>
 `
 export const lead = "The laboratory of a variant: diagram, devices, connections, variables and gateways."

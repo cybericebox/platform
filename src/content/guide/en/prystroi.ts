@@ -24,7 +24,7 @@ ${fieldTable([
   [field("Image", "One full-width field, upload by the icon inside it"), c("devices[].image"), "The image the device starts from: a registry reference or a file. Details: “<a href=\"/guide/obrazy/\">Images</a>”.", `A reference or ${c("{file: images/web.tar}")}.`],
   [field("Launch profile"), c("devices[].profile"), "How the device is run.", lines("“Container”: an ordinary application.", "“MicroVM (Kata Containers)”: a separate kernel, full isolation.", "“Virtual machine”: its own system from a disk, Linux or Windows. See <a href=\"/guide/prystroi/#vm\">below</a>.", "The platform sets which profiles are available: unavailable ones are disabled.")],
   [field("Resource size", "Basic"), c("devices[].resource_preset"), lines("How many processors and how much memory the device gets.", "The panel shows what each size gives and marks those that need approval. The sum over all devices is shown above the diagram."), lines("The set of sizes and what each gives is defined by the platform; do not rely on fixed names or numbers.", "A size above the limit without approval can be saved, but the module cannot be published until the elevation is approved. The “Request elevation” button sends a request to the platform administrator.")],
-  [field("Security profile"), c("devices[].security_preset"), "The set of rights of the container.", items("Values:", "“Standard”: ordinary rights and process debugging", "“Extended”: adds network administration (NET_RAW, NET_ADMIN) and /dev/net/tun; routers need it")],
+  [field("Security profile"), c("devices[].security_preset"), "The set of rights of the container.", items("Values:", "“Standard”: ordinary rights and process debugging", "“Extended”: adds network administration (NET_RAW, NET_ADMIN) and /dev/net/tun; needed for NAT, filtering rules, tunnels and traffic capture")],
   [field("Icon on the schema"), c("visual_render"), "How the device looks on the schema. It does not affect the lab.", lines("Icons are grouped: network, servers, workplaces, security, industrial and IoT. There is a search by name.", "Default: server. It is saved in the module and travels with the archive; do not write it by hand.")],
 ])}
 <h2 id="vm">Virtual machine</h2>
@@ -35,7 +35,7 @@ ${fieldTable([
   [field("Disk, GiB", "Basic"), c("devices[].vm.disk_size_gib"), "The size of the machine's disk.", "1–1024; empty means 20."],
   [field("Firmware", "Basic → “Advanced”"), c("devices[].vm.firmware"), "Must match the image.", `${c("bios")} (default) or ${c("uefi")}.`],
   [field("Resource size", "Basic"), c("devices[].resource_preset"), "Machines have their own sizes. The platform sets the list.", lines(`By default: “Small” 1 CPU and 2 GiB (${c("vm-small")}), “Medium” 2 and 4 (${c("vm-medium")}, the default), “Large” 4 and 8 (${c("vm-large")}).`, `“Maximum” 8 and 16 (${c("vm-max")}) needs an approved elevation.`)],
-  [field("Screen", "Access; switch"), c("access: {kind: vnc}"), "The participant sees the machine's screen in the browser and controls it.", "No port."],
+  [field("Screen", "Access; switch"), c("access: {kind: vnc}"), "The participant sees the machine's screen in the browser and controls it.", "No port. Works only when the screen of virtual machines is switched on in the laboratory (off by default)."],
   [field("Clipboard", "Access; switch"), c("devices[].vm.clipboard_agent"), "Copying text between the browser and the machine. For this the platform installs a program in the guest system at the first start.", "Off by default. Do not switch it on if the task must not change the system."],
 ])}
 <h3>What a machine does not have</h3>
@@ -53,18 +53,18 @@ ${table(["System", "What is delivered", "What the image must have"], [
 ${note("warn", "<strong>A flag in Windows can only be static.</strong> A random or team flag cannot be delivered there: write the flag into the image and give it as one value. Publishing refuses a Windows machine with variables or a script.")}
 <p>An image without cloud-init simply does not receive what the platform delivers: the machine starts as it was built. The platform administrator provides the guest agent files.</p>
 <h2>Network</h2>
-<p>Interfaces appear together with connections. The “Add interface” button adds an interface without a connection.</p>
+<p>Interfaces appear together with connections. The “Add interface” button adds an interface without a connection. Which mode to take and how to write routes: “<a href="/guide/merezha/#ip">Laboratory network</a>”.</p>
 ${terms([
   ["Closed row", "A summary: name, addressing in words with the address, gateway, number of routes and what it is connected to."],
   ["Changing", "Expand the row; only one is open at a time."],
 ])}
 ${fieldTable([
-  [field("Interface name"), c("devices[].interfaces[].name"), "The name by which the interface is chosen in a connection (eth0).", "Latin letters, digits and . _ -; up to 15 characters; unique on the device."],
+  [field("Interface name"), c("devices[].interfaces[].name"), "The name by which the interface is chosen in a connection (eth0).", "Lower case Latin letters, digits, hyphen; starts with a letter; up to 15 characters; not lo, eda, accessport; unique on the device."],
   [field("Addressing"), c("interfaces[].ip.type"), "How the interface gets its IP address.", items("Values:", `“Static” (${c("static")}): one permanent address, with a gateway and routes if needed`, `“DHCP in the image” (${c("dhcp")}): a DHCP client inside the image takes the address`, `“DHCP from the platform” (${c("dhcp-preset")}): the platform configures the interface before the image starts`, `“No IP” (${c("none")}): an interface without an address; the participant can configure it`)],
   [field("IP address source", "For “Static”"), c("ip.addresses / ip.address_ref"), "“Manual” (an address in CIDR: 10.0.0.2/24) or from a laboratory gateway network: “from a gateway” and the gateway name plus “Host number in subnet”.", "Host number 2–254. The gateway must be in the laboratory."],
-  [field("Gateway", "For “Static”"), c("ip.gateway / ip.gateway_ref"), "The default gateway for traffic beyond the subnet.", "Optional. For a gateway network: host 1–254."],
+  [field("Gateway", "For “Static”"), c("ip.gateway / ip.gateway_ref"), "The default gateway for traffic beyond the subnet.", "Optional. For a gateway network: host 1 is the gateway itself."],
   [field("Static routes", "For “Static”; “Add route”"), c("ip.routes[]"), `“Destination network” (CIDR or a gateway network) and “Via IP” (the address of the next hop of the same IP version, or a host of a gateway network).`, "Optional."],
-  [field("MAC address", "The last optional field"), c("interfaces[].mac"), "The hardware address.", "Empty: the laboratory assigns it."],
+  [field("MAC address", "The last optional field"), c("interfaces[].mac"), "The hardware address.", "Empty: the laboratory assigns it. Your own address: unicast, not zero, not starting with 0a."],
 ])}
 <p>A network the participant has to configure themselves is written as “No IP” interfaces. The result is checked with state conditions (see “<a href="/guide/stan/">State check</a>”).</p>
 <h2 id="ports">Ports</h2>
@@ -103,6 +103,28 @@ ${pre(`bootstrap:
     - {path: /srv/secret/flag.txt, content: "{{task.secret}}", owner: www-data, mode: "0400"}
   script: |
     echo "admin:{{var.admin_password}}" > /etc/app/users`)}
+<h3 id="when">When and how initialization runs</h3>
+${terms([
+  ["When", "At the start of the laboratory, not when the image is built: at the first start, a reset and a restart without saved state. The image does not change."],
+  ["Who and with what", "The script runs as root by the interpreter from the directory /. The default time limit is 5 minutes."],
+  ["What is already there", "The files are written, the interfaces have their static and dhcp-preset addresses and routes, the environment variables are the ones the service gets. Neighbour devices may not be ready yet. A “DHCP in the image” address appears only with the client of the image."],
+  ["Output", "Kept nowhere. A failure is reported only as an exit code or a time limit."],
+  ["Failure", "Three attempts with pauses of 10 and 30 seconds. After that the service does not start and the laboratory does not become ready. A virtual machine has one attempt and reports no state."],
+])}
+<h3 id="files-or-image">A file in initialization or in the image</h3>
+${terms([
+  [`${c("content")}`, "Text in the document itself. Only here (and in env and the script) do {{task.…}} and {{var.…}} work."],
+  [`${c("source")}`, "A file of the module archive, byte for byte, without substitutions."],
+  ["Owner and mode", "By default root and 0644; missing directories are created."],
+  ["Into the image", "What is the same for everybody and large or needs packages. Do not write values that differ between teams into an image."],
+])}
+<h3 id="flag">How a flag gets into a device</h3>
+${table(["Way", "What a participant with access to the device sees"], [
+  [`An ${c("env")} variable`, "Always: the service and its child processes see it."],
+  ["A file", "Only what the owner and mode of the file allow."],
+  ["The script", "Only where the script put it. The script itself is not in the device."],
+])}
+<p>A device may carry no answer, one or several. The value is written in at the start and stays the same for one team.</p>
 <h2>Service</h2>
 ${fieldTable([
   [field("Service command"), `${c("devices[].command")}, ${c("args")}`, lines("The command that starts the service. By default it is taken from the image (shown as coming from the image); “Own command” replaces it, “Arguments” are added.", "If a device has initialization or an own command, a service command is needed. The image provides it; if the image does not know it, give your own, otherwise the start is rejected with the name of the device."), "Up to 32 command items and 64 arguments."],
@@ -121,7 +143,7 @@ ${ol([
 ])}
 <p>A device without any such condition is ready as soon as it has started. A “Browser terminal” entry adds no conditions.</p>
 <h2>Access</h2>
-<p>How the participant reaches the device in the browser, without VPN.</p>
+<p>An access entry is only the participant’s way through the browser. Devices inside the laboratory need no entries: they reach one another over the network. A device without entries is seen by the participant only by VPN, if it is in the perimeter, or from another device.</p>
 ${ul([
   "It is a list of entries, at most one of each kind per device. If an entry exists, the kind is on.",
   "A laboratory has two entrances: VPN and web. Everything the browser does with a device goes through the web one.",

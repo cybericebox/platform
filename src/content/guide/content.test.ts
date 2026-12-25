@@ -1,23 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { llmDigest } from "./llm"
 import { GUIDE_LOADERS, GUIDE_ORDER, GUIDE_SLUGS } from "./registry"
 
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ")
-
-describe("LLM digest", () => {
-  it("covers every section of the guide", () => {
-    for (const term of ["ТЕРМІНИ", "ЗАВДАННЯ", "ВІДПОВІДІ", "ПЕРЕВІРКА СТАНУ", "ПІДКАЗКИ", "ДОКУМЕНТ", "ОБРАЗИ", "АРХІВ", "ПУБЛІКАЦІЯ", "РЕКОМЕНДАЦІЇ", "НОТАТКИ", "ТОПОЛОГІЯ", "ПРАВИЛА ГЕНЕРАТОРА", "ПОМИЛКИ", "devices[]"]) {
-      expect(llmDigest, term).toContain(term)
-    }
-    for (const term of ["cib-exercise/2.0", "cib-exercise/1.0", "narrative", "theory", "content", "embed", "accept", "pattern", "options", "pairs", "distractors", "check", "answer", "state", "bootstrap", "access", "requires", "template", "hints", "admin_note", "image", "reverse_connections"]) expect(llmDigest, term).toContain(term)
-    for (const kind of ["file", "directory", "process", "port", "kernel_param", "request", "permission", "custom"]) expect(llmDigest, kind).toContain(kind)
-  })
-
-  it("lists the generator rules 1 to 17", () => {
-    const rules = llmDigest.split("=== ПРАВИЛА ГЕНЕРАТОРА ===")[1].split("===")[0]
-    for (let n = 1; n <= 17; n++) expect(rules, `rule ${n}`).toContain(`${n} `)
-  })
-})
 
 // Terms and keys that must not appear anywhere in the guide: the old editor, the old keys and the wrong words.
 const STALE = [
@@ -99,7 +83,6 @@ describe("the 2.0 model", () => {
       const { html, lead } = await GUIDE_LOADERS.uk[slug]()
       expect(`${lead} ${textOf(html)}`, slug).not.toMatch(/пишуть розвʼязок|розвʼязок і коментарі|перевіряє людина|reviewed/i)
     }
-    expect(llmDigest).not.toMatch(/розвʼязок для авторів|reviewed/)
   })
 })
 

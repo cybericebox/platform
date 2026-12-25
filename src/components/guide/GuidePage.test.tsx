@@ -4,8 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
 vi.mock("@/api/exercises/archive", () => ({ getImportExampleDocument: vi.fn(() => Promise.resolve({ Yaml: "schema: y", Json: "{}" })) }))
+const getFormatGuide = vi.fn()
+vi.mock("@/api/exercises/formatGuide", () => ({ getFormatGuide: (lang: string) => getFormatGuide(lang) }))
 
-import { llmDigest } from "@/content/guide/llm"
 import { GUIDE_LOADERS, GUIDE_ORDER, guideHref, type GuidePageSlug } from "@/content/guide/registry"
 import { switchLanguage } from "@/i18n/switchLanguage"
 import { t } from "@/i18n/t"
@@ -13,12 +14,12 @@ import { GuidePage } from "./GuidePage"
 
 async function renderPage(slug: GuidePageSlug) {
   const { html, lead } = await GUIDE_LOADERS.uk[slug]()
-  render(<GuidePage slug={slug} html={html} lead={lead} llmText={slug === "index" ? llmDigest : undefined} />)
+  render(<GuidePage slug={slug} html={html} lead={lead} />)
   return { html, lead }
 }
 
 describe("guide pages", () => {
-  beforeEach(() => { push.mockClear(); vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } }) })
+  beforeEach(() => { push.mockClear(); getFormatGuide.mockReset(); getFormatGuide.mockImplementation((lang: string) => Promise.resolve({ Version: "v", Language: lang, Text: `format ${lang}` })); vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } }) })
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   it.each(GUIDE_ORDER)("renders %s with title, lead, content, nav and pager", async (slug) => {
@@ -65,11 +66,54 @@ describe("guide pages", () => {
     expect(within(screen.getByRole("navigation", { name: t("exercises.guide.pagerLabel") })).getAllByRole("link")).toHaveLength(1)
   })
 
-  it("copies the LLM digest from the overview", async () => {
+  // by its place: for two seconds after a copy the button is named by the outcome
+  const copyForLlm = () => fireEvent.click(document.querySelector<HTMLButtonElement>(".g-head .g-copy")!)
+  const shown = (key: "exercises.guide.copied" | "exercises.guide.copyFailed" | "exercises.guide.copying") => screen.findByText(t(key), { selector: ".g-copy__now" })
+
+  it("asks the server for the format text in the page's language and copies it", async () => {
     await renderPage("index")
-    fireEvent.click(screen.getByRole("button", { name: t("exercises.guide.copyLlm") }))
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(llmDigest))
-    expect(await screen.findByText(t("exercises.guide.copied", {}), { selector: ".g-copy__now" })).toBeInTheDocument()
+    expect(getFormatGuide).not.toHaveBeenCalled()
+    copyForLlm()
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("format uk"))
+    expect(await shown("exercises.guide.copied")).toBeInTheDocument()
+
+    await act(() => switchLanguage("en"))
+    copyForLlm()
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("format en"))
+    await act(() => switchLanguage("uk"))
+  })
+
+  it("shows the operation on the disabled button while the text loads", async () => {
+    let arrive: (value: unknown) => void = () => {}
+    getFormatGuide.mockReturnValue(new Promise((resolve) => { arrive = resolve }))
+    await renderPage("index")
+    copyForLlm()
+    expect(await shown("exercises.guide.copying")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: t("exercises.guide.copying") })).toBeDisabled()
+    await act(async () => arrive({ Version: "v", Language: "uk", Text: "late" }))
+    expect(await shown("exercises.guide.copied")).toBeInTheDocument()
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("late")
+  })
+
+  it("starts the clipboard write inside the click where the browser takes a promise", async () => {
+    let written: Promise<Blob> | undefined
+    const write = vi.fn(async () => { await written })
+    vi.stubGlobal("ClipboardItem", class { constructor(items: Record<string, Promise<Blob>>) { written = items["text/plain"] } })
+    vi.stubGlobal("navigator", { clipboard: { write, writeText: vi.fn() } })
+    await renderPage("index")
+    copyForLlm()
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(await shown("exercises.guide.copied")).toBeInTheDocument()
+    expect((await written!).size).toBe("format uk".length)
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+  })
+
+  it("says so when the text does not arrive", async () => {
+    getFormatGuide.mockRejectedValue(new Error("offline"))
+    await renderPage("index")
+    copyForLlm()
+    expect(await shown("exercises.guide.copyFailed")).toBeInTheDocument()
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
   })
 
   it("renders the examples component in place of the marker on the archive page", async () => {

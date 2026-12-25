@@ -32,7 +32,7 @@ ${terms([
 <h2>Working with devices</h2>
 ${ul([
   "“Open … in the browser” opens the web access of a device once it is ready.",
-  "“Open the console” opens the console of a device (it needs a “Browser terminal” entry in the “Access” section and a ready device). The console can be opened in a separate tab or next to the description; you can upload a file to the device and download from it.",
+  "“Open the console” opens the console of a device (it needs a “Browser terminal” entry in the “Access” section and a ready device). The console can be opened in a separate tab or next to the description; text can be copied and pasted, files are not transferred through it.",
   "“Open the screen” shows the screen of a virtual machine. Next to it you see whether the guest agent answers and whether the clipboard works.",
   "“Reset the device” returns a device to its initial image: all changes on it are lost. The action is confirmed.",
   "The address of a device in the laboratory is shown while it is running.",
@@ -45,18 +45,20 @@ ${stages([
   ["Turn the connection on", "Import the file into WireGuard and turn it on (or with a terminal command from the folder where the file is)."],
 ])}
 ${ul([
-  "One config serves all your test laboratories: they are in one network.",
+  "The file never has to be downloaded again: it covers the whole standard address range, although the networks differ on every start. The server lets you only into your own laboratories.",
   "Do not give the file to others. When you finish, turn the VPN off, and do not delete the file before that.",
 ])}
 <p>Gateways are devices: on the “Devices” and “Diagram” tabs they have their own state. The gateway card on the diagram shows its subnet, DHCP and (for a VPN gateway) the state of reverse connections.</p>
 <h2>Finishing</h2>
-${note("warn", "<strong>“End test” deletes the laboratory.</strong> With everything changed in it. The VPN configuration and web access stop working. If the time has run out, the laboratory is deleted by itself.")}
+${note("warn", "<strong>“End test” deletes the laboratory.</strong> With everything changed in it. The networks of the laboratory and web access are no longer reachable. If the time has run out, the laboratory is deleted by itself.")}
 <h2>What is worth checking</h2>
 ${ul([
   "Every variant: the laboratory starts, its answers are counted.",
   "All devices became “Ready” in reasonable time; initialization needed no retries.",
   "The answer really reached the device where the participant looks for it (“Where the answer goes”).",
   "Tasks with a state are counted after the required actions and not before them.",
+  "The participant reaches only what you intended (<a href=\"/guide/merezha/#reach\">who reaches whom</a>): try from your computer over VPN and from the devices themselves.",
+  "Neighbours answer at the addresses you wrote, and an intermediate device really forwards packets if the module rests on that.",
   "The terminal opens (the image has a shell) and web access responds.",
   "Solving time. Before publishing, check how long various AI models take to solve the module (see “Recommendations”).",
 ])}

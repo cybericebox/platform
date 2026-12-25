@@ -2,7 +2,7 @@ import type { Lang } from "@/lib/language"
 
 // The guide pages in reading order. Text lives in the content modules (uk here, English in ./en under the same names);
 // titles go through t().
-export const GUIDE_SLUGS = ["zavdannia", "variant", "pidzavdannia", "prapory", "stan", "pidkazky", "notatky", "infrastruktura", "prystroi", "obrazy", "testuvannia", "publikatsiia", "arkhiv", "pomylky", "rekomendatsii"] as const
+export const GUIDE_SLUGS = ["zavdannia", "variant", "pidzavdannia", "prapory", "stan", "pidkazky", "notatky", "infrastruktura", "merezha", "pryklady", "prystroi", "obrazy", "testuvannia", "publikatsiia", "arkhiv", "pomylky", "rekomendatsii"] as const
 export type GuideSlug = (typeof GUIDE_SLUGS)[number]
 /** "index" is the overview page at /guide/. */
 export type GuidePageSlug = "index" | GuideSlug
@@ -26,6 +26,8 @@ export const GUIDE_LOADERS: Record<Lang, Record<GuidePageSlug, () => Promise<Gui
     pidkazky: () => import("./pidkazky"),
     notatky: () => import("./notatky"),
     infrastruktura: () => import("./infrastruktura"),
+    merezha: () => import("./merezha"),
+    pryklady: () => import("./pryklady"),
     prystroi: () => import("./prystroi"),
     obrazy: () => import("./obrazy"),
     testuvannia: () => import("./testuvannia"),
@@ -44,6 +46,8 @@ export const GUIDE_LOADERS: Record<Lang, Record<GuidePageSlug, () => Promise<Gui
     pidkazky: () => import("./en/pidkazky"),
     notatky: () => import("./en/notatky"),
     infrastruktura: () => import("./en/infrastruktura"),
+    merezha: () => import("./en/merezha"),
+    pryklady: () => import("./en/pryklady"),
     prystroi: () => import("./en/prystroi"),
     obrazy: () => import("./en/obrazy"),
     testuvannia: () => import("./en/testuvannia"),
@@ -52,10 +56,4 @@ export const GUIDE_LOADERS: Record<Lang, Record<GuidePageSlug, () => Promise<Gui
     pomylky: () => import("./en/pomylky"),
     rekomendatsii: () => import("./en/rekomendatsii"),
   },
-}
-
-/** The “Copy for LLM” digest of the overview page. */
-export const DIGEST_LOADERS: Record<Lang, () => Promise<string>> = {
-  uk: () => import("./llm").then((m) => m.llmDigest),
-  en: () => import("./en/llm").then((m) => m.llmDigest),
 }
