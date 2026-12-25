@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -355,8 +356,22 @@ func (u *UseCase) failed(ctx context.Context, rec assistantModel.Save, cause err
 		log.Error().Err(err).Msg("Failed to mark the assistant save as failed")
 		return cause
 	}
-	u.tellFailure(detached, rec)
+	u.tellFailure(detached, rec, failureDetail(cause))
 	return cause
+}
+
+// failureDetail is what may be told about a failure beside its code: the message and the public context an error response
+// carries, never the internal ones. Nil when there is nothing safe to add.
+func failureDetail(cause error) *exerciseModel.ImportJobError {
+	var typed appErr.Error
+	if !errors.As(cause, &typed) {
+		return nil
+	}
+	typed = typed.UnwrapNotInternalError()
+	if typed.StatusCode().IsInternal() {
+		return nil
+	}
+	return &exerciseModel.ImportJobError{Message: typed.StatusCode().Message(), Context: typed.PublicContext()}
 }
 
 // failureCode is the stable code of an error (our catalog's FullCode); a failure without one is a failed import.
@@ -376,23 +391,41 @@ func importFailedCode() int {
 
 // tellFailure is notifyFailed for a request that already has its answer: a failure to tell is only logged, the row stays
 // failed and unnotified for the leader.
-func (u *UseCase) tellFailure(ctx context.Context, rec assistantModel.Save) {
+func (u *UseCase) tellFailure(ctx context.Context, rec assistantModel.Save, detail *exerciseModel.ImportJobError) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := u.notifyFailed(ctx, rec); err != nil {
+	if err := u.notifyFailed(ctx, rec, detail); err != nil {
 		log.Warn().Err(err).Msg("The brain was not told that the assistant save failed; it is retried")
 	}
 }
 
+// saveFailedBody is the body of save_failed. The brain reads the code as a string; message and context are extra.
+type saveFailedBody struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Context map[string]any `json:"context,omitempty"`
+}
+
+// notStoredFailure is the message of a failure whose own one is not at hand: only the code of a save is stored.
+const notStoredFailure = "The module could not be saved"
+
 // notifyFailed tells the brain the save failed with its code (save_failed, idempotent, retried like save until it gets
-// through) and records that it did. The brain answering that the session has no archive, no longer exists, or does not
-// take the call is final: there is nothing more to tell it.
-func (u *UseCase) notifyFailed(ctx context.Context, rec assistantModel.Save) error {
+// through) and records that it did. detail is the message and the place of the failure when the caller has them (nil on a
+// retry). The brain answering that the session has no archive, no longer exists, or does not take the call is final: there
+// is nothing more to tell it, and a call it could not take is logged as an error.
+func (u *UseCase) notifyFailed(ctx context.Context, rec assistantModel.Save, detail *exerciseModel.ImportJobError) error {
 	code := rec.FailureCode
 	if code == 0 {
 		code = importFailedCode()
 	}
-	body, err := json.Marshal(map[string]int{"code": code})
+	told := saveFailedBody{Code: strconv.Itoa(code), Message: notStoredFailure}
+	if detail != nil {
+		if detail.Message != "" {
+			told.Message = detail.Message
+		}
+		told.Context = detail.Context
+	}
+	body, err := json.Marshal(told)
 	if err != nil {
 		return err
 	}
@@ -405,6 +438,9 @@ func (u *UseCase) notifyFailed(ctx context.Context, rec assistantModel.Save) err
 		_ = resp.Body.Close()
 	} else if !finalForBrain(err) {
 		return err
+	} else if errors.Is(err, assistantModel.ErrAssistantRejected.Err()) {
+		// A refused request is a fault of one of the two sides, not an outcome: it is not asked again, so it must be seen.
+		log.Error().Err(err).Str("session", rec.Session).Int("code", code).Msg("Cyber-brain refused save_failed: the author's page is not told")
 	}
 	if err = u.saves.SetNotified(ctx, rec.Session, rec.Author); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to record that the brain was told").Err()
@@ -446,7 +482,7 @@ func (u *UseCase) advance(ctx context.Context, rec assistantModel.Save) (done, c
 	switch state {
 	case exerciseModel.ImportJobDone:
 		if len(ids) != 1 {
-			return false, true, u.failJob(ctx, rec, importFailedCode())
+			return false, true, u.failJob(ctx, rec, importFailedCode(), nil)
 		}
 		rec.ExerciseID = ids[0]
 		if err = u.complete(ctx, rec); err != nil {
@@ -454,14 +490,17 @@ func (u *UseCase) advance(ctx context.Context, rec assistantModel.Save) (done, c
 		}
 		return true, false, u.notify(ctx, rec)
 	case exerciseModel.ImportJobFailed:
-		return false, true, u.failJob(ctx, rec, failure)
+		if failure == nil {
+			return false, true, u.failJob(ctx, rec, importFailedCode(), nil)
+		}
+		return false, true, u.failJob(ctx, rec, failure.Code, failure)
 	}
 	return false, false, nil
 }
 
 // failJob marks a save whose background import failed (or vanished) as failed with its code and tells the brain; if that
 // does not get through the leader retries it.
-func (u *UseCase) failJob(ctx context.Context, rec assistantModel.Save, code int) error {
+func (u *UseCase) failJob(ctx context.Context, rec assistantModel.Save, code int, detail *exerciseModel.ImportJobError) error {
 	if code == 0 {
 		code = importFailedCode()
 	}
@@ -469,24 +508,21 @@ func (u *UseCase) failJob(ctx context.Context, rec assistantModel.Save, code int
 	if err := u.saves.Fail(ctx, rec.Session, rec.Author, code); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to mark the assistant save as failed").Err()
 	}
-	u.tellFailure(ctx, rec)
+	u.tellFailure(ctx, rec, detail)
 	return nil
 }
 
 // jobOutcome reads the state of the background import of a save as its author. A job that is gone counts as failed.
 // A failed job brings its own error code.
-func (u *UseCase) jobOutcome(ctx context.Context, rec assistantModel.Save) (state exerciseModel.ImportJobState, ids []uuid.UUID, failure int, err error) {
+func (u *UseCase) jobOutcome(ctx context.Context, rec assistantModel.Save) (state exerciseModel.ImportJobState, ids []uuid.UUID, failure *exerciseModel.ImportJobError, err error) {
 	job, err := u.importer.ArchiveImportJob(ctx, rec.JobID, rec.Author)
 	if err != nil {
 		if errors.Is(err, exerciseModel.ErrImportJobNotFound.Err()) {
-			return exerciseModel.ImportJobFailed, nil, importFailedCode(), nil
+			return exerciseModel.ImportJobFailed, nil, nil, nil
 		}
-		return "", nil, 0, err
+		return "", nil, nil, err
 	}
-	if job.Error != nil {
-		failure = job.Error.Code
-	}
-	return job.State, job.ExerciseIDs, failure, nil
+	return job.State, job.ExerciseIDs, job.Error, nil
 }
 
 // notify tells the brain the task of the save and records that it did.
@@ -534,7 +570,7 @@ func (u *UseCase) SettleSaves(ctx context.Context) error {
 	for _, item := range list {
 		if item.State == assistantModel.SaveFailed {
 			// A failure the brain was not told yet.
-			err = u.notifyFailed(ctx, item)
+			err = u.notifyFailed(ctx, item, nil)
 		} else {
 			_, _, err = u.advance(ctx, item)
 		}
