@@ -12,6 +12,24 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+const claimAssistantStatsKeptEvent = `-- name: ClaimAssistantStatsKeptEvent :execrows
+INSERT INTO assistant_stats_kept_events (event_id)
+SELECT e.id
+FROM events e
+WHERE e.id = $1
+ON CONFLICT (event_id) DO NOTHING
+`
+
+// Marks an event's facts as kept; 0 rows: kept already, or no such event. The caller inserts the facts in the same
+// transaction, so an event is kept exactly once or not at all.
+func (q *Queries) ClaimAssistantStatsKeptEvent(ctx context.Context, eventID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, claimAssistantStatsKeptEvent, eventID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearEventAssistantStatsMode = `-- name: ClearEventAssistantStatsMode :execrows
 DELETE
 FROM event_assistant_stats
@@ -59,6 +77,29 @@ func (q *Queries) InsertAssistantStatsTeamRefs(ctx context.Context, arg InsertAs
 	return err
 }
 
+const insertAssistantTaskFacts = `-- name: InsertAssistantTaskFacts :exec
+INSERT INTO assistant_task_facts (exercise_id, exercise_version_id, image, collection_on, subtasks, attempts,
+                                  solved_subtasks, solve_seconds, hints, wrong_submissions, has_lab, lab_ready_seconds,
+                                  lab_restarts, lab_broken, state_checks, egress_used, vpn_bytes, devices_touched,
+                                  console_minutes)
+SELECT x.exercise_id, x.exercise_version_id, x.image, x.collection_on, x.subtasks, x.attempts,
+       x.solved_subtasks, x.solve_seconds, x.hints, x.wrong_submissions, x.has_lab, x.lab_ready_seconds,
+       x.lab_restarts, x.lab_broken, x.state_checks, x.egress_used, x.vpn_bytes, x.devices_touched,
+       x.console_minutes
+FROM jsonb_to_recordset($1::jsonb) AS x(
+    exercise_id uuid, exercise_version_id uuid, image text, collection_on boolean, subtasks bigint, attempts bigint,
+    solved_subtasks bigint, solve_seconds double precision, hints bigint, wrong_submissions bigint, has_lab boolean,
+    lab_ready_seconds double precision, lab_restarts bigint, lab_broken boolean, state_checks jsonb,
+    egress_used boolean, vpn_bytes double precision, devices_touched double precision,
+    console_minutes double precision)
+`
+
+// Keeps the per-team facts of tasks. The rows name no event, team or person; their ids are random.
+func (q *Queries) InsertAssistantTaskFacts(ctx context.Context, facts []byte) error {
+	_, err := q.db.Exec(ctx, insertAssistantTaskFacts, facts)
+	return err
+}
+
 const listAssistantStatsDefaults = `-- name: ListAssistantStatsDefaults :many
 SELECT source, mode
 FROM assistant_stats_defaults
@@ -92,12 +133,17 @@ func (q *Queries) ListAssistantStatsDefaults(ctx context.Context) ([]ListAssista
 }
 
 const listAssistantStatsEnabledEventTasks = `-- name: ListAssistantStatsEnabledEventTasks :many
-SELECT DISTINCT ee.exercise_id, ee.exercise_version_id
+SELECT ee.exercise_id, ee.exercise_version_id
 FROM events e
          LEFT JOIN event_assistant_stats m ON m.event_id = e.id
          JOIN event_exercises ee ON ee.event_id = e.id AND ee.status <> 2
 WHERE COALESCE(m.mode, $1::smallint) >= 2
   AND (cardinality($2::uuid[]) = 0 OR ee.exercise_id = ANY ($2::uuid[]))
+UNION
+SELECT f.exercise_id, f.exercise_version_id
+FROM assistant_task_facts f
+WHERE f.collection_on
+  AND (cardinality($2::uuid[]) = 0 OR f.exercise_id = ANY ($2::uuid[]))
 `
 
 type ListAssistantStatsEnabledEventTasksParams struct {
@@ -111,7 +157,7 @@ type ListAssistantStatsEnabledEventTasksRow struct {
 }
 
 // The tasks (exercise and pinned version) of the events whose collection is on (final or continuous), whether or not
-// they have anything to send yet. exercise_ids empty: all of them.
+// they have anything to send yet, and of the kept facts whose collection was on. exercise_ids empty: all of them.
 func (q *Queries) ListAssistantStatsEnabledEventTasks(ctx context.Context, arg ListAssistantStatsEnabledEventTasksParams) ([]ListAssistantStatsEnabledEventTasksRow, error) {
 	rows, err := q.db.Query(ctx, listAssistantStatsEnabledEventTasks, arg.DefaultMode, arg.ExerciseIds)
 	if err != nil {
@@ -125,6 +171,45 @@ func (q *Queries) ListAssistantStatsEnabledEventTasks(ctx context.Context, arg L
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAssistantStatsEventsToKeep = `-- name: ListAssistantStatsEventsToKeep :many
+SELECT e.id
+FROM events e
+WHERE e.lifecycle_configured
+  AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+  AND e.id > $2::uuid
+  AND NOT EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
+ORDER BY e.id
+LIMIT $3
+`
+
+type ListAssistantStatsEventsToKeepParams struct {
+	EndedBefore time.Time `json:"ended_before"`
+	AfterID     uuid.UUID `json:"after_id"`
+	BatchSize   int32     `json:"batch_size"`
+}
+
+// The events that finished before the cutoff (the same effective finish as the retention purges) and are not kept yet, in
+// id order after after_id.
+func (q *Queries) ListAssistantStatsEventsToKeep(ctx context.Context, arg ListAssistantStatsEventsToKeepParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listAssistantStatsEventsToKeep, arg.EndedBefore, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -170,10 +255,13 @@ WITH eligible AS (
     FROM events e
              LEFT JOIN event_assistant_stats m ON m.event_id = e.id
     WHERE event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz)
-      AND (COALESCE(m.mode, $2::smallint) = 3
-        OR (COALESCE(m.mode, $2::smallint) = 2
-            AND ((e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= $1::timestamptz)
-                OR (e.finish_at IS NOT NULL AND e.finish_at <= $1::timestamptz))))
+      AND (e.id = $2::uuid
+        OR ($2::uuid IS NULL
+            AND NOT EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
+            AND (COALESCE(m.mode, $3::smallint) = 3
+                OR (COALESCE(m.mode, $3::smallint) = 2
+                    AND ((e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= $1::timestamptz)
+                        OR (e.finish_at IS NOT NULL AND e.finish_at <= $1::timestamptz))))))
 ), teams AS (
     SELECT t.id, t.event_id
     FROM event_teams t
@@ -183,7 +271,7 @@ WITH eligible AS (
       AND NOT EXISTS (SELECT 1
                       FROM event_participants p
                       WHERE p.team_id = t.id
-                        AND p.user_id = ANY ($3::uuid[]))
+                        AND p.user_id = ANY ($4::uuid[]))
 ), tasks AS (
     SELECT ee.id AS event_exercise_id, ee.event_id, ee.exercise_id, ee.exercise_version_id,
            count(ec.id) AS subtasks
@@ -191,7 +279,7 @@ WITH eligible AS (
              JOIN eligible el ON el.id = ee.event_id
              JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.status <> 2
-      AND (cardinality($4::uuid[]) = 0 OR ee.exercise_id = ANY ($4::uuid[]))
+      AND (cardinality($5::uuid[]) = 0 OR ee.exercise_id = ANY ($5::uuid[]))
     GROUP BY ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id
 ), attempts AS (
     SELECT ec.event_exercise_id, a.event_team_id AS team_id, count(*) AS attempts
@@ -301,10 +389,11 @@ WHERE at.attempts IS NOT NULL
 `
 
 type ListAssistantStatsTeamFactsParams struct {
-	AsOf          time.Time   `json:"as_of"`
-	DefaultMode   int16       `json:"default_mode"`
-	ExcludedUsers []uuid.UUID `json:"excluded_users"`
-	ExerciseIds   []uuid.UUID `json:"exercise_ids"`
+	AsOf          time.Time     `json:"as_of"`
+	KeepEvent     uuid.NullUUID `json:"keep_event"`
+	DefaultMode   int16         `json:"default_mode"`
+	ExcludedUsers []uuid.UUID   `json:"excluded_users"`
+	ExerciseIds   []uuid.UUID   `json:"exercise_ids"`
 }
 
 type ListAssistantStatsTeamFactsRow struct {
@@ -338,9 +427,12 @@ type ListAssistantStatsTeamFactsRow struct {
 // restarts: the highest recreate generation; broken: a lab of the team failed); has_lab is false for a task without a lab.
 // state_checks lists the state-checked subtasks (a state subtask has no flag): their ref and the seconds from the lab being
 // ready to the pass (NULL when it did not pass).
+// An event whose facts are kept is left out. keep_event set: that event alone, whatever its mode and whether or not it is
+// kept (the caller is keeping its facts).
 func (q *Queries) ListAssistantStatsTeamFacts(ctx context.Context, arg ListAssistantStatsTeamFactsParams) ([]ListAssistantStatsTeamFactsRow, error) {
 	rows, err := q.db.Query(ctx, listAssistantStatsTeamFacts,
 		arg.AsOf,
+		arg.KeepEvent,
 		arg.DefaultMode,
 		arg.ExcludedUsers,
 		arg.ExerciseIds,
@@ -405,6 +497,55 @@ func (q *Queries) ListAssistantStatsTeamRefs(ctx context.Context, eventIds []uui
 	for rows.Next() {
 		var i ListAssistantStatsTeamRefsRow
 		if err := rows.Scan(&i.EventID, &i.TeamID, &i.Ref); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAssistantTaskFacts = `-- name: ListAssistantTaskFacts :many
+SELECT id, exercise_id, exercise_version_id, image, collection_on, subtasks, attempts, solved_subtasks, solve_seconds, hints, wrong_submissions, has_lab, lab_ready_seconds, lab_restarts, lab_broken, state_checks, egress_used, vpn_bytes, devices_touched, console_minutes
+FROM assistant_task_facts
+WHERE collection_on
+  AND (cardinality($1::uuid[]) = 0 OR exercise_id = ANY ($1::uuid[]))
+`
+
+// The kept facts that may be sent (their collection was on). exercise_ids empty: all of them.
+func (q *Queries) ListAssistantTaskFacts(ctx context.Context, exerciseIds []uuid.UUID) ([]AssistantTaskFact, error) {
+	rows, err := q.db.Query(ctx, listAssistantTaskFacts, exerciseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssistantTaskFact{}
+	for rows.Next() {
+		var i AssistantTaskFact
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExerciseID,
+			&i.ExerciseVersionID,
+			&i.Image,
+			&i.CollectionOn,
+			&i.Subtasks,
+			&i.Attempts,
+			&i.SolvedSubtasks,
+			&i.SolveSeconds,
+			&i.Hints,
+			&i.WrongSubmissions,
+			&i.HasLab,
+			&i.LabReadySeconds,
+			&i.LabRestarts,
+			&i.LabBroken,
+			&i.StateChecks,
+			&i.EgressUsed,
+			&i.VpnBytes,
+			&i.DevicesTouched,
+			&i.ConsoleMinutes,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

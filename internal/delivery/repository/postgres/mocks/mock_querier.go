@@ -679,6 +679,21 @@ func (mr *MockQuerierMockRecorder) ClaimAssistantSave(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimAssistantSave", reflect.TypeOf((*MockQuerier)(nil).ClaimAssistantSave), ctx, arg)
 }
 
+// ClaimAssistantStatsKeptEvent mocks base method.
+func (m *MockQuerier) ClaimAssistantStatsKeptEvent(ctx context.Context, eventID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimAssistantStatsKeptEvent", ctx, eventID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClaimAssistantStatsKeptEvent indicates an expected call of ClaimAssistantStatsKeptEvent.
+func (mr *MockQuerierMockRecorder) ClaimAssistantStatsKeptEvent(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimAssistantStatsKeptEvent", reflect.TypeOf((*MockQuerier)(nil).ClaimAssistantStatsKeptEvent), ctx, eventID)
+}
+
 // ClaimExerciseFile mocks base method.
 func (m *MockQuerier) ClaimExerciseFile(ctx context.Context, arg postgres.ClaimExerciseFileParams) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -9480,6 +9495,20 @@ func (mr *MockQuerierMockRecorder) InsertAssistantStatsTeamRefs(ctx, arg any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAssistantStatsTeamRefs", reflect.TypeOf((*MockQuerier)(nil).InsertAssistantStatsTeamRefs), ctx, arg)
 }
 
+// InsertAssistantTaskFacts mocks base method.
+func (m *MockQuerier) InsertAssistantTaskFacts(ctx context.Context, facts []byte) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertAssistantTaskFacts", ctx, facts)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertAssistantTaskFacts indicates an expected call of InsertAssistantTaskFacts.
+func (mr *MockQuerierMockRecorder) InsertAssistantTaskFacts(ctx, facts any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAssistantTaskFacts", reflect.TypeOf((*MockQuerier)(nil).InsertAssistantTaskFacts), ctx, facts)
+}
+
 // InsertErrorSample mocks base method.
 func (m *MockQuerier) InsertErrorSample(ctx context.Context, arg postgres.InsertErrorSampleParams) error {
 	m.ctrl.T.Helper()
@@ -10309,6 +10338,21 @@ func (mr *MockQuerierMockRecorder) ListAssistantStatsEnabledEventTasks(ctx, arg 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAssistantStatsEnabledEventTasks", reflect.TypeOf((*MockQuerier)(nil).ListAssistantStatsEnabledEventTasks), ctx, arg)
 }
 
+// ListAssistantStatsEventsToKeep mocks base method.
+func (m *MockQuerier) ListAssistantStatsEventsToKeep(ctx context.Context, arg postgres.ListAssistantStatsEventsToKeepParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAssistantStatsEventsToKeep", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAssistantStatsEventsToKeep indicates an expected call of ListAssistantStatsEventsToKeep.
+func (mr *MockQuerierMockRecorder) ListAssistantStatsEventsToKeep(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAssistantStatsEventsToKeep", reflect.TypeOf((*MockQuerier)(nil).ListAssistantStatsEventsToKeep), ctx, arg)
+}
+
 // ListAssistantStatsTaskVersions mocks base method.
 func (m *MockQuerier) ListAssistantStatsTaskVersions(ctx context.Context, versionIds []uuid.UUID) ([]postgres.ListAssistantStatsTaskVersionsRow, error) {
 	m.ctrl.T.Helper()
@@ -10352,6 +10396,21 @@ func (m *MockQuerier) ListAssistantStatsTeamRefs(ctx context.Context, eventIds [
 func (mr *MockQuerierMockRecorder) ListAssistantStatsTeamRefs(ctx, eventIds any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAssistantStatsTeamRefs", reflect.TypeOf((*MockQuerier)(nil).ListAssistantStatsTeamRefs), ctx, eventIds)
+}
+
+// ListAssistantTaskFacts mocks base method.
+func (m *MockQuerier) ListAssistantTaskFacts(ctx context.Context, exerciseIds []uuid.UUID) ([]postgres.AssistantTaskFact, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAssistantTaskFacts", ctx, exerciseIds)
+	ret0, _ := ret[0].([]postgres.AssistantTaskFact)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAssistantTaskFacts indicates an expected call of ListAssistantTaskFacts.
+func (mr *MockQuerierMockRecorder) ListAssistantTaskFacts(ctx, exerciseIds any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAssistantTaskFacts", reflect.TypeOf((*MockQuerier)(nil).ListAssistantTaskFacts), ctx, exerciseIds)
 }
 
 // ListBroadcastAudienceNames mocks base method.

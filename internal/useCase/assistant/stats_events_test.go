@@ -130,6 +130,10 @@ func (s *fakeEventStore) TeamFacts(_ context.Context, d assistantModel.StatsMode
 	return s.facts, nil
 }
 
+func (s *fakeEventStore) KeptFacts(context.Context, []uuid.UUID) ([]assistantStatsRepo.Fact, error) {
+	return nil, nil
+}
+
 func (s *fakeEventStore) VersionVariants(context.Context, []uuid.UUID) (map[uuid.UUID][]byte, error) {
 	return s.variants, nil
 }

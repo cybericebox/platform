@@ -251,6 +251,12 @@ func TestEventActivity_Retention(t *testing.T) {
 		rtExec(t, db, `INSERT INTO event_stand_transitions (event_id, team_id, source, generation, to_status, at) VALUES ($1, $2, 'stand', 0, 1, $3)`, e, uuid.Must(uuid.NewV7()), rtNow)
 	}
 
+	// The logs go only once the statistics facts of the event are kept.
+	if n := rtDrain(t, 1, func() (int64, error) { return repo.PurgeEventAnalytics(ctx, cutoff, 1) }); n != 0 {
+		t.Fatalf("analytics rows purged before the facts were kept = %d, want 0", n)
+	}
+	rtExec(t, db, `INSERT INTO assistant_stats_kept_events (event_id) SELECT id FROM events`)
+
 	if n := rtDrain(t, 1, func() (int64, error) { return repo.PurgeEventAnalytics(ctx, cutoff, 1) }); n != 3 {
 		t.Fatalf("analytics rows purged = %d, want 3", n)
 	}

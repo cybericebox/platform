@@ -101,6 +101,9 @@ type Querier interface {
 	// Claims the save for one request: a new row, a failed one, or a pending one without an import job whose claim is older
 	// than the lease (its request died). 0 rows: another request holds it.
 	ClaimAssistantSave(ctx context.Context, arg ClaimAssistantSaveParams) (int64, error)
+	// Marks an event's facts as kept; 0 rows: kept already, or no such event. The caller inserts the facts in the same
+	// transaction, so an event is kept exactly once or not at all.
+	ClaimAssistantStatsKeptEvent(ctx context.Context, eventID uuid.UUID) (int64, error)
 	// Records the file as the task's copy of its content and returns the task's canonical file. On conflict the
 	// stored file stays canonical while the GC would keep it; a GC-eligible one is replaced by the given file.
 	ClaimExerciseFile(ctx context.Context, arg ClaimExerciseFileParams) (uuid.UUID, error)
@@ -1151,6 +1154,8 @@ type Querier interface {
 	InsertAssistantRunEvent(ctx context.Context, arg InsertAssistantRunEventParams) (int64, error)
 	// Gives teams their id in the statistics of an event. A team that has one already keeps it (a second writer loses).
 	InsertAssistantStatsTeamRefs(ctx context.Context, arg InsertAssistantStatsTeamRefsParams) error
+	// Keeps the per-team facts of tasks. The rows name no event, team or person; their ids are random.
+	InsertAssistantTaskFacts(ctx context.Context, facts []byte) error
 	InsertErrorSample(ctx context.Context, arg InsertErrorSampleParams) error
 	InsertEventRegistrySecret(ctx context.Context, arg InsertEventRegistrySecretParams) error
 	// The first lifecycle transition captures the population. A retry must return
@@ -1253,8 +1258,11 @@ type Querier interface {
 	// The platform default mode of every source that has one set (the others are off).
 	ListAssistantStatsDefaults(ctx context.Context) ([]ListAssistantStatsDefaultsRow, error)
 	// The tasks (exercise and pinned version) of the events whose collection is on (final or continuous), whether or not
-	// they have anything to send yet. exercise_ids empty: all of them.
+	// they have anything to send yet, and of the kept facts whose collection was on. exercise_ids empty: all of them.
 	ListAssistantStatsEnabledEventTasks(ctx context.Context, arg ListAssistantStatsEnabledEventTasksParams) ([]ListAssistantStatsEnabledEventTasksRow, error)
+	// The events that finished before the cutoff (the same effective finish as the retention purges) and are not kept yet, in
+	// id order after after_id.
+	ListAssistantStatsEventsToKeep(ctx context.Context, arg ListAssistantStatsEventsToKeepParams) ([]uuid.UUID, error)
 	// The variants (their topologies name the images) of the versions that are about to be reported.
 	ListAssistantStatsTaskVersions(ctx context.Context, versionIds []uuid.UUID) ([]ListAssistantStatsTaskVersionsRow, error)
 	// What each engaged team did with each task of the events whose collection is on and due: continuous while the event has
@@ -1267,9 +1275,13 @@ type Querier interface {
 	// restarts: the highest recreate generation; broken: a lab of the team failed); has_lab is false for a task without a lab.
 	// state_checks lists the state-checked subtasks (a state subtask has no flag): their ref and the seconds from the lab being
 	// ready to the pass (NULL when it did not pass).
+	// An event whose facts are kept is left out. keep_event set: that event alone, whatever its mode and whether or not it is
+	// kept (the caller is keeping its facts).
 	ListAssistantStatsTeamFacts(ctx context.Context, arg ListAssistantStatsTeamFactsParams) ([]ListAssistantStatsTeamFactsRow, error)
 	// The random ids teams already have in the statistics of these events.
 	ListAssistantStatsTeamRefs(ctx context.Context, eventIds []uuid.UUID) ([]ListAssistantStatsTeamRefsRow, error)
+	// The kept facts that may be sent (their collection was on). exercise_ids empty: all of them.
+	ListAssistantTaskFacts(ctx context.Context, exerciseIds []uuid.UUID) ([]AssistantTaskFact, error)
 	// The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
 	ListBroadcastAudienceNames(ctx context.Context, arg ListBroadcastAudienceNamesParams) ([]ListBroadcastAudienceNamesRow, error)
 	// One row per recipient and channel target of the broadcast (recipients still
@@ -2587,7 +2599,8 @@ type Querier interface {
 	PurgeErrorGroups(ctx context.Context, lastSeenAt time.Time) (int64, error)
 	PurgeErrorNotFound(ctx context.Context, before pgtype.Date) (int64, error)
 	PurgeErrorSamples(ctx context.Context, occurredAt time.Time) (int64, error)
-	// The event activity log of events that ended before the cutoff (the same
+	// The event activity log of events that ended before the cutoff, only once the
+	// statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from (the same
 	// effective finish as PurgeEventFormAnswers).
 	PurgeEventActivity(ctx context.Context, arg PurgeEventActivityParams) (int64, error)
 	// Files attached to answers of events that ended before the cutoff (the same
@@ -2624,7 +2637,8 @@ type Querier interface {
 	// Wrong tries older than the window they are counted over hold nothing the limits need. A try of the event deletes them
 	// too; this covers an event where nobody tries again.
 	PurgeEventSignInFailures(ctx context.Context, arg PurgeEventSignInFailuresParams) (int64, error)
-	// Stand and laboratory transitions of events that ended before the cutoff.
+	// Stand and laboratory transitions of events that ended before the cutoff, only once the
+	// statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from.
 	PurgeEventStandTransitions(ctx context.Context, arg PurgeEventStandTransitionsParams) (int64, error)
 	PurgeEventVPNClientMinutes(ctx context.Context, arg PurgeEventVPNClientMinutesParams) (int64, error)
 	// VPN sessions of events that ended before the cutoff.

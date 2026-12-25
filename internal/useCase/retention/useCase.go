@@ -104,8 +104,16 @@ type (
 		RetentionPolicy(ctx context.Context) (retentionModel.Policy, error)
 	}
 
+	// StatsKeeper keeps the anonymous task statistics of finished events (satisfied by assistant.StatsKeeper).
+	StatsKeeper interface {
+		KeepEndedBefore(ctx context.Context, endedBefore time.Time) error
+	}
+
 	Dependencies struct {
-		Store    Store
+		Store Store
+		// Stats keeps the task statistics before the logs they are made from are purged; the purge of an event's logs
+		// waits until they are kept, so without it those logs stay.
+		Stats    StatsKeeper
 		Notifier Notifier
 		Accounts AccountRemover
 		Policies Policies
@@ -117,6 +125,7 @@ type (
 
 	RetentionUseCase struct {
 		store     Store
+		stats     StatsKeeper
 		notifier  Notifier
 		accounts  AccountRemover
 		policies  Policies
@@ -131,7 +140,7 @@ func New(deps Dependencies) *RetentionUseCase {
 		now = time.Now
 	}
 	return &RetentionUseCase{
-		store: deps.Store, notifier: deps.Notifier, accounts: deps.Accounts,
+		store: deps.Store, stats: deps.Stats, notifier: deps.Notifier, accounts: deps.Accounts,
 		policies: deps.Policies, signInURL: deps.SignInURL, now: now,
 	}
 }
@@ -233,6 +242,11 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	signals := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeFinishedSignals(ctx, cut.SignalsCreatedBefore, batch)
 	})
+	if u.stats != nil {
+		if kerr := u.stats.KeepEndedBefore(ctx, cut.AnalyticsEventsEndedBefore); kerr != nil {
+			errs = append(errs, kerr)
+		}
+	}
 	analytics := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeEventAnalytics(ctx, cut.AnalyticsEventsEndedBefore, batch)
 	})

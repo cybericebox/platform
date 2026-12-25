@@ -43,11 +43,13 @@ type LabActivitySource interface {
 	Activity(ctx context.Context, instances []assistantStatsRepo.InstanceKey) (map[assistantStatsRepo.InstanceKey]assistantStatsRepo.Activity, error)
 }
 
-// EventStatsStore is what the events source reads.
+// EventStatsStore is what the events source reads. Its facts are of two kinds: live ones (TeamFacts) of the events that
+// are not kept, and kept ones (KeptFacts) of the events that are deleted or whose logs were purged.
 type EventStatsStore interface {
 	Defaults(ctx context.Context) (map[string]assistantModel.StatsMode, error)
 	EnabledTasks(ctx context.Context, platformDefault assistantModel.StatsMode, exercises []uuid.UUID) ([]assistantStatsRepo.Task, error)
 	TeamFacts(ctx context.Context, platformDefault assistantModel.StatsMode, asOf time.Time, excluded, exercises []uuid.UUID) ([]assistantStatsRepo.Fact, error)
+	KeptFacts(ctx context.Context, exercises []uuid.UUID) ([]assistantStatsRepo.Fact, error)
 	VersionVariants(ctx context.Context, versions []uuid.UUID) (map[uuid.UUID][]byte, error)
 }
 
@@ -134,39 +136,25 @@ func (s EventsSource) Aggregates(ctx context.Context, refs []assistantModel.Task
 			return nil, nil
 		}
 	}
+	// The kept facts are read first: an event being kept meanwhile is then missed once, never counted twice.
+	kept, err := s.Store.KeptFacts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	facts, err := s.Store.TeamFacts(ctx, platformDefault, asOf, excluded, ids)
 	if err != nil {
 		return nil, err
 	}
-	if len(facts) == 0 {
+	if len(facts)+len(kept) == 0 {
 		return nil, nil
 	}
-	versions := make([]uuid.UUID, 0, len(facts))
-	seen := map[uuid.UUID]bool{}
-	for _, f := range facts {
-		if !seen[f.VersionID] {
-			seen[f.VersionID] = true
-			versions = append(versions, f.VersionID)
-		}
-	}
-	variants, err := s.Store.VersionVariants(ctx, versions)
-	if err != nil {
+	if err = attachActivity(ctx, s.Activity, facts); err != nil {
 		return nil, err
 	}
-	if s.Activity != nil {
-		keys := make([]assistantStatsRepo.InstanceKey, 0, len(facts))
-		for _, f := range facts {
-			keys = append(keys, f.Instance)
-		}
-		reports, activityErr := s.Activity.Activity(ctx, keys)
-		if activityErr != nil {
-			return nil, activityErr
-		}
-		for i := range facts {
-			if a, ok := reports[facts[i].Instance]; ok {
-				facts[i].Activity = &a
-			}
-		}
+	facts = append(facts, kept...)
+	variants, err := versionVariants(ctx, s.Store.VersionVariants, facts)
+	if err != nil {
+		return nil, err
 	}
 	all := BuildAggregates(facts, variants, asOf)
 	for i := range all {
@@ -186,6 +174,42 @@ func (s EventsSource) Aggregates(ctx context.Context, refs []assistantModel.Task
 		}
 	}
 	return out, nil
+}
+
+// attachActivity fills in what the laboratory reported of the live facts' instances.
+func attachActivity(ctx context.Context, source LabActivitySource, facts []assistantStatsRepo.Fact) error {
+	if source == nil || len(facts) == 0 {
+		return nil
+	}
+	keys := make([]assistantStatsRepo.InstanceKey, 0, len(facts))
+	for _, f := range facts {
+		keys = append(keys, f.Instance)
+	}
+	reports, err := source.Activity(ctx, keys)
+	if err != nil {
+		return err
+	}
+	for i := range facts {
+		if a, ok := reports[facts[i].Instance]; ok {
+			facts[i].Activity = &a
+		}
+	}
+	return nil
+}
+
+// versionVariants reads the variants of the versions the facts name.
+func versionVariants(
+	ctx context.Context, read func(context.Context, []uuid.UUID) (map[uuid.UUID][]byte, error), facts []assistantStatsRepo.Fact,
+) (map[uuid.UUID][]byte, error) {
+	versions := make([]uuid.UUID, 0, len(facts))
+	seen := map[uuid.UUID]bool{}
+	for _, f := range facts {
+		if !seen[f.VersionID] {
+			seen[f.VersionID] = true
+			versions = append(versions, f.VersionID)
+		}
+	}
+	return read(ctx, versions)
 }
 
 // BuildAggregates turns the per-team facts into one aggregate per (task, version, image). solves are the
@@ -210,6 +234,10 @@ func BuildAggregates(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]b
 	groups := map[assistantModel.TaskRef]*acc{}
 	for _, f := range facts {
 		image, kind := imageAndKind(variants[f.VersionID])
+		if f.Kept != nil {
+			// A kept fact remembers the image its team ran.
+			image, kind = f.Kept.Image, kindOfImage(f.Kept.Image)
+		}
 		ref := assistantModel.TaskRef{TaskRef: f.ExerciseID.String(), Version: f.VersionID.String(), Image: image}
 		g := groups[ref]
 		if g == nil {
@@ -405,6 +433,14 @@ func imageAndKind(variants []byte) (image, kind string) {
 	sort.Strings(refs)
 	sum := sha256.Sum256([]byte(strings.Join(refs, "\n")))
 	return hex.EncodeToString(sum[:]), "dynamic"
+}
+
+// kindOfImage is the kind of a task by its image fingerprint (see imageAndKind).
+func kindOfImage(image string) string {
+	if image == "" {
+		return "static"
+	}
+	return "dynamic"
 }
 
 // egressEnabled says whether the topology has an Internet gateway in any variant (the task's lab can reach the Internet).

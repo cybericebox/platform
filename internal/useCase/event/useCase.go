@@ -13,6 +13,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz/rights"
 	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/autoRecreateRepo"
 
 	"github.com/gofrs/uuid"
@@ -96,6 +97,8 @@ type IRepository interface {
 	// The grants of a person, for the checker that reads them inside a change (rightsRepo).
 	rightsRepo.Queries
 	eventCopyQueries
+	// The anonymous task statistics kept before an event is deleted (StatsKeeper).
+	assistantStatsRepo.Queries
 	// The head of an event (head.go).
 	ListEventHeads(context.Context, []uuid.UUID) ([]postgres.ListEventHeadsRow, error)
 	ListEventHeadRows(context.Context, uuid.UUID) ([]uuid.UUID, error)
@@ -302,6 +305,7 @@ type EventUseCase struct {
 	inAppTemplates     *inAppTemplateRepo.Repository
 	exercises          *exerciseRepo.Repository
 	uow                postgres.IUnitOfWorker[IRepository]
+	statsKeeper        StatsKeeper
 	// entryKeys and eventSessions serve the sign-in by the entry code of an event (SetEntryCodes).
 	entryKeys        authModel.EntryCodeKeys
 	eventSessions    EventSessions
@@ -550,6 +554,15 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 type StandInbox interface {
 	StandRecreated(ctx context.Context, eventID, teamID, by uuid.UUID) error
 }
+
+// StatsKeeper keeps the anonymous statistics of an event's tasks in the transaction that deletes it (satisfied by
+// assistant.StatsKeeper).
+type StatsKeeper interface {
+	KeepEvent(ctx context.Context, tx assistantStatsRepo.Queries, eventID uuid.UUID) error
+}
+
+// SetStatsKeeper wires the keeper of the task statistics.
+func (u *EventUseCase) SetStatsKeeper(keeper StatsKeeper) { u.statsKeeper = keeper }
 
 // SetStandInbox wires the stand inbox after the dispatcher exists.
 func (u *EventUseCase) SetStandInbox(inbox StandInbox) {

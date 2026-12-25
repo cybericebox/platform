@@ -623,6 +623,7 @@ WHERE id IN (SELECT a.id
              FROM event_activity a
              JOIN events e ON e.id = a.event_id
              WHERE e.lifecycle_configured
+               AND EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
                AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
              LIMIT $2
              FOR UPDATE OF a SKIP LOCKED)
@@ -633,7 +634,8 @@ type PurgeEventActivityParams struct {
 	BatchSize   int32     `json:"batch_size"`
 }
 
-// The event activity log of events that ended before the cutoff (the same
+// The event activity log of events that ended before the cutoff, only once the
+// statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from (the same
 // effective finish as PurgeEventFormAnswers).
 func (q *Queries) PurgeEventActivity(ctx context.Context, arg PurgeEventActivityParams) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeEventActivity, arg.EndedBefore, arg.BatchSize)
@@ -895,6 +897,7 @@ WHERE id IN (SELECT t.id
              FROM event_stand_transitions t
              JOIN events e ON e.id = t.event_id
              WHERE e.lifecycle_configured
+               AND EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
                AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
              LIMIT $2
              FOR UPDATE OF t SKIP LOCKED)
@@ -905,7 +908,8 @@ type PurgeEventStandTransitionsParams struct {
 	BatchSize   int32     `json:"batch_size"`
 }
 
-// Stand and laboratory transitions of events that ended before the cutoff.
+// Stand and laboratory transitions of events that ended before the cutoff, only once the
+// statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from.
 func (q *Queries) PurgeEventStandTransitions(ctx context.Context, arg PurgeEventStandTransitionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeEventStandTransitions, arg.EndedBefore, arg.BatchSize)
 	if err != nil {

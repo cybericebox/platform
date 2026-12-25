@@ -600,6 +600,12 @@ func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID, confirmNam
 		return err
 	}
 	defer unit.Restore()
+	// The anonymous statistics of its tasks outlive the event: kept first, while every row they are made from is there.
+	if u.statsKeeper != nil {
+		if err = u.statsKeeper.KeepEvent(txCtx, txRepo, id); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to keep the event task statistics").Err()
+		}
+	}
 	if err = exerciseRepo.New(txRepo).ArchiveOwnedBy(txCtx, id, time.Now()); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to archive event exercises").Err()
 	}

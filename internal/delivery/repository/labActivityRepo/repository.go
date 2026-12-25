@@ -137,7 +137,12 @@ type Instance struct {
 
 // Instances are the activity of the given teams' tasks that have any report; maxSession caps a console session still open.
 func (r *Repository) Instances(ctx context.Context, teams, exercises []uuid.UUID, now time.Time, maxSession time.Duration) ([]Instance, error) {
-	rows, err := r.q.ListAssistantLabActivity(ctx, postgres.ListAssistantLabActivityParams{
+	// Inside a transaction (the statistics kept before an event is deleted) read through it, not beside it.
+	q := r.q
+	if tx, ok := postgres.QueriesOfTransaction(ctx); ok {
+		q = tx
+	}
+	rows, err := q.ListAssistantLabActivity(ctx, postgres.ListAssistantLabActivityParams{
 		TeamIds: nonNil(teams), ExerciseIds: nonNil(exercises), Now: now, MaxSessionSeconds: maxSession.Seconds(),
 	})
 	if err != nil {

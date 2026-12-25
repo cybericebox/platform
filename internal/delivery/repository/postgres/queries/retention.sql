@@ -167,24 +167,28 @@ WHERE (form_version_id, user_id, team_id) IN (
     FOR UPDATE OF a SKIP LOCKED);
 
 -- name: PurgeEventActivity :execrows
--- The event activity log of events that ended before the cutoff (the same
+-- The event activity log of events that ended before the cutoff, only once the
+-- statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from (the same
 -- effective finish as PurgeEventFormAnswers).
 DELETE FROM event_activity
 WHERE id IN (SELECT a.id
              FROM event_activity a
              JOIN events e ON e.id = a.event_id
              WHERE e.lifecycle_configured
+               AND EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
                AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
              LIMIT sqlc.arg(batch_size)
              FOR UPDATE OF a SKIP LOCKED);
 
 -- name: PurgeEventStandTransitions :execrows
--- Stand and laboratory transitions of events that ended before the cutoff.
+-- Stand and laboratory transitions of events that ended before the cutoff, only once the
+-- statistics facts of the event are kept (assistant_task_facts): these rows are what the figures are made from.
 DELETE FROM event_stand_transitions
 WHERE id IN (SELECT t.id
              FROM event_stand_transitions t
              JOIN events e ON e.id = t.event_id
              WHERE e.lifecycle_configured
+               AND EXISTS (SELECT 1 FROM assistant_stats_kept_events k WHERE k.event_id = e.id)
                AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
              LIMIT sqlc.arg(batch_size)
              FOR UPDATE OF t SKIP LOCKED);

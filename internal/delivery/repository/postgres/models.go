@@ -64,6 +64,29 @@ type AssistantRun struct {
 	ToolsIndex      int32              `json:"tools_index"`
 }
 
+type AssistantTaskFact struct {
+	ID                uuid.UUID     `json:"id"`
+	ExerciseID        uuid.UUID     `json:"exercise_id"`
+	ExerciseVersionID uuid.UUID     `json:"exercise_version_id"`
+	Image             string        `json:"image"`
+	CollectionOn      bool          `json:"collection_on"`
+	Subtasks          int64         `json:"subtasks"`
+	Attempts          int64         `json:"attempts"`
+	SolvedSubtasks    int64         `json:"solved_subtasks"`
+	SolveSeconds      pgtype.Float8 `json:"solve_seconds"`
+	Hints             int64         `json:"hints"`
+	WrongSubmissions  int64         `json:"wrong_submissions"`
+	HasLab            bool          `json:"has_lab"`
+	LabReadySeconds   pgtype.Float8 `json:"lab_ready_seconds"`
+	LabRestarts       int64         `json:"lab_restarts"`
+	LabBroken         bool          `json:"lab_broken"`
+	StateChecks       []byte        `json:"state_checks"`
+	EgressUsed        pgtype.Bool   `json:"egress_used"`
+	VpnBytes          pgtype.Float8 `json:"vpn_bytes"`
+	DevicesTouched    pgtype.Float8 `json:"devices_touched"`
+	ConsoleMinutes    pgtype.Float8 `json:"console_minutes"`
+}
+
 type BrainConnection struct {
 	Endpoint            string    `json:"endpoint"`
 	Tenant              string    `json:"tenant"`
