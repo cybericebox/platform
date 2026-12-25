@@ -4,7 +4,7 @@ set -euo pipefail
 cd "${MISE_PROJECT_ROOT:?run through mise}"
 # The backend checkout: CONTRACT_BACKEND, or the one beside the main checkout of this repository.
 repo="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-backend="${CONTRACT_BACKEND:-$repo/../backend}"
+backend="${CONTRACT_BACKEND:-$repo/backend}"
 [ -d "$backend/cmd/daemon" ] || { echo "contract: no backend at $backend (set CONTRACT_BACKEND)" >&2; exit 2; }
 state="$(mktemp -d "${TMPDIR:-/tmp}/cib-contract.XXXXXX")"
 export TEST_STACK_STATE="$state"

@@ -1,0 +1,35 @@
+name: Test backend
+
+# The tests of the repository: the PR check runs them (workflow_call). A candidate is not tested again: every commit of a line
+# entered it through a pull request whose check was green.
+# These tests run the code of a pull request, so they hold no secret at all and pull public images anonymously.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Vet and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned tools (mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          working_directory: backend
+      - name: Build
+        run: mise run build
+      - name: Lint
+        run: mise run lint
+      # No Docker Hub login: the test image comes from mirror.gcr.io, and Ryuk (the testcontainers reaper, a Docker Hub image) is
+      # not needed on a runner that is thrown away after the job.
+      - name: Test
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: mise run test

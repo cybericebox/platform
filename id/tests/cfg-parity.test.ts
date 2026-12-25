@@ -1,6 +1,6 @@
 /**
  * The optional installation settings stay in step across the places that must name them (README, Configuration → Installation settings):
- * the root layout attributes, the image build, the entrypoint, the Pages workflow, the docs, and the stylesheet.
+ * the root layout attributes, the image build, the entrypoint, the docs, and the stylesheet.
  */
 import { describe, expect, it } from "vitest"
 import fs from "node:fs"
@@ -27,12 +27,9 @@ describe("installation settings parity", () => {
     expect(envNames.length).toBeGreaterThan(0)
   })
 
-  it.each(envNames)("%s is in the image build, the entrypoint, the Pages workflow, next.config, .env.example and the README", (name) => {
+  it.each(envNames)("%s is in the image build, the entrypoint, next.config, .env.example and the README", (name) => {
     expect(read("deploy/Dockerfile")).toContain(`${name}="__${name}__"`)
     expect(read("deploy/docker-entrypoint.sh")).toContain(name)
-    const pages = read(".github/workflows/pages.yml")
-    expect(pages.split(`${name}: \${{ vars.${name} }}`).length - 1, "both env blocks of pages.yml").toBe(2)
-    expect(pages).toContain(name)
     expect(read("next.config.ts")).toContain(name)
     expect(read(".env.example")).toContain(name)
     expect(read("README.md")).toContain(`\`${name}\``)

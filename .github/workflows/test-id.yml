@@ -1,0 +1,57 @@
+name: Test id
+
+# The tests of the repository: the PR check runs them (workflow_call). A candidate is not tested again: every commit of a line
+# entered it through a pull request whose check was green.
+# These tests run the code of a pull request, so they hold no secret at all and pull public images anonymously.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint, typecheck, test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: id
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned tools (mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          working_directory: id
+      - name: npm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-id-${{ runner.os }}-${{ hashFiles('id/package-lock.json') }}
+      - name: Install dependencies
+        run: mise run install
+      - name: Design system copies match their manifest
+        run: mise run check:ds
+      - name: Lint
+        run: mise run lint
+      - name: Typecheck
+        run: mise run typecheck
+      - name: Test
+        run: mise run test
+      - name: Optional settings survive the image build
+        # Builds the export the way deploy/Dockerfile does (placeholders) and checks the placeholders, the substitution and an empty build.
+        run: mise run check:cfg
+
+  container:
+    name: Container tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: id
+    steps:
+      - name: Check repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image and test the nginx contract (listeners, TLS, trailing slash)
+        run: bash scripts/test-nginx-tls.sh

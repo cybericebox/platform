@@ -1,0 +1,14 @@
+.worktrees/
+.DS_Store
+.idea/
+
+# Local workspace file (cd backend && mise run work)
+go.work
+go.work.sum
+
+# Agent files, kept locally
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.superpowers/
+/docs/superpowers/
