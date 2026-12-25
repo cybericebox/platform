@@ -60,6 +60,7 @@ import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { exerciseHref, testLabHref, testLabStartHref, walkthroughHref } from "@/lib/exerciseRoutes"
 import { canPublishExercise, exerciseBadgeKind, formatExerciseDate, formatExerciseDateTime } from "@/lib/exerciseStatus"
 import { useExerciseLeaveGuard } from "@/lib/useExerciseLeaveGuard"
+import { useReloadGuard } from "@/lib/useReloadGuard"
 import { useRole } from "@/lib/useRole"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
 import { getExercise } from "@/api/exercises/catalog"
@@ -200,8 +201,9 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
   const leave = useExerciseLeaveGuard(
     () => editing && (exercise !== null ? (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error") : editor.hasLocalDraft()),
-    () => editing && exercise === null && editor.hasLocalDraft(),
   )
+  // Reload and tab close: asked only when the browser does not keep what is unsaved.
+  const reloadGuard = useReloadGuard({ loses: () => !leave.bypassed() && editor.reloadLoses(), settle: editor.settleForReload })
   // A leave request on an unsaved new task: nothing to send, ask and keep the draft in this browser.
   const [cancelNewAsk, setCancelNewAsk] = useState(false)
   const leaveDraft = leave.destination !== null && exercise === null
@@ -532,6 +534,9 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
           .then(() => setDialog(null), (cause: unknown) => setReloadError(exerciseErrorMessage(cause)))
           .finally(() => setReloading(false))
       }} />
+    <ConfirmDialog open={reloadGuard.asking} tone="danger" onCancel={reloadGuard.cancel}
+      title={t("admin.reload.title")} description={t("admin.reload.body")}
+      confirmLabel={t("admin.reload.confirm")} onConfirm={reloadGuard.confirm} />
     <ConfirmDialog open={cancelNewAsk} tone="danger" onCancel={() => setCancelNewAsk(false)}
       title={t("admin.ex.cancelNew.title")} description={t("admin.ex.cancelNew.description")}
       confirmLabel={t("admin.ex.cancelNew.confirm")}

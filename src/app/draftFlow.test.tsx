@@ -60,7 +60,7 @@ describe("unsaved draft flow", () => {
     const second = render(<NewExercisePage />)
     await screen.findByLabelText(/ed.a.general.name.label/)
     await act(async () => {})
-    expect(toast.success).not.toHaveBeenCalledWith("admin.ex.create.localOmitted")
+    expect(toast.success).not.toHaveBeenCalledWith("admin.ex.create.draftRestored")
     second.unmount()
   })
 

@@ -1064,3 +1064,106 @@ describe("useExerciseEditor: field errors and sealed secrets", () => {
     expect(latest.draftForm.getValues("Variants.0.Topology.Devices.0.Bootstrap.Env.0.Value")).toBe("one-time-token")
   })
 })
+
+describe("restore messages of the browser draft", () => {
+  const PATH = "Variants.0.Tasks.0.Check.Answer.Values"
+  const identity = { Name: "Draft name", Description: "", Tags: [] as string[] }
+  const KEY_B = () => ({ ID: "key-2", Key: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))) })
+  const newKey = () => pendingBufferKey("editor-1", null)
+  const flagDraft = (flag: string) => {
+    const draft = ensureClientKeys({ ...emptyDraft(), Variants: [{ ...emptyDraft().Variants[0], Tasks: [{ ...emptyTask(), Name: "A" }] }] })
+    draft.Variants[0].Tasks[0].Check.Answer.Values = [flag]
+    return draft
+  }
+  async function buffered(flag: string) {
+    await getDraftKey()
+    writePendingChanges(newKey(), identity, flagDraft(flag))
+    await flushPendingSealing()
+    resetPendingBufferForTests()
+  }
+  const fieldError = () => (latest.draftForm.getFieldState(PATH as never).error as { message?: string } | undefined)?.message
+
+  it("says only that the draft is restored when the secrets open", async () => {
+    await buffered("ICE{kept}")
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    expect(toast.warning).not.toHaveBeenCalled()
+    expect(latest.draftForm.getValues(PATH)).toEqual(["ICE{kept}"])
+  })
+
+  it("says only that the draft is restored when there are no secrets", async () => {
+    writePendingChanges(newKey(), identity, emptyDraft())
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it("asks to enter the values again and marks the field when another key sealed them", async () => {
+    await buffered("ICE{lost}")
+    resetDraftKeyForTests()
+    vi.mocked(fetchDraftKey).mockResolvedValue(KEY_B())
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsLost")
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(fieldError()).toBe("admin.ex.restore.enterAgain")
+  })
+
+  it("says so for a value typed while the key was away (never sealed)", async () => {
+    resetDraftKeyForTests()
+    vi.mocked(fetchDraftKey).mockRejectedValue(new TypeError("Failed to fetch"))
+    writePendingChanges(newKey(), identity, flagDraft("ICE{typed}"))
+    resetPendingBufferForTests()
+    render(<Harness />)
+    await settled("Draft name")
+    expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsLost")
+    expect(fieldError()).toBe("admin.ex.restore.enterAgain")
+  })
+
+  it.each([["opens them", false], ["cannot open them", true]])("waits for a late key and %s", async (_label, other) => {
+    await buffered("ICE{later}")
+    resetDraftKeyForTests()
+    let answer: (value: { ID: string; Key: string }) => void = () => undefined
+    vi.mocked(fetchDraftKey).mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    render(<Harness />)
+    await screen.findByDisplayValue("Draft name", {}, { timeout: 8000 })
+    await act(async () => {})
+    expect(toast.success).toHaveBeenCalledWith("admin.ex.create.draftRestored")
+    expect(toast.warning).not.toHaveBeenCalled()
+    await act(async () => { answer(other ? KEY_B() : { ID: "key-1", Key: btoa(String.fromCharCode(...new Uint8Array(32).fill(3))) }) })
+    if (other) await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsLost"))
+    else {
+      await waitFor(() => expect(latest.draftForm.getValues(PATH)).toEqual(["ICE{later}"]))
+      expect(toast.warning).not.toHaveBeenCalled()
+    }
+  }, 15000)
+
+  it("on an existing module shows the server's values and asks to check them", async () => {
+    await getDraftKey()
+    const draft = ensureClientKeys(toDraftFormValues(serverVersion))
+    draft.Variants[0].Tasks[0].Check.Answer.Values = ["ICE{changed}"]
+    writePendingChanges(pendingBufferKey("editor-1", "ex-1"), identity, draft)
+    await flushPendingSealing()
+    resetPendingBufferForTests()
+    resetDraftKeyForTests()
+    vi.mocked(fetchDraftKey).mockResolvedValue(KEY_B())
+    render(<Harness exerciseId="ex-1" />)
+    await settled("Draft name")
+    expect(toast.warning).toHaveBeenCalledWith("admin.ex.restore.secretsCheck")
+    expect(latest.draftForm.getValues(PATH)).toEqual(["ICE{server}"])
+  })
+
+  it("loses nothing on reload once an unsaved flag is sealed", async () => {
+    await getDraftKey()
+    mockSaveDraft.mockRejectedValue(new TypeError("offline"))
+    render(<Harness exerciseId="ex-1" />)
+    await settled(exercise.Name)
+    expect(latest.reloadLoses()).toBe(false)
+    await act(async () => { latest.draftForm.setValue(PATH as never, ["ICE{fresh}"] as never) })
+    await act(async () => { await latest.settleForReload() })
+    expect(latest.autosave.hasUnsaved()).toBe(true)
+    expect(latest.reloadLoses()).toBe(false)
+  })
+})

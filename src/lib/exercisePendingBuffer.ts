@@ -46,6 +46,10 @@ export type PendingChanges = {
   sealed?: SealedSecrets
   /** The slots changed or cleared since `sealed` was made (no values): a restore leaves them out. */
   stale?: string[]
+  /** The slots `sealed` holds a value for (no values): what is lost when it cannot be opened. */
+  held?: string[]
+  /** The slots whose value is in neither part yet: lost if the page goes away now (keys only, no values). */
+  unsealed?: string[]
   /** The entry key `sealed` was made for (its additional data), when it moved here with a new task and is not sealed again yet. */
   sealedFrom?: string
 }
@@ -162,6 +166,24 @@ export function applyPendingSecrets(draft: DraftFormValues, secrets: PendingSecr
     if (value !== undefined) for (const field of fieldsOf(visit, value)) set(out, field.path, field.value)
   }
   return out
+}
+
+/**
+ * What a restore could not bring back. `paths`: the form fields left empty by it (to mark them); `lost`: true also when
+ * the fields show the server's values instead of the unkept ones. `unreadable`: the sealed part cannot be opened.
+ */
+export function lostSecrets(draft: DraftFormValues, pending: PendingChanges, unreadable: boolean): { lost: boolean; paths: string[] } {
+  const slots = new Set(pending.unsealed ?? [])
+  const stale = new Set(pending.stale ?? [])
+  if (unreadable) for (const slot of pending.held ?? []) if (!stale.has(slot)) slots.add(slot)
+  const paths: string[] = []
+  for (const visit of slotsOf(draft)) {
+    // The solution of an open answer has several fields: it is only named by the message.
+    if (!slots.has(visit.slot) || visit.kind === "solution" || visit.value.length > 0) continue
+    paths.push(visit.path)
+  }
+  // An entry written before `held` does not say what it holds: assume something.
+  return { lost: slots.size > 0 || (unreadable && !pending.held), paths }
 }
 
 // ── Baselines ─────────────────────────────────────────────────────────────────
@@ -285,9 +307,13 @@ function sealedFromOf(entryKey: string, entry: Record<string, unknown> | null): 
   return from.startsWith(PENDING_PREFIX) && user !== "" && from === exercisePendingKey(user, "new") && rest !== "" && !rest.includes("_") ? from : null
 }
 
-function staleOf(entry: Record<string, unknown> | null): string[] {
-  return Array.isArray(entry?.stale) ? entry.stale.filter((slot): slot is string => typeof slot === "string") : []
+function slotListOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((slot): slot is string => typeof slot === "string") : []
 }
+
+const staleOf = (entry: Record<string, unknown> | null) => slotListOf(entry?.stale)
+
+const slotKeys = (secrets: PendingSecrets) => [...Object.keys(secrets.answers), ...Object.keys(secrets.env)]
 
 // ── Writing ───────────────────────────────────────────────────────────────────
 
@@ -301,6 +327,13 @@ const waiting = new Map<string, () => void>()
 // another tab's: none of its values is paired with this tab's draft.
 const knownSealed = new Map<string, string>()
 let unsubscribeKey: (() => void) | null = null
+// Entries whose last write holds some secret value in neither part yet (no key, or the sealing is under way or failed).
+const losing = new Set<string>()
+
+/** True when a reload now would lose a secret value of this entry. */
+export function pendingWriteLosesSecrets(key: string): boolean {
+  return losing.has(key)
+}
 
 function track(work: Promise<void>): void {
   sealing.add(work)
@@ -359,7 +392,15 @@ export function writePendingChanges(key: string, identity: IdentityFormValues, d
     knownSealed.delete(source)
     writeSeq.delete(source)
     waiting.delete(source)
+    losing.delete(source)
   }
+
+  const draftKey = currentDraftKey()
+  // A part sealed with another key can never be opened again: everything it held counts as not kept.
+  const otherKey = previousSealed !== undefined && draftKey !== null && previousSealed.keyId !== draftKey.id
+  const filled = slotKeys(current)
+  const unsealed = previousSealed && !otherKey ? filled.filter((slot) => edited.has(slot)) : filled
+  const held = previousSealed ? slotListOf(previous?.held) : []
 
   const entry: PendingChanges = {
     version: 3,
@@ -367,15 +408,17 @@ export function writePendingChanges(key: string, identity: IdentityFormValues, d
     draft: sanitizePendingDraft(draft),
     updatedAt: Date.now(),
   }
+  const lost = unsealed.length ? { unsealed } : {}
   const kept = previousSealed
-    ? { ...entry, sealed: previousSealed, ...(sealedAad !== key ? { sealedFrom: sealedAad } : {}), ...(edited.size ? { stale: [...edited] } : {}) }
-    : entry
+    ? { ...entry, ...lost, sealed: previousSealed, ...(held.length ? { held } : {}), ...(sealedAad !== key ? { sealedFrom: sealedAad } : {}), ...(edited.size ? { stale: [...edited] } : {}) }
+    : { ...entry, ...lost }
   if (!store(key, kept)) return false
+  if (unsealed.length) losing.add(key)
+  else losing.delete(key)
   if (source !== key) removeStored(source)
   if (previousSealed) knownSealed.set(key, previousSealed.data)
   else knownSealed.delete(key)
 
-  const draftKey = currentDraftKey()
   const needsSeal = previousSealed ? edited.size > 0 || sealedAad !== key || previousSealed.keyId !== draftKey?.id : !isEmptySecrets(current)
   if (!needsSeal) {
     if (!previousSealed) baselines.set(key, current)
@@ -403,7 +446,8 @@ export function writePendingChanges(key: string, identity: IdentityFormValues, d
       try { sealed = await seal(key, draftKey, final) } catch { return }
     }
     if (writeSeq.get(key) !== seq) return
-    if (!store(key, sealed ? { ...entry, sealed } : entry)) return
+    if (!store(key, sealed ? { ...entry, sealed, held: slotKeys(final) } : entry)) return
+    losing.delete(key)
     if (sealed) knownSealed.set(key, sealed.data)
     else knownSealed.delete(key)
     baselines.set(key, final)
@@ -433,10 +477,11 @@ export async function openPendingSecrets(key: string, pending: PendingChanges, t
   if (secrets) return { status: "open", secrets: withoutSlots(secrets, pending.stale ?? []) }
   const stored = readStoredEntry(key)
   if (stored && isSealed(stored.sealed) && stored.sealed.data === pending.sealed.data) {
-    const { sealed, stale, sealedFrom, ...rest } = stored
+    const { sealed, stale, sealedFrom, held, ...rest } = stored
     void sealed
     void stale
     void sealedFrom
+    void held
     store(key, rest)
   }
   return { status: "none" }
@@ -460,6 +505,7 @@ export function sweepPendingChanges(userId: string): void {
 /** Tests only: forgets what this tab keeps in memory (a new page load). */
 export function resetPendingBufferForTests(): void {
   writeSeq.clear()
+  losing.clear()
   waiting.clear()
   knownSealed.clear()
   baselines.clear()
@@ -549,16 +595,20 @@ export function readPendingChanges(key: string): PendingChanges | null {
     const sealed = value.version === 3 && isSealed(value.sealed) ? value.sealed : undefined
     const stale = sealed ? staleOf(value) : []
     const from = sealedFromOf(key, value)
+    const unsealed = slotListOf(value.unsealed)
+    const lost = unsealed.length ? { unsealed } : {}
+    const held = sealed ? slotListOf(value.held) : []
     // A sealed part that claims to come from anywhere but this user's new-task entry is not read at all.
-    if (from === null) return { version: value.version, identity: value.identity, draft, updatedAt: value.updatedAt }
+    if (from === null) return { version: value.version, identity: value.identity, draft, updatedAt: value.updatedAt, ...lost }
     const sealedFrom = sealed && from ? from : undefined
-    return { version: value.version, identity: value.identity, draft, updatedAt: value.updatedAt, ...(sealed ? { sealed } : {}), ...(stale.length ? { stale } : {}), ...(sealedFrom ? { sealedFrom } : {}) }
+    return { version: value.version, identity: value.identity, draft, updatedAt: value.updatedAt, ...lost, ...(sealed ? { sealed } : {}), ...(held.length ? { held } : {}), ...(stale.length ? { stale } : {}), ...(sealedFrom ? { sealedFrom } : {}) }
   } catch {
     return null
   }
 }
 
 export function clearPendingChanges(key: string): void {
+  losing.delete(key)
   writeSeq.delete(key)
   waiting.delete(key)
   baselines.delete(key)
