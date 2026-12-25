@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
+	"github.com/riverqueue/river/rivertype"
 	"github.com/rs/zerolog/log"
 
 	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
@@ -23,6 +24,8 @@ type (
 		defaultWorkers int
 		// errorHandler sees every failed attempt and panic of a job; nil keeps River's own logging only.
 		errorHandler river.ErrorHandler
+		// middleware runs around every job.
+		middleware []rivertype.Middleware
 	}
 
 	// Retention is how long River keeps finished jobs. The arguments of a job carry what the job needs
@@ -62,6 +65,12 @@ func (wc *workerClient) WithDefaultWorkers(n int) *workerClient {
 	return wc
 }
 
+// WithMiddleware adds middleware around every job; call it before Initialize.
+func (wc *workerClient) WithMiddleware(m ...rivertype.Middleware) *workerClient {
+	wc.middleware = append(wc.middleware, m...)
+	return wc
+}
+
 // WithErrorHandler sets the handler River calls for a failed attempt or a panic of a job (the error journal).
 func (wc *workerClient) WithErrorHandler(h river.ErrorHandler) *workerClient {
 	wc.errorHandler = h
@@ -91,6 +100,7 @@ func (wc *workerClient) Initialize(ctx context.Context, registry iWorkerRegistry
 			},
 			Workers:                     workers,
 			ErrorHandler:                wc.errorHandler,
+			Middleware:                  wc.middleware,
 			PeriodicJobs:                registry.PeriodicJobs(),
 			CompletedJobRetentionPeriod: wc.retention.Completed,
 			CancelledJobRetentionPeriod: wc.retention.Failed,

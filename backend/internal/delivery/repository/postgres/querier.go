@@ -729,6 +729,9 @@ type Querier interface {
 	GetAccessGroup(ctx context.Context, id uuid.UUID) (GetAccessGroupRow, error)
 	// One role with its rights, locked for the transaction.
 	GetAccessRole(ctx context.Context, key string) (GetAccessRoleRow, error)
+	// Whether what was loaded for a person is still theirs: the version of their roles and groups, and whether the account
+	// is in use.
+	GetAccessState(ctx context.Context, userID uuid.UUID) (GetAccessStateRow, error)
 	GetActiveChannels(ctx context.Context, arg GetActiveChannelsParams) ([]string, error)
 	// The screen's one working link (unrevoked and not expired).
 	GetActiveEventLiveScreenLink(ctx context.Context, arg GetActiveEventLiveScreenLinkParams) (EventLiveScreenLink, error)

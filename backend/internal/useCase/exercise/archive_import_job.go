@@ -408,6 +408,7 @@ func (u *ExerciseUseCase) RunArchiveImport(ctx context.Context, args jobsModel.E
 	if job.State != exerciseModel.ImportJobRunning || job.Generation != attemptGeneration(args.Generation) {
 		return nil
 	}
+	ctx = u.asJobOf(ctx, job.CreatedBy)
 	progress := u.newImportProgress(job)
 	progress.stage(ctx, exerciseModel.ImportStageUnpacking) // started: from now on the heartbeat counts
 	stopHeartbeat := progress.heartbeat(ctx, importHeartbeatEvery)

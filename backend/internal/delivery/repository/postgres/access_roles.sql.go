@@ -12,6 +12,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getAccessState = `-- name: GetAccessState :one
+SELECT u.access_version, (u.status = 'active' AND u.deleted_at IS NULL)::boolean AS in_use
+FROM users u
+WHERE u.id = $1::uuid
+`
+
+type GetAccessStateRow struct {
+	AccessVersion int64 `json:"access_version"`
+	InUse         bool  `json:"in_use"`
+}
+
+// Whether what was loaded for a person is still theirs: the version of their roles and groups, and whether the account
+// is in use.
+func (q *Queries) GetAccessState(ctx context.Context, userID uuid.UUID) (GetAccessStateRow, error) {
+	row := q.db.QueryRow(ctx, getAccessState, userID)
+	var i GetAccessStateRow
+	err := row.Scan(&i.AccessVersion, &i.InUse)
+	return i, err
+}
+
 const listReadyRoleRights = `-- name: ListReadyRoleRights :many
 SELECT role.key,
        role.name,

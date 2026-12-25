@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/advisory"
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository"
@@ -333,6 +334,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		exerciseUseCase.Dependencies{
 			Repo:   deps.Repo,
 			Cipher: deps.ExerciseCipher,
+			Access: guard.New(rightsRepo.New(deps.Repo), jobFactors),
 			Media:  mediaUC,
 			// deps.LabAgent is a nil interface when infrastructure is absent, so
 			// the exercise use case reports the test deploy as unavailable.

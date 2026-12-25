@@ -8,12 +8,14 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 )
 
 type Queries interface {
+	GetAccessState(ctx context.Context, userID uuid.UUID) (postgres.GetAccessStateRow, error)
 	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantsRow, error)
 	ListUserRoleGrantRecords(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantRecordsRow, error)
 	ListReadyRoleRights(ctx context.Context) ([]postgres.ListReadyRoleRightsRow, error)
@@ -37,6 +39,7 @@ func (r *Repository) queries(ctx context.Context) Queries {
 var (
 	_ rights.Store   = (*Repository)(nil)
 	_ rights.Records = (*Repository)(nil)
+	_ guard.Source   = (*Repository)(nil)
 )
 
 func asRights(names []string) []rights.Right {
@@ -45,6 +48,19 @@ func asRights(names []string) []rights.Right {
 		out[i] = rights.Right(n)
 	}
 	return out
+}
+
+// State implements guard.Source: whether what was loaded for the person is still theirs. An account that is not there
+// is not in use.
+func (r *Repository) State(ctx context.Context, userID uuid.UUID) (guard.State, error) {
+	row, err := r.queries(ctx).GetAccessState(ctx, userID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return guard.State{}, nil
+	case err != nil:
+		return guard.State{}, err
+	}
+	return guard.State{Version: row.AccessVersion, InUse: row.InUse}, nil
 }
 
 // Grants implements rights.Store.

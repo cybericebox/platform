@@ -15,6 +15,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
@@ -67,6 +68,8 @@ type Protection struct {
 	// second factor.
 	rights  RightsStore
 	factors rights.Factors
+	// guard builds the caller the use cases ask about; nil: no caller is put on the context.
+	guard *guard.Guard
 
 	recaptchaMu     sync.Mutex
 	recaptchaClient *recaptcha.Client
@@ -85,6 +88,8 @@ type Dependencies struct {
 	Rights RightsStore
 	// Factors says who has a second factor; nil: nobody.
 	Factors rights.Factors
+	// Access puts on the context of every gated request who calls (nil: nothing).
+	Access *guard.Guard
 }
 
 func New(deps Dependencies) *Protection {
@@ -98,6 +103,7 @@ func New(deps Dependencies) *Protection {
 		stepUpRequired: deps.Config.Authz.StepUpRequired,
 		rights:         deps.Rights,
 		factors:        deps.Factors,
+		guard:          deps.Access,
 	}
 	if p.streamRecheck = deps.StreamRecheck; p.streamRecheck <= 0 {
 		p.streamRecheck = defaultStreamRecheck
@@ -325,6 +331,9 @@ func (p *Protection) signInURL() string {
 // continue as an anonymous one when the cookie is dead (a busy database or a stale revocation list still
 // aborts with its 503). It reports false when the request was aborted.
 func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
+	if p.guard != nil {
+		ctx.Request = ctx.Request.WithContext(guard.With(ctx.Request.Context(), p.guard.Anonymous()))
+	}
 	cookie := getCookie(ctx, authModel.SessionCookie)
 	if cookie == "" {
 		// A hint left behind by a session that is gone (cookie expired, other browser profile) must not outlive it.
@@ -373,6 +382,7 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		return p.refuse(ctx, refusal)
 	}
 	ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
+	p.withCaller(ctx, claims, cookie)
 	if value, ok := p.useCase.ReissueCookie(pass); ok {
 		setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
 		// The hint tells the other sites that somebody is signed in; an event-only session does not work there.
@@ -381,6 +391,23 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 	}
 	return true
+}
+
+// withCaller names the signed-in person as the caller of the use cases. The session is asked again with each question,
+// so a connection that stays open stops answering once it is signed out.
+func (p *Protection) withCaller(ctx *gin.Context, claims authModel.AuthClaims, cookie string) {
+	if p.guard == nil {
+		return
+	}
+	via := guard.ViaSite
+	if claims.EventID != uuid.Nil {
+		via = guard.ViaEventCode
+	}
+	caller := p.guard.Person(claims.UserID, via, func() bool {
+		_, err := p.useCase.OpenSession(cookie)
+		return err == nil
+	})
+	ctx.Request = ctx.Request.WithContext(guard.With(ctx.Request.Context(), caller))
 }
 
 // SessionKey names the caller's session for the in-flight limiter when the session cookie opens (decrypt,

@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
@@ -41,6 +42,7 @@ type IMedia interface {
 type ExerciseUseCase struct {
 	// rights answers for work outside a request (jobs); a request carries its own checker.
 	rights      *rights.Checker
+	access      *guard.Guard
 	repo        IRepository
 	exercises   *exerciseRepo.Repository
 	testDeploys *testDeployRepo.Repository
@@ -158,6 +160,16 @@ type Dependencies struct {
 	Settings ISettings
 	// Rights answers what a person may do where no request carries a checker (jobs); nil holds nothing.
 	Rights *rights.Checker
+	// Access builds the caller of a job that works for a person (nil: none is put on the context).
+	Access *guard.Guard
+}
+
+// asJobOf puts on the context of a job the person it works for: what the job may do is what they may do now.
+func (u *ExerciseUseCase) asJobOf(ctx context.Context, userID uuid.UUID) context.Context {
+	if u.access == nil {
+		return ctx
+	}
+	return guard.With(ctx, u.access.Person(userID, guard.ViaJob, nil))
 }
 
 // ISettings is the platform settings source (satisfied by *platformSettingsUseCase.PlatformSettingsUseCase).
@@ -188,6 +200,7 @@ func (u *ExerciseUseCase) FlagPolicy() FlagPolicy {
 func NewExerciseUseCase(deps Dependencies) *ExerciseUseCase {
 	return &ExerciseUseCase{
 		rights:      deps.Rights,
+		access:      deps.Access,
 		repo:        deps.Repo,
 		exercises:   exerciseRepo.New(deps.Repo),
 		testDeploys: testDeployRepo.New(deps.Repo),

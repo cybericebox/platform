@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/platform/backend/internal/useCase/keyrotation"
@@ -309,6 +310,7 @@ func Run(cfg *config.Config) {
 	// The full ucs aggregate is handed to every worker registrar; each worker
 	// narrows it via worker's hidden useCase port (e.g., ProcessNotification).
 	// Late-bind the enqueuer's client so Notify can enqueue jobs after River starts.
+	wc.WithMiddleware(jobsRegistry.PlatformCaller(guard.New(rightsRepo.New(repo.Queries), factorsOf(cfg.Auth, ucs))))
 	wc.Initialize(ctx, wr)
 	// Startup capture stays buffered until River can atomically accept notification commands.
 	go func() {
@@ -327,6 +329,7 @@ func Run(cfg *config.Config) {
 			ErrorJournal:         ucs.Journal,
 			Rights:               rightsRepo.New(repo.Queries),
 			Factors:              factorsOf(cfg.Auth, ucs),
+			Access:               guard.New(rightsRepo.New(repo.Queries), factorsOf(cfg.Auth, ucs)),
 		},
 	)
 	ctrl.Start()
