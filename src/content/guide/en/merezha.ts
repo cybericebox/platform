@@ -31,7 +31,10 @@ ${table(["Mode", "What happens", "When to use it"], [
 ])}
 ${note("warn", `<strong>DHCP exists only on a gateway network with DHCP on.</strong> A device with ${c("dhcp-preset")} on a network without such a gateway does not start. The editor does not check this.`)}
 ${ul([
-  "Take your own (literal) addresses outside 10.128.0.0/9: by default the platform hands out gateway subnets and participant addresses from it.",
+  "Gateway subnets and participant addresses come from 10.128.0.0/9: this is the standard of the laboratory.",
+  "For your own (literal) addresses use the other private ranges: 10.0.0.0 – 10.127.255.255, 172.16.0.0/12, 192.168.0.0/16.",
+  "Whoever changes this standard in their laboratory has to change the documentation and the modules to match.",
+  "The participant gets a route only to the gateway subnets allowed to them, so a network with your own addresses is never reached directly: only through a device that stands in both.",
   "Do not give a host number inside the DHCP range of the same gateway: DHCP may give it to someone else.",
   "Two different networks of one device must not overlap in addresses.",
 ])}
