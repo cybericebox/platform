@@ -1,5 +1,6 @@
 "use client"
 import { useT } from "@/i18n/useT"
+import { cleanEventReturn } from "@/lib/returnOrigin"
 import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { navGroupLabel, Sidebar } from "./Sidebar"
@@ -24,6 +25,12 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
   const t = useT()
   const { role, identity, isLoading, error, retry } = useRole()
   useScrollMemory()
+  // The event's ?from= is kept for the tab and leaves the address at once; the side menu reads it from there.
+  useEffect(() => {
+    let storage: Storage | null = null
+    try { storage = window.sessionStorage } catch { /* Blocked storage: the address keeps it. */ }
+    cleanEventReturn(window.location.search, storage)
+  }, [])
   const access = useAccess()
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)

@@ -1,11 +1,34 @@
 import { describe, expect, it } from "vitest"
-import { readEventReturn, validEventReturn, withAdminOrigin } from "./returnOrigin"
+import { cleanEventReturn, readEventReturn, validEventReturn, withAdminOrigin } from "./returnOrigin"
 
 const DOMAIN = "example.org"
 const HOSTS = ["example.org", "api.example.org", "id.example.org", "admin.example.org", "exercises.example.org"]
 const store = () => { const data = new Map<string, string>(); return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) } }
 
 describe("event return origin", () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+  const manage = "https://ctf.example.org/manage"
+  const arrive = (query: string) => window.history.replaceState(null, "", `/users${query}`)
+
+  it.each([["granted", "?page=2"], ["denied", ""]])("takes ?from= out of the address only once it is kept (functional %s)", async (functional, cleaned) => {
+    document.cookie = `cib_consent=analytics:denied,functional:${functional}; path=/`
+    const storage = store()
+    const search = `?page=2&from=${encodeURIComponent(manage)}&from_name=CTF`
+    arrive(search)
+    cleanEventReturn(search, storage, DOMAIN, HOSTS)
+    await settle()
+    expect(window.location.search).toBe(cleaned || search)
+    if (cleaned) expect(readEventReturn("", storage, DOMAIN, HOSTS)?.url).toBe(manage)
+    document.cookie = "cib_consent=; path=/; max-age=0"
+  })
+
+  it("leaves another meaning of from alone", async () => {
+    arrive("?from=2026-01-01")
+    cleanEventReturn("?from=2026-01-01", store(), DOMAIN, HOSTS)
+    await settle()
+    expect(window.location.search).toBe("?from=2026-01-01")
+  })
+
   it("accepts only an event host's /manage over https", () => {
     expect(validEventReturn("https://ctf.example.org/manage/labs?a=1#x", DOMAIN)).toBe("https://ctf.example.org/manage/labs?a=1")
     expect(validEventReturn("https://ctf.example.org/manage", DOMAIN)).toBe("https://ctf.example.org/manage")
