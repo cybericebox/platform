@@ -26,6 +26,9 @@ npm-debug.log*
 # vercel
 .vercel
 
+# wrangler (local state of cloudflare:dev)
+.wrangler/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
