@@ -2014,6 +2014,7 @@
   "manage.mail.smtp.password": "Password",
   "manage.mail.smtp.passwordHelp": "The password is hidden after saving. Leave it empty to keep the saved password.",
   "manage.mail.smtp.passwordKeep": "Password saved. Leave the field empty to keep it.",
+  "manage.mail.smtp.passwordRetype": "The password is not kept in the draft. Type it again.",
   "manage.mail.smtp.passwordSaved": "Password saved",
   "manage.mail.smtp.passwordWillClear": "The password will be removed on save.",
   "manage.mail.smtp.port": "Port",

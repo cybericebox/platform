@@ -19,18 +19,23 @@ function removeMatching(prefix: string) {
 
 export function clearManualDrafts() {if (typeof window !== "undefined") removeMatching(STORAGE_MANUAL_DRAFT_PREFIX);}
 
-function read<T>(key: string | null, initial: T): T {
+// `restore` cleans what an earlier visit left (a value that must not stay in storage): a changed record is written back.
+function read<T>(key: string | null, initial: T, restore?: (value: T) => T): T {
     if (!key || typeof window === "undefined") return initial;
     try {
         const raw = window.sessionStorage.getItem(key);
         if (!raw) return initial;
         const envelope = JSON.parse(raw);
-        return envelope.version === 1 && "value" in envelope ? envelope.value as T : initial;
+        if (envelope.version !== 1 || !("value" in envelope)) return initial;
+        const value = envelope.value as T;
+        if (!restore) return value;
+        const restored = restore(value);
+        if (!same(restored, value)) window.sessionStorage.setItem(key, JSON.stringify({...envelope, value: restored}));
+        return restored;
     } catch {return initial;}
 }
 
-function write(key: string | null, value: unknown, initial: unknown, dirty = true) {
-    if (!key || typeof window === "undefined") return;
+function write(key: string | null, value: unknown, initial: unknown, dirty = true) {    if (!key || typeof window === "undefined") return;
     try {
         if (same(value, initial)) window.sessionStorage.removeItem(key);
         else window.sessionStorage.setItem(key, JSON.stringify({version: 1, value, dirty}));
@@ -44,11 +49,12 @@ function changesPage(href: string) {
 
 // The hook stores only serializable form state. Callers retain server data as
 // their fallback, and reset their edit state only after that save succeeds.
-export function useSessionDraftState<T>(slot: string, initial: T | (() => T), options?: {serialize?: (value: T) => T; dirty?: (value: T) => boolean | undefined; reconcile?: boolean | "storage"}): [T, Dispatch<SetStateAction<T>>] {
+export function useSessionDraftState<T>(slot: string, initial: T | (() => T), options?: {serialize?: (value: T) => T; restore?: (value: T) => T; dirty?: (value: T) => boolean | undefined; reconcile?: boolean | "storage"}): [T, Dispatch<SetStateAction<T>>] {
     const context = useContext(DraftContext);
     const [initialValue] = useState<T>(() => typeof initial === "function" ? (initial as () => T)() : initial);
     const key = context?.userID ? manualDraftKey(context.userID, context.eventID, context.pathname, slot) : null;
-    const restored = useMemo(() => read(key, initialValue), [key, initialValue]);
+    const restore = options?.restore;
+    const restored = useMemo(() => read(key, initialValue, restore), [key, initialValue, restore]);
     const [state, setState] = useState({key, value: restored});
     const value = state.key === key ? state.value : restored;
     const latest = useRef({key, value});
