@@ -126,7 +126,7 @@ export function checkRelease(dir, env) {
       fetchReleaseTags(dir)
     } catch (error) {
       const reason = String(error.stderr || error.message).trim()
-      if (!allowed) throw new Error(`the release tags could not be read, nothing is deployed: ${reason}`)
+      if (!allowed) throw new Error(`the release tags could not be read, nothing is deployed: ${reason}`, { cause: error })
       console.warn(`[cloudflare] the release tags could not be read, going on (ALLOW_UNRELEASED=1): ${reason}`)
     }
   }
