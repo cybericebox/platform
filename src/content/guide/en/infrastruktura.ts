@@ -75,7 +75,7 @@ ${note("warn", "<strong>Without the switch the module cannot be solved.</strong>
 ${fieldTable([
   [field("Connection", "“Connections” → “Add connection”; “Connect” on the diagram"), c("topology.connections[].endpoints"), "A cable between two ends: a device interface or a gateway port.", "Exactly two ends."],
   [field("First endpoint, Second endpoint", "Lists in the connections table"), `${c("endpoints[].kind")}, ${c("device")}, ${c("interface")}`, "A device with an interface, or a gateway (its only port eth0).", lines(`${c("kind")}: always ${c("device")}; a gateway is a device.`, "Two gateways in one network are an error: a network has one gateway.", "A node interface and a gateway port are used in one connection only.")],
-  [fileOnly, c("topology.visual_render"), "Positions of the nodes on the diagram.", "An internal object of the editor; import does not check it."],
+  [fileOnly, c("topology.visual_render"), "The picture of the diagram: icons, places and labels.", "Optional, everything by names: see below."],
 ])}
 ${terms([
   ["Console cable", lines("Connects a serial port of one device with a console port of another (ports are set in the device, the “<a href=\"/guide/prystroi/#ports\">Ports</a>” section).", "It is outside the networks of the laboratory and does not go through a switch or a hub.", `In the file it is a connection with ${c("kind: console")}.`, "Up to 64 such cables.")],
@@ -86,6 +86,18 @@ ${pre(`login ──── VPN ──── [switch] ──┬── web.eth0
 Internet ── [hub] ──────────┬── web.eth1
                             └── db.eth1`)}
 <p>Ready diagrams with explanations and files are on the “<a href="/guide/pryklady/">Laboratory examples</a>” page.</p>
+<h3 id="layout">The picture of the diagram in the file</h3>
+<p>The key ${c("topology.visual_render")} is optional: without it the editor arranges the devices itself. Write it by hand only when the diagram must look a particular way.</p>
+${pre(`visual_render:
+  icons: {db: database}
+  positions:
+    web: {x: 0.35, y: 0.65}
+    db: {x: 0.65, y: 0.65}`)}
+${ul([
+  `${c("icons")}: the icon of a node; ${c("positions")}: the place, fractions of the canvas from 0 to 1.`,
+  `There are also ${c("label_offsets")}, ${c("port_label_offsets")} and ${c("canvas")}.`,
+  "On an update without the key the stored picture stays, an empty object {} clears it. An unknown name gives a warning.",
+])}
 <h2>Diagram variables</h2>
 <p>A variable is a value, one for the whole infrastructure of a variant.</p>
 ${ul([

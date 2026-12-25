@@ -29,7 +29,7 @@ ${ul([
 <h2>Linked variant</h2>
 <p>A linked variant (${c("linked_to")} in the file) takes everything from one main variant. It may have only the following of its own:</p>
 ${table(["What", "What for"], [
-  ["Number and note (" + c("index") + ", " + c("note") + ")", "Internal data for the author."],
+  ["Number and note (" + c("index") + ", " + c("note") + ")", `Internal data for the author. ${c("index")} is ignored: the number of a variant is its position.`],
   ["Weight (" + c("weight") + ")", "How often the variant is given out. Weight 2 means twice as often as weight 1. This sets a proportion without copying the variant."],
   ["Device image (" + c("device_images") + ")", "An own image for a device of the main variant: the same diagram, another image."],
   ["Task answers (" + c("tasks[].check.answer") + ")", "Own values, and for choices, pairs and spellings own lists. A missing list is taken from the main variant; the “As in variant N” button restores it."],
@@ -73,7 +73,7 @@ ${ul([
 <h2>Variant fields</h2>
 ${fieldTable([
   [field("Variant N", "The “Variant N” list; “Add variant”"), c("versions[].variants[]"), "One variant.", lines("A published version needs at least one.", "The order in the list is the order in the file.")],
-  [fileOnly, c("index"), "The number of the variant for administrators.", lines("Only in the file, an integer.", "In the editor the number is the position in the list.")],
+  [fileOnly, c("index"), "Ignored: the number of a variant is its position.", lines("Only in the file, an integer.", "The order of the variants gives their numbers.")],
   [field("Note for authors", "“All variants”, the expanded row of a variant"), c("note"), "An internal note on the variant. More on the “<a href=\"/guide/notatky/\">Notes</a>” page.", "Optional. Not shown to participants."],
   [field("Weight", "“All variants”, column “Weight”"), c("weight"), "How often the variant is given out compared with the others: weight 2 is twice as often as 1.", lines("An integer from 1 to 100; if absent, 1.", "Outside the range is an error.", "A linked variant has its own weight.")],
   [field("based on N", "Variant list; the “Add a variant” wizard"), c("linked_to"), "Makes the variant linked to a main one.", lines("The position of the main variant, starting from 1.", "The main variant cannot itself be linked.")],

@@ -67,7 +67,7 @@ ${table(["Mark in the table", "What it means"], [
 ${table(["Rule", "What happens"], [
   ["Where to", "Every module of the archive has a target: create a new one or update a named existing one. The target can be changed; two modules of an archive cannot have the same target."],
   ["Suggestion", lines(`The platform suggests an update only if the document has ${c("exercise.id")}, such a module exists, is not archived and you can change it.`, `A document without ${c("exercise.id")} is never matched with an existing one (not even by name): there will be a new module with the warning ${c("no_exercise_id")}.`, "You can still choose an existing one by hand.")],
-  ["Result", lines("Always a draft.", `An update <strong>replaces the working content</strong> of the target in full: nothing is merged field by field.`, `Import does not touch the published version or the versions pinned by events and <strong>does not publish</strong>.`)],
+  ["Result", lines("Always a draft.", "An unfinished file imports too: as a draft with a report of what is missing.", `An update <strong>replaces the working content</strong> of the target in full: nothing is merged field by field.`, `Import does not touch the published version or the versions pinned by events and <strong>does not publish</strong>.`)],
   ["Replacing a draft", "If the target already has a draft, you must confirm the replacement. If the source or target changed after the check, check the archive again."],
   ["No changes", `If the archive brings nothing new, the result is “No changes” and no new draft is written.`],
   ["A second import as new", "The name gets the suffix “ (імпорт N)” (“import N”)."],
@@ -82,11 +82,19 @@ ${table(["What", "How it is matched", "If not found"], [
   ["Hint", `By ${c("id")}, then by position.`, "New or removed."],
 ])}
 <p>A matched task takes the saved key, and references of the document to its key (${c("requires")}, ${c("{{task.<key>}}")}) are rewritten. If the saved key is already taken by another task of the document, the task keeps the document's key and the warning ${c("task_key_conflict")} appears.</p>
+<h3 id="stages">Three stages of findings</h3>
+${ul([
+  "Structure: the import refuses. Only what saving a draft refuses too: the file cannot be read, an unknown key, a reference to a device that is not there, sizes over the limit.",
+  "Publication: the module imports as a draft but cannot be published.",
+  "Warning: nothing is refused, the author is told.",
+  "The editor shows these warnings too: an unknown name in the picture of the diagram in red with a button that removes it, an own address and DHCP with nobody to serve it at the address field and the interface mode.",
+])}
 <h3>The check report</h3>
 ${table(["Part of the report", "What it says", "What it blocks"], [
   ["What happens to the variants", "For every variant: kept, added or removed; and in it tasks and devices: kept, added, removed.", "Nothing."],
   ["Blocks publishing", "Errors because of which the result cannot be <strong>published</strong>: version errors, then those of every variant, then platform requirements (node profiles, infrastructure, resources). Each has a code, a message and a place in the document.", "Publishing only. A draft with problems is still imported."],
   ["Warnings", `${c("no_exercise_id")}, ${c("task_key_conflict")}, ${c("used_by_events")} (the module is connected to events), ${c("removed_task_has_attempts")}, ${c("running_labs")} (there are running laboratories).`, "Nothing."],
+  ["Warnings of the check", lines(`${c("own_address_in_platform_range")}: an own address in 10.128.0.0/9; it may meet a network the platform hands out.`, `${c("layout_unknown_name")}: ${c("visual_render")} names a device, port or icon that is not there; the entry stays until it is fixed.`, `${c("dhcp_without_server")}: a DHCP interface on a network without a gateway with DHCP on; whether the device starts cannot be known beforehand.`), "Nothing."],
   ["Events that use the module", lines("Events that use the target (archived ones too): whether they are tied to the published version, how many laboratories are running.", "Which tasks an event will <strong>lose</strong> and which it will <strong>gain</strong> if the draft is published and the organiser updates the connection.", "Next to a lost task you see the number of attempts and solves."), lines("The mark “moving the event to the new version would be refused”: the event will not be able to move over, because a removed task has attempts or the event's variant will not exist.", "It does not stop the import; it blocks updating the event.")],
 ])}
 ${note("note", "<strong>Import changes nothing at events.</strong> An event keeps its pinned version until the organiser updates it.")}
