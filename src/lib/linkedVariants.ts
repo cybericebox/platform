@@ -18,6 +18,17 @@ function clone<T>(value: T): T {
   return structuredClone(value)
 }
 
+type AnswerMode = VariantFormValues["Tasks"][number]["Check"]["Answer"]["Mode"]
+
+/**
+ * How a linked variant gives a short text (spellings or a value per team): its own answer says it, and only an answer
+ * with nothing of its own follows the base.
+ */
+export function linkedAnswerMode(own: Partial<Solution> | undefined, base: AnswerMode): AnswerMode {
+  if (own?.Accept?.length || own?.Pattern) return "accept"
+  return own?.Values?.some((value) => value.trim()) ? "values" : base
+}
+
 type Listed = { Type?: string; Values?: string[]; Accept?: string[]; Pattern?: string; Options?: unknown[]; Pairs?: unknown[]; Distractors?: unknown[] }
 
 /**
@@ -84,7 +95,7 @@ function inheritFrom(base: VariantFormValues, own: { ID: string; ClientKey?: str
   rebuilt.Topology.Devices.forEach((device) => { const image = images.get(device.ID); if (image) device.Image = image })
   rebuilt.Tasks.forEach((task, position) => {
     const mine = matchOwnTask(own.Tasks, task.ID, position)
-    Object.assign(task.Check.Answer, ownSolution(mine?.Check.Answer))
+    Object.assign(task.Check.Answer, ownSolution(mine?.Check.Answer), { Mode: linkedAnswerMode(mine?.Check.Answer, task.Check.Answer.Mode) })
     task.Attachments = mine ? clone(mine.Attachments) : []
   })
   rebuilt.ID = own.ID
@@ -142,7 +153,8 @@ export function newLinkedVariant(base: VariantFormValues, index: number, own: { 
   created.LinkedTo = base.ID
   delete created.CopyOf
   created.Tasks.forEach((task, position) => {
-    Object.assign(task.Check.Answer, ownSolution(own.Tasks[position]?.Check.Answer))
+    const answer = own.Tasks[position]?.Check.Answer
+    Object.assign(task.Check.Answer, ownSolution(answer), { Mode: linkedAnswerMode(answer, task.Check.Answer.Mode) })
     task.Attachments = clone(own.Tasks[position]?.Attachments ?? [])
   })
   return created

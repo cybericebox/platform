@@ -745,7 +745,7 @@ export function withProfile(d: DeviceFormValues, profile: DeviceFormValues["Prof
   if (profile === "vm") {
     return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind === "vnc"), Command: [], Args: [], SecurityPreset: "", Persistence: { Enabled: false, Debounce: "" }, WaitReadyFile: false, ConsolePorts: [], SerialPorts: [], KernelLog: false }
   }
-  return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind !== "vnc"), System: "linux", ...(profileKeepsState(profile) ? {} : { Persistence: { Enabled: false, Debounce: "" } }) }
+  return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind !== "vnc"), System: "linux", Hardware: "fast", ...(profileKeepsState(profile) ? {} : { Persistence: { Enabled: false, Debounce: "" } }) }
 }
 
 function deviceToDTO(d: DeviceFormValues): DeviceDTO {

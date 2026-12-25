@@ -1,0 +1,1940 @@
+{
+ "AdminNote": "Перша опублікована версія.",
+ "Narrative": {
+  "CoverFileID": null,
+  "Story": {
+   "root": {
+    "children": [
+     {
+      "children": [
+       {
+        "detail": 0,
+        "format": 0,
+        "mode": "normal",
+        "style": "",
+        "text": "Вночі в лабораторії зник доступ до сервера ",
+        "type": "text",
+        "version": 1
+       },
+       {
+        "formats": [],
+        "type": "variable",
+        "varName": "server",
+        "version": 1
+       },
+       {
+        "detail": 0,
+        "format": 0,
+        "mode": "normal",
+        "style": "",
+        "text": ". Відшукай, що сталося, і здай знайдене.",
+        "type": "text",
+        "version": 1
+       }
+      ],
+      "direction": null,
+      "format": "",
+      "indent": 0,
+      "textFormat": 0,
+      "textStyle": "",
+      "type": "paragraph",
+      "version": 1
+     }
+    ],
+    "direction": null,
+    "format": "",
+    "indent": 0,
+    "type": "root",
+    "version": 1
+   }
+  },
+  "Placeholders": [
+   {
+    "Key": "server",
+    "Kind": "ip",
+    "IPReference": "gateway",
+    "Gateway": "attack",
+    "LastOctet": 10
+   }
+  ],
+  "Files": []
+ },
+ "Variants": [
+  {
+   "ID": "01a2acb9-5918-76e9-8cac-ef8934018115",
+   "Index": 1,
+   "Note": "Основний варіант.",
+   "Weight": 2,
+   "Tasks": [
+    {
+     "ID": "01a2acb9-5919-76f3-9d4e-d46ecbf55053",
+     "Name": "Знайди прапор",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "На сервері ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "server",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": " працює вебсайт.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        },
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Знайди на ньому прапор і здай його.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "easy",
+     "Key": "find_flag",
+     "Check": {
+      "Answer": {
+       "Type": "flag",
+       "Values": [
+        "ICE{example_flag}"
+       ],
+       "InputHint": "ICE{…}"
+      }
+     },
+     "Attachments": [
+      {
+       "FileID": "01a2acb9-5919-76f1-9d66-39a7acdaa91f",
+       "Name": "notes.txt"
+      }
+     ],
+     "Placeholders": [
+      {
+       "Key": "server",
+       "Kind": "ip",
+       "IPReference": "gateway",
+       "Gateway": "attack",
+       "LastOctet": 10
+      }
+     ],
+     "Hints": [
+      {
+       "ID": "01a2acb9-5919-76f4-b1f3-4736e7bacc08",
+       "Text": "Подивись вихідний код головної сторінки.",
+       "Level": "nudge"
+      }
+     ]
+    },
+    {
+     "ID": "01a2acb9-5919-76f5-84d2-2b5d4765596c",
+     "Name": "Секрет у контейнері",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Відкрий вебсервіс за посиланням ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "web_proxy",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": " і знайди приховане значення.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        },
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Сервер бази даних: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "db",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "; його адреса без посилання: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "db_plain",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "; мережа VPN: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "vpn_net",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "; вихід у світ: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "inet_net",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": ".",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "medium",
+     "Key": "container_secret",
+     "Check": {
+      "Answer": {
+       "Type": "flag",
+       "Values": [
+        "ICE{fixed_flag_for_device}",
+        "template:ICE{\\d\\d[A-C]}"
+       ]
+      }
+     },
+     "Placeholders": [
+      {
+       "Key": "web_proxy",
+       "Kind": "external.link",
+       "DeviceName": "web",
+       "Access": "http"
+      },
+      {
+       "Key": "db",
+       "Kind": "ip",
+       "IPReference": "gateway",
+       "Gateway": "attack",
+       "LastOctet": 20,
+       "AsLink": true,
+       "Scheme": "http",
+       "Port": 8080,
+       "Path": "/status"
+      },
+      {
+       "Key": "db_plain",
+       "Kind": "ip",
+       "IPReference": "static",
+       "Octets1to3": "10.0.0",
+       "LastOctet": 5,
+       "ShowMask": true
+      },
+      {
+       "Key": "vpn_net",
+       "Kind": "gateway.subnet",
+       "Gateway": "attack"
+      },
+      {
+       "Key": "inet_net",
+       "Kind": "gateway.subnet",
+       "Gateway": "out"
+      }
+     ],
+     "Hints": [
+      {
+       "ID": "01a2acb9-5919-76f6-9bf3-5285d0535e46",
+       "Text": "Подивись, які змінні середовища бачить сервіс.",
+       "Level": "nudge"
+      },
+      {
+       "ID": "01a2acb9-5919-76f7-9751-d695036eec63",
+       "Text": "Прапор знаходиться не у файлах сайту, а десь у середовищі процесу.",
+       "Level": "direction"
+      },
+      {
+       "ID": "01a2acb9-5919-76f8-ab81-d33498e07646",
+       "Text": "Знайди сторінку, яка виводить діагностику, і прочитай з неї змінні.",
+       "Level": "steps"
+      },
+      {
+       "ID": "01a2acb9-5919-76f9-a358-1333f9d4144f",
+       "Text": "Відкрий /debug і знайди змінну FLAG.",
+       "Level": "near_solution"
+      }
+     ]
+    },
+    {
+     "ID": "01a2acb9-5919-76fa-a6f3-1e678f4695f6",
+     "Name": "Протокол маршрутизації",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Який протокол стану каналу використовує алгоритм Дейкстри?",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "elementary",
+     "Key": "protocol",
+     "Requires": [
+      "find_flag"
+     ],
+     "Check": {
+      "Answer": {
+       "Type": "text",
+       "Values": [
+        "OSPF"
+       ],
+       "InputHint": "абревіатура",
+       "IgnoreCase": true,
+       "Trim": true
+      }
+     }
+    },
+    {
+     "ID": "01a2acb9-5919-76fb-9a86-3a33099197a4",
+     "Name": "Налаштуй вебсервіс",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Налаштуй вебсервіс на пристрої web так, щоб він працював зі своїм прапором.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "medium",
+     "Key": "web_state",
+     "Requires": [
+      "protocol"
+     ],
+     "Check": {
+      "State": {
+       "Mode": "once",
+       "Interval": "30s",
+       "Manual": true,
+       "Conditions": [
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Timeout": "10s",
+         "File": {
+          "Path": "/etc/app/users",
+          "Exists": true,
+          "Type": "file",
+          "Contains": "admin:{{var.db_password}}",
+          "Matches": "admin:[a-z0-9]{16}",
+          "Checksum": "0000000000000000000000000000000000000000000000000000000000000000",
+          "Mode": "0640",
+          "Owner": "root",
+          "Group": "root"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Custom": {
+          "Run": "printenv FLAG",
+          "Interpreter": "/bin/sh",
+          "User": "root",
+          "OutputContains": "{{task.container_secret}}",
+          "OutputMatches": "^ICE\\{[^}]+\\}$"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Directory": {
+          "Path": "/srv/app",
+          "Exists": true,
+          "Mode": "0750",
+          "Owner": "www-data",
+          "Group": "www-data",
+          "HasEntries": [
+           "config.php",
+           "uploads"
+          ],
+          "LacksEntries": [
+           "install.php"
+          ]
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Process": {
+          "Name": "nginx",
+          "Matches": "nginx: master",
+          "User": "www-data",
+          "Running": true
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Port": {
+          "Port": 80,
+          "Protocol": "tcp",
+          "Listening": true,
+          "Address": "127.0.0.1",
+          "Process": "nginx"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "KernelParam": {
+          "Name": "net.ipv4.ip_forward",
+          "Equals": "1",
+          "Matches": "^[01]$"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Request": {
+          "Protocol": "http",
+          "Host": "127.0.0.1",
+          "Port": 80,
+          "Method": "GET",
+          "Path": "/health",
+          "Status": 200,
+          "BodyContains": "ok",
+          "BodyMatches": "\"state\":\\s*\"up\""
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Permission": {
+          "User": "www-data",
+          "Path": "/etc/shadow",
+          "Read": false,
+          "Write": false,
+          "Execute": false
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "ID": "01a2acb9-5919-76fc-b05d-8047a59c7bcf",
+     "Name": "Як працює OSPF",
+     "Difficulty": "",
+     "Key": "intro",
+     "Kind": "theory",
+     "Content": [
+      {
+       "Type": "text",
+       "Doc": {
+        "root": {
+         "children": [
+          {
+           "children": [
+            {
+             "detail": 0,
+             "format": 0,
+             "mode": "normal",
+             "style": "",
+             "text": "Маршрутизатори OSPF будують карту мережі й самі знаходять найкоротші шляхи.",
+             "type": "text",
+             "version": 1
+            }
+           ],
+           "direction": null,
+           "format": "",
+           "indent": 0,
+           "textFormat": 0,
+           "textStyle": "",
+           "type": "paragraph",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "type": "root",
+         "version": 1
+        }
+       }
+      },
+      {
+       "Type": "embed",
+       "Title": "Лекція",
+       "Provider": "youtube",
+       "VideoID": "dQw4w9WgXcQ"
+      }
+     ],
+     "Check": {}
+    },
+    {
+     "ID": "01a2acb9-5919-76fd-80b4-a602ef32628e",
+     "Name": "Порти служб",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Зіставте порти зі службами.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "elementary",
+     "Key": "ports",
+     "Check": {
+      "Answer": {
+       "Type": "match",
+       "Pairs": [
+        {
+         "LeftID": "aeeba613-d017-4cbf-87a1-768922f9a9bc",
+         "Left": "22",
+         "RightID": "e7870a0f-1588-400f-94f5-1be7d0d995ee",
+         "Right": "SSH"
+        },
+        {
+         "LeftID": "d7aa9b03-9568-47f7-82f5-0cc0aac62e5b",
+         "Left": "80",
+         "RightID": "04132a11-027d-40a4-ac4c-40e49d43767e",
+         "Right": "HTTP"
+        }
+       ],
+       "Distractors": [
+        {
+         "ID": "8ee98f5a-bdf0-4245-b949-edac2bffa824",
+         "Text": "FTP"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "ID": "01a2acb9-5919-76fe-b537-258a5f332431",
+     "Name": "Назва протоколу адрес",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Який протокол зіставляє IP-адресу з MAC-адресою?",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "elementary",
+     "Key": "short_name",
+     "Check": {
+      "Answer": {
+       "Type": "text",
+       "Accept": [
+        "ARP",
+        "Address Resolution Protocol"
+       ],
+       "Pattern": "(?i)arp"
+      }
+     }
+    }
+   ],
+   "Topology": {
+    "Variables": [
+     {
+      "Name": "db_password",
+      "Template": "[a-z0-9]{16}"
+     },
+     {
+      "Name": "app_mode",
+      "Value": "ctf"
+     }
+    ],
+    "Devices": [
+     {
+      "ID": "01a2acb9-5918-76eb-994f-557248a5218d",
+      "Name": "web",
+      "Type": "node",
+      "Profile": "container",
+      "Image": "nginx:1.27",
+      "SecurityPreset": "standard",
+      "ResourcePreset": "micro",
+      "Interfaces": [
+       {
+        "Name": "eth0",
+        "MAC": "02:00:00:00:00:10",
+        "IP": {
+         "Type": "static",
+         "AddressRef": {
+          "Gateway": "attack",
+          "Host": 10
+         }
+        }
+       },
+       {
+        "Name": "eth1",
+        "IP": {
+         "Type": "dhcp-preset"
+        }
+       }
+      ],
+      "Access": [
+       {
+        "Kind": "http",
+        "Port": 80,
+        "Protocol": "http"
+       },
+       {
+        "Kind": "terminal",
+        "Command": "/bin/sh",
+        "User": "root"
+       }
+      ],
+      "Command": [
+       "nginx"
+      ],
+      "Args": [
+       "-g",
+       "daemon off;"
+      ],
+      "System": "linux",
+      "Hardware": "fast",
+      "Bootstrap": {
+       "Timeout": "60s",
+       "Env": [
+        {
+         "Name": "APP_MODE",
+         "Value": "{{var.app_mode}}",
+         "Secret": false,
+         "HasValue": false
+        },
+        {
+         "Name": "FLAG",
+         "Value": "{{task.container_secret}}",
+         "Secret": false,
+         "HasValue": false
+        }
+       ],
+       "Files": [
+        {
+         "Path": "/etc/app/motd",
+         "Content": "Ласкаво просимо",
+         "Owner": "root",
+         "Group": "root",
+         "Mode": "0644"
+        },
+        {
+         "Path": "/etc/app/config.yaml",
+         "Source": {
+          "FileID": "01a2acb9-5918-76ec-b5a0-6079056f9a7e",
+          "Name": "config.yaml"
+         }
+        }
+       ],
+       "Script": "echo \"admin:{{var.db_password}}\" \u003e /etc/app/users\n",
+       "Interpreter": "/bin/sh"
+      },
+      "Persistence": {
+       "Enabled": true,
+       "Debounce": "5s"
+      },
+      "WaitReadyFile": true
+     },
+     {
+      "ID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+      "Name": "db",
+      "Type": "node",
+      "Profile": "container",
+      "Image": "redis:7",
+      "SecurityPreset": "extended",
+      "ResourcePreset": "small",
+      "Interfaces": [
+       {
+        "Name": "eth0",
+        "IP": {
+         "Type": "static",
+         "AddressRef": {
+          "Gateway": "attack",
+          "Host": 20
+         },
+         "GatewayRef": {
+          "Gateway": "attack",
+          "Host": 1
+         },
+         "Routes": [
+          {
+           "DstRef": {
+            "Gateway": "out"
+           },
+           "ViaRef": {
+            "Gateway": "attack",
+            "Host": 1
+           }
+          },
+          {
+           "Dst": "192.168.50.0/24",
+           "Via": "10.0.0.2"
+          }
+         ]
+        }
+       },
+       {
+        "Name": "eth1",
+        "IP": {
+         "Type": "dhcp"
+        }
+       },
+       {
+        "Name": "eth2",
+        "IP": {
+         "Type": "none"
+        }
+       }
+      ]
+     },
+     {
+      "ID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+      "Name": "sw1",
+      "Type": "unmanaged-switch"
+     },
+     {
+      "ID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+      "Name": "hub1",
+      "Type": "hub"
+     },
+     {
+      "ID": "01a2acb9-5919-76ef-895a-f6757ff1d0b7",
+      "Name": "attack",
+      "Type": "vpn_gateway",
+      "DHCP": true,
+      "DHCPRanges": [
+       {
+        "Start": 100,
+        "End": 200
+       }
+      ]
+     },
+     {
+      "ID": "01a2acb9-5919-76f0-b3c7-144411340802",
+      "Name": "out",
+      "Type": "internet_gateway",
+      "DNS": "1.1.1.1"
+     }
+    ],
+    "Connections": [
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ef-895a-f6757ff1d0b7",
+        "Interface": "eth0"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+        "Interface": "GigabitEthernet0/1"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+        "Interface": "GigabitEthernet0/2"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+        "Interface": "eth0"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+        "Interface": "GigabitEthernet0/3"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+        "Interface": "eth0"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76f0-b3c7-144411340802",
+        "Interface": "eth0"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+        "Interface": "GigabitEthernet0/1"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+        "Interface": "GigabitEthernet0/2"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+        "Interface": "eth1"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+        "Interface": "GigabitEthernet0/3"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+        "Interface": "eth1"
+       }
+      ]
+     }
+    ]
+   },
+   "Opponents": [
+    {
+     "Role": "attack-defense",
+     "Band": 3,
+     "Goal": [
+      "find_flag",
+      "web_state"
+     ],
+     "StartAfter": "find_flag",
+     "Operates": [
+      "web",
+      "db"
+     ],
+     "Foothold": "sw1",
+     "Brief": "Захищає вебсервіс і базу, поки учасник шукає прапор."
+    }
+   ]
+  },
+  {
+   "ID": "01a2acb9-5918-76ea-8872-ede8f4474bf2",
+   "Index": 2,
+   "Note": "Повʼязаний варіант з іншим прапором і файлом.",
+   "LinkedTo": "01a2acb9-5918-76e9-8cac-ef8934018115",
+   "ImageOverrides": [
+    {
+     "DeviceID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+     "Image": "redis:7.4"
+    }
+   ],
+   "Tasks": [
+    {
+     "ID": "01a2acb9-5919-76f3-9d4e-d46ecbf55053",
+     "Name": "Знайди прапор",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "На сервері ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "server",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": " працює вебсайт.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        },
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Знайди на ньому прапор і здай його.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "easy",
+     "Key": "find_flag",
+     "Check": {
+      "Answer": {
+       "Type": "flag",
+       "Values": [
+        "ICE{example_flag_2}"
+       ],
+       "InputHint": "ICE{…}"
+      }
+     },
+     "Attachments": [
+      {
+       "FileID": "01a2acb9-5919-76f2-8e62-21b913147e65",
+       "Name": "notes.txt"
+      }
+     ],
+     "Placeholders": [
+      {
+       "Key": "server",
+       "Kind": "ip",
+       "IPReference": "gateway",
+       "Gateway": "attack",
+       "LastOctet": 10
+      }
+     ],
+     "Hints": [
+      {
+       "ID": "01a2acb9-5919-76f4-b1f3-4736e7bacc08",
+       "Text": "Подивись вихідний код головної сторінки.",
+       "Level": "nudge"
+      }
+     ]
+    },
+    {
+     "ID": "01a2acb9-5919-76f5-84d2-2b5d4765596c",
+     "Name": "Секрет у контейнері",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Відкрий вебсервіс за посиланням ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "web_proxy",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": " і знайди приховане значення.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        },
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Сервер бази даних: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "db",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "; його адреса без посилання: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "db_plain",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "; мережа VPN: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "vpn_net",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "; вихід у світ: ",
+           "type": "text",
+           "version": 1
+          },
+          {
+           "formats": [],
+           "type": "variable",
+           "varName": "inet_net",
+           "version": 1
+          },
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": ".",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "medium",
+     "Key": "container_secret",
+     "Check": {
+      "Answer": {
+       "Type": "flag",
+       "Values": [
+        "template:ICE{\\d\\d[A-C]}"
+       ]
+      }
+     },
+     "Placeholders": [
+      {
+       "Key": "web_proxy",
+       "Kind": "external.link",
+       "DeviceName": "web",
+       "Access": "http"
+      },
+      {
+       "Key": "db",
+       "Kind": "ip",
+       "IPReference": "gateway",
+       "Gateway": "attack",
+       "LastOctet": 20,
+       "AsLink": true,
+       "Scheme": "http",
+       "Port": 8080,
+       "Path": "/status"
+      },
+      {
+       "Key": "db_plain",
+       "Kind": "ip",
+       "IPReference": "static",
+       "Octets1to3": "10.0.0",
+       "LastOctet": 5,
+       "ShowMask": true
+      },
+      {
+       "Key": "vpn_net",
+       "Kind": "gateway.subnet",
+       "Gateway": "attack"
+      },
+      {
+       "Key": "inet_net",
+       "Kind": "gateway.subnet",
+       "Gateway": "out"
+      }
+     ],
+     "Hints": [
+      {
+       "ID": "01a2acb9-5919-76f6-9bf3-5285d0535e46",
+       "Text": "Подивись, які змінні середовища бачить сервіс.",
+       "Level": "nudge"
+      },
+      {
+       "ID": "01a2acb9-5919-76f7-9751-d695036eec63",
+       "Text": "Прапор знаходиться не у файлах сайту, а десь у середовищі процесу.",
+       "Level": "direction"
+      },
+      {
+       "ID": "01a2acb9-5919-76f8-ab81-d33498e07646",
+       "Text": "Знайди сторінку, яка виводить діагностику, і прочитай з неї змінні.",
+       "Level": "steps"
+      },
+      {
+       "ID": "01a2acb9-5919-76f9-a358-1333f9d4144f",
+       "Text": "Відкрий /debug і знайди змінну FLAG.",
+       "Level": "near_solution"
+      }
+     ]
+    },
+    {
+     "ID": "01a2acb9-5919-76fa-a6f3-1e678f4695f6",
+     "Name": "Протокол маршрутизації",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Який протокол стану каналу використовує алгоритм Дейкстри?",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "elementary",
+     "Key": "protocol",
+     "Requires": [
+      "find_flag"
+     ],
+     "Check": {
+      "Answer": {
+       "Type": "text",
+       "Values": [
+        "IS-IS"
+       ],
+       "InputHint": "абревіатура",
+       "IgnoreCase": true,
+       "Trim": true
+      }
+     }
+    },
+    {
+     "ID": "01a2acb9-5919-76fb-9a86-3a33099197a4",
+     "Name": "Налаштуй вебсервіс",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Налаштуй вебсервіс на пристрої web так, щоб він працював зі своїм прапором.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "medium",
+     "Key": "web_state",
+     "Requires": [
+      "protocol"
+     ],
+     "Check": {
+      "State": {
+       "Mode": "once",
+       "Interval": "30s",
+       "Manual": true,
+       "Conditions": [
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Timeout": "10s",
+         "File": {
+          "Path": "/etc/app/users",
+          "Exists": true,
+          "Type": "file",
+          "Contains": "admin:{{var.db_password}}",
+          "Matches": "admin:[a-z0-9]{16}",
+          "Checksum": "0000000000000000000000000000000000000000000000000000000000000000",
+          "Mode": "0640",
+          "Owner": "root",
+          "Group": "root"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Custom": {
+          "Run": "printenv FLAG",
+          "Interpreter": "/bin/sh",
+          "User": "root",
+          "OutputContains": "{{task.container_secret}}",
+          "OutputMatches": "^ICE\\{[^}]+\\}$"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Directory": {
+          "Path": "/srv/app",
+          "Exists": true,
+          "Mode": "0750",
+          "Owner": "www-data",
+          "Group": "www-data",
+          "HasEntries": [
+           "config.php",
+           "uploads"
+          ],
+          "LacksEntries": [
+           "install.php"
+          ]
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Process": {
+          "Name": "nginx",
+          "Matches": "nginx: master",
+          "User": "www-data",
+          "Running": true
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Port": {
+          "Port": 80,
+          "Protocol": "tcp",
+          "Listening": true,
+          "Address": "127.0.0.1",
+          "Process": "nginx"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "KernelParam": {
+          "Name": "net.ipv4.ip_forward",
+          "Equals": "1",
+          "Matches": "^[01]$"
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Request": {
+          "Protocol": "http",
+          "Host": "127.0.0.1",
+          "Port": 80,
+          "Method": "GET",
+          "Path": "/health",
+          "Status": 200,
+          "BodyContains": "ok",
+          "BodyMatches": "\"state\":\\s*\"up\""
+         }
+        },
+        {
+         "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+         "Permission": {
+          "User": "www-data",
+          "Path": "/etc/shadow",
+          "Read": false,
+          "Write": false,
+          "Execute": false
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "ID": "01a2acb9-5919-76fc-b05d-8047a59c7bcf",
+     "Name": "Як працює OSPF",
+     "Difficulty": "",
+     "Key": "intro",
+     "Kind": "theory",
+     "Content": [
+      {
+       "Type": "text",
+       "Doc": {
+        "root": {
+         "children": [
+          {
+           "children": [
+            {
+             "detail": 0,
+             "format": 0,
+             "mode": "normal",
+             "style": "",
+             "text": "Маршрутизатори OSPF будують карту мережі й самі знаходять найкоротші шляхи.",
+             "type": "text",
+             "version": 1
+            }
+           ],
+           "direction": null,
+           "format": "",
+           "indent": 0,
+           "textFormat": 0,
+           "textStyle": "",
+           "type": "paragraph",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "type": "root",
+         "version": 1
+        }
+       }
+      },
+      {
+       "Type": "embed",
+       "Title": "Лекція",
+       "Provider": "youtube",
+       "VideoID": "dQw4w9WgXcQ"
+      }
+     ],
+     "Check": {}
+    },
+    {
+     "ID": "01a2acb9-5919-76fd-80b4-a602ef32628e",
+     "Name": "Порти служб",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Зіставте порти зі службами.",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "elementary",
+     "Key": "ports",
+     "Check": {
+      "Answer": {
+       "Type": "match"
+      }
+     }
+    },
+    {
+     "ID": "01a2acb9-5919-76fe-b537-258a5f332431",
+     "Name": "Назва протоколу адрес",
+     "Description": {
+      "root": {
+       "children": [
+        {
+         "children": [
+          {
+           "detail": 0,
+           "format": 0,
+           "mode": "normal",
+           "style": "",
+           "text": "Який протокол зіставляє IP-адресу з MAC-адресою?",
+           "type": "text",
+           "version": 1
+          }
+         ],
+         "direction": null,
+         "format": "",
+         "indent": 0,
+         "textFormat": 0,
+         "textStyle": "",
+         "type": "paragraph",
+         "version": 1
+        }
+       ],
+       "direction": null,
+       "format": "",
+       "indent": 0,
+       "type": "root",
+       "version": 1
+      }
+     },
+     "Difficulty": "elementary",
+     "Key": "short_name",
+     "Check": {
+      "Answer": {
+       "Type": "text"
+      }
+     }
+    }
+   ],
+   "Topology": {
+    "Variables": [
+     {
+      "Name": "db_password",
+      "Template": "[a-z0-9]{16}"
+     },
+     {
+      "Name": "app_mode",
+      "Value": "ctf"
+     }
+    ],
+    "Devices": [
+     {
+      "ID": "01a2acb9-5918-76eb-994f-557248a5218d",
+      "Name": "web",
+      "Type": "node",
+      "Profile": "container",
+      "Image": "nginx:1.27",
+      "SecurityPreset": "standard",
+      "ResourcePreset": "micro",
+      "Interfaces": [
+       {
+        "Name": "eth0",
+        "MAC": "02:00:00:00:00:10",
+        "IP": {
+         "Type": "static",
+         "AddressRef": {
+          "Gateway": "attack",
+          "Host": 10
+         }
+        }
+       },
+       {
+        "Name": "eth1",
+        "IP": {
+         "Type": "dhcp-preset"
+        }
+       }
+      ],
+      "Access": [
+       {
+        "Kind": "http",
+        "Port": 80,
+        "Protocol": "http"
+       },
+       {
+        "Kind": "terminal",
+        "Command": "/bin/sh",
+        "User": "root"
+       }
+      ],
+      "Command": [
+       "nginx"
+      ],
+      "Args": [
+       "-g",
+       "daemon off;"
+      ],
+      "System": "linux",
+      "Hardware": "fast",
+      "Bootstrap": {
+       "Timeout": "60s",
+       "Env": [
+        {
+         "Name": "APP_MODE",
+         "Value": "{{var.app_mode}}",
+         "Secret": false,
+         "HasValue": false
+        },
+        {
+         "Name": "FLAG",
+         "Value": "{{task.container_secret}}",
+         "Secret": false,
+         "HasValue": false
+        }
+       ],
+       "Files": [
+        {
+         "Path": "/etc/app/motd",
+         "Content": "Ласкаво просимо",
+         "Owner": "root",
+         "Group": "root",
+         "Mode": "0644"
+        },
+        {
+         "Path": "/etc/app/config.yaml",
+         "Source": {
+          "FileID": "01a2acb9-5918-76ec-b5a0-6079056f9a7e",
+          "Name": "config.yaml"
+         }
+        }
+       ],
+       "Script": "echo \"admin:{{var.db_password}}\" \u003e /etc/app/users\n",
+       "Interpreter": "/bin/sh"
+      },
+      "Persistence": {
+       "Enabled": true,
+       "Debounce": "5s"
+      },
+      "WaitReadyFile": true
+     },
+     {
+      "ID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+      "Name": "db",
+      "Type": "node",
+      "Profile": "container",
+      "Image": "redis:7.4",
+      "SecurityPreset": "extended",
+      "ResourcePreset": "small",
+      "Interfaces": [
+       {
+        "Name": "eth0",
+        "IP": {
+         "Type": "static",
+         "AddressRef": {
+          "Gateway": "attack",
+          "Host": 20
+         },
+         "GatewayRef": {
+          "Gateway": "attack",
+          "Host": 1
+         },
+         "Routes": [
+          {
+           "DstRef": {
+            "Gateway": "out"
+           },
+           "ViaRef": {
+            "Gateway": "attack",
+            "Host": 1
+           }
+          },
+          {
+           "Dst": "192.168.50.0/24",
+           "Via": "10.0.0.2"
+          }
+         ]
+        }
+       },
+       {
+        "Name": "eth1",
+        "IP": {
+         "Type": "dhcp"
+        }
+       },
+       {
+        "Name": "eth2",
+        "IP": {
+         "Type": "none"
+        }
+       }
+      ]
+     },
+     {
+      "ID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+      "Name": "sw1",
+      "Type": "unmanaged-switch"
+     },
+     {
+      "ID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+      "Name": "hub1",
+      "Type": "hub"
+     },
+     {
+      "ID": "01a2acb9-5919-76ef-895a-f6757ff1d0b7",
+      "Name": "attack",
+      "Type": "vpn_gateway",
+      "DHCP": true,
+      "DHCPRanges": [
+       {
+        "Start": 100,
+        "End": 200
+       }
+      ]
+     },
+     {
+      "ID": "01a2acb9-5919-76f0-b3c7-144411340802",
+      "Name": "out",
+      "Type": "internet_gateway",
+      "DNS": "1.1.1.1"
+     }
+    ],
+    "Connections": [
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ef-895a-f6757ff1d0b7",
+        "Interface": "eth0"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+        "Interface": "GigabitEthernet0/1"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+        "Interface": "GigabitEthernet0/2"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+        "Interface": "eth0"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ed-b821-7093aaab8f75",
+        "Interface": "GigabitEthernet0/3"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+        "Interface": "eth0"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76f0-b3c7-144411340802",
+        "Interface": "eth0"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+        "Interface": "GigabitEthernet0/1"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+        "Interface": "GigabitEthernet0/2"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5918-76eb-994f-557248a5218d",
+        "Interface": "eth1"
+       }
+      ]
+     },
+     {
+      "Endpoints": [
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ee-82f5-86f894b9ff6a",
+        "Interface": "GigabitEthernet0/3"
+       },
+       {
+        "Kind": "device",
+        "DeviceID": "01a2acb9-5919-76ec-9d70-0bb9b248e4d3",
+        "Interface": "eth1"
+       }
+      ]
+     }
+    ]
+   },
+   "Opponents": [
+    {
+     "Role": "attack-defense",
+     "Band": 3,
+     "Goal": [
+      "find_flag",
+      "web_state"
+     ],
+     "StartAfter": "find_flag",
+     "Operates": [
+      "web",
+      "db"
+     ],
+     "Foothold": "sw1",
+     "Brief": "Захищає вебсервіс і базу, поки учасник шукає прапор."
+    }
+   ]
+  }
+ ]
+}
