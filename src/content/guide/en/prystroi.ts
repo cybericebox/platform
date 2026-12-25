@@ -151,14 +151,14 @@ ${ul([
 ])}
 ${fieldTable([
   [field("Web access", "Switch"), `${c("access: {kind: http, port, protocol}")}`, "Publishes the port of the device's web service as a laboratory link. The port is part of the readiness conditions.", lines("“Port” 1–65535.", `“Protocol”: ${c("http")} or ${c("https")}; ${c("http")} by default.`)],
-  [field("Browser terminal", "Switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty: see <a href="/guide/prystroi/#console-user">below</a>).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
+  [field("Browser terminal", "Switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty means the user of the image; see <a href="/guide/prystroi/#console-user">below</a>).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
   [field("Screen", "Virtual machine only"), c("kind: vnc"), "The machine's screen in the browser. See <a href=\"/guide/prystroi/#vm\">Virtual machine</a>.", "No port. Other kinds of access are forbidden for a machine."],
   [field("RDP"), c("kind: rdp"), "Reserved: saved, but not started.", "Do not use it."],
 ])}
 <h3 id="console-user">Which user the console opens as</h3>
 ${ul([
-  "An empty “User” field: if the device has initialization files or a script, an own command, arguments or ports, the console opens as <strong>root</strong>. Without them as the user of the image (root if the image names none).",
-  "For privilege escalation always set a user other than root. Such a console has no kernel capabilities, while sudo and setuid programs work.",
+  "An empty “User” field: the console always opens as the user of the image (root if the image names none), also on a device with initialization or an own command.",
+  "For privilege escalation, when the image runs as root, set another user. Such a console has no kernel capabilities, while sudo and setuid programs work.",
   "A name or uid[:gid]. The name is looked up in /etc/passwd of the device only when the console is opened, so the initialization script may create the user.",
   "If there is no such name the console does not open; the laboratory still becomes ready, so check it in a test.",
 ])}
