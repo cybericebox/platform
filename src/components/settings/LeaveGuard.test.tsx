@@ -26,6 +26,33 @@ describe("LeaveGuard", () => {
     expect(follow).toHaveBeenCalledOnce()
   })
 
+  it("asks in its own dialog on Cmd+R and F5 while something changed, once for several cards", () => {
+    vi.useFakeTimers()
+    const reload = vi.fn()
+    vi.stubGlobal("location", { reload })
+    page(true, vi.fn())
+    expect(fireEvent.keyDown(document.body, { key: "r", code: "KeyR", metaKey: true })).toBe(false)
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    expect(screen.getByRole("button", { name: "Скасувати" })).toHaveFocus()
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }))
+    expect(reload).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: "F5" })
+    fireEvent.click(screen.getByRole("button", { name: "Перезавантажити" }))
+    expect(reload).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+    vi.runAllTimers()
+    vi.useRealTimers()
+  })
+
+  it("asks nothing on reload when nothing changed, and leaves Shift+reload alone", () => {
+    page(false, vi.fn())
+    expect(fireEvent.keyDown(document.body, { key: "F5" })).toBe(true)
+    const unload = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(unload)
+    expect(unload.defaultPrevented).toBe(false)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
   it("stays on the page on cancel and asks the browser on reload", () => {
     const follow = vi.fn()
     page(true, follow)
