@@ -171,8 +171,8 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
         <WithPolicyLink k="consent.policy" />
       </p>
       <div className="cb-consent__actions cb-consent__actions--panel">
-        <Button variant="secondary" size="sm" onClick={() => choose({ analytics: Boolean(gaId) && analytics, functional })}>{t("consent.saveChoice")}</Button>
-        <Button size="sm" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
+        <Button variant="secondary" onClick={() => choose({ analytics: Boolean(gaId) && analytics, functional })}>{t("consent.saveChoice")}</Button>
+        <Button onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
       </div>
     </div>
   )

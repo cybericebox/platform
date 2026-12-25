@@ -7,7 +7,7 @@ import { CrestMark } from "@/components/ui/spinner"
 import "./button.css"
 
 const buttonVariants = cva(
-  // ds-v2 .ib-btn: 40 px default, radius 6, medium 14, no shadows.
+  // ds-v2 .ib-btn: 32 px (44 px on touch), radius 6, medium 14, no shadows.
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
@@ -26,11 +26,9 @@ const buttonVariants = cva(
         link: "border-transparent text-action underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4",
-        sm: "ib-tap h-8 px-3 text-xs",
-        lg: "h-10 px-4",
-        icon: "h-10 w-10",
-        "icon-sm": "ib-tap h-8 w-8 px-0 text-xs",
+        // One control height everywhere: 32px, 44px on touch screens. There is no small or large button on purpose.
+        default: "h-8 px-4 pointer-coarse:h-11",
+        icon: "h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11",
       },
     },
     defaultVariants: {

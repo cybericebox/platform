@@ -152,7 +152,6 @@ export function SessionsTab() {
                 {!s.IsCurrent && (
                   <Button
                     variant="outline"
-                    size="sm"
                     className="self-start"
                     aria-label={t("profile.sessions.revokeLabel", { device: t("profile.sessions.deviceLabel", { browser: browserFromUA(s.UserAgent), os: osFromUA(s.UserAgent) }) })}
                     onClick={() => { setRevokeError(null); setRevokeTarget(s) }}
@@ -168,7 +167,7 @@ export function SessionsTab() {
         {hasOthers && (
           <Button
             variant="outline"
-            className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-center"
+            className="h-auto min-h-8 pointer-coarse:h-auto pointer-coarse:min-h-11 max-w-full whitespace-normal py-1 text-center"
             onClick={() => { setConfirmError(null); setConfirmOpen(true) }}
           >
             {t("profile.sessions.revokeAll")}

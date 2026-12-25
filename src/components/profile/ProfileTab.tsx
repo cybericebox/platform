@@ -272,7 +272,6 @@ export function ProfileTab({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 aria-describedby={photoError ? "profile-photo-error" : undefined}
                 onClick={onPickPhoto}
                 disabled={isPhotoBusy}
@@ -289,7 +288,6 @@ export function ProfileTab({
                 <Button
                   type="button"
                   variant="danger-ghost"
-                  size="sm"
                   onClick={() => { setRemoveError(null); setRemoveOpen(true) }}
                   disabled={isPhotoBusy}
                 >
@@ -355,7 +353,7 @@ export function ProfileTab({
 
             </div>
 
-            <div className="flex min-h-10 flex-wrap gap-2">
+            <div className="flex min-h-8 flex-wrap gap-2 pointer-coarse:min-h-11">
               <Button
                 type="submit"
                 disabled={!dirty}

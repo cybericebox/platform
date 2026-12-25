@@ -168,7 +168,7 @@ describe("profile save actions", () => {
     expect(control.getAttribute("aria-invalid")).toBe("true")
     const message = document.getElementById(control.getAttribute("aria-describedby")!)
     expect(message?.textContent).toBe(localizedError(error))
-    expect(control.closest(".space-y-2")?.contains(message)).toBe(true)
+    expect(control.closest(".space-y-1")?.contains(message)).toBe(true)
     expect(message?.classList.contains("hidden")).toBe(false)
     expect(host.querySelector('[data-slot="alert"]')).toBeNull()
   })

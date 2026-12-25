@@ -242,7 +242,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                 <span className="text-dim"> · {status.TOTPEnabled ? t("totp.enabled") : t("totp.notSet")}</span>
               </p>
               {status.TOTPEnabled ? (
-                <Button variant="danger-ghost" size="icon-sm" aria-label={t("totp.removeLabel")} onClick={openRemove}>
+                <Button variant="danger-ghost" size="icon" aria-label={t("totp.removeLabel")} onClick={openRemove}>
                   <Trash2 aria-hidden="true" />
                 </Button>
               ) : (
@@ -267,7 +267,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
         {pending}
         {status && !status.HasSecondFactor && <p className="text-sm text-ink">{t("recoveryCodes.needFactor")}</p>}
         {status?.HasSecondFactor && (
-          <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 pointer-coarse:min-h-11">
             <p className={status.RecoveryCodesLeft === 0 ? "text-sm text-danger" : "text-sm text-ink"}>{codesLeft}</p>
             <Button variant="outline" onClick={openRegen}>{t("recoveryCodes.regenerate")}</Button>
           </div>
@@ -296,7 +296,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                     <p className="text-sm text-dim">{t("totp.manualShort")}</p>
                     <div className="flex items-center gap-2">
                       <KeyGroups secret={enrolment.Secret} />
-                      <Button type="button" variant="outline" size="icon-sm" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
+                      <Button type="button" variant="outline" size="icon" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
                         <Copy aria-hidden="true" />
                       </Button>
                     </div>
@@ -310,7 +310,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                     fallback={<p className="max-w-48 text-sm text-dim">{t("totp.qrUnavailable")}</p>}
                   />
                 </div>
-                <div className="space-y-2 sm:col-start-2 sm:row-start-2">
+                <div className="space-y-1 sm:col-start-2 sm:row-start-2">
                   <Label htmlFor="totp-code">{t("totp.stepCode")}</Label>
                   <Input
                     ref={codeRef}

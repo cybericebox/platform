@@ -69,7 +69,7 @@ export function ThemeSwitch({ className, onMass = false }: { className?: string;
                 radios?.[to]?.focus()
               }}
               className={cn(
-                "inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1",
+                "inline-flex h-[26px] w-7 pointer-coarse:h-[38px] pointer-coarse:w-10 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1",
                 onMass
                   ? active
                     ? "bg-brand-hover text-on-brand focus-visible:outline-on-brand"

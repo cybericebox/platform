@@ -140,7 +140,7 @@ export function PasswordCard({ account }: { account: Account }) {
               )}
             />
             <FormError message={formError} />
-            <div className="flex min-h-10 flex-wrap gap-2">
+            <div className="flex min-h-8 flex-wrap gap-2 pointer-coarse:min-h-11">
               <Button
                 type="submit"
                 disabled={!ready}
