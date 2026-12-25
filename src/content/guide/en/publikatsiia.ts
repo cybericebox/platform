@@ -9,12 +9,12 @@ ${stages([
 ])}
 <p>A module cannot be published while errors remain. Messages start with the place (variant and task number).</p>
 ${table(["What is checked", "What is required"], [
-  ["Practice", lines("a name (3–50 characters)", "a non-empty description", "an answer", "a flag value of the right form and not repeated", "options, pairs or spellings filled in completely", "exactly one check, answer or state", "at least one condition")],
+  ["Practice", lines("a name (3–50 characters)", "a non-empty description", "a chosen difficulty", "an answer", "a flag value of the right form and not repeated", "options, pairs or spellings filled in completely", "exactly one check, answer or state", "at least one condition")],
   ["Theory", lines("a name", "at least one block with content", "the text of a text block, a chosen file, a YouTube or Vimeo video link", "the size and type of picture and video")],
   ["Module", lines("the story is not too large and has no broken placeholder", "the cover is a picture")],
   ["Passing the answer", "several values, a pattern or a random flag must be passed into a device"],
   ["State conditions", lines("a port from 1 to 65535", "a path with “/”", "a command", "user, path and action for “Permissions”", "no unknown references", "the device of a condition exists and is a node")],
-  ["Devices", lines("an image is given", "there is at least one connection", "the web access port", "no unknown reference in variables, files or the script", "environment variable names")],
+  ["Devices", lines("an image is given", "there is at least one connection", "interface names and MAC addresses by the rules of the laboratory", "the web access port", "no unknown reference in variables, files or the script", "environment variable names")],
   ["Virtual machine", lines("the image is a disk, not an application", "no web access, terminal, command or state checks", "up to 8 interfaces", "Windows without variables or a script")],
   ["Resources", "no resource size above the limit without approval"],
   ["Variants", lines("weight from 1 to 100", "the same number of tasks, their kind and kind of check")],
