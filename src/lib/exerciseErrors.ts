@@ -133,7 +133,7 @@ export const ERR_CONSOLE_UNAVAILABLE = 73710
 export const ERR_OPPONENT_INVALID = 23525
 /** A device's launch settings are refused at publication or start (context: variant, device, field, reason). */
 export const ERR_DEVICE_LAUNCH_INVALID = 23506
-const LAUNCH_REASONS = ["vm_web", "vm_terminal", "vm_only", "vm_service", "vm_unsupported", "vm_interfaces", "windows_no_delivery", "not_a_disk"]
+const LAUNCH_REASONS = ["vm_web", "vm_terminal", "vm_only", "vm_service", "vm_unsupported", "vm_interfaces", "windows_no_delivery", "not_a_disk", "image_missing"]
 
 /** The reason-specific text of a console or defender error (its context `reason`, `kind`, `limit`), or null for the catalog text. */
 function consoleErrorText(code: number, context: Record<string, string>): string | null {

@@ -385,6 +385,7 @@
   "ed.c.vm.err.vm_unsupported": "A virtual machine cannot do this",
   "ed.c.vm.err.vm_interfaces": "Too many interfaces for a virtual machine",
   "ed.c.vm.err.windows_no_delivery": "Windows receives no variables or script",
+  "ed.c.vm.err.image_missing": "The device has no image",
   "ed.c.vm.err.not_a_disk": "The image is not a virtual machine disk",
   "ed.c.profile.vm": "Virtual machine",
   "ed.c.profile.vmHelp": "A full virtual machine with its own system.",
