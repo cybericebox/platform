@@ -129,6 +129,7 @@ func TestJudgeAnswer_ByKeyWithTheLabFlagCheckerAndNeverTheValue(t *testing.T) {
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
 	q.EXPECT().MarkExerciseTestDeploySolved(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{}, nil).AnyTimes()
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Tasks: []exerciseModel.Task{{ID: taskID, Key: "login", Name: "Login"}}}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 
@@ -193,6 +194,7 @@ func TestRunTarget_PicksTheVariantOrTheFirstOneWithDevices(t *testing.T) {
 		{ID: withLab, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "web", Image: "nginx:1"}}}},
 		{ID: second, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "web", Image: "nginx:2"}}}},
 	})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 
@@ -238,6 +240,7 @@ func TestRunStateTasks_ReadsTheRecordedLabChecks(t *testing.T) {
 	row := graderRow(owner, deployID)
 	row.VersionID, row.VariantID = versionID, variantID
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil).AnyTimes()
 	checks := &fakeLabChecks{}
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
@@ -284,6 +287,7 @@ func TestJudgeAnswer_TextAnswersFollowTheTasksCompareOptions(t *testing.T) {
 	row.VersionID, row.VariantID, row.Flags = versionID, variantID, stored
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
 	q.EXPECT().MarkExerciseTestDeploySolved(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{}, nil).AnyTimes()
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 	for _, c := range []struct {
@@ -335,6 +339,7 @@ func TestRunTarget_ALinkedVariantTakesTheOpponentsOfItsBase(t *testing.T) {
 		{ID: linked, LinkedTo: uuid.NullUUID{UUID: base, Valid: true}, Topology: exerciseModel.Topology{Devices: device}},
 		{ID: own, Topology: exerciseModel.Topology{Devices: device}},
 	})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 	for id, want := range map[uuid.UUID]int{base: 1, linked: 1, own: 0} {
@@ -360,6 +365,7 @@ func TestRunSolvedSubtasks_StatePassedAndAnswersFoundInTheLab(t *testing.T) {
 	row := graderRow(owner, deployID)
 	row.VersionID, row.VariantID, row.Solved = versionID, variantID, solved
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil).AnyTimes()
 	checks := &fakeLabChecks{}
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})

@@ -334,11 +334,23 @@ func (u *ExerciseUseCase) DeployVariantWalkthrough(ctx context.Context, ownerID,
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
-	_, variant, _, err := u.loadVersionVariant(ctx, versionID, variantID)
+	exerciseID, variant, _, err := u.loadVersionVariant(ctx, versionID, variantID)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
+	if err = u.requireNotArchived(ctx, exerciseID); err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
 	return u.deployStaticTest(ctx, ownerID, versionID, variant, lease)
+}
+
+// requireNotArchived refuses with ErrExerciseArchived when the module is archived.
+func (u *ExerciseUseCase) requireNotArchived(ctx context.Context, exerciseID uuid.UUID) error {
+	e, err := u.exercises.GetByID(ctx, exerciseID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
+	}
+	return e.EnsureNotArchived()
 }
 
 // TestRunLengths are the run lengths an author may choose and the one taken when none is chosen.
@@ -367,6 +379,13 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 	exerciseID, variant, number, err := u.loadVersionVariant(ctx, versionID, variantID)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
+	}
+	// A new test of the author's own is refused for an archived module. An event's preview is not: an event keeps
+	// running what was attached to it before the module was archived.
+	if eventID == nil {
+		if err = u.requireNotArchived(ctx, exerciseID); err != nil {
+			return exerciseModel.DeployHandle{}, err
+		}
 	}
 	// A task that asks for what the laboratory cannot apply yet is refused here, not started half-working.
 	if err = variant.RequireLabSupported(); err != nil {
