@@ -555,7 +555,6 @@ type StandInbox interface {
 	StandRecreated(ctx context.Context, eventID, teamID, by uuid.UUID) error
 }
 
-// SetStandInbox wires the stand inbox after the dispatcher exists.
 // StatsKeeper keeps the anonymous statistics of an event's tasks in the transaction that deletes it (satisfied by
 // assistant.StatsKeeper).
 type StatsKeeper interface {
@@ -565,6 +564,7 @@ type StatsKeeper interface {
 // SetStatsKeeper wires the keeper of the task statistics.
 func (u *EventUseCase) SetStatsKeeper(keeper StatsKeeper) { u.statsKeeper = keeper }
 
+// SetStandInbox wires the stand inbox after the dispatcher exists.
 func (u *EventUseCase) SetStandInbox(inbox StandInbox) {
 	u.standInbox = inbox
 }
