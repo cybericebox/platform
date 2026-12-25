@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -40,6 +41,9 @@ type config struct {
 	teamFields         map[string]any
 	teamFieldsJSON     string
 	flagsPath          string
+	teamFlagsPath      string
+	csvPath            string
+	strength           bool
 	liveToken          string
 	liveViewers        int
 	reportPath         string
@@ -82,10 +86,13 @@ func parseFlags(args []string) (config, error) {
 	fs.IntVar(&c.membersMax, "members", 15, "most members per team")
 	fs.IntVar(&c.accountOffset, "account-offset", 0, "skip this many accounts of the file")
 	fs.Uint64Var(&c.seed, "seed", 1, "random seed: same seed, same team sizes and behaviour")
-	fs.StringVar(&c.stage, "stage", "all", "prepare (sign in, join, teams), run (the event itself) or all")
+	fs.StringVar(&c.stage, "stage", "all", "prepare (sign in, join, teams), csv (write --csv, the participants the organizers import; no requests), accept (sign in and accept the imported team's invitation), run (the event itself) or all")
 	fs.BoolVar(&c.formTeams, "form-teams", true, "captains close the roster when everyone joined")
 	fs.StringVar(&c.teamFieldsJSON, "team-fields", "", "JSON object of extra team fields the event requires")
 	fs.StringVar(&c.flagsPath, "flags", "", "JSON {\"<task name or challenge id>\": \"<flag>\"} of flags to submit as correct")
+	fs.StringVar(&c.teamFlagsPath, "team-flags", "", "JSON {\"<team name>\": {\"<challenge id>\": \"<flag>\"}} of each team's own flags (a test event's)")
+	fs.StringVar(&c.csvPath, "csv", "", "csv stage: write the teams here as the CSV that the organizer panel imports (Teams, From a CSV file)")
+	fs.BoolVar(&c.strength, "strength", true, "teams get a strength (seeded, strongest to weakest): the chance to submit a known flag follows it and the task's points")
 	fs.StringVar(&c.liveToken, "live-token", "", "live-screen link token (enables --live-viewers)")
 	fs.IntVar(&c.liveViewers, "live-viewers", 3, "anonymous live-screen viewers (needs --live-token)")
 	fs.StringVar(&c.reportPath, "report", "", "write the JSON report here")
@@ -116,12 +123,14 @@ func (c *config) validate() error {
 	switch {
 	case c.domain == "" || c.eventSlug == "":
 		return errors.New("--domain and --event-slug are required")
-	case c.confirmDomain != c.domain && !c.dryRun:
+	case c.confirmDomain != c.domain && !c.dryRun && c.stage != "csv":
 		return errors.New("--confirm-domain must repeat --domain exactly: this tool loads the stand it is pointed at")
 	case c.credsPath == "":
 		return errors.New("--creds is required")
-	case c.stage != "all" && c.stage != "prepare" && c.stage != "run":
-		return errors.New("--stage must be prepare, run or all")
+	case c.stage != "all" && c.stage != "prepare" && c.stage != "csv" && c.stage != "accept" && c.stage != "run":
+		return errors.New("--stage must be prepare, csv, accept, run or all")
+	case c.stage == "csv" && c.csvPath == "":
+		return errors.New("--stage csv needs --csv")
 	case c.teams < 1 || c.membersMax < 1 || c.membersMin < 1 || c.membersMin > c.membersMax:
 		return errors.New("--teams and --members must be positive, --members-min not above --members")
 	case c.thinkMin <= 0 || c.thinkMax < c.thinkMin:
@@ -146,6 +155,8 @@ type runner struct {
 	api   *api
 	m     *metrics
 	flags map[string]string
+	// teamFlags holds each team's own flags: team name -> challenge id -> flag.
+	teamFlags map[string]map[string]string
 
 	mu    sync.Mutex
 	event eventInfo
@@ -163,7 +174,10 @@ func (r *runner) eventInfo() eventInfo {
 	return r.event
 }
 
-func (r *runner) flagFor(c challenge) (string, bool) {
+func (r *runner) flagFor(t *team, c challenge) (string, bool) {
+	if f, ok := r.teamFlags[t.name][c.ID]; ok {
+		return f, true
+	}
 	if f, ok := r.flags[c.ID]; ok {
 		return f, true
 	}
@@ -187,9 +201,10 @@ func plan(cfg config, accounts []account, r *runner) ([]*team, error) {
 		return nil, fmt.Errorf("the plan needs %d accounts after offset %d, the file has %d", need, cfg.accountOffset, len(accounts))
 	}
 	next := cfg.accountOffset
+	strengths := teamStrengths(cfg.teams, rnd)
 	teams := make([]*team, cfg.teams)
 	for i := range teams {
-		t := &team{index: i + 1, name: fmt.Sprintf("LT Team %02d", i+1), ready: make(chan struct{}), labsSeen: map[string]bool{}}
+		t := &team{index: i + 1, name: fmt.Sprintf("LT Team %02d", i+1), ready: make(chan struct{}), labsSeen: map[string]bool{}, skill: strengths[i]}
 		t.joined.Add(sizes[i])
 		for j := 0; j < sizes[i]; j++ {
 			t.members = append(t.members, &participant{
@@ -220,6 +235,57 @@ func readCreds(path string) ([]account, error) {
 		}
 	}
 	return out, nil
+}
+
+// teamStrengths spreads the teams evenly from strong (0.9) to weak (0.25) and shuffles them, so a team's
+// number says nothing about its strength.
+func teamStrengths(n int, rnd *rand.Rand) []float64 {
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = 0.9
+		if n > 1 {
+			out[i] = 0.9 - 0.65*float64(i)/float64(n-1)
+		}
+	}
+	rnd.Shuffle(n, func(i, j int) { out[i], out[j] = out[j], out[i] })
+	return out
+}
+
+func readTeamFlags(path string) (map[string]map[string]string, error) {
+	out := map[string]map[string]string{}
+	if path == "" {
+		return out, nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return out, json.Unmarshal(raw, &out)
+}
+
+// writeTeamsCSV writes the plan as the CSV the organizers import (team, email, first_name, last_name, captain).
+func writeTeamsCSV(path string, teams []*team) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	w := csv.NewWriter(file)
+	_ = w.Write([]string{"team", "email", "first_name", "last_name", "captain"})
+	for _, t := range teams {
+		for i, p := range t.members {
+			captain := ""
+			if i == 0 {
+				captain = "yes"
+			}
+			_ = w.Write([]string{t.name, p.acct.Email, "LT", fmt.Sprintf("User %03d", p.acct.N), captain})
+		}
+	}
+	w.Flush()
+	if err = w.Error(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 func readFlags(path string) (map[string]string, error) {
@@ -258,9 +324,13 @@ func execute(ctx context.Context, cfg config, out, logw io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("--flags: %w", err)
 	}
+	teamFlags, err := readTeamFlags(cfg.teamFlagsPath)
+	if err != nil {
+		return fmt.Errorf("--team-flags: %w", err)
+	}
 	start := time.Now()
 	m := newMetrics(start)
-	r := &runner{cfg: cfg, m: m, flags: flags}
+	r := &runner{cfg: cfg, m: m, flags: flags, teamFlags: teamFlags}
 	teams, err := plan(cfg, accounts, r)
 	if err != nil {
 		return err
@@ -273,9 +343,16 @@ func execute(ctx context.Context, cfg config, out, logw io.Writer) error {
 		_, _ = fmt.Fprintf(logw, time.Now().Format("15:04:05 ")+format+"\n", args...)
 	}
 	logf("stand %s, event %s, stage %s: %d teams, %d participants, seed %d", cfg.domain, cfg.eventOrigin(), cfg.stage, len(teams), users, cfg.seed)
+	if cfg.stage == "csv" {
+		if err = writeTeamsCSV(cfg.csvPath, teams); err != nil {
+			return err
+		}
+		logf("teams CSV written to %s: import it in the organizer panel (Teams, From a CSV file, without letters), then form all teams", cfg.csvPath)
+		return nil
+	}
 	if cfg.dryRun {
 		for _, t := range teams {
-			logf("  %s: %d members, captain %s", t.name, len(t.members), t.members[0].acct.Email)
+			logf("  %s: %d members, captain %s, strength %.2f", t.name, len(t.members), t.members[0].acct.Email, t.skill)
 		}
 		return nil
 	}
@@ -288,7 +365,7 @@ func execute(ctx context.Context, cfg config, out, logw io.Writer) error {
 	if cfg.stage != "run" {
 		r.prepareAll(ctx, teams, logf)
 	}
-	if cfg.stage != "prepare" && ctx.Err() == nil {
+	if cfg.stage != "prepare" && cfg.stage != "accept" && ctx.Err() == nil {
 		if cfg.stage == "run" {
 			r.attachAll(ctx, teams, logf)
 		}

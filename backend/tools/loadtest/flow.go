@@ -33,6 +33,19 @@ type team struct {
 
 	mu       sync.Mutex
 	labsSeen map[string]bool // challenge ID -> first outcome recorded
+
+	// skill is the team's strength (0..1): with --strength the chance to submit a known flag.
+	skill float64
+}
+
+// solveChance is the chance that an attempt on c submits the known flag: the team's strength, lowered for
+// the tasks worth more points than the others on the board.
+func (t *team) solveChance(c challenge, maxPoints int) float64 {
+	hard := 0.5
+	if maxPoints > 0 && c.Points > 0 {
+		hard = float64(c.Points) / float64(maxPoints)
+	}
+	return min(max(t.skill*(1.15-0.75*hard), 0.02), 0.95)
 }
 
 // markLab records the outcome of a team's lab once, however many members observe it.
@@ -52,6 +65,7 @@ type challenge struct {
 	Locked         bool
 	Closed         bool
 	Infrastructure bool
+	Points         int
 	SolvedAt       *string
 	Snapshot       json.RawMessage
 }
@@ -149,6 +163,15 @@ func (p *participant) prepare(ctx context.Context) error {
 	if _, err := p.info(ctx); err != nil {
 		p.fail("event info")
 		return err
+	}
+	// The organizers imported the teams (accept stage): the person only accepts the invitation into the team.
+	if p.r.cfg.stage == "accept" {
+		res := p.r.api.do(ctx, p.eventCall("POST", "/api/events/self/invitation/accept", "/api/events/self/invitation/accept", nil, 400, 403, 409, 422))
+		if !res.ok() {
+			p.r.m.note("invitation accept refused")
+		}
+		p.r.api.do(ctx, p.eventCall("GET", "/api/events/self/join/info", "/api/events/self/join/info", nil))
+		return nil
 	}
 	// 409-style answers mean «already joined» on a re-run.
 	p.r.api.do(ctx, p.eventCall("POST", "/api/events/self/join", "/api/events/self/join", nil, 400, 409, 422))
@@ -460,6 +483,14 @@ func (p *participant) play(ctx context.Context, base time.Time) {
 	}
 }
 
+func maxPoints(challenges []challenge) int {
+	top := 0
+	for _, c := range challenges {
+		top = max(top, c.Points)
+	}
+	return top
+}
+
 // pick chooses a challenge the team can still work on.
 func (p *participant) pick(challenges []challenge, unsolvedOnly bool) (challenge, bool) {
 	var open []challenge
@@ -494,7 +525,11 @@ func (p *participant) attempt(ctx context.Context, challenges []challenge) {
 		return
 	}
 	answer, correct := "", false
-	if flag, known := p.r.flagFor(c); known && p.float() < p.r.cfg.correctRatio {
+	chance := p.r.cfg.correctRatio
+	if p.r.cfg.strength {
+		chance = p.team.solveChance(c, maxPoints(challenges))
+	}
+	if flag, known := p.r.flagFor(p.team, c); known && p.float() < chance {
 		answer, correct = flag, true
 	} else {
 		if p.wrong[c.ID] >= p.r.cfg.maxWrong {
