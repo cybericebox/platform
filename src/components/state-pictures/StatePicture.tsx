@@ -304,7 +304,7 @@ export function ConfirmPicture({ kind, ok = false, className }: { kind: ConfirmK
 
 /* An empty section: dashed places for what will be there (a dashed outline drops into the first one and dissolves),
    or the axes of a chart with the outline of the missing data going back into them. Nothing here invites a click. */
-export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut" | "search" | "brain" | "labs" | "doc"
+export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut" | "search" | "brain" | "labs" | "doc" | "hints"
 
 const EMPTY = "0 0 340 165"
 const CURVE = "M30 108L84 66L132 92L190 40L246 74L318 52"
@@ -384,6 +384,35 @@ function emptyDrawing(kind: EmptyKind) {
             </g>
           ))}
         </Unplugged>
+      )
+    case "hints":
+      // No light on the way: the lamp flickers, a stretch of the path to the flag shows for a moment, and it is dark again.
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {P("M84 112V92H54M128 140V154H98M214 112V92H242M262 138V154H292", "plan")}
+            {P("M28 138H84V112H128V140H170V112H214V138H262V112H306", "guide")}
+            {C(28, 138, 5, "node")}
+            {L(306, 112, 306, 78, "ln")}
+            {P("M306 78h22l-6 7l6 7h-22", "body")}
+          </Ly>
+          <Ly vb={EMPTY} className="glow">
+            {P("M157 64L104 158H236L183 64Z", "areafill")}
+            {P("M128 112V140H170V112H214V138", "ln2")}
+          </Ly>
+          <Ly vb={EMPTY}>
+            {L(170, 0, 170, 18, "ln")}
+            {P("M161 34c0 7-10 10-10 22a19 19 0 0 0 38 0c0-12-10-15-10-22Z", "body")}
+            {R(160, 18, 20, 16, 3, "body")}
+            {L(160, 26, 180, 26, "hair")}
+            {P("M166 34v14l-4 7l4 4l4-6l4 6l4-4l-4-7V34", "hair")}
+          </Ly>
+          <Ly vb={EMPTY} className="glow">
+            {P("M161 34c0 7-10 10-10 22a19 19 0 0 0 38 0c0-12-10-15-10-22Z", "areafill")}
+            {P("M162 55l4 4l4-6l4 6l4-4", "ln2")}
+            {L(140, 56, 132, 56, "ln2")}{L(200, 56, 208, 56, "ln2")}{L(144, 38, 138, 33, "ln2")}{L(196, 38, 202, 33, "ln2")}
+          </Ly>
+        </>
       )
     case "doc":
       // What is said on the left becomes lines of the page on the right.
