@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview, previewAnswerFile} from "./ParticipantPreview";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {dateModeOf, isFormField} from "@/components/event/manage/participantFormEditor";
 import {visibleFieldKeys} from "@/components/event/formVisibility";
 import type {ParticipantForm} from "@/api/manageParticipantForm";
 import type {ParticipantAnswers, ParticipantAnswer} from "@/api/participantForm";
-import {t} from "@/i18n/t";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {AnswerFileInput} from "@/components/event/AnswerFileInput";
@@ -19,7 +19,7 @@ import {isFileAnswer, uploadSelfAnswerFile, type AnswerFile} from "@/api/answerF
 // condition on a locked question holds.
 // upload stores a “File” answer; by default the participant or captain uploads
 // on the event site, staff pass the /manage upload. A cleared file is "".
-export function TeamFieldsInputs({form, answers, onChange, disabled, editableOnly = false, staffOnly = false, fillable = [], errors = {}, upload = (key, file) => uploadSelfAnswerFile("team", key, file)}: {
+export function TeamFieldsInputs({form, answers, onChange, disabled, editableOnly = false, staffOnly = false, fillable = [], errors = {}, erased = [], upload = (key, file) => uploadSelfAnswerFile("team", key, file)}: {
     form: ParticipantForm;
     answers: ParticipantAnswers;
     onChange: (key: string, value: ParticipantAnswer) => void;
@@ -30,8 +30,11 @@ export function TeamFieldsInputs({form, answers, onChange, disabled, editableOnl
     fillable?: readonly string[];
     // Client validation by field key: shown under the field and tied to its control.
     errors?: Readonly<Record<string, string>>;
+    // Keys whose answers were removed after their retention period: said so, and not required again.
+    erased?: readonly string[];
     upload?: (key: string, file: File) => Promise<AnswerFile>;
 }) {
+    const t = useT()
     const preview = useParticipantPreview();
     if (!form.Enabled) return null;
     const shown = visibleFieldKeys(form.Document.blocks, answers);
@@ -44,13 +47,14 @@ export function TeamFieldsInputs({form, answers, onChange, disabled, editableOnl
             if (block.type === "text") return <EventRichTextView key={block.id} value={block.richText} />;
             if (!isFormField(block) || !shown.has(block.key)) return null;
             const value = answers[block.key];
-            const required = form.Required && !!block.required;
+            const gone = erased.includes(block.key) && (value === undefined || value === "");
+            const required = form.Required && !!block.required && !gone;
             // choices carry their own <label>, so their field is a group, not a label
             const Field = block.input === "checkbox" || block.input === "multi_select" || block.input === "file" || block.input === "date" ? "div" : "label";
             const error = errors[block.key];
             const errorID = `team-field-${block.id}-error`;
             const invalid = error ? {"aria-invalid": true, "aria-describedby": errorID} as const : {};
-            return <Field className="event-manage-field" key={block.id} role={Field === "div" ? "group" : undefined} aria-label={Field === "div" ? block.label : undefined} {...(Field === "div" ? invalid : {})}><span>{block.label}{block.required && <span className="event-field-required"> *</span>}</span>{block.help && <small>{block.help}</small>}
+            return <Field className="event-manage-field" key={block.id} role={Field === "div" ? "group" : undefined} aria-label={Field === "div" ? block.label : undefined} {...(Field === "div" ? invalid : {})}><span>{block.label}{block.required && <span className="event-field-required"> *</span>}</span>{block.help && <small>{block.help}</small>}{gone && <small>{t("forms.erased")}</small>}
                 {block.input === "file" ? <AnswerFileInput id={`team-${block.id}`} field={block} value={isFileAnswer(value) ? value : undefined} upload={file => preview.active ? previewAnswerFile(file) : upload(block.key, file)} onChange={next => onChange(block.key, next ?? "")} disabled={disabled} />
                     : block.input === "date" ? <DateAnswerInput mode={dateModeOf(block)} value={typeof value === "string" ? value : ""} onChange={next => onChange(block.key, next)} ariaLabel={block.label} disabled={disabled} />
                     : block.input === "long_text" ? <textarea className="event-manage-input" value={String(value ?? "")} onChange={e => onChange(block.key, e.target.value)} required={required} disabled={disabled} rows={3} {...invalid} />

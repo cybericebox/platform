@@ -18,7 +18,7 @@ afterEach(() => {get.mockReset();});
 
 describe("the server read of a screen link", () => {
     it("sends the token in a header, never in the URL, as the event site", async () => {
-        get.mockResolvedValue(json(200, {Data: {Event: event, Layout: defaultLiveLayout, Stages: []}}));
+        get.mockResolvedValue(json(200, {Data: {Event: event, Layout: defaultLiveLayout(), Stages: []}}));
         const start = await getLiveScreenStart("secret-token");
         expect(start.kind).toBe("ok");
         const [url, headers] = get.mock.calls[0] as [string, Record<string, string>];

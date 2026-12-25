@@ -1,14 +1,15 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {REMINDER_MAX_DAYS, REMINDER_MIN_DAYS, validReminderDays} from "@/api/manageNotifications";
-import {t} from "@/i18n/t";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 
 // “Days before the start”: the lead time of the start reminder. A value is
 // saved when the field loses focus or Enter is pressed and it is a whole
 // number of days in range; the old value stays otherwise.
 export function ReminderDaysField({days, disabled, onCommit}: {days: number; disabled: boolean; onCommit: (days: number) => void}) {
+    const t = useT()
     const [text, setText] = useState(String(days));
     const [shown, setShown] = useState(days);
     if (shown !== days) {setShown(days); setText(String(days));}

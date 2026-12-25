@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDeferredValue, useEffect, useId, useRef, useState, type KeyboardEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getPreviewCatalog, type PreviewCatalogItem} from "@/api/managePreviewSettings";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
-import {t} from "@/i18n/t";
 
 type Chosen = {ExerciseVersionID: string; VariantID: string};
 
@@ -18,6 +18,7 @@ export function PreviewTaskPicker({eventID, selected, onAdd, onRemove, onVariant
     onRemove: (versionID: string) => void;
     onVariant: (item: PreviewCatalogItem, variantPosition: number) => void;
 }) {
+    const t = useT()
     const id = useId();
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");

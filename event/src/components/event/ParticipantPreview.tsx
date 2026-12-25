@@ -1,10 +1,13 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {createContext, useContext, useEffect, useMemo, useSyncExternalStore, useRef, useState, type ReactNode} from "react";
 import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {getPreviewBoard, previewBoardKey, resetPreviewRuns, startPreviewRun, stopPreviewRun} from "@/api/participantPreview";
 import {previewRunStartsSuspended, suspendPreviewRunStarts} from "@/api/previewRunLifecycle";
+import {ApiErrorCode} from "@/api/apiErrors";
+import {ParticipantChallengeError} from "@/api/participantChallenges";
 import type {OwnBoard} from "@/api/participantChallenges";
 import {BusyMark, EventButton} from "@/components/ui/EventButton";
 import {usePathname, useRouter} from "next/navigation";
@@ -15,8 +18,7 @@ import type {ParticipantForm} from "@/api/manageParticipantForm";
 import {answerFileSchema, type AnswerFile} from "@/api/answerFiles";
 import {z} from "zod";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {Check, Eye, LogOut, MoreHorizontal, RotateCcw} from "lucide-react";
-import {t} from "@/i18n/t";
+import {Eye, LogOut, MoreHorizontal, RotateCcw} from "lucide-react";
 import type {JoinOutcome} from "./join/joinPreviewModel";
 import {readPreviewCookie, setPreviewCookie} from "@/utils/previewCookie";
 import {clearParticipantPreview, migratePreviewSnapshot, readPreviewSnapshot as snapshot, subscribePreviewSnapshot as subscribe, writePreviewSnapshot} from "@/utils/previewStorage";
@@ -96,6 +98,7 @@ export function useParticipantPreview(eventID?: string) {
 // This is UI-only state. Never seed auth, participant or team query caches from it.
 // Actual task operations use isolated per-user preview APIs with the real session.
 export function ParticipantPreviewProvider({children, serverCookie = null}: {children: ReactNode; serverCookie?: string | null}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [resetting, setResetting] = useState(false);
     const [exiting, setExiting] = useState(false);
@@ -230,6 +233,7 @@ async function stopPreviewLabs(queryClient: QueryClient, eventID: string, curren
 // While the switch is on, launches the labs of the dynamic test tasks that have no run, once per task: a lease that
 // ended is not relaunched by itself, and a failed launch is told once, not retried in a loop.
 function PreviewInfrastructure({owner, stopping, onBusy}: {owner: ParticipantPreviewState; stopping: boolean; onBusy: (busy: "starting" | null) => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const eventID = owner.eventID;
     const mounted = useRef(true);
@@ -254,18 +258,26 @@ function PreviewInfrastructure({owner, stopping, onBusy}: {owner: ParticipantPre
             try {
                 for (const id of wanted) {
                     if (previewRunStartsSuspended(eventID) || !current()) break;
-                    const run = await startPreviewRun(eventID, id);
+                    let run: Awaited<ReturnType<typeof startPreviewRun>>;
+                    try {
+                        run = await startPreviewRun(eventID, id);
+                    } catch (failure) {
+                        // Already starting elsewhere (another tab): the board poll picks the run up.
+                        if (failure instanceof ParticipantChallengeError && failure.code === ApiErrorCode.PreviewLabStarting) continue;
+                        throw failure;
+                    }
                     if (!current()) break;
                     queryClient.setQueryData<OwnBoard>(key, current => current && ({...current, Challenges: current.Challenges.map(task => task.PreviewSelectionID === id ? {...task, PreviewRunID: run.ID, PreviewExpiresAt: run.ExpiresAt} : task)}));
                 }
             } catch (failure) {if (current()) toastFailure(failure, t("participantPreview.infra.startFailed"));}
             finally {working.current = false; if (current()) onBusy(null); scope.dispose();}
         })();
-    }, [data, stopping, eventID, owner, queryClient, key, onBusy]);
+    }, [t, data, stopping, eventID, owner, queryClient, key, onBusy]);
     return null;
 }
 
 export function ParticipantPreviewEntry({eventID, registration}: {eventID: string; registration?: number}) {
+    const t = useT()
     const preview = useParticipantPreview();
     // On a phone the top bar keeps only the icon; the label stays the accessible name.
     return <EventButton type="button" className="ib-btn ib-btn--sm event-preview-entry" busy={preview.exiting || preview.resetting || preview.infraBusy === "stopping"} busyLabel={t(preview.exiting ? "participantPreview.exiting" : preview.resetting ? "participantPreview.resetting" : "participantPreview.infra.stopping")} onClick={() => preview.start(eventID, registration)}><Eye size={16} aria-hidden="true" /><span className="event-preview-entry__label">{t("participantPreview.enter")}</span></EventButton>;
@@ -289,6 +301,7 @@ export function previewResultsAvailability(base: import("@/types/resultsAvailabi
 // Also rendered inside registration's native dialog: global controls outside
 // the top layer are inert. The dropdown must portal into that same dialog.
 export function ParticipantPreviewMenu() {
+    const t = useT()
     const preview = useContext(PreviewContext);
     const pathname = usePathname();
     const trigger = useRef<HTMLButtonElement>(null);
@@ -306,15 +319,14 @@ export function ParticipantPreviewMenu() {
                             preview.update({outcome, status: state.status === 0 ? 0 : outcome === "approved" ? 2 : outcome === "pending" ? 1 : 3});
                         }}>
                             {(["approved", "pending", "rejected"] as const).map(outcome => <DropdownMenu.RadioItem className="ib-listbox__opt event-participant-preview__option" key={outcome} value={outcome}>
-                                <span className="event-participant-preview__indicator"><DropdownMenu.ItemIndicator><Check size={16} aria-hidden="true" /></DropdownMenu.ItemIndicator></span>{t(`joinPreview.outcome.${outcome}`)}
+                                {t(`joinPreview.outcome.${outcome}`)}
                             </DropdownMenu.RadioItem>)}
                         </DropdownMenu.RadioGroup>
                         <DropdownMenu.Separator className="event-participant-preview__separator" />
                     </>}
                     <DropdownMenu.CheckboxItem className="ib-listbox__opt event-participant-preview__option" checked={state.tasks} disabled={!!preview.infraBusy || preview.resetting || preview.exiting} aria-busy={!!preview.infraBusy || undefined}
                         onSelect={event => event.preventDefault()} onCheckedChange={on => void preview.setTasks(on)}>
-                        <span className="event-participant-preview__indicator">{preview.infraBusy ? <BusyMark /> : <DropdownMenu.ItemIndicator><Check size={16} aria-hidden="true" /></DropdownMenu.ItemIndicator>}</span>
-                        {t(preview.infraBusy === "starting" ? "participantPreview.infra.starting" : preview.infraBusy === "stopping" ? "participantPreview.infra.stopping" : "participantPreview.tasks")}
+                        {t(preview.infraBusy === "starting" ? "participantPreview.infra.starting" : preview.infraBusy === "stopping" ? "participantPreview.infra.stopping" : "participantPreview.tasks")}{preview.infraBusy && <BusyMark />}
                     </DropdownMenu.CheckboxItem>
                     <DropdownMenu.Item className="ib-listbox__opt event-participant-preview__option" disabled={preview.resetting || preview.exiting || preview.infraBusy === "stopping"} aria-busy={preview.resetting || undefined} onSelect={event => {event.preventDefault(); void Promise.resolve(preview.reset()).then(success => {if (success) setMenuOpen(false);});}}>{preview.resetting ? <BusyMark /> : <RotateCcw size={16} aria-hidden="true" />}{t(preview.resetting ? "participantPreview.resetting" : "participantPreview.reset")}</DropdownMenu.Item>
                     <DropdownMenu.Item className="ib-listbox__opt event-participant-preview__option" disabled={preview.resetting || preview.exiting || preview.infraBusy === "stopping"} aria-busy={preview.exiting || undefined} onSelect={event => {event.preventDefault(); void Promise.resolve(preview.exit()).then(success => {if (success) setMenuOpen(false);});}}>{preview.exiting ? <BusyMark /> : <LogOut size={16} aria-hidden="true" />}{t(preview.exiting ? "participantPreview.exiting" : "participantPreview.exit")}</DropdownMenu.Item>

@@ -69,4 +69,10 @@ describe("anchors and partners", () => {
         expect(validateLanding({blocks: [partners([{items: [{name: "A", imageURL: ""}]}])]}, [])).toContain("файл");
         expect(validateLanding({blocks: [partners([{items: [{name: "A", imageURL: "x", href: "javascript:alert(1)"}]}])]}, [])).toContain("HTTPS");
     });
+
+    it("needs a screen in a results block", () => {
+        const empty: ContentBlock = {id: "r", type: "results", screenId: ""};
+        expect(blockValidationField(validateLanding({blocks: [empty]}, []) ?? undefined, empty)).toBe("screenId");
+        expect(validateLanding({blocks: [{...empty, screenId: "01900000-0000-7000-8000-000000000001"}]}, [])).toBeNull();
+    });
 });

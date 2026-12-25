@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useRef, useState} from "react";
@@ -38,6 +39,7 @@ function saveErrorMessage(error: unknown): string {
 // The live preview and the fields of one banner. The preview is the very
 // component the site renders.
 function BannerFormFields({form, isNew, onChange, disabled, errors: allErrors}: {form: BannerForm; isNew: boolean; onChange: (form: BannerForm) => void; disabled: boolean; errors: BannerErrors}) {
+    const t = useT()
     const set = (patch: Partial<BannerForm>) => onChange({...form, ...patch});
     // An empty new form is not a mistake yet: the missing text shows once the field is left.
     const [textLeft, setTextLeft] = useState(false);
@@ -103,6 +105,7 @@ function bannerWindow(banner: ManageBanner): string {
 // “Banners”: the site banners of the event. Owners and moderators with write
 // access create, edit, switch and delete them; viewers only read.
 export function BannersManager() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -199,7 +202,7 @@ export function BannersManager() {
     return <div className="event-manage-settings">
         <header className="event-manage-heading"><div><h1>{t("manage.banners.title")}</h1><p>{t("manage.banners.subtitle")}</p></div>{create}</header>
         <ManageTable cards event={event} state={query.isPending ? "loading" : query.isError && !query.data ? "error" : banners.length ? "ready" : "empty"}
-            label={t("manage.banners.title")} loadingLabel={t("manage.banners.loading")} emptyMessage={t("manage.banners.empty")} errorMessage={t("manage.banners.loadError")}
+            label={t("manage.banners.title")} loadingLabel={t("manage.banners.loading")} emptyMessage={t(canManage ? "manage.banners.emptyEditable" : "manage.banners.empty")} emptyPicture="list" errorMessage={t("manage.banners.loadError")}
             error={query.error} onRetry={() => void query.refetch()}
             head={<tr><th>{t("manage.banners.field.text")}</th><th>{t("manage.banners.field.level")}</th><th>{t("manage.banners.table.window")}</th><th>{t("manage.banners.field.audience")}</th><th>{t("manage.banners.table.status")}</th>{canManage && <th className="event-manage-table__actions-col event-manage-table__sticky-end">{t("manage.banners.table.actions")}</th>}</tr>}>
             <tbody>{banners.map(banner => <tr key={banner.ID}>
@@ -211,7 +214,7 @@ export function BannersManager() {
                 {canManage && <td className="event-manage-table__sticky-end"><div className="event-manage-table__actions">
                     <EventTooltip content={t("manage.banners.edit")}>{id => <button className="ib-icon-btn" type="button" aria-label={t("manage.banners.edit")} aria-describedby={id} onClick={() => {setError(""); setServerErrors(null); setEditing({banner, form: bannerToForm(banner)});}}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></button>}</EventTooltip>
                     <EventTooltip content={t(banner.IsActive ? "manage.banners.deactivate" : "manage.banners.activate")}>{id => <button className="ib-icon-btn" type="button" aria-label={t(banner.IsActive ? "manage.banners.deactivate" : "manage.banners.activate")} aria-describedby={id} onClick={() => toggle(banner)}>{banner.IsActive ? <PowerOff size={16} strokeWidth={2} aria-hidden="true" /> : <Power size={16} strokeWidth={2} aria-hidden="true" />}</button>}</EventTooltip>
-                    <EventTooltip content={t("manage.banners.delete")}>{id => <button className="ib-icon-btn" type="button" aria-label={t("manage.banners.delete")} aria-describedby={id} onClick={() => {setError(""); setRemoving(banner);}}><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>}</EventTooltip>
+                    <EventTooltip content={t("manage.banners.delete")}>{id => <button className="ib-icon-btn event-danger-icon" type="button" aria-label={t("manage.banners.delete")} aria-describedby={id} onClick={() => {setError(""); setRemoving(banner);}}><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>}</EventTooltip>
                 </div></td>}
             </tr>)}</tbody>
         </ManageTable>

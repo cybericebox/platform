@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useMemo, useState, type FormEvent} from "react";
@@ -7,7 +8,8 @@ import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {CalendarDays, Info} from "lucide-react";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorMessage} from "@/api/apiErrors";
 import {getManageConfig, getManageLifecycle, manageConfigInput, ManageApiError, putManageConfig, putManageLifecycle, type ManageLifecycle} from "@/api/manage";
 import {useManager} from "@/components/event/manage/ManagerShell";
@@ -15,7 +17,6 @@ import {ManageDateField} from "@/components/event/manage/ManageDateField";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventSelect} from "@/components/ui/EventSelect";
@@ -69,6 +70,7 @@ function lifecycleDateTime(value: string, saved: string | null): string | null {
 }
 
 export default function ManageSchedulePage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const eventID = event.EventID;
@@ -103,7 +105,7 @@ export default function ManageSchedulePage() {
             if (draft.WithdrawAt && (withdraw === null || (finish !== null && withdraw <= finish))) errors.WithdrawAt = t("manage.schedule.validation.withdrawAfterFinish");
         }
         return errors;
-    }, [draft]);
+    }, [t, draft]);
     const validation = Object.values(fieldErrors).some(Boolean);
     const showValidation = !!draft && !!(draft.PublishAt || draft.StartAt || draft.FinishAt || draft.WithdrawAt);
     const scheduleValue = (value: ScheduleDraft) => ({...value, FinishAt: value.ScheduledEnd ? value.FinishAt : "", WithdrawAt: value.ScheduledEnd ? value.WithdrawAt : ""});
@@ -130,7 +132,8 @@ export default function ManageSchedulePage() {
         } catch (failure) {
             const status = failure instanceof ManageApiError ? failure.status : 0;
             const code = failure instanceof ManageApiError ? failure.code : undefined;
-            toastFailure(failure, status === 409 ? apiErrorMessage(code, t("manage.schedule.error.conflict")) : status === 400 ? apiErrorMessage(code, t("manage.schedule.error.rejected")) : t("manage.schedule.error.saveFailed"));
+            if (isVersionConflict(failure)) toastConflict(t("manage.schedule.error.conflict"), () => {setEdited(null); void lifecycle.refetch();});
+            else toastFailure(failure, status === 409 ? apiErrorMessage(code, t("manage.schedule.error.conflict")) : status === 400 ? apiErrorMessage(code, t("manage.schedule.error.rejected")) : t("manage.schedule.error.saveFailed"));
         } finally { setSaving(false); }
     }
 
@@ -157,7 +160,8 @@ export default function ManageSchedulePage() {
             toast.success(t("manage.schedule.countdown.saved"));
         } catch (failure) {
             const status = failure instanceof ManageApiError ? failure.status : 0;
-            toastFailure(failure, status === 409 ? t("manage.schedule.countdown.error.conflict") : status === 400 ? t("manage.schedule.countdown.error.rejected") : t("manage.schedule.countdown.error.saveFailed"));
+            if (isVersionConflict(failure)) toastConflict(t("manage.schedule.countdown.error.conflict"), () => {setCountdownEdited(null); void config.refetch();});
+            else toastFailure(failure, status === 409 ? t("manage.schedule.countdown.error.conflict") : status === 400 ? t("manage.schedule.countdown.error.rejected") : t("manage.schedule.countdown.error.saveFailed"));
         } finally { setCountdownSaving(false); }
     }
 

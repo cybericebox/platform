@@ -24,7 +24,7 @@ const attachment = (n: number, extra: Record<string, unknown> = {}) => ({
     Revision: 2, Status: 0, ReplacesID: null, SupersededAt: null, CreatedAt: "2026-09-26T00:00:00Z", ...extra,
 });
 const challenge = {
-    ID: uid(11), TaskID: uid(12), GroupID: null, PrerequisiteIDs: null, Order: 0, Points: 100, EffectivePoints: 100, ScoringOverride: null, HintsEnabled: true, Published: true,
+    ID: uid(11), TaskID: uid(12), PrerequisiteIDs: null, Order: 0, Points: 100, PointsManual: false, ScoringOverride: null, HintsEnabled: true, Published: true,
     Snapshot: {name: "Перший крок"},
     Hints: [{ID: uid(111), Text: "Заголовки", Level: "steps", Cost: 15, Overridden: true}, {ID: uid(112), Text: "Cookie", Cost: 0, Overridden: false}],
 };
@@ -32,7 +32,7 @@ const challenge = {
 describe("event challenge scoring", () => {
     it("sends a local algorithm and null to return to the event profile", async () => {
         const fetchMock = stubFetch({Data: {updated: 1}});
-        const override = {Mode: 1 as const, MinPoints: 100, MaxPoints: 500, FloorAtPercent: 50};
+        const override = {Mode: 1 as const, MinPercent: 20, FloorAtPercent: 50};
         await api.updateEventChallengeScoring(eventID, uid(10), uid(11), override);
         await api.updateEventChallengeScoring(eventID, uid(10), uid(11), null);
         const [[url, init], [, reset]] = fetchMock.mock.calls;
@@ -175,5 +175,28 @@ describe("hints", () => {
         expect(unlock).toMatchObject({HintIndex: 1, Cost: 30, UnlockedBy: null});
         stubFetch({Data: null});
         expect(await api.getHintUnlocks(eventID)).toEqual([]);
+    });
+});
+
+describe("the order of the big tasks", () => {
+    const answer = (body: unknown, etag: string) => {
+        const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), {status: 200, headers: {ETag: etag}}));
+        vi.stubGlobal("fetch", fetchMock);
+        return fetchMock;
+    };
+
+    it("reads the list with the version of its order", async () => {
+        answer({Data: []}, '"7"');
+        expect(await api.getEventExerciseOrder(eventID)).toEqual({Items: [], Version: '"7"'});
+    });
+
+    it("writes every task in one request with the version in If-Match and returns the new one", async () => {
+        const fetchMock = answer({Data: null}, '"8"');
+        expect(await api.putEventExerciseOrder(eventID, [uid(2), uid(1)], '"7"')).toBe('"8"');
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(`${base}/exercises/order`);
+        expect(init.method).toBe("PUT");
+        expect(init.headers["If-Match"]).toBe('"7"');
+        expect(JSON.parse(init.body)).toEqual({IDs: [uid(2), uid(1)]});
     });
 });

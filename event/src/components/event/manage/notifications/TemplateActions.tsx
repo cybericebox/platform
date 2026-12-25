@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {Pencil, RotateCcw, Trash2} from "lucide-react";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {t} from "@/i18n/t";
 import type {TemplateMode} from "./notificationModel";
 
 // The buttons of a template page for the current mode. A platform template is
@@ -22,6 +22,7 @@ export function TemplateActions({mode, canManage, busy, onCustomize, onEdit, onR
     // Same contract: deletes the open draft, the published version stays.
     onDeleteDraft: () => Promise<true | string>;
 }) {
+    const t = useT()
     const [confirming, setConfirming] = useState(false);
     const [resetting, setResetting] = useState(false);
     const [error, setError] = useState("");

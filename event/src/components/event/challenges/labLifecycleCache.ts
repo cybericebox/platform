@@ -105,9 +105,7 @@ export function applySubmission(client: QueryClient, eventID: string, id: string
     }
     client.setQueryData<OwnBoard>(["event-own-challenges", eventID], old => {
         if (!old) return old;
-        const Challenges = !result.Correct ? old.Challenges : result.Practice
-            ? old.Challenges.map(item => item.EventChallengeID === id ? {...item, Practice: true, AttemptsLeft: null} : item)
-            : markSolved(old.Challenges, id, at);
+        const Challenges = !result.Correct ? old.Challenges : markSolved(old.Challenges, id, at);
         return reconcileBoard(client, "participant", eventID, {...old, Challenges});
     });
 }

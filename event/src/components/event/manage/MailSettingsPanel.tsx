@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState, type FormEvent} from "react";
@@ -16,7 +17,6 @@ import {
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {ManageFieldLabel} from "./ManageFieldLabel";
 import {MailErrorText} from "./MailJournalParts";
 import {useManager} from "./ManagerShell";
@@ -30,6 +30,7 @@ function errorText(error: unknown, fallback: string) {
 }
 
 export function MailSettingsPanel() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

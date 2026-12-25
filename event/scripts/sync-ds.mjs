@@ -38,6 +38,7 @@ const copy = {
     "segmented.css": "components/segmented/segmented.css",
     "link.css": "components/link/link.css",
     "checkbox.css": "components/checkbox/checkbox.css",
+    "selection-mark.css": "components/selection-mark/selection-mark.css",
     "switch.css": "components/switch/switch.css",
     "banner.css": "components/banner/banner.css",
     "icon-button.css": "components/icon-button/icon-button.css",

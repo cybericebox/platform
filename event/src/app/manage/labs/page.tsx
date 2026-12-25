@@ -1,13 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {eventVpnFileName} from "@/utils/wireguard";
 import Link from "next/link";
-import {Fragment, useState, type FormEvent} from "react";
+import {Fragment, useState, type FormEvent, type ReactNode} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {AlertTriangle, ChevronDown, Download, Layers, ListChecks, RotateCcw} from "lucide-react";
+import {AlertTriangle, ChevronDown, Download, Layers, ListChecks, Monitor, RotateCcw} from "lucide-react";
 import {toast} from "react-hot-toast";
+import {labLinkErrorMessage, useLabLink} from "@/components/event/challenges/useLabLink";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {isOverloadOrRateLimit} from "@/api/apiErrors";
 import {
@@ -19,21 +22,25 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
-import {canRecreate, labStatusLabel, labStatusTone, orderStands, readinessLabel, standStatusLabel, standStatusTone, standTeamName, type StatusTone} from "@/components/event/manage/standStatus";
-import {queueLineStaff, reservationLine, standQueueLabs, standReasonText} from "@/components/event/labLive";
+import {canRecreate, labStatusLabel, labStatusTone, orderStands, readinessLabel, standReasonLabel, standStatusLabel, standStatusTone, standTeamName, type StatusTone} from "@/components/event/manage/standStatus";
+import {queueLineStaff, reservationLine, standQueueLabs} from "@/components/event/labLive";
 import {noWebText} from "@/components/event/manage/labGateways";
 import {StandDetailDialog} from "@/components/event/manage/StandDetailDialog";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {zoneOffset} from "@/utils/dateTime";
-import {TableEmptyBody} from "@/components/event/manage/TableEmptyBody";
+import {ManageTable} from "@/components/event/manage/ManageTable";
+import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
+import {useTableState} from "@/components/event/manage/useTableState";
+import {selectStands, standFilterSpecs} from "@/components/event/manage/standsTable";
+import type {PublicEventInfo} from "@/types/publicEventInfo";
 import "@/components/event/manage/stands.css";
 
-const timeFormat = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
-const formatTime = (value: string | null) => value ? timeFormat.format(new Date(value)) : null;
+const timeFormat = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
+const formatTime = (value: string | null) => value ? timeFormat().format(new Date(value)) : null;
 function StatusBadge({label, tone}: {label: string; tone: StatusTone}) {
     return <span className={`event-stands__status is-${tone}`}>{label}</span>;
 }
@@ -52,6 +59,7 @@ function inRange(value: number, range: {min: number; max: number}): boolean {
 }
 
 function ScheduleSection({eventID, labs, canManage}: {eventID: string; labs: ManageLabs; canManage: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [edit, setEdit] = useSessionDraftState<{delay: number} | null>("lab-schedule", null);
     const [saving, setSaving] = useState(false);
@@ -84,7 +92,19 @@ function ScheduleSection({eventID, labs, canManage}: {eventID: string; labs: Man
     </form>;
 }
 
+// A screen is never a bare link: it opens with a grant asked for on the click.
+function ModeratorScreen({eventID, challengeID, device, ready}: {eventID: string; challengeID: string; device: string; ready: boolean}) {
+    const t = useT()
+    const link = useLabLink(eventID, challengeID, true);
+    if (!ready) return <span role="status">{t("challenges.machines.starting")}</span>;
+    return <>
+        <EventButton className="ib-btn ib-btn--sm" type="button" busy={link.state.status === "pending"} busyLabel={t("challenges.machines.opening")} onClick={() => link.open(device, 0, undefined, true)}><Monitor size={14} aria-hidden="true" />{t("challenges.machines.screen")}</EventButton>
+        {link.state.status === "error" && <small className="event-stands__error" role="alert">{labLinkErrorMessage(link.state.error, true)}</small>}
+    </>;
+}
+
 function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; open: boolean; onClose: () => void}) {
+    const t = useT()
     const challenges = useQuery({queryKey: ["event-management-labs-moderator-challenges", eventID], queryFn: () => getModeratorChallenges(eventID), enabled: open, refetchOnWindowFocus: false});
     const [runtime, setRuntime] = useState<Record<string, LabRuntime | "loading" | "error">>({});
 
@@ -100,21 +120,36 @@ function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; o
         footer={<button className="ib-btn" type="button" onClick={onClose}>{t("common.close")}</button>}>
         {challenges.isPending ? <EventLoading compact />
             : challenges.isError ? <EventLoadError compact message={standErrorMessage(challenges.error, t("manage.labs.moderators.loadFailed"))} error={challenges.error} onRetry={() => void challenges.refetch()} />
-            : challenges.data.length === 0 ? <EmptyState compact message={t("manage.labs.moderators.empty")} />
+            : challenges.data.length === 0 ? <EmptyState picture="list" message={t("manage.labs.moderators.empty")} />
             : <ul className="event-stands__challenges">{challenges.data.map(challenge => {
                 const lab = runtime[challenge.ChallengeID];
                 return <li key={challenge.ChallengeID}>
-                    <div className="event-stands__challenge-head"><strong>{challenge.Name || challenge.ChallengeID.slice(0, 8)}</strong><small>{readinessLabel[challenge.Readiness]}</small></div>
-                    {challenge.Lab ? <div className="event-stands__challenge-lab"><StatusBadge label={labStatusLabel[challenge.Lab.Status]} tone={labStatusTone[challenge.Lab.Status]} />{challenge.Lab.Status === "ready" && lab === undefined && <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("manage.labs.moderators.showAddresses")}</button>}</div> : <small className="event-participants-table__dim">{t("manage.labs.moderators.noLab")}</small>}
+                    <div className="event-stands__challenge-head"><strong>{challenge.Name || challenge.ChallengeID.slice(0, 8)}</strong><small>{readinessLabel()[challenge.Readiness]}</small></div>
+                    {challenge.Lab ? <div className="event-stands__challenge-lab"><StatusBadge label={labStatusLabel()[challenge.Lab.Status]} tone={labStatusTone[challenge.Lab.Status]} />{challenge.Lab.Status === "ready" && lab === undefined && <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("manage.labs.moderators.showAddresses")}</button>}</div> : <small className="event-participants-table__dim">{t("manage.labs.moderators.noLab")}</small>}
                     {lab === "loading" && <EventLoading compact label={t("manage.labs.moderators.addressesLoading")} />}
                     {lab === "error" && <small className="event-stands__error">{t("manage.labs.moderators.labFailed")} <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("common.retry")}</button></small>}
-                    {lab && typeof lab === "object" && (lab.Access.length === 0 ? <small className="event-participants-table__dim">{noWebText(lab.Gateways)}</small> : <ul className="event-stands__access">{lab.Access.map(entry => <li key={`${entry.Device}-${entry.Protocol}-${entry.Port}`}><span>{entry.Protocol === "terminal" ? t("manage.labs.moderators.accessTerminal", {device: entry.Device}) : `${entry.Device}:${entry.Port}`}</span>{entry.URL ? <a href={entry.URL} target="_blank" rel="noreferrer">{entry.URL}</a> : <span>{entry.Protocol}</span>}</li>)}</ul>)}
+                    {lab && typeof lab === "object" && (lab.Access.length === 0 ? <small className="event-participants-table__dim">{noWebText(lab.Gateways)}</small> : <ul className="event-stands__access">{lab.Access.map(entry => <li key={`${entry.Device}-${entry.Protocol}-${entry.Port}`}><span>{entry.Protocol === "terminal" ? t("manage.labs.moderators.accessTerminal", {device: entry.Device}) : entry.Protocol === "vnc" ? t("manage.labs.moderators.accessScreen", {device: entry.Device}) : `${entry.Device}:${entry.Port}`}</span>{entry.Protocol === "vnc" ? <ModeratorScreen eventID={eventID} challengeID={challenge.ChallengeID} device={entry.Device} ready={!!entry.URL} /> : entry.URL ? <a href={entry.URL} target="_blank" rel="noreferrer">{entry.URL}</a> : <span>{entry.Protocol}</span>}</li>)}</ul>)}
                 </li>;
             })}</ul>}
     </ManageDialog>;
 }
 
+function StandsTable({event, items, expanded, row, detail}: {event: PublicEventInfo; items: ManageStand[]; expanded: string | null; row: (stand: ManageStand) => ReactNode; detail: (stand: ManageStand, open: boolean) => ReactNode}) {
+    const t = useT()
+    const specs = standFilterSpecs(items);
+    const table = useTableState(specs, {key: "order", desc: false});
+    const rows = selectStands(items, table.debounced, table.appliedFilters, table.sort);
+    const head = (key: string, label: string) => <SortHeader columnKey={key} label={label} sort={table.sort} onSort={table.setSort} />;
+    return <ManageTable cards fit event={event} state={rows.length === 0 ? "empty" : "ready"} label={t("manage.labs.title")} loadingLabel={t("manage.labs.loading")} errorMessage={t("manage.labs.loadFailed")} onRetry={() => {}}
+        emptyMessage={table.filtered && items.length > 0 ? t("manage.labs.emptyFiltered") : t("manage.labs.empty")} emptyPicture={table.filtered && items.length > 0 ? "search" : "table"} onReset={table.filtered && items.length > 0 ? table.reset : undefined}
+        toolbar={<TableToolbar table={table} specs={specs} searchLabel={t("manage.labs.search")} />}
+        head={<tr>{head("team", t("manage.labs.column.team"))}{head("status", t("manage.labs.column.status"))}{head("updated", t("manage.labs.column.updated", {zone: zoneOffset()}))}{head("reason", t("manage.labs.column.reason"))}<th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.labs.column.actions")}</span></th></tr>}>
+        <tbody>{rows.map(stand => <Fragment key={stand.TeamID}>{row(stand)}{detail(stand, expanded === stand.TeamID)}</Fragment>)}</tbody>
+    </ManageTable>;
+}
+
 export default function ManageLabsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -162,10 +197,10 @@ export default function ManageLabsPage() {
     const items = ordered.filter(stand => !stand.Moderators);
     const reasonCell = (stand: ManageStand) => {
         const open = expanded === stand.TeamID;
-        return stand.Labs.length > 0 ? <button className="event-stands__reason" type="button" aria-expanded={open} onClick={() => setExpanded(open ? null : stand.TeamID)}><span>{stand.Reason ? standReasonText(stand.Reason) : t("manage.labs.labCount", {count: stand.Labs.length})}</span><ChevronDown size={14} aria-hidden="true" /></button> : <span className="event-participants-table__dim">{stand.Reason ? standReasonText(stand.Reason) : "—"}</span>;
+        return stand.Labs.length > 0 ? <button className="event-stands__reason" type="button" aria-expanded={open} onClick={() => setExpanded(open ? null : stand.TeamID)}><span>{stand.Reason ? standReasonLabel(stand.Reason) : t("manage.labs.labCount", {count: stand.Labs.length})}</span><ChevronDown size={14} aria-hidden="true" /></button> : <span className="event-participants-table__dim">{stand.Reason ? standReasonLabel(stand.Reason) : "—"}</span>;
     };
-    const statusCell = (stand: ManageStand) => <><StatusBadge label={standStatusLabel[stand.Status]} tone={standStatusTone[stand.Status]} />{queueLineStaff(stand.Queue) && <small className="event-stands__queue" role="status">{queueLineStaff(stand.Queue)}{standQueueLabs(stand.Queue) > 1 ? ` ${t("manage.labs.queue.labs", {count: standQueueLabs(stand.Queue)})}` : ""}</small>}{stand.ImageWarning && <small className="event-stands__queue">{t("manage.labs.imageWarning")}</small>}{reservationLine(stand) && <small className="event-stands__queue" role="status">{reservationLine(stand)}</small>}</>;
-    const labList = (stand: ManageStand) => <ul>{stand.Labs.map(lab => <li key={lab.ChallengeID}><span>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</span><StatusBadge label={labStatusLabel[lab.Status]} tone={labStatusTone[lab.Status]} />{lab.Reason && <small className="event-stands__error">{standReasonText(lab.Reason)}</small>}</li>)}</ul>;
+    const statusCell = (stand: ManageStand) => <><StatusBadge label={standStatusLabel()[stand.Status]} tone={standStatusTone[stand.Status]} />{queueLineStaff(stand.Queue) && <small className="event-stands__queue" role="status">{queueLineStaff(stand.Queue)}{standQueueLabs(stand.Queue) > 1 ? ` ${t("manage.labs.queue.labs", {count: standQueueLabs(stand.Queue)})}` : ""}</small>}{stand.ImageWarning && <small className="event-stands__queue">{t("manage.labs.imageWarning")}</small>}{reservationLine(stand) && <small className="event-stands__queue" role="status">{reservationLine(stand)}</small>}</>;
+    const labList = (stand: ManageStand) => <ul>{stand.Labs.map(lab => <li key={lab.ChallengeID}><span>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</span><StatusBadge label={labStatusLabel()[lab.Status]} tone={labStatusTone[lab.Status]} />{lab.Reason && <small className="event-stands__error">{standReasonLabel(lab.Reason)}</small>}</li>)}</ul>;
     // “Details” is a read: the viewer opens it too (device actions inside stay with managers).
     const standActions = (stand: ManageStand) => <>
         {stand.Status !== "not_deployed" && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setDetailTeam(stand.TeamID)}><Layers size={14} aria-hidden="true" />{t("manage.labs.detail.open")}</button>}
@@ -194,24 +229,14 @@ export default function ManageLabsPage() {
             </div>
             {expanded === moderators.TeamID && <div className="event-stands__labs">{labList(moderators)}</div>}
         </section>}
-        <section className="event-manage-section event-stands__table">
-            <div className="event-participants-table" role="region" tabIndex={0} aria-label={t("manage.labs.title")}><table>
-                <thead><tr><th scope="col">{t("manage.labs.column.team")}</th><th scope="col">{t("manage.labs.column.status")}</th><th scope="col">{t("manage.labs.column.updated", {zone: zoneOffset()})}</th><th scope="col">{t("manage.labs.column.reason")}</th><th scope="col"><span className="sr-only">{t("manage.labs.column.actions")}</span></th></tr></thead>
-                {items.length === 0 ? <TableEmptyBody colSpan={5} message={t("manage.labs.empty")} /> : <tbody>{items.map(stand => {
-                    const open = expanded === stand.TeamID;
-                    return <Fragment key={stand.TeamID}>
-                        <tr>
-                            <td><div className="event-participants-table__person"><strong>{standTeamName(stand)}</strong>{stand.Generation > 0 && <small>{t("manage.labs.generation", {count: stand.Generation})}</small>}</div></td>
-                            <td>{statusCell(stand)}</td>
-                            <td className="event-participants-table__dim">{formatTime(stand.UpdatedAt) ?? "—"}</td>
-                            <td>{reasonCell(stand)}</td>
-                            <td><div className="event-manage-participants__actions event-stands__actions">{standActions(stand)}</div></td>
-                        </tr>
-                        {open && <tr className="event-stands__labs"><td colSpan={5}>{labList(stand)}</td></tr>}
-                    </Fragment>;
-                })}</tbody>}
-            </table></div>
-        </section>
+        <StandsTable event={event} items={items} detail={(stand, open) => open && <tr className="event-stands__labs"><td colSpan={5}>{labList(stand)}</td></tr>}
+            row={stand => <tr>
+                <td><div className="event-manage-table__person"><strong>{standTeamName(stand)}</strong>{stand.Generation > 0 && <small>{t("manage.labs.generation", {count: stand.Generation})}</small>}</div></td>
+                <td>{statusCell(stand)}</td>
+                <td className="event-manage-table__dim">{formatTime(stand.UpdatedAt) ?? "—"}</td>
+                <td>{reasonCell(stand)}</td>
+                <td><div className="event-manage-table__actions event-stands__actions">{standActions(stand)}</div></td>
+            </tr>} expanded={expanded} />
         <ConfirmDialog open={confirm !== null} onCancel={() => {if (!confirm || !recreating.includes(confirm.TeamID)) setConfirm(null);}} tone="danger" busy={!!confirm && recreating.includes(confirm.TeamID)} error={confirmError}
             title={t("manage.labs.recreate.title")} description={t("manage.labs.recreate.description", {team: confirm ? standTeamName(confirm) : ""})}
             confirmLabel={t("manage.labs.recreate.confirm")} busyLabel={t("common.busy.recreating")} onConfirm={() => void recreate()} />
@@ -226,6 +251,7 @@ export default function ManageLabsPage() {
  * each set says which image and why.
  */
 function PrewarmLine({prewarm}: {prewarm: Prewarm}) {
+    const t = useT()
     const unavailable = Math.min(prewarm.Unavailable, prewarm.Total);
     const warmable = prewarm.Total - unavailable;
     return <p className="event-stands__prewarm" role="status">

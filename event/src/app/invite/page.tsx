@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useMemo, useRef, useState} from "react";
@@ -14,7 +15,6 @@ import {collectFormAnswers, lockedFieldKeys, ParticipantFormFields} from "@/comp
 import {ParticipationStatusEnum} from "@/types/event";
 import {useGuestEvent} from "@/components/event/GuestShell";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
-import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {EventButton} from "@/components/ui/EventButton";
@@ -26,6 +26,7 @@ import {JoinPreview} from "@/components/event/join/JoinPreview";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 
 export default function InvitePage() {
+    const t = useT()
     const router = useRouter();
     const queryClient = useQueryClient();
     const guestEvent = useGuestEvent();
@@ -111,9 +112,9 @@ export default function InvitePage() {
         {checking ? <><EventLoading event={event} label={t("invite.loading")} /></>
             : failed ? <><EventLoadError message={t("invite.loadFailed")} error={identity.error ?? info.error ?? form.error} onRetry={() => void (identity.isError ? identity.refetch() : info.isError ? info.refetch() : form.refetch())} /></>
             : !identity.data ? <SignInRedirect event={event} />
-            : !invitation?.Invited || invitation.Status !== ParticipationStatusEnum.PendingParticipationStatus ? <><EmptyState message={t("invite.notFound")} action={home} /></>
-            : invitation.InvitationExpired || expired ? <><EmptyState message={t("shell.invite.expired")} action={home} /></>
-            : invitation.TeamUnavailable ? <><EmptyState message={t("invite.teamUnavailable")} action={home} /></>
+            : !invitation?.Invited || invitation.Status !== ParticipationStatusEnum.PendingParticipationStatus ? <><EmptyState picture="list" message={t("invite.notFound")} action={home} /></>
+            : invitation.InvitationExpired || expired ? <><EmptyState picture="list" message={t("shell.invite.expired")} action={home} /></>
+            : invitation.TeamUnavailable ? <><EmptyState picture="list" message={t("invite.teamUnavailable")} action={home} /></>
             : <form ref={formRef} className="ib-form" noValidate onSubmit={event => {event.preventDefault(); void accept();}}>
                 <p>{invitation.InvitedTeamName ? t("invite.acceptHintTeam") : t("invite.acceptHint")}</p>
                 {form.data?.Enabled && <ParticipantFormFields form={form.data} answers={answers} onChange={setAnswers} idPrefix="invite" locked={locked} errors={fieldErrors} />}

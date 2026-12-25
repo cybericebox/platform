@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useRef, useState, type FormEvent} from "react";
@@ -35,6 +36,7 @@ export function createTeamErrors(name: string, form: Parameters<typeof collectFo
 
 // No team yet: one card to join with a link or a code, and below it the way to create a team.
 export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, createReason = "", joinReason = ""}: {event: PublicEventInfo; rosterOpen: boolean; closedReason: string; linkCode: string; preview: boolean; createReason?: string; joinReason?: string}) {
+    const t = useT()
     const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const [code, setCode] = useSessionDraftState("team-join-code", linkCode);

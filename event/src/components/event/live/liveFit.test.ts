@@ -41,15 +41,15 @@ describe("live fit", () => {
     it("keeps the timer label at the caption floor on a 720p projector; the freeze badge takes its place when low", () => {
         // The 3×1 timer of the default layout at 1280×720.
         const box = {width: 3 * 1280 / 12 - 16, height: 720 / 8 - 16};
-        const plain = liveTimerFit({...box, digits: 8, label: "До кінця: Етап 1", labelSize: "m", labelMin: 18, digitsMin: 40});
+        const plain = liveTimerFit({...box, digits: 8, label: "До кінця: Частина 1", labelSize: "m", labelMin: 18, digitsMin: 40});
         expect(plain.label).toBeGreaterThanOrEqual(18);
         expect(plain.digits).toBeGreaterThanOrEqual(40);
-        const frozen = liveTimerFit({...box, digits: 8, label: "До кінця: Етап 1", labelSize: "m", badge: "Заморожено о 10:59", labelMin: 18, digitsMin: 40});
+        const frozen = liveTimerFit({...box, digits: 8, label: "До кінця: Частина 1", labelSize: "m", badge: "Заморожено о 10:59", labelMin: 18, digitsMin: 40});
         expect(frozen.labelShown).toBe(false);
         expect(frozen.badge).toBeGreaterThanOrEqual(18);
         expect(frozen.digits).toBeGreaterThanOrEqual(40);
         // A tall timer keeps all three lines.
-        const tall = liveTimerFit({width: 600, height: 300, digits: 8, label: "До кінця: Етап 1", labelSize: "m", badge: "Заморожено о 10:59", labelMin: 18, digitsMin: 40});
+        const tall = liveTimerFit({width: 600, height: 300, digits: 8, label: "До кінця: Частина 1", labelSize: "m", badge: "Заморожено о 10:59", labelMin: 18, digitsMin: 40});
         expect(tall.labelShown).toBe(true);
         expect(tall.badge).toBeGreaterThanOrEqual(18);
     });
@@ -62,7 +62,7 @@ describe("live fit", () => {
 
 // The default layout's table on a real screen edge to edge (no safe area), with 15 teams.
 function tableAt(width: number, height: number) {
-    const layout: LiveLayout = {...defaultLiveLayout, screen: {...defaultLiveLayout.screen, width, height, safeArea: 0}};
+    const layout: LiveLayout = {...defaultLiveLayout(), screen: {...defaultLiveLayout().screen, width, height, safeArea: 0}};
     const table = layout.widgets.find(item => item.type === "table")!;
     const box = liveWidgetBox(layout, table);
     const geometry = liveListFit(layout, table);
@@ -109,7 +109,7 @@ describe("live safe area", () => {
         expect(liveSafeInsets(1280, 720, 0)).toEqual({x: 0, y: 0});
         expect(liveSafeInsets(1280, 720, 2.5)).toEqual({x: 32, y: 18});
         expect(liveSafeInsets(1920, 1080, 5)).toEqual({x: 96, y: 54});
-        const layout: LiveLayout = {...defaultLiveLayout, screen: {...defaultLiveLayout.screen, safeArea: 5}};
+        const layout: LiveLayout = {...defaultLiveLayout(), screen: {...defaultLiveLayout().screen, safeArea: 5}};
         expect(liveCanvasSize(layout)).toEqual({width: 1728, height: 972});
         // Unknown values count as no margin.
         expect(liveCanvasSize({...layout, screen: {...layout.screen, safeArea: 7}})).toEqual({width: 1920, height: 1080});

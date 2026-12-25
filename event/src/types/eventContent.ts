@@ -5,7 +5,7 @@ export const ContentVariableSchema = z.object({name: z.string(), format: z.enum(
 export const ContentDateDisplaySchema = z.object({format: z.enum(["date-time", "date", "time", "short", "custom"]), pattern: z.string().optional()});
 export const ContentVisibilitySchema = z.object({variable: z.string(), operator: z.string(), value: ContentValueSchema});
 export const ContentRichTextSchema = z.object({root: z.object({type: z.literal("root"), children: z.array(z.unknown())}).passthrough()}).passthrough();
-export const PageBlockTypes = ["section", "text", "hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "divider", "partners"] as const;
+export const PageBlockTypes = ["section", "text", "hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "divider", "partners", "results"] as const;
 export const PartnerLogoSchema = z.object({name: z.string(), imageURL: z.string(), href: z.string().optional()});
 export const PartnerGroupSchema = z.object({title: z.string().optional(), items: z.array(PartnerLogoSchema)});
 export type PartnerGroup = z.infer<typeof PartnerGroupSchema>;
@@ -18,7 +18,9 @@ export const BlockSpacingValuesSchema = z.object({
 export const BlockSpacingSchema = z.object({desktop: BlockSpacingValuesSchema.optional(), mobile: BlockSpacingValuesSchema.optional()});
 export const ContentBlockSchema = z.object({
     id: z.string(),
-    type: z.enum(PageBlockTypes),
+    // "pending" keeps the place of a block whose time has not come: the server sends nothing else of it.
+    type: z.enum([...PageBlockTypes, "pending"]),
+    showAt: z.string().optional(),
     // Readable element id for links (#anchor, /slug#anchor).
     anchor: z.string().optional(),
     label: z.string().optional(),
@@ -55,6 +57,8 @@ export const ContentBlockSchema = z.object({
     action: z.object({label: z.string(), kind: z.enum(["link", "join_event"]).optional(), href: z.string().optional()}).optional(),
     secondaryAction: z.object({label: z.string(), kind: z.enum(["link", "join_event"]).optional(), href: z.string().optional()}).optional(),
     variant: z.string().optional(),
+    // A results block: the live screen of the event it shows.
+    screenId: z.string().optional(),
     widthPercent: z.number().int().min(50).max(100).multipleOf(5).optional(),
     spacing: BlockSpacingSchema.optional(),
     maxWidth: z.number().int().min(320).max(1920).optional(),
@@ -98,6 +102,11 @@ export const EventContentSchema = z.object({Landing: ContentDocumentSchema, Vari
 export const EventPageContentSchema = z.object({
     Page: z.object({Slug: z.string(), Title: z.string(), Document: ContentDocumentSchema}),
     Variables: z.record(z.string(), ContentValueSchema),
+    // Only for the person who reads it: the page blocks something until this person confirms it.
+    AwaitsConfirmation: z.boolean().optional(),
+    // The server's clock, and the next moment it has other blocks for this page.
+    ServerNow: z.string().optional(),
+    NextChangeAt: z.string().nullable().optional(),
 });
 export type ContentDocument = z.infer<typeof ContentDocumentSchema>;
 export type ContentBlock = ContentDocument["blocks"][number];

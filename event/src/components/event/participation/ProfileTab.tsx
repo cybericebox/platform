@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview} from "../ParticipantPreview";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
@@ -21,7 +22,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {eventRoleLabel} from "@/utils/roles";
-import {t} from "@/i18n/t";
 import {AnswersCard} from "./AnswersCard";
 import {CategoryChartCard, Card, PointsChartCard, SolvesTable, StatTiles, statTiles, formatNumber, type BlockState} from "./participationBlocks";
 import {changedEditableAnswers} from "./participationModel";
@@ -31,6 +31,7 @@ import {useEventAccent} from "./useEventAccent";
 import {useParticipationStats} from "./useParticipationStats";
 
 function PseudonymEditor({info, eventID}: {info: ParticipantEventInfo; eventID: string}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [editing, setEditing] = useSessionDraftState("profile-editing", false, {dirty: () => false});
     const [valueEdit, setValue] = useSessionDraftState<string | null>("profile-pseudonym", null);
@@ -73,6 +74,7 @@ function PseudonymEditor({info, eventID}: {info: ParticipantEventInfo; eventID: 
 }
 
 function VpnCard() {
+    const t = useT()
     const vpn = useEventVpn();
     if (!vpn.available) return null;
     return <Card title={t("participation.vpn.title")}>
@@ -85,6 +87,7 @@ function VpnCard() {
 export function ProfileTab({event, info, team, finished, preview, now, onOpenTeam}: {
     event: PublicEventInfo; info: ParticipantEventInfo | null; team: OwnTeam | null; finished: boolean; preview: boolean; now: number; onOpenTeam: () => void;
 }) {
+    const t = useT()
     const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const accent = useEventAccent();
@@ -116,8 +119,9 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
         }
     };
     const tiles = statTiles({
-        solves: data ? (teamMode ? data.Me.Solves : data.Solved) : 0, points, firstBloods: me?.FirstBloods ?? 0, hints: me?.Hints ?? 0,
-        hintsEnabled: (simulation.active ? simulation.config?.HintsDisabled : info?.HintsDisabled) === false,
+        solves: data ? (teamMode ? data.Me.Solves : data.Solved) : 0, firstBloods: me?.FirstBloods ?? 0, hints: me?.Hints ?? 0,
+        // Hints are a choice of each task now: the tile shows once one was opened.
+        hintsEnabled: (me?.Hints ?? 0) > 0,
         attempts: me?.Attempts ?? 0, correct: me?.CorrectAttempts ?? 0, scope: "me",
     });
     const shownTiles = tiles.map(tile => data ? tile : {...tile, value: "—", note: undefined});
@@ -144,20 +148,21 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
             </dl>}
         </section>
         {noTeam ? <Card title={t("participation.stats.title")}>
-            <EmptyState message={t("participation.stats.noTeam")} action={<button type="button" className="ib-btn ib-btn--primary" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button>} />
+            <EmptyState picture="columns" message={t("participation.stats.noTeam")} action={<button type="button" className="ib-btn ib-btn--primary" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button>} />
         </Card> : <>
             <StatTiles label={t("participation.stats.title")} tiles={shownTiles} />
             <div className="event-pp-charts">
-                <PointsChartCard event={event} title={t("participation.chart.points.title")} state={scopeState} error={stats.error} onRetry={stats.retry} window={window}
+                {/* Partly credited answers are points without a solve: the chart has them while the lists stay empty. */}
+                <PointsChartCard event={event} title={t("participation.chart.points.title")} state={series.length ? "ready" : scopeState} error={stats.error} onRetry={stats.retry} window={window}
                     series={[{name: t("participation.chart.points.mine"), points: series, color: accent}]} />
                 <CategoryChartCard event={event} state={scopeState} solves={mine} color={accent} error={stats.error} onRetry={stats.retry} />
             </div>
             <SolvesTable event={event} state={scopeState} solves={mine} now={now} showSolver={false} error={stats.error} onRetry={stats.retry} title={t("participation.solves.title")} />
         </>}
-        {preview && !simulation.active && <Card title={t("participation.form.cardTitle")}><EmptyState message={t("participation.preview.noForm")} compact /></Card>}
+        {preview && !simulation.active && <Card title={t("participation.form.cardTitle")}><EmptyState message={t("participation.preview.noForm")} picture="list" /></Card>}
         {answers.isPending && !preview && <Card title={t("participation.form.cardTitle")}><EventLoading event={event} label={t("participation.loading")} /></Card>}
         {answers.isError && <Card title={t("participation.form.cardTitle")}><EventLoadError message={t("participation.fields.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} /></Card>}
-        {answers.data && answers.data.Form.Enabled && <AnswersCard scope="participant" title={t("participation.form.cardTitle")} form={answers.data.Form} answers={answers.data.Answers}
+        {answers.data && answers.data.Form.Enabled && <AnswersCard scope="participant" title={t("participation.form.cardTitle")} form={answers.data.Form} erased={answers.data.ErasedAnswers} answers={answers.data.Answers}
             missing={answers.data.Missing ?? []} canEdit={answers.data.Editable && !finished} whyReadOnly={finished ? t("participation.form.finished") : t("participation.form.readOnly")} onSave={save} />}
         {!preview && <VpnCard />}
     </div>;

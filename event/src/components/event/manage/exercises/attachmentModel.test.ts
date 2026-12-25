@@ -14,7 +14,7 @@ describe("attachment labels", () => {
         const fork = {SourceExerciseID: "s"} as never;
         expect(attachmentScopeLabel(attachmentKind({Scope: "catalog", Fork: null}))).toBe("Каталог");
         expect(attachmentScopeLabel(attachmentKind({Scope: "event", Fork: fork}))).toBe("Копія заходу");
-        expect(attachmentScopeLabel(attachmentKind({Scope: "event", Fork: null}))).toBe("Завдання заходу");
+        expect(attachmentScopeLabel(attachmentKind({Scope: "event", Fork: null}))).toBe("Модуль заходу");
     });
 });
 

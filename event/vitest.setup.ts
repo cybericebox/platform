@@ -1,4 +1,6 @@
 import {configure} from "@testing-library/dom";
+import {afterEach} from "vitest";
+import {forgetRememberedState} from "./src/utils/rememberedState";
 
 // jsdom has no matchMedia; components that read hover or motion
 // preferences (e.g. EventTooltip) get a "matches nothing" stub. A real
@@ -15,3 +17,6 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
 // findBy*/waitFor poll up to this long. The default 1 s is a wall-clock budget that a starved CPU
 // exhausts before the first render of a heavy component finishes; a passing wait still returns at once.
 configure({asyncUtilTimeout: 8000});
+
+// Tabs and filters a page remembers must not travel between tests.
+afterEach(() => forgetRememberedState());

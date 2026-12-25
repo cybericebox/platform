@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -13,11 +15,10 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {TeamFieldsInputs} from "@/components/event/TeamFieldsInputs";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {formFields} from "./listColumns";
 import {sameAnswer} from "../participation/answersModel";
 
-const changedAt = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
+const changedAt = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
 
 export function hasStaffFields(form: ParticipantForm | null | undefined): boolean {
     return formFields(form?.Document.blocks).some(field => field.staffOnly);
@@ -37,15 +38,17 @@ export function changedStaffValues(saved: ParticipantAnswers, draft: Participant
 // Staff-only fields of one participant or team, filled by organizers in the
 // row's dialog. `answers` are the row's other answers (staff-only conditions
 // may depend on them). Participants never receive these values.
-export function StaffFieldsPanel({eventID, scope, subjectID, form, answers, canManage, onSaved}: {
+export function StaffFieldsPanel({eventID, scope, subjectID, form, answers, erased, canManage, onSaved}: {
     eventID: string;
     scope: StaffScope;
     subjectID: string;
     form: ParticipantForm;
     answers: Record<string, unknown>;
+    erased?: readonly string[];
     canManage: boolean;
     onSaved: () => Promise<void> | void;
 }) {
+    const t = useT()
     const queryClient = useQueryClient();
     const queryKey = ["event-staff-fields", eventID, scope, subjectID];
     const query = useQuery({queryKey, queryFn: () => getManageStaffFields(eventID, scope, subjectID), refetchOnWindowFocus: false});
@@ -80,10 +83,10 @@ export function StaffFieldsPanel({eventID, scope, subjectID, form, answers, canM
     return <section className="event-manage-staff-fields" aria-label={t("manage.staffFields.title")}>
         <h3>{t("manage.staffFields.title")}</h3>
         <p className="event-manage-staff-fields__note">{t("manage.staffFields.note")}</p>
-        <TeamFieldsInputs form={staffForm} staffOnly answers={{...answers, ...draft} as ParticipantAnswers} disabled={!canManage}
+        <TeamFieldsInputs form={staffForm} staffOnly erased={erased} answers={{...answers, ...draft} as ParticipantAnswers} disabled={!canManage}
             onChange={(key, value) => setEdited({...draft, [key]: value})} />
         <small className="event-manage-staff-fields__change">{change
-            ? t("manage.staffFields.changed", {name: change.ActorName || t("manage.staffFields.unknownActor"), date: changedAt.format(new Date(change.At))})
+            ? t("manage.staffFields.changed", {name: change.ActorName || t("manage.staffFields.unknownActor"), date: changedAt().format(new Date(change.At))})
             : t("manage.staffFields.never")}</small>
         {canManage && <div className="event-manage-staff-fields__actions">
             <EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="button" busy={busy} busyLabel={t("common.busy.saving")} disabled={busy} onClick={() => void save()}>{t("manage.staffFields.save")}</EventButton>

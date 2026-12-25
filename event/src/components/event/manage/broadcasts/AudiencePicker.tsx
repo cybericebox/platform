@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useInfiniteQuery} from "@tanstack/react-query";
 import {X} from "lucide-react";
@@ -11,7 +12,6 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {ManageFieldLabel} from "../ManageFieldLabel";
@@ -30,6 +30,7 @@ function PickList({event, label, rows, selected, onToggle, search, onSearch, sta
     search: string; onSearch: (value: string) => void; state: "loading" | "error" | "empty" | "ready"; error?: unknown; onRetry: () => void;
     hasMore: boolean; onMore: () => void; moreBusy: boolean; emptyMessage: string; loadingLabel: string; errorMessage: string;
 }) {
+    const t = useT()
     return <div className="event-broadcast-picker">
         <ManageTableSearch value={search} onChange={onSearch} label={label} />
         <div className="event-broadcast-picker__list" aria-busy={state === "loading"}>
@@ -46,6 +47,7 @@ function PickList({event, label, rows, selected, onToggle, search, onSearch, sta
 
 // Chips of the picked items with a way to drop each one.
 function Picked({ids, names, onRemove, removeLabel}: {ids: string[]; names: Record<string, string>; onRemove: (id: string) => void; removeLabel: (name: string) => string}) {
+    const t = useT()
     if (ids.length === 0) return null;
     return <ul className="event-broadcast-picked" aria-label={t("manage.broadcasts.picker.selected", {count: ids.length})}>
         {ids.map(id => <li key={id} className="ib-tag"><span>{names[id] ?? id}</span>
@@ -58,6 +60,7 @@ function toggled(ids: string[], id: string, checked: boolean): string[] {
 }
 
 export function AudiencePicker({event, value, onChange, disabled = false}: {event: PublicEventInfo; value: BroadcastAudience; onChange: (audience: BroadcastAudience) => void; disabled?: boolean}) {
+    const t = useT()
     const eventID = event.EventID;
     const [names, setNames] = useState<Record<string, string>>({});
     const [teamSearch, setTeamSearch] = useState("");

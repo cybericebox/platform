@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useEffect, useState} from "react";
 import {Radio, RefreshCw, TimerReset, Unplug} from "lucide-react";
 import {EventTooltip} from "@/components/ui/EventTooltip";
@@ -22,7 +24,7 @@ export type DataFreshness =
 
 type Shown = "live" | "reconnecting" | "polling" | "offline" | "manual";
 
-const clock = new Intl.DateTimeFormat("uk-UA", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+const clock = () => new Intl.DateTimeFormat(getLocale(), {hour: "2-digit", minute: "2-digit", second: "2-digit"});
 
 // What to show now. A stream whose last confirmation (updatedAt) is older
 // than staleStreamMs is never shown as “Live”.
@@ -52,6 +54,7 @@ const icons = {live: Radio, reconnecting: Unplug, polling: TimerReset, offline: 
 // event or a stream heartbeat, whichever came last. `hint` replaces the
 // standard tooltip (e.g. a page that adds a freeze note).
 export function LiveStatus({freshness, updatedAt, hint}: {freshness: DataFreshness; updatedAt: number; hint?: string}) {
+    const t = useT()
     const [now, setNow] = useState(() => Date.now());
     // Re-check staleness while nothing else re-renders the header.
     useEffect(() => {
@@ -60,7 +63,7 @@ export function LiveStatus({freshness, updatedAt, hint}: {freshness: DataFreshne
         return () => clearInterval(id);
     }, [freshness.kind]);
     const shown = shownFreshness(freshness, updatedAt, now);
-    const updated = updatedAt > 0 ? t("manage.live.updated", {time: clock.format(new Date(updatedAt))}) : t("manage.live.notYet");
+    const updated = updatedAt > 0 ? t("manage.live.updated", {time: clock().format(new Date(updatedAt))}) : t("manage.live.notYet");
     const Icon = shown === "manual" ? null : icons[shown];
     return <div className={`event-live-status is-${shown}`}>
         <EventTooltip content={hint ?? explanation(shown, freshness)} placement="bottom">{id => <span className="event-live-status__body" tabIndex={0} aria-describedby={id}>

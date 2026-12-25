@@ -256,6 +256,17 @@ it("tells the user once when a launch fails and does not retry in a loop", async
     expect(api.toastError).toHaveBeenCalledTimes(1);
 });
 
+it("says nothing about a laboratory that is already starting and launches the next one", async () => {
+    localStorage.setItem(storageKey, JSON.stringify(on));
+    api.board.mockResolvedValue(boardOf(dynamic("sel-a"), dynamic("sel-b")));
+    const {ParticipantChallengeError} = await import("@/api/participantChallenges");
+    api.start.mockRejectedValueOnce(new ParticipantChallengeError(409, 2706)).mockResolvedValue({ID: "run-b", SelectionID: "sel-b", Dynamic: true, ExpiresAt: "2026-10-20T11:00:00Z"});
+    view();
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(2));
+    expect(api.start).toHaveBeenLastCalledWith("event-1", "sel-b");
+    expect(api.toastError).not.toHaveBeenCalled();
+});
+
 it("ends the running dynamic labs when the switch goes off, shows the work, and keeps static progress", async () => {
     let finish!: () => void;
     localStorage.setItem(storageKey, JSON.stringify(on));

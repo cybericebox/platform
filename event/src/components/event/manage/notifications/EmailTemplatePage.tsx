@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -23,7 +24,6 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {useSubscriptionToggle} from "./useSubscriptionToggle";
-import {t} from "@/i18n/t";
 import {EmailStylingEditor} from "../EmailStylingEditor";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 import {BlockEditor} from "./editor/BlockEditor";
@@ -54,6 +54,7 @@ function inputOf(template: ManageEmailTemplate): ManageEmailTemplateInput {
 // preview on the right. The platform template is shown read-only until the
 // event makes its own copy.
 export function EmailTemplatePage({signal, versionID}: {signal: string; versionID?: string}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();
@@ -156,7 +157,7 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
     // One orange notice under the header: the untouched platform template, or a read-only copy (published/older version). A draft has none.
     const readOnlyHint = templateReadOnlyHint(mode, canManage);
     return <div className="event-manage-settings event-template-page">
-        <TemplateHeader backHref={BASE} backLabel={t("manage.email.title")} title={label.title} tag={<TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status} />}
+        <TemplateHeader backHref={BASE} backLabel={t("manage.nav.emailTemplates")} title={label.title} tag={<TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status} />}
             actions={<>
                 {subscription && <EventSwitch checked={subscription.Enabled} disabled={!canManage || subscription.Required} ariaLabel={t("manage.notifications.switchHeadLabel")} label={t("manage.notifications.switchShort")} onCheckedChange={toggle} />}
                 {canManage && template && <EventButton className="ib-btn" type="button" disabled={testing || busy} busy={testing} busyLabel={t("common.busy.sending")} onClick={() => void sendTest()}><Send size={15} /> {t("manage.email.sendTest")}</EventButton>}
@@ -200,6 +201,6 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
                 <h2>{t("manage.email.previewTitle")}</h2>
                 <NotificationPreview email={{event, input: livePreview, valid: !validation}} />
             </div>
-        </div> : <EmptyState message={t("manage.email.noTemplate")} />}
+        </div> : <EmptyState picture="list" message={t("manage.email.noTemplate")} />}
     </div>;
 }

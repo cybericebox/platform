@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useImperativeHandle, useRef, useState, type DragEvent, type KeyboardEvent, type Ref} from "react";
 import {FileText, Upload, X} from "lucide-react";
 import {BusyMark} from "@/components/ui/EventButton";
@@ -17,7 +19,7 @@ export function acceptsFile(file: File, accept: string | undefined): boolean {
 }
 
 export function formatFileSize(bytes: number): string {
-    const number = (value: number) => new Intl.NumberFormat("uk-UA", {maximumFractionDigits: 1}).format(value);
+    const number = (value: number) => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 1}).format(value);
     if (bytes < 1024) return t("ui.filePicker.sizeB", {size: bytes});
     if (bytes < 1024 * 1024) return t("ui.filePicker.sizeKB", {size: number(bytes / 1024)});
     return t("ui.filePicker.sizeMB", {size: number(bytes / 1024 / 1024)});
@@ -53,6 +55,7 @@ export function EventFilePicker({id, fileName, fileSize, onFile, accept, maxByte
     describedBy?: string;
     pickerRef?: Ref<FilePickerHandle>;
 }) {
+    const t = useT()
     const input = useRef<HTMLInputElement>(null);
     const [over, setOver] = useState(false);
     const [problem, setProblem] = useState<{text: string; blocking: boolean} | null>(null);

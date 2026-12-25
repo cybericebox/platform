@@ -11,13 +11,13 @@ import {t} from "@/i18n/t";
 // u = screen height / 36 × text scale, never below the floors of the screen
 // profile. live.css reads the same numbers through liveTextVars, so the
 // editor warnings match the rendered screen.
-export const liveTextRoles = {
+export const liveTextRoles = () => ({
     display: {k: 1.07, label: t("live.text.role.display")},
     timer: {k: 1.87, label: t("live.text.role.timer")},
     body: {k: 0.87, label: t("live.text.role.body")},
     caption: {k: 0.8, label: t("live.text.role.caption")},
-} as const;
-export type LiveTextRole = keyof typeof liveTextRoles;
+} as const);
+export type LiveTextRole = keyof ReturnType<typeof liveTextRoles>;
 
 // Floors per screen profile, in px. «led»: a fixed area of an LED wall
 // (anchor top-left), large pixels read from afar. «projector»: a projector
@@ -59,18 +59,28 @@ export function liveUnit(height: number, textScale: number, width: number = Numb
     return Math.min(height, width * 9 / 16) / 36 * textScale;
 }
 
-export function liveTextSize(role: LiveTextRole, height: number, textScale: number, width?: number, profile: LiveTextProfile = "projector"): {natural: number; effective: number} {
-    const {k} = liveTextRoles[role];
-    const natural = Math.round(liveUnit(height, textScale, width) * k * 10) / 10;
+export function liveTextSize(role: LiveTextRole, height: number, textScale: number, width?: number, profile: LiveTextProfile = "projector", stacked = false): {natural: number; effective: number} {
+    const {k} = liveTextRoles()[role];
+    const unit = stacked && width ? width / liveStackUnits * textScale : liveUnit(height, textScale, width);
+    const natural = Math.round(unit * k * 10) / 10;
     return {natural, effective: Math.max(liveTextFloors[profile][role], natural)};
 }
 
 // CSS custom properties for .live-canvas: u follows the canvas (a size
 // container) — its height, capped by its width as in liveUnit — so the
 // full-window screen and the fixed LED area both scale.
-export function liveTextVars(textScale: number, profile: LiveTextProfile = "projector"): Record<string, string> {
-    const vars: Record<string, string> = {"--live-u": `calc(min(100cqh, 100cqw * 9 / 16) / 36 * ${textScale})`};
-    for (const [role, {k}] of Object.entries(liveTextRoles)) vars[`--live-fs-${role}`] = `max(${liveTextFloors[profile][role as LiveTextRole]}px, calc(var(--live-u) * ${k}))`;
+// `stacked` (a phone: blocks one under another) takes u from the width alone.
+export const liveStackUnits = 30;
+// A window this narrow (CSS px) is a phone.
+export const livePhoneWidth = 720;
+// The height of a stacked block in stack units: its share of the grid rows
+// of a 56-unit screen, never below what its type needs.
+export function liveStackHeight(widget: LiveWidget, rows: number): number {
+    return Math.max(5, Math.round(widget.h / Math.max(1, rows) * 56 * 2) / 2);
+}
+export function liveTextVars(textScale: number, profile: LiveTextProfile = "projector", stacked = false): Record<string, string> {
+    const vars: Record<string, string> = {"--live-u": stacked ? `calc(100cqw / ${liveStackUnits} * ${textScale})` : `calc(min(100cqh, 100cqw * 9 / 16) / 36 * ${textScale})`};
+    for (const [role, {k}] of Object.entries(liveTextRoles())) vars[`--live-fs-${role}`] = `max(${liveTextFloors[profile][role as LiveTextRole]}px, calc(var(--live-u) * ${k}))`;
     return vars;
 }
 
@@ -171,7 +181,7 @@ export function liveTextWarnings(layout: LiveLayout, eventName = t("live.text.sa
         const low = widgetRoles[item.type].filter(role => size(role).natural < floors[role]);
         if (low.length) {
             warnings.push({id: item.id, kind: "floor", text: t("live.text.warning", {name, problem: t("live.text.belowFloor", {
-                sizes: low.map(role => t("live.text.roleSize", {role: liveTextRoles[role].label, size: Math.floor(size(role).natural)})).join(", "),
+                sizes: low.map(role => t("live.text.roleSize", {role: liveTextRoles()[role].label, size: Math.floor(size(role).natural)})).join(", "),
                 floors: low.map(role => t("live.text.px", {size: floors[role]})).join(" / "),
             })})});
         }

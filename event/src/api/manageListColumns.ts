@@ -4,7 +4,7 @@ import {requireApiOrigin} from "@/utils/origins";
 
 export type ManagedList = "participants" | "teams";
 const columnSchema = z.object({Key: z.string(), Visible: z.boolean()});
-const listColumnsSchema = z.object({List: z.enum(["participants", "teams"]), Columns: z.array(columnSchema).nullish().transform(value => value ?? [])});
+const listColumnsSchema = z.object({List: z.enum(["participants", "teams"]).catch("participants"), Columns: z.array(columnSchema).nullish().transform(value => value ?? [])});
 export type ListColumn = z.infer<typeof columnSchema>;
 export type ListColumns = z.infer<typeof listColumnsSchema>;
 

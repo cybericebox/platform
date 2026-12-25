@@ -1,6 +1,6 @@
 # The standalone runtime is JavaScript (sharp is excluded in next.config.mjs).
 # Install and compile natively: emulated ARM64 npm can crash QEMU and hang.
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
 
 FROM base AS deps
 WORKDIR /app
@@ -18,7 +18,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # underscores: the bare name also appears as an object key in the compiled server code, and only the value may be replaced.
 # Required at start: NEXT_PUBLIC_DOMAIN (the only host input, every host derives from it) and NEXT_PUBLIC_SUPPORT_EMAIL.
 # Optional, defaulted by entrypoint.sh: NEXT_PUBLIC_GOOGLE_ANALYTICS_ID, NEXT_PUBLIC_SHOW_INTEGRITY, NEXT_PUBLIC_WIREGUARD_INSTALL_URL and the installation settings
-# NEXT_PUBLIC_MAIN_SITE_URL, NEXT_PUBLIC_COOKIES_URL, NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT (empty or unset = not shown).
+# NEXT_PUBLIC_MAIN_SITE_URL, NEXT_PUBLIC_COOKIES_URL, NEXT_PUBLIC_TERMS_URL, NEXT_PUBLIC_PRIVACY_URL, NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT (empty or unset = not shown).
 ENV NEXT_PUBLIC_DOMAIN="__NEXT_PUBLIC_DOMAIN__"
 ENV NEXT_PUBLIC_SUPPORT_EMAIL="__NEXT_PUBLIC_SUPPORT_EMAIL__"
 ENV NEXT_PUBLIC_SHOW_INTEGRITY="__NEXT_PUBLIC_SHOW_INTEGRITY__"
@@ -26,6 +26,8 @@ ENV NEXT_PUBLIC_WIREGUARD_INSTALL_URL="__NEXT_PUBLIC_WIREGUARD_INSTALL_URL__"
 ENV NEXT_PUBLIC_GOOGLE_ANALYTICS_ID="__NEXT_PUBLIC_GOOGLE_ANALYTICS_ID__"
 ENV NEXT_PUBLIC_MAIN_SITE_URL="__NEXT_PUBLIC_MAIN_SITE_URL__"
 ENV NEXT_PUBLIC_COOKIES_URL="__NEXT_PUBLIC_COOKIES_URL__"
+ENV NEXT_PUBLIC_TERMS_URL="__NEXT_PUBLIC_TERMS_URL__"
+ENV NEXT_PUBLIC_PRIVACY_URL="__NEXT_PUBLIC_PRIVACY_URL__"
 ENV NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT="__NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT__"
 
 RUN npm run build \
@@ -35,10 +37,10 @@ RUN npm run build \
        fi
 
 # The runtime binary must still match the requested output architecture.
-FROM mirror.gcr.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS target-node
+FROM mirror.gcr.io/library/node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS target-node
 
 # The node binary of the base image, without its symbol table and DWARF (about 22 MB); the runtime needs neither.
-FROM mirror.gcr.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS node-bin
+FROM mirror.gcr.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS node-bin
 # libatomic: the amd64 node binary links it since node 26.13.
 RUN apk add --no-cache binutils libatomic
 COPY --from=target-node /usr/local/bin/node /node
@@ -47,7 +49,7 @@ RUN strip --strip-all /node && /node -e "process.exit(0)"
 # Production image, copy all the files and run next. It is plain alpine plus the node binary of the base image:
 # the base image's npm, corepack and yarn are not needed to run server.js. The alpine digest is the one the
 # laboratory Dockerfile pins.
-FROM mirror.gcr.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runner
+FROM mirror.gcr.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runner
 RUN apk add --no-cache libstdc++ libatomic nginx tini gettext-envsubst
 COPY --from=node-bin /node /usr/local/bin/node
 WORKDIR /app

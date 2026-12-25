@@ -22,7 +22,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 beforeEach(() => sessionStorage.clear());
 
-const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], MatchedCount: null, AvailableCount: null}) as PublishedExerciseChoice;
+const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], Suitability: "", WithoutFlag: 0, MatchedCount: null, AvailableCount: null, ShownCount: 0, LastShownAt: null, ShownEventNames: []}) as PublishedExerciseChoice;
 
 // The filters are selects: open one, then pick an option (a radio item for one choice, a check for several).
 async function pick(label: string, option: string) {
@@ -35,7 +35,7 @@ async function check(label: string, option: string) {
 }
 const infra = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.infrastructure"), t(`manage.exercises.attachDialog.infrastructureChoice.${option}`));
 const added = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.attachedFilter.label"), t(`manage.exercises.attachDialog.attachedChoice.${option}`));
-const filterCall = (patch: Record<string, unknown> = {}) => ({search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", ...patch});
+const filterCall = (patch: Record<string, unknown> = {}) => ({search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all", ...patch});
 
 function renderDialog(infrastructureAllowed: boolean, withDrafts = false) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
@@ -44,6 +44,14 @@ function renderDialog(infrastructureAllowed: boolean, withDrafts = false) {
 }
 
 describe("AttachExerciseDialog", () => {
+    it("says how often a module was shown and names only the caller's own events", async () => {
+        const shown = {...choice("22222222-2222-4222-8222-222222222222", "Web", false), ShownCount: 3, LastShownAt: "2026-11-15T10:00:00Z", ShownEventNames: ["Own CTF"]};
+        api.choices.mockResolvedValue([shown, choice("33333333-3333-4333-8333-333333333333", "Crypto", false)]);
+        renderDialog(true);
+        expect(await screen.findByText(/Вже показували: 3 рази, востаннє листопад 2026 · ваші заходи: Own CTF/)).toBeTruthy();
+        expect(screen.getAllByText(/Вже показували/)).toHaveLength(1);
+    });
+
     it("restores a pending attachment and its variant policy after refresh, then clears it after success", async () => {
         const web = choice("22222222-2222-4222-8222-222222222222", "Web", false);
         api.choices.mockResolvedValue([web]);
@@ -64,10 +72,40 @@ describe("AttachExerciseDialog", () => {
         await waitFor(() => expect(Object.keys(sessionStorage).filter(key => key.includes("exercise-attachment"))).toEqual([]));
     });
 
+    it("marks what a set fits and never picks one the laboratory checks", async () => {
+        api.choices.mockResolvedValue([
+            {...choice("66666666-6666-4666-8666-666666666666", "Flags", false), Suitability: "competition"},
+            {...choice("77777777-7777-4777-8777-777777777777", "Lab", false), Suitability: "not_for_events"},
+        ]);
+        renderDialog(true);
+        const lab = await screen.findByRole("checkbox", {name: /Lab/});
+        expect((lab as HTMLInputElement).disabled).toBe(true);
+        expect(document.getElementById(lab.getAttribute("aria-describedby")!)?.textContent).toBe(t("manage.exercises.attachDialog.labChecked"));
+        const flags = screen.getByRole("checkbox", {name: /Flags/}).closest("label")!;
+        expect(within(flags).getByText(t("manage.exercises.attachDialog.forCompetition"))).toBeTruthy();
+        await pick(t("manage.exercises.attachDialog.suitabilityFilter.label"), t("manage.exercises.attachDialog.suitabilityChoice.competition"));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({suitability: "competition"})));
+    });
+
+    it("says once, with the sum, that tasks without a flag give no points, and adds at once", async () => {
+        api.choices.mockResolvedValue([
+            {...choice("88888888-8888-4888-8888-888888888888", "Quiz", false), Suitability: "mixed", WithoutFlag: 2},
+            {...choice("99999999-9999-4999-8999-999999999999", "Survey", false), Suitability: "mixed", WithoutFlag: 3},
+        ]);
+        api.attach.mockResolvedValue(undefined);
+        renderDialog(true);
+        fireEvent.click(await screen.findByRole("checkbox", {name: /Quiz/}));
+        fireEvent.click(screen.getByRole("checkbox", {name: /Survey/}));
+        expect(screen.getByRole("status").textContent).toContain(t("manage.exercises.attachDialog.withoutFlag", {count: 5}));
+        fireEvent.click(screen.getByRole("button", {name: t("common.add")}));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        await waitFor(() => expect(api.attach).toHaveBeenCalledTimes(2));
+    });
+
     it("starts at 'None' and disables sets that need infrastructure when the event has none", async () => {
         api.choices.mockResolvedValue([choice("11111111-1111-4111-8111-111111111111", "Test", true)]);
         renderDialog(false);
-        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "no", tags: [], difficulties: [], attached: "all"});
+        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "no", tags: [], difficulties: [], attached: "all", suitability: "all"});
         const item = await screen.findByRole("checkbox", {name: /Test/});
         expect((item as HTMLInputElement).disabled).toBe(true);
         expect(item.closest("label")!.textContent).toContain("Потрібна інфраструктура — у заходу її вимкнено");
@@ -96,10 +134,10 @@ describe("AttachExerciseDialog", () => {
         api.preview.mockResolvedValue({ID: "22222222-2222-4222-8222-222222222222", Name: "Web", Description: "", VersionID: "v", VariantCount: 1, Variant: 0, Tasks: []});
         api.attach.mockRejectedValue(new ManageApiError(409, 1808));
         renderDialog(true);
-        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all"});
+        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all"});
         fireEvent.click(await screen.findByRole("checkbox", {name: /Web/}));
         fireEvent.click(await screen.findByRole("button", {name: "Додати"}));
-        await waitFor(() => expect(screen.getByText("Завдання потребує інфраструктури, а в заходу її вимкнено.")).toBeTruthy());
+        await waitFor(() => expect(screen.getByText("Модуль потребує інфраструктури, а в заходу її вимкнено.")).toBeTruthy());
     });
 
     it("offers a change request when the reservation cannot hold the set (72508)", async () => {
@@ -119,7 +157,7 @@ describe("AttachExerciseDialog", () => {
         expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull();
         await infra("yes");
         const notice = await screen.findByText(/У заходу немає інфраструктури/);
-        expect(notice.textContent).toBe("У заходу немає інфраструктури — завдання зі стендами додати не можна. Її може увімкнути адміністратор платформи до публікації.");
+        expect(notice.textContent).toBe("У заходу немає інфраструктури — модулі зі стендами додати не можна. Її може увімкнути адміністратор платформи до публікації.");
         await infra("no");
         await waitFor(() => expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull());
     });
@@ -146,11 +184,18 @@ describe("AttachExerciseDialog", () => {
         fireEvent.click(await screen.findByRole("menuitemcheckbox", {name: /web/}));
         // A list with several choices stays open while picking; Esc closes it.
         fireEvent.keyDown(document.activeElement ?? document.body, {key: "Escape"});
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", {search: "", infrastructure: "all", tags: ["web"], difficulties: [], attached: "all"}));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", {search: "", infrastructure: "all", tags: ["web"], difficulties: [], attached: "all", suitability: "all"}));
         // The previous list stays on screen while the filtered one loads.
         expect(screen.getByRole("checkbox", {name: /Tagged/})).toBeTruthy();
     });
 
+    it("shows no categories while the list view is chosen", async () => {
+        api.choices.mockResolvedValue([{...choice("c", "Tagged", false), Tags: ["web"]}]);
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><AttachExerciseDialog eventID="e" infrastructureAllowed categories={false} open onClose={vi.fn()} onAttached={vi.fn(async () => undefined)} /></QueryClientProvider>);
+        expect(await screen.findByText("Tagged")).toBeTruthy();
+        expect(screen.queryByText("web")).toBeNull();
+        expect(api.tags).not.toHaveBeenCalled();
+    });
     it("shows each row's tags, average difficulty and subtask count; the count opens the names", async () => {
         const web = {...choice("33333333-3333-4333-8333-333333333333", "Web", false), Description: "A long description", Tags: ["web", "sqli", "auth"],
             AvgDifficulty: 3.33, TaskCount: 3, TaskNames: ["Recon", "Exploit", "Report"]};
@@ -159,7 +204,7 @@ describe("AttachExerciseDialog", () => {
         renderDialog(true);
         const row = (await screen.findByRole("checkbox", {name: /Web/})).closest("li")!;
         for (const tag of ["web", "sqli", "auth"]) expect(within(row).getByText(tag)).toBeTruthy();
-        expect(within(row).getByLabelText(t("manage.exercises.avgDifficulty.value", {level: t("manage.exercises.avgDifficulty.easy"), value: "3,3"}))).toBeTruthy();
+        expect(within(row).getByLabelText(t("manage.exercises.avgDifficulty.value", {level: t("manage.exercises.avgDifficulty.medium"), value: "3,3"}))).toBeTruthy();
         const count = within(row).getByRole("button", {name: t("manage.exercises.subtasks.show", {count: 3})});
         expect(count.textContent).toBe("3");
         // Not inside the card's label, and it does not select the card.
@@ -309,7 +354,7 @@ describe("AttachExerciseDialog multi-select", () => {
         expect(api.attach).toHaveBeenCalledTimes(3);
         expect(alert.textContent).toContain(t("manage.exercises.attachDialog.failedList.one", {count: 1, total: 3}));
         const item = within(alert).getByText("Bravo").closest("li")!;
-        expect(item.textContent).toContain("Завдання потребує інфраструктури, а в заходу її вимкнено.");
+        expect(item.textContent).toContain("Модуль потребує інфраструктури, а в заходу її вимкнено.");
         expect(within(alert).queryByText("Alpha")).toBeNull();
         expect(onClose).not.toHaveBeenCalled();
         expect(onAttached).toHaveBeenCalledTimes(1);

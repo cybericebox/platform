@@ -20,7 +20,7 @@ function view() {
 afterEach(cleanup);
 beforeEach(() => {
     vi.clearAllMocks(); api.manage = true;
-    api.get.mockResolvedValue({DefaultSelections: [selection], DefaultGroupName: "Платформна група", DynamicAllocated: false, GroupName: "Тестова група", GroupNameOverride: null, Inherit: true, Selections: [], EffectiveSelections: [selection]});
+    api.get.mockResolvedValue({DefaultSelections: [selection], DynamicAllocated: false, Inherit: true, Selections: [], EffectiveSelections: [selection]});
     api.catalog.mockResolvedValue([{ID: "e1", ExerciseVersionID: "v1", Name: "Файл", Infrastructure: false, Variants: [{ID: "a", Index: 0}]}]);
     api.save.mockImplementation(async (_eventID, draft) => ({...await api.get(), ...draft, EffectiveSelections: draft.Inherit ? [selection] : draft.Selections}));
 });
@@ -28,9 +28,9 @@ beforeEach(() => {
 it("inherits defaults without loading the editable catalog", async () => {
     view();
     expect(await screen.findByText("Файл")).toBeTruthy();
-    expect(screen.getByText("Завдання за замовчуванням")).toBeTruthy();
+    expect(screen.getByText("Модулі за замовчуванням")).toBeTruthy();
     expect(api.catalog).not.toHaveBeenCalled();
-    expect(screen.getByRole("combobox", {name: "Завдання з каталогу"})).toBeTruthy();
+    expect(screen.getByRole("combobox", {name: "Модулі з каталогу"})).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Відновити налаштування за замовчуванням"})).toBeNull();
 });
 
@@ -42,11 +42,11 @@ it("copies defaults for customization and can save an explicitly empty override"
 });
 
 it("restores inheritance rather than saving an empty custom selection", async () => {
-    api.get.mockResolvedValue({DefaultSelections: [selection], DefaultGroupName: "Платформна група", DynamicAllocated: false, GroupName: "Тестова група", GroupNameOverride: null, Inherit: false, Selections: [selection], EffectiveSelections: [selection]});
+    api.get.mockResolvedValue({DefaultSelections: [selection], DynamicAllocated: false, Inherit: false, Selections: [selection], EffectiveSelections: [selection]});
     view();
     fireEvent.click(await screen.findByRole("button", {name: "Відновити налаштування за замовчуванням"}));
     fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
-    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({GroupNameOverride: null, Inherit: true, Selections: []})));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({Inherit: true, Selections: []})));
 });
 
 it("does not offer overrides to read-only event staff", async () => {
@@ -57,37 +57,28 @@ it("does not offer overrides to read-only event staff", async () => {
     expect(screen.queryByRole("button", {name: "Зберегти"})).toBeNull();
 });
 
-it("snapshots platform selections when the group is first edited", async () => {
-    view();
-    fireEvent.change(await screen.findByRole("textbox", {name: "Назва тестової групи"}), {target: {value: "Моя група"}});
-    fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
-    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({GroupNameOverride: "Моя група", Inherit: false, Selections: [selection]})));
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
-});
-
 it("keeps newer edits when an earlier save finishes", async () => {
     let complete!: (value: unknown) => void;
     api.save.mockImplementation(() => new Promise(resolve => {complete = resolve;}));
+    api.get.mockResolvedValue({DefaultSelections: [selection], DynamicAllocated: false, Inherit: false, Selections: [selection, {...selection, ExerciseVersionID: "v2", Name: "Другий"}], EffectiveSelections: [selection]});
     view();
-    const name = await screen.findByRole("textbox", {name: "Назва тестової групи"});
-    fireEvent.change(name, {target: {value: "Перша назва"}});
+    fireEvent.click(await screen.findByRole("button", {name: "Прибрати «Файл»"}));
     fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
-    fireEvent.change(name, {target: {value: "Нова назва"}});
-    complete({DefaultSelections: [selection], DefaultGroupName: "Платформа", DynamicAllocated: false, GroupName: "Перша назва", GroupNameOverride: "Перша назва", Inherit: true, Selections: [], EffectiveSelections: [selection]});
+    fireEvent.click(screen.getByRole("button", {name: "Прибрати «Другий»"}));
+    complete({DefaultSelections: [selection], DynamicAllocated: false, Inherit: false, Selections: [{...selection, ExerciseVersionID: "v2", Name: "Другий"}], EffectiveSelections: []});
     await waitFor(() => expect(screen.getByRole("button", {name: "Зберегти"})).toHaveProperty("disabled", false));
-    expect(name).toHaveProperty("value", "Нова назва");
+    expect(screen.queryByRole("button", {name: "Другий"})).toBeNull();
 });
 
-it("restores both the group name and the live platform selection", async () => {
+it("restores the live platform selection", async () => {
     const custom = {...selection, ExerciseVersionID: "custom", Name: "Власний файл"};
-    api.get.mockResolvedValue({DefaultSelections: [selection], DefaultGroupName: "Платформа", DynamicAllocated: false, GroupName: "Власна назва", GroupNameOverride: "Власна назва", Inherit: false, Selections: [custom], EffectiveSelections: [custom]});
+    api.get.mockResolvedValue({DefaultSelections: [selection], DynamicAllocated: false, Inherit: false, Selections: [custom], EffectiveSelections: [custom]});
     view();
     fireEvent.click(await screen.findByRole("button", {name: "Відновити налаштування за замовчуванням"}));
     expect(screen.getByRole("button", {name: "Файл"})).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Власний файл"})).toBeNull();
-    expect(screen.getByRole("textbox", {name: "Назва тестової групи"})).toHaveProperty("value", "Платформа");
     fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
-    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({Inherit: true, Selections: [], GroupNameOverride: null})));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({Inherit: true, Selections: []})));
 });
 
 it("keeps inherited data current but freezes a local copy after an edit", async () => {
@@ -97,11 +88,11 @@ it("keeps inherited data current but freezes a local copy after an edit", async 
     const original = await api.get();
     await act(async () => {client.setQueryData(["event-preview-settings", "e1"], {...original, DefaultSelections: [newer]});});
     await screen.findByRole("button", {name: "Оновлений файл"});
-    fireEvent.change(screen.getByRole("textbox", {name: "Назва тестової групи"}), {target: {value: "Мій набір"}});
+    fireEvent.click(screen.getByRole("button", {name: "Прибрати «Оновлений файл»"}));
     await act(async () => {client.setQueryData(["event-preview-settings", "e1"], original);});
-    expect(screen.getByRole("button", {name: "Оновлений файл"})).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Файл"})).toBeNull();
     fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
-    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({Inherit: false, Selections: [newer]})));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("e1", expect.objectContaining({Inherit: false, Selections: []})));
 });
 
 it("preserves a local draft if saving fails", async () => {
@@ -191,12 +182,12 @@ it("shows the empty state inside the dropdown only when nothing matches", async 
     api.catalog.mockResolvedValue([]);
     view();
     await openList();
-    expect(await within(screen.getByRole("listbox")).findByText("Завдань не знайдено.")).toBeTruthy();
+    expect(await within(screen.getByRole("listbox")).findByText("Модулів не знайдено.")).toBeTruthy();
 });
 
 it("lists a dynamic task the event cannot run greyed, with the reason and nothing to click", async () => {
     const dynamic = {...selection, Name: "Лабораторія", Reason: "no_infrastructure"};
-    api.get.mockResolvedValue({DefaultSelections: [dynamic], DefaultGroupName: "Платформна група", DynamicAllocated: false, GroupName: "Тестова група", GroupNameOverride: null, Inherit: true, Selections: [], EffectiveSelections: [dynamic]});
+    api.get.mockResolvedValue({DefaultSelections: [dynamic], DynamicAllocated: false, Inherit: true, Selections: [], EffectiveSelections: [dynamic]});
     view();
     const row = (await screen.findByRole("button", {name: "Лабораторія"})).closest("li")!;
     expect(row.classList.contains("is-unavailable")).toBe(true);
@@ -206,7 +197,7 @@ it("lists a dynamic task the event cannot run greyed, with the reason and nothin
 
 it("lists a dynamic task without a reason like any other, whatever the event's reservation", async () => {
     const dynamic = {...selection, Name: "Лабораторія"};
-    api.get.mockResolvedValue({DefaultSelections: [dynamic], DefaultGroupName: "Платформна група", DynamicAllocated: true, GroupName: "Тестова група", GroupNameOverride: null, Inherit: true, Selections: [], EffectiveSelections: [dynamic]});
+    api.get.mockResolvedValue({DefaultSelections: [dynamic], DynamicAllocated: true, Inherit: true, Selections: [], EffectiveSelections: [dynamic]});
     view();
     const row = (await screen.findByRole("button", {name: "Лабораторія"})).closest("li")!;
     expect(row.classList.contains("is-unavailable")).toBe(false);

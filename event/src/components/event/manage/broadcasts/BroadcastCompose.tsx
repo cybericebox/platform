@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 import {useRevealFirstError} from "@/components/event/manage/useRevealFirstError";
 
@@ -41,6 +42,7 @@ function sendErrorMessage(error: unknown): string {
 // event's templates and the in-app fields), the audience with a live recipient
 // count, and the previews. Sending asks for confirmation first.
 export function BroadcastCompose() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();
@@ -122,7 +124,7 @@ export function BroadcastCompose() {
     }
 
     const back = <Link className="event-template-header__back" href={BASE}><ArrowLeft size={15} aria-hidden="true" /> {t("manage.broadcasts.title")}</Link>;
-    if (!canManage) return <div className="event-manage-settings">{back}<EmptyState message={t("manage.broadcasts.viewerCannotSend")} /></div>;
+    if (!canManage) return <div className="event-manage-settings">{back}<EmptyState picture="list" message={t("manage.broadcasts.viewerCannotSend")} /></div>;
 
     const countText = !ready ? "" : count.isError ? "" : recipients !== undefined && settled ? t("manage.broadcasts.recipients", {count: recipients}) : "";
     return <div className="event-manage-settings event-template-page">

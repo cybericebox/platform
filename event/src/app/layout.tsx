@@ -1,71 +1,15 @@
 import type {Metadata} from "next";
-import "./globals.css";
-import "@/styles/tokens.css";
-import "@/styles/base.css";
-import "@/styles/button.css";
-import "@/styles/navbar.css";
-import "@/styles/tower.css";
-import "@/styles/footer.css";
-import "@/styles/cfg.css";
-import "@/styles/content-blocks.css";
-import "@/styles/hero.css";
-import "@/styles/accordion.css";
-import "@/styles/timer.css";
-import "@/styles/tooltip.css";
-import "@/styles/tooltip-local.css";
-import "@/styles/select.css";
-import "@/styles/block-facts.css";
-import "@/styles/block-partners.css";
-import "@/styles/block-timeline.css";
-import "@/styles/block-faq.css";
-import "@/styles/block-doc.css";
-import "@/styles/block-cta.css";
-import "@/styles/block-countdown.css";
-import "@/styles/block-divider.css";
-import "@/styles/event.css";
-import "@/styles/input.css";
-import "@/styles/field.css";
-import "@/styles/link.css";
-import "@/styles/tag.css";
-import "@/styles/tabs.css";
-import "@/styles/segmented.css";
-import "@/styles/checkbox.css";
-import "@/styles/switch.css";
-import "@/styles/copy-field.css";
-import "@/styles/icon-button.css";
-import "@/styles/modal.css";
-import "@/styles/empty-state.css";
-import "@/styles/banner.css";
-import "@/styles/consent.css";
-import "@/styles/page-header.css";
-import "@/styles/challenge-tile.css";
-import "@/styles/challenge-board.css";
-import "@/styles/challenge-modal.css";
-import "@/styles/event-participant.css";
-import "@/styles/event-participation.css";
-import "@/styles/admin-sidebar.css";
-import "@/styles/toc.css";
-import "@/styles/event-manage.css";
-import "@/styles/event-inbox.css";
-import "@/styles/event-navbar-account.css";
-import "@/styles/event-manage-brand.css";
-import "@/styles/event-manage-access.css";
-import "@/styles/event-action-toast.css";
-import "@/styles/event-page-builder.css";
-import "@/styles/block-layout.css";
-import "@/styles/rich-text-view.css";
-import "@/styles/event-manage-layout.css";
-import "@/styles/event-page-frame.css";
-import "@/styles/join-preview.css";
-import "@/styles/page-scrollbar.css";
-import "@/styles/event-touch.css";
-import type React from "react";
+import "./siteStyles";
+import React, {Suspense} from "react";
 import {Analytics} from "@/components/consent/Analytics";
 import {GeistSans} from "geist/font/sans";
 import {GeistMono} from "geist/font/mono";
 import {Providers} from "@/utils/providers";
 import {AppShell} from "@/components/event/AppShell";
+import {EventLoading} from "@/components/event/EventLoading";
+import {RouteWait} from "@/components/event/RouteWait";
 import {EventActionToaster} from "@/components/ui/EventActionToaster";
+import {OverflowTipLayer} from "@/components/ui/overflow-tip";
 import {cookies, headers} from "next/headers";
 import {settingsAttrs} from "@/utils/settings";
 import {PREVIEW_COOKIE, parsePreviewCookie} from "@/utils/previewCookie";
@@ -83,12 +27,16 @@ import {getCommonManifest, readContext, RenderReadError} from "@/api/commonPage"
 import {commonPageSlug} from "@/utils/commonPagePath";
 import {EventReadSession} from "@/components/event/common/EventReadSession";
 import {apiOrigin} from "@/utils/origins";
-import {t} from "@/i18n/t";
+import {LanguageProvider} from "@/i18n/LanguageProvider";
+import {requestLang, serverT} from "@/i18n/serverT";
 import {PageScrollbar} from "@/components/ui/PageScrollbar";
-
-const FALLBACK_TITLE = t("meta.brand");
+import {IdentityConfirmDialog} from "@/components/event/IdentityConfirmDialog";
+import {SecondFactorNeededDialog} from "@/components/event/SecondFactorNeededDialog";
+import {nonceScript} from "@/utils/csp";
 
 export async function generateMetadata(): Promise<Metadata> {
+    const t = await serverT();
+    const FALLBACK_TITLE = t("meta.brand");
     // Robustness: an unreachable backend (or empty response) must not crash the render of
     // every route. On any failure fall back to a static title.
     try {
@@ -128,7 +76,11 @@ export default async function RootLayout({
     const nonce = requestHeaders.get("x-nonce") ?? undefined;
     const serverPath = requestHeaders.get("x-event-pathname") ?? "/";
     // Only hides staff UI in the first HTML; the backend and the preview grant decide access.
-    const previewCookie = parsePreviewCookie((await cookies()).get(PREVIEW_COOKIE)?.value);
+    const jar = await cookies();
+    const lang = await requestLang();
+    const t = await serverT();
+    const previewCookie = parsePreviewCookie(jar.get(PREVIEW_COOKIE)?.value);
+    const signedIn = jar.get("cib_signed_in")?.value === "1";
     const commonPage = commonPageSlug(serverPath);
     let privateEvent: Awaited<ReturnType<typeof getPublicEventInfo>> = null;
     let hasGrant = false;
@@ -179,26 +131,36 @@ export default async function RootLayout({
         "--ev-accent-live": theme.AccentLive,
     } as React.CSSProperties : undefined;
     return (
-        <html lang="uk" className={`${GeistSans.variable} ${GeistMono.variable}`} style={themeStyle} {...settingsAttrs()} suppressHydrationWarning>
+        <html lang={lang} className={`${GeistSans.variable} ${GeistMono.variable}`} style={themeStyle} {...settingsAttrs()} suppressHydrationWarning>
         <head>
+            {/* The libraries that add their own <style> (toasts, the scroll lock of dialogs) sign it with the page nonce. */}
+            <script nonce={nonce} dangerouslySetInnerHTML={{__html: nonceScript(nonce)}} />
             <script nonce={nonce} dangerouslySetInnerHTML={{__html: CHUNK_RECOVERY_BOOT_SCRIPT}} />
             <script nonce={nonce} dangerouslySetInnerHTML={{__html: THEME_BOOT_SCRIPT}} />
             {brandUnknown && <script nonce={nonce} dangerouslySetInnerHTML={{__html: FAVICON_BOOT_SCRIPT}} />}
         </head>
         <body className="event-root">
         <ChunkRecovery />
+        <LanguageProvider lang={lang}>
         <Providers>
             <EventBrandProvider logoURL={brandUnknown ? null : known?.LogoURL ?? ""} faviconURL={known?.FaviconURL} name={known?.Name ?? ""} persist={!event && !!known}>
-            <AppShell previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
-                {children}
+            <AppShell signedIn={signedIn} previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
+                {/* One boundary for every page, not one per route (no app/loading.tsx): the crest covers the first load of the
+                    site only, and on the way to another page the one on the screen stays until the next is ready. */}
+                <Suspense fallback={<EventLoading full label={t("shell.loadingEvent")} />}>{children}</Suspense>
             </AppShell>
+            <RouteWait />
             </EventBrandProvider>
             <EventReadSession hasGrant={hasGrant} expiresAt={expiresAt} serverPath={serverPath} revision={revision} publicEvent={!!event} />
             <EventActionToaster />
+            <IdentityConfirmDialog />
+            <SecondFactorNeededDialog />
+            <OverflowTipLayer />
             <PageScrollbar />
         </Providers>
         {/* the consent panel is always mounted (“Cookie settings”); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} nonce={nonce} />
+        </LanguageProvider>
         </body>
         </html>
     );

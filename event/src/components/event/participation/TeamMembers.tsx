@@ -1,9 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import type {ParticipationMember} from "@/api/participationStats";
 import {TeamRole, type TeamMember} from "@/api/eventTeams";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {t} from "@/i18n/t";
 import {BlockStates, Card, formatNumber} from "./participationBlocks";
 import {shortTime} from "./participationStatsModel";
 
@@ -15,14 +16,15 @@ export function memberRows(roster: readonly TeamMember[], stats: readonly Partic
     // A member gets the others without account ids: their results are matched by the name instead.
     const byName = new Map(stats.map(item => [item.Name, item]));
     return roster.map(member => ({member, stats: member.Pending ? undefined : (member.UserID && byUser.get(member.UserID)) || byName.get(member.DisplayName)}))
-        .sort((a, b) => Number(a.member.Pending) - Number(b.member.Pending) || (b.stats?.Points ?? 0) - (a.stats?.Points ?? 0) || a.member.DisplayName.localeCompare(b.member.DisplayName, "uk"));
+        .sort((a, b) => Number(a.member.Pending) - Number(b.member.Pending) || (b.stats?.Points ?? 0) - (a.stats?.Points ?? 0) || a.member.DisplayName.localeCompare(b.member.DisplayName, getLocale()));
 }
 
-export function MembersCard({event, roster, error, onRetry, stats, actions, rosterLine, roleLabels}: {
+export function MembersCard({event, roster, error, onRetry, stats, actions, roleLabels}: {
     event: PublicEventInfo; roster: TeamMember[] | undefined; error?: unknown; onRetry: () => void; stats: readonly ParticipationMember[];
-    actions: (member: TeamMember) => React.ReactNode; rosterLine: string; roleLabels?: ReadonlyMap<string, string>;
+    actions: (member: TeamMember) => React.ReactNode; roleLabels?: ReadonlyMap<string, string>;
 }) {
-    return <Card title={t("participation.team.members")} note={rosterLine} flush>
+    const t = useT()
+    return <Card title={t("participation.team.members")} flush>
         {!roster ? <BlockStates state={error ? "error" : "loading"} event={event} loadingLabel={t("participation.team.membersLoading")} errorMessage={t("participation.team.membersFailed")} emptyMessage="" onRetry={onRetry} error={error} height={200} />
             : <div className="event-pp-table__scroll"><table className="event-pp-table"><thead><tr>
                 <th>{t("participation.team.member")}</th><th>{t("participation.team.role")}</th>

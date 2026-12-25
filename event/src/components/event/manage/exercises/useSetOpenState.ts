@@ -2,6 +2,7 @@
 
 import {useState} from "react";
 import {manageSetsOpenKey} from "@/utils/storageKeys";
+import {functionalAllowed} from "@/utils/consent";
 
 const storageKey = manageSetsOpenKey;
 
@@ -23,7 +24,7 @@ export function useSetOpenState(eventID: string) {
     function toggle(setID: string, fallback: boolean) {
         const next = {...choices, [setID]: !(choices[setID] ?? fallback)};
         setChoices(next);
-        try {window.sessionStorage.setItem(storageKey(eventID), JSON.stringify(next));} catch {/* storage unavailable: keep it in memory */}
+        try {if (functionalAllowed()) window.sessionStorage.setItem(storageKey(eventID), JSON.stringify(next));} catch {/* storage unavailable: keep it in memory */}
     }
     return {isOpen, toggle};
 }

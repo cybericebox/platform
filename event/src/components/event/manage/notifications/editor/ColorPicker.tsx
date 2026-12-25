@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pipette } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { t } from "@/i18n/t";
 import { ManageFieldLabel } from "../../ManageFieldLabel";
 import { THEME_TOKENS, DEFAULT_BRAND, type BrandColors } from "./emailBlocks";
 
@@ -101,6 +101,7 @@ function hsvToRgb({ h, s, v }: HSV): RGB {
 }
 
 export function ColorPicker({ value, onChange, label, help, brand = DEFAULT_BRAND }: Props) {
+  const t = useT()
   const initial = resolveColor(value, brand);
   const [open, setOpen] = useState(false);
   const [hsv, setHsv] = useState<HSV>(() => rgbToHsv(hexToRgb(initial)));

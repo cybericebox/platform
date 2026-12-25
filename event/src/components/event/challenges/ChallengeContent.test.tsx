@@ -140,7 +140,6 @@ describe("rich text view css", () => {
 
 it("keeps task card sizing consistent and layers dropdown portals above sticky cards", () => {
     expect(css("challenge-tile.css")).toContain("repeat(auto-fill,208px)");
-    expect(css("event-participant.css")).toMatch(/\.event-board__groups\{z-index:80/);
     expect(css("select.css")).toMatch(/\.event-select__menu\{z-index:80/);
 });
 
@@ -154,7 +153,7 @@ it("uses the selected two-column card with numeric points and optional difficult
     tile=container.querySelector(".ib-tile")!;expect(tile.className).toContain("ib-tile--title-only");
     expect(tile.querySelector(".ib-tile__foot")).toBeNull();
     rerender(<ChallengeTile challenge={{...fixtureChallenge,SolvedAt:null}} showDifficulty onOpen={()=>{}}/>);
-    expect(container.querySelector(".ib-tile__difficulty")?.textContent).toBe("Складна");
+    expect(container.querySelector(".ib-tile__difficulty")?.textContent).toBe("Складний");
 });
 
 it("centers a card when an unavailable difficulty produces no visible metadata", () => {
@@ -168,7 +167,7 @@ it("centers a card when an unavailable difficulty produces no visible metadata",
 
 it.each([false,true])("matches all approved card metadata/state combinations (difficulty=%s)", showDifficulty => {
     for (const infrastructure of [false,true]) for (const state of ["available","solved","closed"] as const) {
-        const challenge={...fixtureChallenge,Infrastructure:infrastructure,SolvedAt:state==="solved"?"2026-10-01T10:00:00Z":null,Closed:state==="closed",Locked:false,Practice:false,Snapshot:{...fixtureChallenge.Snapshot,name:LONG_WORD}};
+        const challenge={...fixtureChallenge,Infrastructure:infrastructure,SolvedAt:state==="solved"?"2026-10-01T10:00:00Z":null,Closed:state==="closed",Locked:false,Snapshot:{...fixtureChallenge.Snapshot,name:LONG_WORD}};
         const view=render(<ChallengeTile challenge={challenge} showDifficulty={showDifficulty} onOpen={()=>{}}/>);
         const tile=view.container.querySelector(".ib-tile")!;
         expect(tile.querySelector(".ib-tile__name")?.textContent).toBe(LONG_WORD);

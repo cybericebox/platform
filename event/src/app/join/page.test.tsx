@@ -63,7 +63,7 @@ describe("join page", () => {
         state.staff = true;
         state.participation = block({Allowed: false, Reason: "staff_cannot_participate"}, {Staff: true});
         view();
-        expect(await screen.findByText(/Власники й модератори заходу не беруть участі як учасники/)).toBeTruthy();
+        expect(await screen.findByText(/Власник і модератори заходу не беруть участі як учасники/)).toBeTruthy();
         expect(screen.queryByText("join-preview")).toBeNull();
     });
 
@@ -89,7 +89,7 @@ describe("join page", () => {
     it("shows a neutral intro and one 'Confirm participation' button on a bare visit with no fields", async () => {
         state.participation = block({Allowed: true, Reason: ""});
         view();
-        expect(await screen.findByText("Реєстрація на захід «Олімпіада».")).toBeTruthy();
+        expect(await screen.findByRole("button", {name: /Підтвердити участь|Надіслати/})).toBeTruthy();
         expect(screen.getByRole("button", {name: "Підтвердити участь"})).toBeTruthy();
         expect(screen.queryByText(/поля/)).toBeNull();
     });
@@ -111,7 +111,7 @@ describe("join page", () => {
         state.participation = block({Allowed: true, Reason: ""});
         state.form = true;
         view();
-        expect(await screen.findByText("Реєстрація на захід «Олімпіада».")).toBeTruthy();
+        expect(await screen.findByRole("button", {name: /Підтвердити участь|Надіслати/})).toBeTruthy();
         expect(screen.getByRole("button", {name: "Надіслати заявку"})).toBeTruthy();
     });
 

@@ -3,7 +3,7 @@ vi.mock("@/utils/origins", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/utils/origins")>(),
     requireApiOrigin: () => "https://api.example.org",
 }));
-import {getManageParticipants, getManageParticipantsTable} from "./manageParticipants";
+import {getManageParticipants} from "./manageParticipants";
 import {getManageTeams, getManageTeamsTable} from "./manageTeams";
 
 afterEach(() => {vi.unstubAllGlobals();});
@@ -36,15 +36,6 @@ describe("manage list requests", () => {
         await getManageTeams(eventID, null, {search: "Blue", admission: "notAdmitted"}, 100);
         expect(url().pathname).toBe(`/api/events/${eventID}/manage/teams`);
         expect(Object.fromEntries(url().searchParams)).toEqual({pageSize: "100", search: "Blue", admission: "notAdmitted"});
-    });
-
-    it("asks the participants table page with filters and sort", async () => {
-        const fetchMock = vi.fn(async () => new Response(JSON.stringify({Data: {Items: [], Total: 0, Page: 2, PageSize: 50, Counts: {Participants: 0, Applications: 0, Invitations: 0}}}), {status: 200}));
-        vi.stubGlobal("fetch", fetchMock);
-        const page = await getManageParticipantsTable(eventID, {kind: "applications", search: " ol ", filters: [{Key: "@status", Op: "any", Values: ["1"]}], sort: {key: "@name", desc: true}}, 2, 50);
-        const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]));
-        expect(Object.fromEntries(url.searchParams)).toEqual({page: "2", pageSize: "50", kind: "applications", search: "ol", filters: `[{"Key":"@status","Op":"any","Values":["1"]}]`, sortBy: "@name", sortDir: "desc"});
-        expect(page.Page).toBe(2);
     });
 
     it("asks the teams table page without optional parameters", async () => {

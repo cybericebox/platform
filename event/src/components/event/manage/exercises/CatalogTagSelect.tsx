@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {getPublishedExerciseTags} from "@/api/manageChallenges";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventMultiSelect} from "@/components/ui/EventMultiSelect";
-import {t} from "@/i18n/t";
 
 const tagLimit = 50;
 
@@ -17,6 +17,7 @@ const tagLimit = 50;
 export function CatalogTagSelect({eventID, value, onChange, enabled}: {
     eventID: string; value: string[]; onChange: (value: string[]) => void; enabled: boolean;
 }) {
+    const t = useT()
     const [draft, setDraft] = useState("");
     const [prefix, setPrefix] = useState("");
     useEffect(() => {

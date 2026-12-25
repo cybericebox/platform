@@ -1,19 +1,23 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {FirstSolveBadge} from "@/components/event/challenges/FirstSolveBadge";
 import {Fragment, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorText} from "@/api/apiErrors";
+import {isVersionConflict} from "@/api/versionConflict";
 import {ChevronRight, Download, ExternalLink, Radio, Snowflake} from "lucide-react";
-import {downloadResultsCSV, getModeratorResults, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
+import {downloadResultsCSV, getModeratorResults, getResultsSettings, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
-import {ManageTable, ManageTablePagination, ManageTableSearch} from "@/components/event/manage/ManageTable";
+import {ManageTable, ManageTablePagination} from "@/components/event/manage/ManageTable";
 import {HiddenMark} from "@/components/event/manage/HiddenMark";
+import {ResultsNotice} from "@/components/event/manage/ResultsNotice";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
-import {SortHeader, TableFilterChips, TableFiltersButton} from "@/components/event/manage/TableFilters";
+import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
 import type {FilterSpec} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {journalTime} from "@/components/event/manage/journalShared";
@@ -24,34 +28,34 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {useEventStream} from "@/utils/eventStream";
 import {clockLabel, freezeLeadMinutes} from "@/utils/resultsFreeze";
+import {EventLoading} from "@/components/event/EventLoading";
 import {t} from "@/i18n/t";
 import "@/components/event/manage/results.css";
 
 const RESULTS_POLL_SECONDS = 30;
-const number = new Intl.NumberFormat("uk-UA");
+const number = () => new Intl.NumberFormat(getLocale());
 
-const dayLabel = new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "long"});
+const dayLabel = () => new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "long"});
 const sameDay = (left: Date, right: Date) => left.toDateString() === right.toDateString();
 // “at 21:05” today, “Oct 20 at 21:05” on another day.
 const atLabel = (value: string, now: number) => sameDay(new Date(value), new Date(now))
     ? t("manage.results.freeze.at", {time: clockLabel(value)})
-    : t("manage.results.freeze.atDate", {date: dayLabel.format(new Date(value)), time: clockLabel(value)});
+    : t("manage.results.freeze.atDate", {date: dayLabel().format(new Date(value)), time: clockLabel(value)});
 const momentLabel = (value: string, now: number) => sameDay(new Date(value), new Date(now))
     ? clockLabel(value)
-    : t("manage.results.freeze.moment", {date: dayLabel.format(new Date(value)), time: clockLabel(value)});
+    : t("manage.results.freeze.moment", {date: dayLabel().format(new Date(value)), time: clockLabel(value)});
 
 // `now` is the snapshot time, so the text follows the data, not the render.
 function freezeStatus(freeze: ModeratorResults["Freeze"], now: number): string {
     const lead = freezeLeadMinutes(freeze);
-    if (!freeze.Enabled) return t("manage.results.freeze.disabled");
     if (freeze.OpenedAt) return t("manage.results.freeze.opened", {when: atLabel(freeze.OpenedAt, now)});
     if (freeze.Active && freeze.FrozenAt) return t("manage.results.freeze.active", {time: momentLabel(freeze.FrozenAt, now)});
-    if (freeze.FrozenAt && freeze.FinishAt && Date.parse(freeze.FinishAt) <= now) return t("manage.results.freeze.finished");
     if (freeze.FrozenAt) return lead === null ? t("manage.results.freeze.scheduled", {when: atLabel(freeze.FrozenAt, now)}) : t("manage.results.freeze.scheduledLead", {when: atLabel(freeze.FrozenAt, now), minutes: lead});
     return t("manage.results.freeze.noFinish");
 }
 
 function TeamName({team}: {team: ModeratorResultsTeam}) {
+    const t = useT()
     return <span className="event-manage-table__person">
         <span className="event-results-table__title"><strong>{teamLabel(team)}</strong>{team.Moderators ? <HiddenMark moderators /> : team.Hidden && <span className="ib-tag ib-tag--sm">{t("manage.results.hidden")}</span>}{!team.Admitted && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.results.notAdmitted")}</span>}</span>
         {team.Individual && (team.RealName !== team.Name || team.Pseudonym) && <small>{team.RealName}{team.Pseudonym ? ` · ${t("manage.results.pseudonym", {pseudonym: team.Pseudonym})}` : ""}</small>}
@@ -59,6 +63,7 @@ function TeamName({team}: {team: ModeratorResultsTeam}) {
 }
 
 function SolveDetails({team}: {team: ModeratorResultsTeam}) {
+    const t = useT()
     if (team.Solves.length === 0) return <EmptyState compact message={t("manage.results.detail.empty")} />;
     return <table className="event-results-table__solves">
         <thead><tr>
@@ -69,14 +74,15 @@ function SolveDetails({team}: {team: ModeratorResultsTeam}) {
         </tr></thead>
         <tbody>{team.Solves.map(solve => <tr key={solve.ChallengeID}>
             <td>{solve.ChallengeName || t("manage.attempts.challenge")}</td>
-            <td className="event-manage-table__nowrap"><time dateTime={solve.SolvedAt}>{journalTime.format(new Date(solve.SolvedAt))}</time></td>
-            <td className="ib-num">{number.format(solve.Points)}</td>
+            <td className="event-manage-table__nowrap"><time dateTime={solve.SolvedAt}>{journalTime().format(new Date(solve.SolvedAt))}</time></td>
+            <td className="ib-num">{number().format(solve.Points)}</td>
             <td>{solve.FirstBlood && <FirstSolveBadge />}</td>
         </tr>)}</tbody>
     </table>;
 }
 
 export default function ManageResultsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const canExport = useCanExport();
     const eventID = event.EventID;
@@ -111,7 +117,9 @@ export default function ManageResultsPage() {
     ];
     const table = useTableState(specs, {key: "@rank", desc: false});
     const rows = selectResults(teams, table.debounced, table.appliedFilters, table.sort);
-    const visible = pageOf(rows, table.page, table.pageSize);
+    // A link may name a page the list no longer has: show the last one.
+    const page = Math.min(table.page, Math.max(1, Math.ceil(rows.length / table.pageSize)));
+    const visible = pageOf(rows, page, table.pageSize);
     const columns = withHints ? 7 : 6;
     const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : rows.length === 0 ? "empty" : "ready";
 
@@ -135,6 +143,8 @@ export default function ManageResultsPage() {
             // “Reveal results” fails inside its confirmation; “Restore” has no dialog.
             if (opened) setConfirmError(apiErrorText(failure, t("manage.results.freeze.toggleFailed")));
             else toastFailure(failure, t("manage.results.freeze.toggleFailed"));
+            // Changed elsewhere: read the current version, so that the next press is checked against it.
+            if (isVersionConflict(failure)) await getResultsSettings(eventID).catch(() => undefined);
         }
         finally {setBusy(null);}
     }
@@ -150,8 +160,9 @@ export default function ManageResultsPage() {
     const generatedAt = query.data ? Date.parse(query.data.GeneratedAt) : 0;
     const finished = !!freeze?.FinishAt && Date.parse(freeze.FinishAt) <= generatedAt;
     const frozenForParticipants = !!freeze && freeze.Active && !freeze.OpenedAt;
-    // The participants' view banner only while they read the board (running or finished, results not hidden).
     const participantsSee = !!query.data?.ParticipantsSee;
+    // A normal state is silent: the bar is for a freeze participants read now, or one still to come or to restore.
+    const freezeBar = participantsSee && !!freeze?.Enabled && (frozenForParticipants || !finished);
     return <div className="event-manage-settings event-manage-results">
         <header className="event-manage-heading">
             <div><h1>{t("manage.results.title")}</h1><p>{teamMode ? t("manage.results.subtitleTeams") : t("manage.results.subtitle")}</p></div>
@@ -160,7 +171,8 @@ export default function ManageResultsPage() {
                 <a className="ib-btn" href="/live" target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" /> {t("manage.results.openLive")}</a>
             </div>
         </header>
-        {freeze && participantsSee && <div className={`event-manage-notice event-results-freeze${frozenForParticipants ? " is-frozen" : ""}`} role="status" aria-label={t("manage.results.freeze.label")}>
+        {query.isPending ? <div className="event-results-loading"><EventLoading event={event} label={t("manage.results.loading")} /></div> : <>
+        {freeze && freezeBar && <div className={`event-manage-notice event-results-freeze${frozenForParticipants ? " is-frozen" : ""}`} role="status" aria-label={t("manage.results.freeze.label")}>
             {frozenForParticipants ? <Snowflake size={18} aria-hidden="true" /> : <Radio size={18} aria-hidden="true" />}
             <span className="event-results-freeze__text"><strong>{frozenForParticipants ? t("manage.results.view.frozen") : t("manage.results.view.live")}</strong> {freezeStatus(freeze, generatedAt)}</span>
             {canManage && freeze.Enabled && !finished && freeze.FrozenAt && freeze.OpenedAt
@@ -168,22 +180,22 @@ export default function ManageResultsPage() {
             {canManage && frozenForParticipants
                 && <button className="ib-btn ib-btn--sm ib-btn--primary" type="button" onClick={() => {setConfirmError(""); setConfirmOpen(true);}}>{t("manage.results.freeze.open")}</button>}
         </div>}
+        {/* While frozen the freeze bar has the next step; the notice appears once the results are opened. */}
+        {finished && canManage && !(participantsSee && frozenForParticipants) && <ResultsNotice eventID={eventID} hidden={!participantsSee} />}
         <ConfirmDialog open={confirmOpen} onCancel={() => setConfirmOpen(false)} busy={busy === "open"} busyLabel={t("common.busy.opening")} error={confirmError}
             title={t("manage.results.freeze.confirmTitle")} description={t("manage.results.freeze.confirmBody")}
             confirmLabel={t("manage.results.freeze.confirm")} onConfirm={() => void toggleOpened(true)} />
-        <ManageTable event={event} state={state} loadingLabel={t("manage.results.loading")} errorMessage={t("manage.results.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
-            emptyMessage={table.filtered ? t("manage.results.emptyFiltered") : t("manage.results.empty")}
+        <ManageTable cards event={event} state={state} loadingLabel={t("manage.results.loading")} errorMessage={t("manage.results.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
+            emptyMessage={table.filtered ? t("manage.results.emptyFiltered") : t("manage.results.empty")} emptyPicture={table.filtered ? "search" : "table"} onReset={table.filtered ? table.reset : undefined}
             toolbar={<>
-                <ManageTableSearch value={table.search} onChange={table.setSearch} label={teamMode ? t("manage.results.searchTeams") : t("manage.results.searchParticipants")} />
-                <TableFiltersButton specs={specs} drafts={table.drafts} onChange={table.setDrafts} active={table.active} />
-                {canExport && <div className="event-results-table__tools">
-                    <EventButton className="ib-btn" type="button" disabled={busy === "export"} busy={busy === "export"} busyLabel={t("common.busy.downloading")} onClick={() => void exportCSV()}><Download size={16} aria-hidden="true" /> {t("manage.attempts.export")}</EventButton>
-                </div>}
-                <TableFilterChips specs={specs} drafts={table.drafts} onChange={table.setDrafts} onReset={table.reset}
-                    extra={table.search.trim() ? [{key: "@search", text: t("manage.table.filters.searchChip", {text: table.search.trim()}), onRemove: () => table.setSearch("")}] : []} />
+                <TableToolbar table={table} specs={specs} searchLabel={teamMode ? t("manage.results.searchTeams") : t("manage.results.searchParticipants")}>
+                    {canExport && <div className="event-results-table__tools">
+                        <EventButton className="ib-btn" type="button" disabled={busy === "export"} busy={busy === "export"} busyLabel={t("common.busy.downloading")} onClick={() => void exportCSV()}><Download size={16} aria-hidden="true" /> {t("manage.attempts.export")}</EventButton>
+                    </div>}
+                </TableToolbar>
             </>}
-            footer={<ManageTablePagination event={event} page={table.page} pageSize={table.pageSize} total={rows.length} hasNext={table.page * table.pageSize < rows.length}
-                onPrevious={() => table.setPage(table.page - 1)} onNext={() => table.setPage(table.page + 1)} onPageSize={table.setPageSize} />}
+            footer={<ManageTablePagination event={event} page={page} pageSize={table.pageSize} total={rows.length} hasNext={page * table.pageSize < rows.length}
+                onPrevious={() => table.setPage(page - 1)} onNext={() => table.setPage(page + 1)} onPageSize={table.setPageSize} />}
             head={<tr>
                 <th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.results.detail.toggleColumn")}</span></th>
                 <SortHeader columnKey="@rank" label={t("manage.results.column.rank")} sort={table.sort} onSort={table.setSort} />
@@ -204,14 +216,15 @@ export default function ManageResultsPage() {
                         </button></td>
                         <td className="event-results-table__rank">{team.Rank ?? "—"}</td>
                         <td><TeamName team={team} /></td>
-                        <td className="ib-num event-results-table__points">{number.format(team.Points)}</td>
-                        <td className="ib-num">{number.format(team.Solved)}</td>
-                        <td className="event-manage-table__nowrap event-manage-table__dim">{team.LastSolveAt ? <time dateTime={team.LastSolveAt}>{journalTime.format(new Date(team.LastSolveAt))}</time> : "—"}</td>
-                        {withHints && <td className="ib-num">{team.Hints > 0 ? t("manage.results.hintsValue", {count: team.Hints, points: number.format(team.HintPoints)}) : "—"}</td>}
+                        <td className="ib-num event-results-table__points">{number().format(team.Points)}</td>
+                        <td className="ib-num">{number().format(team.Solved)}</td>
+                        <td className="event-manage-table__nowrap event-manage-table__dim">{team.LastSolveAt ? <time dateTime={team.LastSolveAt}>{journalTime().format(new Date(team.LastSolveAt))}</time> : "—"}</td>
+                        {withHints && <td className="ib-num">{team.Hints > 0 ? t("manage.results.hintsValue", {count: team.Hints, points: number().format(team.HintPoints)}) : "—"}</td>}
                     </tr>
                     {open && <tr id={detailID} className="event-results-table__detail"><td colSpan={columns}><SolveDetails team={team} /></td></tr>}
                 </Fragment>;
             })}</tbody>
         </ManageTable>
+        </>}
     </div>;
 }

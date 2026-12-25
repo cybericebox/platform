@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {Search} from "lucide-react";
@@ -8,7 +9,7 @@ import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
+import type {EmptyKind} from "@/components/state-pictures/StatePicture";
 import "./manageTable.css";
 
 // The admin table pattern for manage lists: a toolbar, a fixed-height scroll
@@ -46,17 +47,24 @@ export type ManageTableState = "loading" | "error" | "empty" | "ready";
 
 // The table, its header row and the footer always render; loading, error and
 // empty states fill the body area under the header, centered.
-export function ManageTable({event, state, loadingLabel, emptyMessage, errorMessage, onRetry, error, busy = false, cards = false, label, toolbar, footer, head, children}: {
+export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPicture, onReset, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
     event: PublicEventInfo;
     state: ManageTableState;
     loadingLabel: string;
     emptyMessage: string;
+    // A whole section with nothing in it yet; leave out for a search or filter without results.
+    // What an empty table draws: what is missing, or "search" when a search or the person's filters found nothing.
+    emptyPicture: EmptyKind;
+    // Offered under an empty result of filters: puts them back to the defaults.
+    onReset?: () => void;
     errorMessage: string;
     onRetry: () => void;
     error?: unknown;
     busy?: boolean;
     // On a narrow block every row becomes a card: each cell under its column name (see manageTable.css).
     cards?: boolean;
+    // The block is as tall as its rows (a log that grows) instead of filling the page: no empty field under the last row.
+    fit?: boolean;
     // Names the scroll region; the loading line stands in until a page gives its own.
     label?: string;
     toolbar?: ReactNode;
@@ -64,6 +72,7 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
     head: ReactNode;
     children?: ReactNode;
 }) {
+    const t = useT()
     const ready = state === "ready";
     const scrollRef = useRef<HTMLDivElement>(null);
     const sectionRef = useRef<HTMLElement>(null);
@@ -114,12 +123,13 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
         });
         for (const row of table.querySelectorAll("tbody tr")) {
             [...row.children].forEach((cell, index) => {
-                const name = names[index] ?? "";
+                // A cell across columns (an opened detail) has no column name.
+                const name = (cell as HTMLTableCellElement).colSpan > 1 ? "" : names[index] ?? "";
                 if (cell.getAttribute("data-label") !== name) cell.setAttribute("data-label", name);
             });
         }
     });
-    return <section ref={sectionRef} className={cards ? "event-manage-table event-manage-table--cards" : "event-manage-table"}>
+    return <section ref={sectionRef} className={`event-manage-table${cards ? " event-manage-table--cards" : ""}${fit ? " event-manage-table--fit" : ""}`}>
         {toolbar && <div className="event-manage-table__toolbar">{toolbar}</div>}
         <div ref={scrollRef} className="event-manage-table__scroll" role="region" tabIndex={0} aria-label={label ?? loadingLabel} aria-busy={state === "loading" || busy}>
             <table className={ready ? busy ? "is-busy" : undefined : "is-state"}>
@@ -127,7 +137,8 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
                 {ready ? children : <tbody><tr><td className="event-manage-table__state" colSpan={1000}><div className="event-manage-table__state-view">
                     {state === "loading" ? <EventLoading event={event} label={loadingLabel} />
                         : state === "error" ? <EventLoadError message={errorMessage} onRetry={onRetry} error={error} />
-                            : <EmptyState message={emptyMessage} />}
+                            : <EmptyState message={emptyMessage} picture={emptyPicture}
+                                action={onReset && <button className="ib-btn ib-btn--sm" type="button" onClick={onReset}>{t("common.resetFilters")}</button>} />}
                 </div></td></tr></tbody>}
             </table>
         </div>
@@ -146,6 +157,7 @@ export function ManageTablePagination({event, page, pageSize, total, hasNext, bu
     onNext: () => void;
     onPageSize: (size: number) => void;
 }) {
+    const t = useT()
     const pages = Math.max(1, Math.ceil(total / pageSize));
     return <div className="event-manage-table__footer">
         <div className="event-manage-table__meta">

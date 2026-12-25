@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -12,7 +13,7 @@ import {
 import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {t} from "@/i18n/t";
+import {useModeText} from "./modeText";
 import {formatDateTime} from "./analyticsFormat";
 import {integrityDismissalsKey, integrityFlagsKey, integrityKey, kindLabel} from "./integrityModel";
 import {zoneOffset} from "@/utils/dateTime";
@@ -29,6 +30,8 @@ export function integrityErrorMessage(error: unknown, fallback: string): string 
 export type DismissDraft = {item: IntegrityItem; kind: IntegrityKind; keyValue: string; scope: DismissScope; note: string; busy: boolean; error: string | null; noteError?: string | null};
 
 export function DismissDialog({draft, onChange, onClose, onDone}: {draft: DismissDraft | null; onChange: (patch: Partial<DismissDraft>) => void; onClose: () => void; onDone: () => void}) {
+    const t = useT()
+    const {teamMode} = useModeText();
     const {event} = useManager();
     const queryClient = useQueryClient();
     const id = useId();
@@ -55,7 +58,7 @@ export function DismissDialog({draft, onChange, onClose, onDone}: {draft: Dismis
 
     return <ConfirmDialog open={!!draft} onCancel={onClose} busy={draft?.busy ?? false} busyLabel={t("common.busy.excluding")} error={draft?.error}
         title={t(answer ? "manage.analytics.integrity.dismiss.answerTitle" : "manage.analytics.integrity.dismiss.title")}
-        description={draft ? answer ? t("manage.analytics.integrity.dismiss.answerDescription") : t("manage.analytics.integrity.dismiss.description", {kind: kindLabel(draft.kind)}) : undefined}
+        description={draft ? answer ? t("manage.analytics.integrity.dismiss.answerDescription") : t("manage.analytics.integrity.dismiss.description", {kind: kindLabel(draft.kind, teamMode)}) : undefined}
         subject={draft?.item.ChallengeName} confirmLabel={t("manage.analytics.integrity.dismiss.confirm")} onConfirm={() => void confirm()}>
         {draft && <>
             {answer && <p><code className="event-integrity__value">{draft.keyValue}</code></p>}
@@ -78,6 +81,8 @@ export function DismissDialog({draft, onChange, onClose, onDone}: {draft: Dismis
 }
 
 export function DismissalsPanel() {
+    const t = useT()
+    const {teamMode} = useModeText();
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -106,7 +111,7 @@ export function DismissalsPanel() {
 
     return <>
         <p className="event-integrity__notice">{t("manage.analytics.integrity.dismissals.notice")}</p>
-        <ManageTable cards event={event} state={state} loadingLabel={t("manage.analytics.integrity.dismissals.loading")} errorMessage={t("manage.analytics.integrity.dismissals.loadFailed")}
+        <ManageTable emptyPicture="table" cards event={event} state={state} loadingLabel={t("manage.analytics.integrity.dismissals.loading")} errorMessage={t("manage.analytics.integrity.dismissals.loadFailed")}
             emptyMessage={t("manage.analytics.integrity.dismissals.empty")} onRetry={() => void query.refetch()} error={query.error}
             head={<tr>
                 <th scope="col">{t("manage.analytics.integrity.dismissals.col.kind")}</th>
@@ -119,7 +124,7 @@ export function DismissalsPanel() {
                 <th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.analytics.integrity.col.actions")}</span></th>
             </tr>}>
             <tbody>{items.map(item => <tr key={item.ID}>
-                <td>{kindLabel(item.Kind)}</td>
+                <td>{kindLabel(item.Kind, teamMode)}</td>
                 <td>{item.Key ? <code className="event-integrity__value">{item.Key}</code> : <span className="event-manage-table__dim">{t("manage.analytics.integrity.dismissals.noValue")}</span>}</td>
                 <td>{item.ChallengeName}</td>
                 <td><span className="ib-tag ib-tag--sm">{t(`manage.analytics.integrity.dismiss.scope.${item.Scope}`)}</span></td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useEffect, useEffectEvent, useRef, useState} from "react";
@@ -15,7 +16,6 @@ import {ParticipationStatusEnum} from "@/types/event";
 import {useGuestEvent} from "@/components/event/GuestShell";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {consumeJoinIntent} from "@/utils/joinIntent";
-import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {JoinDialog} from "@/components/event/join/JoinDialog";
@@ -27,6 +27,7 @@ import {JoinPreview} from "@/components/event/join/JoinPreview";
 import {useStaffAccess} from "@/components/event/useStaffAccess";
 
 export default function JoinPage() {
+    const t = useT()
     const router = useRouter();
     const queryClient = useQueryClient();
     const guestEvent = useGuestEvent();
@@ -112,10 +113,9 @@ export default function JoinPage() {
         {checking ? <EventLoading event={event} label={t("join.loading")} />
             : failed ? <EventLoadError message={t("join.loadFailed")} error={identity.error ?? join.error ?? registration.error ?? invitation.error ?? form.error} onRetry={() => void (identity.isError ? identity.refetch() : join.isError ? join.refetch() : registration.isError ? registration.refetch() : invitation.isError ? invitation.refetch() : form.refetch())} />
             : !identity.data ? <SignInRedirect event={event} />
-            : !register?.Allowed ? <EmptyState message={reasonText(register?.Reason ?? "") || t("join.closed")} />
+            : !register?.Allowed ? <EmptyState picture="list" message={reasonText(register?.Reason ?? "") || t("join.closed")} />
             : !form.data?.Enabled && (working || auto) ? <EventLoading event={event} label={t("common.busy.registering")} />
             : <form ref={formRef} className="ib-form" noValidate onSubmit={event => {event.preventDefault(); void submit();}}>
-                <p>{t("join.intro", {name: event?.Name ?? ""})}</p>
                 {form.data?.Enabled && <ParticipantFormFields form={form.data} answers={answers} onChange={setAnswers} errors={fieldErrors} />}
                 {error && <p className="ib-form__error" role="alert">{error}</p>}
                 <EventButton className="ib-btn ib-btn--primary" type="submit" busy={working} busyLabel={t("common.busy.submittingApplication")}>{t(form.data?.Enabled ? "join.submit.action" : "join.confirm.action")}</EventButton>

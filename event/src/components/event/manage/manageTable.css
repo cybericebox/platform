@@ -14,7 +14,9 @@
 .event-manage-table__scroll>table.is-state{height:100%}
 .event-manage-table td.event-manage-table__state,.event-participants-table td.event-manage-table__state{height:100%;padding:0;border-bottom:0;vertical-align:middle}
 .event-manage-table tbody tr:hover td.event-manage-table__state,.event-participants-table tbody tr:hover td.event-manage-table__state{background:transparent}
-.event-manage-table__state-view{position:sticky;left:0;display:flex;width:var(--event-manage-table-view,100%);height:100%;min-height:var(--event-block-state-h,240px);flex-direction:column}
+/* The state fills the whole body under the head and stands in its centre; a body lower than its content scrolls. */
+.event-manage-table__state-view{position:sticky;left:0;display:flex;width:var(--event-manage-table-view,100%);height:100%;flex-direction:column}
+.event-manage-table__state-view>.event-block-state{min-height:auto}
 /* Numeric columns keep tabular figures in the cells; the column names stay in the table's own font. */
 .event-manage-table thead th.ib-num{font-family:inherit}
 .event-manage-table thead th{position:sticky;top:0;z-index:1;padding:var(--ib-3) var(--ib-4);border-bottom:1px solid var(--ib-line);background:var(--ib-surface);color:var(--ib-dim);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);text-align:left;white-space:nowrap}
@@ -103,8 +105,31 @@ tr.is-locked{background:var(--ib-soft)}
   .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:is([data-label=""],:not([data-label]))::before{display:none}
   .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:has(.event-manage-table__actions) .event-manage-table__actions{justify-content:flex-start}
 }
-/* On a phone card rows scroll with the page: a fixed-height block under a tall toolbar would show one card. */
-@media(max-width:640px){
-  .event-manage-table.event-manage-table--cards{height:auto}
-  .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
+/* Cards keep sorting: the sortable column names stay as a row of buttons above the cards. */
+@container event-manage-table (max-width:560px){
+  /* The head is the same while loading, empty and filled, so nothing under it moves when the rows arrive. */
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead{position:static;display:block;width:auto;height:auto;overflow:visible;clip:auto;border-bottom:1px solid var(--ib-line)}
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead>tr{display:flex;flex-wrap:wrap;gap:var(--ib-1) var(--ib-4);padding:var(--ib-3) var(--ib-4)}
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead th{display:none;position:static;padding:0;border:0}
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead th[aria-sort]{display:flex;align-items:center;gap:var(--ib-1);min-height:32px}
+  .event-manage-table__scroll>table.is-state:not(:has(th[aria-sort]))>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* The state takes the room of the rows: a column of the head and the body, the body the rest. */
+  .event-manage-table__scroll>table.is-state{display:flex;flex-direction:column;min-width:0;height:100%}
+  .event-manage-table__scroll>table.is-state>tbody{display:flex;flex:1 1 auto;flex-direction:column}
+  .event-manage-table__scroll>table.is-state>tbody>tr{display:flex;flex:1 1 auto;flex-direction:column}
+  .event-manage-table .event-manage-table__scroll>table.is-state>tbody>tr>td.event-manage-table__state{display:flex;flex:1 1 auto;flex-direction:column;justify-content:center}
 }
+/* On a phone the block is as tall as its toolbar, rows and foot, and the rows scroll with the page: a list with its own
+   scroll holds the finger inside. Loading, empty and error take a tall room, so the rows that arrive do not push much.
+   A table without cards still scrolls sideways. */
+@media(max-width:640px){
+  /* Stronger than a page's own fixed table height. */
+  html .event-manage-table.event-manage-table{height:auto}
+  .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}
+  .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
+  html .event-manage-table__scroll>table.is-state{height:var(--event-analytics-table-h,70dvh)}
+}
+
+/* fit: the block is as tall as its rows, the page scrolls. */
+.event-manage-table.event-manage-table--fit{height:auto;min-height:0}
+.event-manage-table--fit .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}

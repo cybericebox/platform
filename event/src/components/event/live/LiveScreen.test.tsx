@@ -11,12 +11,14 @@ import {applyLiveTemplate} from "./liveTemplates";
 import {withLiveSceneMode} from "./liveScenes";
 
 // Separate screens: the board, the pre-start screen before the start and the finale after the finish.
-const chain = applyLiveTemplate(applyLiveTemplate(withLiveSceneMode(defaultLiveLayout, "separate"), "prestart", "before"), "finale", "finished");
+const chain = applyLiveTemplate(applyLiveTemplate(withLiveSceneMode(defaultLiveLayout(), "separate"), "prestart", "before"), "finale", "finished");
 
 const api = vi.hoisted(() => ({layout: vi.fn(), version: vi.fn(), stages: vi.fn(), results: vi.fn(), user: vi.fn()}));
 vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), getPublishedLiveLayout: api.layout, getLiveLayoutVersion: api.version}));
 vi.mock("@/api/manageStages", () => ({getManageStages: api.stages}));
 vi.mock("@/api/manageResults", async importOriginal => ({...await importOriginal<typeof import("@/api/manageResults")>(), getManageResults: api.results}));
+// the event's header around «no access» has its own tests
+vi.mock("../GuestShell", async importOriginal => ({...await importOriginal<object>(), GuestShell: ({event, children}: {event: {Name: string}; children: React.ReactNode}) => <><header data-testid="event-header">{event.Name}</header>{children}</>}));
 vi.mock("@/api/clientAuth", async importOriginal => ({...await importOriginal<typeof import("@/api/clientAuth")>(), getCurrentUser: api.user}));
 // The stream stays open the whole time: no change comes to reload the snapshot.
 vi.mock("@/utils/eventStream", () => ({useEventStream: () => "live"}));
@@ -50,8 +52,8 @@ beforeEach(() => {
     vi.useFakeTimers({now, shouldAdvanceTime: false});
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     Object.values(api).forEach(fn => fn.mockReset());
-    api.layout.mockResolvedValue(defaultLiveLayout);
-    api.version.mockResolvedValue(defaultLiveLayout.version);
+    api.layout.mockResolvedValue(defaultLiveLayout());
+    api.version.mockResolvedValue(defaultLiveLayout().version);
     api.stages.mockResolvedValue([]);
     api.user.mockResolvedValue(null);
 });
@@ -133,12 +135,12 @@ describe("live screen scenes", () => {
 
     it("shows the frozen scene while the results are frozen, the board without one", async () => {
         api.results.mockResolvedValue(board(true));
-        api.layout.mockResolvedValue({...defaultLiveLayout, scenes: {...defaultLiveLayout.scenes, frozen: {grid: {cols: 12, rows: 8}, widgets: [{id: "ann", type: "announcement", x: 1, y: 1, w: 12, h: 8, props: {text: "Результати заморожено"}}]}}});
+        api.layout.mockResolvedValue({...defaultLiveLayout(), scenes: {...defaultLiveLayout().scenes, frozen: {grid: {cols: 12, rows: 8}, widgets: [{id: "ann", type: "announcement", x: 1, y: 1, w: 12, h: 8, props: {text: "Результати заморожено"}}]}}});
         mountAt(event);
         await advance(1000);
         expect(document.querySelector(".live-widget--announcement")?.textContent).toBe("Результати заморожено");
         cleanup();
-        api.layout.mockResolvedValue(defaultLiveLayout);
+        api.layout.mockResolvedValue(defaultLiveLayout());
         mountAt(event);
         await advance(1000);
         expect(document.querySelector(".live-widget--chart")).not.toBeNull();
@@ -146,7 +148,7 @@ describe("live screen scenes", () => {
 
     it("shows the one screen in every state when the layout has a single screen", async () => {
         api.results.mockResolvedValue(board(false));
-        api.layout.mockResolvedValue({...defaultLiveLayout, scenes: undefined});
+        api.layout.mockResolvedValue({...defaultLiveLayout(), scenes: undefined});
         mountAt(starting);
         await advance(1000);
         expect(document.querySelector(".live-widget--chart")).not.toBeNull();
@@ -156,7 +158,7 @@ describe("live screen scenes", () => {
     it("stays on the board when the hall sees live results during the freeze", async () => {
         const live = {...board(false), Freeze: {BannerText: "", BannerLevel: "warning" as const, Enabled: true, FrozenAt: new Date(now - 600_000).toISOString(), FinishAt: null, OpenedAt: null, Active: true, Applied: false}};
         api.results.mockResolvedValue(live);
-        api.layout.mockResolvedValue({...defaultLiveLayout, scenes: {...defaultLiveLayout.scenes, frozen: {grid: {cols: 12, rows: 8}, widgets: [{id: "ann", type: "announcement", x: 1, y: 1, w: 12, h: 8, props: {text: "Результати заморожено"}}]}}});
+        api.layout.mockResolvedValue({...defaultLiveLayout(), scenes: {...defaultLiveLayout().scenes, frozen: {grid: {cols: 12, rows: 8}, widgets: [{id: "ann", type: "announcement", x: 1, y: 1, w: 12, h: 8, props: {text: "Результати заморожено"}}]}}});
         mountAt(event);
         await advance(1000);
         expect(document.querySelector(".live-widget--announcement")).toBeNull();

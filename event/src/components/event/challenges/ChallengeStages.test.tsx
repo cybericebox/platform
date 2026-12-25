@@ -28,7 +28,7 @@ beforeAll(() => {
 });
 afterEach(() => {cleanup(); Object.values(api).forEach(mock => mock.mockReset());});
 
-const stage = {ID: "55555555-5555-4555-8555-555555555555", Name: "Розминка", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", Returnable: false, State: "closed" as const};
+const stage = {ID: "55555555-5555-4555-8555-555555555555", Name: "Розминка", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", State: "closed" as const};
 const base = {...fixtureChallenge, SolvedAt: null, Infrastructure: false, StageID: stage.ID, MaxAttempts: null, AttemptsLeft: null};
 
 function renderModal(challenge: OwnChallenge, stageValue: BoardStage | null, onRejected = vi.fn(), onAccepted = vi.fn()) {
@@ -37,7 +37,7 @@ function renderModal(challenge: OwnChallenge, stageValue: BoardStage | null, onR
     </QueryClientProvider>);
     return onRejected;
 }
-const flag = () => screen.getByLabelText("Прапор") as HTMLInputElement;
+const flag = () => screen.getByLabelText("Відповідь") as HTMLInputElement;
 async function send(answer: string) {
     fireEvent.change(flag(), {target: {value: answer}});
     await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
@@ -46,8 +46,8 @@ async function send(answer: string) {
 describe("a task of a closed stage", () => {
     it("keeps the text but takes no answers and opens no new hints", () => {
         renderModal({...base, Closed: true, Hints: [{ID: "h1", Level: "nudge", Cost: 10, Unlocked: false, Content: null, UnlockedAt: null, UnlockedByName: ""}]}, stage);
-        expect(screen.getByText(/Етап закрито: відповіді та підказки більше не приймаються/)).toBeTruthy();
-        expect(screen.queryByLabelText("Прапор")).toBeNull();
+        expect(screen.getByText(/Частину закрито: відповіді та підказки більше не приймаються/)).toBeTruthy();
+        expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Відкрити"})).toBeNull();
         expect(screen.getAllByText("Закрито").length).toBeGreaterThan(0);
     });
@@ -58,49 +58,22 @@ describe("a task of a closed stage", () => {
     });
 });
 
-describe("a returnable stage after it ended", () => {
-    const ended = {...stage, Returnable: true};
-
-    it("says answers are checked but not rated, and a correct one is not announced as points", async () => {
-        api.submit.mockResolvedValue({Correct: true, FirstSolve: false, Practice: true});
-        const onAccepted = vi.fn();
-        const onRejected = renderModal(base, ended, vi.fn(), onAccepted);
-        expect(screen.getByText("Етап завершено. Відповіді перевіряються, але в рейтинг не йдуть.")).toBeTruthy();
-        await send("ICE{ok}");
-        expect(screen.getByText("Розвʼязано (практика, без балів)")).toBeTruthy();
-        expect(screen.queryByText(/^\+/)).toBeNull();
-        expect(onAccepted).toHaveBeenCalledWith(base.EventChallengeID, {Correct: true, FirstSolve: false, Practice: true});
-        expect(onRejected).not.toHaveBeenCalled();
-    });
-
-    it("shows the practice solve with its own wording", () => {
-        renderModal({...base, Practice: true}, ended);
-        expect(screen.getAllByText("Розвʼязано (практика, без балів)").length).toBeGreaterThan(0);
-        expect(screen.queryByLabelText("Прапор")).toBeNull();
-        expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
-    });
-});
-
 describe("a stage that closes while the modal is open", () => {
     it("shows why the answer was refused and refreshes the board", async () => {
         api.submit.mockRejectedValue(new ParticipantChallengeError(409, ApiErrorCode.StageClosed));
         // not closed as far as this task knows: the form is there and the server decides
-        const onRejected = renderModal(base, {...stage, State: "closed", Returnable: false} as typeof stage, vi.fn());
+        const onRejected = renderModal(base, {...stage, State: "closed"} as typeof stage, vi.fn());
         await send("ICE{x}");
-        expect(screen.getByText("Етап закрито: відповіді більше не приймаються.")).toBeTruthy();
+        expect(screen.getByText("Частину закрито: відповіді більше не приймаються.")).toBeTruthy();
         expect(onRejected).toHaveBeenCalled();
     });
 });
 
 describe("the tile of a stage task", () => {
     const open = vi.fn();
-    it("marks a closed task and a practice solve", () => {
+    it("marks a closed task", () => {
         render(<ChallengeTile challenge={{...base, Closed: true}} onOpen={open} />);
         expect(screen.getByRole("button").getAttribute("aria-label")).toContain("закрито");
-        cleanup();
-        render(<ChallengeTile challenge={{...base, Practice: true}} onOpen={open} />);
-        expect(screen.getByRole("button").className).toContain("is-closed");
-        expect(screen.getByRole("button").getAttribute("aria-label")).toContain("Розвʼязано · не враховується в рейтингу");
     });
 
     it("keeps the solved state of a closed task", () => {
@@ -111,13 +84,12 @@ describe("the tile of a stage task", () => {
 });
 
 
-it("retains a returnable stage task's description and practice meaning while withdrawing legacy cached runtime access", () => {
+it("retains a closed stage task's description while withdrawing legacy cached runtime access", () => {
     const challenge = {...base, Infrastructure: true, Lab: runningLab, Snapshot: {...base.Snapshot, description: plainTextRichText("Retained task description")}};
     const client = new QueryClient();
     client.setQueryData(["event-challenge-lab", "participant", "e", challenge.EventChallengeID], {...runtimeFixture, Access: [{Device: "web", Port: 80, Protocol: "http", URL: "https://runtime.test"}]});
-    render(<QueryClientProvider client={client}><ChallengeModal challenge={challenge} stage={{...stage, Returnable: true}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints onClose={() => {}} onAccepted={() => {}} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><ChallengeModal challenge={challenge} stage={stage} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints onClose={() => {}} onAccepted={() => {}} /></QueryClientProvider>);
     expect(screen.getByText("Retained task description")).toBeTruthy();
-    expect(screen.getByText("Етап завершено. Відповіді перевіряються, але в рейтинг не йдуть.")).toBeTruthy();
     expect(screen.getByText("Середовище закрито.")).toBeTruthy();
     expect(screen.queryByText("https://runtime.test")).toBeNull();
     expect(screen.queryByRole("button", {name: "Відкрити сервіс"})).toBeNull();

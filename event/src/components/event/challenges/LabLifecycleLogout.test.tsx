@@ -24,7 +24,7 @@ vi.mock("@/api/moderatorsBoard", async original => ({...await original<typeof im
 vi.mock("@/api/manageLabs", async original => ({...await original<typeof import("@/api/manageLabs")>(), getModeratorChallengeLab: () => api.runtime()}));
 vi.mock("@/api/taskOpenedBeacon", () => ({reportTaskOpened: () => {}}));
 vi.mock("@/components/event/EventCountdown", () => ({EventCountdown: () => null}));
-vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => api.moderators ? null : ({event, participantInfo: {}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2}})}));
+vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => api.moderators ? null : ({event, participantInfo: {BoardView: "tiles"}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2}})}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => api.moderators ? event : null}));
 vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () => null}));
 vi.mock("@/components/event/vpn/EventVpn", () => ({useEventVpn: () => ({available: false, openVpn: () => {}}), EventVpnProvider: ({children}: {children: React.ReactNode}) => children, VpnHeaderButton: () => null}));
@@ -58,7 +58,7 @@ beforeAll(() => {
     HTMLDialogElement.prototype.close = function() {this.removeAttribute("open"); this.dispatchEvent(new Event("close"));};
 });
 afterAll(() => {vi.unstubAllGlobals();});
-afterEach(() => {cleanup(); vi.clearAllMocks(); api.board.mockReset(); api.runtime.mockReset(); api.submit.mockReset(); api.moderators = false;});
+afterEach(() => {window.history.replaceState(null, "", "/"); cleanup(); vi.clearAllMocks(); api.board.mockReset(); api.runtime.mockReset(); api.submit.mockReset(); api.moderators = false;});
 
 describe("pending lifecycle work across actual account-menu logout", () => {
     it.each([{moderators: false, failedSubmission: false}, {moderators: true, failedSubmission: false}, {moderators: false, failedSubmission: true}])("does not recreate board/runtime/submission authority after clear ($moderators, failed=$failedSubmission)", async ({moderators, failedSubmission}) => {
@@ -71,24 +71,30 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         api.runtime.mockReturnValue(runtimeReply.promise);
         api.submit.mockReturnValue(submissionReply.promise);
         client.setQueryData(["event-challenge-lab", moderators ? "moderators" : "participant", event.EventID, question.EventChallengeID], runtimeFixture);
+        // The moderators board is the list of big tasks: open the task that holds the question first (a module with a
+        // stand opens on its intro, so the address names the question).
+        if (moderators) window.history.replaceState(null, "", `/challenges?task=${encodeURIComponent(question.EventExerciseID ?? question.EventChallengeID)}&q=${question.EventChallengeID}`);
         render(<QueryClientProvider client={client}><Session /></QueryClientProvider>);
-        fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
-        fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{ok}"}});
+        // Participants open the tile's dialog; the moderators board opens the question in the page itself.
+        if (!moderators) fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
+        else await screen.findByLabelText("Відповідь");
+        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "ICE{ok}"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));
         api.board.mockReturnValue(boardReply.promise);
         void client.refetchQueries({queryKey: [moderators ? "event-moderators-board" : "event-own-challenges", event.EventID], exact: true});
         // The modal blocks the account menu: close its UI while the request is still pending.
-        fireEvent.click(screen.getByRole("button", {name: t("common.close")}));
-        fireEvent.click(screen.getByRole("button", {name: t("account.menu")}));
-        await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Вийти"}));});
+        // The moderators board shows the question in the page: there is no dialog to close.
+        if (!moderators) fireEvent.click(screen.getByRole("button", {name: t("common.close")}));
+        fireEvent.keyDown(screen.getByRole("button", {name: t("accountMenu.label")}), {key: "ArrowDown"});
+        await act(async () => {fireEvent.click(screen.getByRole("menuitem", {name: "Вийти"}));});
         expect(screen.getByText("Signed out")).toBeTruthy();
         expect(client.getQueryCache().getAll()).toHaveLength(0);
         await act(async () => {
             boardReply.resolve(moderators ? initial.Challenges : initial);
             runtimeReply.resolve(runtime);
             if (failedSubmission) submissionReply.reject(new ParticipantChallengeError(409, ApiErrorCode.StageClosed));
-            else submissionReply.resolve(moderators ? {Correct: true, FirstSolve: true, Lab: completedLab}
-                : {Correct: true, FirstSolve: true, Practice: false, Lab: completedLab});
+            else submissionReply.resolve(moderators ? {Correct: true, FirstSolve: true, LastAnswer: null, Lab: completedLab}
+                : {Correct: true, FirstSolve: true, LastAnswer: null, Lab: completedLab});
         });
         expect(client.getQueryCache().getAll()).toHaveLength(0);
         expect(client.getQueryDefaults(["event-lab-lifecycle", moderators ? "moderators" : "participant", event.EventID, runningLab.ID])).toEqual({});
@@ -105,8 +111,8 @@ it("pending runtime retry cannot recreate board authority after actual account-m
     fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
     fireEvent.click(await screen.findByRole("button", {name: "Спробувати ще раз"}));
     await waitFor(() => expect(api.runtime).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole("button", {name: t("account.menu")}));
-    fireEvent.click(screen.getByRole("button", {name: "Вийти"}));
+    fireEvent.keyDown(screen.getByRole("button", {name: t("accountMenu.label")}), {key: "ArrowDown"});
+    fireEvent.click(screen.getByRole("menuitem", {name: "Вийти"}));
     await screen.findByText("Signed out");
     await act(async () => retried.resolve(runtime));
     expect(client.getQueryCache().getAll()).toHaveLength(0);

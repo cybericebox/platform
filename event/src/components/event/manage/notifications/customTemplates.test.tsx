@@ -101,7 +101,7 @@ describe("Custom template: editor", () => {
         wrap(<CustomTemplateEditor channel="in_app" />);
         expect((screen.getByRole("checkbox", {name: "Електронна пошта"}) as HTMLInputElement).checked).toBe(false);
         expect((screen.getByRole("checkbox", {name: "У застосунку"}) as HTMLInputElement).checked).toBe(true);
-        expect(screen.getByRole("link", {name: /Сповіщення на сайті/}).getAttribute("href")).toBe("/manage/notifications");
+        expect(screen.getByRole("link", {name: /Шаблони на сайті/}).getAttribute("href")).toBe("/manage/notifications");
         const title = await screen.findByRole("textbox", {name: "Заголовок"});
         title.textContent = "Старт о 10:00";
         fireEvent.input(title);

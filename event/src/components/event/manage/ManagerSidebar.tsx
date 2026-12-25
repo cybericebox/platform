@@ -1,27 +1,29 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Fragment, useEffect, useState, type RefObject} from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowLeft,
   Bell,
   BellRing,
   Cog,
   FileDown,
   Flag,
+  History,
   Handshake,
   LayoutTemplate,
   ListChecks,
+  Scale,
   Medal,
   Target,
   UserSearch,
   CalendarDays,
+  Clock,
   ChartNoAxesCombined,
   ClipboardList,
   Gauge,
   ShieldCheck,
-  TrendingUp,
   ChevronDown,
   FilePenLine,
   FileText,
@@ -39,17 +41,16 @@ import {
   Settings2,
   SlidersHorizontal,
   Trophy,
-  UserRound,
-  Users,
   UsersRound,
   X,
   type LucideIcon,
   Puzzle,
   Cpu,
-  MessagesSquare,
   MailCheck,
   KeyRound,
+  ShieldUser,
 } from "lucide-react";
+import {isJuryView} from "./managerContext";
 import type {ManagePage} from "@/api/manage";
 import type {AnalyticsAccess} from "@/api/manageAnalytics";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -61,21 +62,25 @@ import {readAdminReturn} from "@/utils/returnOrigin";
 import {adminOrigin} from "@/utils/origins";
 import {showIntegrity} from "@/utils/origins";
 
-type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; teamsOnly?: boolean; infrastructureOnly?: boolean; sensitiveOnly?: boolean};
+// requires: the event key the page is declared with; without a list of keys (an older backend) whoever may manage sees it.
+type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; analyticsOnly?: boolean; soloLabel?: string; soloIcon?: LucideIcon; requires?: string};
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
 // Pause: return it to the navigation once an event pause mechanism exists.
-const groups: Group[] = [
+const groups = (): Group[] => [
     {id: "event", label: t("manage.nav.group.event"), icon: Flag, items: [
+        {href: "/manage/now", label: t("manage.nav.now"), icon: Clock},
         {href: "/manage/settings", label: t("manage.nav.settings"), icon: Settings2},
         {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
         {href: "/manage/participation-settings", label: t("manage.nav.participationSettings"), icon: UsersRound},
         {href: "/manage/schedule", label: t("manage.nav.schedule"), icon: CalendarDays},
+        {href: "/manage/staff", label: t("manage.nav.staff"), icon: ShieldUser, requires: "event.staff.read"},
+        {href: "/manage/journal", label: t("manage.nav.eventJournal"), icon: History},
     ]},
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
         {href: "/manage/registration", label: t("manage.nav.registration"), icon: FilePenLine},
-        {href: "/manage/participants", label: t("manage.nav.participants"), icon: UserRound},
-        {href: "/manage/teams", label: t("manage.nav.teams"), icon: Users, teamsOnly: true},
+        {href: "/manage/people", label: t("manage.nav.people"), icon: UsersRound},
+        {href: "/manage/surveys", label: t("manage.nav.surveys"), icon: ClipboardList},
     ]},
     {id: "challenges", label: t("manage.nav.group.challenges"), icon: Target, items: [
         {href: "/manage/exercises", label: t("manage.nav.exercises"), icon: Puzzle},
@@ -85,6 +90,9 @@ const groups: Group[] = [
         {href: "/manage/labs", label: t("manage.nav.labs"), icon: Server, infrastructureOnly: true},
         {href: "/manage/resources", label: t("manage.nav.resources"), icon: Cpu, infrastructureOnly: true},
         {href: "/manage/submissions", label: t("manage.nav.submissions"), icon: ListChecks},
+        {href: "/manage/fairplay", label: t("manage.nav.fairplay"), icon: Scale, sensitiveOnly: true},
+        // Beside fair play, with the access it had among the analytics pages.
+        ...(showIntegrity ? [{href: "/manage/analytics/integrity", label: t("manage.nav.analytics.integrity"), icon: ShieldCheck, sensitiveOnly: true, analyticsOnly: true}] : []),
     ]},
     {id: "pages", label: t("manage.nav.pages"), icon: LayoutTemplate, items: [
         {href: "/manage/content/landing", label: t("manage.nav.landing"), icon: FileText},
@@ -94,17 +102,12 @@ const groups: Group[] = [
         {href: "/manage/live", label: t("manage.nav.live"), icon: MonitorPlay},
         {href: "/manage/results-settings", label: t("manage.nav.resultsSettings"), icon: Cog},
     ]},
-    // Shown only to the viewers with analytics access (§7); “Stands” needs infrastructure, “Integrity” the sensitive level.
+    // Shown only to the viewers with analytics access (§7). In an individual event «Команди» is «Учасники».
     {id: "analytics", label: t("manage.nav.group.analytics"), icon: ChartNoAxesCombined, items: [
-        {href: "/manage/analytics", label: t("manage.nav.analyticsOverview"), icon: Gauge},
-        {href: "/manage/analytics/participants", label: t("manage.nav.analytics.participants"), icon: UserSearch},
+        {href: "/manage/analytics", label: t("manage.nav.analytics.run"), icon: Gauge},
         {href: "/manage/analytics/tasks", label: t("manage.nav.analytics.tasks"), icon: ClipboardList},
-        {href: "/manage/analytics/progress", label: t("manage.nav.analytics.progress"), icon: TrendingUp},
-        {href: "/manage/analytics/stands", label: t("manage.nav.analytics.stands"), icon: Server, infrastructureOnly: true},
-        {href: "/manage/analytics/usage", label: t("manage.nav.analytics.usage"), icon: Activity, infrastructureOnly: true},
-        ...(showIntegrity ? [{href: "/manage/analytics/integrity", label: t("manage.nav.analytics.integrity"), icon: ShieldCheck, sensitiveOnly: true}] : []),
-        {href: "/manage/analytics/communications", label: t("manage.nav.analytics.communications"), icon: MessagesSquare},
-        {href: "/manage/analytics/report", label: t("manage.nav.analytics.report"), icon: FileDown},
+        {href: "/manage/analytics/teams", label: t("manage.nav.analytics.teams"), soloLabel: t("manage.nav.analytics.teamsSolo"), soloIcon: UserSearch, icon: UsersRound},
+        {href: "/manage/analytics/summary", label: t("manage.nav.analytics.summary"), icon: FileDown},
     ]},
     // Three blocks split by thin dividers: actions, settings (templates + notification settings), log.
     {id: "notifications", label: t("manage.nav.group.notifications"), icon: Bell, items: [
@@ -117,13 +120,13 @@ const groups: Group[] = [
     ]},
 ];
 
-const itemHrefs = groups.flatMap(group => group.items.map(item => item.href));
+const itemHrefs = () => groups().flatMap(group => group.items.map(item => item.href));
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 // An item is current on its own address and below it, unless a longer item address matches better
 // (“Overview” analytics is not current on “Participants” analytics).
 function isCurrent(pathname: string, href: string) {
-    return within(pathname, href) && !itemHrefs.some(other => other.length > href.length && within(pathname, other));
+    return within(pathname, href) && !itemHrefs().some(other => other.length > href.length && within(pathname, other));
 }
 
 // A cut-off label shows its full text (and page state) in our tooltip on hover.
@@ -131,7 +134,7 @@ function SideLabel({text, hint = text}: {text: string; hint?: string}) {
     return <EventTooltip content={hint} className="event-manage-sidebar__tip" truncated>{() => <span className="ib-admin-side__label">{text}</span>}</EventTooltip>;
 }
 
-export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, platformStaff = false, infrastructureAllowed, analytics, onRetryPages, onNavigate}: {
+export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, keys, platformStaff = false, infrastructureAllowed, analytics, reportCount = 0, onRetryPages, onNavigate}: {
     asideRef?: RefObject<HTMLElement | null>;
     // Narrow screens show the sidebar as a modal drawer.
     drawerOpen?: boolean;
@@ -140,18 +143,24 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     pages?: ManagePage[];
     pagesError: boolean;
     canManage: boolean;
+    // The event keys of the caller (GET /manage/access); absent from an older backend.
+    keys?: string[];
     // Platform staff see the way back to the platform panel even without a `?from=`.
     platformStaff?: boolean;
     infrastructureAllowed: boolean;
     // What the viewer may see of the analytics; without it the group is hidden.
     analytics?: AnalyticsAccess;
+    // Appeals and problem reports without an answer: a number beside «Чесна гра», none when there are none.
+    reportCount?: number;
     onRetryPages: () => void;
     onNavigate: () => void;
 }) {
     // The group holding the current page starts open; the reader can open others.
-    const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
-    const teamMode = event.Participation === 1;
-    const showItem = (item: Item) => (!item.teamsOnly || teamMode) && (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive);
+    const t = useT()
+    const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups().find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
+    // A juror who is no organiser sees the page of fair play only.
+    const jury = isJuryView(keys);
+    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.analyticsOnly || !!analytics?.Sections) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
     const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
@@ -170,10 +179,10 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
             <EventTooltip content={t("manage.shell.closeMenu")} silent>{() => <button className="ib-admin-side__close" type="button" aria-label={t("manage.shell.closeMenu")} onClick={onNavigate}><X size={18} /></button>}</EventTooltip>
         </div>
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
-            <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>
-            {groups.filter(group => group.id !== "analytics" || analytics?.Sections).map(group => {
-                const isOpen = openGroupID === group.id;
-                const items = group.items.filter(showItem);
+            {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
+            {groups().filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
+                const isOpen = jury || openGroupID === group.id;
+                const items = group.items.filter(showItem).map(item => event.Participation === 1 || !item.soloLabel ? item : {...item, label: item.soloLabel, icon: item.soloIcon ?? item.icon});
                 return <section className="ib-admin-side__section" key={group.id}>
                     <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`event-manage-group-${group.id}`} onClick={() => setOpenGroupID(current => current === group.id ? null : group.id)}>
                         <group.icon size={16} aria-hidden="true" /><span className="ib-admin-side__label">{group.label}</span><ChevronDown size={15} aria-hidden="true" />
@@ -181,7 +190,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
                     <div id={`event-manage-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
                         {items.map(item => <Fragment key={item.href}>
                             {item.dividerBefore && <hr className="ib-admin-side__divider" />}
-                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} /></Link>
+                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} />{item.href === "/manage/fairplay" && reportCount > 0 && <span className="ib-admin-side__draft"><span aria-hidden="true">{reportCount}</span><span className="ib-sr">{t("manage.fairplay.waiting", {count: reportCount})}</span></span>}</Link>
                         </Fragment>)}
                         {group.id === "pages" && <>
                             {[...(pages ?? [])].sort(comparePageOrder).map(page => {

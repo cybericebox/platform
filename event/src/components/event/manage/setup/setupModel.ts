@@ -49,13 +49,17 @@ export function buildSetupSteps({config, lifecycle, attachments, content, mail, 
     if (attachments) {
         const active = attachments.filter(item => item.Status === 0);
         const blocked = active.filter(item => infrastructureMismatch(item, config.InfrastructureAllowed));
+        // The same count as «Зараз»: a task participants will not see is not ready.
+        const hidden = active.reduce((sum, item) => sum + Math.max(0, (item.ChallengeCount ?? 0) - (item.PublishedCount ?? 0)), 0);
         steps.push(blocked.length > 0
             ? {id: "challenges", status: "blocked", href: "/manage/exercises", detail: "challengesBlocked", vars: {count: blocked.length}}
             : active.length === 0
                 ? {id: "challenges", status: "todo", href: "/manage/exercises", detail: "challengesNone"}
-                : {id: "challenges", status: "done", href: "/manage/exercises", detail: "challengesReady", vars: {count: active.length}});
+                : hidden > 0
+                    ? {id: "challenges", status: "todo", href: "/manage/exercises", detail: "challengesHidden", vars: {count: hidden}}
+                    : {id: "challenges", status: "done", href: "/manage/exercises", detail: "challengesReady", vars: {count: active.length}});
         const unseen = (challenges ?? []).filter(challenge => challenge.Hints.length > 0
-            && (config.HintsDisabled || !challenge.HintsEnabled || challenge.Hints.every(hint => hint.Cost === 0))).length;
+            && (!challenge.HintsEnabled || challenge.Hints.every(hint => hint.Cost === 0))).length;
         if (unseen > 0) steps[steps.length - 1].warning = {detail: "challengesHints", vars: {count: unseen}};
 
         // Lab tasks need a reservation the platform administrator makes.

@@ -63,7 +63,7 @@ describe("Emails, list", () => {
         expect(screen.queryByRole("link", {name: "Захід завершено"})).toBeNull();
         expect(screen.getByRole("link", {name: "Нагадування про старт"})).toBeTruthy();
         fireEvent.change(screen.getByRole("searchbox"), {target: {value: "xyz"}});
-        expect(screen.getByText("За цим запитом нічого не знайдено.")).toBeTruthy();
+        expect(screen.getByText("Шаблонів не знайдено")).toBeTruthy();
     });
 });
 

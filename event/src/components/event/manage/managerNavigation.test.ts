@@ -8,18 +8,24 @@ describe("manager location titles", () => {
     });
 
     it("keeps the list and journal titles", () => {
-        expect(managerLocationTitle("/manage/email", [])).toBe("Електронні листи");
+        expect(managerLocationTitle("/manage/email", [])).toBe("Шаблони листів");
         expect(managerLocationTitle("/manage/mail-journal", [])).toBe("Журнал надсилання");
     });
 
     it("shows the section and the page as a trail", () => {
-        expect(managerCrumbs("/manage/exercise-groups", [])?.map(crumb => crumb.label)).toEqual(["Завдання", "Групи й порядок"]);
+        expect(managerCrumbs("/manage/exercise-groups", [])?.map(crumb => crumb.label)).toEqual(["Модулі", "Вигляд і порядок"]);
         expect(managerCrumbs("/manage/analytics/tasks", [])?.[0].label).toBe("Аналітика");
         expect(managerCrumbs("/manage/broadcasts/new", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/broadcasts", undefined]);
         expect(managerCrumbs("/manage/email/custom/new", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/email", undefined]);
         expect(managerCrumbs("/manage/email/custom/new", [])?.at(-1)?.label).toBe("Новий власний шаблон");
         expect(managerCrumbs("/manage/notifications/custom/0190c6a4-0000-7000-8000-000000000001", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/notifications", undefined]);
         expect(managerCrumbs("/manage/notifications/custom/0190c6a4-0000-7000-8000-000000000001", [])?.at(-1)?.label).toBe("Власний шаблон");
+    });
+
+    it("names the analytics pages after the participation mode, and integrity under the tasks", () => {
+        expect(managerCrumbs("/manage/analytics/teams", [])?.map(crumb => crumb.label)).toEqual(["Аналітика", "Команди"]);
+        expect(managerCrumbs("/manage/analytics/teams", [], false)?.map(crumb => crumb.label)).toEqual(["Аналітика", "Учасники"]);
+        expect(managerCrumbs("/manage/analytics/integrity", [])?.map(crumb => crumb.label)).toEqual(["Модулі", "Доброчесність"]);
     });
 
     it("shows a top-level page as a single name", () => {

@@ -1,7 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type InputHTMLAttributes} from "react";
-import {t} from "@/i18n/t";
 
 type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
     // Controlled reveal state, so a password + confirmation pair shows / hides together.
@@ -13,6 +13,7 @@ type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & 
 
 // ds-v2 .ib-input-wrap--password: input + “Show” / “Hide” text button (as in id-frontend).
 export function PasswordInput({className = "event-manage-input", shown: shownProp, onShownChange, writeOnly = false, ...props}: PasswordInputProps) {
+    const t = useT()
     const [shownState, setShownState] = useState(false);
     const shown = shownProp ?? shownState;
     return <div className="ib-input-wrap ib-input-wrap--password">

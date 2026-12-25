@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 
@@ -38,6 +39,7 @@ interface Props {
  * insertion happens on click / Enter via `onSelect`.
  */
 export function VariablePickerMenu({ variables, onSelect, onClose, values, initialQuery = "", className }: Props) {
+  const t = useT()
   const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -48,7 +50,8 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
       label: variableLabel(variable),
       example: values?.[variable.name] ?? variable.example,
     })),
-    [variables, values],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    [t, variables, values],
   );
 
   const filtered = useMemo(() => {

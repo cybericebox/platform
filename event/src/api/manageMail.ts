@@ -3,6 +3,9 @@ import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
 import {parseNumberInput} from "@/components/ui/EventNumberInput";
+import {list} from "@/api/wire";
+import {addSortParams} from "@/components/event/manage/journalSort";
+import type {TableSort} from "@/components/event/manage/tableFilterModel";
 
 // W7 “Mail”: event sender and reply-to identity, start reminder,
 // optional event SMTP and the delivery journal (spec 2026-09-29 §6).
@@ -11,19 +14,19 @@ export type MailTLSMode = "starttls" | "tls";
 // An event knows two routes: its own SMTP and the platform. The server-config
 // fallback is not an event concept: the backend reports it as the platform.
 export type MailTransport = "event" | "platform";
-export type MailResult = "done" | "error" | "deferred";
+export type MailResult = "done" | "skipped" | "error" | "deferred";
 
 export const tlsModeOptions: {value: MailTLSMode; label: string}[] = [
     {value: "starttls", label: "STARTTLS (587)"},
     {value: "tls", label: "TLS (465)"},
 ];
 export const defaultPortByTLSMode: Record<MailTLSMode, number> = {starttls: 587, tls: 465};
-export const mailTransportLabels: Record<MailTransport, string> = {event: t("manage.mail.transport.event"), platform: t("manage.mail.transport.platform")};
-export const mailResultLabels: Record<MailResult, string> = {done: t("manage.mail.result.done"), error: t("manage.mail.result.error"), deferred: t("manage.mail.result.deferred")};
+export const mailTransportLabels = (): Record<MailTransport, string> => ({event: t("manage.mail.transport.event"), platform: t("manage.mail.transport.platform")});
+export const mailResultLabels = (): Record<MailResult, string> => ({done: t("manage.mail.result.done"), skipped: t("manage.mail.result.skipped"), error: t("manage.mail.result.error"), deferred: t("manage.mail.result.deferred")});
 
 export function mailTransportLabel(value: string): string {
-    if (value === "env") return mailTransportLabels.platform;
-    return mailTransportLabels[value as MailTransport] ?? (value || "—");
+    if (value === "env") return mailTransportLabels().platform;
+    return mailTransportLabels()[value as MailTransport] ?? (value || "—");
 }
 
 const smtpSchema = z.object({
@@ -36,9 +39,9 @@ const smtpSchema = z.object({
 // The limits in effect for the event's own SMTP (saved, else none) and the
 // messages it delivered in the last 24 hours.
 const limitsSchema = z.object({
-    PerSecond: z.number().default(0), DailyQuota: z.number().int().default(0),
+    PerSecond: z.number().nullish().transform(value => value ?? 0), DailyQuota: z.number().int().nullish().transform(value => value ?? 0),
     PerSecondSource: z.enum(["saved", "env", "none"]).catch("none"), DailyQuotaSource: z.enum(["saved", "env", "none"]).catch("none"),
-    Used24h: z.number().int().default(0),
+    Used24h: z.number().int().nullish().transform(value => value ?? 0),
 });
 const partySchema = z.object({Name: z.string().nullable().transform(value => value ?? ""), Address: z.string().nullable().transform(value => value ?? "")});
 const identitySchema = z.object({Sender: partySchema, ReplyTo: partySchema});
@@ -57,14 +60,16 @@ const settingsSchema = z.object({
     Limits: limitsSchema.default({PerSecond: 0, DailyQuota: 0, PerSecondSource: "none", DailyQuotaSource: "none", Used24h: 0}),
 });
 const testResultSchema = z.object({
-    Sent: z.boolean(), Recipient: z.string().default(""), Transport: z.string().default(""), Error: z.string().default(""),
+    Sent: z.boolean(), Recipient: z.string().nullish().transform(value => value ?? ""), Transport: z.string().nullish().transform(value => value ?? ""), Error: z.string().nullish().transform(value => value ?? ""),
 });
 const text = z.string().nullish().transform(value => value ?? "");
 const targetSchema = z.object({
-    Channel: z.string(), Status: z.string(), Error: z.string().default(""), Attempts: z.number().int().default(0),
-    Transport: z.string().default(""), Recipient: z.string().default(""), FallbackError: z.string().default(""),
+    Channel: z.string(), Status: z.string(), Error: z.string().nullish().transform(value => value ?? ""), Attempts: z.number().int().nullish().transform(value => value ?? 0),
+    Transport: z.string().nullish().transform(value => value ?? ""), Recipient: z.string().nullish().transform(value => value ?? ""), FallbackError: z.string().nullish().transform(value => value ?? ""),
     // Machine class of the SMTP failure and its reply code; "" for old rows and non-SMTP errors.
     ErrorKind: text, ErrorCode: text, FallbackErrorKind: text, FallbackErrorCode: text,
+    // The platform's own reason of a skipped, put off or failed target; "" from an older server and for a server reply.
+    ReasonCode: text, FallbackReasonCode: text,
     // For in-app targets Recipient is the user's email and RecipientName their name.
     RecipientName: text,
     UpdatedAt: z.string(),
@@ -80,7 +85,7 @@ const journalItemSchema = z.object({
     Targets: z.array(targetSchema).nullable().optional().transform(value => value ?? []),
 });
 const journalPageSchema = z.object({
-    Total: z.number().int(), Items: z.array(journalItemSchema), NextCursor: z.string().nullable().optional(),
+    Total: z.number().int(), Items: list(journalItemSchema), NextCursor: z.string().nullable().optional(),
 });
 
 export type MailParty = z.infer<typeof partySchema>;
@@ -195,7 +200,7 @@ export function mailJournalTypes(signalTypes: string[]): string[] {
 
 // Delivery result of a journal target: sent, failed or waiting for a send limit.
 export function targetResult(target: MailJournalTarget | null): MailResult | null {
-    return target?.Status === "done" || target?.Status === "error" || target?.Status === "deferred" ? target.Status : null;
+    return target?.Status === "done" || target?.Status === "skipped" || target?.Status === "error" || target?.Status === "deferred" ? target.Status : null;
 }
 
 export const mailDispatchStatuses = ["pending", "started", "done", "error"] as const;
@@ -232,6 +237,29 @@ export function smtpErrorLine(kind: string, code: string, raw: string): {text: s
     if (!(smtpErrorKinds as readonly string[]).includes(kind)) return {text: raw, technical: ""};
     const key = kind === "smtp_other" ? (code ? "manage.mail.journal.smtpError.otherCode" : "manage.mail.journal.smtpError.other") : `manage.mail.journal.smtpError.${kind.slice(5)}`;
     return {text: t(key, {code}), technical: raw};
+}
+
+// The platform's own reasons (ReasonCode of a journal target).
+export const mailReasonCodes = [
+    "skipped_reserved_domain",
+    "deferred_quota",
+    "deferred_rate",
+    "no_template",
+    "event_deleted",
+    "template_render_failed",
+    "inline_images_too_large",
+    "event_sender_invalid",
+    "mail_not_configured",
+    "smtp_password_unreadable",
+    "smtp_destination_blocked",
+] as const;
+// Their stored text adds nothing to the code (and is Ukrainian whatever the language shown).
+const silentReasons: readonly string[] = ["skipped_reserved_domain", "deferred_quota", "deferred_rate", "no_template", "event_deleted"];
+
+// The line of a journal error: the platform's reason when its code is known, else what the SMTP kind or the raw text says.
+export function deliveryErrorLine(reason: string, kind: string, code: string, raw: string): {text: string; technical: string} {
+    if (!(mailReasonCodes as readonly string[]).includes(reason)) return smtpErrorLine(kind, code, raw);
+    return {text: t(`manage.mail.journal.reasonCode.${reason}`), technical: silentReasons.includes(reason) ? "" : raw};
 }
 
 // The kind and reply code of a raw SMTP error, as the daemon classifies journal errors
@@ -291,7 +319,9 @@ export async function testEventMailSMTP(eventID: string, input: SMTPInput | null
     return request(eventID, "mail/smtp/test", testResultSchema, "POST", input ?? {});
 }
 
-export async function getEventMailJournal(eventID: string, filters: MailJournalFilters, cursor: string | null, limit = mailJournalPageSize): Promise<MailJournalPage> {
-    const query = mailJournalQueryParams(filters, cursor, limit).toString();
+export async function getEventMailJournal(eventID: string, filters: MailJournalFilters, cursor: string | null, limit = mailJournalPageSize, sort?: TableSort): Promise<MailJournalPage> {
+    const params = mailJournalQueryParams(filters, cursor, limit);
+    addSortParams(params, sort);
+    const query = params.toString();
     return request(eventID, `mail/journal?${query}`, journalPageSchema);
 }

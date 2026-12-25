@@ -1,10 +1,13 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
-import {useEffect, useId, useRef, type ReactNode} from "react";
-import {t} from "@/i18n/t";
+import {useEffect, useId, useLayoutEffect, useRef, type ReactNode} from "react";
 import {EventButton} from "./EventButton";
 import "./confirmDialog.css";
+
+// What a nested layer that is open above the dialog looks like (Radix lists, menus, popovers).
+const NESTED_LAYER = "[data-radix-popper-content-wrapper],[role=listbox],[role=menu]";
 
 // ds-v2 confirm dialog (components/confirm-dialog): a question as the title,
 // one or two lines about the consequence, an optional emphasized object name,
@@ -33,6 +36,7 @@ export function ConfirmDialog({open, onCancel, title, description, subject, conf
     onConfirm: () => void;
     children?: ReactNode;
 }) {
+    const t = useT()
     const ref = useRef<HTMLDialogElement>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
     const opener = useRef<Element | null>(null);
@@ -40,7 +44,8 @@ export function ConfirmDialog({open, onCancel, title, description, subject, conf
     const descriptionID = useId();
     const cancel = () => {if (!busy) onCancel();};
 
-    useEffect(() => {
+    // A layout effect: the content is in the DOM only in an open dialog, never a moment before it.
+    useLayoutEffect(() => {
         const dialog = ref.current;
         if (!dialog) return;
         if (open && !dialog.open) {
@@ -56,11 +61,13 @@ export function ConfirmDialog({open, onCancel, title, description, subject, conf
     useNativeDialogLayer(ref, open);
 
     // Window capture runs before document listeners (Radix closes its dialog
-    // on Esc there), so only this dialog reacts.
+    // on Esc there), so only this dialog reacts. A list, menu or calendar
+    // opened from inside the dialog closes first: its Esc is left to it.
     useEffect(() => {
         if (!open) return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== "Escape") return;
+            if (event.target instanceof Element && event.target.closest(NESTED_LAYER)) return;
             event.preventDefault();
             event.stopPropagation();
             if (!busy) onCancel();

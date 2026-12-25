@@ -1,14 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {CircleHelp, ExternalLink, Eye, Info, LayoutTemplate, MonitorUp, Redo2, Send, TriangleAlert, Undo2, X} from "lucide-react";
-import {LiveDraftInvalidError, publishLiveScreen, type LiveEditor as LiveEditorData, type LiveScreens, type LiveLayout, type LiveWidget} from "@/api/manageLive";
+import {getLiveScreenEditor, LiveDraftInvalidError, publishLiveScreen, saveLiveScreenDraft, type LiveEditor as LiveEditorData, type LiveScreens, type LiveLayout, type LiveWidget} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveCanvas, type LiveGhost} from "@/components/event/live/LiveCanvas";
 import {canPlace, distributeWidgets, liveResizeFromCorner, type LiveCorner, firstFreeWidget, layoutConflicts, liveGridLimits, liveGridPresets, liveGridValid, liveLogoURL, livePaletteGroups, livePaletteItems, liveWidgetMinimums, liveWidgetName, recomputeGrid, widgetAt, type DistributeAxis, type LivePaletteItem} from "@/components/event/live/liveLayout";
+import {liveBrandWarnings} from "@/components/event/live/liveBrand";
 import {liveSampleResults} from "@/components/event/live/liveSample";
 import {liveFormatLayout, liveFormatMode, liveFormatTabs, pruneLiveFormats, withLiveFormatMode, withLiveFormatView} from "@/components/event/live/liveFormats";
 import {liveSafeArea, liveSafeInsets, liveTextProfile, liveTextWarnings} from "@/components/event/live/liveText";
@@ -100,6 +102,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     event: PublicEventInfo; canManage: boolean; data: LiveEditorData; screenID: string; screens: LiveScreens;
     onScreenSwitch: (screenID: string) => void; onScreensChanged: (select?: string) => void;
 }) {
+    const t = useT()
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const {results} = useLiveResults(eventID);
@@ -120,13 +123,17 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     // “Template: …” line says “changed” once the layout moves away from it.
     const [applied, setApplied] = useState<{key: LiveTemplateKey; layout: string} | null>(null);
     const [confirmRemove, setConfirmRemove] = useState(false);
+    // Publishing a screen whose colours read badly asks first.
+    const [confirmContrast, setConfirmContrast] = useState(false);
     // “Copy from” waiting for a confirmation (the source state), and the
     // state whose screen stays when going back to one screen.
     const [copyFrom, setCopyFrom] = useState<LiveSceneKey | null>(null);
     const [keepScene, setKeepScene] = useState<LiveSceneKey | null>(null);
     const [publishing, setPublishing] = useState(false);
     const [openedAt] = useState(() => Date.now());
-    const [sampleResults] = useState(() => liveSampleResults(openedAt));
+    // made again after a language switch: its names are texts
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const sampleResults = useMemo(() => liveSampleResults(openedAt), [t, openedAt]);
     const [origin, setOrigin] = useState("");
     // Each step keeps the whole layout and the scene the change was made in,
     // so undo and redo can show that scene.
@@ -147,7 +154,9 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const sceneMode = liveSceneMode(doc);
     const scene: LiveSceneKey = sceneMode === "single" ? "running" : chosenScene;
     const layout = useMemo(() => liveSceneLayout(doc, scene), [doc, scene]);
-    const paletteLayouts = usePaletteLayouts(livePaletteItems, layout.theme, origin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const palette = useMemo(() => livePaletteItems(), [t]);
+    const paletteLayouts = usePaletteLayouts(palette, layout.theme, origin);
     const shape = liveFormatTabs(layout).includes(format) ? format : layout.aspect;
     const view = useMemo(() => liveFormatLayout(layout, shape), [layout, shape]);
     const mode = liveFormatMode(layout, shape);
@@ -168,7 +177,8 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     // “Apply the results freeze” off: the hall sees live results, so “Frozen” never shows.
     const resultsSettings = useQuery({queryKey: ["event-management-results-settings", eventID], queryFn: () => getResultsSettings(eventID), refetchOnWindowFocus: false});
     const stagesList = stages.data;
-    const warnings = useMemo(() => liveTextWarnings(shown, event.Name, stagesList), [shown, event.Name, stagesList]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const warnings = useMemo(() => liveTextWarnings(shown, event.Name, stagesList), [t, shown, event.Name, stagesList]);
     const validation = validationMessage(doc);
     const autosave = useLiveAutosave({
         eventID, screenID, layout: doc, savedJSON: JSON.stringify(data.Draft ?? data.Published), valid: !validation, enabled: canManage,
@@ -193,9 +203,10 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const editable = !locked && mode !== "auto";
     const paletteGroups = useMemo(() => {
         const query = paletteQuery.trim().toLowerCase();
-        const shown = livePaletteItems.filter(item => !query || `${item.label} ${item.description}`.toLowerCase().includes(query));
+        const shown = livePaletteItems().filter(item => !query || `${item.label} ${item.description}`.toLowerCase().includes(query));
         return livePaletteGroups.map(group => ({group, items: shown.filter(item => item.group === group)})).filter(entry => entry.items.length);
-    }, [paletteQuery]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    }, [t, paletteQuery]);
 
     // Undo keeps the whole layout before each edit; bursts of edits merge into one.
     function remember() {
@@ -296,7 +307,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     }
     function drop(dragEvent: DragEvent<HTMLDivElement>) {
         const key = dragEvent.dataTransfer.getData(dragMime);
-        const item = livePaletteItems.find(entry => entry.key === key) ?? dragItem;
+        const item = livePaletteItems().find(entry => entry.key === key) ?? dragItem;
         setGhost(null);
         setDragItem(null);
         if (!item || !editable) return;
@@ -370,7 +381,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
         setCustomGrid(null);
         setFormat(doc.aspect);
         // “Full show” fills every scene: the running one is the one to look at first.
-        if (liveTemplates[key].scene === "all") setScene("running");
+        if (liveTemplates()[key].scene === "all") setScene("running");
     }
     function switchScene(key: LiveSceneKey) {
         // Edits in another scene never merge into one undo step.
@@ -389,6 +400,28 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
             if (!await autosave.flush()) {toast.error(t("manage.live.draftSaveError")); return;}
         }
         onScreenSwitch(next);
+    }
+    // “Apply to all screens”: the brand of this screen becomes the brand in the
+    // drafts of the other screens (each is published on its own).
+    async function applyBrandToAll() {
+        if (!canManage) return;
+        if (!await autosave.flush()) {toast.error(t("manage.live.draftSaveError")); return;}
+        let saved = 0, failed = 0;
+        for (const other of screens.Screens.filter(item => item.ID !== screenID)) {
+            try {
+                const editor = await getLiveScreenEditor(eventID, other.ID);
+                await saveLiveScreenDraft(eventID, other.ID, {...(editor.Draft ?? editor.Published), brand: doc.brand});
+                void queryClient.invalidateQueries({queryKey: ["event-live-editor", eventID, other.ID]});
+                saved += 1;
+            } catch {failed += 1;}
+        }
+        if (saved) onScreensChanged();
+        if (saved) toast.success(t("manage.live.brand.applied", {count: saved}));
+        if (failed) toast.error(t("manage.live.brand.applyError", {count: failed}));
+    }
+    function publishChecked() {
+        if (liveBrandWarnings(doc.brand, doc.theme, event).length) setConfirmContrast(true);
+        else void publish();
     }
     async function publish() {
         if (!canManage || publishing) return;
@@ -473,7 +506,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
                 <EventTooltip content={t("manage.live.show.hint")}>{id => <button className="ib-btn event-live-editor__icon" type="button" aria-label={t("manage.live.show.open")} aria-describedby={id} onClick={() => setShowing(true)}><Eye size={16} /></button>}</EventTooltip>
                 <EventTooltip content={t("manage.live.openHint")}>{id => <a className="ib-btn event-live-editor__icon" href={`/live?screen=${encodeURIComponent(screenID)}`} target="_blank" rel="noreferrer" aria-label={t("manage.live.open")} aria-describedby={id}><ExternalLink size={16} /></a>}</EventTooltip>
                 {canManage && <EventTooltip content={t("manage.live.publishHint")}>{id => <EventButton className="ib-btn ib-btn--primary" type="button" aria-describedby={id} busy={publishing} busyLabel={t("manage.live.publishing")}
-                    disabled={!!validation || (!unpublished && status === "saved")} onClick={() => void publish()}><Send size={16} /> {t("manage.live.publish")}</EventButton>}</EventTooltip>}
+                    disabled={!!validation || (!unpublished && status === "saved")} onClick={publishChecked}><Send size={16} /> {t("manage.live.publish")}</EventButton>}</EventTooltip>}
             </div>
         </header>
         <div className="event-live-editor__toolbar">
@@ -502,7 +535,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
             <div className="event-live-editor__tool">
                 <ManageFieldLabel title={t("manage.live.templates.label")} help={t("manage.live.templates.help")} />
                 <button className="ib-btn event-live-editor__template" type="button" disabled={locked} onClick={() => setTemplatesOpen(true)}><LayoutTemplate size={16} /> {t("manage.live.templates.open")}</button>
-                {applied && <small className="event-live-editor__applied">{t(layoutKey(doc) === applied.layout ? "manage.live.templates.applied" : "manage.live.templates.appliedChanged", {name: liveTemplates[applied.key].label})}</small>}
+                {applied && <small className="event-live-editor__applied">{t(layoutKey(doc) === applied.layout ? "manage.live.templates.applied" : "manage.live.templates.appliedChanged", {name: liveTemplates()[applied.key].label})}</small>}
             </div>
             {sceneMode === "separate" && <div className="event-live-editor__tool">
                 <ManageFieldLabel title={t("manage.live.scene.copy")} help={t("manage.live.scene.copyHelp", {scene: sceneName(scene)})} />
@@ -627,7 +660,8 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
                     <button className="event-live-editor__back" type="button" onClick={() => setSelectedID(null)}>{t("manage.live.backToScreen")}</button>
                     <LiveWidgetSettings event={event} layout={shown} widget={selected} disabled={!editable} placeDisabled={!editable} onPlace={updateWidget} onProp={updateProp} onProps={updateProps} onDistribute={distribute} onRemove={() => setConfirmRemove(true)} />
                 </> : <LiveScreenSettings eventID={eventID} event={event} layout={layout} results={previewResults} sample={sample} nowOffset={previewNow - openedAt} canManage={canManage} disabled={locked}
-                    onChange={next => {mutate(next); if (next.aspect !== layout.aspect && shape === layout.aspect) setFormat(next.aspect);}} />}
+                    onChange={next => {mutate(next); if (next.aspect !== layout.aspect && shape === layout.aspect) setFormat(next.aspect);}}
+                    canApplyAll={screens.Screens.length > 1} onApplyAll={applyBrandToAll} />}
             </aside>
         </div>
         {showing && <LiveShowPreview layout={shown} event={event} stages={stages.data} results={showResults} sample={showSample} nowOffset={previewNow - openedAt}
@@ -649,6 +683,10 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
                     options={liveSceneKeys.map(key => ({value: key, label: sceneName(key)}))} />
             </div>
         </ConfirmDialog>
+        <ConfirmDialog open={confirmContrast} onCancel={() => setConfirmContrast(false)} title={t("manage.live.brand.contrastTitle")}
+            description={liveBrandWarnings(doc.brand, doc.theme, event).map(warning => t(warning === "text" ? "manage.live.brand.warnText" : warning === "image" ? "manage.live.brand.warnImage" : "manage.live.brand.warnAccent")).join(" ")}
+            confirmLabel={t("manage.live.publish")} busyLabel={t("manage.live.publishing")}
+            onConfirm={() => {setConfirmContrast(false); void publish();}} />
         <ConfirmDialog open={confirmRemove && !!selected && editable} onCancel={() => setConfirmRemove(false)} tone="danger" title={t("manage.live.removeConfirm.title")} subject={selected ? liveWidgetName(selected) : undefined}
             description={t(selected?.type === "logos" ? "manage.live.removeConfirm.bodyLogos" : "manage.live.removeConfirm.body")} confirmLabel={t("manage.live.removeWidget")} busyLabel={t("common.busy.removing")}
             onConfirm={() => {if (selected) mutate({...layout, widgets: layout.widgets.filter(item => item.id !== selected.id)}); setSelectedID(null); setConfirmRemove(false);}} />

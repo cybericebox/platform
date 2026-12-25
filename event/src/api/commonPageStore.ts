@@ -7,8 +7,8 @@ import type {RenderClaims} from "@/utils/server/eventRenderGrant";
 import type {PublicResponse} from "./publicFetch";
 
 const pageSchema = z.object({Slug:z.string(),Title:z.string()});
-const manifestSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string().min(1).max(256), Audience:z.enum(["public","staff"]), Page:pageSchema, CacheUntil:z.number().int()});
-const bundleSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string(), Page:pageSchema.extend({Document:ContentDocumentSchema}), Variables:z.record(z.string(),ContentValueSchema),Images:z.record(z.string(),z.object({Width:z.number().int().positive(),Height:z.number().int().positive()})).default({})});
+const manifestSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string().min(1).max(256), Audience:z.enum(["public","staff"]).catch("staff"), Page:pageSchema, CacheUntil:z.number().int()});
+const bundleSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string(), Page:pageSchema.extend({Document:ContentDocumentSchema}), Variables:z.record(z.string(),ContentValueSchema),NextChangeAt:z.string().nullable().catch(null).default(null),Images:z.record(z.string(),z.object({Width:z.number().int().positive(),Height:z.number().int().positive()})).default({})});
 export type CommonManifest = z.infer<typeof manifestSchema>;
 export type CommonBundle = z.infer<typeof bundleSchema>;
 export type CommonValues = CommonBundle["Variables"];
@@ -75,7 +75,9 @@ export class CommonPageStore {
                     if (response.status!==200) throw new RenderReadError(response.status,response.requestId);
                     const value=z.object({Data:bundleSchema}).parse(response.body).Data;
                     if (value.Revision!==manifest.Revision || value.Event.EventID!==manifest.Event.EventID || value.Page.Slug!==slug) throw new RenderReadError(409);
-                    return {value:project(value)};
+                    // A page that changes at a moment is not reused past it.
+                    const changes=value.NextChangeAt ? Date.parse(value.NextChangeAt):NaN;
+                    return {value:project(value),...(changes>this.now() ? {validUntil:changes}:{})};
                 });
                 if (!this.alive(context)) return null;
                 // A slow fill must not outlive visibility, event binding or the reader's grant.

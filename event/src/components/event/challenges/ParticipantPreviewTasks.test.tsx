@@ -10,7 +10,7 @@ import type {OwnChallenge} from "@/api/participantChallenges";
 
 const opened = vi.hoisted(() => vi.fn());
 const switches = vi.hoisted(() => ({busy: null as "starting" | "stopping" | null, tasks: true, status: 2, participation: 0, team: null as null | {Formed: boolean}}));
-vi.mock("@/components/event/ParticipantPreview", () => ({useParticipantPreview: () => ({active: true, state: {status: switches.status, userID: "user", team: switches.team, tasks: switches.tasks}, infraBusy: switches.busy, config: {HintsDisabled: false}})}));
+vi.mock("@/components/event/ParticipantPreview", () => ({useParticipantPreview: () => ({active: true, state: {status: switches.status, userID: "user", team: switches.team, tasks: switches.tasks}, infraBusy: switches.busy, config: {}})}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => null}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => ({EventID: "event", Tag: "event", Name: "Event", Participation: switches.participation, StartTime: "2099-10-16T12:00:00Z", FinishTime: null})}));
 vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () => null}));
@@ -52,7 +52,7 @@ it("renders static downloads, unlocks actual hints, submits and reads only own p
     fireEvent.click(screen.getByRole("button", {name: /^Відкрити підказку/}));
     expect(await screen.findByText("Server hint")).toBeTruthy();
     fetchMock.mockResolvedValueOnce(reply({Correct: true}));
-    fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{test}"}});
+    fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "ICE{test}"}});
     fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));
     await waitFor(() => expect(onAccepted).toHaveBeenCalled());
     fetchMock.mockResolvedValueOnce(reply({Items: [], Total: 0}));
@@ -104,12 +104,21 @@ it.each([[172509], [172517], [172508]])("says there are no free resources when t
     expect(screen.getByRole("button", {name: "Спробувати ще раз"})).toBeTruthy();
 });
 
+it("treats a laboratory that is still starting as a wait, not a failure", async () => {
+    mount({...base, Infrastructure: true, PreviewDynamic: true});
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({Status: {Code: 72706, Message: "starting"}, Data: null}), {status: 409}));
+    fireEvent.click(screen.getByRole("button", {name: "Запустити середовище"}));
+    expect((await screen.findByText("Тестова лабораторія запускається, зачекайте, доки вона буде готова")).getAttribute("role")).toBe("status");
+    expect(screen.queryByRole("button", {name: "Спробувати ще раз"})).toBeNull();
+    expect(screen.getByRole("button", {name: "Запустити середовище"})).toBeTruthy();
+});
+
 it("names the running labs at the test-lab cap and stops only the one chosen, then starts", async () => {
     mount({...base, Infrastructure: true, PreviewDynamic: true});
     const running = [{ID: "lab-studio", Name: "SQL injection", ExpiresAt: "2099-01-01T00:00:00Z"}, {ID: "lab-preview", Name: "Port scan", EventID: "other-event", ExpiresAt: "2099-01-01T00:00:00Z"}];
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({Status: {Code: 70963, Message: "limit", Context: {running}}, Data: null}), {status: 409}));
     fireEvent.click(screen.getByRole("button", {name: "Запустити середовище"}));
-    expect(await screen.findByText("«SQL injection» — у студії завдань")).toBeTruthy();
+    expect(await screen.findByText("«SQL injection» — у студії модулів")).toBeTruthy();
     expect(screen.getByText("«Port scan» — у тестовому режимі заходу")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fetchMock.mockResolvedValueOnce(new Response(null, {status: 204}));

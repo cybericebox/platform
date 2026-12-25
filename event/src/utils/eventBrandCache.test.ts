@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it} from "vitest";
+import {afterEach, describe, expect, it, vi} from "vitest";
 import {FAVICON_BOOT_SCRIPT, writeCachedBrand} from "./eventBrandCache";
+
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
 afterEach(() => {window.localStorage.clear(); document.head.innerHTML = "";});
 

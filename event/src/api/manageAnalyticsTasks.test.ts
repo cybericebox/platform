@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const eventID = "01900000-0000-7000-8000-000000000001";
 const task = {
-    ChallengeID: "c1", Name: "Web 1", Difficulty: "easy", Points: 100, GroupID: "00000000-0000-0000-0000-000000000000", GroupName: "", Attempts: 4, Correct: 1, TeamsTried: 2, TeamsOpened: 2, Solves: 1,
+    ChallengeID: "c1", Name: "Web 1", Difficulty: "easy", Points: 100, ModuleID: "m1", ModuleName: "Web", Attempts: 4, Correct: 1, TeamsTried: 2, TeamsOpened: 2, Solves: 1,
     SolveRate: 0.5, MedianSinceStartSeconds: 1200, MedianSinceOpenSeconds: null, FirstBloodTeam: "Blue", FirstBloodAt: "2026-09-29T10:20:00Z", HintsOpened: 1, HintPoints: 10,
     Calibration: {Verdict: "insufficient", ExpectedMin: 0.55, ExpectedMax: 0.9},
 };
@@ -27,15 +27,15 @@ function stubFetch(data: unknown) {
 
 describe("tasks and progress API", () => {
     it("parses the tasks and tolerates null lists and null medians", () => {
-        const parsed = AnalyticsTasksSchema.parse({Tasks: [task], Groups: null, Period: {From: "a", To: "b"}});
-        expect(parsed.Groups).toEqual([]);
+        const parsed = AnalyticsTasksSchema.parse({Tasks: [task], Modules: null, Period: {From: "a", To: "b"}});
+        expect(parsed.Modules).toEqual([]);
         expect(parsed.Tasks[0]).toMatchObject({MedianSinceStartSeconds: 1200, MedianSinceOpenSeconds: null, FirstBloodTeam: "Blue"});
     });
     it("rejects an unknown calibration verdict", () => {
-        expect(AnalyticsTasksSchema.safeParse({Tasks: [{...task, Calibration: {Verdict: "weird", ExpectedMin: 0, ExpectedMax: 1}}], Groups: [], Period: {From: "a", To: "b"}}).success).toBe(false);
+        expect(AnalyticsTasksSchema.safeParse({Tasks: [{...task, Calibration: {Verdict: "weird", ExpectedMin: 0, ExpectedMax: 1}}], Modules: [], Period: {From: "a", To: "b"}}).success).toBe(false);
     });
     it("asks for the tasks, a task and its wrong answers with the period", async () => {
-        const calls = stubFetch({Tasks: [], Groups: [], Period: {From: "a", To: "b"}});
+        const calls = stubFetch({Tasks: [], Modules: [], Period: {From: "a", To: "b"}});
         await getAnalyticsTasks(eventID, {from: "2026-09-29T10:00:00.000Z", to: null});
         expect(calls[0]).toBe(`https://api.example.org/api/events/${eventID}/manage/analytics/tasks?from=2026-09-29T10%3A00%3A00.000Z`);
         stubFetch({Answers: null, Period: {From: "a", To: "b"}});

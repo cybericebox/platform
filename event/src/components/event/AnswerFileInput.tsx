@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import type {AnswerFile} from "@/api/answerFiles";
 import type {FileKind, FormField} from "@/api/manageParticipantForm";
@@ -38,6 +39,7 @@ export function AnswerFileInput({id, field, value, onChange, upload, disabled = 
     upload: (file: File) => Promise<AnswerFile>;
     disabled?: boolean;
 }) {
+    const t = useT()
     const [pending, setPending] = useState<File | null>(null);
     const [error, setError] = useState<string | null>(null);
 

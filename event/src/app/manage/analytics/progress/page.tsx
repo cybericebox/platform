@@ -1,8 +1,6 @@
-"use client";
+import {redirect} from "next/navigation";
 
-import {AnalyticsProgress} from "@/components/event/manage/analytics/progress/AnalyticsProgress";
-
-// “Progress” (docs/EVENT-ANALYTICS.md §6.4).
+// “Progress” moved into «Хід заходу»; an old link keeps working.
 export default function AnalyticsProgressPage() {
-    return <AnalyticsProgress />;
+    redirect("/manage/analytics");
 }

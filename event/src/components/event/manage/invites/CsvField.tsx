@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, type Ref} from "react";
 import {t} from "@/i18n/t";
 import {EventFilePicker, type FilePickerHandle} from "@/components/ui/EventFilePicker";
@@ -45,6 +46,7 @@ export function CsvField({label, columns, required, header = columns, fieldLines
     // The dialog's whole-body drop passes files through the picker's checks.
     pickerRef?: Ref<FilePickerHandle>;
 }) {
+    const t = useT()
     const id = useId();
     const help = [t("manage.invites.csv.columnsIntro"), ...columns.map(column => `• ${required.includes(column) ? t("manage.invites.csv.columnRequired", {column}) : column}`), ...fieldLines, ...(fieldLines.length ? [t("manage.invites.csv.fieldsNote")] : []), t("manage.invites.csv.columnsNote"), t("manage.invites.csv.dropAnywhere")].join("\n");
     return <div className="ib-field">

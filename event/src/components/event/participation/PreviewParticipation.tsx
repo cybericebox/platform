@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery} from "@tanstack/react-query";
 import {getManageParticipantForm} from "@/api/manageParticipantForm";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {useParticipantPreview, participantPreviewForm} from "../ParticipantPreview";
-import {t} from "@/i18n/t";
 import {ProfileTab} from "./ProfileTab";
 import {TeamTab} from "./TeamPage";
 import {AnswersCard} from "./AnswersCard";
@@ -12,6 +12,7 @@ import {useNow} from "./useNow";
 import {participationTabHref} from "./participationModel";
 
 export function PreviewParticipation({event, selected, onSelect}: {event: PublicEventInfo; selected: string | null; onSelect: (value: string) => void}) {
+    const t = useT()
     const preview = useParticipantPreview(event.EventID);
     const form = useQuery({queryKey: ["event-management-participant-form", event.EventID], queryFn: () => getManageParticipantForm(event.EventID), select: participantPreviewForm, retry: false, refetchOnWindowFocus: false});
     const now = useNow();

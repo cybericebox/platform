@@ -64,6 +64,22 @@ describe("Sending log", () => {
         expect(within(dialog).getByText("Причина: Відкладено: вичерпано добовий ліміт")).toBeTruthy();
     });
 
+    it("says why in its own words when the server sends a reason code, and marks a skipped letter", async () => {
+        const target = (patch: Record<string, unknown>) => ({Channel: "email", Attempts: 0, Transport: "event", UpdatedAt: "2026-09-29T07:31:00Z", ...patch});
+        mockApi([{Items: [
+            item(1, {Targets: [target({Status: "skipped", Recipient: "a@example.com", Error: "Пропущено: …", ReasonCode: "skipped_reserved_domain"})]}),
+            item(2, {Targets: [target({Status: "error", Recipient: "b@example.com", Error: "cannot parse", ReasonCode: "a_code_of_tomorrow"})]}),
+        ], Total: 2}]);
+        renderJournal();
+        const table = screen.getByRole("table");
+        await waitFor(() => expect(within(table).getByText("a@example.com")).toBeTruthy());
+        expect(within(table).getByText("Пропущено")).toBeTruthy();
+        const reason = within(table).getByText("Не надсилався: домен адреси зарезервований (RFC 2606). Перевірте адресу отримувача.");
+        expect(reason.parentElement!.className).not.toContain("event-manage-mail__error");
+        expect(within(table).queryByText(/Пропущено: …/)).toBeNull();
+        expect(within(table).getByText("cannot parse")).toBeTruthy();
+    });
+
     it("opens the details of a row: recipient, attempts, transport and errors", async () => {
         mockApi([{Items: [item(2, {Targets: [{Channel: "email", Status: "error", Error: "550 rejected", Attempts: 3, Transport: "event", Recipient: "user2@example.com", FallbackError: "timeout", UpdatedAt: "2026-09-29T07:31:00Z"}]})], Total: 1}]);
         renderJournal();
@@ -99,7 +115,7 @@ describe("Sending log", () => {
     it("shows the empty state inside the table body", async () => {
         mockApi([{Items: [], Total: 0}]);
         renderJournal();
-        await waitFor(() => expect(within(screen.getByRole("table")).getByText("Листів учасникам ще не надсилали.")).toBeTruthy());
+        await waitFor(() => expect(within(screen.getByRole("table")).getByText(/^Листів учасникам ще не надсилали\./)).toBeTruthy());
     });
 
     it("filters by result and walks the pages by cursor", async () => {
@@ -142,7 +158,7 @@ describe("Sending log", () => {
         fireEvent.click(await screen.findByRole("button", {name: "Деталі надсилання: Захід завершено"}));
         const dialog = screen.getByText("Деталі надсилання", {selector: "h2"}).closest("dialog")!;
         const link = within(dialog).getByRole("link", {name: "Ірина Коваль (user1@example.com)"});
-        expect(link.getAttribute("href")).toBe(`/manage/participants?participant=${uid}`);
+        expect(link.getAttribute("href")).toBe(`/manage/people?person=${uid}`);
         expect(within(dialog).getAllByText("Одержувач")).toHaveLength(1);
         expect(within(dialog).queryAllByText(/user1@example\.com/)).toHaveLength(1);
     });

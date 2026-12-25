@@ -1,13 +1,15 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {Info} from "lucide-react";
 import {getResultsSettings, putResultsSettings, resultsSettingsInput, type ResultsSettingsInput} from "@/api/manageResults";
+import {isVersionConflict} from "@/api/versionConflict";
 import {bannerLevels, BANNER_TEXT_MAX} from "@/api/manageBanners";
 import {SiteBanner} from "@/components/event/SiteBanners";
 import {useManager} from "@/components/event/manage/ManagerShell";
@@ -17,9 +19,9 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {clockLabel, freezeStartAt} from "@/utils/resultsFreeze";
 import {freezeBannerData} from "@/utils/freezeBanner";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
+import {ResultsVisibilityChoices} from "@/components/event/manage/ResultsVisibility";
 import "@/components/event/manage/results.css";
 
 function inRange(value: number, min: number, max: number) {
@@ -31,6 +33,7 @@ const chartSizes = Array.from({length: 10}, (_, index) => String(index + 1));
 // “Results settings”: who sees the ranking, the freeze before the
 // final, the chart and the table of the participant results page.
 export default function ResultsSettingsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -60,10 +63,14 @@ export default function ResultsSettingsPage() {
         try {
             const updated = await putResultsSettings(eventID, {...value, FreezeEndMode: freezeEndMode, FreezeBannerText: freezeBannerText.trim(), FreezeBannerLevel: freezeBannerLevel});
             queryClient.setQueryData(["event-management-results-settings", eventID], updated);
+            // These settings live in the config.
             void queryClient.invalidateQueries({queryKey: ["event-management-config", eventID]});
             setEdit(current => current?.value === value ? null : current);
             toast.success(t("manage.results.settings.saved"));
-        } catch (failure) {toastFailure(failure, t("manage.results.settings.saveFailed"));}
+        } catch (failure) {
+            if (isVersionConflict(failure)) toastConflict(t("manage.settingsConflict"), () => {setEdit(null); void settingsQuery.refetch();});
+            else toastFailure(failure, t("manage.results.settings.saveFailed"));
+        }
         finally {setSaving(false);}
     }
 
@@ -75,7 +82,7 @@ export default function ResultsSettingsPage() {
     const freezeHint = !inRange(value.FreezeMinutes, 1, 1440) ? t("manage.results.settings.freezeMinutesRange")
         : freezeAt && event.FinishTime ? t("manage.results.settings.freezeAt", {freeze: clockLabel(freezeAt), finish: clockLabel(event.FinishTime)}) : t("manage.results.settings.freezeDependsOnFinish");
     return <form className="event-manage-settings event-manage-general event-results-settings" onSubmit={save}>
-        <header className="event-manage-heading"><div><h1>{t("manage.results.settings.title")}</h1><p>{t("manage.results.settings.subtitle")}</p></div></header>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.resultsSettings")}</h1><p>{t("manage.results.settings.subtitle")}</p></div></header>
         {!canManage && <div className="event-manage-notice" role="status"><Info size={18} aria-hidden="true" />{t("manage.results.settings.readOnly")}</div>}
 
         <section className="event-manage-section" aria-labelledby="results-access-title">
@@ -86,6 +93,8 @@ export default function ResultsSettingsPage() {
                 <small className="event-results-settings__hint">{t("manage.results.settings.staffAlways")}</small>
             </div>
         </section>
+
+        {settings && <ResultsVisibilityChoices eventID={eventID} settings={settings} disabled={disabled} />}
 
         <section className="event-manage-section" aria-labelledby="results-freeze-title">
             <div className="event-manage-section__head"><h2 id="results-freeze-title">{t("manage.results.settings.freeze")}</h2><p>{t("manage.results.settings.freezeSectionHelp")}</p></div>

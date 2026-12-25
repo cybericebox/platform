@@ -1,7 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ManageEmailTemplateInput} from "@/api/manageEmailTemplates";
-import {t} from "@/i18n/t";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {ManageFieldLabel} from "./ManageFieldLabel";
 import {ColorPicker} from "./notifications/editor/ColorPicker";
@@ -44,6 +44,7 @@ export function EmailStylingEditor({styling, onChange, disabled, brand}: {
     disabled: boolean;
     brand: BrandColors;
 }) {
+    const t = useT()
     const change = (key: string, value: string) => onChange({...styling, [key]: value});
     const number = ([key, title, fallback, min, max, unit]: readonly [string, string, string, number, number, string]) => <div className="event-manage-field" key={key}>
         <ManageFieldLabel title={t(title)} help={t("manage.email.styling.numberHelp", {min, max, unit: unit || t("manage.email.styling.noUnit")})} htmlFor={`event-email-styling-${key}`} />

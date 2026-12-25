@@ -1,11 +1,13 @@
 import {z} from "zod";
 import {requireApiOrigin} from "@/utils/origins";
 import {readApiErrorCode, readRetryAfter} from "./apiErrors";
-import type {InboxResolution} from "@/components/event/inboxModel";
+import type {InboxResolution} from "@/components/user-menus/inboxModel";
 
 // Contract: docs/INBOX-DESIGN.md §8.
 const itemSchema = z.object({
     ID: z.string(), Title: z.string(), Body: z.string(), Link: z.string(),
+    // The English copy; empty or absent when the message has none.
+    TitleEn: z.string().optional(), BodyEn: z.string().optional(),
     Surface: z.string().optional(), Dismissible: z.boolean().optional(),
     Icon: z.string().optional(), Tone: z.string().optional(), AccentColor: z.string().optional(),
     AutoDismissMs: z.number().nullable().optional(),
@@ -17,7 +19,7 @@ const itemSchema = z.object({
     EventTag: z.string().nullable().optional().transform(value => value ?? null),
     // Categories (absent on older backends).
     Type: z.string().optional(),
-    Category: z.enum(["requests", "personal", "activity"]).optional(),
+    Category: z.enum(["requests", "personal", "activity"]).optional().catch(undefined),
     ActionRequired: z.boolean().optional(),
     ResolvedAt: z.string().nullable().optional(),
     // An unknown future resolution still renders (the generic “Resolved” line).

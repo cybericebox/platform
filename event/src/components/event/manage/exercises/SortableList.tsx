@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
 import {ArrowDown, ArrowUp, GripVertical} from "lucide-react";
 import {Sortable, useSortableItem} from "@/components/ui/Sortable";
 import {moveItem} from "@/components/ui/sortableOrder";
-import {t} from "@/i18n/t";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
 type RenderedItem = {content: ReactNode; actions?: ReactNode; selected?: boolean; onSelect?: () => void};
@@ -38,6 +38,7 @@ export function SortableList<T>({items, itemID, itemName, disabled = false, onRe
 function SortableRow({id, index, count, name, disabled, move, content, actions, selected, onSelect}: RenderedItem & {
     id: string; index: number; count: number; name: string; disabled: boolean; move: (from: number, to: number) => void;
 }) {
+    const t = useT()
     const sortable = useSortableItem(id, disabled);
     return <li {...sortable.itemProps} className={`event-sortable__row${selected ? " is-selected" : ""}`}>
         <EventTooltip content={t("manage.challenges.order.drag")} silent>{() => <button type="button" className="event-sortable__grip" {...sortable.handleProps} aria-label={t("manage.challenges.order.dragNamed", {name})} disabled={disabled}><GripVertical size={16} aria-hidden="true" /></button>}</EventTooltip>
@@ -46,8 +47,8 @@ function SortableRow({id, index, count, name, disabled, move, content, actions, 
             : <div className="event-sortable__main">{content}</div>}
         {/* ↑ ↓ first, then the row's own actions (edit, delete last). */}
         <div className="event-sortable__actions">
-            <EventTooltip content={t("manage.exercises.groups.moveUp")} silent>{() => <button className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.challenges.order.moveUp", {name})} disabled={disabled || index === 0} onClick={() => move(index, index - 1)}><ArrowUp size={16} aria-hidden="true" /></button>}</EventTooltip>
-            <EventTooltip content={t("manage.exercises.groups.moveDown")} silent>{() => <button className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.challenges.order.moveDown", {name})} disabled={disabled || index === count - 1} onClick={() => move(index, index + 1)}><ArrowDown size={16} aria-hidden="true" /></button>}</EventTooltip>
+            <EventTooltip content={t("manage.boardView.moveUp")} silent>{() => <button className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.challenges.order.moveUp", {name})} disabled={disabled || index === 0} onClick={() => move(index, index - 1)}><ArrowUp size={16} aria-hidden="true" /></button>}</EventTooltip>
+            <EventTooltip content={t("manage.boardView.moveDown")} silent>{() => <button className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.challenges.order.moveDown", {name})} disabled={disabled || index === count - 1} onClick={() => move(index, index + 1)}><ArrowDown size={16} aria-hidden="true" /></button>}</EventTooltip>
             {actions}
         </div>
     </li>;

@@ -1,6 +1,8 @@
+"use client";
+
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {EventBrandLogo} from "./EventBrandLogo";
-import {t} from "@/i18n/t";
+import {useT} from "@/i18n/useT";
 
 // The only loading indicator: the event logo (crest fallback), centered in its
 // block, plus an optional line for a specific loading stage. `label` is read by
@@ -16,6 +18,7 @@ export function EventLoading({event, label, message, note, noteShown = true, ful
     full?: boolean;
     compact?: boolean;
 }) {
+    const t = useT();
     const className = full ? "event-shell-state" : "event-block-state" + (compact ? " event-block-state--compact" : "");
     return <div className={className} role="status" aria-label={label ?? message ?? t("common.loading")}>
         <EventBrandLogo event={event} className="event-loading-logo" size={compact ? 40 : 64} />

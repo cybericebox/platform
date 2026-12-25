@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {ArrowUpRight, Bell, CalendarDays, Check, FileText, FlaskConical, Gauge, Layers3, Rocket, Server, SlidersHorizontal, Trophy, TriangleAlert, UserRound, UsersRound, type LucideIcon} from "lucide-react";
 import {useQuery} from "@tanstack/react-query";
@@ -8,7 +9,6 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {ChallengeBlockers} from "@/components/event/manage/exercises/ChallengeBlockers";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {t} from "@/i18n/t";
 import type {SetupStepID} from "./setupModel";
 import {useSetup} from "./useSetup";
 import "./setup.css";
@@ -22,6 +22,7 @@ const icons: Record<SetupStepID, LucideIcon> = {
 // “Event setup”: the step-by-step checklist to run the event. Always
 // available, also after the setup, as the list of what is set and what is not.
 export function SetupWizard() {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const setup = useSetup(eventID, true);

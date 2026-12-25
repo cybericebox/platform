@@ -23,6 +23,17 @@ function teamID(index: number): string {
     return `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
 }
 
+// Sample big tasks for the progress columns of a table in the editor: three tasks of two to four questions; the leader finished the first.
+const sampleTotals = [3, 2, 4];
+export function liveSampleBigTasks(leaderID: string | null): NonNullable<ManageResultsSnapshot["BigTasks"]> {
+    return sampleTotals.map((total, index) => ({ID: `00000000-0000-4000-8000-${String(900 + index).padStart(12, "0")}`, Name: t(`live.sample.bigTask.${index + 1}`), Total: total, FirstTeamID: index === 0 ? leaderID : null}));
+}
+
+// How many questions of each sample big task the team of a place solved: the better the place, the more.
+export function liveSampleTaskDone(rank: number): number[] {
+    return sampleTotals.map((total, index) => Math.max(0, Math.min(total, Math.round(total * (1 - (rank - 1) / 14) - index * 0.4))));
+}
+
 // SampleEnd anchors the editor's sample chart; it is local sample data, never an API field.
 export function liveSampleResults(now: number): ManageResultsSnapshot & {SampleEnd: number} {
     const random = sequence(7);

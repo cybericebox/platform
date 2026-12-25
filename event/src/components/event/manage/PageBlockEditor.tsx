@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useEffect, useId, useRef, useState, type ChangeEvent} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import Image from "next/image";
@@ -12,6 +14,8 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {useSortableItem} from "@/components/ui/Sortable";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
+import {useQuery} from "@tanstack/react-query";
+import {getLiveScreens} from "@/api/manageLive";
 import {blockPalette} from "./blockPalette";
 import {uploadManageBannerImage} from "@/api/manage";
 import {imageUploadMessage} from "@/api/apiErrors";
@@ -130,13 +134,14 @@ function EditorTextField({label, value, placeholder, multiline, compact, require
     onInsertVariable: (variable: ContentVariableDefinition, next: string) => void;
     onChangeValue: (value: string) => void;
 }) {
+    const t = useT()
     const id = useId();
     const inputRef = useRef<HTMLDivElement | null>(null);
     const selection = useRef<Range | null>(null);
     const lastEmitted = useRef(value);
     const [variableOpen, setVariableOpen] = useState(false);
     const [variableSearch, setVariableSearch] = useState("");
-    const filteredVariables = catalog.filter(variable => insertableContentVariable(variable) && (!variableFormats || variableFormats.includes(variable.format)) && (!variableNames || variableNames.includes(variable.name)) && `${variable.label} ${variable.name}`.toLocaleLowerCase("uk").includes(variableSearch.toLocaleLowerCase("uk")));
+    const filteredVariables = catalog.filter(variable => insertableContentVariable(variable) && (!variableFormats || variableFormats.includes(variable.format)) && (!variableNames || variableNames.includes(variable.name)) && `${variable.label} ${variable.name}`.toLocaleLowerCase(getLocale()).includes(variableSearch.toLocaleLowerCase(getLocale())));
     useEffect(() => {
         if (!inputRef.current || value === lastEmitted.current) return;
         renderBadges(inputRef.current, value);
@@ -208,17 +213,32 @@ function EditorTextField({label, value, placeholder, multiline, compact, require
     </div>;
 }
 
+// The screen a results block shows: one of the event's live screens.
+function ResultsScreenField({eventID, value, disabled, error, onChange}: {eventID: string; value: string; disabled: boolean; error?: string; onChange: (screenId: string) => void}) {
+    const t = useT()
+    const screens = useQuery({queryKey: ["event-live-screens", eventID], queryFn: () => getLiveScreens(eventID), retry: false});
+    const options = (screens.data?.Screens ?? []).map(screen => ({value: screen.ID, label: screen.Name}));
+    const label = t("manage.blocks.results.screen");
+    return <div className="event-manage-field">
+        <FieldLabel label={label} required help={t("manage.blocks.results.screenHelp")} />
+        <EventSelect ariaLabel={label} value={value} options={options} disabled={disabled || screens.isPending} onValueChange={onChange} />
+        {error && <p className="event-content-editor__field-error" role="alert">{error}</p>}
+        {screens.isError && <small className="event-content-editor__hint">{t("manage.blocks.results.screensError")}</small>}
+    </div>;
+}
+
 function EditorLinkField({eventID, label, value, placeholder, required, help, error, disabled, catalog, values, onInsertVariable, onChangeValue}: {
     eventID: string; label: string; value: string; placeholder: string; required: boolean; help?: string; error?: string; disabled: boolean;
     catalog: ContentVariableDefinition[]; values: Record<string, ContentValue>;
     onInsertVariable: (variable: ContentVariableDefinition, next: string) => void;
     onChangeValue: (value: string) => void;
 }) {
+    const t = useT()
     const {options, pagesError} = useEventLinkOptions(eventID, values);
     const preset = options.some(option => option.value === value) ? value : "custom";
     return <div className="event-content-editor__link-target">
         <div className="event-manage-field"><FieldLabel label={label} required={required} help={help} /><EventSelect ariaLabel={t("manage.blocks.link.targetAria", {label})} value={preset} options={[...options, {value: "custom", label: t("manage.blocks.link.custom")}]} disabled={disabled} onValueChange={next => onChangeValue(next === "custom" ? "" : next)} /></div>
-        {preset === "custom" && <EditorTextField label={t("manage.blocks.link.addressFor", {label: label.toLocaleLowerCase("uk")})} value={value} placeholder={placeholder} multiline={false} compact={false} required={required} error={error} disabled={disabled} catalog={catalog} values={values} variableNames={["event.tag"]} hideLabel onInsertVariable={onInsertVariable} onChangeValue={onChangeValue} />}
+        {preset === "custom" && <EditorTextField label={t("manage.blocks.link.addressFor", {label: label.toLocaleLowerCase(getLocale())})} value={value} placeholder={placeholder} multiline={false} compact={false} required={required} error={error} disabled={disabled} catalog={catalog} values={values} variableNames={["event.tag"]} hideLabel onInsertVariable={onInsertVariable} onChangeValue={onChangeValue} />}
         {preset !== "custom" && error && <p className="event-content-editor__field-error" role="alert">{error}</p>}
         {pagesError && <small className="event-content-editor__hint">{t("manage.blocks.link.pagesError")}</small>}
     </div>;
@@ -247,6 +267,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
     onDuplicate?: () => void;
     onDelete: () => void;
 }) {
+    const t = useT()
     const sortable = useSortableItem(block.id, !canEdit);
     const [rulesOpen, setRulesOpen] = useState(!!block.visibility?.length);
     const [uploadingImage, setUploadingImage] = useState(false);
@@ -256,7 +277,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
     const anchorProblem = anchorError(block.anchor ?? "", anchorsInUse);
     const contentVariableByName = new Map(catalog.map(variable => [variable.name, variable]));
     const errorField = error ? blockValidationField(error, block) : null;
-    const messageText = (message: string | undefined) => message?.replace(/^[^:\d]+ \d+: /, "").replace(/^./, first => first.toLocaleUpperCase("uk"));
+    const messageText = (message: string | undefined) => message?.replace(/^[^:\d]+ \d+: /, "").replace(/^./, first => first.toLocaleUpperCase(getLocale()));
     const errorMessage = messageText(error);
     const fieldErrors = errors ?? (errorField && error ? {[errorField]: error} : {});
     const errorIsInline = !!error && Object.values(fieldErrors).includes(error);
@@ -434,7 +455,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
         const example = currentDate && (format !== "custom" || validDatePattern(item.datePattern ?? "")) ? formatDateTime(currentDate, format, item.datePattern) : "";
         const updateItem = (update: Partial<typeof item>) => ({...block, items: (block.items ?? []).map((entry, position) => position === itemIndex ? {...entry, ...update} : entry)});
         return <div className="event-content-editor__timeline-format">
-            <div className="event-manage-field"><FieldLabel label={t("manage.blocks.timeline.format")} required help={t("manage.blocks.timeline.formatHelp")} /><EventSelect ariaLabel={t("manage.blocks.timeline.formatAria", {n: itemIndex + 1})} value={format} options={[...dateDisplayOptions]} disabled={!canEdit} onValueChange={value => onUpdate(updateItem({dateFormat: value as typeof format}))} /></div>
+            <div className="event-manage-field"><FieldLabel label={t("manage.blocks.timeline.format")} required help={t("manage.blocks.timeline.formatHelp")} /><EventSelect ariaLabel={t("manage.blocks.timeline.formatAria", {n: itemIndex + 1})} value={format} options={[...dateDisplayOptions()]} disabled={!canEdit} onValueChange={value => onUpdate(updateItem({dateFormat: value as typeof format}))} /></div>
             {format === "custom" && <div className={"event-manage-field" + (fieldProblem(`item:${itemIndex}:datePattern`) ? " is-invalid" : "")}><FieldLabel label={t("manage.blocks.timeline.customFormat")} required help={t("manage.blocks.timeline.customFormatHelp")} /><input {...fieldProps(`item:${itemIndex}:datePattern`)} className={"event-manage-input" + (fieldProblem(`item:${itemIndex}:datePattern`) ? " is-invalid" : "")} aria-label={t("manage.blocks.timeline.customFormatAria", {n: itemIndex + 1})} value={item.datePattern ?? ""} placeholder="dd.MM.yyyy HH:mm:ss" disabled={!canEdit} onChange={event => onUpdate(updateItem({datePattern: event.target.value}))} />{fieldIssue(`item:${itemIndex}:datePattern`)}</div>}
             {example && <small className="event-content-editor__hint">{t("manage.blocks.timeline.example", {example})}</small>}
         </div>;
@@ -456,7 +477,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
         setRulesOpen(true);
     }
 
-    const blockLabel = blockPalette.find(item => item.type === block.type)?.label ?? block.type;
+    const blockLabel = blockPalette().find(item => item.type === block.type)?.label ?? block.type;
     const rawSummary = block.type === "section" ? block.label : block.title || (block.type === "text" ? richTextPlainText(block.richText, values) : "");
     const summaryField = block.type === "section" ? "label" : "title";
     const blockSummary = block.type === "text" && !block.title ? rawSummary ?? "" : replaceVariables(rawSummary ?? "", values, new Map((block.variables ?? []).map(variable => [variable.name, variable.format])), false, block.dateDisplays?.[summaryField]);
@@ -472,7 +493,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                 <EventTooltip content={t("manage.blocks.move.up")}>{id => <button type="button" aria-label={t("manage.blocks.move.upAria", {n: index + 1})} aria-describedby={id} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp size={16} /></button>}</EventTooltip>
                 <EventTooltip content={t("manage.blocks.move.down")}>{id => <button type="button" aria-label={t("manage.blocks.move.downAria", {n: index + 1})} aria-describedby={id} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown size={16} /></button>}</EventTooltip>
                 {onDuplicate && <EventTooltip content={t("manage.blocks.duplicate")}>{id => <button type="button" aria-label={t("manage.blocks.duplicateAria", {n: index + 1})} aria-describedby={id} onClick={onDuplicate}><Copy size={16} /></button>}</EventTooltip>}
-                <EventTooltip content={t("manage.blocks.delete.tooltip")}>{id => <button type="button" className="event-content-editor__danger" aria-label={t("manage.blocks.delete.aria", {n: index + 1})} aria-describedby={id} onClick={onDelete}><Trash2 size={16} /></button>}</EventTooltip>
+                <EventTooltip content={t("manage.blocks.delete.tooltip")}>{id => <button type="button" className="event-content-editor__danger event-danger-icon" aria-label={t("manage.blocks.delete.aria", {n: index + 1})} aria-describedby={id} onClick={onDelete}><Trash2 size={16} /></button>}</EventTooltip>
             </div>}
             <EventTooltip content={toggleLabel} silent>{() => <button type="button" className="event-content-editor__block-toggle" aria-expanded={open} aria-controls={bodyID} aria-label={toggleLabel}><ChevronDown size={18} aria-hidden="true" /></button>}</EventTooltip>
         </div>
@@ -482,7 +503,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
             {block.type === "section" && <div className="event-manage-field"><FieldLabel label={t("manage.blocks.section.align")} required help={t("manage.blocks.section.alignHelp")} /><EventSelect ariaLabel={t("manage.blocks.section.align")} value={block.variant ?? "left"} options={[{value: "left", label: t("manage.blocks.align.left")}, {value: "center", label: t("manage.blocks.align.center")}, {value: "right", label: t("manage.blocks.align.right")}, {value: "justify", label: t("manage.blocks.align.justify")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, variant: value})} /></div>}
             {block.type === "text" && richField("richText", t("manage.blocks.text.content"))}
             {block.type === "text" && <div className="event-manage-field"><FieldLabel label={t("manage.blocks.text.width")} required help={t("manage.blocks.text.widthHelp")} /><EventSelect ariaLabel={t("manage.blocks.text.width")} value={block.variant ?? "narrow"} options={[{value: "narrow", label: t("manage.blocks.text.narrow")}, {value: "wide", label: t("manage.blocks.text.wide")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, variant: value})} /></div>}
-            {["hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "partners"].includes(block.type) && inputField("title", block.type === "hero" ? t("manage.blocks.field.title") : block.type === "banner" ? t("manage.blocks.field.bannerCaption") : t("manage.blocks.field.heading"), block.type === "banner" || block.type === "cta" ? t("manage.blocks.field.optional") : t("manage.blocks.field.blockTitle"), false, block.type === "hero", block.type === "faq" ? t("manage.blocks.faq.titleHelp") : block.type === "cta" ? t("manage.blocks.cta.titleHelp") : block.type === "countdown" ? t("manage.blocks.countdown.titleHelp") : undefined)}
+            {["hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "partners", "results"].includes(block.type) && inputField("title", block.type === "hero" ? t("manage.blocks.field.title") : block.type === "banner" ? t("manage.blocks.field.bannerCaption") : t("manage.blocks.field.heading"), block.type === "banner" || block.type === "cta" ? t("manage.blocks.field.optional") : t("manage.blocks.field.blockTitle"), false, block.type === "hero", block.type === "faq" ? t("manage.blocks.faq.titleHelp") : block.type === "cta" ? t("manage.blocks.cta.titleHelp") : block.type === "countdown" ? t("manage.blocks.countdown.titleHelp") : undefined)}
             {block.type === "banner" && <>
                 <div role="group" aria-label={t("manage.blocks.banner.image")} {...fieldProps("imageSource")} className={`event-manage-field${fieldProblem("imageSource") ? " is-invalid" : ""}`}><FieldLabel label={t("manage.blocks.banner.image")} required help={t("manage.blocks.banner.imageHelp")} /><EventSelect ariaLabel={t("manage.blocks.banner.imageAria")} value={block.imageSource ?? "preview"} options={[{value: "preview", label: coverImage ? t("manage.blocks.banner.cover") : t("manage.blocks.banner.coverMissing"), disabled: !coverImage}, {value: "custom", label: t("manage.blocks.banner.custom")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, imageSource: value})} />{fieldIssue("imageSource")}</div>
                 {block.imageSource === "custom" && <div role="group" aria-label={t("manage.blocks.banner.custom")} {...fieldProps("imageURL")} aria-invalid={!!(imageError || fieldErrors.imageURL) || undefined} className={`event-manage-field${imageError || fieldProblem("imageURL") ? " is-invalid" : ""}`}><FieldLabel label={t("manage.blocks.banner.custom")} required help={`${t("manage.blocks.banner.customHelp")}\n\n${t("manage.images.autoShrink", {side: fitImageMaxSide})}`} /><label className={`event-brand-drop event-content-editor__upload${imageDragOver ? " is-over" : ""}`} onDragOver={event => {event.preventDefault(); setImageDragOver(true);}} onDragLeave={() => setImageDragOver(false)} onDrop={event => {event.preventDefault(); setImageDragOver(false); if (canEdit && !uploadingImage) void uploadBanner(event.dataTransfer.files[0]);}}>{uploadingImage ? <BusyMark /> : <ImagePlus size={22} />}<span className="event-brand-drop__action"><strong>{block.imageURL ? t("manage.blocks.banner.replace") : t("manage.blocks.banner.attach")}</strong><small>{t("manage.blocks.upload.dropHint")}</small></span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={!canEdit || uploadingImage} onChange={event => void uploadBanner(event.target.files?.[0])} /></label>{block.imageURL && <p className="event-content-editor__hint">{t("manage.blocks.banner.attached")}</p>}{imageError ? <p id={`block-${block.id}-imageURL-error`} className="event-manage-validation" role="alert">{imageError}</p> : fieldIssue("imageURL")}</div>}
@@ -502,9 +523,9 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                 {block.type !== "hero" && inputField("sub", t("manage.blocks.field.sub"), t("manage.blocks.field.optional"), false, false, block.type === "faq" ? t("manage.blocks.faq.subHelp") : undefined)}
                 {block.type === "faq" && <div className="event-manage-field"><FieldLabel label={t("manage.blocks.faq.openItem")} help={t("manage.blocks.faq.openItemHelp")} /><EventSelect ariaLabel={t("manage.blocks.faq.openItemAria")} value={block.openItem === undefined ? "none" : String(block.openItem)} options={[{value: "none", label: t("manage.blocks.faq.openNone")}, ...(block.items ?? []).map((_, position) => ({value: String(position), label: t("manage.blocks.faq.question", {n: position + 1})}))]} disabled={!canEdit} onValueChange={value => onUpdate({...block, openItem: value === "none" ? undefined : Number(value)})} /></div>}
                 {(block.items ?? []).map((item, itemIndex) => <div className={`event-content-editor__item${block.type === "faq" ? " event-content-editor__item--faq" : block.type === "timeline" ? " event-content-editor__item--timeline" : ""}`} key={itemIndex}>
-                    {block.type === "faq" && <div className="event-content-editor__item-head"><strong>{t("manage.blocks.faq.question", {n: itemIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.faq.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-content-editor__item-delete" type="button" aria-label={t("manage.blocks.faq.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><Trash2 size={15} /></button>}</EventTooltip>}</div>}
-                    {block.type === "timeline" && <div className="event-content-editor__item-head"><strong>{t("manage.blocks.item.title", {n: itemIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} silent>{() => <button type="button" aria-label={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><X size={16} /></button>}</EventTooltip>}</div>}
-                    {block.type === "timeline" ? <><div className="event-content-editor__timeline-row">{timelineTimeField(item, itemIndex)}{inputField(`item:${itemIndex}:value`, t("manage.blocks.timeline.event"), "", false, true)}</div>{timelineFormatField(item, itemIndex)}</> : <>{inputField(`item:${itemIndex}:label`, block.type === "faq" ? t("manage.blocks.faq.questionLabel") : t("manage.blocks.field.label"), "", false, true)}{block.type === "faq" ? richField(`item:${itemIndex}:richText`, t("manage.blocks.faq.answer")) : inputField(`item:${itemIndex}:value`, t("manage.blocks.field.value"), "", false, true)}{canEdit && block.type !== "faq" && <EventTooltip content={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-content-editor__rule-remove" type="button" aria-label={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><X size={16} /></button>}</EventTooltip>}</>}
+                    {block.type === "faq" && <div className="event-content-editor__item-head"><strong>{t("manage.blocks.faq.question", {n: itemIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.faq.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-content-editor__item-delete event-danger-icon" type="button" aria-label={t("manage.blocks.faq.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><Trash2 size={15} /></button>}</EventTooltip>}</div>}
+                    {block.type === "timeline" && <div className="event-content-editor__item-head"><strong>{t("manage.blocks.item.title", {n: itemIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-danger-icon" type="button" aria-label={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><X size={16} /></button>}</EventTooltip>}</div>}
+                    {block.type === "timeline" ? <><div className="event-content-editor__timeline-row">{timelineTimeField(item, itemIndex)}{inputField(`item:${itemIndex}:value`, t("manage.blocks.timeline.event"), "", false, true)}</div>{timelineFormatField(item, itemIndex)}</> : <>{inputField(`item:${itemIndex}:label`, block.type === "faq" ? t("manage.blocks.faq.questionLabel") : t("manage.blocks.field.label"), "", false, true)}{block.type === "faq" ? richField(`item:${itemIndex}:richText`, t("manage.blocks.faq.answer")) : inputField(`item:${itemIndex}:value`, t("manage.blocks.field.value"), "", false, true)}{canEdit && block.type !== "faq" && <EventTooltip content={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-content-editor__rule-remove event-danger-icon" type="button" aria-label={t("manage.blocks.item.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><X size={16} /></button>}</EventTooltip>}</>}
                 </div>)}
                 {fieldIssue("items")}
                 {canEdit && (block.type !== "hero" || (block.items?.length ?? 0) < 4) && <button className="ib-btn ib-btn--sm" type="button" onClick={() => onUpdate({...block, items: [...(block.items ?? []), block.type === "timeline" ? {dateSource: "event", dateVariable: "", dateFormat: "date-time", value: ""} : block.type === "faq" ? {label: "", richText: emptyRichText()} : {label: "", value: ""}]})}><Plus size={15} /> {block.type === "hero" ? t("manage.blocks.hero.addFact") : t("manage.blocks.item.add")}</button>}
@@ -513,7 +534,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                 {inputField("tocTitle", t("manage.blocks.doc.tocTitle"), t("manage.blocks.default.tocTitle"), false, false, t("manage.blocks.doc.tocTitleHelp"))}
                 {inputField("sub", t("manage.blocks.field.sub"), t("manage.blocks.field.optional"))}
                 {(block.items ?? []).map((item, itemIndex) => <div className="event-content-editor__item event-content-editor__item--faq" key={itemIndex}>
-                    <div className="event-content-editor__item-head"><strong>{t("manage.blocks.doc.section", {n: itemIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.doc.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-content-editor__item-delete" type="button" aria-label={t("manage.blocks.doc.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><Trash2 size={15} /></button>}</EventTooltip>}</div>
+                    <div className="event-content-editor__item-head"><strong>{t("manage.blocks.doc.section", {n: itemIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.doc.deleteAria", {n: itemIndex + 1})} silent>{() => <button className="event-content-editor__item-delete event-danger-icon" type="button" aria-label={t("manage.blocks.doc.deleteAria", {n: itemIndex + 1})} onClick={() => removeItem(itemIndex)}><Trash2 size={15} /></button>}</EventTooltip>}</div>
                     {inputField(`item:${itemIndex}:label`, t("manage.blocks.field.sectionTitle"), "", false, true)}
                     {richField(`item:${itemIndex}:richText`, t("manage.blocks.doc.sectionText"))}
                 </div>)}
@@ -546,13 +567,14 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                 <div className="event-manage-field"><FieldLabel label={t("manage.blocks.style.label")} required help={t("manage.blocks.countdown.surfaceHelp")} /><EventSelect ariaLabel={t("manage.blocks.countdown.surfaceAria")} value={block.surface ?? "plain"} options={[{value: "plain", label: t("manage.blocks.countdown.plain")}, {value: "frame", label: t("manage.blocks.countdown.frame")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, surface: value})} /></div>
                 {showFromControls()}
             </>}
+            {block.type === "results" && <ResultsScreenField eventID={eventID} value={block.screenId ?? ""} disabled={!canEdit} error={fieldProblem("screenId")} onChange={screenId => onUpdate({...block, screenId})} />}
             {block.type === "partners" && <>
                 {inputField("sub", t("manage.blocks.field.sub"), t("manage.blocks.field.optional"))}
                 {inputField("text", t("manage.blocks.partners.about"), t("manage.blocks.field.optional"), true, false, t("manage.blocks.partners.aboutHelp"))}
                 {(block.groups ?? []).map((group, groupIndex) => {
                     const updateGroup = (update: (current: typeof group) => typeof group) => onUpdate(current => ({...current, groups: (current.groups ?? []).map((entry, position) => position === groupIndex ? update(entry) : entry)}));
                     return <div className="event-content-editor__item event-content-editor__item--faq" key={groupIndex}>
-                        <div className="event-content-editor__item-head"><strong>{t("manage.blocks.partners.group", {n: groupIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.partners.deleteGroupAria", {n: groupIndex + 1})} silent>{() => <button className="event-content-editor__item-delete" type="button" aria-label={t("manage.blocks.partners.deleteGroupAria", {n: groupIndex + 1})} onClick={() => onUpdate(current => ({...current, groups: (current.groups ?? []).filter((_, position) => position !== groupIndex)}))}><Trash2 size={15} /></button>}</EventTooltip>}</div>
+                        <div className="event-content-editor__item-head"><strong>{t("manage.blocks.partners.group", {n: groupIndex + 1})}</strong>{canEdit && <EventTooltip content={t("manage.blocks.partners.deleteGroupAria", {n: groupIndex + 1})} silent>{() => <button className="event-content-editor__item-delete event-danger-icon" type="button" aria-label={t("manage.blocks.partners.deleteGroupAria", {n: groupIndex + 1})} onClick={() => onUpdate(current => ({...current, groups: (current.groups ?? []).filter((_, position) => position !== groupIndex)}))}><Trash2 size={15} /></button>}</EventTooltip>}</div>
                         <div className="event-manage-field"><FieldLabel label={t("manage.blocks.partners.groupTitle")} help={t("manage.blocks.partners.groupTitleHelp")} /><input className="event-manage-input" aria-label={t("manage.blocks.partners.groupTitleAria", {n: groupIndex + 1})} {...fieldProps(`group:${groupIndex}:title`)} value={group.title ?? ""} placeholder={t("manage.blocks.default.partnersTitle")} maxLength={120} disabled={!canEdit} onChange={event => updateGroup(current => ({...current, title: event.target.value}))} />{fieldIssue(`group:${groupIndex}:title`)}</div>
                         {group.items.length > 0 && <ul className="event-partner-logos">{group.items.map((logo, logoIndex) => {
                             const updateLogo = (update: Partial<typeof logo>) => updateGroup(current => ({...current, items: current.items.map((entry, position) => position === logoIndex ? {...entry, ...update} : entry)}));
@@ -561,7 +583,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                                 <div><span className="event-partner-logo__preview">{preview ? <Image src={preview} alt="" width={96} height={32} unoptimized /> : <ImagePlus size={18} aria-hidden="true" />}</span>{fieldIssue(`group:${groupIndex}:logo:${logoIndex}:imageURL`)}</div>
                                 <div><input className="event-manage-input" {...fieldProps(`group:${groupIndex}:logo:${logoIndex}:name`)} aria-label={t("manage.blocks.partners.nameAria", {n: logoIndex + 1, group: groupIndex + 1})} value={logo.name} placeholder={t("manage.blocks.partners.namePlaceholder")} maxLength={120} disabled={!canEdit} onChange={event => updateLogo({name: event.target.value})} />{fieldIssue(`group:${groupIndex}:logo:${logoIndex}:name`)}</div>
                                 <div><input className="event-manage-input" {...fieldProps(`group:${groupIndex}:logo:${logoIndex}:href`)} aria-label={t("manage.blocks.partners.linkAria", {n: logoIndex + 1, group: groupIndex + 1})} value={logo.href ?? ""} placeholder={t("manage.blocks.partners.linkPlaceholder")} disabled={!canEdit} onChange={event => updateLogo({href: event.target.value || undefined})} />{fieldIssue(`group:${groupIndex}:logo:${logoIndex}:href`)}</div>
-                                {canEdit && <EventTooltip content={t("manage.blocks.partners.deleteLogoAria", {n: logoIndex + 1, group: groupIndex + 1})} silent>{() => <button className="event-content-editor__rule-remove" type="button" aria-label={t("manage.blocks.partners.deleteLogoAria", {n: logoIndex + 1, group: groupIndex + 1})} onClick={() => updateGroup(current => ({...current, items: current.items.filter((_, position) => position !== logoIndex)}))}><X size={16} /></button>}</EventTooltip>}
+                                {canEdit && <EventTooltip content={t("manage.blocks.partners.deleteLogoAria", {n: logoIndex + 1, group: groupIndex + 1})} silent>{() => <button className="event-content-editor__rule-remove event-danger-icon" type="button" aria-label={t("manage.blocks.partners.deleteLogoAria", {n: logoIndex + 1, group: groupIndex + 1})} onClick={() => updateGroup(current => ({...current, items: current.items.filter((_, position) => position !== logoIndex)}))}><X size={16} /></button>}</EventTooltip>}
                             </li>;
                         })}</ul>}
                         {fieldIssue(`group:${groupIndex}:items`)}
@@ -618,7 +640,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                         <div role="group" aria-label={t("manage.blocks.rule.value", {n: ruleIndex + 1})} {...fieldProps(`rule:${ruleIndex}:value`)}>{format === "boolean" ? <EventSelect ariaLabel={t("manage.blocks.rule.value", {n: ruleIndex + 1})} value={rule.value === true ? "true" : "false"} disabled={!canEdit} options={[{value: "true", label: t("common.yes")}, {value: "false", label: t("common.no")}]} onValueChange={value => setRule(ruleIndex, {...rule, value: value === "true"})} />
                             : format === "date-time" ? <EventDateTimePicker ariaLabel={t("manage.blocks.rule.dateTime", {n: ruleIndex + 1})} value={localDateTime(rule.value)} disabled={!canEdit} onChange={value => setRule(ruleIndex, {...rule, value: value ? new Date(value).toISOString() : ""})} />
                             : <input className="event-manage-input" aria-label={t("manage.blocks.rule.value", {n: ruleIndex + 1})} type={format === "number" ? "number" : "text"} value={String(rule.value ?? "")} disabled={!canEdit} onChange={(event: ChangeEvent<HTMLInputElement>) => setRule(ruleIndex, {...rule, value: format === "number" ? Number(event.target.value) : event.target.value})} />}{fieldIssue(`rule:${ruleIndex}:value`)}</div>
-                        {canEdit && <EventTooltip content={t("manage.blocks.rule.delete", {n: ruleIndex + 1})} silent>{() => <button type="button" className="event-content-editor__rule-remove" aria-label={t("manage.blocks.rule.delete", {n: ruleIndex + 1})} onClick={() => onUpdate({...block, visibility: (block.visibility ?? []).filter((_, itemIndex) => itemIndex !== ruleIndex)})}><X size={16} /></button>}</EventTooltip>}
+                        {canEdit && <EventTooltip content={t("manage.blocks.rule.delete", {n: ruleIndex + 1})} silent>{() => <button type="button" className="event-content-editor__rule-remove event-danger-icon" aria-label={t("manage.blocks.rule.delete", {n: ruleIndex + 1})} onClick={() => onUpdate({...block, visibility: (block.visibility ?? []).filter((_, itemIndex) => itemIndex !== ruleIndex)})}><X size={16} /></button>}</EventTooltip>}
                     </div>;
                 })}
                 {canEdit && <button className="ib-btn ib-btn--sm" type="button" onClick={addRule}><Plus size={15} /> {t("manage.blocks.rule.add")}</button>}

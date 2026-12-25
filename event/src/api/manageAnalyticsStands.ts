@@ -12,10 +12,10 @@ export const StandStatusSchema = z.enum(["not_deployed", "creating", "ready", "f
 export type StandStatus = z.infer<typeof StandStatusSchema>;
 
 const failureSchema = z.object({
-    Source: z.enum(["stand", "lab"]),
-    Task: z.string().default(""),
+    Source: z.enum(["stand", "lab"]).catch("stand"),
+    Task: z.string().nullish().transform(value => value ?? ""),
     At: z.string(),
-    Reason: z.string().default(""),
+    Reason: z.string().nullish().transform(value => value ?? ""),
     RecoveredAt: optionalTime,
     RecoverySeconds: seconds,
 });
@@ -25,7 +25,7 @@ const teamSchema = z.object({
     TeamID: z.string(),
     TeamName: z.string(),
     Status: StandStatusSchema,
-    Reason: z.string().default(""),
+    Reason: z.string().nullish().transform(value => value ?? ""),
     StatusChangedAt: optionalTime,
     DeploySeconds: seconds,
     Generations: count,
@@ -36,7 +36,7 @@ const teamSchema = z.object({
     Failures: z.array(failureSchema).nullish().transform(value => value ?? []),
     // Sum of the team's devices' peaks over the period.
     Resources: z.object({Devices: count, PeakCPUMillicores: count, PeakMemoryBytes: count, Restarts: count, RestartedDevices: count}),
-    VPN: z.object({Sessions: count, Users: count, Members: count, Seconds: count, RxBytes: count, TxBytes: count, LastAt: optionalTime}),
+    VPN: z.object({Sessions: count, Users: count, Members: count, Seconds: count, LastAt: optionalTime}),
 });
 export type StandTeam = z.infer<typeof teamSchema>;
 
@@ -44,7 +44,7 @@ export const StandsSummarySchema = z.object({
     Teams: count, Ready: count, Creating: count, Failed: count, NotDeployed: count,
     DeployAvgSeconds: seconds, DeployMedianSeconds: seconds, DeployMaxSeconds: seconds,
     Failures: count, Unresolved: count, RecoveryAvgSeconds: seconds, RecoveryMaxSeconds: seconds,
-    Restarts: count, VPNTeams: count, VPNSessions: count, VPNRxBytes: count, VPNTxBytes: count,
+    Restarts: count, VPNTeams: count, VPNSessions: count,
 });
 export type StandsSummary = z.infer<typeof StandsSummarySchema>;
 

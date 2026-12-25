@@ -27,7 +27,7 @@ it("keeps server-rendered public content visible during browser-only auth checks
     expect(screen.queryByText("Завантаження події")).toBeNull();
 });
 
-it.each(["/challenges", "/scoreboard", "/participation", "/join", "/invite", "/forms", "/p/rules", "/team"])("retries %s in the browser when the server had no event", route => {
+it.each(["/challenges", "/participation", "/join", "/invite", "/forms", "/p/rules", "/team"])("retries %s in the browser when the server had no event", route => {
     path.value = route;
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     render(<QueryClientProvider client={client}><AppShell event={null} unavailable={false}><h1>Сторінка</h1></AppShell></QueryClientProvider>);
@@ -126,6 +126,21 @@ describe("a failed session check never leaves the endless loader", () => {
         const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
         render(<QueryClientProvider client={client}><AppShell event={event} unavailable={false} {...props}><h1>Сторінка</h1></AppShell></QueryClientProvider>);
     }
+
+    it("a failed server read keeps the site header around the 500 page", () => {
+        renderShell({event: null, failure: {status: 500}});
+        expect(screen.getByRole("banner").querySelector("a")!.getAttribute("href")).toBe("/");
+        expect(screen.getByRole("main").textContent).toContain("Спробувати ще раз");
+    });
+
+    it.each(["/challenges", "/", "/team"])("the global error screen stays in the frame on %s: no gate, redirect or loader", async route => {
+        path.value = route;
+        user.current = async () => null;
+        renderShell({crash: true});
+        await act(async () => {});
+        expect(screen.getByRole("heading", {name: "Сторінка"})).toBeTruthy();
+        expect(screen.queryByText("Завантаження події")).toBeNull();
+    });
 
     it("5xx on a session page shows the error page with a retry", async () => {
         path.value = "/team";

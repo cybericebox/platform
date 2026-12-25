@@ -9,8 +9,8 @@ const iso = (hours: number) => new Date(at(hours)).toISOString();
 const event = (finish: number | null = 8) => ({StartTime: iso(0), FinishTime: finish === null ? null : iso(finish)}) as PublicEventInfo;
 // Stage 1 09:00–11:00, a break, stage 2 12:00–15:00, the event ends at 17:00.
 const stages: LiveStage[] = [
-    {Name: "Етап 2", OpensAt: iso(3), ClosesAt: iso(6)},
-    {Name: "Етап 1", OpensAt: iso(0), ClosesAt: iso(2)},
+    {Name: "Частина 2", OpensAt: iso(3), ClosesAt: iso(6)},
+    {Name: "Частина 1", OpensAt: iso(0), ClosesAt: iso(2)},
 ];
 const auto = (now: number, list = stages, finish: number | null = 8) => liveTimerState({}, event(finish), list, now, null);
 
@@ -20,12 +20,12 @@ describe("live timer by stages", () => {
     });
 
     it("counts to the end of the current stage and names it", () => {
-        expect(auto(at(1))).toEqual({mode: "countdown", target: at(2), label: "До кінця: Етап 1"});
-        expect(auto(at(4))).toEqual({mode: "countdown", target: at(6), label: "До кінця: Етап 2"});
+        expect(auto(at(1))).toEqual({mode: "countdown", target: at(2), label: "До кінця: Частина 1"});
+        expect(auto(at(4))).toEqual({mode: "countdown", target: at(6), label: "До кінця: Частина 2"});
     });
 
     it("counts to the next stage during a break", () => {
-        expect(auto(at(2.5))).toEqual({mode: "countdown", target: at(3), label: "До початку: Етап 2"});
+        expect(auto(at(2.5))).toEqual({mode: "countdown", target: at(3), label: "До початку: Частина 2"});
     });
 
     it("counts to the finish after the last stage, then shows a word instead of zeros", () => {
@@ -47,10 +47,10 @@ describe("live timer by stages", () => {
         const end = (now: number) => liveTimerState({source: "stage-end"}, event(), stages, now, null);
         const next = (now: number) => liveTimerState({source: "stage-next"}, event(), stages, now, null);
         expect(end(at(1)).mode === "countdown" && end(at(1))).toMatchObject({target: at(2)});
-        expect(end(at(2.5))).toMatchObject({target: at(3), label: "До початку: Етап 2"});
-        expect(end(at(7))).toEqual({mode: "word", word: "Етапи завершено", label: "", reason: "passed"});
-        expect(next(at(1))).toMatchObject({target: at(3), label: "До початку: Етап 2"});
-        expect(next(at(4))).toEqual({mode: "word", word: "Етапи завершено", label: "", reason: "passed"});
+        expect(end(at(2.5))).toMatchObject({target: at(3), label: "До початку: Частина 2"});
+        expect(end(at(7))).toEqual({mode: "word", word: "Частини завершено", label: "", reason: "passed"});
+        expect(next(at(1))).toMatchObject({target: at(3), label: "До початку: Частина 2"});
+        expect(next(at(4))).toEqual({mode: "word", word: "Частини завершено", label: "", reason: "passed"});
     });
 
     it("never shows 00:00:00 for a passed or missing target", () => {
@@ -61,8 +61,8 @@ describe("live timer by stages", () => {
     });
 
     it("gives the current stage, or the next one with its time, as the title subtitle", () => {
-        expect(liveStageSubtitle(stages, at(1))).toBe("Етап 1");
-        expect(liveStageSubtitle(stages, at(2.5))).toMatch(/^Далі: Етап 2 о \d\d:\d\d$/);
+        expect(liveStageSubtitle(stages, at(1))).toBe("Частина 1");
+        expect(liveStageSubtitle(stages, at(2.5))).toMatch(/^Далі: Частина 2 о \d\d:\d\d$/);
         expect(liveStageSubtitle(stages, at(7))).toBe("");
     });
 });

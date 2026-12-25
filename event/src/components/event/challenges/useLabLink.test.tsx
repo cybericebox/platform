@@ -71,6 +71,19 @@ describe("useLabLink", () => {
         expect(openLink).toHaveBeenCalledWith("e", "c1", "web", 80, false);
     });
 
+    it("asks for the screen of a virtual machine and names the screen when it cannot open", async () => {
+        function ScreenProbe() {
+            const {state, open} = useLabLink("e", "c1");
+            return <><button onClick={() => open("desktop", 0, undefined, true)}>screen</button><output>{state.status === "error" ? labLinkErrorMessage(state.error, state.screen) : state.status}</output></>;
+        }
+        openLink.mockRejectedValue(new Error("no screen"));
+        renderProbe(<ScreenProbe />);
+        fireEvent.click(screen.getByText("screen")); await flush();
+        expect(openLink).toHaveBeenCalledWith("e", "c1", "desktop", 0, false, undefined, true);
+        expect(screen.getByRole("status").textContent).toBe("Екран недоступний. Спробуйте трохи пізніше.");
+        expect(tab.close).toHaveBeenCalled();
+    });
+
     it("uses a different tab name on every click", async () => {
         renderProbe(<Probe />);
         fireEvent.click(screen.getByText("open")); await flush();
@@ -305,7 +318,7 @@ it("a current board without the active task cannot authorize the old pending acc
 it("fences a pending ready Lab link synchronously when its returnable stage closes, before modal rerender", async () => {
     const board = boardValue(runningLab, false) as OwnBoard;
     const stageID = "00000000-0000-4000-8000-000000000666";
-    const stage = {ID: stageID, Name: "Stage", OpensAt: "2026-10-08T10:00:00Z", ClosesAt: "2026-10-08T12:00:00Z", Returnable: true, State: "open" as const};
+    const stage = {ID: stageID, Name: "Stage", OpensAt: "2026-10-08T10:00:00Z", ClosesAt: "2026-10-08T12:00:00Z", State: "open" as const};
     board.Challenges[0].StageID = stageID; board.Stages = [stage];
     client.setQueryData(["event-own-challenges", "e"], board);
     client.setQueryData(["event-lab-lifecycle", "participant", "e", runningLab.ID], runningLab);

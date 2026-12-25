@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {getLiveScreenEditor, getLiveScreens} from "@/api/manageLive";
@@ -7,7 +8,6 @@ import {LiveEditor} from "@/components/event/live/editor/LiveEditor";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {t} from "@/i18n/t";
 
 // The live screens of the event: the editor shows one of them, the select in
 // its header switches. The open screen is kept in ?screen=, so a reload stays on it.
@@ -16,6 +16,7 @@ function screenFromURL(): string | null {
 }
 
 export default function ManageLivePage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const [chosen, setChosen] = useState<string | null>(screenFromURL);

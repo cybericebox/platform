@@ -1,7 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSyncExternalStore} from "react";
-import {t, tSegments} from "@/i18n/t";
+import { tSegments } from "@/i18n/t";
 import {partnerNureUrl, partnerIceNureUrl} from "@/utils/origins";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
@@ -20,6 +21,7 @@ function subscribePlain(onChange: () => void) {
 // The department line shows only when NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT is `true` (default off); otherwise the plain copyright shows.
 // Both are in the markup and src/styles/cfg.css shows one of them, so the server and the client render the same and nothing moves after load.
 export function PlatformCredit() {
+    const t = useT()
     const plain = useSyncExternalStore(subscribePlain, () => !!window.matchMedia?.(PLAIN_QUERY).matches, () => false);
     const link = (href: string, label: string, full: string) => plain
         ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>

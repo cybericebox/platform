@@ -10,7 +10,7 @@ vi.mock("@/api/manage", async original => ({
     getManageConfig: async () => ({
         EventID: "3f1c2d4e-0000-4000-8000-000000000001", Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
         PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: server.infrastructure,
-        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: 0,
+        AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: 0,
     }),
     getManageLifecycle: async () => ({Configured: server.configured, Status: server.status}),
 }));
@@ -27,7 +27,7 @@ describe("Participation settings, infrastructure block", () => {
 
     it("before publication without infrastructure asks the platform administrator", async () => {
         renderPage();
-        expect((await screen.findByTestId("infrastructure-note")).textContent).toBe("Потрібні завдання зі стендами? Попросіть адміністратора платформи увімкнути інфраструктуру — це можна зробити лише до публікації.");
+        expect((await screen.findByTestId("infrastructure-note")).textContent).toBe("Потрібні модулі зі стендами? Попросіть адміністратора платформи увімкнути інфраструктуру — це можна зробити лише до публікації.");
     });
 
     it("before publication with infrastructure shows a one-line status", async () => {

@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {createContext, useContext, type JSX, type ReactNode} from "react";
 import {useLexicalNodeSelection} from "@lexical/react/useLexicalNodeSelection";
 import {DecoratorNode, $getSelection, $isRangeSelection, type DOMConversionMap, type DOMConversionOutput, type DOMExportOutput, type NodeKey, type SerializedLexicalNode, type Spread, type TextFormatType} from "lexical";
 import {formatDateTime} from "../content/dateDisplay";
-import {t} from "@/i18n/t";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
 type Display = {format: "date-time" | "date" | "time" | "short" | "custom"; pattern?: string};
@@ -18,6 +18,7 @@ export function EventVariableProvider({children, values, labels = {}, dateDispla
 }
 
 function EventVariablePreview({name, formats, nodeKey}: {name: string; formats: TextFormatType[]; nodeKey: NodeKey}) {
+    const t = useT()
     const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey);
     const {values, labels, dateDisplays} = useContext(Context);
     const value = values[name];

@@ -7,6 +7,8 @@ function subscribeFullscreen(onChange: () => void) {
     return () => document.removeEventListener("fullscreenchange", onChange);
 }
 
+const subscribeNothing = () => () => undefined;
+
 // The real Fullscreen API: the browser chrome disappears, not just the page's.
 export function useFullscreen() {
     const active = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenElement, () => false);
@@ -14,7 +16,9 @@ export function useFullscreen() {
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
         else void document.documentElement.requestFullscreen?.({navigationUI: "hide"}).catch(() => undefined);
     }, []);
-    return {active, toggle, supported: typeof document !== "undefined" && !!document.fullscreenEnabled};
+    // The server cannot know: it renders without the button, and the browser adds it after hydration.
+    const supported = useSyncExternalStore(subscribeNothing, () => !!document.fullscreenEnabled, () => false);
+    return {active, toggle, supported};
 }
 
 export type WakeLockState = "unsupported" | "active" | "released" | "denied";

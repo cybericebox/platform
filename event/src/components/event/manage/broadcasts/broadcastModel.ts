@@ -7,6 +7,14 @@ import {emailRichText} from "../emailBlocks";
 import {defaultBlockForType, type EmailBodyBlock} from "../notifications/editor/emailBlocks";
 import type {VariableDef} from "../notifications/editor/variableUtils";
 
+// How often a broadcast is read again while its counters still move, false once they stand. The fan-out is «done»
+// before the letters have gone, so the recipients not yet accounted for keep it asking, for ten minutes at most.
+export function broadcastRefreshMs(item: {Status: string; RecipientCount: number; SentCount: number; FailedCount: number; SkippedCount: number; CreatedAt: string}, now = Date.now()): number | false {
+    if (item.Status === "sending") return 3000;
+    const pending = item.SentCount + item.FailedCount + item.SkippedCount < item.RecipientCount;
+    return item.Status === "done" && pending && now - Date.parse(item.CreatedAt) < 10 * 60_000 ? 3000 : false;
+}
+
 // The only variables a broadcast provides.
 export const broadcastVariableNames = ["user_name", "user_first_name", "user_last_name", "user_email", "event_name", "event_url"] as const;
 
@@ -133,7 +141,7 @@ export function emailPreviewInput(draft: BroadcastMessage): ManageEmailTemplateI
 }
 
 export function inAppPreviewInput(draft: Pick<BroadcastDraft, "InAppTitle" | "InAppBody" | "InAppLink">): ManageInAppTemplateInput {
-    return {NotificationType: "broadcast", Title: draft.InAppTitle, Body: draft.InAppBody, Link: draft.InAppLink, Icon: "bell", Tone: "neutral", AccentColor: "", Surface: "", AutoDismissMs: null, Actions: [], Dismissible: true};
+    return {NotificationType: "broadcast", Title: draft.InAppTitle, Body: draft.InAppBody, TitleEn: "", BodyEn: "", Link: draft.InAppLink, Icon: "bell", Tone: "neutral", AccentColor: "", Surface: "", AutoDismissMs: null, Actions: [], Dismissible: true};
 }
 
 export function channelLabel(channel: string): string {

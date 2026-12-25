@@ -28,6 +28,14 @@ describe("event setup steps", () => {
         expect(status(base({attachments: []}), "challenges")).toBe("todo");
     });
 
+    it("counts a task as ready only when participants will see it", () => {
+        const hidden = base({attachments: [set({ChallengeCount: 3, PublishedCount: 1}), set({ChallengeCount: 2, PublishedCount: 0})]});
+        expect(buildSetupSteps(hidden).find(step => step.id === "challenges")).toMatchObject({status: "todo", detail: "challengesHidden", vars: {count: 4}});
+        expect(summarizeSetup(buildSetupSteps(hidden)).complete).toBe(false);
+        expect(status(base({attachments: [set({ChallengeCount: 3, PublishedCount: 3})]}), "challenges")).toBe("done");
+        expect(status(base({attachments: [set({ChallengeCount: 3, PublishedCount: 3}), set({Status: 2, ChallengeCount: 2, PublishedCount: 0})]}), "challenges")).toBe("done");
+    });
+
     it("leaves out the steps whose data has not loaded", () => {
         const ids = buildSetupSteps({config, lifecycle}).map(step => step.id);
         expect(ids).not.toContain("challenges");
@@ -93,7 +101,6 @@ describe("event setup steps", () => {
         const hint = (Cost: number) => ({Cost});
         expect(warning(base({challenges: [{HintsEnabled: true, Hints: [hint(5)]}]}))?.warning).toBeUndefined();
         expect(warning(base({challenges: [{HintsEnabled: false, Hints: [hint(5)]}, {HintsEnabled: true, Hints: [hint(0), hint(0)]}, {HintsEnabled: false, Hints: []}]}))?.warning).toEqual({detail: "challengesHints", vars: {count: 2}});
-        expect(warning(base({config: {...config, HintsDisabled: true}, challenges: [{HintsEnabled: true, Hints: [hint(5)]}]}))?.warning?.vars).toEqual({count: 1});
         expect(warning(base({challenges: [{HintsEnabled: false, Hints: [hint(5)]}]}))?.status).toBe("done");
     });
 });

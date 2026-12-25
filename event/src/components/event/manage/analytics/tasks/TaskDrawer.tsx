@@ -1,40 +1,43 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {useQuery} from "@tanstack/react-query";
 import {X} from "lucide-react";
 import type {AnalyticsPeriod} from "@/api/manageAnalytics";
-import {getAnalyticsTaskDetail, getAnalyticsWrongAnswers, type AnalyticsHintGroup, type AnalyticsTaskDetail} from "@/api/manageAnalyticsTasks";
+import {getAnalyticsChoices, getAnalyticsTaskDetail, getAnalyticsWrongAnswers, type AnalyticsHintGroup, type AnalyticsTaskDetail} from "@/api/manageAnalyticsTasks";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
-import {t} from "@/i18n/t";
-import type {ChartState} from "../analyticsModel";
-import {AnalyticsChart} from "../AnalyticsChart";
+import {SortHeader} from "@/components/event/manage/TableFilters";
+import {sortRows, type TableSort} from "@/components/event/manage/tableFilterModel";
+import {useTableState} from "@/components/event/manage/useTableState";
+import {useModeText} from "../modeText";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
 import {useAnalyticsAccess} from "../useAnalyticsAccess";
 import {HelpButton} from "./SectionBlock";
-import {detailHasActivity, difficultyLabel, formatDuration, formatPercent, groupName, solvesChartOption, verdictLabel, verdictTone} from "./tasksModel";
+import {TaskChoices} from "./TaskChoices";
+import {difficultyLabel, formatDuration, formatPercent} from "./tasksModel";
 import "../../eventModal.css";
 import "./tasks.css";
 
-const number = new Intl.NumberFormat("uk-UA");
-const stamp = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const stamp = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
 
-function HintGroup({title, group, timeLabel}: {title: string; group: AnalyticsHintGroup; timeLabel: string}) {
-    return <div className="event-analytics-tasks__compare">
-        <h3>{title}</h3>
-        <dl>
-            <dt>{t("manage.analytics.tasks.detail.hint.teams")}</dt><dd>{number.format(group.Teams)}</dd>
-            <dt>{t("manage.analytics.tasks.detail.hint.solved")}</dt><dd>{number.format(group.Solved)}</dd>
-            <dt>{t("manage.analytics.tasks.detail.hint.rate")}</dt><dd>{group.Teams > 0 ? formatPercent(group.SolveRate) : "—"}</dd>
-            <dt>{timeLabel}</dt><dd>{formatDuration(group.MedianSeconds)}</dd>
-        </dl>
-    </div>;
+// Of those who opened a hint, how many then solved the task and how long after the hint. Nothing when nobody opened one.
+function HintLine({group}: {group: AnalyticsHintGroup}) {
+    useLang()
+    const {tm} = useModeText();
+    if (group.Teams === 0) return null;
+    const vars = {opened: number().format(group.Teams), solved: number().format(group.Solved), time: formatDuration(group.MedianSeconds)};
+    return <p className="event-analytics-drawer__section">{tm(group.MedianSeconds === null ? "manage.analytics.tasks.detail.hintLineNoTime" : "manage.analytics.tasks.detail.hintLine", vars)}</p>;
 }
 
 function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: string; period: AnalyticsPeriod}) {
+    const t = useT()
+    const {tm} = useModeText();
     const {event} = useManager();
     const access = useAnalyticsAccess(eventID);
     const sensitive = access.data?.Sensitive === true;
@@ -44,67 +47,70 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         queryFn: () => getAnalyticsWrongAnswers(eventID, task.ChallengeID, period),
         enabled: sensitive, refetchOnWindowFocus: false, retry: false,
     });
-    const chartState: ChartState = detailHasActivity(detail) ? "ready" : "empty";
+    // A choice or a matching task shows what was chosen instead of the answer texts; a typed one has no variants.
+    const choices = useQuery({
+        queryKey: ["event-analytics-choices", eventID, task.ChallengeID, period.from, period.to],
+        queryFn: () => getAnalyticsChoices(eventID, task.ChallengeID, period),
+        enabled: sensitive, refetchOnWindowFocus: false, retry: false,
+    });
+    const chosen = !!choices.data?.Variants.length;
     const failedState: ManageTableState = detail.FailedTeams.length === 0 ? "empty" : "ready";
     const wrongState: ManageTableState = wrong.isPending ? "loading" : !wrong.data ? "error" : wrong.data.Answers.length === 0 ? "empty" : "ready";
+    const failed = useTableState([], {key: "order", desc: false}, {prefix: "failed."});
+    const answers = useTableState([], {key: "order", desc: false}, {prefix: "wrong."});
+    const failedRows = sortRows(detail.FailedTeams, failed.sort, (team, key) => key === "team" ? team.TeamName : key === "attempts" ? team.Attempts : key === "last" ? Date.parse(team.LastAttemptAt) : key === "hints" ? team.HintsOpened : null);
+    const answerRows = sortRows(wrong.data?.Answers ?? [], answers.sort, (answer, key) => key === "answer" ? answer.Answer : key === "attempts" ? answer.Attempts : key === "teams" ? answer.Teams : key === "last" ? Date.parse(answer.LastAt) : null);
+    const head = (table: {sort: TableSort; setSort: (sort: TableSort) => void}, column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     return <>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.detail.stats")}>
-            <AnalyticsStat label={t("manage.analytics.tasks.col.tried")} value={number.format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number.format(task.Attempts)})} hint={t("manage.analytics.tasks.col.triedHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number.format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={t("manage.analytics.tasks.col.solvesHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={t("manage.analytics.tasks.col.sinceStartHint")} />
+            <AnalyticsStat label={tm("manage.analytics.tasks.col.tried")} value={number().format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number().format(task.Attempts)})} hint={tm("manage.analytics.tasks.col.triedHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number().format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={tm("manage.analytics.tasks.col.solvesHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={tm("manage.analytics.tasks.col.sinceStartHint")} />
         </AnalyticsStatGrid>
 
-        <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.solvesOverTime")}>
-            <h3>{t("manage.analytics.tasks.detail.solvesOverTime")}<HelpButton label={t("manage.analytics.tasks.detail.solvesOverTime")} hint={t("manage.analytics.tasks.detail.solvesOverTimeHint")} /></h3>
-            <div className="event-analytics__block">
-                <AnalyticsChart event={event} state={chartState} option={solvesChartOption(detail)} height={280}
-                    ariaLabel={t("manage.analytics.tasks.detail.solvesOverTime")} loadingLabel={t("manage.analytics.tasks.detail.loading")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} emptyMessage={t("manage.analytics.tasks.detail.chartEmpty")} />
-            </div>
-        </section>
-
-        <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.hintEffect")}>
-            <h3>{t("manage.analytics.tasks.detail.hintEffect")}<HelpButton label={t("manage.analytics.tasks.detail.hintEffect")} hint={t("manage.analytics.tasks.detail.hintEffectHint")} /></h3>
-            <div className="event-analytics-tasks__two">
-                <HintGroup title={t("manage.analytics.tasks.detail.hint.with")} group={detail.HintEffect.With} timeLabel={t("manage.analytics.tasks.detail.hint.timeAfterUnlock")} />
-                <HintGroup title={t("manage.analytics.tasks.detail.hint.without")} group={detail.HintEffect.Without} timeLabel={t("manage.analytics.tasks.detail.hint.timeFromStart")} />
-            </div>
-        </section>
+        <HintLine group={detail.HintEffect.With} />
 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.failed")}>
-            <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={t("manage.analytics.tasks.detail.failedHint")} /></h3>
+            <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={tm("manage.analytics.tasks.detail.failedHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
+                <ManageTable emptyPicture="table" cards event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={tm("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.team")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.attempts")}</th>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.lastAttempt")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.detail.col.hints")}</th>
+                        {head(failed, "team", tm("manage.analytics.tasks.detail.col.team"))}
+                        {head(failed, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
+                        {head(failed, "last", t("manage.analytics.tasks.detail.col.lastAttempt"))}
+                        {head(failed, "hints", t("manage.analytics.tasks.detail.col.hints"), true)}
                     </tr>}>
-                    <tbody>{detail.FailedTeams.map(team => <tr key={team.TeamID}>
+                    <tbody>{failedRows.map(team => <tr key={team.TeamID}>
                         <td>{team.TeamName}</td>
-                        <td className="ib-num">{number.format(team.Attempts)}</td>
-                        <td className="event-manage-table__nowrap"><time dateTime={team.LastAttemptAt}>{stamp.format(new Date(team.LastAttemptAt))}</time></td>
-                        <td className="ib-num">{number.format(team.HintsOpened)}</td>
+                        <td className="ib-num">{number().format(team.Attempts)}</td>
+                        <td className="event-manage-table__nowrap"><time dateTime={team.LastAttemptAt}>{stamp().format(new Date(team.LastAttemptAt))}</time></td>
+                        <td className="ib-num">{number().format(team.HintsOpened)}</td>
                     </tr>)}</tbody>
                 </ManageTable>
             </div>
         </section>
 
-        {sensitive && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.wrong")}>
+        {sensitive && choices.isPending && <div className="event-analytics-drawer__state"><EventLoading event={event} label={t("manage.analytics.tasks.detail.loading")} /></div>}
+        {sensitive && choices.isError && <div className="event-analytics-drawer__state"><EventLoadError message={t("manage.analytics.tasks.detail.choicesFailed")} error={choices.error} onRetry={() => void choices.refetch()} /></div>}
+        {sensitive && chosen && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.choices")}>
+            <h3>{t("manage.analytics.tasks.detail.choices")}<HelpButton label={t("manage.analytics.tasks.detail.choices")} hint={tm("manage.analytics.tasks.detail.choicesHint")} /></h3>
+            <TaskChoices choices={choices.data!} />
+        </section>}
+        {sensitive && choices.data && !chosen && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.wrong")}>
             <h3>{t("manage.analytics.tasks.detail.wrong")}<HelpButton label={t("manage.analytics.tasks.detail.wrong")} hint={t("manage.analytics.tasks.detail.wrongHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}
+                <ManageTable emptyPicture="table" cards event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.answer")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.attempts")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.detail.col.teams")}</th>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.lastAt")}</th>
+                        {head(answers, "answer", t("manage.analytics.tasks.detail.col.answer"))}
+                        {head(answers, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
+                        {head(answers, "teams", tm("manage.analytics.tasks.detail.col.teams"), true)}
+                        {head(answers, "last", t("manage.analytics.tasks.detail.col.lastAt"))}
                     </tr>}>
-                    <tbody>{(wrong.data?.Answers ?? []).map(answer => <tr key={answer.Answer}>
+                    <tbody>{answerRows.map(answer => <tr key={answer.Answer}>
                         <td className="ib-num">{answer.Answer}</td>
-                        <td className="ib-num">{number.format(answer.Attempts)}</td>
-                        <td className="ib-num">{number.format(answer.Teams)}</td>
-                        <td className="event-manage-table__nowrap"><time dateTime={answer.LastAt}>{stamp.format(new Date(answer.LastAt))}</time></td>
+                        <td className="ib-num">{number().format(answer.Attempts)}</td>
+                        <td className="ib-num">{number().format(answer.Teams)}</td>
+                        <td className="event-manage-table__nowrap"><time dateTime={answer.LastAt}>{stamp().format(new Date(answer.LastAt))}</time></td>
                     </tr>)}</tbody>
                 </ManageTable>
             </div>
@@ -112,10 +118,11 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
     </>;
 }
 
-// The drawer of one task (§6.3): solves over time, the effect of hints, the
+// The drawer of one task (§6.3): the effect of hints, the
 // teams that tried and failed and, for the sensitive access, the most common
 // wrong answers. It has its own loading and error states, centred in the panel.
 export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: string; challengeID: string | null; period: AnalyticsPeriod; onClose: () => void}) {
+    const t = useT()
     const {event} = useManager();
     const detail = useQuery({
         queryKey: ["event-analytics-task", eventID, challengeID, period.from, period.to],
@@ -131,10 +138,9 @@ export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: st
                         <div>
                             <DialogPrimitive.Title className="ib-modal__title">{task?.Name ?? t("manage.analytics.tasks.detail.title")}</DialogPrimitive.Title>
                             {task && <div className="event-analytics-drawer__meta">
-                                <span className="ib-tag ib-tag--category">{groupName(task)}</span>
+                                <span className="ib-tag ib-tag--category">{task.ModuleName}</span>
                                 <span className="ib-tag">{difficultyLabel(task.Difficulty)}</span>
                                 <span className="ib-tag">{t("manage.analytics.tasks.points", {points: task.Points})}</span>
-                                {(task.Calibration.Verdict === "ok" || task.Calibration.Verdict === "too_easy" || task.Calibration.Verdict === "too_hard") && <span className={`ib-tag ${verdictTone(task.Calibration.Verdict)}`}>{verdictLabel(task.Calibration.Verdict)}</span>}
                             </div>}
                         </div>
                         <DialogPrimitive.Close className="ib-icon-btn ib-icon-btn--sm ib-modal__close" aria-label={t("common.close")}><X size={16} /></DialogPrimitive.Close>

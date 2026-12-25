@@ -7,7 +7,9 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveWidgetSettings, qrProblem} from "./LiveWidgetSettings";
 import {liveListFit} from "../liveText";
 
-const api = vi.hoisted(() => ({upload: vi.fn(), settings: vi.fn()}));
+const api = vi.hoisted(() => ({upload: vi.fn(), settings: vi.fn(), opaque: vi.fn()}));
+// jsdom cannot decode a picture: what the picture looks like is told by the test.
+vi.mock("@/utils/imageOpacity", () => ({imageIsOpaque: api.opaque}));
 vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), uploadLiveLogo: api.upload}));
 vi.mock("@/api/manageResults", async importOriginal => ({...await importOriginal<typeof import("@/api/manageResults")>(), getResultsSettings: api.settings}));
 
@@ -16,7 +18,7 @@ const event = {EventID: "01900000-0000-7000-8000-000000000001", Name: "Захі�
 function mount(widget: LiveWidget, onProp = vi.fn(), others: LiveWidget[] = []) {
     api.settings.mockResolvedValue({FreezeEnabled: false, Freeze: {FrozenAt: null}});
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    const layout = {...defaultLiveLayout, widgets: [widget, ...others]};
+    const layout = {...defaultLiveLayout(), widgets: [widget, ...others]};
     render(<QueryClientProvider client={client}><LiveWidgetSettings event={event} layout={layout} widget={widget} disabled={false} onPlace={vi.fn()} onProp={onProp} onProps={vi.fn()} onDistribute={vi.fn()} onRemove={vi.fn()} /></QueryClientProvider>);
     return onProp;
 }
@@ -69,7 +71,7 @@ describe("live widget settings", () => {
 
     it("warns when the rows would be unreadable and recommends a page time", () => {
         const widget: LiveWidget = {id: "t", type: "table", x: 9, y: 2, w: 4, h: 6, props: {rowsPerPage: 40, pageSeconds: 5}};
-        const max = liveListFit({...defaultLiveLayout, widgets: [widget]}, widget).maxRows;
+        const max = liveListFit({...defaultLiveLayout(), widgets: [widget]}, widget).maxRows;
         mount(widget);
         expect(screen.getByText(`Забагато рядків: текст стане задрібним. Для цього розміру — не більше ${max}.`)).toBeTruthy();
         expect(screen.getByText(/Рекомендовано не менше ~\d+ с для 40 рядків/)).toBeTruthy();
@@ -85,6 +87,7 @@ describe("live widget settings", () => {
 
     it("uploads logos as files only and stores them as items", async () => {
         api.upload.mockResolvedValue("/api/events/e/content-images/new");
+        api.opaque.mockResolvedValue(false);
         const onProp = mount({id: "l", type: "logos", x: 1, y: 8, w: 3, h: 1, props: {mode: "fixed", items: [{src: "/api/events/e/content-images/a"}]}});
         expect(screen.queryByRole("textbox", {name: /https/})).toBeNull();
         const input = document.querySelector(".event-file-picker__input") as HTMLInputElement;
@@ -92,6 +95,31 @@ describe("live widget settings", () => {
         await act(async () => {fireEvent.change(input, {target: {files: [file]}});});
         expect(api.upload).toHaveBeenCalledWith(event.EventID, file);
         expect(onProp).toHaveBeenCalledWith("items", [{src: "/api/events/e/content-images/a"}, {src: "/api/events/e/content-images/new"}]);
+    });
+});
+
+describe("logos with a background", () => {
+    const base = {id: "l", type: "logos", x: 1, y: 8, w: 3, h: 1} as const;
+
+    it("remembers that an uploaded logo has a background of its own", async () => {
+        api.upload.mockResolvedValue("/api/events/e/content-images/new");
+        api.opaque.mockResolvedValue(true);
+        const onProp = mount({...base, props: {mode: "fixed", items: []}});
+        const input = document.querySelector(".event-file-picker__input") as HTMLInputElement;
+        await act(async () => {fireEvent.change(input, {target: {files: [new File(["<svg/>"], "logo.svg", {type: "image/svg+xml"})]}});});
+        expect(onProp).toHaveBeenCalledWith("items", [{src: "/api/events/e/content-images/new", opaque: true}]);
+    });
+
+    it("warns beside the colour field only when one colour is chosen and a logo has a background", () => {
+        const items = [{src: "/api/events/e/content-images/a"}, {src: "/api/events/e/content-images/b", opaque: true}];
+        mount({...base, props: {mode: "fixed", items}});
+        expect(screen.queryByText("Логотипи з власним фоном лишаються у своїх кольорах.")).toBeNull();
+        cleanup();
+        mount({...base, props: {mode: "fixed", color: "mono", items: [items[0]]}});
+        expect(screen.queryByText("Логотипи з власним фоном лишаються у своїх кольорах.")).toBeNull();
+        cleanup();
+        mount({...base, props: {mode: "fixed", color: "mono", items}});
+        expect(screen.getByText("Логотипи з власним фоном лишаються у своїх кольорах.")).toBeTruthy();
     });
 });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "./manualDraft";
 import {useEffect, useRef, useState, type ChangeEvent, type DragEvent} from "react";
 import {ImagePlus, Pencil, Trash2} from "lucide-react";
@@ -8,7 +9,6 @@ import {imageUploadMessage} from "@/api/apiErrors";
 import {fitImage, fitImageMaxSide} from "@/utils/fitImage";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {ManageFieldLabel} from "./ManageFieldLabel";
-import {t} from "@/i18n/t";
 import {safeMediaSrc} from "@/utils/safeUrl";
 import {EventButton} from "@/components/ui/EventButton";
 
@@ -16,6 +16,7 @@ type Kind = "preview" | "logo" | "favicon";
 type Draft = {action: "keep" | "remove" | "replace"; fileID?: string; previewURL?: string; fileName?: string; uploadedAt?: number};
 
 export function useBrandDraft(eventID: string, kind: Kind, currentURL: string, maxBytes: number) {
+    const t = useT()
     const [draft, setDraft] = useSessionDraftState<Draft>(`brand-${kind}`, {action: "keep"}, {reconcile: true, serialize: value => ({action: value.action, fileID: value.fileID, fileName: value.fileName, uploadedAt: value.uploadedAt}), dirty: value => value.action === "replace" || value.action === "remove" && !!currentURL});
     const [savedURL, setSavedURL] = useState<{eventID: string; url: string} | null>(null);
     const [uploading, setUploading] = useState(false);
@@ -70,6 +71,7 @@ export type BrandDraftControl = ReturnType<typeof useBrandDraft>;
 export function BrandDraftField({id, title, help, hint, kind, draft, disabled, onFileSelected}: {
     id: string; title: string; help: string; hint: string; kind: Kind; draft: BrandDraftControl; disabled: boolean; onFileSelected?: (file: File) => void;
 }) {
+    const t = useT()
     const inputRef = useRef<HTMLInputElement>(null);
     function handleChange(event: ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];

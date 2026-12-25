@@ -14,6 +14,16 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("EventCountdown", () => {
+    it("shows a finish the organizer moved close while nothing was counted", () => {
+        vi.setSystemTime(start + 60_000);
+        const view = render(<EventCountdown event={schedule} />);
+        expect(screen.queryByRole("timer")).toBeNull();
+        vi.setSystemTime(start + 3_600_000);
+        view.rerender(<EventCountdown event={{...schedule, FinishTime: new Date(start + 3_900_000).toISOString()}} />);
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(screen.getByRole("timer").getAttribute("aria-label")).toBe("00 годин, 05 хвилин, 00 секунд");
+    });
+
     it("shows the start countdown with the hint and ticks every second", () => {
         vi.setSystemTime(start - 65_000);
         render(<EventCountdown event={schedule} hint="Завдання стануть доступні одразу після старту" />);

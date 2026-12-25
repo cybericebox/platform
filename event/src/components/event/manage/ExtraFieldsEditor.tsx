@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -8,7 +9,8 @@ import {Eye, EyeOff, Plus} from "lucide-react";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {emptyRichText} from "@/components/event/content/richTextState";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {getManageParticipantForm, putManageParticipantForm, type FormBlock, type FormField, type ParticipantFormInput} from "@/api/manageParticipantForm";
 import {getManageTeamFields, putManageTeamFields} from "@/api/manageTeamFields";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -20,7 +22,6 @@ import {FormBlockCard, type FieldsScope} from "@/components/event/manage/FormBlo
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {fileRulesText} from "@/components/event/AnswerFileInput";
 import {DateAnswerInput} from "@/components/event/DateAnswerInput";
-import {t} from "@/i18n/t";
 import {sameValue} from "./notifications/notificationModel";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {Sortable} from "@/components/ui/Sortable";
@@ -32,11 +33,13 @@ import {policyQuestion, type PolicyChoice} from "@/components/event/manage/requi
 const emptyForm: ParticipantFormInput = {Enabled: false, Required: false, Document: {blocks: []}};
 
 function AnswerFilePreview({field}: {field: FormField}) {
+    const t = useT()
     return <div className="event-file-picker"><button className="ib-btn ib-btn--sm" type="button" disabled>{t("ui.filePicker.choose")}</button><span className="event-file-picker__name is-empty">{fileRulesText(field)}</span></div>;
 }
 
 function FormPreview({blocks, selectedID, scope}: {blocks: FormBlock[]; selectedID: string | null; scope: "participant" | "team"}) {
     // A staff-only field is filled by the organizers, never by the participant or the team.
+    const t = useT()
     const answerHint = (block: FormBlock) => isFormField(block) && block.staffOnly ? t("manage.fields.preview.staffAnswer")
         : scope === "team" ? t("manage.fields.preview.teamAnswer") : t("manage.fields.preview.participantAnswer");
     return <div className="event-form-preview">{blocks.map(block => <div className={`event-form-preview__block${block.id === selectedID ? " is-selected" : ""}`} key={block.id}>
@@ -56,6 +59,7 @@ function FormPreview({blocks, selectedID, scope}: {blocks: FormBlock[]; selected
 }
 
 export function ExtraFieldsEditor({scope}: {scope: FieldsScope}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -124,7 +128,10 @@ export function ExtraFieldsEditor({scope}: {scope: FieldsScope}) {
             setEdited(current => {if (current[draftKey] !== draft) return current; const next = {...current}; delete next[draftKey]; return next;});
             setAskPolicy(false);
             toast.success(scope === "team" ? t("manage.fields.savedTeam") : t("manage.fields.savedParticipant"));
-        } catch (failure) {toastFailure(failure, t("manage.fields.saveFailed"));}
+        } catch (failure) {
+            if (isVersionConflict(failure)) toastConflict(t("manage.settingsConflict"), () => {discard(); void query.refetch();});
+            else toastFailure(failure, t("manage.fields.saveFailed"));
+        }
         finally {setSaving(false);}
     }
 
@@ -136,7 +143,7 @@ export function ExtraFieldsEditor({scope}: {scope: FieldsScope}) {
         <section className="event-manage-section event-manage-form__settings"><div className="event-manage-field"><ManageFieldLabel title={t("manage.fields.title")} help={scope === "team" ? t("manage.fields.enabledHelpTeam") : t("manage.fields.enabledHelpParticipant")} /><EventSwitch className="event-manage-form__switch" checked={draft.Enabled} onCheckedChange={checked => change({...draft, Enabled: checked, Required: checked && draft.Required})} disabled={!canManage} label={t("manage.fields.show")} /></div><div className="event-manage-field"><ManageFieldLabel title={t("manage.fields.required")} help={scope === "team" ? t("manage.fields.requiredHelpTeam") : t("manage.fields.requiredHelpParticipant")} /><EventSwitch className="event-manage-form__switch" checked={draft.Required} onCheckedChange={checked => change({...draft, Required: checked})} disabled={!canManage || !draft.Enabled} label={t("manage.fields.requireFill")} /></div></section>
         {query.data?.RequireExisting && <div className="event-manage-notice" role="status">{t(`manage.fields.policy.active.${scope}${query.data.BlockSubmissions ? "Blocking" : ""}`)}</div>}
         <div className="event-manage-content__layout"><div className="event-content-editor"><div className="event-content-editor__top"><div><h2>{t("manage.fields.editor.title")}</h2><p>{t("manage.fields.editor.subtitle")}</p></div><span>{blocks.length}</span></div>
-            {blocks.length === 0 && <EmptyState message={t("manage.fields.editor.empty")} />}
+            {blocks.length === 0 && <EmptyState picture="list" message={t("manage.fields.editor.empty")} />}
             <Sortable ids={blocks.map(block => block.id)} itemName={id => {const block = blocks.find(item => item.id === id); return block && isFormField(block) ? block.label.trim() || t("manage.fields.editor.untitledQuestion") : block?.type === "section" ? t("manage.fields.block.section") : block?.type === "text" ? t("manage.fields.block.text") : t("manage.fields.block.divider");}}
                 onMove={(from, to) => {setBlocks(moveItem(blocks, from, to)); setSelected(current => ({...current, [draftKey]: blocks[from].id}));}} onDragStateChange={setDragging}>
             <div className="event-content-editor__stack">{blocks.map((block, index) => <FormBlockCard key={block.id} blocks={blocks} index={index} scope={scope} canEdit={canManage} disabled={!canManage} open={!dragging && openIDs.includes(block.id)} selected={selectedID === block.id} error={problems.find(problem => problem.index === index)?.message}

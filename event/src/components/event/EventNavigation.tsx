@@ -1,41 +1,49 @@
 "use client";
 
-import {useLayoutEffect, useMemo, useRef, useState} from "react";
+import { useT } from "@/i18n/useT"
+import {useLayoutEffect, useMemo, useRef, useState, type MouseEvent} from "react";
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {Bell, ChevronDown, Menu, MessageSquare, UserRound, X} from "lucide-react";
+import {Bell, ChevronDown, Menu, UserRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
-import {getManageAccess, getManagePages} from "@/api/manage";
+import {getManagePages} from "@/api/manage";
+import {useManageAccess} from "./useManageAccess";
 import {signOut} from "@/api/authAPI";
 import {getCatalogAccess, getCurrentUser, profilePictureUrl} from "@/api/clientAuth";
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from "@/components/ui/popover";
 import {EventBrandLogo} from "./EventBrandLogo";
-import {ThemeToggle} from "./ThemeToggle";
 import {VpnHeaderButton} from "./vpn/EventVpn";
 import {ManagerEntry} from "./manage/ManagerEntry";
 import {clearManualDrafts, useDraftNavigation} from "./manage/manualDraft";
 import {useStaffAccess} from "./useStaffAccess";
-import {InboxButton} from "./InboxButton";
+import {useAccountKey} from "./useAccountKey";
+import {InboxButton} from "@/components/user-menus/InboxButton";
+import {AccountMenu as HeaderAccountMenu} from "@/components/user-menus/AccountMenu";
+import {accountLinks} from "@/components/user-menus/accountLinks";
+import "@/components/user-menus/user-menus.css";
 import {navigationRight} from "./navigationRight";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {beforeChallenges, comparePageOrder} from "./content/pageNavigationOrder";
-import {resultsAvailability, resultsLinkVisible} from "@/types/resultsAvailability";
 import {withManageOrigin} from "@/utils/returnOrigin";
 import {adminOrigin, eventOrigin, exercisesOrigin, idOrigin} from "@/utils/origins";
-import {ACCOUNT_MENU_ICON_PROPS, ACCOUNT_MENU_ICONS, ACCOUNT_MENU_LABELS, accountMenu} from "@/utils/accountMenu";
 import {openConsentSettings} from "@/utils/consent";
 import {COOKIE_POLICY_HREF} from "@/components/consent/CookieSettingsLink";
 import {t} from "@/i18n/t";
 import {useParticipantPreview} from "./ParticipantPreview";
 import {initials} from "@/utils/initials";
+import {resultsHref} from "./results/resultsEntry";
+import {useViewerAvailability} from "./results/useViewerAvailability";
+import {eventStarted} from "./useLiveSchedule";
+import {SignInWindow} from "./signin/SignInWindow";
+import {useCodeSignIn} from "./signin/useCodeSignIn";
+import {useEventOnly} from "./signin/useEventOnly";
 
 type Props = {
     event: PublicEventInfo;
     authenticated: boolean;
     approved?: boolean;
-    canViewResults?: boolean;
     // Account and participation are still loading: show a neutral bar
     // instead of guest navigation that would flash for signed-in users.
     pending?: boolean;
@@ -47,11 +55,11 @@ function identityHref(path: string, event: PublicEventInfo) {
     return `${idOrigin}${path}?return_to=${encodeURIComponent(`${back}/`)}`;
 }
 
-// Unified account menu (utils/accountMenu): the same name/email header, entries, labels and
-// icons as in every app; the event's own items follow the platform links.
+// The shared account menu (components/user-menus): what this site shows in it. The event's own item follows the platform links.
 
-function AccountMenu({event, approved, pinned, theme}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean}) {
-    const [open, setOpen] = useState(false);
+// tower: the trigger of the participant sidebar (avatar, name and the team name under it) and the menu opens upward.
+export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}}) {
+    const t = useT()
     const [signOutError, setSignOutError] = useState(false);
     const router = useRouter();
     const navigate = useDraftNavigation();
@@ -61,30 +69,28 @@ function AccountMenu({event, approved, pinned, theme}: Required<Pick<Props, "eve
         retry: false, refetchOnWindowFocus: false,
     });
     const adminTier = !!profile.data && profile.data.Role !== "user";
+    // Signed in with a code: the session works on this site only, so the menu leads nowhere else.
+    const eventOnly = !!profile.data?.EventOnly;
     // Organizers open the participant pages too, to try them out.
     const {staff} = useStaffAccess(event.EventID);
     const preview = useParticipantPreview(event.EventID);
     const catalog = useQuery({
         queryKey: ["event-catalog-access"], queryFn: getCatalogAccess,
-        enabled: !!profile.data && !adminTier,
+        enabled: !!profile.data && !eventOnly,
         retry: false, refetchOnWindowFocus: false,
     });
-    const entries = accountMenu("event", {
-        adminTier, catalog: adminTier || catalog.data === true,
+    const all = eventOnly ? [] : accountLinks("event", {
+        adminTier, catalog: catalog.data === true,
         returnTo: typeof window !== "undefined" ? window.location.href : `${eventOrigin(event.Tag)}/`,
     }, {id: idOrigin, admin: adminOrigin, exercises: exercisesOrigin});
-    // From /manage the admin link carries the page and the event name, so admin can offer the way back.
-    const pathname = usePathname() ?? "";
-    const inManage = /^\/manage(\/|$)/.test(pathname);
-    if (inManage && typeof window !== "undefined") {
-        entries.forEach((entry, index) => {
-            if (entry.kind === "link" && entry.key === "admin") entries[index] = {...entry, href: withManageOrigin(entry.href, window.location.href, event.Name)};
-        });
-    }
-    const profileEntry = entries.find(entry => entry.kind === "link" && entry.key === "profile");
-    const organizerEntries = inManage ? entries.filter(entry => entry.kind === "link" && entry.key !== "profile") : [];
+    // In /manage the admin link carries the page and the event name, so admin can offer the way back.
+    const inManage = /^\/manage(\/|$)/.test(usePathname() ?? "");
+    const links = all.map(link => inManage && link.key === "admin" && typeof window !== "undefined"
+        ? {...link, href: withManageOrigin(link.href, window.location.href, event.Name)} : link);
+    const fullName = profile.data ? `${profile.data.FirstName} ${profile.data.LastName}`.trim() || profile.data.Email : "";
     const picture = profilePictureUrl(profile.data?.Picture ?? "");
-    const avatarInitials = initials(profile.data?.FirstName, profile.data?.LastName, profile.data?.Email);
+    // an account not read (yet) shows the neutral person of the loading bar, never a «?»
+    const avatar = profile.data ? initials(profile.data.FirstName, profile.data.LastName, profile.data.Email) : <UserRound size={18} />;
     const performLeave = async () => {
         try {
             setSignOutError(false);
@@ -97,42 +103,31 @@ function AccountMenu({event, approved, pinned, theme}: Required<Pick<Props, "eve
             setSignOutError(true);
         }
     };
-    const leave = () => navigate(() => void performLeave());
-    return <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild><button className="event-account__trigger" type="button" aria-label={t("account.menu")} aria-expanded={open}><span className="event-account__avatar" aria-hidden="true">{picture ? (
-            // The API returns an origin-specific media URL; this app is statically exported.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={picture} alt="" width={32} height={32} referrerPolicy="no-referrer" />
-        ) : avatarInitials || <UserRound size={18} />}</span></button></PopoverTrigger>
-        <PopoverContent align="end" sideOffset={8} collisionPadding={12} className="event-account__menu">
-            {profile.data && <div className="event-account__head">
-                <b>{`${profile.data.FirstName} ${profile.data.LastName}`.trim() || profile.data.Email}</b>
-                <span>{profile.data.Email}</span>
-            </div>}
-            {profileEntry?.kind === "link" && <a href={profileEntry.href}><ACCOUNT_MENU_ICONS.profile {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS.profile)}</a>}
-            {theme && <ThemeToggle compact />}
-            {!pinned && (approved || !preview.active && staff) && <>
-                <hr className="event-account__sep" />
-                <Link href="/participation" onClick={() => setOpen(false)}>{t("account.participation")}</Link>
-            </>}
-            {organizerEntries.length > 0 && <>
-                <hr className="event-account__sep" />
-                {organizerEntries.map(entry => {
-                    if (entry.kind !== "link") return null;
-                    const Icon = ACCOUNT_MENU_ICONS[entry.key];
-                    return <a key={entry.key} href={entry.href}><Icon {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS[entry.key])}</a>;
-                })}
-            </>}
-            <hr className="event-account__sep" />
-            <a href={COOKIE_POLICY_HREF} data-manual-draft-navigation aria-label={t(ACCOUNT_MENU_LABELS.cookiesAria)} onClick={e => {
-                e.preventDefault(); setOpen(false); window.setTimeout(openConsentSettings, 0);
-            }}><ACCOUNT_MENU_ICONS.cookies {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS.cookies)}</a>
-            {inManage && <FeedbackLink app={t("feedback.appEvent", {name: event.Name})}><MessageSquare {...ACCOUNT_MENU_ICON_PROPS} />{t("feedback.link")}</FeedbackLink>}
-            <hr className="event-account__sep" />
-            <button type="button" onClick={() => void leave()}><ACCOUNT_MENU_ICONS.signOut {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS.signOut)}</button>
-            {signOutError && <p className="event-account__error" role="alert">{t("account.signOutFailed")}</p>}
-        </PopoverContent>
-    </Popover>;
+    const participation = !pinned && (approved || !preview.active && staff)
+        ? [{key: "participation", label: t("account.participation"), element: <Link href="/participation" />}] : [];
+    return <HeaderAccountMenu
+        name={fullName}
+        detail={eventOnly ? profile.data?.ProfileUnfinished ? t("account.finishLater") : undefined : profile.data?.Email}
+        picture={picture || undefined}
+        initials={avatar}
+        links={links}
+        extra={[participation]}
+        theme={theme}
+        feedback={<FeedbackLink app={t("feedback.appEvent", {name: event.Name})} />}
+        cookiesHref={COOKIE_POLICY_HREF}
+        onCookies={openConsentSettings}
+        onSignOut={() => navigate(() => void performLeave())}
+        error={signOutError ? t("account.signOutFailed") : undefined}
+        side={tower ? "top" : "bottom"}
+        align={tower ? "start" : "end"}
+        trigger={tower ? <button className="ib-tower__who" type="button" aria-label={t("accountMenu.label")}>
+            <span className="ib-tower__avatar" aria-hidden="true">{picture
+                // eslint-disable-next-line @next/next/no-img-element -- the API returns an origin-specific media URL; this app is statically exported
+                ? <img src={picture} alt="" width={32} height={32} referrerPolicy="no-referrer" />
+                : avatar}</span>
+            <span className="ib-tower__person"><b>{fullName}</b>{tower.team && <small>{tower.team}</small>}</span>
+        </button> : undefined}
+    />;
 }
 
 // Participation is a plain section link, like tasks and results.
@@ -143,25 +138,35 @@ function PinnedLink({href, label}: {href: string; label: string}) {
 
 // pinned: the participant's items sit in the bar (VPN, “My participation”) instead of the account menu.
 // Theme selection lives in the account menu on every authenticated page.
-export function EventHeaderActions({event, authenticated, approved = false, pinned = false, theme = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean}) {
-    // Managers land on “Requests” in /manage; participants see “All”.
-    const manage = /^\/manage(\/|$)/.test(usePathname() ?? "");
+export function EventHeaderActions({onSignIn, event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean; onSignIn?: (event: MouseEvent<HTMLAnchorElement>) => void}) {
+    const t = useT()
     const preview = useParticipantPreview(event.EventID);
+    const eventOnly = useEventOnly();
+    // another account starts its bell from nothing
+    const account = useAccountKey();
     const items = navigationRight({authenticated, approved: approved || preview.active && !!preview.state?.tasks, pinned});
     return <>
         {authenticated && <>
             {items.map(item => {
                 if (item === "vpn") return <VpnHeaderButton key={item} />;
                 if (item === "participation") return <PinnedLink key={item} href="/participation" label={t("nav.participation")} />;
-                if (item === "inbox") return <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />;
+                if (item === "inbox") return inbox ? <InboxButton key={`${item}:${account}`} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}} /> : null;
                 return <AccountMenu key={item} event={event} approved={approved} pinned={pinned} theme={theme} />;
             })}
         </>}
-        {!authenticated && <a className="ib-btn ib-btn--sm ib-btn--ghost ib-navbar__signin" href={identityHref("/sign-in", event)}>{t("account.signIn")}</a>}
+        {!authenticated && <a className="ib-btn ib-btn--sm ib-btn--ghost ib-navbar__signin" href={identityHref("/sign-in", event)} onClick={onSignIn}>{t("account.signIn")}</a>}
     </>;
 }
 
-export function EventNavbar({event, authenticated, approved = false, canViewResults = false, pending = false}: Props) {
+// «Results» sits between the pages placed before it and the rest. An own results page already in the menu keeps its
+// own title and place.
+function withResults(before: {href: string; label: string}[], after: {href: string; label: string}[], results: string | null) {
+    const listed = results === null || [...before, ...after].some(link => link.href === results);
+    return [...before, ...(listed ? [] : [{href: results, label: t("nav.results")}]), ...after];
+}
+
+export function EventNavbar({event, authenticated, approved = false, pending = false}: Props) {
+    const t = useT()
     const path = usePathname();
     const preview = useParticipantPreview(event.EventID);
     const [open, setOpen] = useState(false);
@@ -177,12 +182,8 @@ export function EventNavbar({event, authenticated, approved = false, canViewResu
         queryFn: () => getNavigationPages(event.EventID),
         retry: false, refetchOnWindowFocus: false,
     });
-    const managementAccess = useQuery({
-        queryKey: ["event-management-access", event.EventID],
-        queryFn: () => getManageAccess(event.EventID),
-        enabled: authenticated,
-        retry: false, refetchOnWindowFocus: false,
-    });
+    const managementAccess = useManageAccess(event.EventID, authenticated);
+    const signIn = useCodeSignIn(!authenticated && !pending);
     const managedPages = useQuery({
         queryKey: ["event-management-pages", event.EventID],
         queryFn: () => getManagePages(event.EventID),
@@ -192,15 +193,14 @@ export function EventNavbar({event, authenticated, approved = false, canViewResu
     const navigationPages = useMemo(() => managedPages.data
         ? [...managedPages.data].filter(page => page.PublishedAt && page.Navigation !== 0 && (!preview.active || page.Visibility === 0 || approved && page.Visibility === 1)).sort(comparePageOrder)
         : preview.active ? [] : pages.data ?? [], [managedPages.data, pages.data, preview.active, approved]);
-    const links = useMemo(() => pending ? [] : [
+    const {availability} = useViewerAvailability(event.EventID, event);
+    const results = resultsHref(event, {staff: !preview.active && !!managementAccess.data, started: eventStarted(event), availability});
+    const links = useMemo(() => pending ? [] : withResults([
         ...navigationPages.filter(page => beforeChallenges(page.NavigationOrder)).map(page => ({href: `/${page.Slug}`, label: page.Title})),
         // Managers check tasks on the same board as the hidden moderators team.
         ...(approved || !preview.active && managementAccess.data?.CanManage ? [{href: "/challenges", label: t("nav.challenges")}] : []),
         ...navigationPages.filter(page => page.NavigationOrder < 0 && !beforeChallenges(page.NavigationOrder)).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-        // Staff read the results in every phase; the public info is the guest view.
-        ...((approved ? canViewResults : resultsLinkVisible(resultsAvailability(event))) || !preview.active && !!managementAccess.data ? [{href: "/scoreboard", label: t("nav.results")}] : []),
-        ...navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-    ], [pending, approved, canViewResults, event, navigationPages, managementAccess.data, preview.active]);
+    ], navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})), results), [t, pending, approved, navigationPages, managementAccess.data, preview.active, results]);
 
     useLayoutEffect(() => {
         const nav = navRef.current;
@@ -238,7 +238,7 @@ export function EventNavbar({event, authenticated, approved = false, canViewResu
     const overflow = links.slice(visibleCount);
     const showParticipation = authenticated && participant;
     const showManagement = authenticated && !preview.active && !!managementAccess.data;
-    const navigationPending = pending || pages.isPending || (authenticated && managementAccess.isPending) || (!!managementAccess.data && managedPages.isPending);
+    const navigationPending = pending || pages.isPending || (authenticated && managementAccess.pending) || (!!managementAccess.data && managedPages.isPending);
     const hasMobileMenu = !navigationPending && (links.length > 0 || showParticipation || showManagement);
     const menuExpanded = hasMobileMenu && open;
     useLayoutEffect(() => {
@@ -264,11 +264,11 @@ export function EventNavbar({event, authenticated, approved = false, canViewResu
             </nav>
             <div className="ib-navbar__actions">
                 {pending ? <>
-                    <button type="button" className="event-navbar__icon" aria-label={t("inbox.title")} disabled><Bell size={18} aria-hidden="true" /></button>
-                    <button type="button" className="event-account__trigger" aria-label={t("account.menu")} disabled><UserRound size={18} aria-hidden="true" /></button>
+                    <button type="button" className="ib-head ib-head-btn" aria-label={t("inbox.title")} disabled><Bell size={18} strokeWidth={2} aria-hidden="true" /></button>
+                    <button type="button" className="ib-head ib-head-btn ib-head-avatar" aria-label={t("accountMenu.label")} disabled><span><UserRound size={18} aria-hidden="true" /></span></button>
                 </> : <>
                 {authenticated && !preview.active && <ManagerEntry eventID={event.EventID} variant="nav" />}
-                <EventHeaderActions event={event} authenticated={authenticated} approved={approved} pinned={participant} />
+                <EventHeaderActions event={event} authenticated={authenticated} approved={approved} pinned={participant} onSignIn={signIn.onClick} />
                 </>}
                 {(hasMobileMenu || navigationPending) && <PopoverTrigger asChild><button ref={toggleRef} className="ib-navbar__toggle" type="button" disabled={navigationPending} aria-expanded={menuExpanded} aria-controls="event-menu" aria-label={menuExpanded ? t("nav.closeMenu") : t("nav.openMenu")}>{menuExpanded ? <X size={20} /> : <Menu size={20} />}</button></PopoverTrigger>}
             </div>
@@ -278,14 +278,17 @@ export function EventNavbar({event, authenticated, approved = false, canViewResu
             // Focus goes back to the menu button without scrolling: the sticky button's own place is the page top, and
             // the default focus() scrolled a page read halfway down back to the top when the menu closed.
             onCloseAutoFocus={event => {event.preventDefault(); toggleRef.current?.focus({preventScroll: true});}}
-            onClickCapture={event => {if (event.target instanceof Element && event.target.closest("a")) setOpen(false);}}>
+            // After the link's own handler, never in the capture phase: closing there removes the link before it can
+            // open its page in place, and the browser then loads the whole document.
+            onClick={event => {if (event.target instanceof Element && event.target.closest("a")) setOpen(false);}}>
         <nav className="event-mobile-menu__links" aria-label={t("nav.mobile")}>
             {links.map(link => <Link key={link.href} href={link.href} aria-current={path === link.href ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}</Link>)}
             {showParticipation && <>
                                 <Link href="/participation" aria-current={path === "/participation" ? "page" : undefined} onClick={() => setOpen(false)}>{t("nav.participation")}</Link>
             </>}
             {showManagement && <ManagerEntry eventID={event.EventID} variant="panel" />}
-            {!authenticated && !pending && <a className="event-navbar__panel-signin" href={identityHref("/sign-in", event)}>{t("account.signIn")}</a>}
+            {!authenticated && !pending && <a className="event-navbar__panel-signin" href={identityHref("/sign-in", event)} onClick={signIn.onClick}>{t("account.signIn")}</a>}
         </nav></PopoverContent>}
+        {signIn.accountHref && <SignInWindow open onClose={signIn.close} accountHref={signIn.accountHref} />}
     </Popover>;
 }

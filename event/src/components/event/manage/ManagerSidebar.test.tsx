@@ -5,6 +5,9 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 vi.mock("@/utils/origins", async original => ({...(await original() as object), adminOrigin: "https://admin.example.org"}));
 import {ManagerSidebar} from "./ManagerSidebar";
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
+
 afterEach(() => {cleanup(); window.sessionStorage.clear(); window.history.replaceState(null, "", "/");});
 
 const event = {
@@ -16,51 +19,49 @@ const event = {
     Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1},
 } satisfies PublicEventInfo;
 
-function renderSidebar(participation: 0 | 1, infrastructure = false, platformStaff = false) {
-    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/participants" pages={[]} pagesError={false} canManage platformStaff={platformStaff} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
-    // The group of the current page (/manage/participants) opens on its own.
+function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reportCount?: number; platformStaff?: boolean} | boolean = false) {
+    const options = typeof extra === "boolean" ? {platformStaff: extra} : extra;
+    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/people" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reportCount={options.reportCount} analytics={options.reportCount === undefined ? undefined : {Sections: false, Sensitive: true} as never} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+    // The group of the current page (/manage/people) opens on its own.
     expect(screen.getByRole("button", {name: "Участь"}).getAttribute("aria-expanded")).toBe("true");
 }
 
 describe("participation navigation", () => {
     it("places participation and challenges immediately after event settings", () => {
         renderSidebar(0);
-        const headings = screen.getAllByRole("button", {name: /^(Захід|Участь|Завдання|Сторінки)$/});
-        expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Завдання", "Сторінки"]);
+        const headings = screen.getAllByRole("button", {name: /^(Захід|Участь|Модулі|Сторінки)$/});
+        expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Модулі", "Сторінки"]);
     });
 
-    it("keeps requests inside participants and hides teams for an individual event", () => {
+    it("has one page of people for participants and teams, in an individual event too", () => {
         renderSidebar(0);
+        expect(screen.getByRole("link", {name: "Форми"}).getAttribute("href")).toBe("/manage/surveys");
         expect(screen.getByRole("link", {name: "Реєстрація"})).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Учасники"})).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Люди й команди"})).toBeTruthy();
+        expect(screen.queryByRole("link", {name: "Учасники"})).toBeNull();
         expect(screen.queryByRole("link", {name: "Додаткові поля"})).toBeNull();
         expect(screen.queryByRole("link", {name: "Заявки"})).toBeNull();
         expect(screen.queryByRole("link", {name: "Команди"})).toBeNull();
         expect(screen.queryByRole("button", {name: "Форми"})).toBeNull();
     });
 
-    it("shows teams for a team event", () => {
-        renderSidebar(1);
-        expect(screen.getByRole("link", {name: "Команди"})).toBeTruthy();
-    });
-
     it("shows stands only when infrastructure tasks are allowed", () => {
         renderSidebar(1);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.queryByRole("link", {name: "Стенди"})).toBeNull();
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.getByRole("link", {name: "Стенди"})).toBeTruthy();
     });
 
     it("shows private registries in the tasks group only when infrastructure tasks are allowed", () => {
         renderSidebar(1);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.queryByRole("link", {name: "Приватні реєстри"})).toBeNull();
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         const link = screen.getByRole("link", {name: "Приватні реєстри"});
         expect(link.getAttribute("href")).toBe("/manage/private-registries");
         expect(document.getElementById("event-manage-group-challenges")!.contains(link)).toBe(true);
@@ -70,23 +71,22 @@ describe("participation navigation", () => {
 
     it("orders the challenges group: tasks, groups, settings, stands, resources, journal", () => {
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         const links = Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a"));
         expect(links.map(link => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([
-            ["Перелік завдань", "/manage/exercises"],
-            ["Групи й порядок", "/manage/exercise-groups"],
-            ["Налаштування", "/manage/challenge-settings"],
+            ["Перелік модулів", "/manage/exercises"],
+            ["Вигляд і порядок", "/manage/exercise-groups"],
+            ["Оцінювання й підказки", "/manage/challenge-settings"],
             ["Приватні реєстри", "/manage/private-registries"],
             ["Стенди", "/manage/labs"],
             ["Ресурси", "/manage/resources"],
             ["Журнал спроб", "/manage/submissions"],
         ]);
     });
-
     it("lists the settings page and the sending journal under notifications", () => {
         renderSidebar(0);
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));
-        expect(screen.getByRole("link", {name: "Налаштування"}).getAttribute("href")).toBe("/manage/mail");
+        expect(screen.getByRole("link", {name: "Відправник листів"}).getAttribute("href")).toBe("/manage/mail");
         expect(screen.getByRole("link", {name: "Журнал надсилання"}).getAttribute("href")).toBe("/manage/mail-journal");
     });
 
@@ -106,21 +106,29 @@ describe("participation navigation", () => {
             expect(screen.queryByRole("button", {name: "Аналітика"})).toBeNull();
         });
 
-        it("lists the sections in order and leaves out stands and integrity without the right", () => {
+        it("lists the four pages in order", () => {
             renderAnalytics({Sections: true, Sensitive: false, People: false});
             expect(items()).toEqual([
-                ["Огляд", "/manage/analytics"],
-                ["Учасники", "/manage/analytics/participants"],
+                ["Хід заходу", "/manage/analytics"],
                 ["Завдання", "/manage/analytics/tasks"],
-                ["Прогрес", "/manage/analytics/progress"],
-                ["Комунікації", "/manage/analytics/communications"],
-                ["Звіт", "/manage/analytics/report"],
+                ["Команди", "/manage/analytics/teams"],
+                ["Підсумки", "/manage/analytics/summary"],
             ]);
         });
 
-        it("adds stands for infrastructure events and integrity for the sensitive level", () => {
-            renderAnalytics({Sections: true, Sensitive: true, People: true}, true);
-            expect(items().map(([label]) => label)).toEqual(["Огляд", "Учасники", "Завдання", "Прогрес", "Стенди", "Використання", "Доброчесність", "Комунікації", "Звіт"]);
+        it("keeps integrity beside fair play, for the sensitive level of an analytics viewer only", () => {
+            const challenges = () => {
+                fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+                return Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a")).map(link => link.getAttribute("href"));
+            };
+            renderAnalytics({Sections: true, Sensitive: true, People: true});
+            expect(challenges().slice(-2)).toEqual(["/manage/fairplay", "/manage/analytics/integrity"]);
+            cleanup();
+            renderAnalytics({Sections: true, Sensitive: false, People: true});
+            expect(challenges()).not.toContain("/manage/analytics/integrity");
+            cleanup();
+            renderAnalytics({Sections: false, Sensitive: true, People: false});
+            expect(challenges().slice(-1)).toEqual(["/manage/fairplay"]);
         });
     });
 
@@ -129,7 +137,7 @@ describe("participation navigation", () => {
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));
         const group = document.getElementById("event-manage-group-notifications")!;
         const order = Array.from(group.children).map(node => node.tagName === "HR" ? "|" : node.textContent?.trim());
-        expect(order).toEqual(["Розсилка", "Банери", "|", "Шаблони на сайті", "Шаблони листів", "Налаштування", "|", "Журнал надсилання"]);
+        expect(order).toEqual(["Розсилка", "Банери", "|", "Шаблони на сайті", "Шаблони листів", "Відправник листів", "|", "Журнал надсилання"]);
         expect(group.querySelector('a[href="/manage/mail"]')).toBeTruthy();
     });
 
@@ -159,9 +167,9 @@ describe("participation navigation", () => {
             return Array.from(document.querySelectorAll("a[aria-current=page]")).map(link => link.getAttribute("href"));
         };
         it("marks only the best matching item on a sub-page", () => {
-            expect(current("/manage/analytics/participants")).toEqual(["/manage/analytics/participants"]);
+            expect(current("/manage/analytics/teams")).toEqual(["/manage/analytics/teams"]);
         });
-        it("marks the analytics overview only on its own address", () => {
+        it("marks the first analytics page only on its own address", () => {
             expect(current("/manage/analytics")).toEqual(["/manage/analytics"]);
         });
         it("marks the overview only on /manage", () => {
@@ -197,5 +205,47 @@ describe("participation navigation", () => {
             renderSidebar(0);
             expect(back()).toBeNull();
         });
+    });
+});
+
+describe("reports without an answer", () => {
+    it("counts them beside «Чесна гра», and shows no number when nobody waits", () => {
+        renderSidebar(1, false, {reportCount: 3});
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        expect(screen.getByRole("link", {name: /^Чесна гра/}).textContent).toContain("3 без відповіді");
+        cleanup();
+        renderSidebar(1, false, {reportCount: 0});
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
+        expect(screen.getByRole("link", {name: "Чесна гра"})).toBeTruthy();
+    });
+});
+
+describe("the menu by keys", () => {
+    const names = () => screen.getAllByRole("link").filter(link => (link.getAttribute("href") ?? "").startsWith("/manage")).map(link => link.textContent?.trim()).filter(Boolean).sort();
+    const render2 = (keys?: string[], pathname = "/manage/people") => {
+        render(<ManagerSidebar event={event} pathname={pathname} pages={[]} pagesError={false} canManage={!!keys && keys.length > 3 || keys === undefined} keys={keys} infrastructureAllowed analytics={{Sections: true, Sensitive: true, People: true}} onRetryPages={() => undefined} onNavigate={() => undefined} />);
+        return names();
+    };
+    const owner = ["event.read", "event.settings.read", "event.settings.update", "event.staff.read", "event.staff.update", "event.stats.sensitive.read"];
+    const moderator = ["event.read", "event.settings.read", "event.settings.update", "event.staff.read", "event.stats.sensitive.read"];
+    const observer = ["event.read", "event.settings.read", "event.staff.read"];
+    it("is the same for the owner, the moderator and the observer as without keys, with the staff page by its key", () => {
+        const without = render2(undefined);
+        cleanup();
+        for (const keys of [owner, moderator, observer]) {
+            expect(render2(keys)).toEqual(without);
+            cleanup();
+        }
+        expect(render2(["event.read", "event.settings.read", "event.settings.update"])).toEqual(without.filter(name => name !== "Персонал"));
+    });
+    it("is the page of fair play alone for a juror who is no organiser", () => {
+        expect(render2(["event.read", "event.stats.sensitive.read", "event.verdicts.decide"], "/manage/fairplay")).toEqual(["Чесна гра"]);
+    });
+    it("shows the page of fair play to a juror whose analytics are not loaded", () => {
+        render(<ManagerSidebar event={event} pathname="/manage" pages={[]} pagesError={false} canManage={false} keys={["event.read", "event.stats.sensitive.read", "event.verdicts.decide"]} infrastructureAllowed={false} onRetryPages={() => undefined} onNavigate={() => undefined} />);
+        expect(names()).toEqual(["Чесна гра"]);
+    });
+    it("keeps the whole menu for a juror who is also an organiser", () => {
+        expect(render2([...owner, "event.verdicts.decide"], "/manage/fairplay").length).toBeGreaterThan(5);
     });
 });

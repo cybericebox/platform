@@ -4,9 +4,12 @@ import {cleanup, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
 vi.mock("./EventBrandLogo", () => ({EventBrandLogo: () => <img alt="" data-testid="event-logo" />, useEventBrandName: () => "Кубок CTF", useEventBrandUnknown: () => false}));
-vi.mock("@/utils/origins", () => ({idOrigin: "https://id.example.test", mainOrigin: "https://example.test", apiOrigin: "", eventOrigin: () => ""}));
+vi.mock("@/utils/origins", () => ({idOrigin: "https://id.example.test", mainOrigin: "https://example.test", apiOrigin: "", eventOrigin: () => "", adminOrigin: "", exercisesOrigin: ""}));
 const getCurrentUser = vi.fn();
-vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => getCurrentUser()}));
+vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => getCurrentUser(), profilePictureUrl: () => "", getCatalogAccess: async () => false}));
+// the bell and the account menu of the bar have their own tests
+vi.mock("@/components/user-menus/InboxButton", () => ({InboxButton: () => null}));
+vi.mock("@/components/user-menus/AccountMenu", () => ({AccountMenu: () => null}));
 
 import {EventUnavailableScreen} from "./EventUnavailableScreen";
 import {readCachedLogo, writeCachedBrand} from "@/utils/eventBrandCache";
@@ -24,8 +27,10 @@ describe("EventUnavailableScreen", () => {
         const {container} = render(<QueryClientProvider client={new QueryClient()}><EventUnavailableScreen /></QueryClientProvider>);
         expect(screen.getByRole("heading", {name: "Захід не знайдено або у вас немає доступу"})).toBeTruthy();
         expect(container.querySelectorAll(".ib-error__line")).toHaveLength(2);
-        expect(container.querySelector(".ib-error__code")?.textContent).toBe("404");
-        expect(container.querySelector(".ib-error--page main#main")).toBeTruthy();
+        expect(container.querySelector('[data-state-picture="notfound"]')).not.toBeNull();
+        expect(container.querySelector("main#main .ib-error")).toBeTruthy();
+        // the platform's own bar stands over it
+        expect(container.querySelector("header .ib-navbar__name")?.textContent).toBe("Cyber\u00A0ICE\u00A0Box");
         expect(screen.queryByTestId("event-logo")).toBeNull();
         expect(screen.queryByText("Кубок CTF")).toBeNull();
         expect(container.querySelector(".ib-error__brand")?.textContent).toBe("Cyber\u00A0ICE\u00A0Box");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useParticipantPreview, participantPreviewForm} from "../ParticipantPreview";
@@ -47,6 +48,7 @@ function TeamHeader({info, team, rosterOpen, captain, captainName, stats, previe
     info: ParticipantEventInfo | null; team: OwnTeam; rosterOpen: boolean; captain: boolean; captainName: string;
     stats: {rank: number; points: number} | null; preview: boolean; onRename: (name: string) => Promise<void>;
 }) {
+    const t = useT()
     const [renaming, setRenaming] = useSessionDraftState("team-renaming", false, {dirty: () => false});
     const [nameEdit, setName] = useSessionDraftState<string | null>("team-name", null);
     const name = nameEdit ?? team.Name;
@@ -111,6 +113,7 @@ export function moderatorsTeam(stats: ParticipationStats): OwnTeam {
 function TeamSection({event, info, team, participation, rosterOpen, finished, preview, now}: {
     event: PublicEventInfo; info: ParticipantEventInfo | null; team: OwnTeam; participation: Participation | null; rosterOpen: boolean; finished: boolean; preview: boolean; now: number;
 }) {
+    const t = useT()
     const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const accent = useEventAccent();
@@ -169,8 +172,6 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
         <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost" aria-label={t("participation.team.makeCaptainFor", {name: member.DisplayName})} onClick={() => setConfirm({title: t("participation.team.transferTitle"), text: t("participation.team.transferText", {name: member.DisplayName}), action: t("participation.team.transferAction"), busy: t("common.busy.transferring"), run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Role: 1, CaptainID: member.UserID}})) : transferEventTeamCaptain(event.EventID, team.ID, member.UserID), t("participation.team.transferred"), t("participation.team.transferFailed"), true)})}>{t("participation.team.makeCaptain")}</button>
         {remove && <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost" aria-label={t("participation.team.kickFor", {name: member.DisplayName})} onClick={() => setConfirm({title: t("participation.team.kickTitle"), text: t("participation.team.kickText", {name: member.DisplayName}), action: t("participation.team.kickAction"), busy: t("common.busy.excluding"), danger: true, run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, MemberCount: Math.max(1, team.MemberCount - 1)}})) : kickEventTeamMember(event.EventID, team.ID, member.UserID), t("participation.team.kicked"), t("participation.team.kickFailed"), true)})}>{t("participation.team.kickAction")}</button>}
     </>;
-    const min = team.MinTeamSize ?? info?.MinTeamSize;
-    const max = team.MaxTeamSize ?? info?.MaxTeamSize;
     const data = stats.stats;
     const solves = data?.Team.Solves ?? [];
     const teamState: BlockState = !data ? (stats.state as BlockState) : solves.length === 0 ? "empty" : "ready";
@@ -179,8 +180,8 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
     const lastAt = teamSeries.length ? teamSeries[teamSeries.length - 1][0] : null;
     const window = chartWindow(event.StartTime, event.FinishTime, now, lastAt);
     const tiles = statTiles({
-        solves: data?.Solved ?? 0, points: data?.Points ?? 0, firstBloods: data?.Team.FirstBloods ?? 0, hints: data?.Team.Hints ?? 0,
-        hintsEnabled: (simulation.active ? simulation.config?.HintsDisabled : info?.HintsDisabled) === false,
+        solves: data?.Solved ?? 0, firstBloods: data?.Team.FirstBloods ?? 0, hints: data?.Team.Hints ?? 0,
+        hintsEnabled: (data?.Team.Hints ?? 0) > 0,
         attempts: data?.Team.Attempts ?? 0, correct: data?.Team.CorrectAttempts ?? 0, scope: "team",
     }).map(tile => data ? tile : {...tile, value: "—", note: undefined});
     return <div className="event-pp">
@@ -188,13 +189,13 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
             onRename={name => run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Name: name}})) : renameEventTeam(event.EventID, team.ID, name), t("participation.team.renamed"), t("participation.team.renameFailed"))()} />
         {simulation.active && captain && manage && team.MemberCount < (team.MaxTeamSize ?? Number.POSITIVE_INFINITY) && <div className="event-part__actions"><button type="button" className="ib-btn" onClick={() => simulation.update({team: {...team, MemberCount: team.MemberCount + 1}})}>{t("participantPreview.addMember")}</button></div>}
         <StatTiles label={t("participation.stats.teamTitle")} tiles={tiles} />
-        <MembersCard event={event} roster={roster} error={members.error} onRetry={() => void members.refetch()} stats={data?.Team.Members ?? []} actions={memberActions} rosterLine={rosterLine(team.MemberCount, max, min)} roleLabels={roleLabels} />
+        <MembersCard event={event} roster={roster} error={members.error} onRetry={() => void members.refetch()} stats={data?.Team.Members ?? []} actions={memberActions} roleLabels={roleLabels} />
         {(!preview || simulation.active) && <FormationCard team={team} captain={captain} formed={formed} needsConfirmation={simulation.active ? simulatedNeedsConfirmation(formed, lifecycle.data?.JoinPolicy) : !!participation?.TeamNeedsConfirmation} form={formCap}
             onForm={() => setConfirm({title: t("participation.team.formTitle"), text: t("participation.team.formText"), action: t("participation.team.formAction"), busy: t("common.busy.approving"), run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Formed: true, FormedAt: new Date().toISOString()}})) : formEventTeam(event.EventID), t("participation.team.formed"), t("participation.team.formFailed"), true)})} />}
         {(!preview || simulation.active) && <InviteCard team={team} captain={captain} captainName={captainName} participation={participation} rosterOpen={rosterOpen} canManage={manage} preview={false} now={now}
             onRegenerate={async (expiry: JoinLinkExpiry) => { await run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, JoinCode: `preview-${crypto.randomUUID()}`}})) : regenerateEventTeamCode(event.EventID, team.ID, expiry), t("participation.team.link.updated"), t("participation.team.link.updateFailed"), true)(); }} />}
         <div className="event-pp-charts">
-            <PointsChartCard event={event} title={t("participation.chart.points.teamTitle")} state={teamState} error={stats.error} onRetry={stats.retry} window={window}
+            <PointsChartCard event={event} title={t("participation.chart.points.teamTitle")} state={teamSeries.length ? "ready" : teamState} error={stats.error} onRetry={stats.retry} window={window}
                 series={[{name: t("participation.chart.points.team"), points: teamSeries, color: accent}, ...(mineSeries.length ? [{name: t("participation.chart.points.mine"), points: mineSeries, color: "var(--ib-faint)", dashed: true}] : [])]} />
             <CategoryChartCard event={event} state={teamState} solves={solves} color={accent} error={stats.error} onRetry={stats.retry} />
         </div>
@@ -202,7 +203,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
             {data ? <RatioBar correct={data.Team.CorrectAttempts} attempts={data.Team.Attempts} /> : <RatioBar correct={0} attempts={0} />}
         </Card>
         <SolvesTable event={event} state={teamState} solves={solves} now={now} showSolver error={stats.error} onRetry={stats.retry} title={t("participation.solves.teamTitle")} />
-        {teamFieldForm?.Enabled && <AnswersCard scope="team" title={t("participation.team.fieldsTitle")} note={t("participation.team.fieldsNote")} form={teamFieldForm} answers={team.ExtraFields as ParticipantAnswers}
+        {teamFieldForm?.Enabled && <AnswersCard scope="team" erased={team.ErasedFields} title={t("participation.team.fieldsTitle")} note={t("participation.team.fieldsNote")} form={teamFieldForm} answers={team.ExtraFields as ParticipantAnswers}
             missing={team.MissingFields ?? []} canEdit={captain && (participation?.EditAnswers?.Allowed ?? !finished)} whyReadOnly={finished ? t("participation.form.finished") : t("participation.team.fieldsCaptainOnly")}
             onSave={async draft => {
                 await run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, ExtraFields: draft}})) : updateOwnTeamFields(event.EventID, team.ID, changedEditableAnswers(teamFieldForm, team.ExtraFields as ParticipantAnswers, draft, team.MissingFields ?? [])).then(() => undefined), t("participation.team.fieldsSaved"), t("participation.team.fieldsSaveFailed"), true)();
@@ -219,6 +220,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
 // Team formation: only where the team waits for its captain (late join) does the captain get the confirm action
 // here; the start forms every other team, and nothing about formation is shown.
 export function FormationCard({captain, formed, needsConfirmation, form, onForm}: {team: OwnTeam; captain: boolean; formed: boolean; needsConfirmation: boolean; form: Participation["FormTeam"] | undefined; onForm: () => void}) {
+    const t = useT()
     if (formed || !captain || !needsConfirmation) return null;
     const reason = form && !form.Allowed ? reasonText(form.Reason) : "";
     return <section className="event-pp-card event-pp-danger" aria-label={t("participation.team.formTitle")}>
@@ -229,6 +231,7 @@ export function FormationCard({captain, formed, needsConfirmation, form, onForm}
 
 // The “Team” tab of “My participation”: the roster, the team's results and, for the captain, the join link and the roster management.
 export function TeamTab() {
+    const t = useT()
     const access = useParticipantContext();
     const guest = useGuestEvent();
     const staff = useStaffAccess(guest?.EventID);
@@ -255,8 +258,8 @@ export function TeamTab() {
     const closedReason = reasonText(participation?.RosterReason ?? "");
     const finished = !!event.FinishTime && Date.parse(event.FinishTime) <= now;
     if (previewing) {
-        if (previewStats.unavailable) return <EmptyState message={t("participation.preview.noModerators")} />;
-        if (previewStats.notMember) return <EmptyState message={t("participation.preview.notMember")} />;
+        if (previewStats.unavailable) return <EmptyState picture="list" message={t("participation.preview.noModerators")} />;
+        if (previewStats.notMember) return <EmptyState picture="list" message={t("participation.preview.notMember")} />;
         if (previewStats.state === "loading") return <EventLoading event={event} label={t("participation.loading")} />;
         if (!previewStats.stats) return <EventLoadError message={t("participation.team.loadFailed")} error={previewStats.error} onRetry={previewStats.retry} />;
     }

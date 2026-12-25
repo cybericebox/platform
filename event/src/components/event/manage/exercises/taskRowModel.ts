@@ -13,11 +13,28 @@ export function standReadiness(challengeID: string, labs: ManageLabs | undefined
     return entries.every(lab => lab.Status === "ready") ? "ready" : "notReady";
 }
 
+export type TaskKind = "theory" | "flag" | "text" | "one" | "many" | "match";
+
+export function taskKind(challenge: Pick<EventBoardChallenge, "Snapshot">): TaskKind {
+    const {kind, answer} = challenge.Snapshot;
+    if (kind === "theory") return "theory";
+    const type = answer?.type;
+    return type === "text" || type === "one" || type === "many" || type === "match" ? type : "flag";
+}
+
+// Only a flag earns points: the other tasks have no value, priced hint or limit of attempts.
+export const isUnscoredKind = (kind: TaskKind) => kind !== "flag" && kind !== "theory";
+
 // Status badges of a collapsed task row (visibility is per set).
-export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride" | "Points" | "EffectivePoints">, stand: StandReadiness | null): TaskBadge[] {
+export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride" | "Points" | "PointsManual" | "Snapshot">, stand: StandReadiness | null): TaskBadge[] {
     const badges: TaskBadge[] = [];
-    // The event sets the value teams get: the task's own number is not what they see.
-    if (challenge.EffectivePoints !== challenge.Points) badges.push({key: "points", label: t("manage.challenges.task.effectivePoints", {points: challenge.EffectivePoints})});
+    const kind = taskKind(challenge);
+    // A flag is the usual answer and is not named.
+    if (kind !== "flag") badges.push({key: "kind", label: t(`manage.challenges.task.kind.${kind}`)});
+    // Theory has no points and nothing to score.
+    if (kind === "theory") return badges;
+    badges.push({key: "points", label: isUnscoredKind(kind) ? t("challenges.points.none") : t("manage.challenges.task.effectivePoints", {points: challenge.Points})});
+    if (challenge.PointsManual) badges.push({key: "manual", label: t("manage.challenges.task.pointsManual")});
     if (challenge.ScoringOverride) badges.push({key: "scoring", label: t("manage.challenges.task.ownScoring")});
     if (stand) badges.push(stand === "ready" ? {key: "stand", label: t("manage.challenges.task.standReady"), tone: "ok"} : {key: "stand", label: t("manage.challenges.task.standNotReady"), tone: "warn"});
     return badges;
@@ -26,20 +43,19 @@ export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride
 export type SetStatus = "shown" | "hidden" | "broken";
 
 // A set's state for its header icon (and its tasks in “Groups and order”):
-// a set that needs missing infrastructure cannot work, whatever its visibility.
-export function setStatus(challenges: Array<Pick<EventBoardChallenge, "Published">>, broken: boolean): SetStatus {
+// a set that needs missing infrastructure cannot work, whatever its setting; one with no showing chosen never shows.
+export function setStatus(challenges: Array<Pick<EventBoardChallenge, "Published">>, broken: boolean, unscheduled = false): SetStatus {
     if (broken) return "broken";
-    return challenges.some(challenge => challenge.Published) ? "shown" : "hidden";
+    return !unscheduled && challenges.some(challenge => challenge.Published) ? "shown" : "hidden";
 }
 
 export type HintIndicator = {count: number; shown: boolean; tooltip: string};
 
 // The collapsed row's hint indicator: shown only when the task has hints;
-// hidden (muted) when the task has them off or the event disables them all.
-export function hintIndicator(challenge: Pick<EventBoardChallenge, "HintsEnabled" | "Hints">, hintsDisabled: boolean): HintIndicator | null {
+// hidden (muted) when the task has them off.
+export function hintIndicator(challenge: Pick<EventBoardChallenge, "HintsEnabled" | "Hints">): HintIndicator | null {
     const count = challenge.Hints.length;
     if (count === 0) return null;
-    if (hintsDisabled) return {count, shown: false, tooltip: t("manage.challenges.task.hintsOffEvent", {count})};
     if (!challenge.HintsEnabled) return {count, shown: false, tooltip: t("manage.challenges.task.hintsOffTask", {count})};
     return {count, shown: true, tooltip: t("manage.challenges.task.hintsShown", {count})};
 }
@@ -49,14 +65,13 @@ export type SetSummary = {hints: HintIndicator | null; ownScoring: boolean; stan
 // A collapsed set's header: tasks with hints (muted when participants see
 // hints in none of them), whether any task has its own scoring, and stand
 // readiness over the tasks that have labs.
-export function setSummary(challenges: Array<Pick<EventBoardChallenge, "HintsEnabled" | "Hints" | "ScoringOverride">>, hintsDisabled: boolean, stands: Array<StandReadiness | null>): SetSummary {
+export function setSummary(challenges: Array<Pick<EventBoardChallenge, "HintsEnabled" | "Hints" | "ScoringOverride">>, stands: Array<StandReadiness | null>): SetSummary {
     const withHints = challenges.filter(challenge => challenge.Hints.length > 0);
-    const shown = hintsDisabled ? 0 : withHints.filter(challenge => challenge.HintsEnabled).length;
+    const shown = withHints.filter(challenge => challenge.HintsEnabled).length;
     const count = withHints.length;
     const hints = count === 0 ? null : {
         count, shown: shown > 0,
-        tooltip: hintsDisabled ? t("manage.challenges.set.hintsOffEvent", {count})
-            : shown === 0 ? t("manage.challenges.set.hintsOffTasks", {count})
+        tooltip: shown === 0 ? t("manage.challenges.set.hintsOffTasks", {count})
             : t("manage.challenges.set.hintsShown", {count, shown}),
     };
     const planned = stands.filter((stand): stand is StandReadiness => stand !== null);

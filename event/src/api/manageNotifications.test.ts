@@ -8,7 +8,7 @@ describe("notification signal labels", () => {
         expect(signalLabel("participant.event.start_reminder").title).toBe("Нагадування про старт");
         expect(signalLabel("participant.event.finished").title).toBe("Захід завершено");
         expect(signalLabel("participant.team_invitation.sent").title).toBe("Запрошення до команди");
-        expect(signalLabels).not.toHaveProperty("participant.invitation.declined");
+        expect(signalLabels()).not.toHaveProperty("participant.invitation.declined");
         expect(signalLabel("custom.type")).toEqual({title: "custom.type", description: "", group: "Інше"});
     });
 
@@ -36,13 +36,15 @@ const eventScopedSignals = [
     "participant.open_registration.completed", "participant.invitation.sent", "participant.team_invitation.sent",
     "participant.invitation.accepted", "participant.invitation.revoked", "participant.invitation.expired",
     "participant.event.start_reminder", "participant.event.finished", "participant.event.results_published",
+    "participant.fair_play.decision", "participant.fair_play.answer",
+    "participant.requirement.reminder", "participant.requirement.deadline_near", "participant.requirement.overdue",
 ];
 
 describe("every event-scoped signal is translated", () => {
     it.each([["uk", uk], ["en", en]] as const)("has %s title, description and a known group", (_lang, messages) => {
         const catalog = messages as Record<string, string>;
         for (const type of eventScopedSignals) {
-            expect(signalLabels, type).toHaveProperty(type);
+            expect(signalLabels(), type).toHaveProperty(type);
             expect(catalog[`manage.notifications.signal.${type}.title`]?.trim(), type).toBeTruthy();
             expect(catalog[`manage.notifications.signal.${type}.description`]?.trim(), type).toBeTruthy();
         }

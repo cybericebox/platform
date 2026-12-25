@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useId, useLayoutEffect, useMemo, useRef, useState} from "react";
@@ -9,7 +10,8 @@ import {useDraftRouter as useRouter} from "@/components/event/manage/manualDraft
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {ArrowUpRight, ChevronDown, Trash2} from "lucide-react";
 import toast from "react-hot-toast";
-import {failureText} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {failureText, toastConflict} from "@/components/ui/toastApiError";
 import {createManagePage, deleteManagePage, discardManagePageDraft, editablePage, getManageConfig, getManageContent, getManageContentVariables, getManagePage, getManagePages, ManageApiError, type ManagePage, type ManagePageInput, publishManagePage, saveManagePageDraft} from "@/api/manage";
 import type {ContentDocument} from "@/types/eventContent";
 import {FieldLabel} from "./PageBlockEditor";
@@ -25,7 +27,6 @@ import {beforeChallenges, comparePageOrder} from "../content/pageNavigationOrder
 import {BlockStackEditor} from "./BlockStackEditor";
 import {DraftBar} from "./DraftBar";
 import {useRevealFirstError} from "./useRevealFirstError";
-import {t} from "@/i18n/t";
 import {sameValue} from "./notifications/notificationModel";
 
 const emptyPage: ManagePageInput = {
@@ -46,6 +47,7 @@ function currentPlacement(page: ManagePage | undefined, pages: ManagePage[], sco
 }
 
 export function CustomPageEditor({slug}: {slug?: string}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();
@@ -78,7 +80,8 @@ export function CustomPageEditor({slug}: {slug?: string}) {
     const placement = currentPlacement(page.data, existingPages, scoreboardShown);
     const saved: ManagePageInput = page.data ? editablePage(page.data) : {...emptyPage, NavigationAfter: placement};
     const draft = edited?.key === key ? edited.value : saved;
-    const shownPlacement = draft.NavigationAfter || placement;
+    // The results slot is no longer a navbar entry: a page after it reads as after Challenges.
+    const shownPlacement = (draft.NavigationAfter || placement) === "results" ? "challenges" : draft.NavigationAfter || placement;
     const catalog = useMemo(() => (definitions.data ?? []).filter(item => item.audience <= draft.Visibility), [definitions.data, draft.Visibility]);
     const values = useMemo(() => Object.fromEntries(catalog.map(item => [item.name, content.data?.Variables[item.name] ?? null])), [catalog, content.data?.Variables]);
     const documentError = definitions.data ? validateLanding(draft.Document, catalog, event.PreviewPicture ?? "") : null;
@@ -130,7 +133,8 @@ export function CustomPageEditor({slug}: {slug?: string}) {
         return failureText(error, status === 400 ? t("manage.content.page.rejected") : status === 409 ? t("manage.content.page.conflict") : status === 404 ? t("manage.content.page.gone") : t(fallbackKey));
     }
     function failure(error: unknown, fallbackKey: string) {
-        toast.error(failureMessage(error, fallbackKey));
+        if (isVersionConflict(error)) toastConflict(t("manage.content.page.conflict"), () => {setEdited(null); void page.refetch();});
+        else toast.error(failureMessage(error, fallbackKey));
     }
 
     // Stores the draft; returns the stored page.
@@ -211,7 +215,7 @@ export function CustomPageEditor({slug}: {slug?: string}) {
     }
 
     // A new page has nothing to read: a viewer gets the shared read-only state.
-    if (isNew && !canManage) return <div className="event-manage-content"><EmptyState message={t("manage.content.page.viewerCannotCreate")} /></div>;
+    if (isNew && !canManage) return <div className="event-manage-content"><EmptyState picture="cards" message={t("manage.content.page.viewerCannotCreate")} /></div>;
     if (page.isError || pages.isError || config.isError || content.isError || definitions.isError) return <EventLoadError message={t("manage.content.page.loadFailed")} error={page.error ?? pages.error ?? config.error ?? content.error ?? definitions.error} onRetry={() => void Promise.all([page.refetch(), pages.refetch(), config.refetch(), content.refetch(), definitions.refetch()])} />;
     if ((!isNew && page.isPending) || pages.isPending || config.isPending || content.isPending || definitions.isPending) return <EventLoading event={event} label={t("manage.content.page.loading")} />;
 
@@ -222,7 +226,7 @@ export function CustomPageEditor({slug}: {slug?: string}) {
             <div className="event-manage-field"><FieldLabel htmlFor={`${detailsID}-slug`} label={t("manage.content.page.slug")} required help={t("manage.content.page.slugHelp")} /><div className="event-manage-page-slug"><span>/</span><input id={`${detailsID}-slug`} className={`event-manage-input${shownSlugError ? " is-invalid" : ""}`} aria-label={t("manage.content.page.slugLabel")} aria-invalid={!!shownSlugError} aria-describedby={shownSlugError ? `${detailsID}-slug-error` : undefined} value={draft.Slug} required disabled={!canManage || (isNew && !!busy)} onChange={e => change({...draft, Slug: e.target.value.toLowerCase()})} onBlur={leave("slug")} maxLength={128} /></div>{shownSlugError && <p className="event-content-editor__field-error" id={`${detailsID}-slug-error`} role="alert">{shownSlugError}</p>}</div>
             <div className="event-manage-field"><FieldLabel label={t("manage.content.page.access")} required help={t("manage.content.page.accessHelp")} /><EventSelect ariaLabel={t("manage.content.page.accessLabel")} value={String(draft.Visibility)} disabled={!canManage || (isNew && !!busy)} options={[{value: "0", label: t("manage.content.page.visibilityPublic")}, {value: "1", label: t("manage.content.page.visibilityParticipants")}, {value: "2", label: t("manage.content.page.visibilityModerators")}]} onValueChange={value => {const visibility = Number(value) as 0 | 1 | 2; change({...draft, Visibility: visibility, Navigation: visibility === 2 ? 0 : draft.Navigation});}} /></div>
             <div className="event-manage-field"><FieldLabel label={t("manage.content.page.menu")} required help={t("manage.content.page.menuHelp")} /><EventSelect ariaLabel={t("manage.content.page.menuLabel")} value={draft.Visibility === 2 || draft.Navigation === 0 ? "0" : "1"} disabled={!canManage || (isNew && !!busy) || draft.Visibility === 2} options={[{value: "1", label: t("manage.content.page.menuShow")}, {value: "0", label: t("manage.content.page.menuHide")}]} onValueChange={value => change({...draft, Navigation: value === "1" ? 1 : 0})} /></div>
-            <div className="event-manage-field"><FieldLabel label={t("manage.content.page.after")} required={draft.Navigation !== 0 && draft.Visibility !== 2} help={t("manage.content.page.afterHelp")} /><EventSelect ariaLabel={t("manage.content.page.afterLabel")} value={shownPlacement} disabled={!canManage || (isNew && !!busy) || draft.Navigation === 0 || draft.Visibility === 2} options={[{value: "first", label: t("manage.content.page.afterFirst")}, {value: "challenges", label: t("manage.content.page.afterChallenges")}, {value: "results", label: t("manage.content.page.afterResults"), disabled: !scoreboardShown, disabledReason: !scoreboardShown ? t("manage.content.page.resultsHidden") : undefined}, ...existingPages.filter(item => item.ID !== page.data?.ID).map(item => ({value: item.ID, label: t("manage.content.page.afterPage", {title: item.Title}), disabled: item.Navigation === 0 || !item.PublishedAt, disabledReason: !item.PublishedAt ? t("manage.content.page.notPublished") : item.Visibility === 2 ? t("manage.content.page.moderatorsOnly") : item.Navigation === 0 ? t("manage.content.page.notInMenu") : undefined}))]} onValueChange={value => change({...draft, NavigationAfter: value})} /></div>
+            <div className="event-manage-field"><FieldLabel label={t("manage.content.page.after")} required={draft.Navigation !== 0 && draft.Visibility !== 2} help={t("manage.content.page.afterHelp")} /><EventSelect ariaLabel={t("manage.content.page.afterLabel")} value={shownPlacement} disabled={!canManage || (isNew && !!busy) || draft.Navigation === 0 || draft.Visibility === 2} options={[{value: "first", label: t("manage.content.page.afterFirst")}, {value: "challenges", label: t("manage.content.page.afterChallenges")}, ...existingPages.filter(item => item.ID !== page.data?.ID).map(item => ({value: item.ID, label: t("manage.content.page.afterPage", {title: item.Title}), disabled: item.Navigation === 0 || !item.PublishedAt, disabledReason: !item.PublishedAt ? t("manage.content.page.notPublished") : item.Visibility === 2 ? t("manage.content.page.moderatorsOnly") : item.Navigation === 0 ? t("manage.content.page.notInMenu") : undefined}))]} onValueChange={value => change({...draft, NavigationAfter: value})} /></div>
         </div>}
     </div>;
 

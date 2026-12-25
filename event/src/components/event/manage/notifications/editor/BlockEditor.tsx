@@ -13,12 +13,13 @@
  * uploaded to the Event's draft (`onUploadImage` resolves to the file id).
  */
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronUp, ChevronDown, Trash2, Upload } from "lucide-react";
 
 import { cn } from "@/utils/cn";
-import { t, tPlural } from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import { EventButton } from "@/components/ui/EventButton";
 import { EventSelect } from "@/components/ui/EventSelect";
 import { ManageFieldLabel } from "../../ManageFieldLabel";
@@ -81,6 +82,7 @@ export function BlockEditor({ value, onChange, variables, presets, onUploadImage
   // Keys follow internal add/remove/reorder operations. For a parent-initiated
   // length change, adjust them before rendering children so mounted editors keep
   // their identity and no ref is read or mutated during render.
+  const t = useT()
   const [keyState, setKeyState] = useState(() => ({ value, keys: value.map(newKey) }));
   if (keyState.value !== value) {
     setKeyState({ value, keys: value.map((_, index) => keyState.keys[index] ?? newKey()) });
@@ -173,7 +175,7 @@ export function BlockEditor({ value, onChange, variables, presets, onUploadImage
                     <ChevronDown className="h-3.5 w-3.5" />
                   </button>
                   <button type="button" onClick={() => removeBlock(i)} aria-label={t("manage.tpl.editor.removeBlock")}
-                    className="rounded-lg p-1.5 text-(--ib-dim) transition-colors hover:bg-(--ib-danger-bg) hover:text-(--ib-danger)">
+                    className="event-danger-icon rounded-lg p-1.5 text-(--ib-dim) transition-colors">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>

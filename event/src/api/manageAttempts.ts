@@ -3,23 +3,29 @@ import {ManageApiError, manageApiError} from "@/api/manage";
 import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 import {localToISO} from "@/components/ui/dateTimePicker";
+import {list} from "@/api/wire";
+import {addSortParams} from "@/components/event/manage/journalSort";
+import type {TableSort} from "@/components/event/manage/tableFilterModel";
 
 const id = z.string().uuid();
 const attemptSchema = z.object({
     ID: id, EventTeamID: id, TeamName: z.string(), TeamChallengeID: id, EventChallengeID: id, ChallengeName: z.string(),
     EventExerciseID: id, UserID: id, ParticipantName: z.string(),
     // null for event viewers: only managers see answers and expected flags.
-    Answer: z.string().nullable(), ExpectedFlag: z.string().nullable(), AutomaticCorrect: z.boolean(), Decision: z.enum(["automatic", "accepted", "rejected"]),
+    Answer: z.string().nullable(), ExpectedFlag: z.string().nullable(), AutomaticCorrect: z.boolean(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"),
     DecisionReason: z.string().nullable(), DecidedBy: id.nullable(), DecidedAt: z.string().nullable(),
     Correct: z.boolean(), ReceivedAt: z.string(),
     // Points the attempt brought: only the attempt that solved the task has them.
     Points: z.number().int().nullable().optional().transform(value => value ?? null),
     // The task's flag attempt limit for the team (null = unlimited) and the team's wrong submissions counted against it.
     AttemptsAllowed: z.number().int().nullish().transform(value => value ?? null),
-    AttemptsUsed: z.number().int().default(0),
+    AttemptsUsed: z.number().int().nullish().transform(value => value ?? 0),
+    // The latest verdict (null while there is none): sent back as SeenDecisionID when deciding.
+    DecisionID: id.nullish().transform(value => value ?? null),
+    DecidedByName: z.string().optional(),
 });
-const pageSchema = z.object({Items: z.array(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});
-const decisionSchema = z.object({AttemptID: id, Decision: z.enum(["automatic", "accepted", "rejected"]), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
+const pageSchema = z.object({Items: list(attemptSchema), Total: z.number().int(), NextCursor: z.string().optional()});
+const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
 
 export type ManageAttempt = z.infer<typeof attemptSchema>;
 export type ManageAttemptsPage = z.infer<typeof pageSchema>;
@@ -68,8 +74,10 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
 
-export function getManageAttempts(eventID: string, filters: AttemptFilters, cursor: string | null, pageSize = attemptPageSizes[0]) {
-    return request(eventID, `solution-attempts?${attemptQueryParams(filters, cursor, pageSize)}`, pageSchema);
+export function getManageAttempts(eventID: string, filters: AttemptFilters, cursor: string | null, pageSize = attemptPageSizes[0], sort?: TableSort) {
+    const params = attemptQueryParams(filters, cursor, pageSize);
+    addSortParams(params, sort);
+    return request(eventID, `solution-attempts?${params}`, pageSchema);
 }
 
 // “Annul solve”: rejects every accepted attempt of the team+challenge
@@ -88,6 +96,9 @@ export function attemptsLiveURL(eventID: string): string | null {
     return apiOrigin ? `${apiOrigin}/api/events/${encodeURIComponent(eventID)}/manage/solution-attempts/live` : null;
 }
 
-export function decideManageAttempt(eventID: string, attemptID: string, decision: AttemptDecision, reason: string) {
-    return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, Reason: reason});
+// seenDecisionID: the DecisionID of the answer as the person saw it; another verdict meanwhile is a 409 whose context
+// says who gave it (decided_by) and when (decided_at).
+// The reason is left out when there is none (accepting an answer needs none).
+export function decideManageAttempt(eventID: string, attemptID: string, decision: AttemptDecision, reason: string, seenDecisionID?: string | null) {
+    return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, ...(reason ? {Reason: reason} : {}), ...(seenDecisionID ? {SeenDecisionID: seenDecisionID} : {})});
 }

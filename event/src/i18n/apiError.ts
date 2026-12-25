@@ -2,12 +2,11 @@
 // see errorDetailCode), NOT by the backend's English Status.Message.
 // Resolution: uk → en → fallback. errors.uk.json may be partial: codes without
 // a uk entry fall through to the English catalog until translated.
-import errorsUk from "../../messages/errors.uk.json"
 import errorsEn from "../../messages/errors.en.json"
 import {isOverloadError, OVERLOAD_DETAIL_CODES} from "../api/retry"
+import {activeCatalog} from "./catalogs"
 import {t} from "./t"
 
-const uk = errorsUk as Record<string, string>
 const en = errorsEn as Record<string, string>
 
 // Codes whose message carries the wait from Retry-After (HTTP 429).
@@ -29,7 +28,7 @@ export function apiErrorMessage(code: number | undefined, fallback: string = t("
     return retryAfter ? t("error.rateLimited.wait", {wait: waitText(retryAfter)}) : t("error.rateLimited")
   }
   const key = String(code)
-  return uk[key] ?? en[key] ?? fallback
+  return activeCatalog().errors[key] ?? en[key] ?? fallback
 }
 
 // The overloaded line for the server's overload signal (a 503 with Retry-After, an overload code); undefined for any

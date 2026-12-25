@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef, useState} from "react";
 import {useRouter} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
@@ -11,13 +12,13 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {focusFirstInvalid} from "@/components/event/FormQuestion";
 import {collectFormAnswers, ParticipantFormFields} from "@/components/event/ParticipantFormFields";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {JoinDialog} from "./JoinDialog";
 import {useParticipantPreview, participantPreviewForm, ParticipantPreviewMenu} from "../ParticipantPreview";
 
 // What a participant sees on /join and after it, played for the organizer. State lives in
 // browser state only; the form definition is read (GET), nothing is ever written.
 export function JoinPreview({event}: {event: PublicEventInfo}) {
+    const t = useT()
     const preview = useParticipantPreview(event.EventID);
     const router = useRouter();
     const outcome = preview.state?.outcome ?? (event.Registration === 1 ? "pending" : "approved");
@@ -47,7 +48,7 @@ export function JoinPreview({event}: {event: PublicEventInfo}) {
             {form.isPending ? <EventLoading event={event} label={t("join.loading")} />
                 : form.isError ? <EventLoadError message={t("join.loadFailed")} error={form.error} onRetry={() => void form.refetch()} />
                 : <>
-                    <p>{invitation ? t("invite.acceptHint") : t("join.intro", {name: event.Name})}</p>
+                    {invitation && <p>{t("invite.acceptHint")}</p>}
                     {form.data?.Enabled && <div ref={fieldsRef}><ParticipantFormFields form={form.data} answers={answers} onChange={setAnswers} errors={fieldErrors} /></div>}
                     <p>{t("joinPreview.simulated")}</p>
                     {error && <p className="event-join-error" role="alert">{error}</p>}

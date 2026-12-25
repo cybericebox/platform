@@ -1,9 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {Download} from "lucide-react";
 import {BusyMark} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
+import {EventTooltip} from "@/components/ui/EventTooltip";
 import {formatFileSize} from "./challengeBoardModel";
 
 // A real attachment download: cookies accompany cross-origin API requests and only
@@ -18,16 +19,19 @@ export async function downloadAttachment(url: string, filename: string): Promise
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function AttachmentDownload({url, name, size}: {url: string; name: string; size: number}) {
+export function AttachmentDownload({url, name, size}: {url: string; name: string; size?: number}) {
+    const t = useT()
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const errorID = useId();
+    const sizeID = useId();
+    const action = t("challenges.file.download");
     return <>
-        <button type="button" className={`ib-cmodal__file${busy ? " is-busy" : ""}`} disabled={busy} aria-busy={busy || undefined} aria-describedby={failed ? errorID : undefined} onClick={() => {
+        <EventTooltip content={action} floating silent>{() => <button type="button" className={`ib-cmodal__file${busy ? " is-busy" : ""}`} disabled={busy} aria-busy={busy || undefined} aria-label={busy ? undefined : t("challenges.file.downloadNamed", {name})} aria-describedby={failed ? errorID : size === undefined ? undefined : sizeID} onClick={() => {
             if (busy) return;
             setBusy(true); setFailed(false);
             void downloadAttachment(url, name).catch(() => setFailed(true)).finally(() => setBusy(false));
-        }}><span className="ib-cmodal__file-icon" aria-hidden="true">{busy ? <BusyMark /> : <Download />}</span><span className="ib-cmodal__file-text"><span>{name}</span><span className="ib-cmodal__size"><span aria-hidden={busy || undefined}>{formatFileSize(size)}</span><span className="ib-cmodal__download-status" aria-hidden={!busy || undefined} role={busy ? "status" : undefined}>{t("common.busy.downloading")}</span></span></span></button>
+        }}><span className="ib-cmodal__file-icon" aria-hidden="true">{busy ? <BusyMark /> : <Download />}</span><span className="ib-cmodal__file-text"><span>{name}</span><span className="ib-cmodal__size"><span id={sizeID} aria-hidden={busy || undefined}>{size === undefined ? "" : formatFileSize(size)}</span><span className="ib-cmodal__download-status" aria-hidden={!busy || undefined} role={busy ? "status" : undefined}>{t("common.busy.downloading")}</span></span></span></button>}</EventTooltip>
         {failed && <p id={errorID} role="alert" className="ib-cmodal__msg is-error">{t("challenges.file.failed")}</p>}
     </>;
 }

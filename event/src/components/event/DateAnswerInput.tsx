@@ -1,5 +1,6 @@
 "use client";
 
+import {getLocale} from "@/utils/language";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {localFromISO, localToISO, parseLocalDate} from "@/components/ui/dateTimePicker";
 
@@ -27,8 +28,8 @@ export function formatDateAnswer(mode: DateMode, value: string): string {
     if (mode === "time") return value;
     if (mode === "date") {
         const day = parseLocalDate(value);
-        return day ? new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "long", year: "numeric"}).format(day).replace(/\s*р\.$/, "") : value;
+        return day ? new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "long", year: "numeric"}).format(day).replace(/\s*р\.$/, "") : value;
     }
     const at = new Date(value);
-    return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"}).format(at);
+    return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"}).format(at);
 }

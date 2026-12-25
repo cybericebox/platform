@@ -2,18 +2,19 @@ import {z} from "zod";
 import {readRetryAfter} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const blockSchema = z.object({type: z.string()}).passthrough();
 const templateSchema = z.object({
     ID: id, ScopeEventID: id.nullable(), NotificationType: z.string(),
-    Status: z.enum(["draft", "published", "unpublished"]),
-    Subject: z.string(), Preheader: z.string(), Body: z.array(blockSchema),
+    Status: z.enum(["draft", "published", "unpublished"]).catch("draft"),
+    Subject: z.string(), Preheader: z.string(), Body: list(blockSchema),
     Styling: z.record(z.string(), z.unknown()),
     PublishedAt: z.string().nullable(), UpdatedByUserID: id.nullable(),
-    CreatedAt: z.string(), UpdatedAt: z.string(), Source: z.enum(["platform", "event"]),
+    CreatedAt: z.string(), UpdatedAt: z.string(), Source: z.enum(["platform", "event"]).catch("platform"),
 });
-const presetSchema = z.object({ID: id, Name: z.string(), Description: z.string().nullish().transform(value => value ?? ""), Blocks: z.array(blockSchema)});
+const presetSchema = z.object({ID: id, Name: z.string(), Description: z.string().nullish().transform(value => value ?? ""), Blocks: list(blockSchema)});
 const previewSchema = z.object({Subject: z.string(), Preheader: z.string(), HTML: z.string()});
 export type ManageEmailTemplate = z.infer<typeof templateSchema>;
 export type ManageEmailBlock = ManageEmailTemplate["Body"][number];
@@ -49,7 +50,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
 }
 
 export async function getManageEmailTemplates(eventID: string): Promise<ManageEmailTemplate[]> {
-    return request(eventID, "", z.array(templateSchema));
+    return request(eventID, "", list(templateSchema));
 }
 
 export async function customizeManageEmailTemplate(eventID: string, template: ManageEmailTemplate): Promise<ManageEmailTemplate> {
@@ -92,5 +93,5 @@ export async function previewManageEmailTemplate(eventID: string, input: ManageE
 
 // The shared block presets (managed by the platform, read-only here).
 export async function getManageEmailPresets(eventID: string): Promise<ManageEmailPreset[]> {
-    return request(eventID, "/presets", z.array(presetSchema));
+    return request(eventID, "/presets", list(presetSchema));
 }

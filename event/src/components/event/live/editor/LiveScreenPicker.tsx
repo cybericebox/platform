@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {Copy, MoreHorizontal, Pencil, Plus, Trash2} from "lucide-react";
@@ -14,6 +15,13 @@ import {t} from "@/i18n/t";
 
 export const liveScreenNameMax = 40;
 
+// A screen a page shows is not deleted: the server names the page(s) in the public context of its refusal.
+const screenInUseCode = 1165;
+function screenInUse(failure: unknown): string | null {
+    const {code, context} = failure as {code?: unknown; context?: Record<string, unknown>};
+    return typeof code === "number" && code % 10_000 === screenInUseCode && typeof context?.page === "string" ? t("manage.live.screens.inUse", {page: context.page}) : null;
+}
+
 // “Screen”: the screens of the event in one select (up to 10), and the actions
 // on the open one behind «⋯» (rename, duplicate, new, delete). Every screen is
 // edited with the same editor; switching saves the open screen first.
@@ -23,6 +31,7 @@ export function LiveScreenPicker({eventID, screens, max, currentID, disabled, on
     // The list changed; `select` is the screen to open next (a new or the remaining one).
     onChanged: (select?: string) => void;
 }) {
+    const t = useT()
     const current = screens.find(screen => screen.ID === currentID) ?? screens[0];
     const [busy, setBusy] = useState<"create" | "duplicate" | "rename" | "delete" | null>(null);
     const [renaming, setRenaming] = useState<string | null>(null);
@@ -39,7 +48,7 @@ export function LiveScreenPicker({eventID, screens, max, currentID, disabled, on
             const select = await action();
             done?.();
             onChanged(select);
-        } catch (failure) {setError(failureText(failure, t("manage.live.screens.error")));}
+        } catch (failure) {setError(screenInUse(failure) ?? failureText(failure, t("manage.live.screens.error")));}
         finally {setBusy(null);}
     }
 

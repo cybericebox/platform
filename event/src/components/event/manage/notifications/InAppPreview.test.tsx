@@ -7,7 +7,7 @@ import {InAppPreview} from "./InAppPreview";
 afterEach(cleanup);
 
 const template: ManageInAppTemplateInput = {
-    NotificationType: "participant.event.start_reminder", Title: "Скоро старт {{.event_name}}", Body: "Починаємо <strong>{{.start_at}}</strong>",
+    NotificationType: "participant.event.start_reminder", Title: "Скоро старт {{.event_name}}", Body: "Починаємо <strong>{{.start_at}}</strong>", TitleEn: "", BodyEn: "",
     Link: "/", Icon: "calendar", Tone: "info", AccentColor: "", Surface: "inbox", AutoDismissMs: 6000,
     Actions: [{label: "До заходу", href: "https://example.com"}], Dismissible: true,
 };
@@ -17,10 +17,10 @@ describe("InAppPreview", () => {
     it("draws the inbox row and the pop-in with sample values", () => {
         const {container} = render(<InAppPreview template={template} values={values} />);
         expect(screen.getAllByText("Скоро старт CTF 2027")).toHaveLength(2);
-        const inbox = container.querySelector(".event-notifications__list")!;
+        const inbox = container.querySelector(".ib-head-list")!;
         expect(inbox.querySelector("strong")).toBeNull();
         expect(inbox.textContent).toContain("Починаємо 10:00");
-        const popIn = container.querySelector(".event-notification-popin")!;
+        const popIn = container.querySelector(".ib-head-popin")!;
         expect(popIn.querySelector("strong")?.textContent).toBe("10:00");
         expect(popIn.textContent).toContain("До заходу");
         expect(screen.getByText("Зникає за 6 с, якщо його не закрити.")).toBeTruthy();
@@ -29,12 +29,12 @@ describe("InAppPreview", () => {
     it("escapes sample values and skips an unsafe button", () => {
         const {container} = render(<InAppPreview template={{...template, Actions: [{label: "Ой", href: "javascript:alert(1)"}]}} values={{...values, start_at: "<img src=x onerror=alert(1)>"}} />);
         expect(container.querySelector("img")).toBeNull();
-        expect(container.querySelector(".event-notification-popin")!.textContent).not.toContain("Ой");
+        expect(container.querySelector(".ib-head-popin")!.textContent).not.toContain("Ой");
     });
 });
 
 it("renders only the requested notification surface", () => {
  const {container} = render(<InAppPreview template={template} values={values} surface="inbox" />);
- expect(container.querySelector(".event-notifications__list")).toBeTruthy();
- expect(container.querySelector(".event-notification-popin")).toBeNull();
+ expect(container.querySelector(".ib-head-list")).toBeTruthy();
+ expect(container.querySelector(".ib-head-popin")).toBeNull();
 });

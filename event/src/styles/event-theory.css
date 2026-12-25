@@ -1,0 +1,61 @@
+/* Theory blocks and the chosen (not typed) answers inside a task. */
+.event-theory{display:grid;gap:var(--ib-4)}
+.event-theory__block{display:grid;gap:var(--ib-2);min-width:0;justify-items:start}
+.event-theory__block>*{max-width:100%}
+.event-theory__block>.ib-cmodal__desc{justify-self:stretch}
+.event-theory__image{height:auto;border-radius:var(--ib-r)}
+.event-theory__video,.event-theory__frame,.event-theory__facade{width:100%;aspect-ratio:16/9;border:0;border-radius:var(--ib-r)}
+.event-theory__video{background:#000}
+.event-theory__title{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-14);overflow-wrap:anywhere}
+.event-theory__facade{min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-2);box-sizing:border-box;padding:var(--ib-4);border:1px solid var(--ib-line);background:var(--ib-soft);text-align:center}
+.event-theory__facade small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+/* With a poster the picture takes the place of the film and the words stand under it. */
+.event-theory__facade.has-poster{aspect-ratio:auto;padding:0 0 var(--ib-4);overflow:hidden}
+.event-theory__facade.has-poster>:not(img){margin-inline:var(--ib-4)}
+.event-theory__poster{width:100%;aspect-ratio:16/9;object-fit:cover}
+.event-theory__figure{display:grid;gap:var(--ib-2);justify-items:start;justify-self:stretch;min-width:0;margin:0}
+.event-theory__figure>*{max-width:100%}
+.event-theory__figure figcaption{display:grid;gap:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-14);overflow-wrap:anywhere}
+.event-theory__caption{color:var(--ib-body)}
+.event-theory__mark{display:block;width:1px;height:1px;margin-top:calc(var(--ib-2) * -1)}
+.event-theory__done{display:flex;align-items:center;gap:var(--ib-2);margin:var(--ib-4) 0 0;color:var(--ib-ok);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium)}
+.event-theory__done svg{width:16px;height:16px}
+
+.event-theory .ib-cmodal__files{justify-self:stretch}
+/* A file row is the trigger of its own tooltip and stays as wide as the list (every list of files, not only here). */
+.ib-cmodal__files>li>.ib-tip{display:flex}
+.ib-cmodal__files>li>.ib-tip>.ib-cmodal__file{flex:1}
+.event-theory .ib-cmodal__file-text{flex-direction:row;align-items:center;gap:var(--ib-3)}
+
+/* One of many: a filled dot; several: a checkbox. The mark keeps its own column on the first line of the text. */
+.event-choices{display:flex;flex-direction:column;gap:var(--ib-1);margin:0 0 var(--ib-2);padding:0;border:0;min-width:0}
+.event-choices .event-choice{display:flex;margin:0;font-weight:var(--ib-w-regular);align-items:flex-start;gap:var(--ib-3);min-height:var(--ib-control-h);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);color:var(--ib-body);font-size:var(--ib-fs-14);line-height:20px;overflow-wrap:anywhere;cursor:pointer}
+.event-choices .event-choice:hover{background:var(--ib-hover)}
+.event-choices .event-choice:has(input:disabled){cursor:default;color:var(--ib-dim)}
+.event-choices .event-choice--one{position:relative}
+.event-choices .event-choice--one>input{position:absolute;opacity:0;width:16px;height:16px;margin:2px 0 0;cursor:inherit}
+.event-choice__dot{flex:none;box-sizing:border-box;width:16px;height:16px;margin-top:2px;border:1px solid var(--ib-control);border-radius:50%;background:var(--ib-surface)}
+.event-choices .event-choice--one>input:checked+.event-choice__dot{border:4px solid var(--ib-action)}
+.event-choices .event-choice--one>input:focus-visible+.event-choice__dot{outline:2px solid var(--ib-action);outline-offset:2px}
+
+.event-match{margin:0 0 var(--ib-2)}
+.event-match table{width:100%;border-collapse:collapse;table-layout:fixed}
+.event-match thead th{padding:0 0 var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium);text-align:left}
+.event-match tbody th{padding:var(--ib-2) var(--ib-3) var(--ib-2) 0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium);text-align:left;overflow-wrap:anywhere;vertical-align:middle}
+.event-match td{padding:var(--ib-2) 0;vertical-align:middle}
+.event-match tbody tr{border-top:1px solid var(--ib-line)}
+.event-match__select{width:100%;justify-content:space-between}
+.event-match__select:focus-visible{outline-offset:-2px}
+/* On a phone each row is a card: the item, its choice under it. The table keeps its roles for a screen reader. */
+@media(max-width:560px){
+  .event-match table,.event-match tbody,.event-match tr,.event-match tbody th,.event-match td{display:block;width:auto}
+  .event-match thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .event-match tbody th{padding:var(--ib-3) 0 0}
+  .event-match td{padding:var(--ib-2) 0 var(--ib-3)}
+}
+
+.event-task__book,.ib-tile__book{width:16px;height:16px;flex:none}
+/* The row aligns by text baseline and a drawing has none: the book is centred, or its row grows and it stands high. */
+.event-task__row .event-task__pts:has(.event-task__book){display:flex;align-self:center}
+/* A task that gives no points says so in words where a flag task has its value. */
+.ib-tile .ib-tile__pts--none{font-family:inherit;font-size:var(--ib-fs-13);letter-spacing:0;color:inherit}

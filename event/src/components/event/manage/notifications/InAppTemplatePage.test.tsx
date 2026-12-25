@@ -24,8 +24,8 @@ describe("On-site notification page", () => {
         fakeServer("in_app", subs, [inAppTemplate(1)]);
         const {container} = renderPage();
         await screen.findByText("Спливаюче повідомлення");
-        expect(container.querySelector(".event-notification-popin strong")?.textContent).toBe("CTF 2027");
-        expect(screen.getByRole("textbox", {name: "Заголовок", hidden: true}).closest("[inert]")).not.toBeNull();
+        expect(container.querySelector(".ib-head-popin strong")?.textContent).toBe("CTF 2027");
+        expect(screen.getAllByRole("textbox", {name: "Заголовок", hidden: true})[0].closest("[inert]")).not.toBeNull();
         expect(screen.getByRole("button", {name: "Налаштувати для заходу"})).toBeTruthy();
         expect(screen.getByTestId("template-notice").textContent).toContain("шаблон за замовчуванням");
     });
@@ -63,6 +63,20 @@ describe("On-site notification page", () => {
         expect(title.getAttribute("aria-invalid")).toBe("true");
         expect(title.closest(".event-manage-field")?.contains(problem)).toBe(true);
         expect((screen.getByRole("button", {name: "Зберегти чернетку"}) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("saves the optional English text written under its own tab", async () => {
+        const calls = fakeServer("in_app", subs, [inAppTemplate(1), inAppTemplate(2, {Source: "event", Status: "draft"})]);
+        const {container} = renderPage();
+        const ukrainian = await screen.findByRole("textbox", {name: "Заголовок"});
+        fireEvent.click(screen.getByRole("tab", {name: "English"}));
+        const english = screen.getByRole("textbox", {name: "Заголовок"});
+        expect(english).not.toBe(ukrainian);
+        english.textContent = "The event is over";
+        fireEvent.input(english);
+        expect(container.querySelector(".ib-head-popin .ib-head-card__title")?.textContent).toContain("The event is over");
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти чернетку"}));
+        await waitFor(() => expect(calls.find(call => call.method === "PUT")?.body).toMatchObject({TitleEn: "The event is over", Title: inAppTemplate(2).Title}));
     });
 
     it("keeps a later title edit and compares against the acknowledged save", async () => {

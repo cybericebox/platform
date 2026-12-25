@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState, useSyncExternalStore} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {ChevronRight, TriangleAlert} from "lucide-react";
@@ -30,6 +32,8 @@ import {SetStageField} from "./SetStageField";
 import {getManageStages} from "@/api/manageStages";
 import {TaskRow} from "./TaskRow";
 import {setOpenByDefault, setStatus, setSummary, standReadiness} from "./taskRowModel";
+import {ShowingDialog} from "./ShowingDialog";
+import {blockerOf, SHOWING, showingOf, showingText} from "./showingModel";
 import {SetStatusIcon} from "./SetStatusIcon";
 import {NoAgentFitsTag, ResourceHeavyTag, ResourcesLine} from "./ResourceMarks";
 import {ResourcePlanSummary} from "./ResourcePlanSummary";
@@ -37,7 +41,7 @@ import {TaskStatsSummary} from "./TaskStatsSummary";
 import {AverageDifficulty, SubtaskCount} from "./CatalogStats";
 import {InfrastructurePopover, ScoringPopover} from "./SetCardPopovers";
 import {BulkSelectionBar} from "./BulkSelectionBar";
-import {EventSwitch} from "@/components/ui/EventSwitch";
+import {HintsSwitch} from "./HintsSwitch";
 import {useSetOpenState} from "./useSetOpenState";
 import {useBoardSets} from "./useBoardSets";
 import {useBoardMutations} from "./useBoardMutations";
@@ -81,17 +85,17 @@ export function flagRepeatText(repeat: EventExerciseAttachment["FlagsRepeat"], n
 }
 
 // The count comes from the board (it follows the toggle at once); before the start nothing is on the participants' board yet.
-function publishedLabel(count: number, status: string): string {
-    return t(count > 0 && (status === "not_published" || status === "published") ? "manage.exercises.meta.publishedUpcoming" : "manage.exercises.meta.published", {count});
-}
-
 export function ExerciseAttachments() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const returnURL = useReturnURL();
     const board = useBoardSets(eventID);
     const mutations = useBoardMutations(eventID);
     const [busy, setBusy] = useState(false);
+    // The module whose "show" dialog is open.
+    const [showingSet, setShowingOfSet] = useState<EventExerciseAttachment | null>(null);
+    const [savingShowing, setSavingShowing] = useState(false);
     const [action, setAction] = useState<Action | null>(null);
     const openState = useSetOpenState(eventID);
     const scoringQuery = useQuery({queryKey: ["event-management-scoring", eventID], queryFn: () => getManageScoring(eventID), refetchOnWindowFocus: false});
@@ -124,7 +128,8 @@ export function ExerciseAttachments() {
                 const result = await detachWithConfirm(confirm => detachEventExercise(eventID, action.attachment.ID, confirm), !!action.attempts);
                 if (result === "needs-confirm") {setAction({...action, attempts: true}); return;}
             }
-            await board.refreshAll();
+            if (action.kind === "detach") await board.dropSets([action.attachment.ID]);
+            else await board.refreshAll();
             setAction(null);
             toast.success(t(`manage.exercises.action.${action.kind}.done`));
         } catch (error) {
@@ -147,9 +152,10 @@ export function ExerciseAttachments() {
     // Infrastructure can be enabled only before publication.
     const published = lifecycleQuery.data.Status !== "not_published";
     return <>
-        <TaskStatsSummary sets={sets} scoring={scoringQuery.data} stages={stages} groups={board.groups.data ?? []} />
+        <TaskStatsSummary sets={sets} stages={stages} categories={configQuery.data.BoardView === "tiles"} />
         {scoringQuery.data.ForceEventScoring && <p className="event-manage-notice">{t("manage.challenges.task.scoringForcedNotice")}</p>}
         <ResourcePlanSummary eventID={eventID} attachments={sets.map(set => set.attachment)} />
+        <HintsSwitch eventID={eventID} running={lifecycleQuery.data.Status === "started"} canManage={canManage} onSwitched={board.refreshSets} />
         <section className="event-manage-section event-sets" aria-label={t("manage.exercises.sets")}>
             {canManage && sets.length > 0 && <div className="event-bulk-select">
                 <label className="event-bulk-select__all"><input type="checkbox" checked={selected.length > 0 && selected.length === sets.length}
@@ -158,8 +164,9 @@ export function ExerciseAttachments() {
                 {selected.length > 0 && <BulkSelectionBar eventID={eventID} sets={sets} selected={selected} scoringForced={scoringQuery.data.ForceEventScoring} lifecycle={lifecycleQuery.data}
                     onClear={() => setPicked(new Set())} onRemoved={ids => setPicked(current => new Set([...current].filter(id => !ids.includes(id))))} />}
             </div>}
-            {sets.length === 0 && detached.length === 0 && <EmptyState message={t("manage.exercises.empty")} />}
+            {sets.length === 0 && detached.length === 0 && <EmptyState picture="cards" message={t(canManage ? "manage.exercises.emptyEditable" : "manage.exercises.empty")} />}
             {sets.map(({attachment, challenges}) => {
+                const blocker = blockerOf(attachment, sets.map(set => set.attachment));
                 const kind = attachmentKind(attachment);
                 const editURL = kind === "catalog" ? null : exercisesAppURL(exercisesOrigin, "detail", {exerciseID: attachment.ExerciseID, eventID, returnURL});
                 const fallback = setOpenByDefault(sets.length);
@@ -168,11 +175,11 @@ export function ExerciseAttachments() {
                 const name = attachment.ExerciseName || t("manage.exercises.set");
                 const flagRepeat = flagRepeatText(attachment.FlagsRepeat, name);
                 const stands = challenges.map(challenge => attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null);
-                const summary = setSummary(challenges, configQuery.data.HintsDisabled, stands);
+                const summary = setSummary(challenges, stands);
                 const mismatch = infrastructureMismatch(attachment, configQuery.data.InfrastructureAllowed);
-                const status = setStatus(challenges, mismatch);
-                const shown = challenges.some(challenge => challenge.Published);
-                return <article className={`event-exercise-set${open ? " is-open" : ""}`} key={attachment.ID} aria-labelledby={`set-${attachment.ID}`}>
+                const unscheduled = attachment.OpenMode === SHOWING.notChosen;
+                const status = setStatus(challenges, mismatch, unscheduled);
+                return <article className={`event-exercise-set${open ? " is-open" : ""}${unscheduled ? " is-unscheduled" : ""}`} key={attachment.ID} aria-labelledby={`set-${attachment.ID}`}>
                     {/* The header row toggles the set; its buttons and links keep their own action. */}
                     <header className="event-exercise-set__head" onClick={clickEvent => { if (!(clickEvent.target as HTMLElement).closest("button, a, input, [role=alert]")) toggle(); }}>
                         <div className="event-exercise-set__title">
@@ -207,6 +214,17 @@ export function ExerciseAttachments() {
                                 onAction={kind => setAction(kind === "detach" ? {kind, attachment, attempts: attachment.HasAttempts} : {kind, attachment})} />}
                         </div>
                         <ImageUnavailableNotice items={availabilityQuery.data?.get(attachment.ID) ?? []} canManage={canManage} />
+                        {attachment.AccessLost && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
+                            <TriangleAlert size={16} aria-hidden="true" /><span>{attachment.AttachedByName
+                                ? t("manage.exercises.accessLost", {name: attachment.AttachedByName}) : t("manage.exercises.accessLostUnknown")}</span>
+                        </div>}
+                        {unscheduled && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
+                            <TriangleAlert size={16} aria-hidden="true" /><span>{t("manage.showing.never")}</span>
+                            {canManage && <button type="button" className="ib-btn ib-btn--sm" onClick={() => setShowingOfSet(attachment)}>{t("manage.showing.choose")}</button>}
+                        </div>}
+                        {blocker && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
+                            <TriangleAlert size={16} aria-hidden="true" /><span>{t("manage.showing.blocked", {name: blocker})}</span>
+                        </div>}
                         {mismatch && <div className="event-exercise-set__warning" role="alert">
                             <span><strong>{t("manage.challenges.set.infraMissing")}</strong> {t(published ? "manage.challenges.set.infraMissingAfter" : "manage.challenges.set.infraMissingBefore")}</span>
                         </div>}
@@ -219,7 +237,6 @@ export function ExerciseAttachments() {
                             <p className="event-exercise-set__meta">
                                 {[
                                     tPlural("manage.exercises.meta.challenges", attachment.ChallengeCount),
-                                    publishedLabel(challenges.filter(challenge => challenge.Published).length, lifecycleQuery.data.Status),
                                     attachment.VariantMode === 1 && attachment.FixedVariantIndex !== null ? t("manage.exercises.meta.fixedVariant", {number: attachment.FixedVariantIndex + 1})
                                         : attachment.VariantCount > 1 ? tPlural("manage.exercises.meta.variants", attachment.VariantCount) : "",
                                     attachment.Fork ? t("manage.exercises.meta.forkOf", {number: attachment.Fork.SourceVersionNumber}) : "",
@@ -231,9 +248,11 @@ export function ExerciseAttachments() {
                                 <TriangleAlert size={16} aria-hidden="true" /><span>{flagRepeat}</span>
                             </div>}
                         </div>
-                        {/* Visibility is per set: its tasks share one infrastructure. */}
-                        <EventSwitch className="event-manage-form__switch" checked={shown} disabled={!canManage || challenges.length === 0}
-                            onCheckedChange={checked => mutations.setPublished(attachment.ID, checked)} label={t("manage.exercises.challenge.showOnBoard")} />
+                        {/* One setting says when the module shows and until when. */}
+                        <div className="event-exercise-set__showing">
+                            <span>{t("manage.showing.label")}: <strong>{showingText(showingOf(attachment), attachment.StageID !== null)}</strong></span>
+                            {canManage && <button type="button" className="ib-btn ib-btn--sm" onClick={() => setShowingOfSet(attachment)}>{t("manage.showing.change")}</button>}
+                        </div>
                         {stages.length > 0 && <SetStageField eventID={eventID} attachment={attachment} stages={stages} canManage={canManage} />}
                         {attachment.UpdateAvailable && <div className="event-exercise-set__notice">
                             <span><strong>{t("manage.exercises.updateAvailable", {number: attachment.LatestVersionNumber})}</strong> {t("manage.exercises.settingsKept")}</span>
@@ -244,7 +263,7 @@ export function ExerciseAttachments() {
                         </div>}
                         {challenges.length === 0 ? <EmptyState compact message={t("manage.exercises.setEmpty")} /> : <ul className="event-task-list">
                             {challenges.map(challenge => <TaskRow key={challenge.ID} eventID={eventID} attachment={attachment} challenge={challenge}
-                                scoring={scoringQuery.data} lifecycle={lifecycleQuery.data} hintsDisabled={configQuery.data.HintsDisabled} stand={attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null}
+                                scoring={scoringQuery.data} lifecycle={lifecycleQuery.data} stand={attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null}
                                 canManage={canManage} eventAttempts={configQuery.data.MaxFlagAttempts} onSaved={board.refreshSets} onHintsEnabled={(challengeID, enabled) => mutations.setHintsEnabled(attachment.ID, challengeID, enabled)}
                                 onMaxAttempts={(challengeID, limit) => mutations.setMaxFlagAttempts(attachment.ID, challengeID, limit)} />)}
                         </ul>}
@@ -254,10 +273,16 @@ export function ExerciseAttachments() {
             {detached.map(attachment => <article className="event-exercise-set is-detached" key={attachment.ID} aria-label={t("manage.exercises.detachedLabel", {name: attachment.ExerciseName})}>
                 <header className="event-exercise-set__head">
                     <div className="event-exercise-set__title"><h3>{attachment.ExerciseName || t("manage.exercises.set")}</h3><span className="ib-tag ib-tag--sm">{t("manage.exercises.detached")}</span></div>
-                    <p className="event-exercise-set__meta">{attachment.DetachedAt ? t("manage.exercises.detachedAtNote", {date: new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium"}).format(new Date(attachment.DetachedAt))}) : t("manage.exercises.detachedNote")}</p>
+                    <p className="event-exercise-set__meta">{attachment.DetachedAt ? t("manage.exercises.detachedAtNote", {date: new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium"}).format(new Date(attachment.DetachedAt))}) : t("manage.exercises.detachedNote")}</p>
                 </header>
             </article>)}
         </section>
+        {showingSet && <ShowingDialog initial={showingOf(showingSet)} subject={showingSet.ExerciseName} inPart={showingSet.StageID !== null} busy={savingShowing}
+            onCancel={() => setShowingOfSet(null)} onSave={showing => {
+                setSavingShowing(true);
+                mutations.saveShowing([showingSet.ID], showing).then(() => setShowingOfSet(null))
+                    .catch(error => toastFailure(error, t("manage.showing.failed"))).finally(() => setSavingShowing(false));
+            }} />}
         <ConfirmDialog open={!!action} onCancel={() => setAction(null)} tone={copy?.danger ? "danger" : "default"} busy={busy} disabled={!!action?.error} error={action?.error}
             title={copy?.title ?? ""} description={copy?.description} subject={action?.attachment.ExerciseName}
             cancelLabel={action?.error ? t("common.close") : undefined} confirmLabel={copy?.confirm ?? ""} busyLabel={copy?.busy ?? ""} onConfirm={() => void runAction()}>

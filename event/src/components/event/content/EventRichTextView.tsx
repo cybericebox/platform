@@ -1,9 +1,10 @@
+import { useT } from "@/i18n/useT"
 import type {CSSProperties, ReactNode} from "react";
 import {formatDateTime} from "./dateDisplay";
 import type {ContentRichText} from "./richTextState";
 import {matchesProxyDestination} from "./proxyDestination";
 import {CopyBlock} from "./CopyBlock";
-import {t} from "@/i18n/t";
+import {ContentLink} from "@/components/ui/ContentLink";
 import {safeLinkHref} from "@/utils/safeUrl";
 
 type Node = Record<string, unknown>;
@@ -50,6 +51,7 @@ export function EventRichTextView({value, variables = {}, links = {}, dateDispla
     emptyFallback?: ReactNode;
     openVariables?: Record<string, (destinationURL?: string) => void>;
 }) {
+    const t = useT()
     const root = asNode(asNode(value)?.root);
     if (root?.type !== "root" || !Array.isArray(root.children) || !root.children.length) return <>{emptyFallback ?? null}</>;
     function variableText(node: Node): string {
@@ -108,7 +110,7 @@ export function EventRichTextView({value, variables = {}, links = {}, dateDispla
             case "autolink": {
                 const href = safeHref(node.url);
                 if (!href) return <span key={key}>{children}</span>;
-                return <a key={key} className="event-lexical__link" href={href} target={href.startsWith("https://") ? "_blank" : undefined} rel={href.startsWith("https://") ? "noopener noreferrer" : undefined}>{children}</a>;
+                return <ContentLink key={key} className="event-lexical__link" href={href} target={href.startsWith("https://") ? "_blank" : undefined} rel={href.startsWith("https://") ? "noopener noreferrer" : undefined}>{children}</ContentLink>;
             }
             default: return null;
         }

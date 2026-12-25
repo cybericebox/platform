@@ -5,20 +5,30 @@ import {requireApiOrigin} from "@/utils/origins";
 
 const id = z.string().uuid();
 
+// The server sends a time that was never set as Go's zero time (year 1) or null: both read as empty.
+const stageTime = z.string().nullish().transform(value => !value || value.startsWith("0001-") ? "" : value);
+
 // A stage with its own dates and computed state. First and Last describe its place in the order.
 export const StageSchema = z.object({
-    ID: id, Name: z.string(), OpensAt: z.string(), ClosesAt: z.string(), Returnable: z.boolean(),
-    OpensWithEvent: z.boolean().default(false), ClosesWithEvent: z.boolean().default(false),
+    ID: id, Name: z.string(),
+    // A part started by its button has no time until it is planned or started (empty).
+    OpensAt: stageTime, ClosesAt: stageTime,
+    // Start: 0 by the schedule, 1 by the button (the dates are then the plan, kept after the press).
+    StartMode: z.number().int().nullish().transform(value => value ?? 0), StartedAt: z.string().nullish().transform(value => value ?? null),
+    CountdownSeconds: z.number().int().nullish().transform(value => value ?? 0),
+    OpensWithEvent: z.boolean().nullish().transform(value => value ?? false), ClosesWithEvent: z.boolean().nullish().transform(value => value ?? false),
     LabRetentionMinutes: z.number().int().min(0).max(10080).nullish().transform(value => value ?? null),
-    State: z.enum(["upcoming", "open", "closed"]),
-    First: z.boolean().default(false), Last: z.boolean().default(false),
+    State: z.enum(["upcoming", "open", "closed"]).catch("upcoming"),
+    First: z.boolean().nullish().transform(value => value ?? false), Last: z.boolean().nullish().transform(value => value ?? false),
     // The lead the platform computes for the labs that open with this stage (0 when unknown): their deploy starts that long before OpensAt.
-    DeployLeadMinutes: z.number().int().default(0),
+    DeployLeadMinutes: z.number().int().nullish().transform(value => value ?? 0),
+    // The weight of the part in the overall rating of the event: 0 keeps it out.
+    RatingWeight: z.number().int().min(0).max(100).nullish().transform(value => value ?? 1),
 });
 export type ManageStage = z.infer<typeof StageSchema>;
 export type StageState = ManageStage["State"];
-export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; Returnable: boolean; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
-export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; Returnable: boolean; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean}>;
+export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; StartMode?: number; CountdownSeconds?: number; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
+export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; StartMode: number; CountdownSeconds: number; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean; RatingWeight: number; ConfirmRating: boolean}>;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
@@ -36,3 +46,37 @@ export const updateManageStage = (eventID: string, stageID: string, input: Stage
 export const deleteManageStage = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}`, z.unknown(), "DELETE").then(() => undefined);
 // The stage of an exercise set; null puts it back on the whole event. The answer is the set as the server now has it.
 export const setExerciseStage = (eventID: string, attachmentID: string, stageID: string | null) => request(eventID, `exercises/${encodeURIComponent(attachmentID)}/stage`, EventExerciseAttachmentSchema, "PUT", {StageID: stageID});
+
+// Who takes part in a part: Mode 0 everybody, 1 the chosen teams. ReasonCode: manual | took_part | all_of_part | top_of_rating.
+export const StageTeamsSchema = z.object({
+    Mode: z.number().int(), Count: z.number().int().nullish().transform(value => value ?? 0),
+    Teams: z.array(z.object({TeamID: id, Name: z.string(), ReasonCode: z.string().nullish().transform(value => value ?? "manual")})).nullish().transform(value => value ?? []),
+});
+export type StageTeams = z.infer<typeof StageTeamsSchema>;
+export const getStageTeams = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema);
+// Without Confirm the server refuses (409, ApiErrorCode.StageTeamsConfirm, context {teams, names}) a change that takes teams out of an open part.
+export const setStageTeams = (eventID: string, stageID: string, input: {Mode: number; TeamIDs: string[]; Confirm?: boolean; ReasonCode?: string}) =>
+    request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema, "PUT", {Note: "", Confirm: false, ...input});
+// Who goes on from the rating: the first N places, or everybody from a minimal rating, of the whole event or of a part. Nothing
+// is saved: the answer is a list to look at, the teams just outside the cut with an equal rating are only named.
+const previewTeam = z.object({Place: z.number().int(), TeamID: id, Name: z.string(), Rating: z.number(), Points: z.number().int()});
+export const RatingPreviewSchema = z.object({
+    FromPartID: id.nullish().transform(value => value ?? null),
+    Teams: z.array(previewTeam).nullish().transform(value => value ?? []),
+    TiedAtBoundary: z.array(previewTeam).nullish().transform(value => value ?? []),
+    Total: z.number().int().nullish().transform(value => value ?? 0),
+    // The results are frozen for the participants: this list is as of now, not as of the freeze.
+    ResultsFrozen: z.boolean().nullish().transform(value => value ?? false),
+});
+export type RatingPreview = z.infer<typeof RatingPreviewSchema>;
+export type RatingPreviewTeam = RatingPreview["Teams"][number];
+export const previewStageTeams = (eventID: string, stageID: string, input: {from: string; top?: number; minRating?: number}) => {
+    const query = new URLSearchParams({from: input.from});
+    if (input.top !== undefined) query.set("top", String(input.top));
+    if (input.minRating !== undefined) query.set("min_rating", String(input.minRating));
+    return request(eventID, `stages/${encodeURIComponent(stageID)}/teams/preview?${query}`, RatingPreviewSchema);
+};
+export const copyStageTeams = (eventID: string, stageID: string, input: {FromPartID: string; TookPartOnly: boolean; Confirm?: boolean}) =>
+    request(eventID, `stages/${encodeURIComponent(stageID)}/teams/copy`, StageTeamsSchema, "POST", {Note: "", Confirm: false, ...input});
+// Moves the end of the open part later for everybody (1..720 minutes); the answer is the run state, which the screen does not need.
+export const extendStage = (eventID: string, stageID: string, minutes: number) => request(eventID, "run/extend", z.unknown(), "POST", {PartID: stageID, Minutes: minutes}).then(() => undefined);

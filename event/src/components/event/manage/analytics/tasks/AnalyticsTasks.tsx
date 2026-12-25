@@ -1,48 +1,43 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
-import {getAnalyticsTasks, type AnalyticsTaskRow} from "@/api/manageAnalyticsTasks";
+import {getAnalyticsTasks} from "@/api/manageAnalyticsTasks";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {ManageTable, ManageTableSearch, type ManageTableState} from "@/components/event/manage/ManageTable";
-import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
-import type {ChartState} from "../analyticsModel";
-import {AnalyticsChart} from "../AnalyticsChart";
+import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
+import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
+import {sortRows, type FilterSpec} from "@/components/event/manage/tableFilterModel";
+import {useTableState} from "@/components/event/manage/useTableState";
+import {useModeText} from "../modeText";
 import {AnalyticsExportButton} from "../AnalyticsExportButton";
 import {AnalyticsPage} from "../AnalyticsPage";
-import {AnalyticsPeriodFilter} from "../AnalyticsPeriodFilter";
+import {AnalyticsFilterRow} from "../AnalyticsFilterRow";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
-import {useAnalyticsPeriod} from "../useAnalyticsPeriod";
+import {useAnalyticsFilters} from "../useAnalyticsFilters";
 import {HelpHead, SectionBlock} from "./SectionBlock";
 import {TaskDrawer} from "./TaskDrawer";
 import {
-    calibrationChartOption, calibrationHasData, difficultyLabel, emptyTaskFilters, filterTasks, formatDuration, formatPercent, groupName, groupOptions,
-    taskFiltersActive, taskTotals, verdictLabel, verdictOptions, verdictTone, type TaskFilters, type VerdictFilter,
+    allModules, difficultyLabel, filterTasks, formatDuration, formatPercent, moduleOptions,
+    taskFiltersActive, taskSortValue, taskTotals, type TaskFilters,
 } from "./tasksModel";
 import "./tasks.css";
 
 // Polls a little slower than the server's 10 s report cache.
 export const TASKS_POLL_SECONDS = 30;
 
-const number = new Intl.NumberFormat("uk-UA");
-const solveTime = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const solveTime = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 
-function VerdictTag({row}: {row: AnalyticsTaskRow}) {
-    const verdict = row.Calibration.Verdict;
-    if (verdict === "insufficient" || verdict === "unknown") return <span className="event-analytics-tasks__dim">{verdictLabel(verdict)}</span>;
-    const expected = t("manage.analytics.tasks.expected", {min: formatPercent(row.Calibration.ExpectedMin), max: formatPercent(row.Calibration.ExpectedMax)});
-    return <span className={`ib-tag ib-tag--sm ${verdictTone(verdict)}`} title={expected}>{verdictLabel(verdict)}</span>;
-}
-
-// “Task” (§6.3): the per-task table with the difficulty calibration and
-// the group summary; a click on a task opens its drawer.
+// “Task” (§6.3): the per-task table and the module summary; a click on a task opens its drawer.
 export function AnalyticsTasks() {
+    const t = useT()
+    const {tm} = useModeText();
     const {event} = useManager();
     const eventID = event.EventID;
-    const filter = useAnalyticsPeriod();
-    const [filters, setFilters] = useState<TaskFilters>(emptyTaskFilters);
+    const filter = useAnalyticsFilters();
     const [openID, setOpenID] = useState<string | null>(null);
     const tasks = useQuery({
         queryKey: ["event-analytics-tasks", eventID, filter.period.from, filter.period.to],
@@ -53,88 +48,85 @@ export function AnalyticsTasks() {
         placeholderData: keepPreviousData,
     });
     const data = tasks.data;
-    const rows = filterTasks(data?.Tasks ?? [], filters);
+    // The first option of each list is “all of them”, which a filter does not need.
+    const specs: FilterSpec[] = [
+        {key: "module", param: "module", kind: "one", label: t("manage.analytics.tasks.filter.module"), options: moduleOptions(data?.Modules ?? []).slice(1)},
+    ];
+    const table = useTableState(specs, {key: "order", desc: false});
+    const modules = useTableState([], {key: "order", desc: false}, {prefix: "modules."});
+    const filters: TaskFilters = {search: table.search, module: table.drafts.module?.values?.[0] ?? allModules};
+    const rows = sortRows(filterTasks(data?.Tasks ?? [], filters).filter(row => !filter.task || row.ChallengeID === filter.task), table.sort, taskSortValue);
+    const moduleRows = sortRows(data?.Modules ?? [], modules.sort, (row, key) => key === "module" ? row.ModuleName : key === "tasks" ? row.Tasks : key === "attempts" ? row.Attempts
+        : key === "tried" ? row.TeamsTried : key === "solves" ? row.Solves : key === "rate" ? row.TeamsTried > 0 ? row.SolveRate : null : null);
+    const head = (column: string, label: string, numeric = false) => <HelpHead column={column} label={label} numeric={numeric} hint={tm(`manage.analytics.tasks.col.${column}Hint`)} sort={table.sort} onSort={table.setSort} />;
+    const moduleHead = (column: string, label: string, numeric = true) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={modules.sort} onSort={modules.setSort} />;
     const totals = taskTotals(data?.Tasks ?? []);
-    const filtered = taskFiltersActive(filters);
+    const filtered = taskFiltersActive(filters) || !!filter.task;
     const tableState: ManageTableState = tasks.isPending ? "loading" : !data ? "error" : rows.length === 0 ? "empty" : "ready";
-    const calibrationState: ChartState = tasks.isPending ? "loading" : !data ? "error" : calibrationHasData(data.Tasks) ? "ready" : "empty";
-    const groupsState: ManageTableState = tasks.isPending ? "loading" : !data ? "error" : data.Groups.length === 0 ? "empty" : "ready";
+    const modulesState: ManageTableState = tasks.isPending ? "loading" : !data ? "error" : data.Modules.length === 0 ? "empty" : "ready";
     const retry = () => void tasks.refetch();
 
     const status = <LiveStatus freshness={{kind: "polling", seconds: TASKS_POLL_SECONDS, failing: tasks.isError}} updatedAt={tasks.dataUpdatedAt} />;
     const actions = <>{status}<AnalyticsExportButton eventID={eventID} section="tasks" period={filter.period} disabled={!data} /></>;
 
-    const toolbar = <>
-        <ManageTableSearch value={filters.search} onChange={search => setFilters(current => ({...current, search}))} label={t("manage.analytics.tasks.search")} />
-        <EventSelect ariaLabel={t("manage.analytics.tasks.filter.group")} value={filters.group} options={groupOptions(data?.Groups ?? [])} onValueChange={group => setFilters(current => ({...current, group}))} />
-        <EventSelect ariaLabel={t("manage.analytics.tasks.filter.verdict")} value={filters.verdict} options={verdictOptions()} onValueChange={value => setFilters(current => ({...current, verdict: value as VerdictFilter}))} />
-        {filtered && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setFilters(emptyTaskFilters)}>{t("manage.analytics.tasks.filter.reset")}</button>}
-    </>;
+    const toolbar = <TableToolbar table={table} specs={specs} searchLabel={t("manage.analytics.tasks.search")} />;
 
-    return <AnalyticsPage title={t("manage.analytics.section.tasks.title")} description={t("manage.analytics.section.tasks.description")} actions={actions} filter={<AnalyticsPeriodFilter period={filter} />}>
+    return <AnalyticsPage title={t("manage.analytics.section.tasks.title")} description={t("manage.analytics.section.tasks.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} task />}>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.stats.label")}>
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number.format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : undefined} hint={t("manage.analytics.tasks.stat.tasksHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.mismatches")} value={data ? number.format(totals.mismatches) : "—"} hint={t("manage.analytics.tasks.stat.mismatchesHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number.format(totals.hints) : "—"} note={data ? t("manage.analytics.tasks.stat.hintsNote", {points: number.format(totals.hintPoints)}) : undefined} hint={t("manage.analytics.tasks.stat.hintsHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number().format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : "\u00a0"} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number().format(totals.hints) : "—"} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
         </AnalyticsStatGrid>
 
-        <ManageTable event={event} state={tableState} busy={tasks.isPlaceholderData}
-            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
+        <ManageTable cards event={event} state={tableState} busy={tasks.isPlaceholderData}
+            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} emptyPicture={filtered ? "search" : "table"} onReset={filtered ? () => {table.reset(); if (filter.task) filter.setTask("");} : undefined} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
             toolbar={toolbar}
             head={<tr>
-                <HelpHead label={t("manage.analytics.tasks.col.task")} hint={t("manage.analytics.tasks.col.taskHint")} />
-                <HelpHead label={t("manage.analytics.tasks.col.difficulty")} hint={t("manage.analytics.tasks.col.difficultyHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.attempts")} hint={t("manage.analytics.tasks.col.attemptsHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.tried")} hint={t("manage.analytics.tasks.col.triedHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.solves")} hint={t("manage.analytics.tasks.col.solvesHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.rate")} hint={t("manage.analytics.tasks.col.rateHint")} />
-                <HelpHead label={t("manage.analytics.tasks.col.calibration")} hint={t("manage.analytics.tasks.col.calibrationHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.sinceStart")} hint={t("manage.analytics.tasks.col.sinceStartHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.sinceOpen")} hint={t("manage.analytics.tasks.col.sinceOpenHint")} />
-                <HelpHead label={t("manage.analytics.tasks.col.firstBlood")} hint={t("manage.analytics.tasks.col.firstBloodHint")} />
-                <HelpHead numeric label={t("manage.analytics.tasks.col.hints")} hint={t("manage.analytics.tasks.col.hintsHint")} />
+                {head("task", t("manage.analytics.tasks.col.task"))}
+                {head("difficulty", t("manage.analytics.tasks.col.difficulty"))}
+                {head("attempts", t("manage.analytics.tasks.col.attempts"), true)}
+                {head("tried", tm("manage.analytics.tasks.col.tried"), true)}
+                {head("solves", t("manage.analytics.tasks.col.solves"), true)}
+                {head("rate", t("manage.analytics.tasks.col.rate"), true)}
+                {head("sinceStart", t("manage.analytics.tasks.col.sinceStart"), true)}
+                {head("sinceOpen", t("manage.analytics.tasks.col.sinceOpen"), true)}
+                {head("firstBlood", t("manage.analytics.tasks.col.firstBlood"))}
+                {head("hints", t("manage.analytics.tasks.col.hints"), true)}
             </tr>}
             footer={<div className="event-manage-table__footer"><div className="event-manage-table__meta"><span>{t("manage.table.total", {count: rows.length})}</span></div></div>}>
             <tbody>{rows.map(row => <tr key={row.ChallengeID} className="is-clickable" onClick={() => setOpenID(row.ChallengeID)}>
                 <td><button className="event-analytics-tasks__name" type="button" onClick={() => setOpenID(row.ChallengeID)}>
-                    <span title={row.Name}>{row.Name}</span><small>{groupName(row)} · {t("manage.analytics.tasks.points", {points: row.Points})}</small>
+                    <span data-overflow-tip={row.Name}>{row.Name}</span><small>{`${row.ModuleName} · `}{t("manage.analytics.tasks.points", {points: row.Points})}</small>
                 </button></td>
                 <td>{difficultyLabel(row.Difficulty)}</td>
-                <td className="ib-num">{number.format(row.Attempts)}</td>
-                <td className="ib-num">{number.format(row.TeamsTried)}</td>
-                <td className="ib-num">{number.format(row.Solves)}</td>
+                <td className="ib-num">{number().format(row.Attempts)}</td>
+                <td className="ib-num">{number().format(row.TeamsTried)}</td>
+                <td className="ib-num">{number().format(row.Solves)}</td>
                 <td className="ib-num">{row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "—"}</td>
-                <td><VerdictTag row={row} /></td>
                 <td className="ib-num">{formatDuration(row.MedianSinceStartSeconds)}</td>
                 <td className="ib-num">{formatDuration(row.MedianSinceOpenSeconds)}</td>
-                <td>{row.FirstBloodTeam ? <span className="event-analytics-tasks__name"><span title={row.FirstBloodTeam}>{row.FirstBloodTeam}</span>{row.FirstBloodAt && <small>{solveTime.format(new Date(row.FirstBloodAt))}</small>}</span> : <span className="event-analytics-tasks__dim">—</span>}</td>
-                <td className="ib-num">{row.HintsOpened > 0 ? t("manage.analytics.tasks.hintsCell", {count: row.HintsOpened, points: row.HintPoints}) : "—"}</td>
+                <td>{row.FirstBloodTeam ? <span className="event-analytics-tasks__name"><span data-overflow-tip={row.FirstBloodTeam}>{row.FirstBloodTeam}</span>{row.FirstBloodAt && <small>{solveTime().format(new Date(row.FirstBloodAt))}</small>}</span> : <span className="event-analytics-tasks__dim">—</span>}</td>
+                <td className="ib-num">{row.HintsOpened > 0 ? number().format(row.HintsOpened) : "—"}</td>
             </tr>)}</tbody>
         </ManageTable>
 
-        <SectionBlock title={t("manage.analytics.tasks.calibration.title")} subtitle={t("manage.analytics.tasks.calibration.subtitle")} hint={t("manage.analytics.tasks.calibration.hint")}>
-            <AnalyticsChart event={event} state={calibrationState} option={data ? calibrationChartOption(data.Tasks) : undefined} height={320}
-                ariaLabel={t("manage.analytics.tasks.calibration.title")} loadingLabel={t("manage.analytics.tasks.loading")} errorMessage={t("manage.analytics.tasks.loadFailed")} emptyMessage={t("manage.analytics.tasks.calibration.empty")} onRetry={retry} />
-        </SectionBlock>
-
-        <SectionBlock title={t("manage.analytics.tasks.groups.title")} subtitle={t("manage.analytics.tasks.groups.subtitle")} hint={t("manage.analytics.tasks.groups.hint")}>
+        <SectionBlock title={t("manage.analytics.tasks.modules.title")} subtitle={t("manage.analytics.tasks.modules.subtitle")} hint={tm("manage.analytics.tasks.modules.hint")}>
             <div className="event-analytics-tasks__table">
-                <ManageTable event={event} state={groupsState} loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={t("manage.analytics.tasks.groups.empty")} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
+                <ManageTable cards event={event} state={modulesState} loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={t("manage.analytics.tasks.modules.empty")} emptyPicture="table" errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.tasks.groups.col.group")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.groups.col.tasks")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.attempts")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.groups.col.pairs")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.solves")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.rate")}</th>
+                        {moduleHead("module", t("manage.analytics.tasks.modules.col.module"), false)}
+                        {moduleHead("tasks", t("manage.analytics.tasks.modules.col.tasks"))}
+                        {moduleHead("attempts", t("manage.analytics.tasks.col.attempts"))}
+                        {moduleHead("tried", tm("manage.analytics.tasks.modules.col.pairs"))}
+                        {moduleHead("solves", t("manage.analytics.tasks.col.solves"))}
+                        {moduleHead("rate", t("manage.analytics.tasks.col.rate"))}
                     </tr>}>
-                    <tbody>{(data?.Groups ?? []).map(group => <tr key={group.GroupID}>
-                        <td>{groupName(group)}</td>
-                        <td className="ib-num">{number.format(group.Tasks)}</td>
-                        <td className="ib-num">{number.format(group.Attempts)}</td>
-                        <td className="ib-num">{number.format(group.TeamsTried)}</td>
-                        <td className="ib-num">{number.format(group.Solves)}</td>
-                        <td className="ib-num">{group.TeamsTried > 0 ? formatPercent(group.SolveRate) : "—"}</td>
+                    <tbody>{moduleRows.map(row => <tr key={row.ModuleID}>
+                        <td>{row.ModuleName}</td>
+                        <td className="ib-num">{number().format(row.Tasks)}</td>
+                        <td className="ib-num">{number().format(row.Attempts)}</td>
+                        <td className="ib-num">{number().format(row.TeamsTried)}</td>
+                        <td className="ib-num">{number().format(row.Solves)}</td>
+                        <td className="ib-num">{row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "—"}</td>
                     </tr>)}</tbody>
                 </ManageTable>
             </div>

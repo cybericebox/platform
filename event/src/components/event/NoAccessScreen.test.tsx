@@ -4,9 +4,12 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {t} from "@/i18n/t";
 
-vi.mock("@/utils/origins", () => ({idOrigin: "https://id.example.test", mainOrigin: "https://example.test", apiOrigin: "", eventOrigin: () => ""}));
+vi.mock("@/utils/origins", () => ({adminOrigin: "", exercisesOrigin: "", idOrigin: "https://id.example.test", mainOrigin: "https://example.test", apiOrigin: "", eventOrigin: () => ""}));
 const getCurrentUser = vi.fn();
-vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => getCurrentUser()}));
+vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => getCurrentUser(), profilePictureUrl: () => "", getCatalogAccess: async () => false}));
+// the bar over the screen has its own tests
+vi.mock("@/components/user-menus/InboxButton", () => ({InboxButton: () => null}));
+vi.mock("@/components/user-menus/AccountMenu", () => ({AccountMenu: () => null}));
 const auth = vi.hoisted(() => ({signOut: vi.fn()}));
 vi.mock("@/api/authAPI", () => auth);
 vi.mock("@/utils/signInRedirect", () => ({signInRedirectTarget: () => "#signed-out"}));
@@ -49,7 +52,7 @@ describe("NoAccessScreen", () => {
         expect(screen.getByText("Ваш обліковий запис a@b.test не має доступу до цієї сторінки.")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Увійти іншим обліковим записом"})).toBeTruthy();
         expect(screen.getAllByRole("link", {name: "На головну"}).map(link => link.getAttribute("href"))).toEqual(["https://example.test", "https://example.test"]);
-        expect(document.querySelector(".ib-error__code")?.textContent).toBe("403");
+        expect(document.querySelector('[data-state-picture="noaccess"]')).not.toBeNull();
     });
 
     it("takes a page-specific title", async () => {

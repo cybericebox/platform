@@ -1,3 +1,5 @@
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {BlockContent} from "./BlockContent";
 import {blockLayoutProps} from "./blockLayout";
 import type {ContentImageDimensions} from "@/types/contentImages";
@@ -11,6 +13,7 @@ import {CountdownValue} from "./CountdownDisplay";
 import {ProportionalBannerImage} from "./ProportionalBannerImage";
 import {formatDateTime} from "./dateDisplay";
 import {ActionBlock, type PreviewViewer} from "./ActionBlock";
+import {ResultsBlock} from "./ResultsBlock";
 import {PartnersBlock} from "./PartnersBlock";
 import {CountdownWindow} from "./CountdownWindow";
 import {blockDataGap, countdownTarget} from "./blockDataGaps";
@@ -38,7 +41,7 @@ export function contentBlockVisible(block: ContentBlock, variables: Record<strin
     return (block.visibility ?? []).every(rule => compare(variables[rule.variable], rule.operator, rule.value));
 }
 
-const numberFormat = new Intl.NumberFormat("uk-UA");
+const numberFormat = () => new Intl.NumberFormat(getLocale());
 
 export function replaceVariables(text: string, variables: Record<string, Value>, declared: Map<string, string>, inMarkdown = false, dateDisplays?: Record<string, {format: "date-time" | "date" | "time" | "short" | "custom"; pattern?: string}>): string {
     return text.replace(/\{\{([a-z][a-zA-Z0-9.]*)\}\}/g, (token, name: string) => {
@@ -51,7 +54,7 @@ export function replaceVariables(text: string, variables: Record<string, Value>,
         // as literal text so they cannot create links or formatting on insert.
         const rendered = format === "date-time" && typeof value === "string" && !Number.isNaN(Date.parse(value))
             ? formatDateTime(value, dateDisplays?.[name]?.format, dateDisplays?.[name]?.pattern)
-            : format === "number" && typeof value === "number" ? numberFormat.format(value) : String(value);
+            : format === "number" && typeof value === "number" ? numberFormat().format(value) : String(value);
         return inMarkdown ? rendered.replace(/[\\`*_[\]{}()#+!>|~]/g, "\\$&") : rendered;
     });
 }
@@ -88,26 +91,31 @@ function bannerImageURL(source: string | undefined): string | undefined {
 }
 
 // `title` is never shown: it is a visually hidden h1 used only when no block has a heading.
-export function ContentBlocks({document, variables, title, selectedBlockId, coverImage, eventID, preview, previewViewer, imageDimensions, initialNow}: {
+export function ContentBlocks({document, variables, title, selectedBlockId, coverImage, eventID, page, preview, previewViewer, imageDimensions, initialNow}: {
     document: ContentDocument;
     variables: Record<string, Value>;
     title?: string;
     selectedBlockId?: string;
     coverImage?: string;
     eventID?: string;
+    // The slug of the page the blocks belong to (a results block reads through it); none on the landing.
+    page?: string;
     preview?: boolean;
     previewViewer?: PreviewViewer;
     imageDimensions?: ContentImageDimensions;
     initialNow?: number;
 }) {
+    const t = useT()
     const blocks = document.blocks.filter(block => contentBlockVisible(block, variables));
     const primaryID = headingBlockID(blocks, coverImage);
     // The team confirmation prompt shows once, under the first block that carries the join button.
     const joinPromptBlockID = blocks.find(block => block.type === "cta" && [block.action, block.secondaryAction].some(action => action?.kind === "join_event"))?.id;
     return <div className="ib-blocks">
         {!primaryID && title && <h1 className="ib-visually-hidden">{title}</h1>}
-        {!preview && !blocks.length && <EmptyState message={t("content.page.empty")} />}
+        {!preview && !blocks.length && <EmptyState picture="cards" message={t("content.page.empty")} />}
         {blocks.map((block, blockIndex) => {
+            // Nothing is known of a block before its time: it takes no room until it comes.
+            if (block.type === "pending") return null;
             const Heading = block.id === primaryID ? "h1" : "h2";
             const declared = new Map((block.variables ?? []).map(variable => [variable.name, variable.format]));
             const render = (value = "", field = "") => replaceVariables(value, variables, declared, false, block.dateDisplays?.[field]);
@@ -180,6 +188,12 @@ export function ContentBlocks({document, variables, title, selectedBlockId, cove
                 title: render(group.title, `group:${groupIndex}:title`),
                 items: group.items.map(logo => ({name: render(logo.name), imageURL: bannerImageURL(logo.imageURL) ?? "", href: logo.href})),
             }))} />;
+            if (block.type === "results") {
+                if (!eventID) return null;
+                return <section className="ib-block ib-block-results-wrap" key={block.id} id={blockElementID(block)} {...blockLayoutProps(block)} data-preview-selected={selectedBlockId === block.id || undefined}>
+                    <BlockContent constrained={block.maxWidth !== undefined}>{heading}<ResultsBlock eventID={eventID} page={page} blockID={block.id} preview={preview} /></BlockContent>
+                </section>;
+            }
             if (block.type === "divider") return <section className={`ib-block ib-block-divider${block.size === "sm" ? " ib-block-divider--sm" : block.size === "lg" ? " ib-block-divider--lg" : ""}${block.line ? " ib-block-divider--line" : ""}`} key={block.id} id={blockElementID(block)} {...blockLayoutProps(block)} data-preview-selected={selectedBlockId === block.id || undefined}><div className="ib-block__in" /></section>;
             return null;
         })}

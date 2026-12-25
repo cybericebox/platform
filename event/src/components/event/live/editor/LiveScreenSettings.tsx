@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useRef} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -7,17 +9,19 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {liveRefreshOptions, type LiveLayout} from "@/api/manageLive";
 import type {ManageResultsSnapshot, ResultsSettings} from "@/api/manageResults";
 import {getResultsSettings, putResultsSettings, resultsSettingsInput} from "@/api/manageResults";
+import {isVersionConflict} from "@/api/versionConflict";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {t} from "@/i18n/t";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSlider} from "@/components/ui/EventSlider";
 import {LiveMiniature} from "./LiveMiniature";
+import {LiveBrandSettings} from "./LiveBrandSettings";
 import {LiveField, LiveNumberInput, LiveSegmented, LiveSwitch} from "./LiveFields";
 import {liveSafeArea, liveSafeAreaOptions} from "../liveText";
 
 // “Respect the results freeze”: a results setting, applied at once.
 export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canManage: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const queryKey = ["event-management-results-settings", eventID];
     const settings = useQuery({queryKey, queryFn: () => getResultsSettings(eventID), refetchOnWindowFocus: false});
@@ -42,7 +46,7 @@ export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canMana
             } catch (failure) {
                 waiting.current -= 1;
                 if (waiting.current === 0) await queryClient.invalidateQueries({queryKey});
-                toastFailure(failure, t("manage.live.freeze.error"));
+                toastFailure(failure, t(isVersionConflict(failure) ? "manage.settingsConflict" : "manage.live.freeze.error"));
             }
         });
     }
@@ -58,12 +62,15 @@ const themes = ["dark", "light"] as const;
 const baseRatios = {"16:9": 16 / 9, "16:10": 16 / 10, "4:3": 4 / 3, "5:3": 5 / 3};
 
 // Settings of the whole screen, shown while no widget is selected.
-export function LiveScreenSettings({eventID, event, layout, results, sample, nowOffset = 0, canManage, disabled, onChange}: {
+export function LiveScreenSettings({eventID, event, layout, results, sample, nowOffset = 0, canManage, disabled, canApplyAll, onApplyAll, onChange}: {
     eventID: string; event: PublicEventInfo; layout: LiveLayout; results?: ManageResultsSnapshot; sample: boolean;
     // The theme thumbnails show the scene at the moment the canvas does.
     nowOffset?: number;
     canManage: boolean; disabled: boolean; onChange: (next: LiveLayout) => void;
+    // “Apply to all screens”: the brand of this screen goes into the drafts of the others.
+    canApplyAll: boolean; onApplyAll: () => Promise<void>;
 }) {
+    const t = useT()
     const scale = Math.round(layout.screen.textScale * 100);
     const screenError = layout.screen.width < 320 || layout.screen.width > 7680 || layout.screen.height < 240 || layout.screen.height > 4320 || layout.screen.width <= layout.screen.height ? t("manage.live.validation.screen") : "";
     return <div className="event-live-settings">
@@ -89,7 +96,7 @@ export function LiveScreenSettings({eventID, event, layout, results, sample, now
                 onValueChange={value => onChange({...layout, refreshSeconds: Number(value)})} />}
         </LiveField>
         <LiveSegmented label={t("manage.live.safeArea")} help={t("manage.live.safeAreaHelp")} value={String(liveSafeArea(layout.screen))} disabled={disabled}
-            options={liveSafeAreaOptions.map(value => ({value: String(value), label: t("manage.live.percent", {value: value.toLocaleString("uk-UA")})}))}
+            options={liveSafeAreaOptions.map(value => ({value: String(value), label: t("manage.live.percent", {value: value.toLocaleString(getLocale())})}))}
             onChange={value => onChange({...layout, screen: {...layout.screen, safeArea: Number(value) || undefined}})} />
         <LiveSwitch label={t("manage.live.uppercase")} help={t("manage.live.uppercaseHelp")} checked={!!layout.screen.uppercase} disabled={disabled}
             onChange={checked => onChange({...layout, screen: {...layout.screen, uppercase: checked || undefined}})} />
@@ -114,5 +121,6 @@ export function LiveScreenSettings({eventID, event, layout, results, sample, now
             </LiveField>
         </div>}
         <LiveFreezeToggle eventID={eventID} canManage={canManage} />
+        <LiveBrandSettings eventID={eventID} event={event} layout={layout} disabled={disabled} canApplyAll={canApplyAll} onChange={onChange} onApplyAll={onApplyAll} />
     </div>;
 }

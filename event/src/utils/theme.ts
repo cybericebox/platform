@@ -15,13 +15,15 @@ import { hosts } from "@/utils/hosts"
 
 export type ThemeChoice = "light" | "dark" | "system"
 
+import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
+
 export const THEME_COOKIE = "cib_theme"
 const MAX_AGE = 60 * 60 * 24 * 365
 const DARK_QUERY = "(prefers-color-scheme: dark)"
 const DOMAIN_ATTR = `; domain=.${hosts().cookieDomain}`
 
 // Keep in sync with readThemeChoice/resolveTheme/applyTheme below.
-export const THEME_BOOT_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark|system)/);var c=m?m[1]:"system";var d=c==="dark"||(c==="system"&&window.matchMedia("${DARK_QUERY}").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})()`
+export const THEME_BOOT_SCRIPT = `(function(){try{if(window.localStorage.getItem("${STORAGE_TOWER_COLLAPSED}")==="1")document.documentElement.setAttribute("data-tower-collapsed","")}catch(e){}try{var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark|system)/);var c=m?m[1]:"system";var d=c==="dark"||(c==="system"&&window.matchMedia("${DARK_QUERY}").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})()`
 
 function matchChoice(name: string): ThemeChoice | undefined {
   return document.cookie.match(new RegExp(`(?:^|; )${name}=(light|dark|system)`))?.[1] as ThemeChoice | undefined

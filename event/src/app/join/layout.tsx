@@ -1,9 +1,10 @@
 import {EventLanding} from "@/components/event/content/EventLanding";
 import type {Metadata} from "next";
 import {eventPageMetadata} from "@/utils/pageMetadata";
-import {t} from "@/i18n/t";
+import {serverT} from "@/i18n/serverT";
 
-export function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await serverT();
     return eventPageMetadata(t("join.title"), {noindex: true});
 }
 

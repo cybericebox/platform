@@ -1,13 +1,14 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Fragment, useState, type ReactNode} from "react";
 import Image from "next/image";
 import {Copy} from "lucide-react";
 import crest from "@/styles/assets/crest-128.png";
 import {BRAND} from "@/i18n/brand";
-import {t} from "@/i18n/t";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";
+import {LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@/components/state-pictures/StatePicture";
 import "@/styles/error-page.css";
 
 // The platform error code an API error carries (its numeric Status.Code, not the HTTP status).
@@ -16,12 +17,13 @@ export function platformErrorCode(error: unknown): number | undefined {
     return typeof code === "number" ? code : undefined;
 }
 
-// The one layout of every error and not-found state (DS error-page): a big muted status code, a title
+// The one layout of every error and not-found state (DS error-page): the state picture of the status, a title
 // (two lines when `title` is a pair), one line, the actions and, for an error that carries a platform
 // code, the faint “Error code” line.
 //   page:  the app shell could not render; centered in the viewport with the thin footer. The footer
 //          brand is the event logo and name when the event is known, the platform crest otherwise
 //          (`platformBrand` forces the crest: the screen must not reveal an event).
+//   frame: the whole page failed inside the site frame: the column alone, the title is the h1.
 //   block: the shell is already there and only the content failed; the column alone, no footer.
 // A link to the main site (NEXT_PUBLIC_MAIN_SITE_URL, installation settings): shown only when that site is set (src/styles/cfg.css).
 // Without it the page has no "home" to lead to: `/` of this site would be the page itself (an unknown or hidden event).
@@ -30,7 +32,7 @@ export function MainSiteLink({className, children}: {className?: string; childre
 }
 
 export function ErrorPage({mode, code, title, text, children, refCode, ticket, report, role, platformBrand = false, homeHref, platformHome = false}: {
-    mode: "page" | "block";
+    mode: "page" | "frame" | "block";
     code: number;
     title: string | [string, string];
     text?: ReactNode;
@@ -45,10 +47,11 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
     // The caller's own "home" action leads to the main site and is already decided by it; the footer follows it even on an event page.
     platformHome?: boolean;
 }) {
+    const t = useT()
     const lines = typeof title === "string" ? title : title.map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="ib-error__line">{line}</span></Fragment>);
-    const Heading = mode === "page" ? "h1" : "h2";
+    const Heading = mode === "block" ? "h2" : "h1";
     const column = <>
-        <p className="ib-error__code" aria-hidden="true">{code}</p>
+        {code === 404 ? <NotFoundPicture /> : code === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
         <Heading className="ib-error__title">{lines}</Heading>
         {text && <p className="ib-error__text">{text}</p>}
         {children && <div className="ib-error__actions">{children}</div>}
@@ -57,7 +60,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
             : refCode !== undefined && <p className="ib-error__ref">{t("error.load.code", {code: refCode})}</p>}
         {report}
     </>;
-    if (mode === "block") return <div className="ib-error ib-error--block" role={role}><div className="ib-error__main">{column}</div></div>;
+    if (mode !== "page") return <div className="ib-error ib-error--block" role={role}><div className="ib-error__main">{column}</div></div>;
     return <div className="ib-error ib-error--page" role={role}>
         <main className="ib-error__main" id="main" tabIndex={-1}>{column}</main>
         <ErrorFooter platformBrand={platformBrand} homeHref={homeHref} platformHome={platformHome} />
@@ -66,6 +69,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
 
 // “Reference number” with a small copy button; the result is announced through a live region.
 function Ticket({value}: {value: string}) {
+    const t = useT()
     const [copied, setCopied] = useState(false);
     async function copy() {
         try {
@@ -84,7 +88,8 @@ function Ticket({value}: {value: string}) {
     </p>;
 }
 
-function ErrorFooter({platformBrand, homeHref, platformHome}: {platformBrand: boolean; homeHref?: string; platformHome: boolean}) {
+export function ErrorFooter({platformBrand, homeHref, platformHome}: {platformBrand: boolean; homeHref?: string; platformHome: boolean}) {
+    const t = useT()
     const eventName = useEventBrandName();
     const event = !platformBrand && !!eventName;
     const unknown = useEventBrandUnknown();

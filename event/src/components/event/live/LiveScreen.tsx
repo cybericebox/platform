@@ -1,6 +1,8 @@
 "use client";
 
-import {useCallback, useEffect, useState, type CSSProperties, type ReactNode} from "react";
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
+import {useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {CircleHelp, Maximize, Minimize, MonitorCheck} from "lucide-react";
@@ -8,6 +10,8 @@ import {getLiveLayoutVersion, getPublishedLiveLayout, LiveScreenLinkError, type 
 import {getManageStages} from "@/api/manageStages";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveCanvas} from "./LiveCanvas";
+import {liveBrandStyle} from "./liveBrand";
+import {livePhoneWidth} from "./liveText";
 import {liveFormatLayout, pickLiveFormat} from "./liveFormats";
 import {useLiveResults} from "./useLiveResults";
 import {useFullscreen, useIdle, useWakeLock, useWindowSize, type WakeLockState} from "./liveScreenHooks";
@@ -23,6 +27,7 @@ import {whiteTextContrast} from "@/components/event/manage/deriveTheme";
 import {ManageApiError} from "@/api/manage";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {NoAccessScreen} from "@/components/event/NoAccessScreen";
+import {PlatformFrame} from "@/components/event/PlatformFrame";
 import {liveSampleResults} from "./liveSample";
 
 // A full-screen state of the live screen (loading, error, closed link): the
@@ -36,6 +41,7 @@ export function LiveState({event, children}: {event?: PublicEventInfo | null; ch
 // A failed load: the shared error block, retried by itself. `retryIn` is the
 // seconds before the next try (0 while it runs).
 export function LiveFailure({event, message, error, retryIn, onRetry}: {event?: PublicEventInfo | null; message: string; error: unknown; retryIn: number | null; onRetry: () => void}) {
+    const t = useT()
     const hint = retryIn ? t("live.retry.in", {seconds: retryIn}) : t("live.retry.now");
     return <LiveState event={event}><EventLoadError message={message} error={error} hint={hint} onRetry={onRetry} /></LiveState>;
 }
@@ -45,6 +51,7 @@ export function LiveFailure({event, message, error, retryIn, onRetry}: {event?: 
 // Before any event data arrived the screen has no event colours: it uses the
 // platform's neutral error page (crest in the footer) instead of a half-themed one.
 export function LiveLinkClosed({event}: {event?: PublicEventInfo | null}) {
+    const t = useT()
     if (!event) return <LiveNeutralPage code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} />;
     return <LiveState event={event}><ErrorPage mode="block" role="alert" code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} /></LiveState>;
 }
@@ -53,13 +60,14 @@ export function LiveLinkClosed({event}: {event?: PublicEventInfo | null}) {
 // yet. One message for both, as for any event the visitor cannot open, and no
 // visible retry: the screen re-checks quietly and opens once it is published.
 export function LiveLinkNotFound() {
+    const t = useT()
     return <LiveNeutralPage code={404} title={[t("live.link.notFound.line1"), t("live.link.notFound.line2")]} text={t("live.link.notFound.body")} />;
 }
 
 function LiveNeutralPage({code, title, text}: {code: number; title: string | [string, string]; text: string}) {
     const documentTitle = typeof title === "string" ? title : title.join(" ");
     useEffect(() => {document.title = documentTitle;}, [documentTitle]);
-    return <div className="live-neutral"><ErrorPage mode="page" role="alert" platformBrand code={code} title={title} text={text} /></div>;
+    return <div className="live-neutral"><PlatformFrame><ErrorPage mode="frame" role="alert" platformBrand code={code} title={title} text={text} /></PlatformFrame></div>;
 }
 
 const wakeLabel = (state: WakeLockState) => t(`live.wake.${state}`);
@@ -75,6 +83,7 @@ function staffDenied(error: unknown): 401 | 403 | null {
 // the chosen safe area; the panel shows the actual window size and the text
 // floors of the screen.
 function LiveScreenTest({layout}: {layout: LiveLayout}) {
+    const t = useT()
     const size = useWindowSize();
     const [windowSize, ratio] = size.split("@");
     const anchored = layout.screen.anchor === "top-left";
@@ -84,7 +93,7 @@ function LiveScreenTest({layout}: {layout: LiveLayout}) {
     return <div className="live-test" role="status" aria-label={t("live.test.title")}>
         <span className="live-test__corner">0,0</span><span className="live-test__corner">{area.split("×")[0]}</span><span className="live-test__corner">{area.split("×")[1]}</span><span className="live-test__corner">{area}</span>
         <span className="live-test__safe" style={{inset: "5%"}} aria-hidden="true"><b>{t("live.test.safeLine", {value: 5})}</b></span>
-        {safe > 0 && safe !== 5 && <span className="live-test__safe" style={{inset: `${safe}%`}} aria-hidden="true"><b>{t("live.test.safeLine", {value: safe.toLocaleString("uk-UA")})}</b></span>}
+        {safe > 0 && safe !== 5 && <span className="live-test__safe" style={{inset: `${safe}%`}} aria-hidden="true"><b>{t("live.test.safeLine", {value: safe.toLocaleString(getLocale())})}</b></span>}
         <div className="live-test__panel">
             <strong>{area}</strong>
             <dl>
@@ -92,7 +101,7 @@ function LiveScreenTest({layout}: {layout: LiveLayout}) {
                 <dt>{t("live.test.density")}</dt><dd>{ratio ? t("live.test.ratio", {ratio}) : t("live.test.unknown")}</dd>
                 <dt>{t("live.test.layout")}</dt><dd>{t("live.test.layoutValue", {size: `${layout.screen.width}×${layout.screen.height}`, anchor: anchored ? t("live.test.anchorTopLeft") : t("live.test.anchorFull")})}</dd>
                 <dt>{t("live.test.grid")}</dt><dd>{t("live.test.gridValue", {cols: layout.grid.cols, rows: layout.grid.rows, scale: Math.round(layout.screen.textScale * 100)})}</dd>
-                <dt>{t("live.test.safe")}</dt><dd>{t("live.test.safeValue", {value: safe.toLocaleString("uk-UA")})}</dd>
+                <dt>{t("live.test.safe")}</dt><dd>{t("live.test.safeValue", {value: safe.toLocaleString(getLocale())})}</dd>
             </dl>
             <div className="live-test__samples">
                 <span style={{fontSize: floors.caption}}>{t("live.test.sampleCaption", {size: floors.caption})}</span>
@@ -122,7 +131,13 @@ function useBurnInShift(enabled: boolean): readonly [number, number] {
 // the state re-renders the screen (the canvas keeps its own clock); null
 // until the first check, so no scene is picked before the time is known.
 // `serverNow`: a server-rendered first paint already shows the state's screen.
-function useLiveSceneState(event: PublicEventInfo, freeze: Parameters<typeof liveSceneState>[1], serverNow?: number): LiveSceneKey | null {
+// The results are cut for the screen of one event state. Until the server has moved on to the state this
+// clock already shows (or the other way round), the data is not for this screen: loading, not an empty board.
+export function liveResultsForScene<T extends {Scene?: string}>(results: T | undefined, scene: string): T | undefined {
+    return results && results.Scene && results.Scene !== scene ? undefined : results;
+}
+
+export function useLiveSceneState(event: PublicEventInfo, freeze: Parameters<typeof liveSceneState>[1], serverNow?: number): LiveSceneKey | null {
     const [state, setState] = useState<LiveSceneKey | null>(() => serverNow ? liveSceneState(event, freeze, serverNow) : null);
     useEffect(() => {
         const update = () => setState(liveSceneState(event, freeze, Date.now()));
@@ -148,6 +163,7 @@ export function liveScreenPreview(params: URLSearchParams): boolean {
 }
 
 export function LiveScreen({event, token, link, serverNow}: {event: PublicEventInfo; token?: string; link?: LiveScreenByLink; serverNow?: number}) {
+    const t = useT()
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const staff = !token;
@@ -155,7 +171,10 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     const [screenID] = useState(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("screen"));
     // ?preview: the same screen and link, filled with the editor's sample results instead of the event's own.
     const [preview] = useState(() => typeof window !== "undefined" && liveScreenPreview(new URLSearchParams(window.location.search)));
-    const [sampleResults] = useState(() => preview ? liveSampleResults(Date.now()) : undefined);
+    const [openedAt] = useState(() => Date.now());
+    // made again after a language switch: its names are texts
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const sampleResults = useMemo(() => preview ? liveSampleResults(openedAt) : undefined, [t, preview, openedAt]);
     const layoutQuery = useQuery({
         queryKey: ["event-live-screen-layout", eventID, screenID], queryFn: () => getPublishedLiveLayout(eventID, screenID),
         enabled: staff, retry: false, refetchOnWindowFocus: false,
@@ -214,7 +233,7 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     // A link revoked or expired while the screen is open.
     if (closed) return <LiveLinkClosed event={event} />;
     if (denied === 401) return <SignInRedirect event={event} />;
-    if (denied === 403) return <NoAccessScreen title={t("live.forbidden.title")} homeHref="/" />;
+    if (denied === 403) return <NoAccessScreen event={event} title={t("live.forbidden.title")} homeHref="/" />;
     if (staff && layoutQuery.isError && !layoutQuery.data) return <LiveFailure event={event} message={t("live.loadFailed")} error={layoutQuery.error} retryIn={layoutRetryIn} onRetry={() => void layoutQuery.refetch()} />;
     if (!preview && results.isError && !results.data) return <LiveFailure event={event} message={t("live.resultsUnavailable")} error={results.error} retryIn={resultsRetryIn} onRetry={() => void results.refetch()} />;
     if (!base || !sceneState) return <LiveState event={event}><EventLoading event={event} label={t("live.loading")} /></LiveState>;
@@ -222,15 +241,19 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     // Scenes: before the start, running, frozen, finished — each its own
     // canvas when the layout has one, else the running board.
     const scene = liveSceneLayout(base, sceneState);
-    const layout = scene.screen.anchor === "top-left" ? scene : liveFormatLayout(scene, pickLiveFormat(scene, windowWidth / windowHeight));
+    // A phone shows the blocks one under another, in the order of the grid.
+    const stack = scene.screen.anchor !== "top-left" && windowWidth > 0 && windowWidth <= livePhoneWidth;
+    const layout = scene.screen.anchor === "top-left" || stack ? scene : liveFormatLayout(scene, pickLiveFormat(scene, windowWidth / windowHeight));
     const anchored = layout.screen.anchor === "top-left";
     // “Safe area”: the canvas keeps clear of the edges a TV crops.
-    const safe = liveSafeInsets(anchored ? layout.screen.width : windowWidth || 0, anchored ? layout.screen.height : windowHeight || 0, liveSafeArea(layout.screen));
-    const style = {"--live-screen-width": `${layout.screen.width}px`, "--live-screen-height": `${layout.screen.height}px`} as CSSProperties;
+    const safe = stack ? {x: 0, y: 0} : liveSafeInsets(anchored ? layout.screen.width : windowWidth || 0, anchored ? layout.screen.height : windowHeight || 0, liveSafeArea(layout.screen));
+    // A branded screen paints its background behind the safe area too.
+    const brandBackground = (liveBrandStyle(layout.brand, layout.theme, event) as Record<string, string>)["--live-bg"];
+    const style = {"--live-screen-width": `${layout.screen.width}px`, "--live-screen-height": `${layout.screen.height}px`, ...(brandBackground ? {background: brandBackground} : {})} as CSSProperties;
     const areaStyle = {padding: `${safe.y}px ${safe.x}px`, transform: shift[0] || shift[1] ? `translate(${shift[0]}px, ${shift[1]}px)` : undefined} as CSSProperties;
-    return <main className={`live-fullscreen live-fullscreen--${layout.theme}${anchored ? " live-fullscreen--anchor" : ""}${idle ? " is-idle" : ""}`} style={style}>
+    return <main className={`live-fullscreen live-fullscreen--${layout.theme}${anchored ? " live-fullscreen--anchor" : ""}${stack ? " live-fullscreen--stack" : ""}${idle ? " is-idle" : ""}`} style={style}>
         <div className="live-area" style={areaStyle}>
-            <LiveCanvas layout={layout} event={event} stages={stages} results={shownResults} sample={preview} offlineSince={lostAt} startClock={serverNow} />
+            <LiveCanvas layout={layout} event={event} stack={stack} stages={stages} results={liveResultsForScene(shownResults, sceneState)} sample={preview} offlineSince={lostAt} startClock={serverNow} />
             {testing && <LiveScreenTest layout={layout} />}
         </div>
         <div className="live-controls" aria-label={t("live.controls")}>

@@ -8,6 +8,8 @@ export const ParticipantEventInfoSchema = z.object({
     CanViewResults: z.boolean(),
     ResultsAvailability: ResultsAvailabilitySchema.optional(),
     CanViewParticipants: z.boolean(),
+    ResultsPage: z.string().optional(),
+    ResultsPageOwn: z.boolean().optional(),
     Participation: z.union([z.literal(0), z.literal(1)]).nullish(),
     RealName: z.string().optional(),
     Pseudonym: z.string().nullish(),
@@ -19,10 +21,10 @@ export const ParticipantEventInfoSchema = z.object({
     MinTeamSize: z.number().int().nullish(),
     MaxTeamSize: z.number().int().nullish(),
     // Board presentation (event settings) and whether any task needs the team VPN.
-    ShowDifficulty: z.boolean().default(true),
-    // Hints hidden for every task (a task shows hints only when it enables them).
-    HintsDisabled: z.boolean().default(false),
-    HasInfrastructureChallenges: z.boolean().default(false),
+    ShowDifficulty: z.boolean().nullish().transform(value => value ?? true),
+    // How the organizer lays out the tasks: a list of big tasks (default) or the denser tiles.
+    BoardView: z.enum(["list", "tiles"]).catch("list").default("list"),
+    HasInfrastructureChallenges: z.boolean().nullish().transform(value => value ?? false),
     // How paid hints are charged: reduce the challenge reward, or the balance at unlock.
     HintChargeMode: z.enum(["reward", "balance"]).catch("reward"),
 });

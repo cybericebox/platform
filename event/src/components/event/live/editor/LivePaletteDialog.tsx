@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {LiveLayout} from "@/api/manageLive";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {DialogModal} from "@/components/event/DialogModal";
-import {t} from "@/i18n/t";
 import type {LivePaletteItem} from "../liveLayout";
 import {LiveMiniature} from "./LiveMiniature";
 
@@ -19,6 +19,7 @@ export function LivePaletteDialog({item, layout, event, results, sample, canAdd,
     canAdd: boolean; blocked: string | null;
     onClose: () => void; onAdd: (item: LivePaletteItem) => void;
 }) {
+    const t = useT()
     return <DialogModal open={!!item} onClose={onClose} size="md" title={item?.label ?? ""} description={item?.description}
         footer={<>
             <button className="ib-btn" type="button" onClick={onClose}>{t("common.cancel")}</button>

@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {ParticipationSolve, ParticipationStats, TimelineEntry} from "@/api/participationStats";
 import {t} from "@/i18n/t";
 
@@ -26,7 +27,7 @@ export function categoryBreakdown(solves: readonly ParticipationSolve[]): Catego
         share.points += solve.Points;
         byCategory.set(solve.Category, share);
     }
-    return [...byCategory.values()].sort((a, b) => b.solves - a.solves || b.points - a.points || a.category.localeCompare(b.category, "uk"));
+    return [...byCategory.values()].sort((a, b) => b.solves - a.solves || b.points - a.points || a.category.localeCompare(b.category, getLocale()));
 }
 
 // Whole percent of correct attempts; null without attempts (never a made-up zero).
@@ -44,12 +45,12 @@ export function chartWindow(startTime: string, finishTime: string | null, now: n
     return {from: Number.isFinite(from) ? from : (lastAt ?? now), to: Math.max(end, (Number.isFinite(from) ? from : 0) + 1)};
 }
 
-const fullDate = new Intl.DateTimeFormat("uk-UA", {dateStyle: "long", timeStyle: "short"});
-const shortDate = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
-const relative = new Intl.RelativeTimeFormat("uk-UA", {numeric: "auto"});
+const fullDate = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "long", timeStyle: "short"});
+const shortDate = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
+const relative = () => new Intl.RelativeTimeFormat(getLocale(), {numeric: "auto"});
 
-export const exactTime = (iso: string) => fullDate.format(Date.parse(iso));
-export const shortTime = (iso: string) => shortDate.format(Date.parse(iso));
+export const exactTime = (iso: string) => fullDate().format(Date.parse(iso));
+export const shortTime = (iso: string) => shortDate().format(Date.parse(iso));
 
 // “5 minutes ago”, “yesterday”; a moment in the future reads as “Just now”.
 export function relativeTime(iso: string, now: number): string {
@@ -57,7 +58,7 @@ export function relativeTime(iso: string, now: number): string {
     if (seconds > -45) return t("participation.time.justNow");
     const units: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];
     for (const [unit, size] of units) {
-        if (Math.abs(seconds) >= size) return relative.format(Math.trunc(seconds / size), unit);
+        if (Math.abs(seconds) >= size) return relative().format(Math.trunc(seconds / size), unit);
     }
     return t("participation.time.justNow");
 }

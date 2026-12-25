@@ -18,7 +18,7 @@ if (missing.length) throw new Error(`Missing required env: ${missing.join(", ")}
 // Optional installation settings (src/utils/settings.ts): empty or unset = not shown; a set value must follow the one rule (deploy/cfg-check.sh,
 // tests/cfg-vectors.json). The image build bakes placeholders, which are not checked here: the entrypoint checks the real values.
 const settingProblems = [
-    ...["NEXT_PUBLIC_MAIN_SITE_URL", "NEXT_PUBLIC_COOKIES_URL"].map((name) => [name, urlSettingError]),
+    ...["NEXT_PUBLIC_MAIN_SITE_URL", "NEXT_PUBLIC_COOKIES_URL", "NEXT_PUBLIC_TERMS_URL", "NEXT_PUBLIC_PRIVACY_URL"].map((name) => [name, urlSettingError]),
     ["NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT", flagSettingError],
 ].flatMap(([name, rule]) => {
     const value = process.env[name] ?? "";
@@ -49,6 +49,10 @@ const nextConfig = () => {
             minimumCacheTTL: 24 * 60 * 60,// 24 hours
         },
         env: {NEXT_PUBLIC_APP_VERSION: JSON.parse(readFileSync("package.json", "utf8")).version},
+        // A page opened a moment ago comes back at once instead of behind the loader while the server is asked again.
+        // Page segments hold no personal data (the browser reads it), and sign-out, a change of account and a revision of
+        // a page all call router.refresh(), which empties this cache.
+        experimental: {staleTimes: {dynamic: 30}},
         output: 'standalone',
         // images.unoptimized is set, so the image optimizer never loads sharp: keep its native libvips
         // (~45 MB, an optional dependency of next) out of the standalone trace.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -15,7 +16,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {PasswordInput} from "@/components/ui/PasswordInput";
-import {t} from "@/i18n/t";
 import {ManageFieldLabel} from "./ManageFieldLabel";
 import {useManager} from "./ManagerShell";
 
@@ -27,6 +27,7 @@ function errorText(error: unknown, fallback: string) {
 type Editing = "new" | RegistrySecret | null;
 
 export function RegistrySecretsPanel() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -129,7 +130,7 @@ export function RegistrySecretsPanel() {
         {!canManage && <p className="event-manage-notice">{t("common.viewOnly")}</p>}
         <section className="event-manage-section" aria-labelledby="registries-title">
             <div className="event-manage-section__head"><h2 id="registries-title">{t("manage.registries.list.title")}</h2></div>
-            {secrets.length === 0 ? <EmptyState compact message={t("manage.registries.empty")} /> : <ul className="event-registry-list" aria-label={t("manage.registries.list.title")}>
+            {secrets.length === 0 ? <EmptyState picture="list" message={t(canManage ? "manage.registries.emptyEditable" : "manage.registries.empty")} /> : <ul className="event-registry-list" aria-label={t("manage.registries.list.title")}>
                 {secrets.map(secret => <li key={secret.ID} className="event-registry-list__row">
                     <div className="event-registry-list__main">
                         <strong>{secret.Host}</strong>

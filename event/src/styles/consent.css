@@ -1,10 +1,22 @@
 /* Cookie consent: fixed to the bottom, non-blocking, hairline border instead of a shadow.
-   Banner = one line + two buttons; panel = categories with switches + two buttons.
+   Banner = one line + two equal buttons; panel = categories with switches + two buttons.
    Stacks under 640 px. Tokens only. */
-.cb-consent{position:fixed;z-index:60;left:var(--ib-4);right:var(--ib-4);bottom:var(--ib-4);margin:0 auto;max-width:880px;display:flex;align-items:center;gap:var(--ib-6);padding:var(--ib-4) var(--ib-5);background:var(--ib-raised);border:1px solid var(--ib-line);border-radius:var(--ib-r);color:var(--ib-body);font-size:var(--ib-fs-14);line-height:var(--ib-lh-body)}
+.cb-consent{position:fixed;z-index:60;left:var(--ib-4);right:var(--ib-4);bottom:var(--ib-4);margin:0 auto;max-width:880px;display:flex;align-items:center;gap:var(--ib-6);padding:var(--ib-4) var(--ib-5);background:var(--ib-raised);border:1px solid var(--ib-control);border-radius:var(--ib-r);color:var(--ib-body);font-size:var(--ib-fs-14);line-height:var(--ib-lh-body)}
 .cb-consent:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
 .cb-consent a{color:var(--ib-ink);text-decoration:underline;text-underline-offset:3px}
+.cb-consent__text a{font-weight:var(--ib-w-semibold)}
 .cb-consent__text{flex:1;min-width:0}
+/* The first layer: one line with the policy link and "Customize", then two equal 44px buttons, so refusing takes one step like accepting. */
+/* phones show the short line (the hidden one is display:none, so out of the tab order too) */
+.cb-consent__short{display:none}
+/* "Cookie policy · Customize": the button reads like the link beside it */
+.cb-consent__sep{padding:0 6px;color:var(--ib-faint)}
+/* no policy link (no address configured): the dot that separates it from "Customize" goes too */
+html:not([data-cfg-cookies-url]) .cb-consent__sep,
+html[data-cfg-cookies-url=""] .cb-consent__sep{display:none}
+.cb-consent__more{display:inline;padding:0;border:0;background:none;color:var(--ib-ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cb-consent__more:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:2px}
+.cb-consent__actions:not(.cb-consent__actions--panel)>button{height:44px;padding:0 var(--ib-4);font-size:var(--ib-fs-14)}
 .cb-consent__actions{display:flex;align-items:center;gap:var(--ib-2);flex:none}
 
 .cb-consent--panel{display:block;max-width:360px;max-height:calc(100dvh - var(--ib-8));overflow-y:auto;padding:var(--ib-5)}
@@ -29,9 +41,17 @@
 .cb-switch:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
 
 @media (max-width:640px){
+  .cb-consent__full{display:none}
+  .cb-consent__short{display:inline}
+  .cb-consent__text{font-size:var(--ib-fs-13)}   /* the short line plus "· Customize" fits one line from 390 */
   .cb-consent{flex-direction:column;align-items:stretch;gap:var(--ib-3);left:var(--ib-2);right:var(--ib-2);bottom:var(--ib-2)}
   .cb-consent__actions>.ib-btn{flex:1}
 }
+/* No Cookie Policy address: the short line starts with the link, so the full one stays on phones too. */
+html:not([data-cfg-cookies-url]) .cb-consent__short,
+html[data-cfg-cookies-url=""] .cb-consent__short{display:none}
+html:not([data-cfg-cookies-url]) .cb-consent__full,
+html[data-cfg-cookies-url=""] .cb-consent__full{display:inline}
 
 /* “Cookie settings” (event footer, 13 px): reads as a footer link */
 .cb-consent-link{padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-13);cursor:pointer}

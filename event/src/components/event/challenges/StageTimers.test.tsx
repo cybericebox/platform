@@ -13,9 +13,9 @@ describe("stage timers", () => {
     it("counts down to the end of the stage with its name, against the server clock", () => {
         vi.setSystemTime(T - 3_600_000); // the browser clock is an hour off; the offset fixes it
         render(<StageTimers board={{CurrentStage: stage, NextOpensAt: null}} offset={3_600_000} onZero={() => {}} />);
-        expect(screen.getByText("Етап «Розминка»")).toBeTruthy();
-        expect(screen.getByText("Залишилось у етапі", {selector: "span"})).toBeTruthy();
-        expect(screen.getByRole("timer").getAttribute("aria-label")).toBe("Залишилось у етапі: 00 годин, 01 хвилина, 05 секунд");
+        expect(screen.getByText("Частина «Розминка»")).toBeTruthy();
+        expect(screen.getByText("Залишилось у частині", {selector: "span"})).toBeTruthy();
+        expect(screen.getByRole("timer").getAttribute("aria-label")).toBe("Залишилось у частині: 00 годин, 01 хвилина, 05 секунд");
         act(() => {vi.advanceTimersByTime(1000);});
         expect(screen.getByRole("timer").getAttribute("aria-label")).toContain("04 секунди");
     });

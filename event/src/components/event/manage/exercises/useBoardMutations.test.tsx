@@ -4,8 +4,8 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {QueryClient, QueryClientProvider, useQuery} from "@tanstack/react-query";
 import type {EventBoardChallenge, EventExerciseAttachment} from "@/api/manageChallenges";
 
-const api = vi.hoisted(() => ({visibility: vi.fn(), update: vi.fn()}));
-vi.mock("@/api/manageChallenges", () => ({setEventExerciseVisibility: api.visibility, updateEventBoardChallenge: api.update}));
+const api = vi.hoisted(() => ({showing: vi.fn(), update: vi.fn()}));
+vi.mock("@/api/manageChallenges", () => ({setModulesShowing: api.showing, updateEventBoardChallenge: api.update}));
 vi.mock("react-hot-toast", () => ({toast: {success: vi.fn(), error: vi.fn()}}));
 
 import {toast} from "react-hot-toast";
@@ -15,7 +15,7 @@ import {useBoardMutations} from "./useBoardMutations";
 
 afterEach(() => {cleanup(); vi.clearAllMocks();});
 
-const challenge = (ID: string) => ({ID, Points: 100, HintsEnabled: true, MaxFlagAttempts: null, Published: false, Hints: []}) as unknown as EventBoardChallenge;
+const challenge = (ID: string) => ({ID, Points: 100, HintsEnabled: true, MaxFlagAttempts: null, Published: true, Hints: []}) as unknown as EventBoardChallenge;
 const sets = (): BoardSet[] => [{attachment: {ID: "s1"} as EventExerciseAttachment, challenges: [challenge("c1"), challenge("c2")]}];
 
 function Harness() {
@@ -23,7 +23,7 @@ function Harness() {
     const mutations = useBoardMutations("e1");
     const first = data[0]?.challenges ?? [];
     return <>
-        <EventSwitch checked={first.some(item => item.Published)} ariaLabel="shown" onCheckedChange={value => mutations.setPublished("s1", value)} />
+        <button type="button" onClick={() => void mutations.saveShowing(["s1"], {OpenMode: 0, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null}).catch(() => undefined)}>{`show:${data[0]?.attachment.OpenMode ?? 4}`}</button>
         {first.map(item => <EventSwitch key={item.ID} checked={item.HintsEnabled} ariaLabel={`hints-${item.ID}`} onCheckedChange={value => mutations.setHintsEnabled("s1", item.ID, value)} />)}
         {first.map(item => <button key={`limit-${item.ID}`} type="button" onClick={() => mutations.setMaxFlagAttempts("s1", item.ID, item.MaxFlagAttempts === null ? 3 : null)}>{`limit-${item.ID}:${item.MaxFlagAttempts ?? "none"}`}</button>)}
     </>;
@@ -35,17 +35,13 @@ const setup = () => {
 const box = (name: string) => screen.getByRole("switch", {name}) as HTMLInputElement;
 
 describe("useBoardMutations", () => {
-    it("publishes a set optimistically without disabling the hint switches", async () => {
-        let release: () => void = () => undefined;
-        api.visibility.mockImplementation(() => new Promise<void>(resolve => {release = resolve;}));
+    it("saves the show setting and then carries it to the shown module", async () => {
+        api.showing.mockResolvedValue(undefined);
         setup();
-        await waitFor(() => expect(box("shown")).toBeTruthy());
-        fireEvent.click(box("shown"));
-        await waitFor(() => expect(box("shown").checked).toBe(true));
-        expect(box("shown").disabled).toBe(false);
-        expect(box("hints-c1").disabled).toBe(false);
-        await act(async () => {release();});
-        expect(box("shown").checked).toBe(true);
+        await waitFor(() => expect(box("hints-c1")).toBeTruthy());
+        fireEvent.click(screen.getByRole("button", {name: "show:4"}));
+        await waitFor(() => expect(screen.getByRole("button", {name: "show:0"})).toBeTruthy());
+        expect(api.showing).toHaveBeenCalledWith("e1", ["s1"], {OpenMode: 0, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null});
     });
 
     it("turns hints off at once, queues the saves and keeps the neighbour usable", async () => {
@@ -64,16 +60,13 @@ describe("useBoardMutations", () => {
         expect(box("hints-c1").checked || box("hints-c2").checked).toBe(false);
     });
 
-    it("rolls back on error with a toast", async () => {
-        let fail: (error: Error) => void = () => undefined;
-        api.visibility.mockImplementation(() => new Promise((_, reject) => {fail = reject;}));
+    it("rolls the hints back on error with a toast", async () => {
+        api.update.mockRejectedValue(new Error("boom"));
         setup();
-        await waitFor(() => expect(box("shown")).toBeTruthy());
-        fireEvent.click(box("shown"));
-        await waitFor(() => expect(box("shown").checked).toBe(true));
-        await act(async () => {fail(new Error("boom"));});
+        await waitFor(() => expect(box("hints-c1")).toBeTruthy());
+        fireEvent.click(box("hints-c1"));
         await waitFor(() => expect(toast.error).toHaveBeenCalled());
-        await waitFor(() => expect(box("shown").checked).toBe(false));
+        await waitFor(() => expect(box("hints-c1").checked).toBe(true));
     });
 
     it("sets a task's attempt limit at once, queues the save and sends the other board fields with it", async () => {

@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {LiveWidget} from "@/api/manageLive";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -25,7 +26,10 @@ export function liveFactItems(widget: LiveWidget): LiveFactKey[] {
 export type LiveFact = {key: LiveFactKey; value: string; label: string; text: boolean};
 
 export function liveFacts(keys: LiveFactKey[], event: PublicEventInfo, results: ManageResultsSnapshot | undefined): LiveFact[] {
-    const timeline = results?.Timeline ?? [];
+    // The penalty of a hint is a line of the timeline, never a solve.
+    const timeline = (results?.Timeline ?? []).filter(item => item.Points >= 0);
+    // A cut reader (a screen link, a results block) gets ready numbers instead of the solve list.
+    const facts = results?.Facts ?? null;
     const out: LiveFact[] = [];
     for (const key of keys) {
         if (key === "teams") {
@@ -36,12 +40,13 @@ export function liveFacts(keys: LiveFactKey[], event: PublicEventInfo, results: 
             if (results?.Tasks === undefined) continue;
             out.push({key, value: livePoints(results.Tasks), label: tPlural("live.facts.tasks", results.Tasks), text: false});
         } else if (key === "solves") {
-            out.push({key, value: livePoints(timeline.length), label: tPlural("live.facts.solves", timeline.length), text: false});
+            const solves = facts ? facts.Solves : timeline.length;
+            out.push({key, value: livePoints(solves), label: tPlural("live.facts.solves", solves), text: false});
         } else if (key === "solvedTasks") {
-            const solved = new Set(timeline.map(item => item.EventChallengeID)).size;
+            const solved = facts ? facts.SolvedTasks : new Set(timeline.map(item => item.EventChallengeID)).size;
             out.push({key, value: livePoints(solved), label: tPlural("live.facts.solvedTasks", solved), text: false});
         } else if (key === "firstBlood") {
-            const first = timeline.reduce<typeof timeline[number] | null>((best, item) => !best || item.SolvedAt < best.SolvedAt ? item : best, null);
+            const first = facts ? facts.FirstSolve ?? null : timeline.reduce<typeof timeline[number] | null>((best, item) => !best || item.SolvedAt < best.SolvedAt ? item : best, null);
             const team = first ? results?.Scoreboard.find(row => row.TeamID === first.EventTeamID)?.TeamName : undefined;
             out.push(first
                 ? {key, value: team ?? t(event.Participation === 1 ? "live.table.team" : "live.table.participant"), label: t("live.facts.firstBlood", {task: first.ChallengeName, time: clockLabel(first.SolvedAt)}), text: true}
@@ -65,6 +70,6 @@ function multiDay(event: Pick<PublicEventInfo, "StartTime" | "FinishTime">): boo
 
 export function liveFactMoment(value: string, withDate: boolean): string {
     if (!withDate) return clockLabel(value);
-    const date = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit"}).format(new Date(value));
+    const date = new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit"}).format(new Date(value));
     return t("live.facts.dateTime", {date, time: clockLabel(value)});
 }

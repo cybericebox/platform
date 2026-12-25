@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 // Paging of the live results table: the top rows stay pinned on every page,
 // the rest scroll page by page, and the last page is topped up with rows of
 // the previous one so it is never half empty.
@@ -54,7 +55,7 @@ export function liveMaxPoints(results?: {MaxPoints?: number; Scoreboard: {Points
 // Points with narrow no-break spaces between the thousands (U+202F): the
 // monospace digits do not get a wide gap.
 export function livePoints(points: number): string {
-    return Math.round(points).toLocaleString("uk-UA").replace(/\s/g, " ");
+    return Math.round(points).toLocaleString(getLocale()).replace(/\s/g, " ");
 }
 
 // “Flags”: the solved tasks of a row. One square per task while a square
@@ -87,6 +88,6 @@ export function liveInitials(name: string): string {
     const words = name.trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     if (!words.length) return "";
     const letters = words.length > 1 ? [...words[0]].slice(0, 1).concat([...words[1]].slice(0, 1)) : [...words[0]].slice(0, 2);
-    return letters.join("").toLocaleUpperCase("uk-UA");
+    return letters.join("").toLocaleUpperCase(getLocale());
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {ArrowDown, ArrowUp, Plus, Trash2, X} from "lucide-react";
 import type {ConditionOperator, FileKind, FormBlock, FormField} from "@/api/manageParticipantForm";
@@ -20,6 +21,7 @@ function fieldAt(blocks: FormBlock[], index: number): FormField | null {
 
 // Answer options of a choice question: one row per option.
 export function FormOptionsEditor({blocks, index, disabled, onChange}: Props) {
+    const t = useT()
     const field = fieldAt(blocks, index);
     if (!field) return null;
     const options = field.options ?? [];
@@ -36,7 +38,7 @@ export function FormOptionsEditor({blocks, index, disabled, onChange}: Props) {
                 {!disabled && <div className="event-content-editor__block-actions">
                     <EventTooltip content={t("manage.fields.editor.moveOptionUp", {n: position + 1})} silent>{() => <button type="button" aria-label={t("manage.fields.editor.moveOptionUp", {n: position + 1})} disabled={position === 0} onClick={() => onChange(moveOption(blocks, index, position, -1))}><ArrowUp size={16} /></button>}</EventTooltip>
                     <EventTooltip content={t("manage.fields.editor.moveOptionDown", {n: position + 1})} silent>{() => <button type="button" aria-label={t("manage.fields.editor.moveOptionDown", {n: position + 1})} disabled={position === options.length - 1} onClick={() => onChange(moveOption(blocks, index, position, 1))}><ArrowDown size={16} /></button>}</EventTooltip>
-                    <EventTooltip content={t("manage.fields.editor.removeOption", {n: position + 1})} silent>{() => <button className="event-content-editor__danger" type="button" aria-label={t("manage.fields.editor.removeOption", {n: position + 1})} disabled={options.length === 1} onClick={() => onChange(removeOption(blocks, index, position))}><Trash2 size={16} /></button>}</EventTooltip>
+                    <EventTooltip content={t("manage.fields.editor.removeOption", {n: position + 1})} silent>{() => <button className="event-content-editor__danger event-danger-icon" type="button" aria-label={t("manage.fields.editor.removeOption", {n: position + 1})} disabled={options.length === 1} onClick={() => onChange(removeOption(blocks, index, position))}><Trash2 size={16} /></button>}</EventTooltip>
                 </div>}
                 {problem && <p className="event-content-editor__field-error" id={errorID}>{problem}</p>}
             </div>;
@@ -48,6 +50,7 @@ export function FormOptionsEditor({blocks, index, disabled, onChange}: Props) {
 // A “File” question: allowed formats (several may be ticked) and the size
 // limit. One file per answer.
 export function FormFileSettings({blocks, index, disabled, onChange}: Props) {
+    const t = useT()
     const field = fieldAt(blocks, index);
     if (!field) return null;
     const types = field.fileTypes ?? [];
@@ -82,6 +85,7 @@ export function FormFileSettings({blocks, index, disabled, onChange}: Props) {
 // “Date / time” settings: the date, the time or both (at least one), and
 // optional earliest and latest answers.
 export function FormDateSettings({blocks, index, disabled, onChange}: Props) {
+    const t = useT()
     const field = fieldAt(blocks, index);
     if (!field) return null;
     const mode = dateModeOf(field);
@@ -101,10 +105,10 @@ export function FormDateSettings({blocks, index, disabled, onChange}: Props) {
     </div>;
 }
 
-const operatorLabel: Record<ConditionOperator, string> = {
+const operatorLabel = (): Record<ConditionOperator, string> => ({
     equals: t("manage.fields.editor.equals"), not_equals: t("manage.fields.editor.notEquals"),
     before: t("manage.fields.editor.before"), after: t("manage.fields.editor.after"),
-};
+});
 
 function conditionSummary(condition: NonNullable<FormField["condition"]>, source: FormField | undefined): string {
     const question = source?.label || t("manage.fields.editor.untitledQuestion");
@@ -120,6 +124,7 @@ function conditionSummary(condition: NonNullable<FormField["condition"]>, source
 // “Show question”: the page constructor's compact “Show block” row. Collapsed
 // it names the rule; open it edits the one condition on an earlier question.
 export function FormConditionEditor({blocks, index, disabled, onChange}: Props) {
+    const t = useT()
     const field = fieldAt(blocks, index);
     const [open, setOpen] = useState(!!field?.condition);
     if (!field) return null;
@@ -136,7 +141,7 @@ export function FormConditionEditor({blocks, index, disabled, onChange}: Props) 
             <p>{sources.length || condition ? t("manage.fields.editor.visibilityNote") : t("manage.fields.editor.visibilityNoSource")}</p>
             {condition && <div className="event-content-editor__rule">
                 <EventSelect ariaLabel={t("manage.fields.editor.conditionSource", {n})} value={condition.fieldKey} options={[...(!source ? [{value: condition.fieldKey, label: t("manage.fields.editor.missingQuestion")}] : []), ...sources.map(item => ({value: item.key, label: item.label || t("manage.fields.editor.untitledQuestion")}))]} disabled={disabled} onValueChange={value => {const next = sources.find(item => item.key === value); if (next) update({fieldKey: value, operator: conditionOperators(next).includes(condition.operator) ? condition.operator : "equals", value: initialConditionValue(next)});}} />
-                <EventSelect ariaLabel={t("manage.fields.editor.conditionOperator", {n})} value={condition.operator} options={conditionOperators(source).map(operator => ({value: operator, label: operatorLabel[operator]}))} disabled={disabled} onValueChange={value => update({...condition, operator: value as ConditionOperator})} />
+                <EventSelect ariaLabel={t("manage.fields.editor.conditionOperator", {n})} value={condition.operator} options={conditionOperators(source).map(operator => ({value: operator, label: operatorLabel()[operator]}))} disabled={disabled} onValueChange={value => update({...condition, operator: value as ConditionOperator})} />
                 {source?.input === "checkbox"
                     ? <EventSelect ariaLabel={t("manage.fields.editor.conditionValue", {n})} value={String(condition.value === true)} options={[{value: "true", label: t("common.yes")}, {value: "false", label: t("common.no")}]} disabled={disabled} onValueChange={value => update({...condition, value: value === "true"})} />
                     : source?.input === "date"
@@ -144,7 +149,7 @@ export function FormConditionEditor({blocks, index, disabled, onChange}: Props) 
                     : source?.input === "select"
                         ? <EventSelect ariaLabel={t("manage.fields.editor.conditionValue", {n})} value={String(condition.value)} options={(source.options ?? []).filter(option => option.trim()).map(option => ({value: option, label: option}))} disabled={disabled} onValueChange={value => update({...condition, value})} />
                         : <input className="event-manage-input" aria-label={t("manage.fields.editor.conditionValue", {n})} type={source?.input === "number" ? "number" : "text"} value={String(condition.value)} onChange={e => update({...condition, value: source?.input === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value})} disabled={disabled} placeholder={t("manage.fields.editor.value")} />}
-                {!disabled && <EventTooltip content={t("manage.fields.editor.removeCondition", {n})} silent>{() => <button type="button" className="event-content-editor__rule-remove" aria-label={t("manage.fields.editor.removeCondition", {n})} onClick={() => update(undefined)}><X size={16} /></button>}</EventTooltip>}
+                {!disabled && <EventTooltip content={t("manage.fields.editor.removeCondition", {n})} silent>{() => <button type="button" className="event-content-editor__rule-remove event-danger-icon" aria-label={t("manage.fields.editor.removeCondition", {n})} onClick={() => update(undefined)}><X size={16} /></button>}</EventTooltip>}
             </div>}
             {!condition && !disabled && <button className="ib-btn ib-btn--sm" type="button" disabled={sources.length === 0} onClick={() => update(defaultCondition(blocks, index))}><Plus size={15} /> {t("manage.fields.editor.addCondition")}</button>}
         </div>}

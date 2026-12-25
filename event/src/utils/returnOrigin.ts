@@ -1,5 +1,6 @@
 import {adminOrigin} from "@/utils/origins";
 import {STORAGE_RETURN_ADMIN} from "@/utils/storageKeys";
+import {functionalAllowed} from "@/utils/consent";
 
 // The place a user came from, for the «return» button at the bottom of the /manage sidebar.
 // Only the platform admin counts, and only its own host, so a crafted `from` cannot become an open redirect.
@@ -23,7 +24,7 @@ export function validAdminReturn(value: string | null | undefined, origin: strin
 export function readAdminReturn(search: string, storage: Pick<Storage, "getItem" | "setItem"> | null, origin: string = adminOrigin): string | null {
     const fromAddress = validAdminReturn(new URLSearchParams(search).get(FROM_PARAM), origin);
     if (fromAddress) {
-        try {storage?.setItem(STORAGE_RETURN_ADMIN, fromAddress);} catch { /* Session storage may be unavailable; the origin lasts for this page. */ }
+        try {if (functionalAllowed()) storage?.setItem(STORAGE_RETURN_ADMIN, fromAddress);} catch { /* Session storage may be unavailable; the origin lasts for this page. */ }
         return fromAddress;
     }
     try {

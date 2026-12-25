@@ -94,6 +94,12 @@
 .event-manage-heading h1{font-size:var(--ib-fs-24)}
 .event-manage-heading p:not(.event-manage-eyebrow){margin-top:var(--ib-2);color:var(--ib-dim)}
 .event-manage-heading__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ib-2)}
+/* The line under the title of the results table is long: it wraps beside the actions instead of pushing them down. */
+.event-manage-results .event-manage-heading>div:first-child{flex:1 1 320px}
+/* A phone stacks the heading: there the 320px would be a height, an empty field under the title. */
+@media(max-width:640px){.event-manage-results .event-manage-heading>div:first-child{flex-basis:auto}}
+/* The freeze bar stands above the table and is known with the results only: until then one loader holds the room. */
+.event-results-loading{display:flex;flex-direction:column;justify-content:center;min-height:max(360px,60dvh);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
 .event-manage-icon-action{display:grid;place-items:center;width:var(--ib-control-h);height:var(--ib-control-h);padding:0}
 .event-manage-eyebrow{margin-bottom:var(--ib-2);color:var(--ib-accent);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
 .event-manage-planned{max-width:880px;margin:0 auto}
@@ -538,13 +544,9 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-select__menu{z-index:80;width:var(--radix-dropdown-menu-trigger-width);min-width:0;max-width:calc(100vw - 24px);outline:0}
 .event-select__empty{padding:10px 12px;color:var(--ib-dim);font-size:var(--ib-fs-13);text-align:center}
 .event-select__group{padding:8px 8px 4px;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
-.event-select__option{position:relative;height:auto;min-height:var(--ib-control-h);padding:7px 8px 7px 28px;line-height:1.35;white-space:normal}
-.event-select__indicator{position:absolute;left:9px;display:flex;width:10px;height:10px;align-items:center;justify-content:center}
-.event-select__indicator svg{display:block;stroke-width:2}
 .event-select__unavailable{display:flex;align-items:center;min-height:var(--ib-control-h);cursor:help;border-radius:var(--ib-r-sm)}
 .event-select__unavailable:hover{background:var(--ib-soft)}
 .event-select__unavailable .ib-listbox__opt{flex:none;min-width:0;height:auto;min-height:var(--ib-control-h);padding-right:2px;pointer-events:none}
-.event-select__unavailable .ib-listbox__opt>svg{display:none}
 .event-select__unavailable small{display:block;flex:1;min-width:0;padding:6px 8px;color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35;overflow-wrap:anywhere}
 @media(max-width:640px){.event-content-editor__item{grid-template-columns:minmax(0,1fr)}.event-content-editor__rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.event-content-editor__rule>.event-manage-input:first-child{grid-column:1/-1}}
 @media(max-width:640px){.event-content-editor__timeline-row,.event-content-editor__timeline-format{grid-template-columns:minmax(0,1fr)}}
@@ -654,7 +656,7 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-manage-notifications__stage-item h3{margin:0;justify-self:start;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
 .event-manage-notifications__stage-item small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-manage-notifications__inbox{width:min(400px,100%);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised)}
-.event-manage-notifications__stage-item .event-notification-popin{width:min(400px,100%)}
+.event-manage-notifications__stage-item .ib-head-popin{width:min(400px,100%)}
 .event-manage-notifications__tones{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:var(--ib-2)}
 .event-manage-notifications__tone{display:flex;flex-direction:column;align-items:center;gap:var(--ib-1);padding:var(--ib-2);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface);color:var(--ib-body);font:inherit;font-size:var(--ib-fs-12);cursor:pointer}
 .event-manage-notifications__tone[aria-checked="true"],.event-manage-notifications__icon[aria-checked="true"]{border-color:var(--ib-action);color:var(--ib-ink)}
@@ -684,9 +686,10 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-manage-notifications__version.is-selected{border-color:var(--ib-action);color:var(--ib-action)}
 .event-manage-notifications__editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);gap:var(--ib-5);align-items:start}
 .event-manage-notifications__fields{display:grid;gap:var(--ib-4);min-width:0}
+.event-manage-notifications__fields[hidden]{display:none}
 .event-manage-notifications__preview{display:grid;gap:var(--ib-3);min-width:0;padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
 .event-manage-notifications__preview h3{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
-.event-manage-notifications__preview .event-notification-card{background:var(--ib-surface)}
+.event-manage-notifications__preview .ib-head-card{background:var(--ib-surface)}
 .event-manage-notifications__footer{justify-content:flex-end;padding-top:var(--ib-4)}
 .event-manage-notifications__footer>span{margin-right:auto;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-manage-notifications__empty{display:flex;flex-direction:column;align-items:center;gap:var(--ib-3);padding-bottom:var(--ib-6)}
@@ -945,6 +948,10 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 
 /* sidebar leftovers that are not in the DS: tooltip wrapper, add-page link, pages error line */
 .event-manage-sidebar__tip{flex:1;min-width:0}
+/* A long page name takes a second line: the list stays as wide as the menu and the name is never cut. */
+.event-manage-shell .ib-admin-side__items{grid-template-columns:minmax(0,1fr)}
+.event-manage-shell .ib-admin-side__items .ib-admin-side__item{padding-right:var(--ib-2)}
+.event-manage-shell .ib-admin-side__items .ib-admin-side__label{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .event-manage-sidebar__add{color:var(--ib-on-brand-3)}
 .event-manage-sidebar__error{padding:var(--ib-2) var(--ib-3);color:var(--ib-on-brand-3);font-size:var(--ib-fs-13);line-height:var(--ib-lh-body)}
 .event-manage-sidebar__error button{padding:0;border:0;background:none;color:var(--ib-on-brand);font:inherit;text-decoration:underline;cursor:pointer}
@@ -970,6 +977,8 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-preview-catalog__list select{width:auto;max-width:100%;flex:none}
 
 /* A bounded, independently scrollable preview shared by all notification editors. */
+.event-notification-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:var(--ib-r)}
+.event-notification-icon.is-compact{width:32px;height:32px}
 .event-notification-preview{display:grid;gap:var(--ib-3);min-width:0}
 .event-notification-preview__head{display:flex;align-items:start;justify-content:space-between;gap:var(--ib-2);flex-wrap:wrap;min-width:0}
 .event-notification-preview__tabs{display:flex;flex-wrap:wrap;max-width:100%;height:auto}
@@ -1042,10 +1051,12 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-multi-select__menu{min-width:14rem;max-height:min(360px,var(--radix-dropdown-menu-content-available-height));overflow-y:auto}
 .event-multi-select__search{padding:6px 6px 4px}
 .event-multi-select__search .event-manage-input{width:100%}
-.event-multi-select__option{display:flex;align-items:center;gap:8px}
-.event-multi-select__check{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border:1px solid var(--ib-line);border-radius:4px}
-.event-multi-select__option[data-state="checked"] .event-multi-select__check{border-color:var(--ib-action);background:var(--ib-action);color:var(--ib-on-brand)}
 .event-multi-select__separator{height:1px;margin:4px 0;background:var(--ib-line)}
 .event-multi-select__clear{color:var(--ib-dim)}
 .event-multi-select__menu>.event-block-state{--event-block-state-h:120px}
 .event-multi-select__hint{margin-left:auto;color:var(--ib-dim);font-variant-numeric:tabular-nums}
+/* The warning about modules over every organiser page; the link wraps under the text on a phone. */
+.event-modules-bar.ib-banner{display:flex;flex-wrap:wrap;gap:var(--ib-2) var(--ib-3);margin-bottom:var(--ib-4);padding:var(--ib-2) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r)}
+.event-modules-bar__link{margin-left:auto}
+.event-exercise-set__showing{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-3)}
+.event-showing{display:flex;flex-direction:column;gap:var(--ib-3);text-align:left}

@@ -16,7 +16,7 @@ const event = {
 } satisfies PublicEventInfo;
 
 function table(state: "loading" | "error" | "empty" | "ready", onRetry = vi.fn()) {
-    return render(<ManageTable event={event} state={state} loadingLabel="Завантажуємо" emptyMessage="Порожньо" errorMessage="Помилка" onRetry={onRetry}
+    return render(<ManageTable emptyPicture="table" event={event} state={state} loadingLabel="Завантажуємо" emptyMessage="Порожньо" errorMessage="Помилка" onRetry={onRetry}
         footer={<div>footer</div>} head={<tr><th scope="col">Назва</th></tr>}><tbody><tr><td>рядок</td></tr></tbody></ManageTable>);
 }
 
@@ -43,7 +43,7 @@ describe("manage table states", () => {
 
 describe("manage table error code", () => {
     it("shows the error code of a failed load", () => {
-        render(<ManageTable event={event} state="error" loadingLabel="L" emptyMessage="E" errorMessage="Помилка" onRetry={vi.fn()} error={{status: 500}} head={<tr><th scope="col">Назва</th></tr>} />);
+        render(<ManageTable emptyPicture="table" event={event} state="error" loadingLabel="L" emptyMessage="E" errorMessage="Помилка" onRetry={vi.fn()} error={{status: 500}} head={<tr><th scope="col">Назва</th></tr>} />);
         expect(screen.getByText("Код помилки: 500")).toBeTruthy();
     });
 });
@@ -91,7 +91,7 @@ describe("cursor pages", () => {
 
 describe("manage table cards (phones)", () => {
     it("labels every cell with its visible column name, so a row can show as a card", () => {
-        const {container} = render(<ManageTable event={event} state="ready" cards loadingLabel="" emptyMessage="" errorMessage="" onRetry={vi.fn()}
+        const {container} = render(<ManageTable emptyPicture="table" event={event} state="ready" cards loadingLabel="" emptyMessage="" errorMessage="" onRetry={vi.fn()}
             head={<tr><th scope="col">Текст</th><th scope="col"><span className="sr-only">Дії</span></th></tr>}><tbody><tr><td>Банер</td><td><button type="button">x</button></td></tr></tbody></ManageTable>);
         expect(container.querySelector(".event-manage-table")?.classList.contains("event-manage-table--cards")).toBe(true);
         const cells = [...container.querySelectorAll("tbody td")];

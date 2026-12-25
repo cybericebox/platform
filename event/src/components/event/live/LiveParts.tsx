@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useRef, useState, type ReactNode} from "react";
+import {useEffect, useRef, useState, type ReactNode, type Ref} from "react";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {liveCaptionBlock, liveEstimateWidth, liveListGeometry, type LiveListGeometry} from "./liveFit";
 
@@ -35,8 +35,8 @@ export function measureName(text: string, font: number): number {
 }
 
 // A block caption (“Results table”), or none when the block hides it.
-export function LiveCaption({caption, metrics, children}: {caption: ReactNode; metrics: LiveMetrics; children?: ReactNode}) {
-    return <h2 style={{height: metrics.caption * liveCaptionBlock}}>{caption}{children}</h2>;
+export function LiveCaption({caption, metrics, children, ref}: {caption: ReactNode; metrics: LiveMetrics; children?: ReactNode; ref?: Ref<HTMLHeadingElement>}) {
+    return <h2 ref={ref} style={{height: metrics.caption * liveCaptionBlock}}>{caption}{children}</h2>;
 }
 
 // Table, solves and stages: exactly N rows split the height under the
@@ -49,9 +49,12 @@ export function LiveList({caption, rows, header, metrics, empty, progress, child
     children: (geometry: LiveListGeometry, width: number) => ReactNode;
 }) {
     const [ref, size] = useElementSize<HTMLDivElement>();
-    const geometry = liveListGeometry({height: size.height, caption: metrics.caption, body: metrics.body, rows, header, captionShown: caption !== null});
+    // A phone wraps a long caption: the rows get what is left under its real height.
+    const [captionRef, captionSize] = useElementSize<HTMLHeadingElement>();
+    const wrapped = Math.max(0, captionSize.height - metrics.caption * liveCaptionBlock);
+    const geometry = liveListGeometry({height: size.height - wrapped, caption: metrics.caption, body: metrics.body, rows, header, captionShown: caption !== null});
     return <div className="live-list" ref={ref}>
-        {caption !== null && <LiveCaption caption={caption} metrics={metrics}>
+        {caption !== null && <LiveCaption ref={captionRef} caption={caption} metrics={metrics}>
             {progress && <PageProgress key={progress.page} seconds={progress.seconds} elapsed={progress.elapsed} />}
         </LiveCaption>}
         {empty !== null ? <EmptyState compact message={empty} /> : children(geometry, size.width)}

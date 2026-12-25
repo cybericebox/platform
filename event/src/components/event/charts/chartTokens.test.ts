@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it} from "vitest";
 import {resolveChartTokens} from "./chartTokens";
-import {scoreChartOption} from "@/components/event/scoreboard/ScoreChart";
 import {pointsChartOption} from "@/components/event/participation/participationCharts";
 
 afterEach(() => {document.documentElement.removeAttribute("style");});
@@ -9,10 +8,9 @@ afterEach(() => {document.documentElement.removeAttribute("style");});
 describe("chart colours come from DS tokens", () => {
     it("options name tokens, never hard-coded greys", () => {
         const option = JSON.stringify([
-            scoreChartOption({snapshot: {Scoreboard: [], Timeline: []} as never, teamIDs: [], startTime: new Date(0), finishTime: new Date(1)}),
             pointsChartOption([{name: "A", color: "#000", points: []}], {from: 0, to: 1}),
         ]);
-        expect(option).toContain("var(--ib-dim)");
+        expect(option).toContain("var(--ib-chart-axis)");
         expect(option).not.toMatch(/#64748b|#cbd5e1|#e2e8f0/i);
     });
 

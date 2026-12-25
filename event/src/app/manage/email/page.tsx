@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery} from "@tanstack/react-query";
 import {getManageEmailTemplates} from "@/api/manageEmailTemplates";
 import {getManageNotificationSubscriptions, channelSignals} from "@/api/manageNotifications";
@@ -7,10 +8,10 @@ import {useManager} from "@/components/event/manage/ManagerShell";
 import {TemplateList} from "@/components/event/manage/notifications/TemplateList";
 import {CustomTemplateCreate, useCustomTemplates} from "@/components/event/manage/notifications/CustomTemplateCreate";
 import {useSubscriptionToggle} from "@/components/event/manage/notifications/useSubscriptionToggle";
-import {t} from "@/i18n/t";
 
 // “Emails”: the emails of the event, like admin's template list.
 export default function ManageEmailPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const subscriptions = useQuery({queryKey: ["event-manage-notification-subscriptions", eventID], queryFn: () => getManageNotificationSubscriptions(eventID), refetchOnWindowFocus: false});
@@ -22,7 +23,7 @@ export default function ManageEmailPage() {
 
     const state = subscriptions.isPending || templates.isPending || custom.query.isPending ? "loading" : subscriptions.isError || templates.isError || custom.query.isError ? "error" : "ready";
     return <div className="event-manage-settings event-journal">
-        <header className="event-manage-heading"><div><h1>{t("manage.email.title")}</h1><p>{t("manage.email.intro")}</p></div><CustomTemplateCreate basePath="/manage/email" canManage={canManage} /></header>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.emailTemplates")}</h1><p>{t("manage.email.intro")}</p></div><CustomTemplateCreate basePath="/manage/email" canManage={canManage} /></header>
         <TemplateList event={event} state={state} onRetry={() => {void subscriptions.refetch(); void templates.refetch(); void custom.query.refetch();}} error={subscriptions.error ?? templates.error ?? custom.query.error} loadingLabel={t("manage.email.loading")} errorMessage={t("manage.email.loadError")} emptyMessage={t("manage.email.none")}
             signals={channelSignals(rows, "email")} rows={rows} templates={templates.data ?? []} basePath="/manage/email" canManage={canManage} custom={custom.rows} onToggle={(signal, enabled) => toggle(signal, "email", enabled)} />
     </div>;

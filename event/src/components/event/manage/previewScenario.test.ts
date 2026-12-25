@@ -74,9 +74,7 @@ describe("preview scenario", () => {
         expect(actionWarning(join, {...upcoming, "event.phase": "started", "event.isStarted": true, "event.joinPolicy": "rolling"})).toBeNull();
     });
 
-    it("warns when a link leads to a hidden scoreboard", () => {
-        expect(actionWarning({kind: "link", href: "/scoreboard"}, {"event.scoreboardVisibility": "hidden"})).toMatchObject({href: "/manage/results-settings"});
-        expect(actionWarning({kind: "link", href: "/scoreboard"}, {"event.scoreboardVisibility": "public"})).toBeNull();
+    it("warns about nothing for a plain link or no action", () => {
         expect(actionWarning({kind: "link", href: "/rules"}, {"event.scoreboardVisibility": "hidden"})).toBeNull();
         expect(actionWarning(undefined, {})).toBeNull();
     });

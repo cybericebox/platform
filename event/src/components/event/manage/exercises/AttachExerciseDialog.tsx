@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useLayoutEffect, useRef, useState, type FormEvent} from "react";
 import {useSessionDraftState} from "../manualDraft";
 import Link from "next/link";
@@ -9,7 +11,7 @@ import {Search} from "lucide-react";
 import {toast} from "react-hot-toast";
 import {
     attachEventExercise, getPublishedExerciseChoices, getPublishedExercisePreview,
-    type AttachedFilter, type CatalogDifficulty, type InfrastructureFilter, type PublishedExerciseChoice,
+    type AttachedFilter, type CatalogDifficulty, type InfrastructureFilter, type PublishedExerciseChoice, type SuitabilityFilter,
 } from "@/api/manageChallenges";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventSelect} from "@/components/ui/EventSelect";
@@ -27,10 +29,24 @@ import {CatalogStatsList} from "./CatalogStats";
 
 const infrastructureFilters: InfrastructureFilter[] = ["all", "yes", "no"];
 const attachedFilters: AttachedFilter[] = ["all", "no", "yes"];
+const suitabilityFilters: SuitabilityFilter[] = ["all", "competition", "mixed", "not_for_events"];
 // The catalog's levels in order, then sets without a difficulty.
-const difficultyFilters: CatalogDifficulty[] = ["elementary", "trivial", "easy", "medium", "hard", "insane", "none"];
+const difficultyFilters: CatalogDifficulty[] = ["elementary", "easy", "medium", "hard", "expert", "none"];
 
-const difficulties = new Set(["elementary", "trivial", "easy", "medium", "hard", "insane"]);
+const difficulties = new Set(["elementary", "easy", "medium", "hard", "expert"]);
+
+const monthYear = () => new Intl.DateTimeFormat(getLocale(), {month: "long", year: "numeric"});
+
+// «Вже показували: N разів, востаннє <month year>»; only the caller's own events are named.
+function ShownBefore({choice}: {choice: PublishedExerciseChoice}) {
+    const t = useT()
+    if (!choice.ShownCount || !choice.LastShownAt) return null;
+    const when = monthYear().format(new Date(choice.LastShownAt)).replace(/\s*р\.$/, "");
+    return <span className="event-exercise-picker__shown">
+        {tPlural("manage.exercises.attachDialog.shown", choice.ShownCount, {when})}
+        {choice.ShownEventNames.length > 0 && <> · {t("manage.exercises.attachDialog.shownOwn", {names: choice.ShownEventNames.join(", ")})}</>}
+    </span>;
+}
 
 function difficultyLabel(value: string): string {
     return difficulties.has(value) ? t(`manage.exercises.difficulty.${value}`) : value;
@@ -45,18 +61,21 @@ const emptyDraft: AttachDraft = {selected: [], variant: 0, variantMode: 0};
 // attached one request at a time with a variant per team. The selection lives
 // outside the list, so it survives search and filter changes.
 // Without event infrastructure, sets that need it are listed but disabled
-// (the filter starts at “Without”).
-export function AttachExerciseDialog({eventID, infrastructureAllowed, published = false, open, onClose, onAttached}: {
-    eventID: string; infrastructureAllowed: boolean; published?: boolean; open: boolean; onClose: () => void; onAttached: () => Promise<unknown>;
+// (the filter starts at “Without”). Sets with a subtask the laboratory checks are
+// never attachable; picking ones with answers other than a flag asks once before adding.
+export function AttachExerciseDialog({eventID, infrastructureAllowed, published = false, categories = true, open, onClose, onAttached}: {
+    eventID: string; infrastructureAllowed: boolean; published?: boolean; categories?: boolean; open: boolean; onClose: () => void; onAttached: () => Promise<unknown>;
 }) {
+    const t = useT()
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [infrastructure, setInfrastructure] = useState<InfrastructureFilter>(infrastructureAllowed ? "all" : "no");
     const [tags, setTags] = useState<string[]>([]);
     const [levels, setLevels] = useState<CatalogDifficulty[]>([]);
     const [attached, setAttached] = useState<AttachedFilter>("all");
+    const [suitability, setSuitability] = useState<SuitabilityFilter>("all");
     const defaultInfrastructure: InfrastructureFilter = infrastructureAllowed ? "all" : "no";
-    const filtered = search !== "" || tags.length > 0 || levels.length > 0 || attached !== "all" || infrastructure !== defaultInfrastructure;
+    const filtered = search !== "" || tags.length > 0 || levels.length > 0 || attached !== "all" || suitability !== "all" || infrastructure !== defaultInfrastructure;
     // The last run's failures, shown in the dialog with each set's message.
     const [failures, setFailures] = useState<{items: AttachFailure[]; total: number}>({items: [], total: 0});
     // 72508: the reservation cannot hold the set for all teams; the organizer can ask for an extension.
@@ -73,19 +92,26 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
     const [progress, setProgress] = useState({current: 0, total: 0});
     // Filtered on the server: the list stops at 100, so a client-side filter would miss sets past it.
     const catalog = useQuery({
-        queryKey: ["event-exercise-catalog", eventID, search, infrastructure, tags, levels, attached],
-        queryFn: () => getPublishedExerciseChoices(eventID, {search, infrastructure, tags, difficulties: levels, attached}),
+        queryKey: ["event-exercise-catalog", eventID, search, infrastructure, tags, levels, attached, suitability],
+        queryFn: () => getPublishedExerciseChoices(eventID, {search, infrastructure, tags, difficulties: levels, attached, suitability}),
         enabled: open, refetchOnWindowFocus: false, placeholderData: previous => previous,
     });
     const shown = catalog.data?.length ?? 0;
     const matched = catalog.data?.[0]?.MatchedCount ?? shown;
     const available = catalog.data?.[0]?.AvailableCount ?? null;
     const unavailable = (choice: PublishedExerciseChoice) => choice.Infrastructure && !infrastructureAllowed;
-    const selectable = (choice: PublishedExerciseChoice) => !choice.Attached && !unavailable(choice);
+    const notForEvents = (choice: PublishedExerciseChoice) => choice.Suitability === "not_for_events";
+    const selectable = (choice: PublishedExerciseChoice) => !choice.Attached && !unavailable(choice) && !notForEvents(choice);
+    // Why a set cannot be picked; an attached one needs no reason.
+    const reason = (choice: PublishedExerciseChoice) => choice.Attached ? null
+        : notForEvents(choice) ? t("manage.exercises.attachDialog.labChecked")
+        : unavailable(choice) ? t(published ? "manage.exercises.attachDialog.needsInfrastructureAfter" : "manage.exercises.attachDialog.needsInfrastructure")
+        : null;
     // A picked set is read through the latest list, so one that became attached drops out.
     const listed = new Map((catalog.data ?? []).map(choice => [choice.ID, choice]));
     const selection = picked.map(choice => listed.get(choice.ID) ?? choice).filter(selectable);
     const pickedIDs = new Set(selection.map(choice => choice.ID));
+    const withoutFlag = selection.reduce((sum, choice) => sum + (choice.WithoutFlag ?? 0), 0);
     const single = selection.length === 1 ? selection[0] : null;
     const shownSelectable = (catalog.data ?? []).filter(selectable);
     const preview = useQuery({
@@ -117,7 +143,7 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
 
 
     function resetFilters() {
-        setSearchInput(""); setSearch(""); setTags([]); setLevels([]); setAttached("all"); setInfrastructure(defaultInfrastructure);
+        setSearchInput(""); setSearch(""); setTags([]); setLevels([]); setAttached("all"); setSuitability("all"); setInfrastructure(defaultInfrastructure);
     }
 
     function close() {
@@ -180,7 +206,7 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
             {/* The filters in one row of selects: several choices for tags and
                 difficulty, one for infrastructure and «already added». */}
             <div className="event-exercise-picker__filters">
-                <CatalogTagSelect eventID={eventID} value={tags} onChange={setTags} enabled={open} />
+                {categories && <CatalogTagSelect eventID={eventID} value={tags} onChange={setTags} enabled={open} />}
                 <EventMultiSelect ariaLabel={t("manage.exercises.attachDialog.difficultyFilter.label")} label={t("manage.exercises.attachDialog.difficultyFilter.label")}
                     emptyLabel={t("manage.exercises.attachDialog.difficultyFilter.any")} value={levels} onChange={next => setLevels(difficultyFilters.filter(level => next.includes(level)))}
                     options={difficultyFilters.map(level => ({value: level, label: level === "none" ? t("manage.exercises.attachDialog.difficultyFilter.none") : t(`manage.exercises.difficulty.${level}`)}))} />
@@ -188,6 +214,8 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
                     options={infrastructureFilters.map(option => ({value: option, label: t(`manage.exercises.attachDialog.infrastructureChoice.${option}`)}))} />
                 <EventSelect ariaLabel={t("manage.exercises.attachDialog.attachedFilter.label")} value={attached} onValueChange={value => setAttached(value as AttachedFilter)}
                     options={attachedFilters.map(option => ({value: option, label: t(`manage.exercises.attachDialog.attachedChoice.${option}`)}))} />
+                <EventSelect ariaLabel={t("manage.exercises.attachDialog.suitabilityFilter.label")} value={suitability} onValueChange={value => setSuitability(value as SuitabilityFilter)}
+                    options={suitabilityFilters.map(option => ({value: option, label: t(`manage.exercises.attachDialog.suitabilityChoice.${option}`)}))} />
                 {filtered && <button className="ib-btn ib-btn--ghost ib-btn--sm" type="button" onClick={resetFilters}>{t("manage.exercises.attachDialog.resetFilters")}</button>}
             </div>
             {!infrastructureAllowed && (infrastructure === "yes" || (infrastructure === "all" && !!catalog.data?.some(choice => choice.Infrastructure))) && <p className="event-exercise-picker__notice" role="status">
@@ -205,24 +233,27 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
             {catalog.isPending ? <EventLoading compact label={t("manage.exercises.attachDialog.catalogLoading")} />
                 : catalog.isError ? <EventLoadError compact message={t("manage.exercises.attachDialog.catalogFailed")} error={catalog.error} onRetry={() => void catalog.refetch()} />
                 : catalog.data.length === 0 ? (filtered
-                    ? <EmptyState compact message={t("manage.exercises.attachDialog.noFilterResults")} action={<button className="ib-btn ib-btn--sm" type="button" onClick={resetFilters}>{t("manage.exercises.attachDialog.resetFilters")}</button>} />
-                    : <EmptyState compact message={t("manage.exercises.attachDialog.noResults")} />)
+                    ? <EmptyState picture="search" message={t("manage.exercises.attachDialog.noFilterResults")} action={<button className="ib-btn ib-btn--sm" type="button" onClick={resetFilters}>{t("manage.exercises.attachDialog.resetFilters")}</button>} />
+                    : <EmptyState picture="cards" message={t("manage.exercises.attachDialog.noResults")} />)
                 : <ul className="event-exercise-picker__list">{catalog.data.map(choice => <li key={choice.ID}
                     className={`event-exercise-picker__row${pickedIDs.has(choice.ID) ? " is-selected" : ""}${selectable(choice) ? "" : " is-disabled"}`}>
                     {/* The whole card is the checkbox's label: a click anywhere on it, or Space on the box, toggles the set. */}
                     <label className="event-exercise-picker__item">
                         <span className="event-exercise-picker__name"><input type="checkbox" className="event-exercise-picker__check" checked={pickedIDs.has(choice.ID)} disabled={!selectable(choice)}
-                            aria-label={t("manage.exercises.attachDialog.select", {name: choice.Name})} aria-describedby={unavailable(choice) && !choice.Attached ? `exercise-reason-${choice.ID}` : undefined}
+                            aria-label={t("manage.exercises.attachDialog.select", {name: choice.Name})} aria-describedby={reason(choice) ? `exercise-reason-${choice.ID}` : undefined}
                             onChange={() => toggle(choice)} /><strong>{choice.Name}</strong>{choice.Infrastructure && <InfrastructureIcon interactive={false} />}</span>
                         {choice.Description && <span className="event-exercise-picker__desc">{choice.Description}</span>}
                         <span className="event-exercise-picker__tags">
-                            {choice.Tags.map(tag => <span key={tag} className="ib-tag ib-tag--sm ib-tag--category">{tag}</span>)}
+                            {categories && choice.Tags.map(tag => <span key={tag} className="ib-tag ib-tag--sm ib-tag--category">{tag}</span>)}
                             <span className="ib-tag ib-tag--sm">{t(choice.Scope === "event" ? "manage.exercises.scope.own" : "manage.exercises.scope.catalog")}</span>
+                            {choice.Suitability === "competition" && <span className="ib-tag ib-tag--sm">{t("manage.exercises.attachDialog.forCompetition")}</span>}
+                            {notForEvents(choice) && <span className="ib-tag ib-tag--sm">{t("manage.exercises.attachDialog.notForEvents")}</span>}
                             {choice.Attached && <span className="ib-tag ib-tag--sm ib-tag--ok">{t("manage.exercises.attachDialog.attached")}</span>}
                             <ResourceHeavyTag show={choice.ResourceHeavy} />
                         </span>
                         <ResourcesLine resources={choice.Resources} className="event-exercise-picker__resources" />
-                        {unavailable(choice) && !choice.Attached && <span className="event-exercise-picker__reason" id={`exercise-reason-${choice.ID}`}>{t(published ? "manage.exercises.attachDialog.needsInfrastructureAfter" : "manage.exercises.attachDialog.needsInfrastructure")}</span>}
+                        <ShownBefore choice={choice} />
+                        {reason(choice) && <span className="event-exercise-picker__reason" id={`exercise-reason-${choice.ID}`}>{reason(choice)}</span>}
                     </label>
                     {/* Outside the row's button (no button in a button): the count opens the subtask names. */}
                     <CatalogStatsList average={choice.AvgDifficulty} count={choice.TaskCount} names={choice.TaskNames} className="event-exercise-picker__stats" />
@@ -250,5 +281,6 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
                 </>}
             </div>}
         </div>
+        {withoutFlag > 0 && <p className="event-manage-feedback" role="status">{t("manage.exercises.attachDialog.withoutFlag", {count: withoutFlag})}</p>}
     </DialogModal>;
 }

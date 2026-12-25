@@ -30,16 +30,16 @@ beforeEach(() => {
 });
 afterEach(() => {cleanup(); clients.splice(0).forEach(client => client.clear()); vi.unstubAllGlobals();});
 
-function view({preview = true, authenticated = true, approved = false, pages = [] as ManagePage[], pending = false, loadingNavigation = false} = {}) {
+function view({preview = true, authenticated = true, approved = false, pages = [] as ManagePage[], pending = false, loadingNavigation = false, shown = event, settings = config} = {}) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
     clients.push(client);
     if (preview) localStorage.setItem("event-participant-preview-v1", JSON.stringify({eventID: event.EventID, userID: user.ID, status: approved ? 2 : 0, outcome: "approved", answers: {}, team: null}));
     client.setQueryData(["event-current-user"], user);
     client.setQueryData(["event-management-access", event.EventID], preview ? {CanManage: true, InfrastructureAllowed: false} : null);
-    client.setQueryData(["event-management-config", event.EventID], config);
+    client.setQueryData(["event-management-config", event.EventID], settings);
     if (preview) client.setQueryData(["event-management-pages", event.EventID], pages);
     if (!loadingNavigation) client.setQueryData(["event-navigation-pages", event.EventID, approved], preview ? [] : pages.map(page => ({Slug: page.Slug, Title: page.Title, NavigationOrder: page.NavigationOrder})));
-    const tree = <QueryClientProvider client={client}><ParticipantPreviewProvider><EventNavbar event={event} authenticated={authenticated} approved={approved} pending={pending} /></ParticipantPreviewProvider></QueryClientProvider>;
+    const tree = <QueryClientProvider client={client}><ParticipantPreviewProvider><EventNavbar event={shown} authenticated={authenticated} approved={approved} pending={pending} /></ParticipantPreviewProvider></QueryClientProvider>;
     return {...render(tree), client};
 }
 
@@ -105,7 +105,7 @@ it("keeps the header icons while participation is loading without exposing unkno
     const {container} = view({pending: true, pages: [publicPage]});
     expect(screen.getByRole("button", {name: "Відкрити меню"})).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", {name: "Вхідні"})).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", {name: "Меню акаунта"})).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", {name: "Меню облікового запису"})).toHaveProperty("disabled", true);
     expect(container.querySelector("#event-menu")).toBeNull();
 });
 
@@ -172,4 +172,41 @@ it("gives focus back to the menu button without scrolling the page to the top", 
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every(([, options]) => (options as FocusOptions | undefined)?.preventScroll === true)).toBe(true);
     focus.mockRestore();
+});
+
+const started = {...event, Status: 2, CanViewResults: true, ResultsAvailability: "available" as const, ResultsPage: "", ResultsPageOwn: false};
+const resultsLink = () => within(screen.getByRole("navigation", {name: "Розділи заходу"})).queryByRole("link", {name: "Результати"});
+
+it("shows «Результати» to a guest only when the guest may see them", () => {
+    view({preview: false, authenticated: false, shown: started});
+    expect(resultsLink()!.getAttribute("href")).toBe("/scoreboard");
+    fireEvent.click(screen.getByRole("button", {name: "Відкрити меню"}));
+    expect(within(document.getElementById("event-menu")!).getByRole("link", {name: "Результати"})).toBeTruthy();
+    for (const shown of [{...started, ResultsAvailability: "hidden" as const}, {...started, ResultsAvailability: "participants_only" as const}, {...started, Status: 1, ResultsAvailability: "not_started" as const}]) {
+        cleanup();
+        view({preview: false, authenticated: false, shown});
+        expect(resultsLink()).toBeNull();
+    }
+});
+
+it("shows the organizers' results page instead of the built-in one", () => {
+    view({preview: false, authenticated: false, shown: {...started, ResultsPage: "final", ResultsPageOwn: true}});
+    expect(resultsLink()!.getAttribute("href")).toBe("/final");
+    cleanup();
+    // The own page already listed keeps its title, with no second item.
+    view({preview: false, authenticated: false, shown: {...started, ResultsPage: "rules", ResultsPageOwn: true}, pages: [publicPage]});
+    expect(resultsLink()).toBeNull();
+    expect(within(screen.getByRole("navigation", {name: "Розділи заходу"})).getAllByRole("link", {name: "Rules"})).toHaveLength(1);
+});
+
+it("answers the test participant by the event settings, not by the organizer's own rights", () => {
+    const shown = {...started, CanViewResults: false, ResultsAvailability: "participants_only" as const};
+    view({shown, settings: {...config, ScoreboardVisibility: 1}});
+    expect(resultsLink()).toBeNull();
+    cleanup();
+    view({approved: true, shown, settings: {...config, ScoreboardVisibility: 1}});
+    expect(resultsLink()).toBeTruthy();
+    cleanup();
+    view({approved: true, shown, settings: {...config, ScoreboardVisibility: 0}});
+    expect(resultsLink()).toBeNull();
 });

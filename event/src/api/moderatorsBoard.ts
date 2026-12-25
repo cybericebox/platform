@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {LabLifecycleSchema} from "@/api/labLifecycle";
 import {manageApiError} from "@/api/manage";
-import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
+import {answerBody, type AnswerInput, challengeSchema, lastAnswerSchema, type OwnChallenge} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
 
 // The hidden moderators team: managers solve tasks as a real (hidden) team, so
@@ -18,17 +18,18 @@ export async function getModeratorsBoard(eventID: string): Promise<OwnChallenge[
 }
 
 export const moderatorSubmissionSchema = z.object({
-    Correct: z.boolean(), FirstSolve: z.boolean().default(false),
+    Correct: z.boolean(), FirstSolve: z.boolean().nullish().transform(value => value ?? false),
+    LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });
 export type ModeratorSubmission = z.infer<typeof moderatorSubmissionSchema>;
 
 // A real attempt of the moderators team.
-export async function submitModeratorFlag(eventID: string, challengeID: string, answer: string): Promise<ModeratorSubmission> {
+export async function submitModeratorFlag(eventID: string, challengeID: string, answer: AnswerInput): Promise<ModeratorSubmission> {
     const response = await fetch(url(eventID, `/challenges/${encodeURIComponent(challengeID)}/submit`), {
         method: "POST", credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", "Content-Type": "application/json"},
-        body: JSON.stringify({Answer: answer}),
+        body: JSON.stringify(answerBody(answer)),
     });
     if (!response.ok) throw await manageApiError(response);
     return z.object({Data: moderatorSubmissionSchema}).parse(await response.json()).Data;

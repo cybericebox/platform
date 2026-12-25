@@ -8,17 +8,16 @@ import {analyticsRequest, periodQuery, wholeEvent, type AnalyticsPeriod} from "@
 const count = z.number().int();
 const optionalTime = z.string().nullish().transform(value => value ?? null);
 
-const sessionSchema = z.object({StartedAt: z.string(), EndedAt: z.string(), Seconds: count, RxBytes: count, TxBytes: count});
+const sessionSchema = z.object({StartedAt: z.string(), EndedAt: z.string(), Seconds: count});
 export type UsageSession = z.infer<typeof sessionSchema>;
 
 const labSchema = z.object({
     ChallengeID: z.string(),
-    Task: z.string().default(""),
-    Surface: z.enum(["vpn", "proxy"]),
-    Attempts: count,
+    Task: z.string().nullish().transform(value => value ?? ""),
+    Surface: z.enum(["vpn", "proxy"]).catch("vpn"),
+    // Absent on a proxy row for the event's own staff: there it counts requests, a figure of the platform.
+    Attempts: count.nullish().transform(value => value ?? null),
     LabInitiatedAttempts: count.default(0),
-    BytesIn: count,
-    BytesOut: count,
     FirstAt: optionalTime,
     LastAt: optionalTime,
 });
@@ -26,12 +25,12 @@ export type UsageLab = z.infer<typeof labSchema>;
 
 const userSchema = z.object({
     UserID: z.string(),
-    UserName: z.string().default(""),
+    UserName: z.string().nullish().transform(value => value ?? ""),
     // The last request on the event and the last lab access (VPN or proxy); null = never.
     LastSeenAt: optionalTime,
     LastLabAt: optionalTime,
     TeamID: z.string(),
-    TeamName: z.string().default(""),
+    TeamName: z.string().nullish().transform(value => value ?? ""),
     VPN: z.object({
         Online: z.boolean(),
         LastHandshakeAt: optionalTime,
@@ -39,12 +38,10 @@ const userSchema = z.object({
         Sessions: count,
         // Online time of the period.
         Seconds: count,
-        RxBytes: count,
-        TxBytes: count,
         Recent: z.array(sessionSchema).nullish().transform(value => value ?? []),
     }),
     // Over the whole event.
-    Proxy: z.object({Requests: count, BytesIn: count, BytesOut: count, FirstAt: optionalTime, LastAt: optionalTime}),
+    Proxy: z.object({FirstAt: optionalTime, LastAt: optionalTime}),
     Labs: z.array(labSchema).nullish().transform(value => value ?? []),
 });
 export type UsageUser = z.infer<typeof userSchema>;
@@ -55,12 +52,11 @@ export const AnalyticsUsageSchema = z.object({
     At: z.string(),
     Summary: z.object({
         Users: count, OnlineNow: count, VPNUsers: count, ProxyUsers: count, Sessions: count, OnlineSeconds: count,
-        RxBytes: count, TxBytes: count, ProxyRequests: count, ProxyBytes: count,
     }),
     Users: z.array(userSchema).nullish().transform(value => value ?? []),
     Period: z.object({From: z.string(), To: z.string()}),
     // A read-only moderator gets the totals only: no people rows (the server leaves Users empty).
-    PeopleHidden: z.boolean().default(false),
+    PeopleHidden: z.boolean().nullish().transform(value => value ?? false),
 });
 export type AnalyticsUsage = z.infer<typeof AnalyticsUsageSchema>;
 

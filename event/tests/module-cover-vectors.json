@@ -1,0 +1,79 @@
+{
+  "files": {
+    "moduleCover.ts": "648b7b9a8b55c1ac18dede3aace7f4a0703936e57d40a71ba3cfa8977d90fbcd",
+    "moduleCoverParts.ts": "ae8babe2d2573b0deada2d67a887800ea938d40b2fe4dd3a6ec4185bab62953e",
+    "module-cover.css": "fd39d19565af6801739d649c7727c5b14efd7f5ed5795d2ca1b4841bc5eb0ba6"
+  },
+  "covers": [
+    {
+      "objects": [
+        "terminal",
+        "key"
+      ],
+      "seed": "0123456789abcdef",
+      "title": "Вхід за ключем",
+      "ground": 2,
+      "accent": 2,
+      "drawing": "68737cefb15beeb7"
+    },
+    {
+      "objects": [
+        "router",
+        "switch",
+        "firewall"
+      ],
+      "seed": "9f2a77c1d0b4e8aa",
+      "title": "Мережа",
+      "ground": 0,
+      "accent": 2,
+      "drawing": "6810127f9b1146ac"
+    },
+    {
+      "objects": [
+        "container"
+      ],
+      "seed": "55aa55aa55aa55aa",
+      "title": "Docker",
+      "ground": 2,
+      "accent": 2,
+      "drawing": "c544b8cdd27eead0"
+    },
+    {
+      "objects": [],
+      "seed": "0000000000000001",
+      "title": "Нічний гість",
+      "ground": 2,
+      "accent": 2,
+      "drawing": "13e8763cce94485b"
+    },
+    {
+      "objects": [],
+      "seed": "7c3d9e10ab44f002",
+      "title": "Маяк",
+      "ground": 2,
+      "accent": 2,
+      "drawing": "eea36c79f2035bc3"
+    },
+    {
+      "objects": [
+        "database",
+        "bug"
+      ],
+      "seed": "deadbeefdeadbeef",
+      "title": "SQL",
+      "ground": 2,
+      "accent": 3,
+      "drawing": "a41cd27f9657635b"
+    },
+    {
+      "objects": [
+        "flag"
+      ],
+      "seed": "",
+      "title": "",
+      "ground": 1,
+      "accent": 0,
+      "drawing": "cea466134ca82e70"
+    }
+  ]
+}

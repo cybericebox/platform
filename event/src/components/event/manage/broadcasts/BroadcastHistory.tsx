@@ -1,15 +1,15 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {CircleHelp, Send} from "lucide-react";
 import {getEventBroadcasts, type Broadcast} from "@/api/manageBroadcasts";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {formatDateTime, zoneOffset} from "@/utils/dateTime";
 import {useManager} from "../ManagerShell";
 import {ManageTable, useCursorPages} from "../ManageTable";
-import {audienceLabel, broadcastTitle, channelsLabel} from "./broadcastModel";
+import {audienceLabel, broadcastRefreshMs, broadcastTitle, channelsLabel} from "./broadcastModel";
 import "./broadcasts.css";
 
 export function formatBroadcastTime(value: string): string {
@@ -17,12 +17,14 @@ export function formatBroadcastTime(value: string): string {
 }
 
 export function BroadcastStatus({status}: {status: Broadcast["Status"]}) {
+    const t = useT()
     return <span className={`event-manage-participants__status ${status === "done" ? "is-2" : status === "failed" ? "is-3" : "is-1"}`}>{t(`manage.broadcasts.status.${status}`)}</span>;
 }
 
 // “Broadcasts”: the history of the messages sent to the event's people, newest
 // first, and the way to send a new one (owners and moderators with write access).
 export function BroadcastHistory() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const pages = useCursorPages();
@@ -30,6 +32,7 @@ export function BroadcastHistory() {
         queryKey: ["event-manage-broadcasts", eventID, pages.cursor, pages.pageSize],
         queryFn: () => getEventBroadcasts(eventID, pages.cursor, pages.pageSize),
         refetchOnWindowFocus: false, placeholderData: previous => previous,
+        refetchInterval: current => current.state.data?.Items.some(item => broadcastRefreshMs(item)) ? 3000 : false,
     });
     const items = query.data?.Items ?? [];
     const busy = query.isFetching && !!query.data;
@@ -44,7 +47,7 @@ export function BroadcastHistory() {
 
     return <div className="event-manage-settings event-journal">
         <header className="event-manage-heading"><div><h1>{t("manage.broadcasts.title")}</h1><p>{t("manage.broadcasts.subtitle")}</p></div>{action}</header>
-        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.broadcasts.loading")} emptyMessage={t("manage.broadcasts.empty")}
+        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.broadcasts.loading")} emptyMessage={t(canManage ? "manage.broadcasts.emptyEditable" : "manage.broadcasts.empty")} emptyPicture="list"
             errorMessage={t("manage.broadcasts.loadError")} onRetry={() => void query.refetch()} error={query.error}
             head={<tr>
                 <th scope="col">{t("manage.broadcasts.col.message")}</th>
@@ -69,7 +72,7 @@ export function BroadcastHistory() {
                 <td>{channelsLabel(item.Channels)}</td>
                 <td>{audienceLabel(item.Audience)}</td>
                 <td className="ib-num">{item.RecipientCount}</td>
-                <td className="ib-num">{item.SentCount}</td>
+                <td className="ib-num">{item.SentCount}{item.SkippedCount > 0 && <small className="event-broadcast-skipped">{t("manage.broadcasts.skipped", {count: item.SkippedCount})}</small>}</td>
                 <td className="ib-num">{item.FailedCount}</td>
                 <td><BroadcastStatus status={item.Status} /></td>
                 <td>{item.CreatedByName || <span className="event-manage-table__dim">—</span>}</td>

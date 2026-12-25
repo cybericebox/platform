@@ -4,19 +4,19 @@ import {distributeWidgets, layoutConflicts, liveResizeFromCorner, livePaletteIte
 import {applyLiveTemplate} from "./liveTemplates";
 
 const item = (id: string, type: LiveWidget["type"], x: number, y: number, w: number, h: number, props: LiveWidget["props"] = {}): LiveWidget => ({id, type, x, y, w, h, props});
-const layoutOf = (widgets: LiveWidget[], cols = 12, rows = 8): LiveLayout => ({...defaultLiveLayout, grid: {cols, rows}, widgets});
+const layoutOf = (widgets: LiveWidget[], cols = 12, rows = 8): LiveLayout => ({...defaultLiveLayout(), grid: {cols, rows}, widgets});
 
 describe("recomputeGrid", () => {
     it("doubles the classic preset exactly on 0-based cells", () => {
-        const next = recomputeGrid(defaultLiveLayout, 24, 16);
+        const next = recomputeGrid(defaultLiveLayout(), 24, 16);
         expect(next.grid).toEqual({cols: 24, rows: 16});
         expect(next.widgets.map(({x, y, w, h}) => [x, y, w, h])).toEqual([[1, 1, 18, 2], [1, 3, 16, 12], [17, 3, 8, 12], [1, 15, 6, 2], [7, 15, 18, 2], [19, 1, 6, 2]]);
         expect(layoutConflicts(next).size).toBe(0);
     });
 
     it("scales back down and keeps the order of widgets", () => {
-        const next = recomputeGrid(recomputeGrid(defaultLiveLayout, 24, 16), 12, 8);
-        expect(next.widgets).toEqual(defaultLiveLayout.widgets);
+        const next = recomputeGrid(recomputeGrid(defaultLiveLayout(), 24, 16), 12, 8);
+        expect(next.widgets).toEqual(defaultLiveLayout().widgets);
     });
 
     it("moves a widget that lands on another down to free rows", () => {
@@ -42,7 +42,7 @@ describe("layoutConflicts", () => {
 
 describe("distributeWidgets", () => {
     it("splits a row into equal widths", () => {
-        const next = distributeWidgets(defaultLiveLayout, "organizers", "row");
+        const next = distributeWidgets(defaultLiveLayout(), "organizers", "row");
         if (typeof next === "string") throw new Error(next);
         expect(next.widgets.filter(widget => widget.y === 8).map(({x, w}) => [x, w])).toEqual([[1, 6], [7, 6]]);
     });
@@ -70,13 +70,13 @@ describe("distributeWidgets", () => {
 
 describe("palette and drop", () => {
     it("does not offer the A/D table", () => {
-        const types = livePaletteItems.map(entry => entry.type);
+        const types = livePaletteItems().map(entry => entry.type);
         expect(types).not.toContain("ad_table");
         expect(types).toContain("timer");
     });
 
     it("offers logos as one block (a fixed row or a carousel with any caption)", () => {
-        expect(livePaletteItems.filter(entry => entry.type === "logos").map(entry => entry.props.mode)).toEqual(["fixed"]);
+        expect(livePaletteItems().filter(entry => entry.type === "logos").map(entry => entry.props.mode)).toEqual(["fixed"]);
     });
 
     it("names a logos widget by its title", () => {
@@ -85,8 +85,8 @@ describe("palette and drop", () => {
     });
 
     it("shows the timer in the default layout and the classic preset", () => {
-        expect(defaultLiveLayout.widgets.some(widget => widget.type === "timer")).toBe(true);
-        const classic = applyLiveTemplate(defaultLiveLayout, "classic", "running");
+        expect(defaultLiveLayout().widgets.some(widget => widget.type === "timer")).toBe(true);
+        const classic = applyLiveTemplate(defaultLiveLayout(), "classic", "running");
         expect(classic.widgets.some(widget => widget.type === "timer")).toBe(true);
         expect(layoutConflicts(classic).size).toBe(0);
     });
@@ -94,7 +94,7 @@ describe("palette and drop", () => {
     it("places a dropped widget at the cell, clamped inside the grid", () => {
         const empty = layoutOf([]);
         expect(widgetAt(empty, "chart", 11, 7)).toMatchObject({x: 9, y: 6, w: 4, h: 3});
-        expect(widgetAt(defaultLiveLayout, "qr", 2, 2)).toBeNull();
+        expect(widgetAt(defaultLiveLayout(), "qr", 2, 2)).toBeNull();
     });
 });
 

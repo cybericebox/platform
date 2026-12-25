@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef, useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import type {LabLifecycle} from "@/api/labLifecycle";
@@ -7,13 +8,13 @@ import {apiErrorMessage, overloadedMessage} from "@/api/apiErrors";
 import {ParticipantChallengeError, restartOwnLab, stopOwnLab} from "@/api/participantChallenges";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {labLifecycleKey, rememberLab, reconcileBoard} from "./labLifecycleCache";
 import type {OwnBoard} from "@/api/participantChallenges";
 
 type Operation = {action: "stop" | "restart"; eventID: string; labID: string; revision: string; key: string};
 
 export function LabControls({eventID, lab, onRefresh}: {eventID: string; lab: LabLifecycle; onRefresh: () => void}) {
+    const t = useT()
     const client = useQueryClient();
     const [confirm, setConfirm] = useState(false);
     const [busy, setBusy] = useState(false);

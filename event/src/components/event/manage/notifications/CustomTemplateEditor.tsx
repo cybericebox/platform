@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useDraftRouter as useRouter} from "@/components/event/manage/manualDraft";
 import {useRevealFirstError} from "@/components/event/manage/useRevealFirstError";
 
@@ -18,7 +19,6 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 import {useManager} from "../ManagerShell";
@@ -33,14 +33,15 @@ type Channel = "email" | "in_app";
 
 // The templates page a custom template is opened from: its address, its title and the channel a new template starts on.
 const pages: Record<Channel, {basePath: string; title: string}> = {
-    email: {basePath: "/manage/email", title: "manage.email.title"},
-    in_app: {basePath: "/manage/notifications", title: "manage.notifications.title"},
+    email: {basePath: "/manage/email", title: "manage.nav.emailTemplates"},
+    in_app: {basePath: "/manage/notifications", title: "manage.nav.notificationsOnSite"},
 };
 
 // One custom template (a saved broadcast message, not bound to any platform action): a name and the very fields of
 // the broadcast composer, with the channels of a broadcast and no action or trigger settings. `templateID` undefined
 // is a new template; `channel` is the templates page it belongs to.
 export function CustomTemplateEditor({templateID, channel}: {templateID?: string; channel: Channel}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const page = pages[channel];
@@ -49,7 +50,7 @@ export function CustomTemplateEditor({templateID, channel}: {templateID?: string
         enabled: !!templateID, refetchOnWindowFocus: false, retry: false,
     });
     const back = <Link className="event-template-header__back" href={page.basePath}><ArrowLeft size={15} aria-hidden="true" /> {t(page.title)}</Link>;
-    if (!canManage) return <div className="event-manage-settings">{back}<EmptyState message={t("manage.customTemplates.viewerCannotEdit")} /></div>;
+    if (!canManage) return <div className="event-manage-settings">{back}<EmptyState picture="list" message={t("manage.customTemplates.viewerCannotEdit")} /></div>;
     if (templateID && query.isPending) return <EventLoading event={event} label={t("manage.customTemplates.loadingOne")} />;
     if (templateID && query.isError) return <div className="event-manage-settings">{back}<EventLoadError message={t("manage.customTemplates.loadOneError")} error={query.error} onRetry={() => void query.refetch()} /></div>;
     // A saved template remounts the form only when another template is opened, never after its own save.
@@ -57,6 +58,7 @@ export function CustomTemplateEditor({templateID, channel}: {templateID?: string
 }
 
 function TemplateForm({event, back, basePath, channel, saved: loaded}: {event: PublicEventInfo; back: React.ReactNode; basePath: string; channel: Channel; saved: BroadcastTemplateRecord | null}) {
+    const t = useT()
     const eventID = event.EventID;
     const router = useRouter();
     const queryClient = useQueryClient();

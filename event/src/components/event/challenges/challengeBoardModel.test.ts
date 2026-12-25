@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
 import {
-    attemptsLeft, NO_SPEND, spendAttempt, buildGroups, formatFileSize, formatPoints, lockedLabel, missingMembers,
+    attemptsLeft, NO_SPEND, spendAttempt, formatFileSize, formatPoints, lockedLabel, missingMembers,
     solvedCount, solvesLabel,
     applyBoardFilters, boardFilterSearch, boardStatus, DEFAULT_BOARD_FILTERS, parseBoardFilters, UNSTAGED,
 } from "./challengeBoardModel";
@@ -10,7 +10,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 function challenge(n: number, group: number, extra: Partial<OwnChallenge> = {}): OwnChallenge {
     return challengeSchema.parse({
         ID: uuid(900 + n), EventChallengeID: uuid(n), Snapshot: {name: `Task ${n}`, difficulty: "easy"},
-        Readiness: 2, SolvedAt: null, Points: n * 100, Order: 10 - n, GroupID: uuid(group), GroupName: `G${group}`, GroupOrder: group,
+        Readiness: 2, SolvedAt: null, Points: n * 100, Order: 10 - n, ModuleName: `G${group}`,
         ...extra,
     });
 }
@@ -30,12 +30,6 @@ describe("challenge board model", () => {
         expect(formatFileSize(2048)).toBe("2 КБ");
         expect(formatFileSize(1_468_006)).toBe("1,4 МБ");
         expect(formatFileSize(52_428_800)).toBe("50 МБ");
-    });
-
-    it("groups by group order and keeps the organizer's task order", () => {
-        const groups = buildGroups([challenge(1, 2), challenge(2, 1), challenge(3, 1)]);
-        expect(groups.map(item => item.name)).toEqual(["G1", "G2"]);
-        expect(groups[0].challenges.map(item => item.Snapshot.name)).toEqual(["Task 3", "Task 2"]);
     });
 
     it("counts solved tasks", () => {
@@ -90,15 +84,14 @@ describe("attempts left", () => {
 });
 
 describe("board filters", () => {
-    const open = {ID: uuid(1), Name: "Open", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", Returnable: false, State: "open" as const};
-    const closed = {ID: uuid(2), Name: "Closed", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", Returnable: true, State: "closed" as const};
+    const open = {ID: uuid(1), Name: "Open", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", State: "open" as const};
+    const closed = {ID: uuid(2), Name: "Closed", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", State: "closed" as const};
     const stages = [closed, open];
     const unstaged = challenge(1, 1);
     const inOpen = challenge(2, 1, {StageID: open.ID});
     const inClosed = challenge(3, 1, {StageID: closed.ID, Closed: true});
     const solvedInClosed = challenge(4, 1, {StageID: closed.ID, Closed: true, SolvedAt: "2026-10-01T09:00:00Z"});
-    const practice = challenge(5, 1, {StageID: closed.ID, Practice: true});
-    const all = [unstaged, inOpen, inClosed, solvedInClosed, practice];
+    const all = [unstaged, inOpen, inClosed, solvedInClosed];
 
     it("defaults to 'All' so a just-solved task stays; 'Open' narrows to the unsolved, not closed", () => {
         expect(DEFAULT_BOARD_FILTERS.status).toBe("");
@@ -109,40 +102,33 @@ describe("board filters", () => {
     it("'Open' means can be solved now: no locked tasks, no tasks of a stage that is closed or not open yet", () => {
         const locked = challenge(7, 1, {Locked: true});
         const future = challenge(8, 1, {StageID: uuid(99)});
-        const returnable = challenge(9, 1, {StageID: closed.ID});
-        const pool = [unstaged, inOpen, locked, future, returnable];
+        const afterClose = challenge(9, 1, {StageID: closed.ID});
+        const pool = [unstaged, inOpen, locked, future, afterClose];
         expect(applyBoardFilters(pool, {...DEFAULT_BOARD_FILTERS, status: "open"}, stages)).toEqual([unstaged, inOpen]);
         expect(applyBoardFilters(pool, DEFAULT_BOARD_FILTERS, stages)).toEqual(pool);
-        expect(applyBoardFilters(pool, {...DEFAULT_BOARD_FILTERS, status: "closed"}, stages)).toEqual([returnable]);
+        expect(applyBoardFilters(pool, {...DEFAULT_BOARD_FILTERS, status: "closed"}, stages)).toEqual([afterClose]);
     });
 
     it("narrows by stage, including the sets without one", () => {
         const wide = {...DEFAULT_BOARD_FILTERS, status: "" as const};
-        expect(applyBoardFilters(all, {...wide, stage: closed.ID})).toEqual([inClosed, solvedInClosed, practice]);
+        expect(applyBoardFilters(all, {...wide, stage: closed.ID})).toEqual([inClosed, solvedInClosed]);
         expect(applyBoardFilters(all, {...wide, stage: UNSTAGED})).toEqual([unstaged]);
     });
 
-    it("status: solved is the team's (any lock, a practice solve too), closed is locked and unsolved, open is the rest", () => {
+    it("status: solved is the team's (any lock), closed is locked and unsolved, open is the rest", () => {
         expect(boardStatus(unstaged)).toBe("open");
         expect(boardStatus(inClosed)).toBe("closed");
         expect(boardStatus(solvedInClosed)).toBe("solved");
-        expect(boardStatus(practice)).toBe("solved");
         const wide = {...DEFAULT_BOARD_FILTERS, status: "" as const};
-        expect(applyBoardFilters(all, {...wide, status: "solved"})).toEqual([solvedInClosed, practice]);
+        expect(applyBoardFilters(all, {...wide, status: "solved"})).toEqual([solvedInClosed]);
         expect(applyBoardFilters(all, {...wide, status: "closed"})).toEqual([inClosed]);
         expect(applyBoardFilters(all, {...wide, status: "open"}, stages)).toEqual([unstaged, inOpen]);
-    });
-
-    it("groups with no visible task vanish: groups are built from the filtered tasks", () => {
-        const other = challenge(6, 2, {StageID: closed.ID, Closed: true});
-        const shown = buildGroups(applyBoardFilters([unstaged, other], {...DEFAULT_BOARD_FILTERS, status: "open"}, stages));
-        expect(shown.map(group => group.name)).toEqual(["G1"]);
     });
 
     it("keeps the filters in the URL and leaves the defaults and other parameters alone", () => {
         expect(parseBoardFilters("")).toEqual(DEFAULT_BOARD_FILTERS);
         expect(parseBoardFilters("?category=old")).toEqual(DEFAULT_BOARD_FILTERS);
-        const filters = {stage: closed.ID, status: "closed" as const, group: [uuid(7)]};
+        const filters = {stage: closed.ID, status: "closed" as const};
         const search = boardFilterSearch("?x=1", filters);
         expect(parseBoardFilters(search)).toEqual(filters);
         expect(search).toContain("x=1");
@@ -153,11 +139,8 @@ describe("board filters", () => {
     });
 });
 
-it("combines repeated group parameters with OR, status and stage with AND", () => {
- const first=challenge(1,1,{StageID:uuid(91)});const second=challenge(2,2,{StageID:uuid(91)});const third=challenge(3,3,{StageID:uuid(91)});const otherStage=challenge(4,1,{StageID:uuid(92)});
- const filters=parseBoardFilters(`?group=${uuid(1)}&group=${uuid(2)}&group=${uuid(1)}&stage=${uuid(91)}`);
- expect(filters.group).toEqual([uuid(1),uuid(2)]);
- expect(applyBoardFilters([first,second,third,otherStage],filters)).toEqual([first,second]);
- expect(parseBoardFilters(boardFilterSearch("?keep=1",filters))).toEqual(filters);
- expect(boardFilterSearch("?group=old&category=legacy",DEFAULT_BOARD_FILTERS)).toBe("");
+it("opens a link that names groups as if it named none, and drops them from the address", () => {
+    const filters = parseBoardFilters(`?group=${uuid(1)}&group=${uuid(2)}&stage=${uuid(91)}`);
+    expect(filters).toEqual({stage: uuid(91), status: ""});
+    expect(boardFilterSearch("?group=old&category=legacy", DEFAULT_BOARD_FILTERS)).toBe("");
 });

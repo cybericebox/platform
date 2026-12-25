@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState, type ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getClientEventInfo} from "@/api/clientEventInfo";
@@ -11,9 +12,10 @@ import {useEventFavicon} from "../useEventFavicon";
 import {OutageShell} from "../OutageShell";
 import {EventUnavailableScreen} from "../EventUnavailableScreen";
 import {loadFailure} from "@/utils/loadFailure";
-import {t} from "@/i18n/t";
+import {applyEventTheme} from "@/utils/applyEventTheme";
 
 export function ManagerBootstrap({children}: {children: ReactNode}) {
+    const t = useT()
     const event = useQuery({
         queryKey: ["event-manager-public-info"],
         queryFn: getClientEventInfo,
@@ -25,11 +27,7 @@ export function ManagerBootstrap({children}: {children: ReactNode}) {
 
     useEffect(() => {
         if (!event.data) return;
-        const root = document.documentElement;
-        root.style.setProperty("--ev-brand", event.data.Theme.Brand);
-        root.style.setProperty("--ev-accent-light", event.data.Theme.AccentLight);
-        root.style.setProperty("--ev-accent-dark", event.data.Theme.AccentDark);
-        root.style.setProperty("--ev-accent-live", event.data.Theme.AccentLive);
+        applyEventTheme(event.data.Theme);
     }, [event.data]);
 
     // Every /manage page carries «Event | Cyber ICE Box»; the route's own metadata
@@ -45,7 +43,7 @@ export function ManagerBootstrap({children}: {children: ReactNode}) {
         const observer = new MutationObserver(apply);
         observer.observe(document.head, {subtree: true, childList: true, characterData: true});
         return () => observer.disconnect();
-    }, [eventName, section]);
+    }, [t, eventName, section]);
 
     if (event.isPending) return <EventLoading full label={t("manage.shell.loadingEvent")} />;
     if (event.isError) {
@@ -57,7 +55,7 @@ export function ManagerBootstrap({children}: {children: ReactNode}) {
         // visitor, and a redirect would reveal that it exists: one neutral screen for all three.
         // (An unknown event address answers without CORS headers; the query turns that into a 404.)
         if (failure === "notFound") return <EventUnavailableScreen />;
-        return <EventErrorScreen page body={t("error.load.body")} error={event.error} onRetry={() => void event.refetch()} />;
+        return <OutageShell manage><EventErrorScreen page body={t("error.load.body")} error={event.error} onRetry={() => void event.refetch()} /></OutageShell>;
     }
     return <EventBrandProvider logoURL={event.data.LogoURL} faviconURL={event.data.FaviconURL}><ManagerShell event={event.data} onSection={setSection}>{children}</ManagerShell></EventBrandProvider>;
 }

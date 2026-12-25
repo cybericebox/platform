@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState, useSyncExternalStore} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {ClientEventInfoError, getClientEventInfo} from "@/api/clientEventInfo";
@@ -9,6 +10,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import type {LiveScreenStart} from "@/api/liveScreenServer";
 import {LiveFailure, LiveLinkClosed, LiveLinkNotFound, LiveScreen, LiveState} from "./LiveScreen";
 import {useLiveRetry} from "./liveRecovery";
+import {usePartNamesAtTheirTime} from "./usePartNamesAtTheirTime";
 import "./live.css";
 import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -41,6 +43,7 @@ function linkStatus(error: unknown): number | null {
 // a missing event is final. A temporary failure is retried here by itself
 // (nobody presses a button on a projector).
 function LiveLinkBootstrap({token, start}: {token: string; start?: LiveScreenStart}) {
+    const t = useT()
     const final = start?.kind === "closed" || start?.kind === "notFound";
     // A missing or unpublished event re-checks quietly once a minute and opens by itself once it is published.
     const [checking, setChecking] = useState(!final);
@@ -57,6 +60,12 @@ function LiveLinkBootstrap({token, start}: {token: string; start?: LiveScreenSta
         refetchInterval: query => linkStatus(query.state.error) === 404 && !query.state.data ? liveNotFoundRecheckMs : liveEventRefreshMs,
     });
     useEffect(() => {if (screen.data) applyEventTheme(screen.data.Event);}, [screen.data]);
+    usePartNamesAtTheirTime({
+        queryKey: ["event-live-link", token], screen: screen.data, readAt: screen.dataUpdatedAt,
+        read: (at, signal) => getLiveScreenByLink(token, at, signal),
+        lostOn: error => linkStatus(error) === 403 || linkStatus(error) === 404,
+        onLost: () => void screen.refetch(),
+    });
     const status = linkStatus(screen.error);
     const closed = start?.kind === "closed" || status === 403;
     // A missing or unpublished event (404) is final; only a temporary failure (network, 5xx) retries.
@@ -90,6 +99,7 @@ function useFragmentMigration(): boolean {
 }
 
 export function LiveBootstrap({link}: {link?: {token: string; start: LiveScreenStart}}) {
+    const t = useT()
     const migrating = useFragmentMigration();
     if (link) return <LiveLinkBootstrap token={link.token} start={link.start} />;
     if (migrating) return <LiveState><EventLoading label={t("live.link.checking")} /></LiveState>;
@@ -101,6 +111,7 @@ export function LiveBootstrap({link}: {link?: {token: string; start: LiveScreenS
 // read through the browser session (works before publication). Participants
 // and guests have the results page instead.
 function LiveStaffBootstrap() {
+    const t = useT()
     const event = useQuery({queryKey: ["event-live-info"], queryFn: getClientEventInfo, retry: false, refetchOnWindowFocus: false, refetchInterval: liveEventRefreshMs});
     const access = useQuery({
         queryKey: ["event-management-access", event.data?.EventID], queryFn: () => getManageAccess(event.data!.EventID),
@@ -120,7 +131,7 @@ function LiveStaffBootstrap() {
         if (event.isError && !event.data && loadFailure(event.error) === "notFound") return <EventUnavailableScreen />;
         // The event is visible, the live screen is not: sign in, or no rights for it.
         if (status === 401) return <SignInRedirect event={event.data} />;
-        if (status === 403) return <NoAccessScreen title={t("live.forbidden.title")} homeHref="/" />;
+        if (status === 403) return <NoAccessScreen event={event.data} title={t("live.forbidden.title")} homeHref="/" />;
         return <LiveFailure event={event.data} message={t("live.openFailed.title")} error={failed} retryIn={retryIn} onRetry={retryStaff} />;
     }
     if (!event.data || !access.data) return <LiveState event={event.data}><EventLoading event={event.data} label={t("live.checkingAccess")} /></LiveState>;

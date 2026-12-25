@@ -114,6 +114,15 @@ describe("table and solves options", () => {
         expect(liveTableSource(teams, {offset: 2}).offset).toBe(0);
     });
 
+    it("does not take the penalty of a hint for a solve", () => {
+        const penalty = {EventTeamID: id(2), EventChallengeID: id(102), ChallengeName: "Quiz", Points: -10, SolvedAt: "2026-10-20T07:10:00Z"};
+        const timeline = [penalty, ...results.Timeline];
+        expect(liveSolveItems(timeline, "first", 5).map(item => item.ChallengeName)).not.toContain("Quiz");
+        expect(liveSolveItems(timeline, "recent", 9)).toHaveLength(results.Timeline.length);
+        const facts = liveFacts(["solves", "solvedTasks", "firstBlood"], event, {...results, Timeline: timeline});
+        expect(facts).toEqual(liveFacts(["solves", "solvedTasks", "firstBlood"], event, results));
+    });
+
     it("lists the first solve of each task, newest first", () => {
         expect(liveSolveItems(results.Timeline, "first", 5).map(item => [item.EventTeamID, item.ChallengeName])).toEqual([[id(1), "Crypto: RSA Oracle"], [id(2), "Web: Login Bypass"]]);
         expect(liveSolveItems(results.Timeline, "recent", 2).map(item => item.SolvedAt)).toEqual(["2026-10-20T08:52:00Z", "2026-10-20T07:40:00Z"]);
@@ -144,7 +153,7 @@ describe("per-block text size and caption", () => {
 
     it("warns when a smaller size drops a block below the floors, and when a larger one does not fit", () => {
         // 1600×900: M reads above the projector floors, S falls under them.
-        const table = {...defaultLiveLayout, screen: {...defaultLiveLayout.screen, width: 1600, height: 900}, widgets: [{id: "t", type: "table" as const, x: 1, y: 1, w: 4, h: 6, props: {textSize: "s"}}]};
+        const table = {...defaultLiveLayout(), screen: {...defaultLiveLayout().screen, width: 1600, height: 900}, widgets: [{id: "t", type: "table" as const, x: 1, y: 1, w: 4, h: 6, props: {textSize: "s"}}]};
         expect(liveTextWarnings(table).some(item => item.kind === "floor")).toBe(true);
         expect(liveTextWarnings({...table, widgets: [{...table.widgets[0], props: {textSize: "m"}}]})).toEqual([]);
         const crowded = livePreviewLayout({...table, widgets: [{...table.widgets[0], h: 3, props: {textSize: "xl", rowsPerPage: 8}}]}, "720");
@@ -163,10 +172,10 @@ describe("per-block text size and caption", () => {
 
 describe("stages block fit (I3)", () => {
     const hour = 3600_000, base = Date.parse("2026-10-20T07:00:00Z");
-    const stagesOf = (count: number, name = (i: number) => `Етап ${i + 1}`) => Array.from({length: count}, (_, i) => ({
+    const stagesOf = (count: number, name = (i: number) => `Частина ${i + 1}`) => Array.from({length: count}, (_, i) => ({
         Name: name(i), OpensAt: new Date(base + i * hour).toISOString(), ClosesAt: new Date(base + (i + 0.9) * hour).toISOString(),
     }));
-    const stageLayout = (w: number, h: number) => livePreviewLayout({...defaultLiveLayout, widgets: [{id: "s", type: "stages", x: 1, y: 2, w, h, props: {}}]}, "720");
+    const stageLayout = (w: number, h: number) => livePreviewLayout({...defaultLiveLayout(), widgets: [{id: "s", type: "stages", x: 1, y: 2, w, h, props: {}}]}, "720");
     const fits = (layout: ReturnType<typeof stageLayout>, stages: ReturnType<typeof stagesOf>) => liveTextWarnings(layout, "CTF", stages).filter(item => item.kind === "fit");
 
     it("is quiet for three stages in the template block", () => {
@@ -175,11 +184,11 @@ describe("stages block fit (I3)", () => {
 
     it("counts the real stages: 8 keep the floors in a 4×6 block at 720p, 10 do not", () => {
         expect(fits(stageLayout(4, 6), stagesOf(8))).toEqual([]);
-        expect(fits(stageLayout(4, 6), stagesOf(10)).map(item => item.text).join()).toMatch(/етапи \(10\)/);
+        expect(fits(stageLayout(4, 6), stagesOf(10)).map(item => item.text).join()).toMatch(/частини \(10\)/);
     });
 
     it("warns at 720p when long names do not fit a narrow block", () => {
-        expect(fits(stageLayout(3, 6), stagesOf(3, i => `Етап ${i + 1} · Реверс-інжиніринг і криптографія`))).toHaveLength(1);
+        expect(fits(stageLayout(3, 6), stagesOf(3, i => `Частина ${i + 1} · Реверс-інжиніринг і криптографія`))).toHaveLength(1);
     });
 
     it("never sizes the time line under the caption floor, nor the name under the body", () => {
@@ -210,7 +219,7 @@ describe("timer and table minors", () => {
     });
 
     it("warns about a timer in words that cannot fit", () => {
-        const layout = livePreviewLayout({...defaultLiveLayout, widgets: [{id: "t", type: "timer", x: 1, y: 1, w: 3, h: 1, props: {digits: "words"}}]}, "720");
+        const layout = livePreviewLayout({...defaultLiveLayout(), widgets: [{id: "t", type: "timer", x: 1, y: 1, w: 3, h: 1, props: {digits: "words"}}]}, "720");
         expect(liveTextWarnings(layout).some(item => item.kind === "fit")).toBe(true);
         expect(liveTextWarnings({...layout, widgets: [{...layout.widgets[0], props: {}}]}).some(item => item.kind === "fit")).toBe(false);
     });

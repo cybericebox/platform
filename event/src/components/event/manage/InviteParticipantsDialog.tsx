@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useCallback, useId, useMemo, useRef, useState, type FormEvent} from "react";
@@ -40,6 +41,7 @@ export function InviteParticipantsDialog({eventID, open, onOpenChange, onSent, t
     team?: {ID: string; Name: string} | null;
     initialEmails?: string[];
 }) {
+    const t = useT()
     const id = useId();
     const [mode, setMode] = useSessionDraftState<"manual" | "csv">(`invite-${team?.ID ?? "participants"}-mode`, "manual", {dirty: () => false});
     const [chips, setChips] = useSessionDraftState<EmailChip[]>(`invite-${team?.ID ?? "participants"}-chips`, () => addChips([], initialEmails.map(email => ({email}))));

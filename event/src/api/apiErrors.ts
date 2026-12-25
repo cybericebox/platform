@@ -5,6 +5,7 @@ import {isOverloadError, parseRetryAfterSeconds} from "./retry";
 // The UI matches on objectCode*100 + detailCode so a changed HTTP class
 // (informCode) never breaks a message.
 export const ApiErrorCode = {
+    EventModified: 1103,
     RegistrationClosed: 1301,
     AlreadyParticipant: 1303,
     ParticipantFormRequired: 1309,
@@ -44,6 +45,8 @@ export const ApiErrorCode = {
     ExerciseNoForkSource: 1812,
     // A running stage: its prepared teams' stands are recreated only on confirmation.
     ExerciseStandsRunning: 1813,
+    // A big task may wait only for a big task of its own part or of a part for everybody that does not begin later: shown at the part field.
+    ExerciseAfterPart: 1820,
     ResultsHidden: 1213,
     ResultsParticipantsOnly: 1214,
     ResultsNotStarted: 1215,
@@ -69,10 +72,17 @@ export const ApiErrorCode = {
     BannerInvalid: 224,
     TemplateLinkInvalid: 225,
     AuthTooManyRequests: 428,
+    // Sign-in with an organizer's code.
+    EventCodeOff: 445,
+    EventCodeWrong: 446,
+    // An unfinished account: the event opens only after its step.
+    EventStepRequired: 448,
     NameInvalidCharacters: 304,
     AnswerTooLong: 1937,
     AttemptLimitInvalid: 1938,
     AttemptLimitReached: 1939,
+    // The chosen items are not those of the task any more (it was corrected meanwhile); no attempt is spent.
+    AnswerInvalid: 1942,
     ImageTooManyPixels: 1004,
     ImageUnreadable: 1005,
     PresetNested: 226,
@@ -85,12 +95,34 @@ export const ApiErrorCode = {
     StageNotDeletable: 1150,
     StageNeedsFinish: 1151,
     StageClosed: 1940,
+    // The organizers withdrew the question: it takes no answers and no hints.
+    QuestionWithdrawn: 1966,
+    // Requirements: an answer or a decision that does not fit the state, a reason that is empty or too long, and a count of people that changed since it was read.
+    RequirementLocked: 1331,
+    RequirementTransition: 1332,
+    RequirementReasonInvalid: 1333,
+    RequirementImpactChanged: 1334,
+    // A delivery rule is refused: the context names the field and the reason (a closed list).
+    EventFormRuleInvalid: 1335,
+    // Parts of the run: the unknown teams of a part, and the change that would take teams out of an open part (needs Confirm).
+    StageTeamsUnknown: 1192,
+    StageTeamsConfirm: 1193,
+    // The weight of a part that has begun changes the places: say so, and ask again with the confirmation.
+    RatingChangesPlaces: 1195,
+    // Who goes on from the rating: a reason the organizer may not give, and a rule that names neither or both of the places and the rating.
+    RatingReasonForbidden: 1196,
+    RatingPreviewInvalid: 1197,
     // The same idempotency key is still being processed (an answer, a Lab command): ask again shortly.
     AnswerInProgress: 1926,
+    // The preview laboratory is still starting: a wait, not a failure.
+    PreviewLabStarting: 2706,
     LabCommandInProgress: 2620,
 } as const;
 
 export type ApiErrorCodeValue = typeof ApiErrorCode[keyof typeof ApiErrorCode];
+
+// The account signed in with a code and still has to give its name or accept the documents.
+export const isProfileStepRequired = (error: unknown) => (error as {code?: unknown} | null | undefined)?.code === ApiErrorCode.EventStepRequired;
 
 export function errorDetailCode(code: number | undefined): number | undefined {
     return code === undefined ? undefined : code % 10000;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {t} from "@/i18n/t";
 import {goBack} from "./EventErrorScreen";
@@ -13,6 +14,7 @@ export function NotFoundScreen({title = t("error.notFound"), body = t("error.not
     body?: string;
     block?: boolean;
 }) {
+    const t = useT()
     return <ErrorPage mode={block ? "block" : "page"} code={404} title={title} text={body}>
         <Link className="ib-btn ib-btn--primary" href="/">{t("error.goHome")}</Link>
         <button type="button" className="ib-link" onClick={goBack}>{t("error.page.back")}</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useLayoutEffect, useRef, useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {RotateCcw, X} from "lucide-react";
@@ -14,9 +15,9 @@ import {EventButton} from "@/components/ui/EventButton";
 import {PreviewTaskPicker} from "@/components/event/manage/exercises/PreviewTaskPicker";
 import {getPublishedExercisePreview} from "@/api/manageChallenges";
 import type {PreviewSelection} from "@/api/managePreviewSettings";
-import {t} from "@/i18n/t";
 
 export function PreviewSettingsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const client = useQueryClient();
@@ -44,9 +45,8 @@ export function PreviewSettingsPage() {
     if (query.isPending) return <EventLoading event={event} />;
     if (query.isError || !query.data || !model) return <EventLoadError message={t("manage.previewSettings.loadFailed")} error={query.error} onRetry={() => void query.refetch()} />;
     const selected = model.Inherit ? query.data.DefaultSelections : model.Selections;
-    const groupName = model.GroupNameOverride ?? (query.data.DefaultGroupName || t("manage.previewSettings.defaultGroup"));
     const customDraft = (changes: Partial<PreviewSettingsDraft>): PreviewSettingsDraft => ({
-        Inherit: false, GroupNameOverride: groupName, Selections: [...selected], ...changes,
+        Inherit: false, Selections: [...selected], ...changes,
     });
     function select(item: PreviewCatalogItem, position: number) {
         const chosen = item.Variants.find(variant => variant.Position === position);
@@ -57,26 +57,25 @@ export function PreviewSettingsPage() {
             const existing = currentSelections.findIndex(x => x.ExerciseVersionID === item.ExerciseVersionID);
             const entry = {ExerciseVersionID: item.ExerciseVersionID, VariantID: chosen.ID, VariantIndex: chosen.Index, VariantPosition: position, Name: item.Name};
             const next = existing >= 0 ? currentSelections.map((x, index) => index === existing ? entry : x) : [...currentSelections, entry];
-            return {eventID, value: {...currentModel, Inherit: false, GroupNameOverride: currentModel.GroupNameOverride ?? (query.data!.DefaultGroupName || t("manage.previewSettings.defaultGroup")), Selections: next}};
+            return {eventID, value: {...currentModel, Inherit: false, Selections: next}};
         });
     }
     return <><form className="event-manage-settings" onSubmit={save}>
-        <header className="event-manage-heading"><div><h1>{t("manage.previewSettings.title")}</h1><p>{t("manage.previewSettings.description")}</p></div>
-            {canManage && (!model.Inherit || model.GroupNameOverride !== null) && <div className="event-manage-heading__actions"><button type="button" className="ib-btn event-preview-restore" onClick={() => update({Inherit: true, Selections: [], GroupNameOverride: null})}><RotateCcw aria-hidden="true" />{t("manage.previewSettings.restore")}</button></div>}
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.exercises")}</h1><p>{t("manage.previewSettings.description")}</p></div>
+            {canManage && !model.Inherit && <div className="event-manage-heading__actions"><button type="button" className="ib-btn event-preview-restore" onClick={() => update({Inherit: true, Selections: []})}><RotateCcw aria-hidden="true" />{t("manage.previewSettings.restore")}</button></div>}
         </header>
         <section className="event-manage-section">
-            <label className="event-manage-field"><span>{t("manage.previewSettings.groupName")}</span><input className="event-manage-input" value={groupName} readOnly={!canManage} required maxLength={100} onChange={change => update(customDraft({GroupNameOverride: change.target.value}))} /></label>
             {canManage && <PreviewTaskPicker eventID={eventID} selected={selected}
                 onRemove={versionID => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== versionID)}))}
                 onAdd={(item, position) => select(item, position)} onVariant={(item, position) => select(item, position)} />}
             <div className="event-part__actions event-preview-heading"><h2>{t(model.Inherit ? "manage.previewSettings.platformSet" : "manage.previewSettings.eventSet")}</h2></div>
-            {selected.length === 0 ? <EmptyState compact className="event-preview-selection-empty" message={t("manage.previewSettings.empty")} /> : <ul className="event-preview-selection">{selected.map(item => <li key={item.ExerciseVersionID} className={item.Reason ? "is-unavailable" : undefined}>
+            {selected.length === 0 ? <EmptyState picture="list" className="event-preview-selection-empty" message={t("manage.previewSettings.empty")} /> : <ul className="event-preview-selection">{selected.map(item => <li key={item.ExerciseVersionID} className={item.Reason ? "is-unavailable" : undefined}>
                 <div className="event-preview-selection__item">
                     <PreviewExerciseDetails eventID={eventID} item={item} />
                     {/* A dynamic task the event cannot run (no infrastructure) stays listed, with why. */}
                     {item.Reason && <p className="event-preview-selection__reason">{t(`manage.previewSettings.unavailableReason.${item.Reason}`)}</p>}
                 </div>
-                {canManage && <button type="button" className="ib-icon-btn" aria-label={t("manage.previewSettings.remove", {name: item.Name || item.ExerciseVersionID})} onClick={() => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID)}))}><X aria-hidden="true" /></button>}
+                {canManage && <button type="button" className="ib-icon-btn event-danger-icon" aria-label={t("manage.previewSettings.remove", {name: item.Name || item.ExerciseVersionID})} onClick={() => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID)}))}><X aria-hidden="true" /></button>}
             </li>)}</ul>}
         </section>
         {saveError && <p role="alert" className="event-pp-field__error">{t("manage.previewSettings.saveFailed")}</p>}
@@ -86,6 +85,7 @@ export function PreviewSettingsPage() {
 }
 
 function PreviewExerciseDetails({eventID, item}: {eventID: string; item: PreviewSelection}) {
+    const t = useT()
     const [open, setOpen] = useState(false);
     const preview = useQuery({queryKey: ["event-exercise-preview", eventID, item.ExerciseVersionID, item.VariantPosition ?? 0], queryFn: () => getPublishedExercisePreview(eventID, item.ExerciseVersionID, item.VariantPosition ?? 0), enabled: open});
     return <div><button className="ib-link" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{item.Name || item.ExerciseVersionID}</button>

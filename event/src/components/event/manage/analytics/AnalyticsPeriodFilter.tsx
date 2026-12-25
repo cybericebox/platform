@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId} from "react";
 import {RotateCcw} from "lucide-react";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
-import {t} from "@/i18n/t";
 import type {useAnalyticsPeriod} from "./useAnalyticsPeriod";
 import "./analytics.css";
 
@@ -13,6 +13,7 @@ import "./analytics.css";
 // `open` it means no limit (reports over registration and mail, which start
 // before the event does).
 export function AnalyticsPeriodFilter({period, open = false}: {period: ReturnType<typeof useAnalyticsPeriod>; open?: boolean}) {
+    const t = useT()
     const id = useId();
     return <div className="event-analytics-period" role="group" aria-label={t("manage.analytics.period.label")}>
         <div className="event-manage-field">

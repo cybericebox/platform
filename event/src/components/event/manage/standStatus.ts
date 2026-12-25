@@ -4,13 +4,13 @@ import {t} from "@/i18n/t";
 
 export type StatusTone = "neutral" | "progress" | "ok" | "danger";
 
-export const standStatusLabel: Record<StandStatus, string> = {
+export const standStatusLabel = (): Record<StandStatus, string> => ({
     not_deployed: t("manage.stand.status.notDeployed"),
     creating: t("manage.stand.status.creating"),
     ready: t("manage.stand.status.ready"),
     failed: t("manage.stand.status.failed"),
     removed: t("manage.stand.status.removed"),
-};
+});
 
 export const standStatusTone: Record<StandStatus, StatusTone> = {
     not_deployed: "neutral",
@@ -20,12 +20,12 @@ export const standStatusTone: Record<StandStatus, StatusTone> = {
     removed: "neutral",
 };
 
-export const labStatusLabel: Record<LabStatus, string> = {
+export const labStatusLabel = (): Record<LabStatus, string> => ({
     pending: t("manage.stand.status.creating"),
     ready: t("manage.stand.status.ready"),
     failed: t("manage.stand.status.failed"),
     removed: t("manage.stand.status.removed"),
-};
+});
 
 export const labStatusTone: Record<LabStatus, StatusTone> = {
     pending: "progress",
@@ -34,11 +34,25 @@ export const labStatusTone: Record<LabStatus, StatusTone> = {
     removed: "neutral",
 };
 
-export const readinessLabel = {preparing: t("manage.stand.readiness.preparing"), ready: t("manage.stand.readiness.ready"), available: t("manage.stand.readiness.available")} as const;
+export const readinessLabel = () => ({preparing: t("manage.stand.readiness.preparing"), ready: t("manage.stand.readiness.ready"), available: t("manage.stand.readiness.available")} as const);
 
 export function standTeamName(stand: Pick<ManageStand, "Moderators" | "TeamName" | "TeamID">): string {
     if (stand.Moderators) return t("manage.stand.moderatorsTeam");
     return stand.TeamName || stand.TeamID.slice(0, 8);
+}
+
+// The stored reason of a failed lab starts with a fixed phrase of the stand engine, followed for an image by its
+// name. The organiser reads the same words as on «Зараз»; anything unknown is the general one.
+const reasonPrefixes: [string, string][] = [
+    ["ImageUnavailable", "image_unavailable"], ["Laboratory status unavailable", "status_unavailable"], ["Topology unavailable", "topology_unavailable"],
+    ["Bootstrap resolution failed", "bootstrap_failed"], ["Deploy failed", "deploy_failed"],
+];
+
+export function standReasonLabel(reason: string): string {
+    const found = reasonPrefixes.find(([prefix]) => reason.startsWith(prefix));
+    if (!found) return t("manage.now.reason.lab_failed");
+    const image = found[1] === "image_unavailable" ? reason.slice(found[0].length).replace(/^:/, "").trim() : "";
+    return t(`manage.now.reason.${found[1]}`) + (image ? ` (${image})` : "");
 }
 
 // A stand can be recreated only while it exists in Laboratory.

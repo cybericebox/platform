@@ -34,19 +34,21 @@ describe("error pages", () => {
     it("error boundary is the block inside the shell: code, no footer, no brand", () => {
         const html = renderToStaticMarkup(<EventBrandProvider logoURL="https://cdn.example/logo.png" name="Кубок CTF"><ErrorPage error={error} retry={noop} /></EventBrandProvider>);
         expect(html).toContain("ib-error--block");
-        expect(html).toContain(">500<");
+        expect(html).toContain('data-state-picture="torn"');
         expect(html).not.toContain("ib-error__footer");
         expect(html).not.toContain("logo.png");
         expect(html).toContain("ib-btn ib-btn--primary");
     });
 
-    it("global error renders its own document with the platform crest", () => {
+    it("global error renders its own document with the site header and the platform crest", () => {
         const html = renderToStaticMarkup(<GlobalError error={error} retry={noop} />);
         expect(html).toMatch(/^<html lang="uk"/);
         expect(html).toContain("<title>Не вдалося завантажити сторінку</title>");
         expect(html).toContain(">Спробувати ще раз<");
-        expect(html).toContain("ib-error--page");
-        expect(html).toContain("ib-error__footer");
+        // inside the site frame: until the event is read, the bare bar with the platform crest
+        expect(html).toContain("ib-navbar");
+        expect(html).toContain("<h1");
+        expect(html).not.toContain("ib-error__footer");
         expect(html).toContain("crest-128");
         expect(html).toContain('href="mailto:')
         expect(html).not.toContain("secret stack detail");

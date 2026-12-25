@@ -2,12 +2,12 @@ import type {LiveLayout, LiveWidget} from "@/api/manageLive";
 import {apiOrigin} from "@/utils/origins";
 import {t, tPlural} from "@/i18n/t";
 
-export const liveWidgetLabels: Record<LiveWidget["type"], string> = {
+export const liveWidgetLabels = (): Record<LiveWidget["type"], string> => ({
     title: t("live.widget.title"), timer: t("live.widget.timer"), chart: t("live.widget.chart"), table: t("live.widget.table"),
     ad_table: t("live.widget.ad_table"), logos: t("live.widget.logos"), solves: t("live.widget.solves"),
     announcement: t("live.widget.announcement"), qr: t("live.widget.qr"),
     podium: t("live.widget.podium"), facts: t("live.widget.facts"), stages: t("live.widget.stages"), clock: t("live.widget.clock"),
-};
+});
 
 // Widgets offered in the palette: a type with starting props and the cells
 // its preview thumbnail shows. Logos are one block: a fixed row or a
@@ -17,21 +17,21 @@ export const liveWidgetLabels: Record<LiveWidget["type"], string> = {
 export const livePaletteGroups = ["results", "time", "info"] as const;
 export type LivePaletteGroup = typeof livePaletteGroups[number];
 export type LivePaletteItem = {key: string; type: LiveWidget["type"]; group: LivePaletteGroup; label: string; description: string; props: LiveWidget["props"]; preview: {w: number; h: number}};
-export const livePaletteItems: LivePaletteItem[] = [
-    {key: "title", type: "title", group: "info", label: liveWidgetLabels.title, description: t("manage.live.paletteDescription.title"), props: {}, preview: {w: 4, h: 1}},
-    {key: "timer", type: "timer", group: "time", label: liveWidgetLabels.timer, description: t("manage.live.paletteDescription.timer"), props: {}, preview: {w: 3, h: 1}},
-    {key: "chart", type: "chart", group: "results", label: liveWidgetLabels.chart, description: t("manage.live.paletteDescription.chart"), props: {}, preview: {w: 6, h: 4}},
-    {key: "table", type: "table", group: "results", label: liveWidgetLabels.table, description: t("manage.live.paletteDescription.table"), props: {}, preview: {w: 4, h: 4}},
-    {key: "logos", type: "logos", group: "info", label: liveWidgetLabels.logos, description: t("manage.live.paletteDescription.logos"), props: {mode: "fixed"}, preview: {w: 4, h: 1}},
-    {key: "podium", type: "podium", group: "results", label: liveWidgetLabels.podium, description: t("manage.live.paletteDescription.podium"), props: {}, preview: {w: 6, h: 3}},
+export const livePaletteItems = (): LivePaletteItem[] => [
+    {key: "title", type: "title", group: "info", label: liveWidgetLabels().title, description: t("manage.live.paletteDescription.title"), props: {}, preview: {w: 4, h: 1}},
+    {key: "timer", type: "timer", group: "time", label: liveWidgetLabels().timer, description: t("manage.live.paletteDescription.timer"), props: {}, preview: {w: 3, h: 1}},
+    {key: "chart", type: "chart", group: "results", label: liveWidgetLabels().chart, description: t("manage.live.paletteDescription.chart"), props: {}, preview: {w: 6, h: 4}},
+    {key: "table", type: "table", group: "results", label: liveWidgetLabels().table, description: t("manage.live.paletteDescription.table"), props: {}, preview: {w: 4, h: 4}},
+    {key: "logos", type: "logos", group: "info", label: liveWidgetLabels().logos, description: t("manage.live.paletteDescription.logos"), props: {mode: "fixed"}, preview: {w: 4, h: 1}},
+    {key: "podium", type: "podium", group: "results", label: liveWidgetLabels().podium, description: t("manage.live.paletteDescription.podium"), props: {}, preview: {w: 6, h: 3}},
     {key: "leaders", type: "podium", group: "results", label: t("live.preset.leaders"), description: t("manage.live.paletteDescription.leaders"), props: {variant: "cards", showRing: true, highlightTop: "medals"}, preview: {w: 9, h: 3}},
-    {key: "facts", type: "facts", group: "info", label: liveWidgetLabels.facts, description: t("manage.live.paletteDescription.facts"), props: {}, preview: {w: 5, h: 2}},
-    {key: "solves", type: "solves", group: "results", label: liveWidgetLabels.solves, description: t("manage.live.paletteDescription.solves"), props: {}, preview: {w: 4, h: 3}},
+    {key: "facts", type: "facts", group: "info", label: liveWidgetLabels().facts, description: t("manage.live.paletteDescription.facts"), props: {}, preview: {w: 5, h: 2}},
+    {key: "solves", type: "solves", group: "results", label: liveWidgetLabels().solves, description: t("manage.live.paletteDescription.solves"), props: {}, preview: {w: 4, h: 3}},
     {key: "first", type: "solves", group: "results", label: t("live.preset.firstSolves"), description: t("manage.live.paletteDescription.first"), props: {mode: "first"}, preview: {w: 4, h: 3}},
-    {key: "stages", type: "stages", group: "time", label: liveWidgetLabels.stages, description: t("manage.live.paletteDescription.stages"), props: {}, preview: {w: 4, h: 3}},
-    {key: "clock", type: "clock", group: "time", label: liveWidgetLabels.clock, description: t("manage.live.paletteDescription.clock"), props: {}, preview: {w: 3, h: 1}},
-    {key: "announcement", type: "announcement", group: "info", label: liveWidgetLabels.announcement, description: t("manage.live.paletteDescription.announcement"), props: {}, preview: {w: 4, h: 1}},
-    {key: "qr", type: "qr", group: "info", label: liveWidgetLabels.qr, description: t("manage.live.paletteDescription.qr"), props: {}, preview: {w: 2, h: 2}},
+    {key: "stages", type: "stages", group: "time", label: liveWidgetLabels().stages, description: t("manage.live.paletteDescription.stages"), props: {}, preview: {w: 4, h: 3}},
+    {key: "clock", type: "clock", group: "time", label: liveWidgetLabels().clock, description: t("manage.live.paletteDescription.clock"), props: {}, preview: {w: 3, h: 1}},
+    {key: "announcement", type: "announcement", group: "info", label: liveWidgetLabels().announcement, description: t("manage.live.paletteDescription.announcement"), props: {}, preview: {w: 4, h: 1}},
+    {key: "qr", type: "qr", group: "info", label: liveWidgetLabels().qr, description: t("manage.live.paletteDescription.qr"), props: {}, preview: {w: 2, h: 2}},
 ];
 
 // The name of a placed widget: its own caption (a logos block: its title),
@@ -40,7 +40,7 @@ export function liveWidgetName(widget: LiveWidget): string {
     const own = widget.type === "logos" ? widget.props.title : widget.props.caption;
     if (typeof own === "string" && own.trim()) return own.trim();
     if (widget.type === "podium" && widget.props.variant === "cards") return t("live.preset.leaders");
-    return widget.type === "solves" && widget.props.mode === "first" ? t("live.preset.firstSolves") : liveWidgetLabels[widget.type];
+    return widget.type === "solves" && widget.props.mode === "first" ? t("live.preset.firstSolves") : liveWidgetLabels()[widget.type];
 }
 
 export const liveGridPresets = [{cols: 12, rows: 8}, {cols: 16, rows: 9}, {cols: 24, rows: 16}];
@@ -182,7 +182,7 @@ export function distributeWidgets(layout: LiveLayout, id: string, axis: Distribu
     }));
     const next = {...layout, widgets: layout.widgets.map(item => sized.get(item.id) ?? item)};
     const broken = [...sized.values()].find(item => liveWidgetMinimums[item.type][row ? "w" : "h"] > (row ? item.w : item.h));
-    if (broken) return tPlural("live.distribute.tooSmall", liveWidgetMinimums[broken.type][row ? "w" : "h"], {name: liveWidgetLabels[broken.type]});
+    if (broken) return tPlural("live.distribute.tooSmall", liveWidgetMinimums[broken.type][row ? "w" : "h"], {name: liveWidgetLabels()[broken.type]});
     if ([...sized.keys()].some(key => layoutConflicts(next).has(key) && !layoutConflicts(layout).has(key))) return t("live.distribute.overlap");
     return next;
 }

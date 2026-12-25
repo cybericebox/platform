@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useId, useMemo, useState, type CSSProperties, type FormEvent} from "react";
@@ -7,7 +8,8 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {RotateCcw} from "lucide-react";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {getManageConfig, ManageApiError, putManageAppearance} from "@/api/manage";
 import {BrandDraftField, useBrandDraft} from "@/components/event/manage/BrandDraftField";
 import {paletteFromLogo} from "@/components/event/manage/paletteFromLogo";
@@ -19,7 +21,6 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
-import {t} from "@/i18n/t";
 import {EventRichTextField} from "@/components/event/manage/EventRichTextField";
 import {emptyRichText, richTextHasContent, type ContentRichText} from "@/components/event/content/richTextState";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
@@ -33,6 +34,7 @@ const colorPattern = /^#[0-9a-fA-F]{6}$/;
 function ColorField({title, help, value, fallback, placeholder = fallback, onChange, disabled, optional = false}: {
     title: string; help: string; value: string; fallback: string; placeholder?: string; onChange: (value: string) => void; disabled: boolean; optional?: boolean;
 }) {
+    const t = useT()
     const inputID = useId();
     const error = !colorPattern.test(value) && !(optional && !value) ? t("manage.appearance.invalidColor") : "";
     return <div className="event-manage-field">
@@ -43,6 +45,7 @@ function ColorField({title, help, value, fallback, placeholder = fallback, onCha
 }
 
 export default function ManageAppearancePage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -92,7 +95,8 @@ export default function ManageAppearancePage() {
             root.style.setProperty("--ev-accent-live", result.Config.Theme.AccentLive);
             toast.success(t("manage.appearance.saved"));
         } catch (error) {
-            toastFailure(error, error instanceof ManageApiError && error.status === 409 ? t("manage.appearance.conflict") : t("manage.appearance.saveFailed"));
+            if (isVersionConflict(error)) toastConflict(t("manage.appearance.conflict"), () => {setEdit(null); setFooterEdit(null); void configQuery.refetch();});
+            else toastFailure(error, error instanceof ManageApiError && error.status === 409 ? t("manage.appearance.conflict") : t("manage.appearance.saveFailed"));
         } finally {setSaving(false);}
     }
 

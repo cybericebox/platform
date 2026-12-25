@@ -1,34 +1,26 @@
-// Server- and client-safe i18n wrapper.
-// Build-time JSON import — no runtime locale provider, no locale switching.
-//
-// Two catalogs are maintained: messages/en.json (source of truth for the key set)
-// and messages/uk.json (the ACTIVE language). The UI ships in Ukrainian; English
-// is kept in sync as the reference/fallback. To switch the active language, change
-// the `active` import below.
-import en from "../../messages/en.json"
-import uk from "../../messages/uk.json"
+// Server- and client-safe i18n wrapper. Everything here reads the language of the moment it is called (utils/language),
+// so t() stays synchronous. messages/en.json defines the key set and messages/uk.json carries the same keys (i18n.test).
+import type en from "../../messages/en.json"
 import {createElement, Fragment, type ReactNode} from "react"
+import {getLocale} from "@/utils/language"
 import {keepBrand} from "./brand"
-
-// `en` defines the canonical key set; `uk` is what users see.
-const active = uk as Record<string, string>
-const activeLocale = "uk"
-const fallback = en as Record<string, string>
+import {activeCatalog, type Catalog} from "./catalogs"
 
 type MessageKey = keyof typeof en
 
 export type MessageVars = Record<string, string | number>
 
-/**
- * Translate a message key to the active-language (Ukrainian) string.
- * Falls back to English, then to the key itself. `{name}` placeholders are
- * replaced with `vars.name`; unknown placeholders are left as is.
- */
-export function t(key: MessageKey | (string & {}), vars?: MessageVars): string {
-  const message = active[key] ?? fallback[key] ?? key
+/** A key in one catalog; the key itself if unknown. `{name}` placeholders are filled from `vars`, others are left as is. */
+export function translate(catalog: Catalog, key: string, vars?: MessageVars): string {
+  const message = catalog.messages[key] ?? key
   if (!vars) return keepBrand(message)
   return keepBrand(message.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in vars ? String(vars[name]) : match))
+}
+
+/** Translate a message key to the language shown. */
+export function t(key: MessageKey | (string & {}), vars?: MessageVars): string {
+  return translate(activeCatalog(), key, vars)
 }
 
 /**
@@ -68,15 +60,13 @@ export function tSegments(key: MessageKey | (string & {}), vars: Record<string, 
   ]
 }
 
-const pluralRules = new Intl.PluralRules(activeLocale)
-
 /**
  * Translate a counted message. Plural keys come in three forms — `key.one`,
  * `key.few`, `key.many` — in both catalogs (en repeats its plural in few/many).
  * `{count}` is always available to the message.
  */
 export function tPlural(key: string, count: number, vars?: MessageVars): string {
-  const category = pluralRules.select(count)
+  const category = new Intl.PluralRules(getLocale()).select(count)
   const form = category === "one" || category === "few" ? category : "many"
   return t(`${key}.${form}`, {count, ...vars})
 }

@@ -2,6 +2,7 @@ import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const signal = (type: string, group: string) => ({
@@ -9,7 +10,7 @@ const signal = (type: string, group: string) => ({
     description: t(`manage.notifications.signal.${type}.description`),
     group: t(`manage.notifications.group.${group}`),
 });
-export const signalLabels: Record<string, {title: string; description: string; group: string}> = {
+export const signalLabels = (): Record<string, {title: string; description: string; group: string}> => ({
     "participant.approval_registration.submitted": signal("participant.approval_registration.submitted", "registration"),
     "participant.approval_registration.approved": signal("participant.approval_registration.approved", "registration"),
     "participant.approval_registration.rejected": signal("participant.approval_registration.rejected", "registration"),
@@ -22,20 +23,25 @@ export const signalLabels: Record<string, {title: string; description: string; g
     "participant.event.start_reminder": signal("participant.event.start_reminder", "event"),
     "participant.event.finished": signal("participant.event.finished", "event"),
     "participant.event.results_published": signal("participant.event.results_published", "event"),
-};
+    "participant.fair_play.decision": signal("participant.fair_play.decision", "fairplay"),
+    "participant.fair_play.answer": signal("participant.fair_play.answer", "fairplay"),
+    "participant.requirement.reminder": signal("participant.requirement.reminder", "requirements"),
+    "participant.requirement.deadline_near": signal("participant.requirement.deadline_near", "requirements"),
+    "participant.requirement.overdue": signal("participant.requirement.overdue", "requirements"),
+});
 
-const otherGroup = t("manage.notifications.group.other");
+const otherGroup = () => t("manage.notifications.group.other");
 
 // Label of a notification type; an unknown type falls back to its raw name.
 export function signalLabel(signal: string): {title: string; description: string; group: string} {
-    return signalLabels[signal] ?? {title: signal, description: "", group: otherGroup};
+    return signalLabels()[signal] ?? {title: signal, description: "", group: otherGroup()};
 }
 
 // Types shown on a channel page come from the subscription rows of that
 // channel (the server omits rows that are never delivered), ordered like the
 // label map; unknown types go last.
 export function channelSignals(rows: {SignalType: string; Channel: string}[], channel: "in_app" | "email"): string[] {
-    const known = Object.keys(signalLabels);
+    const known = Object.keys(signalLabels());
     const rank = (signal: string) => {const index = known.indexOf(signal); return index === -1 ? known.length : index;};
     return [...new Set(rows.filter(row => row.Channel === channel).map(row => row.SignalType))]
         .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -54,23 +60,25 @@ export function signalGroups(signals: string[]): {group: string; signals: string
 
 const audienceSchema = z.object({kind: z.string()}).passthrough();
 const subscriptionSchema = z.object({
-    SignalType: z.string(), Channel: z.enum(["in_app", "email"]), Enabled: z.boolean(),
-    Audience: audienceSchema, Source: z.enum(["platform", "event"]), Required: z.boolean().default(false),
+    SignalType: z.string(), Channel: z.enum(["in_app", "email"]).catch("in_app"), Enabled: z.boolean(),
+    Audience: audienceSchema, Source: z.enum(["platform", "event"]).catch("platform"), Required: z.boolean().nullish().transform(value => value ?? false),
     // Per-signal options, e.g. days_before_start of the start reminder.
     Config: z.record(z.string(), z.unknown()).nullish().transform(config => config ?? {}),
 });
 const typeSchema = z.object({
-    Type: z.string(), Channels: z.array(z.string()),
-    Variables: z.array(z.object({Name: z.string(), Description: z.string(), Default: z.string()})),
+    Type: z.string(), Channels: list(z.string()),
+    Variables: list(z.object({Name: z.string(), Description: z.string(), Default: z.string()})),
 });
 const actionSchema = z.object({label: z.string(), href: z.string()});
 const inAppTemplateSchema = z.object({
-    ID: id, ScopeEventID: id.nullable(), NotificationType: z.string(), Status: z.enum(["draft", "published", "unpublished"]),
+    ID: id, ScopeEventID: id.nullable(), NotificationType: z.string(), Status: z.enum(["draft", "published", "unpublished"]).catch("draft"),
     Title: z.string(), Body: z.string(), Link: z.string(), Icon: z.string(), Tone: z.string(),
+    // The English copy, optional: empty means English readers see Title and Body.
+    TitleEn: z.string().nullish().transform(value => value ?? ""), BodyEn: z.string().nullish().transform(value => value ?? ""),
     AccentColor: z.string(), Surface: z.string(), AutoDismissMs: z.number().int().nullable(),
     Actions: z.array(actionSchema).nullable().transform(actions => actions ?? []), Dismissible: z.boolean(),
     PublishedAt: z.string().nullable(), UpdatedByUserID: id.nullable(), CreatedAt: z.string(), UpdatedAt: z.string(),
-    Source: z.enum(["platform", "event"]),
+    Source: z.enum(["platform", "event"]).catch("platform"),
 });
 export type ManageNotificationSubscription = z.infer<typeof subscriptionSchema>;
 export type ManageNotificationType = z.infer<typeof typeSchema>;
@@ -91,7 +99,7 @@ export function validReminderDays(days: number): boolean {
     return Number.isInteger(days) && days >= REMINDER_MIN_DAYS && days <= REMINDER_MAX_DAYS;
 }
 export type ManageInAppTemplate = z.infer<typeof inAppTemplateSchema>;
-export type ManageInAppTemplateInput = Pick<ManageInAppTemplate, "NotificationType" | "Title" | "Body" | "Link" | "Icon" | "Tone" | "AccentColor" | "Surface" | "AutoDismissMs" | "Actions" | "Dismissible">;
+export type ManageInAppTemplateInput = Pick<ManageInAppTemplate, "NotificationType" | "Title" | "Body" | "TitleEn" | "BodyEn" | "Link" | "Icon" | "Tone" | "AccentColor" | "Surface" | "AutoDismissMs" | "Actions" | "Dismissible">;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
     const api = requireApiOrigin();
@@ -105,7 +113,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
 }
 
 export async function getManageNotificationSubscriptions(eventID: string): Promise<ManageNotificationSubscription[]> {
-    return request(eventID, "notification-subscriptions", z.array(subscriptionSchema));
+    return request(eventID, "notification-subscriptions", list(subscriptionSchema));
 }
 
 // Config is sent only when given: the server keeps the stored options otherwise.
@@ -115,7 +123,7 @@ export async function putManageNotificationSubscription(eventID: string, input: 
 }
 
 export async function getManageNotificationTypes(eventID: string): Promise<ManageNotificationType[]> {
-    return request(eventID, "notification-types", z.array(typeSchema));
+    return request(eventID, "notification-types", list(typeSchema));
 }
 
 export async function resetManageNotificationSubscription(eventID: string, signalType: string, channel: "in_app" | "email"): Promise<void> {
@@ -123,7 +131,7 @@ export async function resetManageNotificationSubscription(eventID: string, signa
 }
 
 export async function getManageInAppTemplates(eventID: string): Promise<ManageInAppTemplate[]> {
-    return request(eventID, "notification-templates/in-app", z.array(inAppTemplateSchema));
+    return request(eventID, "notification-templates/in-app", list(inAppTemplateSchema));
 }
 
 export async function createManageInAppTemplate(eventID: string, input: ManageInAppTemplateInput): Promise<ManageInAppTemplate> {

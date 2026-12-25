@@ -58,6 +58,22 @@ describe("challenge modal tabs", () => {
     });
 });
 
+describe("a task without a flag", () => {
+    const show = (patch: Partial<typeof fixtureChallenge>) => render(<QueryClientProvider client={readyClient()}>
+        <ChallengeModal challenge={{...fixtureChallenge, ...patch}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} />
+    </QueryClientProvider>);
+    const text = {...fixtureChallenge.Snapshot, answer: {type: "text" as const, input_hint: ""}};
+
+    it("says it gives no points and, once done, that it is completed", () => {
+        show({Snapshot: text, Points: 0, SolvedAt: null});
+        expect(screen.getByText("без балів")).toBeTruthy();
+        cleanup();
+        show({Snapshot: text, Points: 0, SolvedAt: "2026-10-20T08:00:00Z"});
+        expect(screen.getByText("Виконано")).toBeTruthy();
+        expect(screen.queryByText("+0")).toBeNull();
+    });
+});
+
 describe("moderators block", () => {
     it("holds the moderator-only info in one block with the access method and no links", async () => {
         const {container} = renderModal("moderators");
@@ -115,9 +131,9 @@ it.each([{lab:false,available:true,connected:false},{lab:true,available:false,co
 it("solves tab keeps the task flag form out of the visible panel", () => {
     const client = new QueryClient(); client.setQueryData(["event-challenge-lab", "participant", "e", fixtureChallenge.EventChallengeID], runtimeFixture);
     render(<QueryClientProvider client={client}><ChallengeModal challenge={{...fixtureChallenge,SolvedAt:null}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints={false} onClose={()=>{}} onAccepted={()=>{}}/></QueryClientProvider>);
-    expect(screen.getByRole("textbox",{name:"Прапор"})).toBeTruthy();
+    expect(screen.getByRole("textbox",{name:"Відповідь"})).toBeTruthy();
     fireEvent.click(screen.getByRole("tab",{name:"Розвʼязання (7)"}));
-    expect(screen.queryByRole("textbox",{name:"Прапор"})).toBeNull();
+    expect(screen.queryByRole("textbox",{name:"Відповідь"})).toBeNull();
 });
 
 it("keeps the flag footer outside the bounded scrolling task body", () => {
@@ -131,4 +147,13 @@ it("keeps the flag footer outside the bounded scrolling task body", () => {
     expect(css).toMatch(/max-height:calc\(100dvh - 112px\)/);
     expect(css).toMatch(/\.ib-cmodal__body\{[^}]*overflow:auto/);
     expect(css).toMatch(/\.ib-cmodal__flag \.ib-cmodal__row\{flex-direction:column/);
+});
+
+describe("a solved task with a bonus for the first solves", () => {
+    it.each([[20, 1], [0, 0]])("explains a bonus of %s", (bonus, lines) => {
+        render(<QueryClientProvider client={readyClient()}>
+            <ChallengeModal challenge={{...fixtureChallenge, SolvedAt: "2026-10-01T10:00:00Z", AwardedPoints: 220, FirstSolveBonus: bonus}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} />
+        </QueryClientProvider>);
+        expect(screen.queryAllByText("З них бонус за перші розвʼязання: +20")).toHaveLength(lines);
+    });
 });

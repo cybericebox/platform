@@ -1,11 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect,useState} from "react";
 import {Check,Copy} from "lucide-react";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 
 export function VpnCommand({value,inline=false}:{value:string;inline?:boolean}) {
+    const t = useT()
     const [feedback,setFeedback]=useState<"idle"|"copied"|"error">("idle");
     useEffect(()=>{
         if(feedback==="idle") return;

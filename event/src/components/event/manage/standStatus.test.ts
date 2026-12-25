@@ -1,13 +1,13 @@
 import type {ManagedLabView} from "@/api/labObservations";
 import {managedLab} from "@/test/labObservations";
 import {describe, expect, it} from "vitest";
-import {canRecreate, hasCurrentLabAllocation, orderStands, standStatusLabel, standStatusTone, standTeamName} from "./standStatus";
+import {canRecreate, hasCurrentLabAllocation, orderStands, standStatusLabel, standStatusTone, standTeamName, standReasonLabel} from "./standStatus";
 
 const stand = (teamID: string, moderators: boolean) => ({TeamID: teamID, TeamName: `T-${teamID}`, Moderators: moderators, Status: "ready" as const, Reason: "", UpdatedAt: null, Generation: 0, Labs: [], Queue: null, ImageWarning: false, ReservationEndsAt: null, ReservationEnded: false});
 
 describe("stand status", () => {
     it("labels every status in Ukrainian", () => {
-        expect(Object.values(standStatusLabel)).toEqual(["Не розгорнуто", "Створюється", "Готово", "Помилка", "Видалено"]);
+        expect(Object.values(standStatusLabel())).toEqual(["Не розгорнуто", "Створюється", "Готово", "Помилка", "Видалено"]);
         expect(standStatusTone.failed).toBe("danger");
     });
 
@@ -55,4 +55,13 @@ it("accepts a current released certificate with nullable aggregate stop time", (
 });
 it.each([{AgentUID: ""}, {ObservedRevision: "7"}, {ActualState: "StopFailed"}] satisfies Partial<ManagedLabView>[])('does not let a nullable stop time bypass a bad certificate: %j', patch => {
     expect(hasCurrentLabAllocation({...certified, ActualStoppedAt: null, ...patch})).toBe(false);
+});
+
+describe("stand reason", () => {
+    it("reads a stored reason as the words of «Зараз»", () => {
+        expect(standReasonLabel("ImageUnavailable: reg/scada:1")).toBe("Образ недоступний (reg/scada:1)");
+        expect(standReasonLabel("Deploy failed: quota")).toBe("Не вдалося розгорнути");
+        expect(standReasonLabel("Laboratory status unavailable")).toBe("Стенд не відповідає");
+        expect(standReasonLabel("image_unavailable")).toBe("Стенд не запустився");
+    });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -22,6 +23,7 @@ export function templateSaveError(error: unknown): {name?: string; form?: string
 
 // “Save as template” in the composer: asks for a name and stores the message (not the audience) as a template.
 export function SaveTemplateDialog({open, eventID, message, onClose}: {open: boolean; eventID: string; message: BroadcastMessage; onClose: () => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [name, setName] = useState("");
     const [left, setLeft] = useState(false);

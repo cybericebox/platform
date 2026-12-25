@@ -8,9 +8,9 @@
 .event-report .event-manage-table{height:auto;max-height:520px}
 
 @media print{
+  .event-report .event-table-filters__sort svg{display:none}
   @page{margin:14mm}
   /* Only the report goes to paper: no menu, top bar, controls or scroll frames. */
-  body:has(.event-report){background:#fff}
   body:has(.event-report) .ib-admin-side,
   body:has(.event-report) .ib-topbar,
   body:has(.event-report) .ib-admin-shell__backdrop,
@@ -28,6 +28,27 @@
   .event-report .event-analytics-stat,
   .event-report__block{break-inside:avoid}
   .event-report__section{break-before:auto}
-  .event-report .event-analytics__columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  /* A heading stays with what it heads. */
+  .event-report__section>.event-analytics__block-head{break-after:avoid}
   .event-report .event-brand-help{display:none}
+  /* The width of the sheet inside its margins: the charts are drawn for it (usePrintLayout). */
+  html:has(.event-report),
+  body:has(.event-report){background:#fff!important}
+  body.is-printing-report .event-report{width:182mm}
+  /* Every table in full, under its own heading: no fixed heights, scrolling or sideways overflow. */
+  .event-report .event-manage-table,
+  .event-report .event-manage-table__scroll{display:block!important}
+  .event-report .event-manage-table__scroll>table{width:100%!important;min-width:0!important;table-layout:auto}
+  .event-report .event-manage-table :is(th,td){position:static!important;padding:4px 6px!important;font-size:11px;white-space:normal!important}
+  .event-report .event-table-filters__sort{white-space:normal;text-align:left}
+  .event-report .event-analytics__block{min-height:0!important}
+  body:has(.event-report) .ib-admin-shell,
+  body:has(.event-report) .ib-admin-shell__main,
+  body:has(.event-report) .ib-admin-shell__scroll{background:#fff!important}
+  /* Controls mean nothing on paper. */
+  .event-report .ib-btn,
+  .event-report .event-manage-table__toolbar,
+  .event-report .event-manage-table__footer{display:none!important}
+  .event-report .event-analytics__columns,
+  .event-report .event-analytics-fill{grid-template-columns:minmax(0,1fr)!important}
 }

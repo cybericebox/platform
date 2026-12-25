@@ -20,7 +20,7 @@ function mount(lab: LabLifecycle = manualRunningLab) {
     rememberLab(client, "participant", "e", lab);
     const refresh = vi.fn();
     const board = {...ownBoardSchema.parse({ServerNow: "2026-10-08T12:00:00Z"}), Challenges: [
-        {...fixtureChallenge, Lab: lab, SolvedAt: "history", Practice: true, AwardedPoints: 42},
+        {...fixtureChallenge, Lab: lab, SolvedAt: "history", AwardedPoints: 42},
         {...fixtureChallenge, EventChallengeID: "other", Lab: {...runningLab, ID: "00000000-0000-4000-8000-000000000101"}},
     ]};
     client.setQueryData(["event-own-challenges", "e"], board);

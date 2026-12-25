@@ -12,19 +12,16 @@ const optionalTime = z.string().nullish().transform(value => value ?? null);
 const optionalSeconds = z.number().int().nullish().transform(value => value ?? null);
 const periodSchema = z.object({From: z.string(), To: z.string()});
 
-// The all-zero UUID the API sends for a task outside every group.
-export const noGroupID = "00000000-0000-0000-0000-000000000000";
-
 export const CalibrationVerdictSchema = z.enum(["ok", "too_easy", "too_hard", "insufficient", "unknown"]);
 export type CalibrationVerdict = z.infer<typeof CalibrationVerdictSchema>;
 
 export const TaskRowSchema = z.object({
     ChallengeID: z.string(),
     Name: z.string(),
-    Difficulty: z.string().default(""),
+    Difficulty: z.string().nullish().transform(value => value ?? ""),
     Points: count,
-    GroupID: z.string(),
-    GroupName: z.string().default(""),
+    ModuleID: z.string(),
+    ModuleName: z.string().nullish().transform(value => value ?? ""),
     Attempts: count,
     Correct: count,
     TeamsTried: count,
@@ -33,7 +30,7 @@ export const TaskRowSchema = z.object({
     SolveRate: rate,
     MedianSinceStartSeconds: optionalSeconds,
     MedianSinceOpenSeconds: optionalSeconds,
-    FirstBloodTeam: z.string().default(""),
+    FirstBloodTeam: z.string().nullish().transform(value => value ?? ""),
     FirstBloodAt: optionalTime,
     HintsOpened: count,
     HintPoints: count,
@@ -41,12 +38,12 @@ export const TaskRowSchema = z.object({
 });
 export type AnalyticsTaskRow = z.infer<typeof TaskRowSchema>;
 
-const GroupRowSchema = z.object({
-    GroupID: z.string(), GroupName: z.string().default(""), Tasks: count, Attempts: count, TeamsTried: count, Solves: count, SolveRate: rate,
+const ModuleRowSchema = z.object({
+    ModuleID: z.string(), ModuleName: z.string().nullish().transform(value => value ?? ""), Tasks: count, Attempts: count, TeamsTried: count, Solves: count, SolveRate: rate,
 });
-export type AnalyticsGroupRow = z.infer<typeof GroupRowSchema>;
+export type AnalyticsModuleRow = z.infer<typeof ModuleRowSchema>;
 
-export const AnalyticsTasksSchema = z.object({Tasks: list(TaskRowSchema), Groups: list(GroupRowSchema), Period: periodSchema});
+export const AnalyticsTasksSchema = z.object({Tasks: list(TaskRowSchema), Modules: list(ModuleRowSchema), Period: periodSchema});
 export type AnalyticsTasks = z.infer<typeof AnalyticsTasksSchema>;
 
 const seriesPointSchema = z.object({At: z.string(), Attempts: count, Correct: count, Solves: count, Opens: count});
@@ -60,7 +57,7 @@ export const AnalyticsTaskDetailSchema = z.object({
     HintEffect: z.object({With: hintGroupSchema, Without: hintGroupSchema}),
     Period: periodSchema,
     RefreshedAt: optionalTime,
-    Final: z.boolean().default(false),
+    Final: z.boolean().nullish().transform(value => value ?? false),
 });
 export type AnalyticsTaskDetail = z.infer<typeof AnalyticsTaskDetailSchema>;
 
@@ -69,6 +66,18 @@ export const AnalyticsWrongAnswersSchema = z.object({
     Period: periodSchema,
 });
 export type AnalyticsWrongAnswers = z.infer<typeof AnalyticsWrongAnswersSchema>;
+
+// How many teams chose each option or pair of a choice or a matching task, per variant; a typed task has no variants.
+export const AnalyticsChoicesSchema = z.object({
+    Type: z.string().nullish().transform(value => value ?? ""),
+    Variants: list(z.object({
+        VariantIndex: count, Teams: count,
+        Options: list(z.object({ID: z.string(), Text: z.string(), Teams: count, Correct: z.boolean()})),
+        Pairs: list(z.object({LeftText: z.string(), RightText: z.string(), Teams: count, Correct: z.boolean()})),
+    })),
+    Period: periodSchema,
+});
+export type AnalyticsChoices = z.infer<typeof AnalyticsChoicesSchema>;
 
 export const AnalyticsScoresSchema = z.object({
     Teams: list(z.object({TeamID: z.string(), Name: z.string(), Points: count, Solved: count, Rank: count, Hidden: z.boolean(), Admitted: z.boolean(), Selected: z.boolean()})),
@@ -81,23 +90,12 @@ const matrixTeamSchema = z.object({TeamID: z.string(), Name: z.string(), Points:
 export type AnalyticsMatrixTeam = z.infer<typeof matrixTeamSchema>;
 
 export const AnalyticsMatrixSchema = z.object({
-    Tasks: list(z.object({ChallengeID: z.string(), Name: z.string(), GroupName: z.string().default("")})),
+    Tasks: list(z.object({ChallengeID: z.string(), Name: z.string(), ModuleName: z.string().nullish().transform(value => value ?? "")})),
     Teams: list(matrixTeamSchema),
     Cells: list(z.object({TeamID: z.string(), ChallengeID: z.string(), Attempts: count, SolvedAt: optionalTime})),
     Period: periodSchema,
 });
 export type AnalyticsMatrix = z.infer<typeof AnalyticsMatrixSchema>;
-
-export const AnalyticsHeatmapSchema = z.object({
-    Hours: list(z.string()),
-    Teams: list(matrixTeamSchema),
-    Cells: list(z.object({TeamID: z.string(), HourAt: z.string(), Attempts: count, Opens: count, Solves: count, Activity: count})),
-    MaxActivity: count,
-    Period: periodSchema,
-    RefreshedAt: optionalTime,
-    Final: z.boolean().default(false),
-});
-export type AnalyticsHeatmap = z.infer<typeof AnalyticsHeatmapSchema>;
 
 export const AnalyticsInactiveSchema = z.object({
     Minutes: count,
@@ -115,6 +113,10 @@ export const getAnalyticsTaskDetail = (eventID: string, challengeID: string, per
 export const getAnalyticsWrongAnswers = (eventID: string, challengeID: string, period: AnalyticsPeriod = wholeEvent) =>
     analyticsRequest(eventID, `tasks/${encodeURIComponent(challengeID)}/wrong-answers${periodQuery(period)}`, AnalyticsWrongAnswersSchema);
 
+// The same access as the answer texts: it says which items are right.
+export const getAnalyticsChoices = (eventID: string, challengeID: string, period: AnalyticsPeriod = wholeEvent) =>
+    analyticsRequest(eventID, `tasks/${encodeURIComponent(challengeID)}/choices${periodQuery(period)}`, AnalyticsChoicesSchema);
+
 // `top` leading ranked teams plus the chosen ones.
 export function scoresQuery(period: AnalyticsPeriod, top: number, teamIDs: string[]): string {
     const query = new URLSearchParams(periodQuery(period).replace(/^\?/, ""));
@@ -126,8 +128,6 @@ export const getAnalyticsScores = (eventID: string, period: AnalyticsPeriod, top
     analyticsRequest(eventID, `progress/scores${scoresQuery(period, top, teamIDs)}`, AnalyticsScoresSchema);
 export const getAnalyticsMatrix = (eventID: string, period: AnalyticsPeriod = wholeEvent) =>
     analyticsRequest(eventID, `progress/matrix${periodQuery(period)}`, AnalyticsMatrixSchema);
-export const getAnalyticsHeatmap = (eventID: string, period: AnalyticsPeriod = wholeEvent) =>
-    analyticsRequest(eventID, `progress/heatmap${periodQuery(period)}`, AnalyticsHeatmapSchema);
 export const getAnalyticsInactive = (eventID: string, minutes: number) =>
     analyticsRequest(eventID, `progress/inactive?minutes=${minutes}`, AnalyticsInactiveSchema);
 

@@ -1,8 +1,9 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
 import {useEffect, useState} from "react";
 import {countdownParts, countdownPhase, nextPhaseChange, type CountdownSchedule} from "@/utils/eventCountdown";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const MAX_TIMEOUT = 2_000_000_000;
@@ -14,10 +15,16 @@ const MAX_TIMEOUT = 2_000_000_000;
 // `hint` is the line under the start label; `showFinished` = false leaves the
 // end state to the page (the challenges page has its own finished banner).
 export function EventCountdown({event, hint, showFinished = true}: {event: CountdownSchedule; hint?: string; showFinished?: boolean}) {
+    const t = useT()
     const [now, setNow] = useState(() => Date.now());
     const phase = countdownPhase(event, now);
     const kind = phase?.kind;
     const next = nextPhaseChange(event, now);
+    // The organizer moved the schedule under an idle countdown: its clock may be long asleep.
+    useEffect(() => {
+        const id = setTimeout(() => setNow(Date.now()), 0);
+        return () => clearTimeout(id);
+    }, [event.StartTime, event.FinishTime]);
     useEffect(() => {
         if (kind === "start" || kind === "finish") {
             const id = setInterval(() => setNow(Date.now()), 1000);
@@ -45,6 +52,7 @@ export function EventCountdown({event, hint, showFinished = true}: {event: Count
 
 // The ticking cells (days when there are any, hours, minutes, seconds) of one countdown; `now` is the clock it counts against.
 export function CountdownClock({target, now, label}: {target: number; now: number; label?: string}) {
+    useLang()
     const parts = countdownParts(target, now);
     const cells = [
         ...(parts.days > 0 ? [{key: "days", value: String(parts.days), label: tPlural("content.countdown.days", parts.days)}] : []),

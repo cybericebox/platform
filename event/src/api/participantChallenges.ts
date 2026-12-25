@@ -17,14 +17,14 @@ export const hintLevelSchema = z.enum(HINT_LEVELS).catch("nudge");
 // Cost is what the team pays now, or what it paid. Level comes only on the
 // moderators board; participants never receive it (default fills the gap).
 export const hintSchema = z.object({
-    ID: z.string(), Level: hintLevelSchema.default("nudge"), Cost: z.number().int().default(0), Unlocked: z.boolean().default(false),
+    ID: z.string(), Level: hintLevelSchema.default("nudge"), Cost: z.number().int().nullish().transform(value => value ?? 0), Unlocked: z.boolean().nullish().transform(value => value ?? false),
     Content: z.string().nullish().transform(value => value ?? null),
     UnlockedAt: z.string().nullish().transform(value => value ?? null),
     UnlockedByName: z.string().nullish().transform(value => value ?? ""),
 });
 // A description placeholder as the exercise stores it (snake_case, like the rest of the snapshot).
 export const placeholderSchema = z.object({
-    key: z.string().default(""),
+    key: z.string().nullish().transform(value => value ?? ""),
     kind: z.string(),
     ip_reference: z.string().optional(),
     // gateway.subnet, and ip by a gateway: the name of the gateway device.
@@ -41,14 +41,44 @@ export const placeholderSchema = z.object({
     access: z.string().optional(),
 });
 export type SnapshotPlaceholder = z.infer<typeof placeholderSchema>;
+// How the answer is typed: a flag is one line (ICE{...}); a text is several lines. InputHint is the author's words for the empty field.
+const answerItemSchema = z.object({id: z.string(), text: z.string()});
+export type AnswerItem = z.infer<typeof answerItemSchema>;
+export const answerOptionsSchema = z.object({
+    // one: one option of several; many: any number of them; match: each left item with one of the right ones.
+    type: z.enum(["flag", "text", "one", "many", "match"]).catch("flag"),
+    // Ids and texts in the order of this team; nothing says what is right.
+    options: z.array(answerItemSchema).optional(),
+    left: z.array(answerItemSchema).optional(),
+    right: z.array(answerItemSchema).optional(),
+    input_hint: z.string().nullish().transform(value => value ?? ""),
+});
+export type AnswerOptions = z.infer<typeof answerOptionsSchema>;
+// One block of a theory task. A video of a provider is named by provider and id, never by an address.
+// The poster or the subtitles of a film: a file of the task, shown inside the page like the film.
+const mediaRefSchema = z.object({file_id: id}).optional().catch(undefined);
+const captionSchema = z.string().optional().catch(undefined);
+const contentBlockSchema = z.discriminatedUnion("type", [
+    z.object({type: z.literal("text"), doc: z.unknown()}),
+    z.object({type: z.literal("image"), file_id: id, alt: z.string().nullish().transform(value => value ?? ""), caption: captionSchema}),
+    z.object({type: z.literal("video"), file_id: id, title: z.string().nullish().transform(value => value ?? ""), caption: captionSchema, poster: mediaRefSchema, subtitles: mediaRefSchema}),
+    z.object({type: z.literal("embed"), provider: z.enum(["youtube", "vimeo"]), video_id: z.string(), title: z.string().nullish().transform(value => value ?? ""), caption: captionSchema, poster: mediaRefSchema}),
+    z.object({type: z.literal("file"), file_id: id, name: z.string().nullish().transform(value => value ?? "")}),
+]);
+export type ContentBlock = z.infer<typeof contentBlockSchema>;
 const snapshotSchema = z.object({
     name: z.string(),
+    // theory: only read, no answer and no points.
+    kind: z.enum(["practice", "theory"]).optional().catch(undefined),
+    content: z.array(contentBlockSchema).optional(),
+    answer: answerOptionsSchema.nullish().catch(null).transform(value => value ?? {type: "flag" as const, input_hint: ""}),
     description: z.unknown().optional(),
-    difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]).catch("medium"),
+    difficulty: z.enum(["elementary", "easy", "medium", "hard", "expert"]).catch("medium"),
     attachments: z.array(attachmentSchema).nullish().transform(value => value ?? []),
     placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? []),
 });
-const fileSchema = z.object({FileID: id, Name: z.string(), Size: z.number().int().default(0)});
+export const lastAnswerSchema = z.object({Answer: z.string(), Correct: z.boolean(), At: z.string(), ByName: z.string().nullish().transform(value => value ?? "")});
+const fileSchema = z.object({FileID: id, Name: z.string(), Size: z.number().int().nullish().transform(value => value ?? 0)});
 const prerequisiteSchema = z.object({EventChallengeID: id, Name: z.string(), Solved: z.boolean()});
 export const challengeSchema = z.object({
     PreviewSelectionID: z.string().optional(),
@@ -67,48 +97,95 @@ export const challengeSchema = z.object({
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
     Snapshot: snapshotSchema,
     Readiness: z.number().int(),
+    // The theory task was read to the end by this person.
+    Read: z.boolean().optional(),
     SolvedAt: z.string().nullable(),
     // Null while unsolved. AwardedPoints is what the solve earned after the hint penalty (0 for practice), SolvedBy who sent the answer.
     AwardedPoints: z.number().nullish().transform(value => value ?? null),
     HintPenalty: z.number().nullish().transform(value => value ?? null),
+    // The part of AwardedPoints for being among the first three solves.
+    FirstSolveBonus: z.number().int().optional(),
     SolvedBy: z.object({UserID: z.string(), Name: z.string()}).nullish().transform(value => value ?? null),
     Points: z.number().int(),
     Order: z.number().int(),
-    GroupID: id.nullable(),
-    GroupName: z.string(),
-    GroupOrder: z.number().int(),
-    Infrastructure: z.boolean().default(false),
-    HintsEnabled: z.boolean().default(false),
-    Locked: z.boolean().default(false),
+    ModuleName: z.string(),
+    Infrastructure: z.boolean().nullish().transform(value => value ?? false),
+    HintsEnabled: z.boolean().nullish().transform(value => value ?? false),
+    Locked: z.boolean().nullish().transform(value => value ?? false),
     // Client-only, set by the test-mode board: why a locked card waits, and whether a launch is under way.
     LockedNote: z.string().optional(),
     LockedBusy: z.boolean().optional(),
     Prerequisites: z.array(prerequisiteSchema).nullish().transform(value => value ?? []),
     Files: z.array(fileSchema).nullish().transform(value => value ?? null),
+    // The files of the file blocks of a theory task, with their sizes.
+    ContentFiles: z.array(fileSchema).optional(),
     SolveCount: z.number().int().nullish().transform(value => value ?? null),
     Hints: z.array(hintSchema).nullish().transform(value => value ?? []),
-    HintCostTotal: z.number().int().default(0),
+    HintCostTotal: z.number().int().nullish().transform(value => value ?? 0),
     // The team's wrong submissions allowed on the task and what remains; null when unlimited or already solved.
     MaxAttempts: z.number().int().nullish().transform(value => value ?? null),
     AttemptsLeft: z.number().int().nullish().transform(value => value ?? null),
     // Moderators board only: the challenge is (not yet) on the participants' board.
     BoardPublished: z.boolean().optional(),
-    // The stage of the task's set (null: the whole event). Closed: the stage closed and is not returnable (visible, no
-    // submissions or hints). Practice: solved after a returnable stage closed, which the rating does not count.
+    // The stage of the task's set (null: the whole event). Closed: the stage closed (visible, no
+    // submissions or hints).
     StageID: id.nullish().transform(value => value ?? null),
-    Closed: z.boolean().default(false),
-    Practice: z.boolean().default(false),
+    Closed: z.boolean().nullish().transform(value => value ?? false),
+    // The organizers withdrew the question: its text stays readable, it takes no answers and no hints.
+    Withdrawn: z.boolean().nullish().transform(value => value ?? false),
+    // The longest answer in bytes the server takes for this question; null while the server does not say.
+    AnswerMaxBytes: z.number().int().positive().nullish().catch(null).transform(value => value ?? null),
+    // The own team's newest answer to the task; null when the event hides it or there is none.
+    LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
 });
+// A big task of the board (the exercise of the event): where it stands, what keeps it closed and how far the team is.
+// A closed task sends no story and no questions; Total may be null then, so nothing is given away.
+export const BIG_TASK_STATES = ["open", "closed", "over"] as const;
+export const BIG_TASK_REASONS = ["", "time", "button", "dependency", "confirmation", "part"] as const;
+export const bigTaskSchema = z.object({
+    ID: id, Name: z.string(),
+    Story: z.unknown().nullish().transform(value => value ?? null),
+    // The values of the lab the story names, filled like the placeholders of a task.
+    StoryPlaceholders: z.array(placeholderSchema).nullish().transform(value => value ?? []),
+    // A path of the API (/api/events/{e}/teams/exercises/{id}/cover): the address of the API goes in front. Only here, never on a question.
+    CoverURL: z.string().nullish().transform(value => value ? (value.startsWith("/") ? `${requireApiOrigin()}${value}` : value) : null),
+    // The drawn cover the backend chose; absent while the task is closed.
+    Cover: z.object({Objects: z.array(z.string()).nullish(), Seed: z.string().nullish()}).nullish(),
+    Order: z.number().int().nullish().transform(value => value ?? 0),
+    State: z.enum(BIG_TASK_STATES).catch("open"),
+    Reason: z.enum(BIG_TASK_REASONS).catch(""),
+    OpensAt: z.string().nullish().transform(value => value ?? null),
+    ClosesAt: z.string().nullish().transform(value => value ?? null),
+    After: z.array(z.object({ID: id, Name: z.string()})).nullish().transform(value => value ?? []),
+    Total: z.number().int().nullish().transform(value => value ?? null),
+    Solved: z.number().int().nullish().transform(value => value ?? 0),
+    // The files of the whole module; none while it is closed.
+    Files: z.array(fileSchema).nullish().transform(value => value ?? []),
+});
+export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
+// A page or a form the organizer marked «blocks until done», and what it blocks, as capabilities: challenge.view (the
+// tasks), challenge.submit (answers and hints), lab.access (machines and VPN).
+export const BLOCKS_VIEW = "challenge.view";
+export const BLOCKS_SUBMIT = "challenge.submit";
+export const BLOCKS_LAB = "lab.access";
+export const blockingSchema = z.object({
+    Kind: z.enum(["page", "form"]).catch("page"), ID: z.string().nullish().transform(value => value ?? ""), Slug: z.string().nullish().transform(value => value ?? ""), Title: z.string().nullish().transform(value => value ?? ""),
+    Blocks: z.array(z.string()).nullish().transform(value => value ?? []),
+});
+export type BoardBlocking = z.infer<typeof blockingSchema>;
+export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form" ? `/forms${blocking.ID ? `?form=${encodeURIComponent(blocking.ID)}` : ""}` : `/${blocking.Slug}`;
+// The items that hold one capability back.
+export const blockingOf = (list: BoardBlocking[] | null | undefined, capability: string) => (list ?? []).filter(item => item.Blocks.includes(capability));
 // Only opened stages are sent; an upcoming one never is.
 const boardStageSchema = z.object({
-    ID: id, Name: z.string(), OpensAt: z.string(), ClosesAt: z.string(), Returnable: z.boolean().default(false),
+    ID: id, Name: z.string(), OpensAt: z.string().nullish().transform(value => value ?? null), ClosesAt: z.string().nullish().transform(value => value ?? null),
     State: z.enum(["open", "closed"]).catch("closed"),
 });
 // The open stage with its own closing countdown when visible. Last is its place in the order,
 // and does not imply that closing the stage finishes the event.
 const currentStageSchema = z.object({
-    ID: id, Name: z.string(), OpensAt: z.string(),
-    EndsAt: z.string().nullish().transform(value => value ?? null), Last: z.boolean().default(false),
+    ID: id, Name: z.string(), OpensAt: z.string().nullish().transform(value => value ?? null),
+    EndsAt: z.string().nullish().transform(value => value ?? null), Last: z.boolean().nullish().transform(value => value ?? false),
 });
 const optionalTime = z.string().nullish().transform(value => value ?? null);
 // The participant board: tasks plus the stage context. The clocks count against ServerNow; the board is refetched at NextChangeAt.
@@ -116,20 +193,26 @@ export const ownBoardSchema = z.object({
     Challenges: z.array(challengeSchema).nullish().transform(value => value ?? []),
     Stages: z.array(boardStageSchema).nullish().transform(value => value ?? []),
     ServerNow: z.string(),
+    BigTasks: z.array(bigTaskSchema).nullish().transform(value => value ?? []),
+    Blocking: z.array(blockingSchema).nullish().transform(value => value ?? []),
     CurrentStage: currentStageSchema.nullish().transform(value => value ?? null),
+    // Between the press of the button of a part and its start: only the moment, no name and no task. Waiting: a part is open and the team is not in it.
+    Countdown: z.object({StartsAt: z.string()}).nullish().transform(value => value ?? null),
+    Waiting: z.boolean().nullish().transform(value => value ?? false),
     // The start of the next stage, only during a break.
     NextOpensAt: optionalTime,
     NextChangeAt: optionalTime,
 });
 export const submissionSchema = z.object({
-    Correct: z.boolean(), FirstSolve: z.boolean().default(false), Practice: z.boolean().default(false),
+    Correct: z.boolean(), FirstSolve: z.boolean().nullish().transform(value => value ?? false),
+    LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });
-const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().default(false)})
+const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().nullish().transform(value => value ?? false)})
     .transform(row => row.NameHidden ? {...row, TeamName: t("scoreboard.nameHidden")} : row);
 export const solvesPageSchema = z.object({
-    Total: z.number().int().default(0),
-    Frozen: z.boolean().default(false),
+    Total: z.number().int().nullish().transform(value => value ?? 0),
+    Frozen: z.boolean().nullish().transform(value => value ?? false),
     Items: z.array(solveSchema).nullish().transform(value => value ?? []),
     NextCursor: id.nullish().transform(value => value ?? null),
 });
@@ -154,6 +237,10 @@ export class ParticipantChallengeError extends Error {
 // Files with sizes; responses from before W3 carry only the snapshot names.
 export function challengeFiles(challenge: OwnChallenge): ChallengeFile[] {
     return challenge.Files ?? challenge.Snapshot.attachments.map(file => ({FileID: file.file_id, Name: file.name, Size: 0}));
+}
+
+export function moduleFileUrl(eventID: string, moduleID: string, fileID: string): string {
+    return `${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/teams/exercises/${encodeURIComponent(moduleID)}/files/${encodeURIComponent(fileID)}`;
 }
 
 function baseUrl(eventID: string): string {
@@ -185,13 +272,17 @@ export async function getChallengeSolves(eventID: string, challengeID: string, c
     return z.object({Data: solvesPageSchema}).parse(await response.json()).Data;
 }
 
+// What is sent: the typed text, the chosen options, or the pairs of a matching table (by the ids of the snapshot).
+export type AnswerInput = string | {Options: string[]} | {Matches: {Left: string; Right: string}[]};
+export const answerBody = (answer: AnswerInput) => typeof answer === "string" ? {Answer: answer} : answer;
+
 // The server replays a completed answer with the same key instead of counting a new attempt, so an
 // overloaded or still-running answer is sent again with that key (the caller keeps it for a manual retry).
-export async function submitChallenge(eventID: string, challengeID: string, answer: string, idempotencyKey: string): Promise<ChallengeSubmission> {
+export async function submitChallenge(eventID: string, challengeID: string, answer: AnswerInput, idempotencyKey: string): Promise<ChallengeSubmission> {
     const response = await fetchIdempotentWithRetry(() => fetch(`${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/submit`, {
         method: "POST", credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": idempotencyKey},
-        body: JSON.stringify({Answer: answer}),
+        body: JSON.stringify(answerBody(answer)),
     }), {inProgressCode: ApiErrorCode.AnswerInProgress});
     if (!response.ok) throw await failure(response);
     return z.object({Data: submissionSchema}).parse(await response.json()).Data;
@@ -207,14 +298,15 @@ export async function getOwnChallengeLab(eventID: string, challengeID: string): 
 // The grant is short-lived, so it is fetched on every click and never kept. The page posts it in a form body
 // (never in a URL) and the lab proxy turns it into its own cookie on the lab domain; the platform sets none.
 // Staff testing tasks as the moderators team use the manage route.
-export async function openLabLink(eventID: string, challengeID: string, device: string, port: number, moderators = false, expectedLab?: Pick<LabLifecycle, "ID" | "Revision">): Promise<{url: string; grant: string; expiresAt: number; labID: string | null; revision: string | null}> {
+export async function openLabLink(eventID: string, challengeID: string, device: string, port: number, moderators = false, expectedLab?: Pick<LabLifecycle, "ID" | "Revision">, screen = false): Promise<{url: string; grant: string; expiresAt: number; labID: string | null; revision: string | null}> {
     const path = moderators
         ? `${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/labs/moderators/challenges/${encodeURIComponent(challengeID)}`
         : `${baseUrl(eventID)}/${encodeURIComponent(challengeID)}`;
     const response = await fetch(`${path}/lab/link`, {
         method: "POST", credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", "Content-Type": "application/json"},
-        body: JSON.stringify({Device: device, Port: port}),
+        // The screen of a virtual machine has no port: it is asked for by its access kind.
+        body: JSON.stringify(screen ? {Device: device, Access: "vnc"} : {Device: device, Port: port}),
     });
     if (!response.ok) throw await failure(response);
     const schema = z.object({
@@ -234,6 +326,15 @@ export async function unlockChallengeHint(eventID: string, challengeID: string, 
     if (!response.ok) throw await failure(response);
     return z.object({Data: hintSchema}).parse(await response.json()).Data;
 }
+
+// A theory task was read to the end. A repeat keeps the first time.
+export async function markTheoryRead(eventID: string, challengeID: string): Promise<void> {
+    const response = await fetch(`${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/read`, {method: "POST", credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
+    if (!response.ok) throw await failure(response);
+}
+
+// A picture or film of a theory task, shown inside the page.
+export const challengeMediaUrl = (eventID: string, challengeID: string, fileID: string) => `${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/media/${encodeURIComponent(fileID)}`;
 
 export function challengeAttachmentUrl(eventID: string, challengeID: string, fileID: string): string {
     return `${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/files/${encodeURIComponent(fileID)}`;
