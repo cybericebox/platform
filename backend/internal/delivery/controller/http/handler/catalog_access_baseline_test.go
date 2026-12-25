@@ -313,17 +313,17 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		w.exec(`INSERT INTO file_references (ref_type, ref_id, file_id) VALUES ('exercise_version', $1, $2)`, m.version, m.file)
 		w.modules = append(w.modules, m)
 		w.markers["mod-"+name] = name
-		for _, kind := range []string{"note", "draft", "task", "flag", "file"} {
+		for _, kind := range []string{"note", "draft", "task", "flag", "file", "tag"} {
 			w.markers["mark-"+kind+"-"+name] = kind + ":" + name
 		}
 	}
-	e, err := exerciseModel.NewExercise("mod-catalog", "", []string{"mark-tag"}, author, catalogT0)
+	e, err := exerciseModel.NewExercise("mod-catalog", "", []string{"mark-tag-catalog"}, author, catalogT0)
 	module("catalog", e, err)
-	e, err = exerciseModel.NewExercise("mod-archived", "", nil, author, catalogT0)
+	e, err = exerciseModel.NewExercise("mod-archived", "", []string{"mark-tag-archived"}, author, catalogT0)
 	module("archived", e, err)
-	e, err = exerciseModel.NewEventExercise("mod-own-event", "", nil, w.events["own"], author, catalogT0)
+	e, err = exerciseModel.NewEventExercise("mod-own-event", "", []string{"mark-tag-own-event"}, w.events["own"], author, catalogT0)
 	module("own-event", e, err)
-	e, err = exerciseModel.NewEventExercise("mod-other-event", "", nil, w.events["other"], author, catalogT0)
+	e, err = exerciseModel.NewEventExercise("mod-other-event", "", []string{"mark-tag-other-event"}, w.events["other"], author, catalogT0)
 	module("other-event", e, err)
 	w.exec(`UPDATE exercises SET archived_at = $2 WHERE id = $1`, w.modules[1].id, catalogT0)
 
@@ -409,6 +409,8 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		w.must(err)
 		w.uploads[owner] = upload.ID
 	}
+	// The author is named by id where the authors of modules are listed.
+	w.markers[author.String()] = "id:author"
 	// The ids tell whose row an answer showed.
 	names := map[uuid.UUID]string{w.other: "somebody-else"}
 	for _, c := range w.callers {
@@ -505,6 +507,8 @@ func (w *catalogWorld) answer(router *gin.Engine, c catalogCaller, method, path,
 		_ = tx.Rollback(ctx)
 	}()
 
+	before, err := changedRows(ctx, tx)
+	w.must(err)
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Host = w.hosts.API
 	req.Header.Set("Content-Type", cmp.Or(contentType, "application/json"))
@@ -512,10 +516,9 @@ func (w *catalogWorld) answer(router *gin.Engine, c catalogCaller, method, path,
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
-	var wrote bool
-	if err = tx.QueryRow(ctx, `SELECT pg_current_xact_id_if_assigned() IS NOT NULL`).Scan(&wrote); err != nil {
-		wrote = true // a failed statement: the request got as far as writing
-	}
+	// A request that broke the transaction got as far as writing.
+	after, err := changedRows(ctx, tx)
+	wrote := err != nil || after > before
 	text := rec.Body.String()
 	var verdict string
 	switch status := rec.Code; {
@@ -545,6 +548,13 @@ func (w *catalogWorld) answer(router *gin.Engine, c catalogCaller, method, path,
 		verdict += "+w"
 	}
 	return verdict
+}
+
+// changedRows counts the rows the connection has inserted, updated or deleted. The id of a transaction would not do: a
+// sequence takes one now and then without a row changing.
+func changedRows(ctx context.Context, tx pgx.Tx) (n int64, err error) {
+	err = tx.QueryRow(ctx, `SELECT coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::bigint FROM pg_stat_xact_all_tables WHERE schemaname = 'public'`).Scan(&n)
+	return n, err
 }
 
 // line writes who got which answer; who was refused with 403 and changed nothing is not named.
