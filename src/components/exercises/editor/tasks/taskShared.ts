@@ -39,7 +39,7 @@ export function checkChoiceOf(task: Pick<TaskFormValues, "Check">): CheckChoice 
 
 /** Switches the kind of check of a task in every variant; both halves stay in the form, so nothing typed is lost. */
 export function setCheckChoice(form: Form, taskIndex: number, choice: CheckChoice): void {
-  updateSharedTask(form, taskIndex, (task, variantIndex) => {
+  updateSharedTask(form, taskIndex, (task) => {
     if (choice === "state") {
       const conditions = task.Check.State.Conditions
       return { ...task, Check: { ...task.Check, Kind: "state", State: conditions.length ? task.Check.State : { ...task.Check.State, Conditions: [emptyCondition("file")] } } }
