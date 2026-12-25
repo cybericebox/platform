@@ -5,7 +5,7 @@
 # The commands themselves are the npm scripts of package.json; the tasks only give them one entry point.
 
 [tools]
-node = "26.14.0"   # the same as the build image of deploy/Dockerfile
+node = "26.15.1"   # the same as the build image of deploy/Dockerfile
 "github:mokevnin/heavy" = "0.1.2"   # a machine-wide semaphore: heavy commands of every checkout and agent take turns (heavy --status)
 
 [tasks.cache-guard]
