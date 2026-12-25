@@ -10,11 +10,12 @@ const steps = [
   step(6, "/guide/pidkazky/", "Hints", "Help in levels, from a nudge to a near solution."),
   step(7, "/guide/notatky/", "Notes", "Internal records the participant never sees."),
   step(8, "/guide/infrastruktura/", "Infrastructure", "The laboratory diagram: devices, connections, variables, gateways."),
-  step(9, "/guide/prystroi/", "Device setup", "Basic, Network, Ports, Initialization, Service, Access."),
-  step(10, "/guide/obrazy/", "Images", "What devices start from and how to add an image."),
-  step(11, "/guide/testuvannia/", "Testing", "The “Test” button: run the module as a participant."),
-  step(12, "/guide/publikatsiia/", "Publishing and versions", "What is checked, who has access and what an event receives."),
-  step(13, "/guide/arkhiv/", "Archive and examples", "Export, import, the check report and a full example."),
+  step(9, "/guide/merezha/", "Laboratory network", "Perimeter, inner networks, addresses and who reaches whom."),
+  step(10, "/guide/prystroi/", "Device setup", "Basic, Network, Ports, Initialization, Service, Access."),
+  step(11, "/guide/obrazy/", "Images", "What devices start from and how to add an image."),
+  step(12, "/guide/testuvannia/", "Testing", "The “Test” button: run the module as a participant."),
+  step(13, "/guide/publikatsiia/", "Publishing and versions", "What is checked, who has access and what an event receives."),
+  step(14, "/guide/arkhiv/", "Archive and examples", "Export, import, the check report and a full example."),
 ]
 
 export const html = `
