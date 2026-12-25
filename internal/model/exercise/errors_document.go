@@ -73,6 +73,11 @@ var (
 	ErrGatewayDeviceInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A gateway has only its own settings: DHCP, DNS and reverse connections").
 				WithDetailCode(24)
+	// ErrStartOrderInvalid: "start this device after others" cannot hold; device names it and reason says why: not_node (a
+	// switch, hub or gateway waits or is waited for), too_many (over MaxStartAfter), self, unknown, repeated or cycle.
+	ErrStartOrderInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The start order of a device is invalid: only nodes, at most 8, never itself and never in a circle").
+				WithDetailCode(47)
 	// ErrServiceUserUnknown: a device is started through the launcher (a bootstrap list, a command or arguments) and the
 	// platform does not know which user its image declares: an image by reference to an external registry, or a platform
 	// image uploaded before its configuration was kept. device and variant name the place, field is "image".

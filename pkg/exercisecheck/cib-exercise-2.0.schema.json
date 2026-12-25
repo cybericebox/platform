@@ -1870,6 +1870,16 @@
           },
           "type": "array"
         },
+        "start_after": {
+          "description": "nodes only: names of the nodes this node starts after; never itself and never in a circle",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "type": "array",
+          "uniqueItems": true
+        },
         "system": {
           "enum": [
             "linux",

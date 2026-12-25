@@ -10895,6 +10895,12 @@ definitions:
         items:
           $ref: '#/definitions/exercise.serialPortDTO'
         type: array
+      StartAfter:
+        description: 'StartAfter (a node only; at most 8): ids of the nodes of the
+          variant the laboratory starts this one after.'
+        items:
+          type: string
+        type: array
       System:
         description: System (linux, the default, or windows) and Hardware (fast|compatible,
           stored only) belong to the vm profile.

@@ -117,6 +117,7 @@ func exportVariantV2(variant exerciseModel.Variant, paths map[uuid.UUID]string, 
 			Access:        exportAccess(device.Access),
 			Persistence:   device.Persistence,
 			WaitReadyFile: device.WaitReadyFile,
+			StartAfter:    refs.uniqueNames(device.StartAfter),
 
 			DHCP: device.DHCP, DHCPRanges: device.DHCPRanges, DNS: device.DNS, ReverseConnections: device.ReverseConnections,
 
@@ -382,6 +383,18 @@ func newDeviceRefs(devices []exerciseModel.Device) deviceRefs {
 		refs.counts[device.Name]++
 	}
 	return refs
+}
+
+// uniqueNames is the names of the devices that a name alone finds: a removed device, or one of two of one name, cannot be
+// written (such a draft cannot be published anyway).
+func (r deviceRefs) uniqueNames(ids []uuid.UUID) []string {
+	var out []string
+	for _, id := range ids {
+		if name, rawID := r.ref(id); name != "" && rawID == "" {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // ref returns the name and, when the name alone does not find the device, the id; nil is neither.

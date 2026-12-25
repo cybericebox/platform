@@ -681,6 +681,8 @@ type deviceDTO struct {
 	// WaitReadyFile: the device counts as ready only once the application creates /run/ready inside it. A port
 	// published through the web proxy is checked automatically either way. Container devices only.
 	WaitReadyFile bool `json:"WaitReadyFile,omitempty"`
+	// StartAfter (a node only; at most 8): ids of the nodes of the variant the laboratory starts this one after.
+	StartAfter []uuid.UUID `json:"StartAfter,omitempty"`
 	// The settings of a gateway (Type vpn_gateway or internet_gateway); no other device has them. A gateway has no image,
 	// interfaces, access or bootstrap, and one port, eth0, that a connection endpoint names. DHCP switches the DHCP server of the
 	// gateway's network on and needs DHCPRanges. DNS (one IPv4 address, internet_gateway only) is what that server advertises.
@@ -1488,6 +1490,7 @@ func (d topologyDTO) toDomain() exerciseModel.Topology {
 			SecurityPreset: exerciseModel.SecurityPreset(dev.SecurityPreset),
 			ResourcePreset: dev.ResourcePreset,
 			WaitReadyFile:  dev.WaitReadyFile,
+			StartAfter:     dev.StartAfter,
 
 			DHCP: dev.DHCP, DNS: dev.DNS, ReverseConnections: dev.ReverseConnections,
 		}
@@ -1662,6 +1665,7 @@ func topologyToDTO(t exerciseModel.Topology) topologyDTO {
 			SecurityPreset: string(dev.SecurityPreset),
 			ResourcePreset: dev.ResourcePreset,
 			WaitReadyFile:  dev.WaitReadyFile,
+			StartAfter:     dev.StartAfter,
 
 			DHCP: dev.DHCP, DNS: dev.DNS, ReverseConnections: dev.ReverseConnections,
 		}

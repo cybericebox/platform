@@ -52159,6 +52159,13 @@
                         "$ref": "#/definitions/exercise.serialPortDTO"
                     }
                 },
+                "StartAfter": {
+                    "description": "StartAfter (a node only; at most 8): ids of the nodes of the variant the laboratory starts this one after.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "System": {
                     "description": "System (linux, the default, or windows) and Hardware (fast|compatible, stored only) belong to the vm profile.",
                     "type": "string",

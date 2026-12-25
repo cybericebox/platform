@@ -12,6 +12,8 @@ type DocumentLimits struct {
 	Values, TextRunes, InputHint, Accept, Pattern, ChoicesMin, ChoicesMax, MatchRight, OptionRunes, MatchItemRunes int
 	// A task of the variant and a state.
 	Requires, Conditions, ExpectationBytes, CustomRunBytes, VariantWeight int
+	// StartAfter is the most devices one device may be started after.
+	StartAfter int
 	// KeyPattern is a task key; VideoIDPatterns the video id of each embed provider.
 	KeyPattern      string
 	VideoIDPatterns map[EmbedProvider]string
@@ -31,7 +33,7 @@ func Limits() DocumentLimits {
 		Pattern: MaxPatternRunes, ChoicesMin: MinChoices, ChoicesMax: MaxChoices, MatchRight: MaxMatchRightItems,
 		OptionRunes: MaxOptionRunes, MatchItemRunes: MaxMatchItemRunes,
 		Requires: MaxTaskRequires, Conditions: MaxStateConditions, ExpectationBytes: MaxExpectationBytes,
-		CustomRunBytes: MaxCustomRunBytes, VariantWeight: MaxVariantWeight,
+		CustomRunBytes: MaxCustomRunBytes, VariantWeight: MaxVariantWeight, StartAfter: MaxStartAfter,
 		KeyPattern: slugRe.String(), VideoIDPatterns: videoIDs,
 	}
 }
