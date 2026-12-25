@@ -4,7 +4,7 @@ import * as React from "react"
 import { Monitor, Moon, Sun } from "lucide-react"
 
 import { Tooltip } from "@/components/ui/tooltip"
-import { t } from "@/i18n/t"
+
 import {
   readThemeChoice,
   setThemeChoice,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/theme"
 import { cn } from "@/utils/cn"
 import { nextTabIndex } from "@/lib/tablist"
+import { useT } from "@/i18n/useT"
 
 export const THEME_OPTIONS: { value: ThemeChoice; icon: typeof Sun; label: string }[] = [
   { value: "light", icon: Sun, label: "theme.light" },
@@ -43,6 +44,7 @@ export function useThemeChoice() {
 // Three icon buttons in a row (Light / Dark / System), one click, no menu.
 // `onMass` = placed on the brand mass (panel footer).
 export function ThemeSwitch({ className, onMass = false }: { className?: string; onMass?: boolean }) {
+  const t = useT()
   const [choice, onChange] = useThemeChoice()
   return (
     <div role="radiogroup" aria-label={t("theme.label")} className={cn("inline-flex items-center gap-0.5 rounded-md border p-0.5", onMass ? "border-brand-line" : "border-line", className)}>
@@ -67,7 +69,7 @@ export function ThemeSwitch({ className, onMass = false }: { className?: string;
                 radios?.[to]?.focus()
               }}
               className={cn(
-                "inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1",
+                "inline-flex h-[26px] w-7 pointer-coarse:h-[38px] pointer-coarse:w-10 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1",
                 onMass
                   ? active
                     ? "bg-brand-hover text-on-brand focus-visible:outline-on-brand"

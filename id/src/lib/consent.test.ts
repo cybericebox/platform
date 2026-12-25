@@ -130,8 +130,10 @@ describe("consent", () => {
     jar.set("cib_signed_in", "1")
     consent.saveConsent({ analytics: false, functional: false })
     expect(consent.functionalAllowed()).toBe(false)
-    expect(removed).toEqual(expect.arrayContaining(["cib_inbox_read", "cib_back", "cib_draft_profile_name_u1", "cib_setup_draft_t"]))
-    // necessary keys stay: the user's own banner choice and the one-time link token
+    expect(removed).toEqual(expect.arrayContaining(["cib_inbox_read", "cib_back"]))
+    // necessary keys stay: form drafts (typed by the person), the user's own banner choice and the one-time link token
+    expect(removed).not.toContain("cib_draft_profile_name_u1")
+    expect(removed).not.toContain("cib_setup_draft_t")
     expect(removed).not.toContain("cib_site_banner_dismissed_1_")
     expect(removed).not.toContain("cib_url_token_/reset-password/")
     expect(jar.has("cib_signed_in")).toBe(false)
@@ -143,6 +145,15 @@ describe("consent", () => {
 describe("cookie policy link", () => {
   it("opens in a new tab, so the panel and its toggles stay", () => {
     expect(consent.POLICY_LINK_ATTRS).toEqual({ target: "_blank", rel: "noopener noreferrer" })
+  })
+
+  it("the first layer offers refusing beside accepting, one click each", async () => {
+    const { readFileSync } = await import("node:fs")
+    const { join } = await import("node:path")
+    const code = readFileSync(join(__dirname, "../components/ConsentBanner.tsx"), "utf8")
+    const first = code.slice(code.indexOf('if (shown === "banner")'), code.indexOf("cb-consent cb-consent--panel"))
+    expect(first).toMatch(/choose\(NECESSARY_ONLY\)[^\n]*\n[^\n]*choose\(ACCEPT_ALL\)/)
+    expect(consent.NECESSARY_ONLY).toEqual({ analytics: false, functional: false })
   })
 
   it("every link in the banner spreads POLICY_LINK_ATTRS, says so in aria-label and stops the click", async () => {
@@ -161,7 +172,8 @@ describe("cookie policy link", () => {
     for (const a of anchors) {
       const attrs = a.attributes.properties.map((p) => p.getText(sf))
       expect(attrs).toContain("{...POLICY_LINK_ATTRS}")
-      expect(attrs.some((x) => x.startsWith('aria-label={t("consent.policyLinkNewTab")'))).toBe(true)
+      // the short line of a phone has its own short name
+      expect(attrs.some((x) => /^aria-label=\{t\("consent\.policyLink(Short)?NewTab"\)/.test(x))).toBe(true)
       expect(attrs.some((x) => x.includes("stopPropagation"))).toBe(true)
     }
   })

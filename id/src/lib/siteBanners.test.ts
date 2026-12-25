@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { bannerHref, isDismissed, parseBanners, rememberDismissed, sortBanners, type SiteBanner } from "./siteBanners"
+import { bannerHref, bannerText, isDismissed, parseBanners, rememberDismissed, sortBanners, type SiteBanner } from "./siteBanners"
 
 const banner = (fields: Partial<SiteBanner> = {}): SiteBanner => ({ ID: "b1", Text: "Планові роботи", LinkURL: "", LinkLabel: "", Level: "info", Dismissible: true, Version: 1, ...fields })
 
@@ -66,3 +66,10 @@ describe("site banner model", () => {
   })
 })
 
+
+it("a personal banner has its English text in the English interface, else the text as written", () => {
+  const [both, titled, plain] = parseBanners([banner({ ID: "a", Kind: "personal", Text: "Лист", TextEn: "Letter" }), banner({ ID: "b", Kind: "personal", Text: "", Title: "Заявка", TitleEn: "Request" }), banner({ ID: "c" })])
+  expect([bannerText(both, true), bannerText(both, false)]).toEqual(["Letter", "Лист"])
+  expect([bannerText(titled, true), bannerText(titled, false)]).toEqual(["Request", "Заявка"])
+  expect(bannerText(plain, true)).toBe("Планові роботи")
+})

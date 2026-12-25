@@ -5,6 +5,7 @@ import path from "node:path"
 export default defineConfig({
   test: {
     environment: "node",
+    setupFiles: ["src/test/setup.ts"],
     // Sample base domain (next.config.ts is not loaded by vitest).
     env: {
       NEXT_PUBLIC_DOMAIN: "cybericebox.local",

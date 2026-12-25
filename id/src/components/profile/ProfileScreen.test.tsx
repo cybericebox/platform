@@ -40,15 +40,17 @@ describe("ProfileScreen session check", () => {
   it("5xx on the session check shows the 500 page with the reference and a retry", async () => {
     get.mockRejectedValue(new ApiError(503, null, undefined, undefined, 50310, undefined, "0123abcd-0000-0000-0000-000000000000"))
     await render()
-    expect(host.querySelector(".ib-error--page")).not.toBeNull()
-    expect(host.textContent).toContain("500")
+    // the failed page keeps the profile's bar
+    expect(host.querySelector("header[data-topbar]")).not.toBeNull()
+    expect(host.querySelector('main#main [data-state-picture="torn"]')).not.toBeNull()
     expect(host.textContent).toContain("50310-0123abcd")
 
     get.mockRejectedValue(new ApiError(503, null, undefined, undefined, 50310, undefined, "0123abcd-0000-0000-0000-000000000000"))
     const retry = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Спробувати ще раз")
     expect(retry).toBeDefined()
     await act(async () => { retry!.click() })
-    expect(get).toHaveBeenCalledTimes(2)
+    // the screen read the account once per try; the other reads of it are the error frame's bar
+    expect(get.mock.calls.filter(([path, , options]) => path === "/api/auth/account" && !options)).toHaveLength(2)
   })
 
   it.each([

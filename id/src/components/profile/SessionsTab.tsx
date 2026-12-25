@@ -2,13 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react"
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
@@ -17,11 +10,13 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { apiGet, apiDelete } from "@/api/client"
 import { BRAND } from "@/i18n/brand"
-import { t, locale } from "@/i18n/t"
+import { t, plural, getLocale } from "@/i18n/t"
 import type { SessionInfo } from "./types"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { extractError } from "./ProfileTab"
 import { lastActivityContent } from "./sessionMeta"
 import { createSessionsStore, type SessionsState } from "./sessionsStore"
+import { useT, useTextState } from "@/i18n/useT"
 
 // osFromUA derives a human OS/platform label from a user-agent string. The raw
 // UA is noise to users; the OS is what they recognize a session by.
@@ -55,21 +50,22 @@ function browserFromUA(ua: string): string {
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return "—"
-  return new Date(dateStr).toLocaleString(locale, {
+  return new Date(dateStr).toLocaleString(getLocale(), {
     dateStyle: "short",
     timeStyle: "short",
   })
 }
 
 export function SessionsTab() {
+  const t = useT()
   const [state, setState] = useState<SessionsState>({ sessions: [], loading: true, loadError: null })
   const [confirmBusy, setConfirmBusy] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [confirmError, setConfirmError] = useState("")
+  const [confirmError, setConfirmError] = useTextState()
   // "End" on one row asks first, like "End all other sessions"
   const [revokeTarget, setRevokeTarget] = useState<SessionInfo | null>(null)
   const [revokeBusy, setRevokeBusy] = useState(false)
-  const [revokeError, setRevokeError] = useState("")
+  const [revokeError, setRevokeError] = useTextState()
   const storeRef = useRef<ReturnType<typeof createSessionsStore> | null>(null)
   if (!storeRef.current) {
     storeRef.current = createSessionsStore(
@@ -90,13 +86,13 @@ export function SessionsTab() {
 
   const revokeOne = async (id: string) => {
     setRevokeBusy(true)
-    setRevokeError("")
+    setRevokeError(null)
     try {
       await store.revokeOne(id)
       setRevokeTarget(null)
-      toast.success(t("profile.sessions.revoked"))
+      toast.success(() => t("profile.sessions.revoked"))
     } catch (err) {
-      setRevokeError(extractError(err))
+      setRevokeError(() => extractError(err))
     } finally {
       setRevokeBusy(false)
     }
@@ -104,34 +100,32 @@ export function SessionsTab() {
 
   const revokeAll = async () => {
     setConfirmBusy(true)
-    setConfirmError("")
+    setConfirmError(null)
     try {
       await store.revokeAll()
       setConfirmOpen(false)
-      toast.success(t("profile.sessions.revokedOthers"))
+      toast.success(() => t("profile.sessions.revokedOthers"))
     } catch (err) {
-      setConfirmError(extractError(err))
+      setConfirmError(() => extractError(err))
     } finally {
       setConfirmBusy(false)
     }
   }
 
   const hasOthers = sessions.some((s) => !s.IsCurrent)
+  useRowInfo("sessions", {
+    state: loadError ? t("profile.rows.loadError") : isLoading ? undefined : plural("profile.rows.devices", sessions.length),
+  })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("profile.sessions.title")}</CardTitle>
-        <CardDescription>{t("profile.sessions.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SecurityPage section="sessions" title={t("profile.sessions.title")} hint={t("profile.sessions.description")}>
         {/* One block for loading / error / empty / list: same min height, states centered. */}
         {isLoading ? (
           <LoadingArea label={t("common.loading")} />
         ) : loadError ? (
           <LoadError message={t("profile.sessions.loadError")} error={loadError} onRetry={() => { void store.load() }} />
         ) : sessions.length === 0 ? (
-          <EmptyState message={t("profile.sessions.empty")} />
+          <EmptyState picture="list" message={t("profile.sessions.empty")} />
         ) : (
           <ul aria-label={t("profile.sessions.list")} className="min-h-40 space-y-3">
             {sessions.map((s) => (
@@ -158,10 +152,9 @@ export function SessionsTab() {
                 {!s.IsCurrent && (
                   <Button
                     variant="outline"
-                    size="sm"
                     className="self-start"
                     aria-label={t("profile.sessions.revokeLabel", { device: t("profile.sessions.deviceLabel", { browser: browserFromUA(s.UserAgent), os: osFromUA(s.UserAgent) }) })}
-                    onClick={() => { setRevokeError(""); setRevokeTarget(s) }}
+                    onClick={() => { setRevokeError(null); setRevokeTarget(s) }}
                   >
                     {t("profile.sessions.revoke")}
                   </Button>
@@ -174,8 +167,8 @@ export function SessionsTab() {
         {hasOthers && (
           <Button
             variant="outline"
-            className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-center"
-            onClick={() => { setConfirmError(""); setConfirmOpen(true) }}
+            className="h-auto min-h-8 pointer-coarse:h-auto pointer-coarse:min-h-11 max-w-full whitespace-normal py-1 text-center"
+            onClick={() => { setConfirmError(null); setConfirmOpen(true) }}
           >
             {t("profile.sessions.revokeAll")}
           </Button>
@@ -204,7 +197,6 @@ export function SessionsTab() {
           confirmLabel={t("profile.sessions.revokeAllConfirm")}
           onConfirm={() => void revokeAll()}
         />
-      </CardContent>
-    </Card>
+    </SecurityPage>
   )
 }

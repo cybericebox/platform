@@ -8,7 +8,12 @@ import { GeistMono } from "geist/font/mono"
 import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
+import { BUILD_LANG, LANGUAGE_BOOT_SCRIPT } from "@/lib/language"
+import { SkipLink } from "@/components/SkipLink"
+import { DocumentLanguage } from "@/components/DocumentLanguage"
 import { ToastProvider } from "@/components/ui/toast"
+import { OverflowTipLayer } from "@/components/ui/overflow-tip"
+import { IdentityConfirmDialog } from "@/components/auth/IdentityConfirmDialog"
 import { SiteBanners } from "@/components/SiteBanners"
 import { t } from "@/i18n/t"
 import { settingsAttrs } from "@/lib/settings"
@@ -27,8 +32,11 @@ export default function RootLayout({
 }) {
   return (
     // data-theme is set by the boot script before hydration — hence suppressHydrationWarning.
-    <html lang="uk" className={`${GeistSans.variable} ${GeistMono.variable}`} {...settingsAttrs()} suppressHydrationWarning>
+    <html lang={BUILD_LANG} className={`${GeistSans.variable} ${GeistMono.variable}`} {...settingsAttrs()} suppressHydrationWarning>
       <head>
+        {/* first: a visitor who chose the other language leaves this page before anything else of it runs */}
+        {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml */}
+        <script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} />
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml */}
         <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_BOOT_SCRIPT }} />
         {/* static constant, no user input — runs before paint to avoid a light flash */}
@@ -37,12 +45,15 @@ export default function RootLayout({
       </head>
       <body>
         <ChunkRecovery />
-        {/* first tab stop: jumps over the banners and the page chrome to <main id="main"> */}
-        <a href="#main" className="skip-link">{t("common.skipToContent")}</a>
+        <SkipLink />
+        <DocumentLanguage />
         {/* site banners sit at the very top, above the split auth layout */}
         <SiteBanners />
         <QueryProvider><ToastProvider>{children}</ToastProvider></QueryProvider>
+        {/* "Confirm it is you": opens over any page when the backend asks for it (lib/identityConfirm) */}
+        <IdentityConfirmDialog />
         <ServiceStatusGate />
+        <OverflowTipLayer />
         {/* the consent panel is always mounted ("Cookie settings"); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />
       </body>

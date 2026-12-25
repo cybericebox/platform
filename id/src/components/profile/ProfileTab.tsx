@@ -1,16 +1,15 @@
 "use client"
 
-import { functionalAllowed } from "@/lib/consent"
 import React, { useState, useRef, useEffect } from "react"
 import { useForm, useWatch, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
+import { CircleHelp } from "lucide-react"
 
 import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from "@/components/ui/card"
 import {
@@ -22,6 +21,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Tooltip } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
@@ -29,17 +29,17 @@ import { FormError, reportFormError } from "@/components/ui/form-error"
 import { apiPatch, apiUrl, mediaUrl } from "@/api/client"
 import { uploadWithProgress } from "@/api/upload"
 import { localizedError, localizedResponseError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { initials } from "@/lib/initials"
 import type { Account } from "./types"
 
 import { AvatarCropDialog } from "./AvatarCropDialog"
 import { profileNameDraftKey } from "@/lib/storageKeys"
 import { fitImage, fitImageMaxSide } from "@/lib/fitImage"
+import { useT, useTextState } from "@/i18n/useT"
 
 const ProfileSchema = z.object({
-  FirstName: z.string().min(1, { message: t("validation.required") }).max(255),
-  LastName: z.string().min(1, { message: t("validation.required") }).max(255),
+  FirstName: z.string().min(1, { message: "validation.required" }).max(255),
+  LastName: z.string().min(1, { message: "validation.required" }).max(255),
 })
 
 type ProfileValues = z.infer<typeof ProfileSchema>
@@ -54,15 +54,16 @@ export function ProfileTab({
   account: Account
   onUpdated: () => void
 }) {
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const t = useT()
+  const [errorMsg, setErrorMsg] = useTextState()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useTextState()
   // "prepare": the picked picture is being shrunk; "upload": the cropped photo is on its way (progress in %, null
   // until the browser reports it)
   const [photoAction, setPhotoAction] = useState<"prepare" | "upload" | "remove" | null>(null)
   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
   const [removeOpen, setRemoveOpen] = useState(false)
-  const [removeError, setRemoveError] = useState("")
+  const [removeError, setRemoveError] = useTextState()
   const isPhotoBusy = photoAction !== null
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -93,8 +94,8 @@ export function ProfileTab({
     }
     const sub = form.watch((values) => {
       try {
-        // drafts are functional storage: written only with functional consent
-        if (functionalAllowed()) sessionStorage.setItem(draftKey, JSON.stringify(values))
+        // necessary storage: the person typed this text, so it does not depend on the cookie choice
+        sessionStorage.setItem(draftKey, JSON.stringify(values))
       } catch {
         /* ignore */
       }
@@ -127,7 +128,7 @@ export function ProfileTab({
 
     setPhotoError(null)
     if (!picked.type.startsWith("image/")) {
-      setPhotoError(t("profile.profile.photoInvalidType"))
+      setPhotoError(() => t("profile.profile.photoInvalidType"))
       return
     }
     // Oversized pictures are shrunk first; the size limit applies to the result.
@@ -139,7 +140,7 @@ export function ProfileTab({
       setPhotoAction(null)
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError(t("profile.profile.photoTooLarge"))
+      setPhotoError(() => t("profile.profile.photoTooLarge"))
       return
     }
     setCropSrc(URL.createObjectURL(file))
@@ -164,7 +165,7 @@ export function ProfileTab({
         setPhotoError(await localizedResponseError(res))
         return
       }
-      toast.success(t("profile.profile.photoUpdated"))
+      toast.success(() => t("profile.profile.photoUpdated"))
       onUpdated()
     } catch (err) {
       reportFormError(err, setPhotoError)
@@ -176,7 +177,7 @@ export function ProfileTab({
   // Runs from the confirmation dialog; its errors stay in the dialog.
   const onRemovePhoto = async () => {
     setPhotoError(null)
-    setRemoveError("")
+    setRemoveError(null)
     setPhotoAction("remove")
     try {
       const res = await fetch(apiUrl("/api/auth/account/avatar"), {
@@ -188,7 +189,7 @@ export function ProfileTab({
         return
       }
       setRemoveOpen(false)
-      toast.success(t("profile.profile.photoRemoved"))
+      toast.success(() => t("profile.profile.photoRemoved"))
       onUpdated()
     } catch (err) {
       reportFormError(err, setRemoveError)
@@ -213,10 +214,10 @@ export function ProfileTab({
       form.reset(data, { keepValues })
       // A newer draft still needs to survive an auth redirect.
       try {
-        if (keepValues) { if (functionalAllowed()) sessionStorage.setItem(draftKey, JSON.stringify(form.getValues())) }
+        if (keepValues) { sessionStorage.setItem(draftKey, JSON.stringify(form.getValues())) }
         else sessionStorage.removeItem(draftKey)
       } catch { /* storage may be unavailable */ }
-      toast.success(t("profile.profile.saved"))
+      toast.success(() => t("profile.profile.saved"))
       onUpdated()
     } catch (err) {
       // A 401 is auto-redirected by the api client (the draft is already persisted).
@@ -231,7 +232,6 @@ export function ProfileTab({
     <Card>
       <CardHeader>
         <CardTitle>{t("profile.profile.title")}</CardTitle>
-        <CardDescription>{t("profile.profile.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-4 border-b border-line pb-4">
@@ -251,7 +251,14 @@ export function ProfileTab({
             )}
           </span>
           <div className="min-w-0 space-y-2">
-            <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
+            <div className="flex items-center gap-1">
+              <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
+              <Tooltip content={t("profile.images.autoShrink", { side: fitImageMaxSide })} side="bottom" align="end" className="[&>.ib-tip\_\_bubble]:max-w-60!">
+                <button type="button" className="ib-help ib-tap" aria-label={t("profile.images.help")}>
+                  <CircleHelp aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -265,7 +272,6 @@ export function ProfileTab({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 aria-describedby={photoError ? "profile-photo-error" : undefined}
                 onClick={onPickPhoto}
                 disabled={isPhotoBusy}
@@ -281,16 +287,14 @@ export function ProfileTab({
               {account.Picture && (
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => { setRemoveError(""); setRemoveOpen(true) }}
+                  variant="danger-ghost"
+                  onClick={() => { setRemoveError(null); setRemoveOpen(true) }}
                   disabled={isPhotoBusy}
                 >
                   {t("profile.profile.removePhoto")}
                 </Button>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">{t("profile.images.autoShrink", { side: fitImageMaxSide })}</p>
             {photoError && <p id="profile-photo-error" role="alert" className="text-xs font-medium text-destructive">{photoError}</p>}
           </div>
         </div>
@@ -319,6 +323,7 @@ export function ProfileTab({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
             <FormField
               control={form.control}
               name="FirstName"
@@ -346,7 +351,9 @@ export function ProfileTab({
               )}
             />
 
-            <div className="flex min-h-10 flex-wrap gap-2">
+            </div>
+
+            <div className="flex min-h-8 flex-wrap gap-2 pointer-coarse:min-h-11">
               <Button
                 type="submit"
                 disabled={!dirty}

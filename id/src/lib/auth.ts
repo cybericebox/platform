@@ -14,8 +14,10 @@
  * No JSX — plain TypeScript; safe to import without 'use client' propagation issues.
  */
 
+import { appPath } from "@/lib/language"
 import { hosts } from "@/lib/hosts"
 import { apiGet, ApiError } from "@/api/client"
+import { afterSignInUrl } from "@/api/secondFactor"
 import { COOKIE_RETURN_TO } from "@/lib/storageKeys"
 
 // ---------------------------------------------------------------------------
@@ -62,10 +64,21 @@ export async function fetchMe(): Promise<Me | null> {
 export function redirectToSignIn(signInUrl?: string, returnTo?: string): void {
   if (typeof window === "undefined") return
   const ret = returnTo ?? window.location.href
-  const base = signInUrl || "/sign-in/"
+  const base = signInUrl || appPath("/sign-in/")
   const url = new URL(base, window.location.origin)
   url.searchParams.set("return_to", ret)
   window.location.href = url.toString()
+}
+
+/**
+ * The session is alive but too old for the action (60429): only a new sign-in helps. reauth=1 keeps the signed-in
+ * person on the sign-in form, without it the guest-only page sends them straight back and nothing changes.
+ */
+export function redirectToSignInAgain(signInUrl?: string, returnTo?: string): void {
+  if (typeof window === "undefined") return
+  const url = new URL(signInUrl || appPath("/sign-in/"), window.location.origin)
+  url.searchParams.set("reauth", "1")
+  redirectToSignIn(url.toString(), returnTo)
 }
 
 // Our sites only, as strict as backLink.classifyBack: the landing, id, admin and exercises hosts, and the event sites
@@ -97,7 +110,7 @@ function platformTarget(value: string): string | null {
  * credentials; everything else (the API host, other hosts, relative, unparseable)
  * falls back to /profile.
  */
-export function safeReturnTo(returnTo?: string, fallback = "/profile/"): string {
+export function safeReturnTo(returnTo?: string, fallback = appPath("/profile/")): string {
   return (returnTo && platformTarget(returnTo)) || fallback
 }
 
@@ -130,7 +143,8 @@ export function rememberReturnTo(returnTo?: string): void {
 export async function redirectIfAuthed(returnTo?: string): Promise<boolean> {
   const me = await fetchMe()
   if (!me) return false
-  const dest = safeReturnTo(returnTo)
+  // already signed in without the required second factor: the enrolment screen first
+  const dest = await afterSignInUrl(safeReturnTo(returnTo))
   window.location.href = dest
   return true
 }

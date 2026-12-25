@@ -8,7 +8,7 @@
 # NEXT_PUBLIC_SUPPORT_EMAIL and NEXT_PUBLIC_CAPTCHA_PROVIDER (+ NEXT_PUBLIC_CAPTCHA_SITE_KEY unless none). The rest is optional
 # (NEXT_PUBLIC_GOOGLE_ANALYTICS_ID, NEXT_PUBLIC_RECAPTCHA_PROJECT) and the installation settings: NEXT_PUBLIC_MAIN_SITE_URL,
 # NEXT_PUBLIC_TERMS_URL, NEXT_PUBLIC_PRIVACY_URL, NEXT_PUBLIC_COOKIES_URL, NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT (empty or unset = not shown).
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -27,7 +27,7 @@ ENV NEXT_PUBLIC_DOMAIN="__NEXT_PUBLIC_DOMAIN__" \
     NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT="__NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT__"
 RUN npm run build && node scripts/csp-inline.mjs
 
-FROM mirror.gcr.io/library/nginx:1.31.9-alpine-slim@sha256:5bfced78d24d644270bedb0a9968697042e38d5c03fb6354603df025279c1cbe AS runner
+FROM mirror.gcr.io/library/nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc AS runner
 COPY --from=build /app/out /usr/share/nginx/html
 COPY deploy/nginx/nginx.conf deploy/nginx/server.conf /etc/nginx/
 COPY deploy/nginx/listen-http.conf deploy/nginx/listen-https.conf deploy/nginx/client-auth.conf deploy/nginx/health.conf /etc/nginx/snippets/

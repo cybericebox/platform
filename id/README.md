@@ -18,16 +18,24 @@ password and manage their profile here. The other platform sites send visitors h
 |---|---|
 | `/` | Redirects a signed-in visitor to the profile and everyone else to sign-in |
 | `/sign-in` | Sign in with email and password, a passkey or Google |
+| `/sign-in/second-step` | The second step of a sign-in with two-step verification: authenticator code, passkey or a one-time recovery code |
 | `/sign-up` | Create an account (email or Google) |
 | `/confirm-email` | Confirm an email address from the link in the message |
+| `/confirm-second-factor` | Confirm the first second factor of a super administrator from the link in the message |
 | `/forgot-password`, `/reset-password` | Ask for and complete a password reset |
 | `/google-link` | Confirm the account when signing in with Google |
 | `/setup` | Finish sign-up from a token link |
-| `/profile` | Profile and photo, email, password, passkeys, linked Google account, privacy |
+| `/profile` | Profile and photo, email, password, passkeys, two-step verification (authenticator app, recovery codes), linked Google account, privacy |
+| `/step-up?return_to=` | Confirm it is you for 5 minutes (passkey, authenticator code, or the password without a second factor), then go back |
 | `/sign-out` | End the session |
 
 Sign-up and sign-in forms are protected by a captcha (reCAPTCHA v3 or Cloudflare Turnstile, chosen in the config).
-Text is Ukrainian by default, with English available.
+Text is Ukrainian by default, with English available. The language is fixed at build time: the export holds the Ukrainian
+pages at the root and the English ones under `/en`. A visitor switches in the page footer or the account menu; the choice
+is kept in the `cib_lang` cookie of the base domain, shared with the other sites, and the browser language is not guessed.
+A switch changes the texts in place, without loading the page: the other catalog is a chunk fetched on demand, and the
+address stays. On the next load the cookie wins over the address. In components take `t` from `useT()`, and keep a text
+that outlives a render as a key or a function (`useTextState`, `deferText`).
 
 ## Run it locally
 
@@ -66,12 +74,12 @@ any environment. A missing required value fails the build or the container start
 | Command | What it does |
 |---|---|
 | `npm run dev` | Dev server |
-| `npm run build` | Production build, static export to `out/` |
+| `npm run build` | Production build of both languages, static export to `out/` (English in `out/en/`) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | Playwright tests in `e2e/` |
-| `npm run check:cfg` | Checks that config placeholders survive the build |
+| `npm run check:cfg` | Checks that config placeholders survive the build and the English export holds no Ukrainian |
 | `npm run check:ds` | Fails if a copied design-system file was edited by hand |
 | `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (needs a `daemon` checkout at `../daemon`) |
 

@@ -23,8 +23,8 @@ const scale = Object.fromEntries(
 )
 
 describe("layer scale", () => {
-  it("orders the layers: popovers < cookie bar < pop-ins < dialogs < tooltip < toasts", () => {
-    const order = ["popover", "consent", "popin", "dialog", "tooltip", "toast", "skip", "service-down"]
+  it("orders the layers: top bar < popovers < cookie bar < pop-ins < dialogs < tooltip < toasts", () => {
+    const order = ["topbar", "popover", "consent", "popin", "dialog", "tooltip", "toast", "skip", "service-down"]
     expect(Object.keys(scale).sort()).toEqual([...order].sort())
     for (let i = 1; i < order.length; i++) expect(scale[order[i]], order[i]).toBeGreaterThan(scale[order[i - 1]])
   })
@@ -35,7 +35,7 @@ describe("layer scale", () => {
   })
 
   it("is the only source of z-index numbers in the app", () => {
-    const allowed = new Set(["styles/layers.css", "components/ui/tooltip.css", "components/ui/service-down.css", "lib/captcha.ts"])
+    const allowed = new Set(["styles/layers.css", "components/user-menus/user-menus.css", "components/ui/tooltip.css", "components/ui/service-down.css", "lib/captcha.ts"])
     const hits: string[] = []
     for (const file of files(SRC)) {
       const rel = path.relative(SRC, file)
@@ -50,7 +50,7 @@ describe("layer scale", () => {
     expect(read("components/ui/dialog.tsx").match(/z-\[var\(--z-dialog\)\]/g)).toHaveLength(2)
     expect(read("styles/consent.css")).toMatch(/\.cb-consent\{[^}]*z-index:var\(--z-consent\)/)
     expect(read("styles/site-banner.css")).toMatch(/\.ib-site-banner-panel\{[^}]*z-index:var\(--z-popover\)/)
-    expect(read("components/profile/InboxButton.tsx")).toContain("z-[var(--z-popin)]")
+    expect(read("components/user-menus/user-menus.css")).toContain("z-index:var(--z-popin,56)")
     expect(read("components/ui/toast.tsx")).toContain("z-[var(--z-toast)]")
   })
 })

@@ -4,6 +4,8 @@
 // and the browser stores/sends the host-scoped session cookie. No silent-auth
 // bootstrap — a plain credentialed fetch is authoritative.
 
+import { actionToConfirm, confirmIdentity } from "@/lib/identityConfirm"
+import { appPath, barePath } from "@/lib/language"
 import { apiOrigin } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { COOKIE_RETURN_TO } from "@/lib/storageKeys"
@@ -44,7 +46,21 @@ export class ApiError extends Error {
 //   retry (default true) — a GET answered 429/503 is tried again with backoff
 //       (api/retry); the promise stays pending meanwhile. Mutations never repeat.
 //   retry: false — return the first answer (a caller that retries on its own).
-export type ApiOptions = { required?: boolean; retry?: boolean }
+//   freshBody — makes the body of the repeat after a confirmation: a single-use value (a bot-check token) must not
+//       go twice.
+export type ApiOptions = { required?: boolean; retry?: boolean; freshBody?: () => Promise<unknown> }
+
+// STEP_UP_REQUIRED (HTTP 401): the action needs a fresh confirmation (POST /api/auth/step-up), the session is alive. It is
+// never sent to the sign-in page: request() asks for the confirmation (lib/identityConfirm) and repeats the request once;
+// a caller sees this code only when the person cancelled.
+export const STEP_UP_REQUIRED = 53801
+
+// SECOND_FACTOR_ENROLMENT_REQUIRED (HTTP 403): a platform super administrator has no second factor yet, so every route but
+// the enrolment refuses. Any such answer sends the browser to the enrolment screen and back (redirectToEnrolment).
+export const SECOND_FACTOR_ENROLMENT_REQUIRED = 63812
+const ENROLMENT_PATH = "/second-factor"
+// The confirmation itself never asks for a confirmation.
+const STEP_UP_PATH = "/api/auth/step-up"
 
 // portless strips the port from a URL and forces https:, matching the backend's
 // expectations for return_to (port-free, https-only). Returns the input unchanged
@@ -78,13 +94,24 @@ function writeReturnToCookie(): void {
 // a back-button re-triggering the 401 redirect loop.
 function redirectToSignInPage(signInUrl: string | null): void {
   if (typeof window === "undefined") return
-  window.location.replace(signInUrl || portless(window.location.origin) + "/sign-in/")
+  // resolved, not glued: the portless origin ends with a slash, and a doubled one is another address (404 on a static host)
+  window.location.replace(signInUrl || new URL(appPath("/sign-in/"), portless(window.location.origin)).toString())
+}
+
+// redirectToEnrolment sends the browser to the forced second-factor screen, which returns to the current page. Inlined
+// here (like redirectToSignInPage) so the client stays free of other modules. It does nothing on the screen itself.
+function redirectToEnrolment(): boolean {
+  if (typeof window === "undefined") return false
+  if (barePath(window.location.pathname).replace(/\/+$/, "") === ENROLMENT_PATH) return false
+  window.location.replace(`${appPath(ENROLMENT_PATH)}/?return_to=${encodeURIComponent(portless(window.location.href))}`)
+  return true
 }
 
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  opts: ApiOptions = {}
+  opts: ApiOptions = {},
+  confirmed = false
 ): Promise<T> {
   const url = `${BASE_URL}${path}`
 
@@ -112,16 +139,6 @@ async function request<T>(
   // Keep the modal until its session-aware recovery probe succeeds.
   if (isUnreachableResponse(res.status, res.headers.get("X-Request-ID"), res.headers.get("Retry-After"))) reportServiceUnavailable()
 
-  // Centralized auth handling: required (default true) → write cib_return_to cookie
-  // and redirect to sign-in. Returning a never-resolving promise stops the
-  // caller's success/catch paths from running while the browser navigates away.
-  // required:false → fall through to throw ApiError so callers treat it as anon.
-  if (res.status === 401 && (opts.required ?? true)) {
-    writeReturnToCookie()
-    redirectToSignInPage(res.headers.get("X-Sign-In-URL"))
-    return new Promise<never>(() => {})
-  }
-
   const contentType = res.headers.get("content-type") ?? ""
   const raw = await res.text()
   let parsed: unknown = raw
@@ -134,6 +151,29 @@ async function request<T>(
     }
   }
   // (empty body → parsed stays "" → envelope undefined → handled below)
+
+  // Centralized auth handling: required (default true) → write cib_return_to cookie
+  // and redirect to sign-in. Returning a never-resolving promise stops the
+  // caller's success/catch paths from running while the browser navigates away.
+  // required:false → fall through to throw ApiError so callers treat it as anon.
+  // A step-up request is no dead session: the person confirms it is them and the same request goes again, once.
+  const code401 = res.status === 401 && parsed && typeof parsed === "object"
+    ? (parsed as { Status?: { Code?: number } }).Status?.Code : undefined
+  if (code401 === STEP_UP_REQUIRED && !confirmed && !path.startsWith(STEP_UP_PATH) && await confirmIdentity(actionToConfirm(parsed))) {
+    const again = opts.freshBody ? { ...init, body: JSON.stringify(await opts.freshBody()) } : init
+    return request<T>(path, again, opts, true)
+  }
+  if (res.status === 401 && (opts.required ?? true) && code401 !== STEP_UP_REQUIRED) {
+    writeReturnToCookie()
+    redirectToSignInPage(res.headers.get("X-Sign-In-URL"))
+    return new Promise<never>(() => {})
+  }
+
+  // A super administrator without a second factor: the one enrolment screen, then back here. The promise never resolves.
+  if (res.status === 403 && parsed && typeof parsed === "object"
+    && (parsed as { Status?: { Code?: number } }).Status?.Code === SECOND_FACTOR_ENROLMENT_REQUIRED && redirectToEnrolment()) {
+    return new Promise<never>(() => {})
+  }
 
   // The backend wraps every JSON response in an envelope: { Status: { Code,
   // Message }, Data }. Unwrap it here so callers receive the payload directly.

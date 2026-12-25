@@ -1,6 +1,7 @@
 "use client"
 
-import { functionalAllowed } from "@/lib/consent"
+import { useRouter } from "next/navigation"
+import { appPath } from "@/lib/language"
 import React, { useId, useState, useEffect, useRef, useMemo } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -23,6 +24,7 @@ import { PasswordInput } from "@/components/ui/password-input"
 import { PasswordStrength } from "@/components/ui/password-strength"
 import { usePasswordPolicy } from "@/lib/passwordPolicy"
 import { LoadingArea } from "@/components/ui/spinner"
+import { ErrorFrame } from "@/components/ErrorFrame"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { AuthLayout } from "./AuthLayout"
 import { useOneShotParam } from "@/lib/useOneShotParam"
@@ -30,10 +32,12 @@ import { useUrlParams } from "@/lib/useUrlParams"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { shownDocuments } from "@/lib/settings"
 import { AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
-import { t } from "@/i18n/t"
+
 import { apiPost, apiUrl } from "@/api/client"
+import { afterSignInUrl, secondStepPath, type FirstStepResult } from "@/api/secondFactor"
 import { setupDraftKey } from "@/lib/storageKeys"
 import { buildSetupSchema, type SetupValues } from "./setupSchema"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Setup info returned by GET /api/auth/setup?token=<token>
@@ -68,8 +72,8 @@ function readDraft(key: string): SetupDraft | null {
 function writeDraft(key: string, draft: SetupDraft) {
   if (!key || typeof window === "undefined") return
   try {
-    // functional storage: the draft is kept only with functional consent
-    if (functionalAllowed()) window.sessionStorage.setItem(key, JSON.stringify(draft))
+    // necessary storage: the person typed this text, so it does not depend on the cookie choice
+    window.sessionStorage.setItem(key, JSON.stringify(draft))
   } catch {
     // storage full / disabled — non-fatal, drafting is best-effort
   }
@@ -94,6 +98,7 @@ function ErrorCard({
   title: string
   description: string
 }) {
+  const t = useT()
   return (
     <AuthLayout reversed={true} variant="setup">
       <AuthPane>
@@ -111,6 +116,8 @@ function ErrorCard({
 // the form block shows the crest loader while the token is read and the invite is fetched.
 // ---------------------------------------------------------------------------
 export function SetupScreen() {
+  const router = useRouter()
+  const t = useT()
   const params = useUrlParams()
   // The token leaves the address once read (useUrlToken); the tab keeps it for a reload.
   const token = useUrlToken(params) ?? ""
@@ -144,7 +151,7 @@ export function SetupScreen() {
 
   // Fetch state
   const [setupInfo, setSetupInfo] = useState<SetupInfo | null>(null)
-  const [fetchError, setFetchError] = useState<string | null>(null)
+  const [fetchError, setFetchError] = useTextState()
   const [isFetching, setIsFetching] = useState(true)
   // Server/network failure while loading the invite (not an invalid link): full-page ErrorScreen with retry.
   const [loadFailure, setLoadFailure] = useState<{ error: unknown } | null>(null)
@@ -152,7 +159,7 @@ export function SetupScreen() {
 
   // Submit state
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   // Derived: whether Google is currently linked (may update after page reload post-link)
   const hasGoogle = setupInfo?.HasProvider ?? false
@@ -229,7 +236,7 @@ export function SetupScreen() {
           // invalid/expired link (generic, anti-enumeration).
           const env = await res.json().catch(() => null)
           const code = env?.Status?.Code
-          setFetchError(code === 20406 ? t("setup.alreadyCompleteDescription") : t("setup.invalidTokenDescription"))
+          setFetchError(() => code === 20406 ? t("setup.alreadyCompleteDescription") : t("setup.invalidTokenDescription"))
           setIsFetching(false)
           return
         }
@@ -308,7 +315,7 @@ export function SetupScreen() {
       // required:false — a 401 here (invalid/expired setup token) must surface
       // inline. Without it the client treats the 401 as "not signed in" and
       // redirects to sign-in, swallowing the error mid-registration.
-      const { RedirectURL } = await apiPost<{ RedirectURL: string }>(
+      const { RedirectURL, SecondStep } = await apiPost<FirstStepResult>(
         "/api/auth/setup",
         body,
         undefined,
@@ -318,11 +325,14 @@ export function SetupScreen() {
       clearDraft(draftKey) // registration complete — drop the saved draft
       forgetUrlToken()
       // The button stays busy while the browser navigates, so a second click cannot submit the used token again.
-      if (RedirectURL) {
-        window.location.assign(RedirectURL)
+      if (SecondStep) {
+        router.push(secondStepPath(returnTo || undefined))
+      } else if (RedirectURL) {
+        // A super administrator (the setup link of the first account) must enrol a second factor before anything else.
+        window.location.assign(await afterSignInUrl(RedirectURL))
       } else {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload after setup so the new authentication state is read from storage.
-        window.location.assign("/profile/")
+        window.location.assign(appPath("/profile/"))
       }
     } catch (err) {
       // 20407 (the required documents are not covered) is a mismatch between the site's settings and the backend's, not a field the person can fix: it stays a form error.
@@ -357,7 +367,7 @@ export function SetupScreen() {
   }
 
   if (loadFailure) {
-    return <ErrorScreen error={loadFailure.error} onRetry={() => { setLoadFailure(null); setIsFetching(true); setAttempt((n) => n + 1) }} />
+    return <ErrorFrame><ErrorScreen mode="frame" error={loadFailure.error} onRetry={() => { setLoadFailure(null); setIsFetching(true); setAttempt((n) => n + 1) }} /></ErrorFrame>
   }
 
   // ---------------------------------------------------------------------------
@@ -396,7 +406,7 @@ export function SetupScreen() {
               noValidate
             >
               {/* Email — read-only / locked */}
-              <div className="space-y-2">
+              <div className="space-y-1">
                 <label htmlFor="setup-email" className="text-sm font-medium leading-[1.35] text-ink">
                   {t("setup.email")}
                 </label>
@@ -462,7 +472,7 @@ export function SetupScreen() {
 
                 {/* Google section */}
                 {hasGoogle ? (
-                  <div className="flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink">
+                  <div className="flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink">
                     <GoogleIcon />
                     <span className="flex-1">{t("setup.googleConnected")}</span>
                     <Check size={16} className="text-ok" aria-hidden />

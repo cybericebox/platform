@@ -7,27 +7,28 @@ import { CrestMark } from "@/components/ui/spinner"
 import "./button.css"
 
 const buttonVariants = cva(
-  // ds-v2 .ib-btn: 40 px default, radius 6, medium 14, no shadows.
+  // ds-v2 .ib-btn: 32 px (44 px on touch), radius 6, medium 14, no shadows.
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "border-action bg-action text-on-action hover:border-action-hover hover:bg-action-hover",
+          "btn-on-fill border-action bg-action text-on-action hover:border-action-hover hover:bg-action-hover",
         destructive:
-          "border-danger bg-danger text-on-action hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
+          "btn-on-fill border-danger bg-danger text-on-action hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
         outline:
           "border-control bg-transparent text-ink hover:bg-hover",
         secondary:
           "border-control bg-transparent text-ink hover:bg-hover",
         ghost: "border-transparent text-ink hover:bg-hover",
+        // a quiet control that removes something: red on hover and focus
+        "danger-ghost": "border-transparent text-ink hover:bg-danger-bg hover:text-danger focus-visible:bg-danger-bg focus-visible:text-danger",
         link: "border-transparent text-action underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4",
-        sm: "ib-tap h-8 px-3 text-xs",
-        lg: "h-10 px-4",
-        icon: "h-10 w-10",
+        // One control height everywhere: 32px, 44px on touch screens. There is no small or large button on purpose.
+        default: "h-8 px-4 pointer-coarse:h-11",
+        icon: "h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11",
       },
     },
     defaultVariants: {
@@ -64,7 +65,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           <span className="ib-btn__faces">
             <span className="ib-btn__face" aria-hidden={busy || undefined}>{children}</span>
             <span className="ib-btn__face ib-btn__face--busy" aria-hidden={!busy || undefined}>
-              {busy ? <CrestMark /> : <span className="ib-btn__mark" />}
+              <CrestMark idle={!busy} />
               {busyLabel}
             </span>
           </span>

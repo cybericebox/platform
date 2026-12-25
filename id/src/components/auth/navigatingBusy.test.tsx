@@ -6,7 +6,9 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const post = vi.hoisted(() => vi.fn())
-vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiPost: post }))
+// the second-factor status read after a sign-in: no enrolment pending
+const get = vi.hoisted(() => vi.fn(async () => ({})))
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiPost: post, apiGet: get }))
 vi.mock("@/lib/captcha", () => ({ executeCaptcha: async () => "token" }))
 vi.mock("@/lib/useGuestOnly", () => ({ useGuestOnly: () => {} }))
 vi.mock("@/lib/useUrlParams", () => ({ useUrlParams: () => new URLSearchParams("return_to=https%3A%2F%2Fexercises.cybericebox.local%2F") }))
@@ -47,6 +49,7 @@ describe("sign-in submit", () => {
       type(host.querySelector<HTMLInputElement>('input[type="password"]')!, "secret")
     })
     await act(async () => { host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click() })
+    await act(async () => {})
     return host.querySelector<HTMLButtonElement>('button[type="submit"]')!
   }
 

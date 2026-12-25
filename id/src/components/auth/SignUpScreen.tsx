@@ -1,7 +1,7 @@
 "use client"
 
+import { useEffect } from "react"
 import React, { useState } from "react"
-import Link from "next/link"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -19,22 +19,24 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
-import { CircleAlert, MailCheck } from "lucide-react"
+import { CircleAlert } from "lucide-react"
+import { MailPicture } from "@/components/state-pictures/StatePicture"
 import { AuthLayout } from "./AuthLayout"
+import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
-import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
-import { t, tRich } from "@/i18n/t"
+import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon } from "./parts"
 import { apiPost } from "@/api/client"
 import { ResendMail, CaptchaError } from "./ResendMail"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Zod schema — mirrors the daemon's JSON body (Email only for registration)
 // ---------------------------------------------------------------------------
 const RegisterSchema = z.object({
-  Email: z.string().email({ message: t("validation.invalidEmail") }),
+  Email: z.string().email({ message: "validation.invalidEmail" }),
 })
 
 type RegisterValues = z.infer<typeof RegisterSchema>
@@ -56,6 +58,7 @@ function withEmail(template: string, email: string) {
 // is redirected when `/me` answers.
 // ---------------------------------------------------------------------------
 export function SignUpScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
   const [googleError, clearGoogleError] = useOneShotParam("google_error", params)
@@ -63,13 +66,19 @@ export function SignUpScreen() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const form = useForm<RegisterValues>({
     resolver: zodResolver(RegisterSchema),
     mode: "onTouched",
-    defaultValues: { Email: "" },
+    defaultValues: { Email: typedEmail() },
   })
+  // Kept as it changes: the next entry page renders before this one is gone.
+  useEffect(() => {
+    // only what the person typed: an address filled in by the page (a hint, the last sign-in) is filled in again there
+    const subscription = form.watch((values, { type }) => { if (type === "change") keepTypedEmail(values.Email ?? "") })
+    return () => subscription.unsubscribe()
+  }, [form])
 
   const onSubmit: SubmitHandler<RegisterValues> = async (data) => {
     clearGoogleError()
@@ -80,7 +89,7 @@ export function SignUpScreen() {
       try {
         await sendSignUpMail(data.Email)
       } catch (err) {
-        if (err instanceof CaptchaError) { setFormError(err.message); return }
+        if (err instanceof CaptchaError) { setFormError(() => t(err.message)); return }
         throw err
       }
       // Show "check your email" confirmation — no redirect.
@@ -101,7 +110,7 @@ export function SignUpScreen() {
     try {
       recaptchaToken = await executeCaptcha("signUp")
     } catch {
-      throw new CaptchaError(t("error.captcha"))
+      throw new CaptchaError("error.captcha")
     }
     const body: Record<string, string> = { Email: email }
     if (recaptchaToken) body.RecaptchaToken = recaptchaToken
@@ -125,7 +134,7 @@ export function SignUpScreen() {
     return (
       <AuthLayout reversed={true} variant="signup">
         <AuthPane>
-          <MailCheck size={32} className="text-action" aria-hidden />
+          <MailPicture />
           <AuthHeading
             title={t("register.checkEmailTitle")}
             subtitle={withEmail(t("register.checkEmailBody"), submittedEmail)}
@@ -140,22 +149,26 @@ export function SignUpScreen() {
   return (
     <AuthLayout reversed={true} variant="signup">
       <AuthPane>
-        <AuthHeading title={t("register.title")} subtitle={t("register.subtitle")} />
+        <AuthHeading title={t("register.title")} />
 
-          {/* Google sign-in bounced here because the account doesn't exist yet — say why, up top. */}
+          {/* What Google answered stands in one place, above its button. An unknown address is no error: the next step is that button. */}
           {googleError === "not_registered" && (
-            <Alert variant="warn">
+            <Alert>
               <CircleAlert />
               <AlertTitle>{t("signUp.googleNotRegisteredTitle")}</AlertTitle>
-              <AlertDescription>
-                {tRich("signUp.googleNotRegistered", {
-                  link: (
-                    <Link href={signInHref} className={inlineLinkClass}>
-                      {t("register.signIn")}
-                    </Link>
-                  ),
-                })}
-              </AlertDescription>
+              <AlertDescription>{t("signUp.googleNotRegistered", { button: t("register.continueWithGoogle") })}</AlertDescription>
+            </Alert>
+          )}
+
+          {googleError === "email_not_verified" && (
+            <Alert variant="destructive">
+              <AlertDescription>{t("signUp.googleEmailNotVerified")}</AlertDescription>
+            </Alert>
+          )}
+
+          {googleError === "failed" && (
+            <Alert variant="destructive">
+              <AlertDescription>{t("signUp.googleFailed")}</AlertDescription>
             </Alert>
           )}
 
@@ -179,20 +192,6 @@ export function SignUpScreen() {
           </Button>
 
           <AuthDivider label={t("register.orWithEmail")} />
-
-
-
-          {googleError === "email_not_verified" && (
-            <Alert variant="destructive">
-              <AlertDescription>{t("signUp.googleEmailNotVerified")}</AlertDescription>
-            </Alert>
-          )}
-
-          {googleError === "failed" && (
-            <Alert variant="destructive">
-              <AlertDescription>{t("signUp.googleFailed")}</AlertDescription>
-            </Alert>
-          )}
 
           <Form {...form}>
             <form

@@ -3,23 +3,22 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { KeyRound, Trash2 } from "lucide-react"
 
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingArea } from "@/components/ui/spinner"
-import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { fieldErrorMessage } from "@/components/ui/form-error"
 import { toast } from "@/components/ui/toast"
-import { apiGet, apiPost, apiDelete, ApiError } from "@/api/client"
-import { redirectToSignIn } from "@/lib/auth"
+import { apiGet, apiPost, apiDelete } from "@/api/client"
+import { enrolmentUrl, type FactorResult } from "@/api/secondFactor"
 import { localizedError } from "@/i18n/apiError"
-import { t, locale } from "@/i18n/t"
+import { plural, getLocale } from "@/i18n/t"
 import { createPasskey, isPasskeyDismissed, passkeysSupported, type PasskeyCeremony } from "@/lib/passkey"
 import type { Account } from "./types"
-import { ReauthPasswordField } from "./ReauthPasswordField"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
+import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
+import { useT, useTextState } from "@/i18n/useT"
 
 // Shape of one entry of GET /api/auth/passkeys (daemon passkeyResponse, PascalCase JSON).
 interface Passkey {
@@ -33,14 +32,14 @@ interface Passkey {
 }
 
 const NAME_MAX = 64
-const WRONG_PASSWORD = 20410
-const REAUTH_REQUIRED = 60429
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })
+  return new Date(value).toLocaleDateString(getLocale(), { day: "numeric", month: "long", year: "numeric" })
 }
 
-export function PasskeysCard({ account }: { account: Account }) {
+// onChanged: a passkey was added or removed (it counts as a second factor).
+export function PasskeysCard({ account, onChanged }: { account: Account; onChanged?: () => void }) {
+  const t = useT()
   const [items, setItems] = useState<Passkey[] | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   const supported = passkeysSupported()
@@ -58,40 +57,39 @@ export function PasskeysCard({ account }: { account: Account }) {
   // add
   const [addOpen, setAddOpen] = useState(false)
   const [addName, setAddName] = useState("")
-  const [addPassword, setAddPassword] = useState("")
   const [addBusy, setAddBusy] = useState(false)
-  const [addError, setAddError] = useState("")
-  const [addPasswordError, setAddPasswordError] = useState<string | null>(null)
-  const [addNameError, setAddNameError] = useState<string | null>(null)
+  const [addError, setAddError] = useTextState()
+  const [addNameError, setAddNameError] = useTextState()
+  // The recovery codes of the first second factor, shown this once.
+  const [codes, setCodes] = useState<string[] | null>(null)
 
   const add = async () => {
     const name = addName.trim()
-    if (!name) { setAddNameError(t("validation.required")); return }
+    if (!name) { setAddNameError(() => t("validation.required")); return }
     setAddBusy(true)
-    setAddError("")
-    setAddPasswordError(null)
+    setAddError(null)
     setAddNameError(null)
     try {
-      const ceremony = await apiPost<PasskeyCeremony>(
-        "/api/auth/passkeys/registration/begin",
-        account.HasPassword ? { CurrentPassword: addPassword } : {},
-      )
+      const ceremony = await apiPost<PasskeyCeremony>("/api/auth/passkeys/registration/begin", {})
       const credential = await createPasskey(ceremony.Options)
-      const created = await apiPost<Passkey>("/api/auth/passkeys/registration/finish", {
+      const { RecoveryCodes, Pending, ...created } = await apiPost<Passkey & Partial<FactorResult>>("/api/auth/passkeys/registration/finish", {
         CeremonyID: ceremony.CeremonyID,
         Name: name,
         Credential: credential,
       })
+      // A super administrator's first factor is held until the mailed link is opened: that step has its own screen.
+      if (Pending) {
+        window.location.assign(enrolmentUrl(window.location.href))
+        return
+      }
       setItems((list) => [...(list ?? []), created])
       setAddOpen(false)
-      toast.success(t("profile.passkeys.added"))
+      onChanged?.()
+      toast.success(() => t("profile.passkeys.added"))
+      if (RecoveryCodes?.length) setCodes(RecoveryCodes)
     } catch (err) {
-      if (isPasskeyDismissed(err)) setAddError(t("profile.passkeys.cancelled"))
-      else {
-        const passwordError = account.HasPassword ? fieldErrorMessage(err, [WRONG_PASSWORD]) : null
-        if (passwordError) setAddPasswordError(passwordError)
-        else setAddError(localizedError(err))
-      }
+      if (isPasskeyDismissed(err)) setAddError(() => t("profile.passkeys.cancelled"))
+      else setAddError(() => localizedError(err))
     } finally {
       setAddBusy(false)
     }
@@ -100,53 +98,44 @@ export function PasskeysCard({ account }: { account: Account }) {
   // remove
   const [removeTarget, setRemoveTarget] = useState<Passkey | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
-  const [removeError, setRemoveError] = useState("")
-  const [removePassword, setRemovePassword] = useState("")
-  const [removePasswordError, setRemovePasswordError] = useState<string | null>(null)
+  const [removeError, setRemoveError] = useTextState()
 
   const remove = async () => {
     if (!removeTarget) return
     setRemoveBusy(true)
-    setRemoveError("")
-    setRemovePasswordError(null)
+    setRemoveError(null)
     try {
-      await apiDelete(
-        `/api/auth/passkeys/${encodeURIComponent(removeTarget.ID)}`,
-        undefined,
-        undefined,
-        account.HasPassword ? { CurrentPassword: removePassword } : undefined,
-      )
+      await apiDelete(`/api/auth/passkeys/${encodeURIComponent(removeTarget.ID)}`)
       setItems((list) => (list ?? []).filter((p) => p.ID !== removeTarget.ID))
       setRemoveTarget(null)
-      toast.success(t("profile.passkeys.removed"))
+      onChanged?.()
+      toast.success(() => t("profile.passkeys.removed"))
     } catch (err) {
-      const passwordError = account.HasPassword ? fieldErrorMessage(err, [WRONG_PASSWORD]) : null
-      if (passwordError) setRemovePasswordError(passwordError)
-      // An account without a password needs a fresh sign-in: sign in again and come back here.
-      else if (err instanceof ApiError && err.code === REAUTH_REQUIRED) redirectToSignIn(err.signInUrl, window.location.href)
-      else setRemoveError(localizedError(err))
+      setRemoveError(() => localizedError(err))
     } finally {
       setRemoveBusy(false)
     }
   }
 
+  const compromised = items?.some((p) => p.Compromised)
+  useRowInfo("passkeys", {
+    state: loadError ? t("profile.rows.loadError") : items === null ? undefined : items.length === 0 ? t("profile.rows.none") : plural("profile.rows.keys", items.length),
+    note: compromised ? t("profile.passkeys.compromised") : undefined,
+    noteTone: "danger",
+  })
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("profile.passkeys.title")}</CardTitle>
-        <CardDescription>{t("profile.passkeys.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SecurityPage section="passkeys" title={t("profile.passkeys.title")} hint={t("profile.passkeys.description")}>
         {items === null && !loadError ? (
           <LoadingArea label={t("common.loading")} />
         ) : loadError ? (
           <LoadError message={t("profile.passkeys.loadError")} error={loadError} onRetry={() => { setLoadError(null); void load() }} />
         ) : items && items.length === 0 ? (
-          <EmptyState message={t("profile.passkeys.empty")} />
+          <p className="text-sm text-ink">{t("profile.passkeys.empty")}</p>
         ) : (
           <ul aria-label={t("profile.passkeys.list")} className="space-y-3">
             {(items ?? []).map((p) => (
-              <li key={p.ID} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 rounded-md border p-3">
+              <li key={p.ID} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border p-3">
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                     <KeyRound className="h-4 w-4 shrink-0 text-dim" aria-hidden="true" />
@@ -165,19 +154,18 @@ export function PasskeysCard({ account }: { account: Account }) {
                     </div>
                   )}
                   <p className="mt-1 text-xs text-dim">
+                    {t("profile.passkeys.created", { date: formatDate(p.CreatedAt) })}
+                    {" · "}
                     {p.LastUsedAt
                       ? t("profile.passkeys.lastUsed", { date: formatDate(p.LastUsedAt) })
                       : t("profile.passkeys.neverUsed")}
-                    {" · "}
-                    {t("profile.passkeys.created", { date: formatDate(p.CreatedAt) })}
                   </p>
                 </div>
                 <div className="flex gap-1">
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="danger-ghost" size="icon"
                     aria-label={t("profile.passkeys.removeLabel", { name: p.Name })}
-                    onClick={() => { setRemoveError(""); setRemovePasswordError(null); setRemovePassword(""); setRemoveTarget(p) }}
+                    onClick={() => { setRemoveError(null); setRemoveTarget(p) }}
                   >
                     <Trash2 aria-hidden="true" />
                   </Button>
@@ -190,7 +178,7 @@ export function PasskeysCard({ account }: { account: Account }) {
         {supported ? (
           <Button
             variant="outline"
-            onClick={() => { setAddError(""); setAddPasswordError(null); setAddNameError(null); setAddName(""); setAddPassword(""); setAddOpen(true) }}
+            onClick={() => { setAddError(null); setAddNameError(null); setAddName(""); setAddOpen(true) }}
           >
             {t("profile.passkeys.add")}
           </Button>
@@ -207,10 +195,9 @@ export function PasskeysCard({ account }: { account: Account }) {
           title={t("profile.passkeys.addTitle")}
           description={t("profile.passkeys.addBody")}
           confirmLabel={t("profile.passkeys.addConfirm")}
-          disabled={account.HasPassword && !addPassword}
           onConfirm={() => void add()}
         >
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="passkey-add-name">{t("profile.passkeys.name")}</Label>
             <Input
               id="passkey-add-name"
@@ -224,16 +211,6 @@ export function PasskeysCard({ account }: { account: Account }) {
             />
             {addNameError && <p id="passkey-add-name-error" role="alert" className="text-xs font-medium text-destructive">{addNameError}</p>}
           </div>
-          {account.HasPassword && (
-            <ReauthPasswordField
-              id="passkey-add-password"
-              hint={t("profile.passkeys.passwordHint")}
-              value={addPassword}
-              error={addPasswordError}
-              onChange={(value) => { setAddPassword(value); setAddPasswordError(null) }}
-              disabled={addBusy}
-            />
-          )}
         </ConfirmDialog>
 
         <ConfirmDialog
@@ -246,21 +223,11 @@ export function PasskeysCard({ account }: { account: Account }) {
           title={t("profile.passkeys.removeTitle")}
           description={removeTarget ? <>{t("profile.passkeys.removeBody")} <b className="font-medium text-ink">{removeTarget.Name}</b></> : undefined}
           confirmLabel={t("profile.passkeys.removeConfirm")}
-          disabled={account.HasPassword && !removePassword}
           onConfirm={() => void remove()}
         >
-          {account.HasPassword && (
-            <ReauthPasswordField
-              id="passkey-remove-password"
-              hint={t("profile.passkeys.passwordHint")}
-              value={removePassword}
-              error={removePasswordError}
-              onChange={(value) => { setRemovePassword(value); setRemovePasswordError(null) }}
-              disabled={removeBusy}
-            />
-          )}
         </ConfirmDialog>
-      </CardContent>
-    </Card>
+
+        <RecoveryCodesDialog codes={codes} email={account.Email} onDone={() => setCodes(null)} />
+    </SecurityPage>
   )
 }

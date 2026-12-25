@@ -4,7 +4,8 @@ import * as React from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { t } from "@/i18n/t"
+
+import { useT } from "@/i18n/useT"
 
 // ds-v2 confirm dialog: a question as the title, one or two lines about the
 // consequence, "Cancel" + the action. tone="danger" makes the action the
@@ -26,9 +27,13 @@ export function ConfirmDialog({ open, onCancel, title, description, confirmLabel
   onConfirm: () => void
   children?: React.ReactNode
 }) {
+  const t = useT()
   const cancelRef = React.useRef<HTMLButtonElement>(null)
+  // The dialog is opened from state, so Radix has no trigger to give the focus back to: remember it here.
+  const openerRef = React.useRef<Element | null>(null)
   return <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel() }}>
-    <DialogContent className="max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus() }}
+    <DialogContent className="max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); openerRef.current = document.activeElement; cancelRef.current?.focus() }}
+      onCloseAutoFocus={(event) => { const opener = openerRef.current; if (opener instanceof HTMLElement && opener.isConnected) { event.preventDefault(); opener.focus() } }}
       {...(description ? {} : { "aria-describedby": undefined })}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>

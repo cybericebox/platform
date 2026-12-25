@@ -18,7 +18,7 @@ export function installChunkRecovery(browser: Window): ChunkRecovery {
   const isChunkURL = (source: string) => {
     try {
       const url = new URL(source, win.location.href)
-      return url.origin === win.location.origin && /^\/_next\/static\/chunks\/.+\.js$/.test(url.pathname)
+      return url.origin === win.location.origin && /^(?:\/en)?\/_next\/static\/chunks\/.+\.js$/.test(url.pathname)
     } catch { return false }
   }
   const isChunkFailure = (reason: unknown) => {
@@ -31,7 +31,7 @@ export function installChunkRecovery(browser: Window): ChunkRecovery {
     // Safari does not include the URL in this specific dynamic-import error.
     if (/^Importing a module script failed\.?$/.test(message)) return true
     if (!/^(?:Failed to fetch dynamically imported module|error loading dynamically imported module|Failed to load chunk)\b/i.test(message)) return false
-    const source = message.match(/(?:https?:\/\/[^\s)'"<>]+|\/_next\/static\/chunks\/[^\s)'"<>]+)/)?.[0]
+    const source = message.match(/(?:https?:\/\/[^\s)'"<>]+|(?:\/en)?\/_next\/static\/chunks\/[^\s)'"<>]+)/)?.[0]
     return !!source && isChunkURL(source)
   }
   const recovery: ChunkRecovery = {

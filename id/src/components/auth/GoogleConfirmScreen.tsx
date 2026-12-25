@@ -1,5 +1,7 @@
 "use client"
 
+import { useRouter } from "next/navigation"
+import { appPath } from "@/lib/language"
 import React, { useEffect, useState } from "react"
 import { LinkIcon } from "lucide-react"
 
@@ -15,13 +17,15 @@ import { executeCaptcha } from "@/lib/captcha"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { safeReturnTo } from "@/lib/auth"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
+import { afterSignInUrl, secondStepPath } from "@/api/secondFactor"
 import { confirmGoogle, declineGoogleLink, getPendingGoogleLink, GOOGLE_PENDING_GONE, sendGoogleConfirmCode, type PendingGoogleLink } from "@/api/googleConfirm"
 import { setSignedHint } from "@/lib/signedHint"
 import { RESEND_COOLDOWN_SECONDS } from "./ResendMail"
+import { useT, useTextState } from "@/i18n/useT"
 
 const WRONG_PASSWORD = 50401 // ErrAuthInvalidUserCredentials, as in sign-in
 const WRONG_CODE = 20437
@@ -32,6 +36,8 @@ type Mode = "password" | "code"
 // The owner proves it with the account password or a code mailed to the address; then Google is linked and the user
 // is signed in. Accounts without a password (passkey only, Google-less) can use the code only.
 export function GoogleConfirmScreen() {
+  const router = useRouter()
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? undefined
 
@@ -57,8 +63,8 @@ export function GoogleConfirmScreen() {
   const [mode, setMode] = useState<Mode>("password")
   const [password, setPassword] = useState("")
   const [code, setCode] = useState("")
-  const [fieldError, setFieldError] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useTextState()
+  const [formError, setFormError] = useTextState()
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [codeSent, setCodeSent] = useState(false)
@@ -66,9 +72,9 @@ export function GoogleConfirmScreen() {
   const effectiveMode: Mode = hasPassword ? mode : "code"
   const signInHref = `/sign-in${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`
 
-  const finish = (redirectUrl: string) => {
+  const finish = async (redirectUrl: string) => {
     // The button stays busy while the browser navigates.
-    window.location.assign(redirectUrl || safeReturnTo(returnTo))
+    window.location.assign(await afterSignInUrl(redirectUrl || safeReturnTo(returnTo)))
   }
 
   // The bot check is mandatory (like every mail request); the backend also limits the pace (60 s between mails, 5 an hour).
@@ -77,7 +83,7 @@ export function GoogleConfirmScreen() {
     try {
       token = await executeCaptcha("googleLinkCode")
     } catch {
-      throw new CaptchaError(t("error.captcha"))
+      throw new CaptchaError("error.captcha")
     }
     return sendGoogleConfirmCode(token)
   }
@@ -95,7 +101,7 @@ export function GoogleConfirmScreen() {
       setMode("code")
     } catch (err) {
       if (gone(err)) setPending("none")
-      else setFormError(err instanceof CaptchaError ? err.message : localizedError(err))
+      else setFormError(() => err instanceof CaptchaError ? t(err.message) : localizedError(err))
     } finally {
       setSending(false)
     }
@@ -106,18 +112,22 @@ export function GoogleConfirmScreen() {
     if (busy) return
     setFormError(null)
     setFieldError(null)
-    if (effectiveMode === "password" && !password) { setFieldError(t("validation.required")); return }
-    if (effectiveMode === "code" && !code.trim()) { setFieldError(t("validation.required")); return }
+    if (effectiveMode === "password" && !password) { setFieldError(() => t("validation.required")); return }
+    if (effectiveMode === "code" && !code.trim()) { setFieldError(() => t("validation.required")); return }
     setBusy(true)
     try {
-      const { RedirectURL } = await confirmGoogle(effectiveMode === "password" ? { Password: password } : { Code: code.trim() })
+      const { RedirectURL, SecondStep } = await confirmGoogle(effectiveMode === "password" ? { Password: password } : { Code: code.trim() })
+      if (SecondStep) {
+        router.push(secondStepPath(returnTo || undefined))
+        return
+      }
       setSignedHint()
-      finish(RedirectURL)
+      await finish(RedirectURL ?? "")
     } catch (err) {
       if (gone(err)) { setPending("none"); setBusy(false); return }
       const message = fieldErrorMessage(err, effectiveMode === "password" ? [WRONG_PASSWORD] : [WRONG_CODE])
       if (message) setFieldError(message)
-      else setFormError(localizedError(err))
+      else setFormError(() => localizedError(err))
       setBusy(false)
     }
   }
@@ -148,7 +158,7 @@ export function GoogleConfirmScreen() {
 
   // "This is not me": the link was not started by the owner; drop it and go to sign-in.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- A full load drops the pending client state.
-  const notMe = () => { void declineGoogleLink().catch(() => {}).finally(() => window.location.assign(signInHref)) }
+  const notMe = () => { void declineGoogleLink().catch(() => {}).finally(() => window.location.assign(appPath(signInHref))) }
 
   const fieldId = effectiveMode === "password" ? "google-confirm-password" : "google-confirm-code"
   return (
@@ -167,7 +177,7 @@ export function GoogleConfirmScreen() {
           </p>
         )}
         <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor={fieldId}>{effectiveMode === "password" ? t("common.password") : t("googleConfirm.code")}</Label>
             {effectiveMode === "password" ? (
               <PasswordInput

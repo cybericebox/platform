@@ -1,7 +1,8 @@
-/* The one layer scale of the app (z-index). Popovers and menus < cookie bar < inbox pop-ins < modal dialogs < tooltip
+/* The one layer scale of the app (z-index). The sticky top bar < popovers and menus < cookie bar < inbox pop-ins < modal dialogs < tooltip
    < toasts; the skip link and the service-down notice stay on top. The tooltip (70) and service-down (1000) values
    live in their DS copies; the scale names them so every layer is ordered in one place. */
 :root{
+  --z-topbar:40;
   --z-popover:50;
   --z-consent:55;
   --z-popin:56;

@@ -1,17 +1,26 @@
+"use client"
+
 import * as React from "react"
 import {
-  Boxes,
-  Users,
-  Lock,
-  Network,
-  Server,
   Activity,
-  TrendingUp,
+  BookOpen,
+  Boxes,
+  Code,
+  Flag,
   Gauge,
+  GraduationCap,
+  Lock,
+  Monitor,
+  Network,
   Puzzle,
+  Server,
+  ShieldCheck,
+  TrendingUp,
+  Users,
 } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { ThemeSwitch } from "@/components/ThemeToggle"
+import { LanguageSwitch } from "@/components/LanguageSwitch"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { EmailOff } from "@/components/EmailOff"
 import { LegalLinks } from "@/components/PageFooter"
@@ -19,8 +28,9 @@ import { CookieSettingsLink } from "@/components/CookieSettingsLink"
 import { Tooltip } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
-import { t, tSegments } from "@/i18n/t"
+import { tSegments } from "@/i18n/t"
 import "./auth-panel.css"
+import { useT } from "@/i18n/useT"
 
 export type AuthVariant =
   | "signin"
@@ -36,34 +46,32 @@ const PARTNER_NURE_URL = "https://nure.ua"
 
 type Item = { icon: React.ComponentType<{ size?: number; className?: string }>; key: string }
 
-// Each auth page gets its own copy — platform-specific, not generic.
-// Titles are two lines: authPanel.<variant>.title1 / title2.
+// Three strengths of the platform on every page, different on each. Titles are two lines: authPanel.<variant>.title1 / title2.
 const PANELS: Record<AuthVariant, Item[]> = {
   signin: [
-    { icon: Activity, key: "authPanel.item.liveTeamRating" },
-    { icon: Lock, key: "authPanel.item.vpnLabs" },
-    { icon: Puzzle, key: "authPanel.item.anyTask" },
+    { icon: Network, key: "authPanel.item.realNetworks" },
+    { icon: Server, key: "authPanel.item.machines" },
+    { icon: TrendingUp, key: "authPanel.item.liveRating" },
   ],
   signup: [
-    { icon: Boxes, key: "authPanel.item.ownEnv" },
-    { icon: TrendingUp, key: "authPanel.item.liveRating" },
+    { icon: Boxes, key: "authPanel.item.teamLab" },
     { icon: Users, key: "authPanel.item.soloTeam" },
-    { icon: Puzzle, key: "authPanel.item.anyTask" },
+    { icon: Gauge, key: "authPanel.item.levels" },
   ],
   recover: [
-    { icon: Gauge, key: "authPanel.item.dynScoring" },
-    { icon: Network, key: "authPanel.item.l2l3" },
-    { icon: Users, key: "authPanel.item.soloTeam" },
+    { icon: Puzzle, key: "authPanel.item.fields" },
+    { icon: Activity, key: "authPanel.item.autoCheck" },
+    { icon: ShieldCheck, key: "authPanel.item.safePlace" },
   ],
   reset: [
-    { icon: Lock, key: "authPanel.item.vpnLabs" },
-    { icon: Activity, key: "authPanel.item.liveRating" },
-    { icon: Puzzle, key: "authPanel.item.anyTask" },
+    { icon: Monitor, key: "authPanel.item.inBrowser" },
+    { icon: Lock, key: "authPanel.item.fullNetwork" },
+    { icon: BookOpen, key: "authPanel.item.theoryPractice" },
   ],
   setup: [
-    { icon: Server, key: "authPanel.item.l2l3Full" },
-    { icon: Gauge, key: "authPanel.item.dynScoring" },
-    { icon: Boxes, key: "authPanel.item.ownEnv" },
+    { icon: Flag, key: "authPanel.item.stories" },
+    { icon: GraduationCap, key: "authPanel.item.bothFormats" },
+    { icon: Code, key: "authPanel.item.openSource" },
   ],
 }
 
@@ -102,6 +110,7 @@ export function AuthSidePanel({
   className?: string
   variant?: AuthVariant
 }) {
+  const t = useT()
   const items = PANELS[variant]
   return (
     <aside className={cn("ib-mass relative hidden overflow-hidden lg:block", className)}>
@@ -155,7 +164,10 @@ export function AuthSidePanel({
           <CookieSettingsLink className="ib-tap text-on-brand-2 hover:text-on-brand" />
           <EmailOff><FeedbackLink className="ib-tap text-on-brand-2 hover:text-on-brand" /></EmailOff>
           {/* bottom-left: the reCAPTCHA badge occupies the bottom-right corner */}
-          <ThemeSwitch onMass className="-ml-1.5" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ThemeSwitch onMass className="-ml-1.5" />
+            <LanguageSwitch onMass />
+          </div>
         </footer>
       </div>
     </aside>

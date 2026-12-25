@@ -2,9 +2,11 @@
 
 import { TriangleAlert } from "lucide-react"
 
+import { LoadErrorPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
+
 import { cn } from "@/utils/cn"
+import { useT } from "@/i18n/useT"
 
 // Error code carried by an API error: the numeric Status.Code first, then the HTTP status.
 export function errorCode(error: unknown): number | undefined {
@@ -15,26 +17,28 @@ export function errorCode(error: unknown): number | undefined {
 }
 
 /**
- * The only load-error state inside a page or block: the ErrorScreen warning mark at block
- * scale, a title (the context message), one line of help and "Try again". Same
+ * The only load-error state inside a page or block: the torn-page picture at block
+ * scale (the warning mark when compact), a title (the context message), one line of help and "Try again". Same
  * size and centering as EmptyState / LoadingArea, so loading → error never jumps. The
  * error code shows when `error` carries one. A dead route uses ErrorScreen instead.
  */
-export function LoadError({ message = t("error.load.title"), onRetry, error, compact = false, className }: {
+export function LoadError({ message, onRetry, error, compact = false, className }: {
   message?: string
   onRetry?: () => void
   error?: unknown
   compact?: boolean
   className?: string
 }) {
+  const t = useT()
   const code = errorCode(error)
   return (
     <div data-load-error role="alert" className={cn("flex w-full flex-col items-center justify-center px-4 text-center", compact ? "min-h-24 gap-2 py-4" : "min-h-40 gap-3 py-8", className)}>
-      <TriangleAlert size={compact ? 20 : 24} className="text-danger" aria-hidden />
-      <p className="text-sm font-medium text-ink">{message}</p>
+      {/* a narrow block keeps the small mark: the picture needs room */}
+      {compact ? <TriangleAlert size={20} className="text-danger" aria-hidden /> : <LoadErrorPicture small />}
+      <p className="text-sm font-medium text-ink">{message ?? t("error.load.title")}</p>
       {!compact && <p className="max-w-sm text-sm text-dim">{t("error.load.body")}</p>}
       {code !== undefined && <p className="font-mono text-xs text-dim">{t("error.load.code", { code })}</p>}
-      {onRetry && <Button variant="outline" size={compact ? "sm" : "default"} onClick={onRetry}>{t("error.load.retry")}</Button>}
+      {onRetry && <Button variant="outline" onClick={onRetry}>{t("error.load.retry")}</Button>}
     </div>
   )
 }

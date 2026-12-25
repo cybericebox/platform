@@ -12,7 +12,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
+
+import { useT, useTextState } from "@/i18n/useT"
 
 // loadImage resolves an HTMLImageElement for the given (object) URL.
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -65,11 +66,12 @@ export function AvatarCropDialog({
   onCancel: () => void
   onConfirm: (blob: Blob) => void
 }) {
+  const t = useT()
   const [crop, setCrop] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [areaPixels, setAreaPixels] = useState<Area | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useTextState()
 
   const onCropComplete = useCallback((_: Area, pixels: Area) => {
     setAreaPixels(pixels)
@@ -84,7 +86,7 @@ export function AvatarCropDialog({
       onConfirm(blob)
     } catch {
       // a canvas or image failure: say so inside the dialog and let the user retry or cancel
-      setError(t("profile.profile.cropFailed"))
+      setError(() => t("profile.profile.cropFailed"))
     } finally {
       setBusy(false)
     }

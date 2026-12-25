@@ -31,8 +31,9 @@ describe("cookie settings entry", () => {
     for (const f of ["components/auth/AuthLayout.tsx", "components/auth/AuthSidePanel.tsx", "components/profile/AccountMenu.tsx", "app/layout.tsx"]) {
       expect(src(f), f).not.toMatch(/GOOGLE_ANALYTICS_ID &&/)
     }
-    const menu = src("components/profile/AccountMenu.tsx")
-    expect(menu).toMatch(/onSelect=\{\(\) => \{ window\.setTimeout\(openConsentSettings, 0\) \}\}>\s*<a href=\{COOKIE_POLICY_HREF\}[^>]* onClick=\{\(e\) => e\.nativeEvent\.preventDefault\(\)\}>/)
+    const menu = src("components/user-menus/AccountMenu.tsx")
+    expect(menu).toMatch(/window\.setTimeout\(onCookies, 0\)[\s\S]*<a href=\{cookiesHref\}[\s\S]*nativeEvent\.preventDefault\(\)/)
+    expect(src("components/profile/AccountMenu.tsx")).toContain("onCookies={openConsentSettings}")
   })
 
   it("without GA mounts only the consent panel, no gtag script", () => {

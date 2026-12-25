@@ -75,6 +75,41 @@ for (const { name } of settings) {
   if (!bundle.includes(`__${name}__`)) report(`the token __${name}__ is not in the built output (folded or lost)`)
 }
 
+// the two languages: every page exists under /en too, and the English export holds no Cyrillic but the word «Українська»
+// (and the two test addresses of the URL support check of Next itself)
+const english = join(OUT, "en")
+const relative = (file, dir) => file.slice(dir.length + 1)
+const englishPages = new Set(pages.filter((page) => page.startsWith(`${english}/`)).map((page) => relative(page, english)))
+for (const page of pages.filter((file) => !file.startsWith(`${english}/`))) {
+  if (!englishPages.has(relative(page, OUT))) report(`${relative(page, OUT)}: no English page under en/`)
+}
+for (const page of pages) {
+  const lang = page.startsWith(`${english}/`) ? "en" : "uk"
+  if (!htmlTag(page).includes(`lang="${lang}"`)) report(`${relative(page, OUT)}: <html> has no lang="${lang}"`)
+}
+// Each export also holds the other catalog, as a chunk that no page loads up front (it is fetched only for a switch in place,
+// src/i18n/own.ts). Everything else of the English export is English, and the scripts a page starts with carry one catalog.
+const scriptsOf = (page, base) => [...readFileSync(page, "utf8").matchAll(/(?:src|href)="(?:\/en)?\/(_next\/[^"?]+\.js)/g)].map((m) => join(base, m[1]))
+const catalog = (lang) => JSON.parse(readFileSync(join(ROOT, `messages/${lang}.json`), "utf8"))
+const otherOf = { uk: { base: OUT, lang: "en" }, en: { base: english, lang: "uk" } }
+for (const [own, { base, lang }] of Object.entries(otherOf)) {
+  // a message only that catalog holds, as the bundler writes it
+  const marker = catalog(lang)["meta.description"]
+  const initial = new Set(pages.filter((page) => page.startsWith(`${english}/`) === (own === "en")).flatMap((page) => scriptsOf(page, base)))
+  if (initial.size === 0) report(`no script found in the ${own} pages`)
+  const holding = walk(join(base, "_next")).filter((file) => file.endsWith(".js") && readFileSync(file, "utf8").includes(marker))
+  if (holding.length === 0) report(`the ${own} export has no chunk with the ${lang} catalog`)
+  for (const file of holding) if (initial.has(file)) report(`${relative(file, OUT)}: the ${lang} catalog is loaded with the ${own} pages`)
+  if (own !== "en") continue
+  const lazy = new Set(holding)
+  for (const file of textFiles(english)) {
+    if (lazy.has(file)) continue
+    const text = readFileSync(file, "utf8").replaceAll("Українська", "").replaceAll("https://тест", "").replaceAll("https://a#б", "")
+    const found = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(text)
+    if (found) report(`en/${relative(file, english)}: Ukrainian text in the English export: ${found[0]}`)
+  }
+}
+
 // 2. the substitution, with all values set and with all empty
 const isFlag = (name) => name.endsWith("_SUPPORT")
 const valuesSet = Object.fromEntries(settings.map(({ name }) => [name, isFlag(name) ? "true" : `https://example.org/${name.toLowerCase()}`]))

@@ -13,7 +13,7 @@ describe("ErrorPage", () => {
   it("page mode: centred column plus the footer with brand, home and feedback links", () => {
     const html = renderToStaticMarkup(<NotFoundScreen />)
     expect(html).toContain("ib-error--page")
-    expect(html).toContain(">404<")
+    expect(html).toContain('data-state-picture="notfound"')
     expect(html).toContain("Сторінку не знайдено")
     expect(html).toContain("<footer")
     expect(html).toContain("ib-error__brand")
@@ -38,7 +38,7 @@ describe("ErrorPage", () => {
     const html = renderToStaticMarkup(<ErrorScreen onRetry={noop} error={{ code: 50310 }} />)
     expect(html).toContain("ib-error__ref")
     expect(html).toContain("Код помилки: 50310")
-    expect(html).toContain(">500<")
+    expect(html).toContain('data-state-picture="torn"')
     expect(html).toContain(">Спробувати ще раз<")
   })
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { barePath } from "@/lib/language"
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { urlTokenKey } from "@/lib/storageKeys"
@@ -48,7 +49,7 @@ export function useUrlToken(params: URLSearchParams | null): string | null {
 /** Drops the kept token of this page once it is used up (the flow finished). */
 export function forgetUrlToken(): void {
   try {
-    sessionStorage.removeItem(urlTokenKey(window.location.pathname))
+    sessionStorage.removeItem(urlTokenKey(barePath(window.location.pathname)))
   } catch {
     /* storage may be unavailable */
   }

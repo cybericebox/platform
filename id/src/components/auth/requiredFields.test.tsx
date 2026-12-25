@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { DEFAULT_PASSWORD_POLICY } from "@/lib/passwordPolicy"
 import { buildSetupSchema } from "./setupSchema"
+import { resolveText } from "@/i18n/t"
 
 const src = (name: string) => readFileSync(new URL(`./${name}.tsx`, import.meta.url), "utf8")
 
@@ -36,7 +37,8 @@ const schema = (hasGoogle = false) => buildSetupSchema({ current: hasGoogle }, {
 const valid = { FirstName: "A", LastName: "B", Password: "Abcdef12!", ConfirmPassword: "Abcdef12!", AcceptTos: true }
 const messages = (v: object, hasGoogle = false): Record<string, string> => {
   const r = schema(hasGoogle).safeParse(v)
-  return r.success ? {} : Object.fromEntries(r.error.issues.map((i) => [i.path.join("."), i.message]))
+  // as FormMessage shows it: the schema gives keys
+  return r.success ? {} : Object.fromEntries(r.error.issues.map((i) => [i.path.join("."), resolveText(i.message)]))
 }
 
 describe("required-field asterisks", () => {

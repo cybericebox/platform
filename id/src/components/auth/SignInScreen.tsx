@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { functionalAllowed } from "@/lib/consent"
 import React, { useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -22,25 +23,27 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { AuthLayout } from "./AuthLayout"
+import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
 import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon, authLinkClass, inlineLinkClass } from "./parts"
-import { t } from "@/i18n/t"
 import { safeReturnTo } from "@/lib/auth"
 import { apiDelete, apiGet, apiPost } from "@/api/client"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
 import { signInWithPasskey } from "@/api/passkeySignIn"
+import { afterSignInUrl, secondStepPath, type FirstStepResult } from "@/api/secondFactor"
 import { conditionalPasskeysAvailable, isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { localizedError } from "@/i18n/apiError"
 import { KeyRound } from "lucide-react"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Zod schema — mirrors the daemon's JSON body (Email, Password)
 // ---------------------------------------------------------------------------
 const SignInSchema = z.object({
-  Email: z.string().email({ message: t("validation.invalidEmail") }),
-  Password: z.string().min(1, { message: t("validation.required") }),
+  Email: z.string().email({ message: "validation.invalidEmail" }),
+  Password: z.string().min(1, { message: "validation.required" }),
 })
 
 type SignInValues = z.infer<typeof SignInSchema>
@@ -50,13 +53,16 @@ type SignInValues = z.infer<typeof SignInSchema>
 // URL on the client, and a signed-in visitor is redirected when `/me` answers.
 // ---------------------------------------------------------------------------
 export function SignInScreen() {
+  const router = useRouter()
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
-  useGuestOnly(params !== null, returnTo || undefined)
+  // reauth=1: a signed-in person signs in again (a lost second factor), so the form stays.
+  useGuestOnly(params !== null && params.get("reauth") !== "1", returnTo || undefined)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const [googleError, clearGoogleError] = useOneShotParam("google_error", params)
   // The sign-out menu item lands here with ?signed_out=1: a short notice, gone on the first edit of the form.
@@ -67,9 +73,10 @@ export function SignInScreen() {
   const [passkeyReady, setPasskeyReady] = useState(false)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const conditionalRef = useRef<AbortController | null>(null)
-  const finishPasskey = (redirectUrl: string) => {
+  const finishPasskey = async (redirectUrl: string) => {
     // The button stays busy while the browser navigates: a second click would open a second session.
-    window.location.assign(redirectUrl || safeReturnTo(returnTo || undefined))
+    // A super administrator without a second factor goes to the enrolment screen first.
+    window.location.assign(await afterSignInUrl(redirectUrl || safeReturnTo(returnTo || undefined)))
   }
   useEffect(() => {
     if (params === null || !passkeysSupported()) return
@@ -81,9 +88,9 @@ export function SignInScreen() {
       // Opportunistic: nothing is shown unless the person actually used a key and the backend refused it.
       let used = false
       try {
-        finishPasskey(await signInWithPasskey({ returnTo: returnTo || undefined, conditional: true, signal: controller.signal, onAssertion: () => { used = true } }))
+        await finishPasskey(await signInWithPasskey({ returnTo: returnTo || undefined, conditional: true, signal: controller.signal, onAssertion: () => { used = true } }))
       } catch (err) {
-        if (used && !controller.signal.aborted) setFormError(localizedError(err))
+        if (used && !controller.signal.aborted) setFormError(() => localizedError(err))
       }
     })
     return () => controller.abort()
@@ -97,9 +104,9 @@ export function SignInScreen() {
     setFormError(null)
     setPasskeyBusy(true)
     try {
-      finishPasskey(await signInWithPasskey({ returnTo: returnTo || undefined }))
+      await finishPasskey(await signInWithPasskey({ returnTo: returnTo || undefined }))
     } catch (err) {
-      if (!isPasskeyDismissed(err)) setFormError(localizedError(err))
+      if (!isPasskeyDismissed(err)) setFormError(() => localizedError(err))
       setPasskeyBusy(false)
     }
   }
@@ -107,8 +114,14 @@ export function SignInScreen() {
   const form = useForm<SignInValues>({
     resolver: zodResolver(SignInSchema),
     mode: "onSubmit",
-    defaultValues: { Email: "", Password: "" },
+    defaultValues: { Email: typedEmail(), Password: "" },
   })
+  // Kept as it changes: the next entry page renders before this one is gone.
+  useEffect(() => {
+    // only what the person typed: an address filled in by the page (a hint, the last sign-in) is filled in again there
+    const subscription = form.watch((values, { type }) => { if (type === "change") keepTypedEmail(values.Email ?? "") })
+    return () => subscription.unsubscribe()
+  }, [form])
 
   // A caller that knows the address (an invitation) passes ?login_hint=: it fills the field and preselects the
   // Google account.
@@ -156,7 +169,7 @@ export function SignInScreen() {
       try {
         recaptchaToken = await executeCaptcha("signIn")
       } catch {
-        setFormError(t("error.captcha"))
+        setFormError(() => t("error.captcha"))
         setIsSubmitting(false)
         return
       }
@@ -180,7 +193,7 @@ export function SignInScreen() {
       // required:false — a 401 here means "credentials rejected", which must be
       // shown inline. Without it the client would treat the 401 as "not signed
       // in" and redirect to this very page, swallowing the error.
-      const { RedirectURL } = await apiPost<{ RedirectURL: string }>(
+      const { RedirectURL, SecondStep } = await apiPost<FirstStepResult>(
         "/api/auth/sign-in",
         body,
         undefined,
@@ -188,7 +201,11 @@ export function SignInScreen() {
       )
 
       // The button stays busy while the browser navigates: a second click would open a second session.
-      window.location.assign(RedirectURL || safeReturnTo(returnTo || undefined))
+      if (SecondStep) {
+        router.push(secondStepPath(returnTo || undefined))
+        return
+      }
+      window.location.assign(await afterSignInUrl(RedirectURL || safeReturnTo(returnTo || undefined)))
     } catch (err) {
       // Localized by the error's stable code (Status.Code), not the English message.
       reportFieldOrFormError(err, setFormError, form.setError, { 20426: "Email" })
@@ -196,7 +213,7 @@ export function SignInScreen() {
     }
   }
 
-  // Build the /sign-up and recovery links preserving return_to if present
+  // Build the /sign-up and /forgot-password links preserving return_to if present
   const returnQuery = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""
   const registerHref = `/sign-up${returnQuery}`
 
@@ -239,7 +256,6 @@ export function SignInScreen() {
           )}
 
           <AuthDivider label={t("signIn.orWithEmail")} />
-
 
           {signedOut && (
             <Alert>

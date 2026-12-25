@@ -12,6 +12,8 @@ import {
   useFormContext,
 } from "react-hook-form"
 
+import { resolveText } from "@/i18n/t"
+import { useLang } from "@/i18n/useT"
 import { cn } from "@/utils/cn"
 import { Label } from "@/components/ui/label"
 import { RequiredMark } from "@/components/ui/required-mark"
@@ -80,7 +82,7 @@ const FormItem = React.forwardRef<
 
   return (
     <FormItemContext.Provider value={{ id }}>
-      <div ref={ref} className={cn("space-y-2", className)} {...props} />
+      <div ref={ref} className={cn("space-y-1", className)} {...props} />
     </FormItemContext.Provider>
   )
 })
@@ -147,7 +149,10 @@ const FormMessage = React.forwardRef<
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
 
-  const body = error?.message ?? (error as { root?: { message?: string } })?.root?.message ?? children
+  const message = error?.message ?? (error as { root?: { message?: string } })?.root?.message
+  // a message of the form is a key, a deferred text or plain text (i18n/t: Text)
+  useLang()
+  const body = message ? resolveText(message) : children
 
   if (!body) return null
   return (

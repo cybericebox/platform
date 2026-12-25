@@ -2,74 +2,72 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useCleanReturnAddress } from "@/lib/returnAddress"
 import Link from "next/link"
 import {
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
   ShieldCheck,
-  MonitorSmartphone,
   DatabaseZap,
   User as UserIcon,
   type LucideIcon,
 } from "lucide-react"
 
-import { Wordmark } from "@/components/brand/Wordmark"
-import { apiGet, mediaUrl } from "@/api/client"
+import { apiGet } from "@/api/client"
 import { safeReturnTo } from "@/lib/auth"
 import { backLabel } from "@/lib/backLink"
 import { useBackLink } from "@/lib/useBackLink"
 import { Tooltip } from "@/components/ui/tooltip"
+import { ErrorFrame } from "@/components/ErrorFrame"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
-import { PageLoader } from "@/components/ui/spinner"
-import { t, locale } from "@/i18n/t"
-import { PageFooter } from "@/components/PageFooter"
+import { getLocale } from "@/i18n/t"
 import type { Account } from "@/components/profile/types"
+import { PROFILE_MAIN_CLASS, ProfileBar, ProfileFrame } from "@/components/profile/ProfileFrame"
 import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
-import { SessionsTab } from "@/components/profile/SessionsTab"
+import { sectionOf, type Section } from "@/components/profile/SecurityPage"
 import { PrivacyTab } from "@/components/profile/PrivacyTab"
-import { InboxButton } from "@/components/profile/InboxButton"
+import { InboxButton } from "@/components/user-menus/InboxButton"
 import { AccountMenu } from "@/components/profile/AccountMenu"
-import { initials } from "@/lib/initials"
-import { roleLabel } from "@/lib/roles"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
 import { clearAccountDrafts } from "@/lib/drafts"
+import { useT } from "@/i18n/useT"
 
 const BACK_ARROW_CLASS = "ib-tap inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-dim hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
 
-type TabKey = "profile" | "security" | "sessions" | "privacy"
+type TabKey = "profile" | "security" | "privacy"
 
 const TABS: { key: TabKey; label: string; desc: string; icon: LucideIcon }[] = [
   { key: "profile", label: "profile.tab.profile", desc: "profile.tab.profile.desc", icon: UserIcon },
   { key: "security", label: "profile.tab.security", desc: "profile.tab.security.desc", icon: ShieldCheck },
-  { key: "sessions", label: "profile.tab.sessions", desc: "profile.tab.sessions.desc", icon: MonitorSmartphone },
   { key: "privacy", label: "profile.tab.privacy", desc: "profile.tab.privacy.desc", icon: DatabaseZap },
 ]
 
-// Sections of earlier versions (old ?tab= links, the Google link callback) now live inside "Sign-in and security".
-const LEGACY_TABS: Record<string, TabKey> = { account: "security", connections: "security" }
+// Tabs of earlier versions (old links, the Google link callback) are pages of "Sign-in and security" now.
+const LEGACY_TABS: Record<string, { tab: TabKey; section: Section | null }> = {
+  account: { tab: "security", section: null },
+  connections: { tab: "security", section: "google" },
+  sessions: { tab: "security", section: "sessions" },
+}
 
-// Format the join date for "Member since"; returns "" for missing/invalid input.
-function memberSince(createdAt: string): string {
-  if (!createdAt) return ""
+// The join date for "With us since": the day with the month, and the year apart (the message words the year itself);
+// null for a missing or invalid input.
+function memberSince(createdAt: string): { day: string; year: number } | null {
+  if (!createdAt) return null
   const d = new Date(createdAt)
-  if (Number.isNaN(d.getTime())) return ""
-  // Include the day so locales with grammatical cases (e.g. Ukrainian) render the
-  // month in the genitive (a day number, the month name and the year) rather than nominative (the bare month name).
-  return d.toLocaleDateString(locale, {
-    day: "numeric",
-    year: "numeric",
-    month: "long",
-  })
+  if (Number.isNaN(d.getTime())) return null
+  // A day with the month puts the month into the genitive in Ukrainian.
+  return { day: d.toLocaleDateString(getLocale(), { day: "numeric", month: "long" }), year: d.getFullYear() }
 }
 
 const tabId = (key: TabKey) => `profile-tab-${key}`
 const panelId = (key: TabKey) => `profile-panel-${key}`
 
 function ProfileShell() {
+  const t = useT()
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
@@ -80,28 +78,68 @@ function ProfileShell() {
   // return_to: rendered as a "Back" affordance when present. Sanitized via
   // safeReturnTo (same-platform https only) to prevent open-redirect / javascript:
   // URL injection; an invalid value falls back to "" so the Back link is hidden.
-  const returnTo = safeReturnTo(searchParams.get("return_to") ?? "", "")
+  const returnParam = searchParams.get("return_to")
+  const returnTo = safeReturnTo(returnParam ?? "", "")
   // Coming from admin, an event site or the catalog (return_to, else the referrer; kept for the
   // tab): the arrow leads there with a destination tooltip. Otherwise it stays the plain Back.
-  const back = useBackLink(searchParams.get("return_to"))
+  const back = useBackLink(returnParam)
   const backKey = backLabel(back)
+  // The value leaves the address once kept; a way back without a tooltip of its own (the landing) then comes from there.
+  useCleanReturnAddress(returnParam)
+  const plainBack = returnTo || (back?.kind === "landing" ? back.href : "")
 
   // The section lives in the URL (?tab=): reload, Back and a shared link keep the place. Without ?tab= desktop shows
   // the first section and mobile shows the list of sections.
   const requestedTab = searchParams.get("tab")
-  const urlTab = TABS.find((x) => x.key === requestedTab)?.key ?? (requestedTab ? LEGACY_TABS[requestedTab] ?? null : null)
+  const legacy = requestedTab ? LEGACY_TABS[requestedTab] : undefined
+  const urlTab = TABS.find((x) => x.key === requestedTab)?.key ?? legacy?.tab ?? null
   // Coming back from a failed "Connect Google" lands on the sign-in and security section.
   const tab: TabKey | null = urlTab ?? (linkError ? "security" : null)
   const active: TabKey = tab ?? "profile"
+  // The page inside "Sign-in and security" (&section=); an unknown one shows the list.
+  const sectionParam = searchParams.get("section")
+  const section: Section | null = tab !== "security" ? null : sectionParam !== null ? sectionOf(sectionParam) : legacy?.section ?? (linkError ? "google" : null)
 
-  const selectTab = (key: TabKey | null, mode: "push" | "replace") => {
-    const next = new URLSearchParams(searchParams.toString())
-    if (key) next.set("tab", key)
-    else next.delete("tab")
+  const go = (next: URLSearchParams, mode: "push" | "replace") => {
     const query = next.toString()
     const href = query ? `${pathname}?${query}` : pathname
     if (mode === "push") router.push(href, { scroll: false })
     else router.replace(href, { scroll: false })
+  }
+
+  const selectTab = (key: TabKey | null, mode: "push" | "replace") => {
+    const next = new URLSearchParams(searchParams.toString())
+    next.delete("section")
+    if (key) next.set("tab", key)
+    else next.delete("tab")
+    go(next, mode)
+  }
+
+  // A page opened from the list pushed one entry: its back button goes back to it, so the browser's history has no
+  // list → page → list loop. A page that came from a link replaces its entry with the list.
+  const pageFromListRef = useRef(false)
+  useEffect(() => {
+    if (section === null) pageFromListRef.current = false
+  }, [section])
+  const openPage = (key: Section, mode: "push" | "replace" = "push") => {
+    const next = new URLSearchParams(searchParams.toString())
+    next.delete("error")
+    next.set("tab", "security")
+    next.set("section", key)
+    if (mode === "push") pageFromListRef.current = section === null
+    go(next, mode)
+  }
+  const closePage = () => {
+    if (pageFromListRef.current) {
+      pageFromListRef.current = false
+      router.back()
+      return
+    }
+    const next = new URLSearchParams(searchParams.toString())
+    next.delete("error")
+    next.delete("section")
+    next.set("tab", "security")
+    go(next, "replace")
   }
 
   // A section opened from the list pushed one entry: "Back to sections" goes back to it (no list → section → list
@@ -128,12 +166,24 @@ function ProfileShell() {
   useEffect(() => {
     if (mobileDetail) {
       lastOpenedRef.current = mobileDetail
-      detailRef.current?.focus()
+      // an open page of "Sign-in and security" has already focused its own title
+      if (!detailRef.current?.contains(document.activeElement)) detailRef.current?.focus()
     } else if (lastOpenedRef.current) {
       rowsRef.current.get(lastOpenedRef.current)?.focus()
       lastOpenedRef.current = null
     }
   }, [mobileDetail])
+
+  // Another tab or an opened page starts at its top, never under the bar. Going back to the list keeps the place
+  // of the row that takes the focus.
+  const viewRef = useRef({ tab: active, detail: mobileDetail, section })
+  useEffect(() => {
+    const previous = viewRef.current
+    viewRef.current = { tab: active, detail: mobileDetail, section }
+    if (previous.tab !== active || previous.detail !== mobileDetail || (section !== null && previous.section !== section)) {
+      document.documentElement.scrollTop = 0
+    }
+  }, [active, mobileDetail, section])
 
   const [account, setAccount] = useState<Account | null>(null)
   const [loadError, setLoadError] = useState<{ error: unknown } | null>(null)
@@ -164,20 +214,34 @@ function ProfileShell() {
   // Backend came back after an outage (the app-wide overlay handled it) → refetch.
   useEffect(() => onServiceRestored(() => void load()), [load])
 
-  // Only show the full-page loading state on the INITIAL load. A refetch (e.g.
-  // after an avatar upload) keeps the rendered profile mounted, so the avatar
-  // doesn't unmount/remount and flash the initials placeholder before the image.
-  // Keep the error page (not the loader) during its own background retries.
-  if (isLoading && !account && !loadError) {
-    return <PageLoader />
-  }
+  // The back arrow is known only in the browser: the title shows once it is, so it never moves to make room for it.
+  const [placed, setPlaced] = useState(false)
+  useEffect(() => { queueMicrotask(() => setPlaced(true)) }, [])
+
+  // The page title with the way back to the site the person came from: in the left column on a desktop (so nothing
+  // slides under it while the right column scrolls), above the content on a phone.
+  const heading = (
+        <div className={placed ? "flex items-center gap-3" : "invisible flex items-center gap-3"}>
+          {back && backKey ? (
+            <Tooltip content={t(backKey)} align="start">
+              <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
+            </Tooltip>
+          ) : plainBack && (
+            <Tooltip content={t("common.back")} align="start">
+              <Link href={plainBack} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
+            </Tooltip>
+          )}
+          <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
+        </div>
+  )
 
   if (!account) {
     // A failed session check (5xx, network) shows the error page with a retry, never an endless
     // loader. The app-wide overlay (ServiceStatusGate) may come on top of it; a refetch on restore
     // clears it. A 401 never lands here: the api client redirects to sign-in.
-    if (!loadError) return <PageLoader />
-    return <ErrorScreen onRetry={load} error={loadError.error} title={t("profile.loadError")} />
+    // Until the account is read (the first time), only the content area waits; a later read keeps the page mounted.
+    if (!loadError) return <ProfileFrame heading={heading} />
+    return <ErrorFrame><ErrorScreen mode="frame" onRetry={load} error={loadError.error} title={t("profile.loadError")} /></ErrorFrame>
   }
 
   // Render the content for a given tab — shared by the desktop pane and the
@@ -187,84 +251,44 @@ function ProfileShell() {
       case "profile":
         return <ProfileTab account={account} onUpdated={load} />
       case "security":
-        return <LoginSecurityTab account={account} linkError={linkError} onUpdated={load} />
-      case "sessions":
-        return <SessionsTab />
+        return <LoginSecurityTab account={account} linkError={linkError} section={section} onOpen={openPage} onBack={closePage} onUpdated={load} />
       case "privacy":
         return <PrivacyTab account={account} />
     }
   }
 
+  // "With us since": one quiet line under the title; no date, no line.
+  const since = memberSince(account.CreatedAt)
+  const sinceLine = since && <p data-since className="mt-1 whitespace-nowrap text-xs text-dim">{t("profile.memberSinceDate", since)}</p>
+
   return (
     <>
-    <main id="main" tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 outline-none sm:px-6">
-      <header className="mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line pb-4">
-          <Wordmark size="md" />
-          <div className="ml-auto flex items-center gap-2">
-            <InboxButton defaultTab="personal" />
-            <AccountMenu account={account} />
-          </div>
-        </div>
-        <div className="mt-5 flex items-center gap-3">
-          {back && backKey ? (
-            <Tooltip content={t(backKey)} align="start">
-              <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
-            </Tooltip>
-          ) : returnTo && (
-            <Tooltip content={t("common.back")} align="start">
-              <Link href={returnTo} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
-            </Tooltip>
-          )}
-          <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
-        </div>
-      </header>
-
-      {/* On a phone the identity card belongs to the list of sections; an opened section starts with its own content. */}
-      {mobileDetail === null && (
-        <div className="mb-6 flex items-start gap-4 rounded-lg border border-line bg-surface p-4">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-xl font-semibold text-on-brand">
-            {account.Picture ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={mediaUrl(account.Picture)}
-                alt=""
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-                fetchPriority="high"
-                decoding="async"
-              />
-            ) : (
-              initials(account.FirstName, account.LastName, account.Email)
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            {/* Role badge in the top-right corner; full name on the next line. */}
-            {account.Role && (
-              <div className="mb-1 flex justify-end">
-                <span className="shrink-0 rounded-sm bg-soft px-2 py-0.5 text-xs font-medium text-ink">
-                  {roleLabel(account.Role)}
-                </span>
-              </div>
-            )}
-            <p className="text-lg font-semibold leading-tight break-words">
-              {account.FirstName} {account.LastName}
-            </p>
-            <p className="truncate text-sm text-dim" title={account.Email}>{account.Email}</p>
-            {memberSince(account.CreatedAt) && (
-              <p className="text-xs text-faint">
-                {t("profile.memberSinceDate", { date: memberSince(account.CreatedAt) })}
-              </p>
-            )}
-          </div>
+    <ProfileBar>
+      {/* another account starts its bell and menu from nothing */}
+      <div key={account.ID} className="flex items-center gap-3">
+        <InboxButton />
+        <AccountMenu account={account} />
+      </div>
+    </ProfileBar>
+    <main id="main" tabIndex={-1} className={PROFILE_MAIN_CLASS}>
+      {!isDesktop && (
+        <div className="mb-6">
+          {heading}
+          {mobileDetail === null && sinceLine}
         </div>
       )}
 
       {/* One render of the active section (no hidden twin): desktop is a vertical tablist beside the panel,
           mobile is master-detail (the list of sections, then one section with a back button). */}
       {isDesktop ? (
-        <div className="flex gap-6">
-          <div role="tablist" aria-orientation="vertical" aria-label={t("profile.tabs")} className="flex w-48 shrink-0 flex-col gap-1">
+        <div className="flex items-start gap-6">
+          {/* stays under the bar while the right column scrolls; a very low window keeps only the bar */}
+          <div data-side className="w-56 shrink-0 space-y-4 [@media(min-height:500px)]:sticky [@media(min-height:500px)]:top-[85px]">
+          <div>
+            {heading}
+            {sinceLine}
+          </div>
+          <div role="tablist" aria-orientation="vertical" aria-label={t("profile.tabs")} className="flex flex-col gap-1">
             {TABS.map((item, index) => (
               <button
                 key={item.key}
@@ -292,6 +316,7 @@ function ProfileShell() {
                 {t(item.label)}
               </button>
             ))}
+          </div>
           </div>
           <div id={panelId(active)} role="tabpanel" aria-labelledby={tabId(active)} tabIndex={0} className="min-w-0 flex-1 outline-offset-4">
             {renderTab(active)}
@@ -324,14 +349,17 @@ function ProfileShell() {
         </ul>
       ) : (
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={backToSections}
-            className="inline-flex min-h-10 items-center gap-1 text-sm text-dim hover:text-ink"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            {t("profile.backToSections")}
-          </button>
+          {/* a page has its own way back, one level at a time */}
+          {section === null && (
+            <button
+              type="button"
+              onClick={backToSections}
+              className="inline-flex min-h-8 items-center gap-1 pointer-coarse:min-h-11 text-sm text-dim hover:text-ink"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              {t("profile.backToSections")}
+            </button>
+          )}
           <div
             ref={detailRef}
             role="region"
@@ -344,14 +372,13 @@ function ProfileShell() {
         </div>
       )}
     </main>
-    <PageFooter />
     </>
   )
 }
 
 export function ProfileScreen() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<ProfileFrame />}>
       <ProfileShell />
     </Suspense>
   )

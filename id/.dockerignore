@@ -1,6 +1,7 @@
 node_modules
 .next
 out
+out-en
 .git
 .env*
 Dockerfile

@@ -2,25 +2,27 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { CheckCircle2, CircleAlert, TriangleAlert, X } from "lucide-react"
-import { t } from "@/i18n/t"
+
+import { resolveText, type Text } from "@/i18n/t"
+import { useT } from "@/i18n/useT"
 
 type Tone = "success" | "warning" | "error"
 /** A button in the toast; clicking it runs `onClick` and closes the toast. */
-export type ToastAction = { label: string; onClick: () => void }
+export type ToastAction = { label: Text; onClick: () => void }
 export type ToastOptions = { action?: ToastAction }
-type Toast = { id: number; message: string; tone: Tone; action?: ToastAction }
+type Toast = { id: number; message: Text; tone: Tone; action?: ToastAction }
 let nextToastId = 0
 const listeners = new Set<(item: Toast) => void>()
 
-function show(tone: Tone, message: string, options?: ToastOptions) {
+function show(tone: Tone, message: Text, options?: ToastOptions) {
   const item = { id: ++nextToastId, message, tone, action: options?.action }
   listeners.forEach((listener) => listener(item))
 }
 
 export const toast = {
-  success: (message: string, options?: ToastOptions) => show("success", message, options),
-  warning: (message: string, options?: ToastOptions) => show("warning", message, options),
-  error: (message: string, options?: ToastOptions) => show("error", message, options),
+  success: (message: Text, options?: ToastOptions) => show("success", message, options),
+  warning: (message: Text, options?: ToastOptions) => show("warning", message, options),
+  error: (message: Text, options?: ToastOptions) => show("error", message, options),
 }
 
 const toneStyle: Record<Tone, string> = {
@@ -38,6 +40,7 @@ const TOAST_MS = 5000
 
 // One toast with its own timer; hovering or focusing it holds the timer (WCAG 2.2.1), leaving starts it again.
 function ToastCard({ item, onDismiss }: { item: Toast; onDismiss: (id: number) => void }) {
+  const t = useT()
   const [held, setHeld] = useState(false)
   useEffect(() => {
     if (held) return
@@ -52,12 +55,12 @@ function ToastCard({ item, onDismiss }: { item: Toast; onDismiss: (id: number) =
     {item.tone === "success" ? <CheckCircle2 aria-hidden="true" className={`mt-0.5 h-4 w-4 shrink-0 ${iconStyle[item.tone]}`} />
       : item.tone === "warning" ? <TriangleAlert aria-hidden="true" className={`mt-0.5 h-4 w-4 shrink-0 ${iconStyle[item.tone]}`} />
         : <CircleAlert aria-hidden="true" className={`mt-0.5 h-4 w-4 shrink-0 ${iconStyle[item.tone]}`} />}
-    <span className="min-w-0 flex-1">{item.message}</span>
+    <span className="min-w-0 flex-1">{resolveText(item.message)}</span>
     {item.action && <button type="button" onClick={() => { onDismiss(item.id); item.action?.onClick() }}
       className="shrink-0 rounded font-medium text-ink underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-primary">
-      {item.action.label}
+      {resolveText(item.action.label)}
     </button>}
-    <button type="button" aria-label={t("toast.dismiss", { message: item.message })} onClick={() => onDismiss(item.id)}
+    <button type="button" aria-label={t("toast.dismiss", { message: resolveText(item.message) })} onClick={() => onDismiss(item.id)}
       className="rounded p-0.5 text-dim hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
       <X aria-hidden="true" className="h-4 w-4" />
     </button>
@@ -65,6 +68,7 @@ function ToastCard({ item, onDismiss }: { item: Toast; onDismiss: (id: number) =
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT()
   const [items, setItems] = useState<Toast[]>([])
   const dismiss = useCallback((id: number) => setItems((current) => current.filter((item) => item.id !== id)), [])
 
