@@ -30,7 +30,7 @@ export function Field({ label, required = false, hint, error, className, childre
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined
-  return <div className={cn("space-y-1.5", className)}>
+  return <div className={cn("space-y-1", className)}>
     <Label htmlFor={id}>
       {label}
       {required && <>
