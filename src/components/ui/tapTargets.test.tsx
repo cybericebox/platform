@@ -15,9 +15,8 @@ describe("touch targets", () => {
     expect(src("../../app/globals.css")).toMatch(/@media \(pointer: coarse\)\s*\{[^@]*\.ib-tap::after\s*\{[^}]*width: max\(100%, 44px\);[^}]*height: max\(100%, 44px\);/)
   })
 
-  it("small buttons, the password toggle and inline links carry it", () => {
-    expect(renderToStaticMarkup(<Button size="sm">x</Button>)).toContain("ib-tap")
-    expect(renderToStaticMarkup(<Button>x</Button>)).not.toContain("ib-tap")
+  it("buttons are 44 px themselves; the password toggle and inline links carry it", () => {
+    expect(renderToStaticMarkup(<Button>x</Button>)).toContain("pointer-coarse:h-11")
     expect(renderToStaticMarkup(<PasswordInput />)).toMatch(/<button[^>]*class="[^"]*ib-tap/)
     expect(inlineLinkClass).toContain("ib-tap")
     expect(authLinkClass).toContain("ib-tap")

@@ -163,8 +163,7 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
                 </div>
                 <div className="flex gap-1">
                   <Button
-                    variant="danger-ghost"
-                    size="icon-sm"
+                    variant="danger-ghost" size="icon"
                     aria-label={t("profile.passkeys.removeLabel", { name: p.Name })}
                     onClick={() => { setRemoveError(null); setRemoveTarget(p) }}
                   >
@@ -198,7 +197,7 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
           confirmLabel={t("profile.passkeys.addConfirm")}
           onConfirm={() => void add()}
         >
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="passkey-add-name">{t("profile.passkeys.name")}</Label>
             <Input
               id="passkey-add-name"

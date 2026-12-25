@@ -198,7 +198,7 @@ export function EmailCard({ account }: { account: Account }) {
                 <p className="text-sm text-dim">{t("profile.account.emailGoogleNote")}</p>
               )}
               <FormError message={emailError} />
-              <div className="flex min-h-10 flex-wrap gap-2">
+              <div className="flex min-h-8 flex-wrap gap-2 pointer-coarse:min-h-11">
                 <Button
                   type="submit"
                   disabled={!emailChanged || !account.HasPassword}

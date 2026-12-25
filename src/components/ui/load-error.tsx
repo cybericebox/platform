@@ -38,7 +38,7 @@ export function LoadError({ message, onRetry, error, compact = false, className 
       <p className="text-sm font-medium text-ink">{message ?? t("error.load.title")}</p>
       {!compact && <p className="max-w-sm text-sm text-dim">{t("error.load.body")}</p>}
       {code !== undefined && <p className="font-mono text-xs text-dim">{t("error.load.code", { code })}</p>}
-      {onRetry && <Button variant="outline" size={compact ? "sm" : "default"} onClick={onRetry}>{t("error.load.retry")}</Button>}
+      {onRetry && <Button variant="outline" onClick={onRetry}>{t("error.load.retry")}</Button>}
     </div>
   )
 }

@@ -177,7 +177,7 @@ export function GoogleConfirmScreen() {
           </p>
         )}
         <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor={fieldId}>{effectiveMode === "password" ? t("common.password") : t("googleConfirm.code")}</Label>
             {effectiveMode === "password" ? (
               <PasswordInput

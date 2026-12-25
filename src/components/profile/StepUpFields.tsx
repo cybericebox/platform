@@ -131,7 +131,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
         </fieldset>
       )}
       {method === "totp" && (
-        <div className="space-y-2">
+        <div className="space-y-1">
           <Label htmlFor={codeId}>{t("totp.code")}</Label>
           <Input
             id={codeId}

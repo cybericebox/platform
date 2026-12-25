@@ -406,7 +406,7 @@ export function SetupScreen() {
               noValidate
             >
               {/* Email — read-only / locked */}
-              <div className="space-y-2">
+              <div className="space-y-1">
                 <label htmlFor="setup-email" className="text-sm font-medium leading-[1.35] text-ink">
                   {t("setup.email")}
                 </label>
@@ -472,7 +472,7 @@ export function SetupScreen() {
 
                 {/* Google section */}
                 {hasGoogle ? (
-                  <div className="flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink">
+                  <div className="flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink">
                     <GoogleIcon />
                     <span className="flex-1">{t("setup.googleConnected")}</span>
                     <Check size={16} className="text-ok" aria-hidden />

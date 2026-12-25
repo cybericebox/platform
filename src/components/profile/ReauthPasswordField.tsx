@@ -23,8 +23,8 @@ export function ReauthPasswordField({
 }) {
   const t = useT()
   return (
-    <div className="space-y-2">
-      {hint && <p className="text-sm text-dim">{hint}</p>}
+    <div className="space-y-1">
+      {hint && <p className="mb-1 text-sm text-dim">{hint}</p>}
       <Label htmlFor={id}>{t("profile.security.currentPassword")}</Label>
       <PasswordInput
         id={id}

@@ -220,12 +220,12 @@ export function SecondFactorRequiredScreen() {
                 <p className="text-sm text-dim">{t("totp.manual")}</p>
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1"><KeyGroups secret={enrolment.Secret} /></div>
-                  <Button type="button" variant="outline" size="sm" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
+                  <Button type="button" variant="outline" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
                     <Copy aria-hidden="true" />
                   </Button>
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1">
                 <Label htmlFor="second-factor-code">{t("totp.code")}</Label>
                 <Input
                   ref={codeRef}
@@ -260,7 +260,7 @@ export function SecondFactorRequiredScreen() {
               </div>
               <AuthDivider label={t("secondFactorRequired.or")} />
               {supported ? (
-                <form className="space-y-2" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) void addPasskey() }}>
+                <form className="space-y-1" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) void addPasskey() }}>
                   <Label htmlFor="second-factor-passkey-name">{t("profile.passkeys.name")}</Label>
                   <Input
                     id="second-factor-passkey-name"
@@ -273,7 +273,7 @@ export function SecondFactorRequiredScreen() {
                     onChange={(e) => { setName(e.target.value); setNameError(null) }}
                   />
                   {nameError && <p id="second-factor-passkey-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
-                  <Button type="submit" variant="outline" className="w-full" busy={passkeyBusy} busyLabel={t("common.busy.adding")} disabled={busy}>
+                  <Button type="submit" variant="outline" className="!mt-2 w-full" busy={passkeyBusy} busyLabel={t("common.busy.adding")} disabled={busy}>
                     {t("profile.passkeys.add")}
                   </Button>
                   {passkeyError && <FormError message={passkeyError} />}

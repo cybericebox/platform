@@ -349,7 +349,7 @@ function ProfileShell() {
             <button
               type="button"
               onClick={backToSections}
-              className="inline-flex min-h-10 items-center gap-1 text-sm text-dim hover:text-ink"
+              className="inline-flex min-h-8 items-center gap-1 pointer-coarse:min-h-11 text-sm text-dim hover:text-ink"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               {t("profile.backToSections")}
