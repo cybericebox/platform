@@ -2967,6 +2967,8 @@ type Querier interface {
 	// A renewed client certificate with its new key (the tenant is the certificate CN and stays). created_at names the
 	// enrollment that was renewed: a connection replaced meanwhile is left alone.
 	SetBrainConnectionCertificate(ctx context.Context, arg SetBrainConnectionCertificateParams) (int64, error)
+	// The connected brain answered the v2 controller. created_at names the enrollment that was asked.
+	SetBrainConnectionSpeaksV2(ctx context.Context, arg SetBrainConnectionSpeaksV2Params) error
 	// The first statement of a preview: it reads one consistent state of the results and holds no lock on the teams.
 	SetCorrectionPreviewSnapshot(ctx context.Context) error
 	SetCorrectionPreviewTimeout(ctx context.Context, milliseconds string) error

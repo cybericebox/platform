@@ -48,6 +48,8 @@ github.com/cpuguy83/dockercfg v0.3.2 h1:DlJTyZGBDlXqUZ2Dk2Q3xHs/FtnooJJVaad2S9GK
 github.com/cpuguy83/dockercfg v0.3.2/go.mod h1:sugsbF4//dDlL/i+S+rtpIWp+5h0BHJHfjj5/jFyUJc=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
 github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
+github.com/cybericebox/cyber-brain-api v0.0.0-20261225190827-6d373a243a54 h1:0Mee81cZfMIa4DXeG5ty6FsbfbpJNAU/YOMD6qBBi6I=
+github.com/cybericebox/cyber-brain-api v0.0.0-20261225190827-6d373a243a54/go.mod h1:Bub9/K9zJYlKwIQZeA00slScfD8DH1FpeZtQUombHP0=
 github.com/cybericebox/laboratory v1.11.0-rc.1.0.20261225130351-9aa8944cd725 h1:/XhOrOnBB4OAe+7Q21tw2WsbXEllWAuCpkBRx/CO3gY=
 github.com/cybericebox/laboratory v1.11.0-rc.1.0.20261225130351-9aa8944cd725/go.mod h1:HWRHFIZPndCPkqrTLUferAs8mJIhROeRqLlznBiVCdQ=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

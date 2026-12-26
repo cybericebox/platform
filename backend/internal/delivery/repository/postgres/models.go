@@ -98,6 +98,7 @@ type BrainConnection struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 	OutboxSeq           int64     `json:"outbox_seq"`
 	GrpcEndpoint        string    `json:"grpc_endpoint"`
+	SpeaksV2            bool      `json:"speaks_v2"`
 }
 
 type ChallengeAttempt struct {

@@ -72,6 +72,16 @@ func (s *memStore) Replace(_ context.Context, c assistantModel.Connection) error
 	return nil
 }
 
+func (s *memStore) MarkSpeaksV2(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if stored, ok := s.conn[c.Endpoint]; ok && stored.CreatedAt.Equal(c.CreatedAt) {
+		stored.SpeaksV2 = true
+		s.conn[c.Endpoint] = stored
+	}
+	return nil
+}
+
 func (s *memStore) SetCertificate(context.Context, assistantModel.Connection, string, string, string, time.Time, time.Time) (bool, error) {
 	return false, nil
 }
