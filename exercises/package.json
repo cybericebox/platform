@@ -23,7 +23,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.25",
+    "@hookform/resolvers": "^7.0.29",
     "@lexical/clipboard": "^0.54.0",
     "@lexical/code": "^0.54.0",
     "@lexical/html": "^0.54.0",
@@ -56,7 +56,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "^5.30.9",
+    "@eslint-react/eslint-plugin": "^5.30.10",
     "@eslint/js": "^10.0.1",
     "@next/eslint-plugin-next": "^16.5.3",
     "@tailwindcss/postcss": "^4.3.5",
@@ -74,7 +74,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.77.0",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "overrides": {
