@@ -30,7 +30,7 @@ OVERRIDE_LABEL = "large-fix"
 #   LOCK_FILES   dependency lock files at the root (no repository has a nested one, so a nested lock file is counted). Security patches
 #                of dependencies go into lines.
 #   GENERATED    what the backend's tasks write: sqlc (mise run sqlc), the OpenAPI spec (mise run swagger), the English error catalog
-#                (mise run error-catalog; error-catalog-check proves it current). The design-system and error-catalog copies of the
+#                (mise run error-catalog; error-catalog-check proves it current). The design-system copies of the
 #                frontends are counted.
 LOCK_FILES = (
     "go.sum",
@@ -47,7 +47,7 @@ GENERATED = (
     r"internal/delivery/repository/postgres/[^/]+\.sql\.go",  # sqlc: one file per query file
     r"internal/delivery/repository/postgres/(db|models|querier)\.go",  # sqlc: the shared files
     r"internal/delivery/controller/http/handler/apidocs/(docs\.go|swagger\.json|swagger\.yaml)",  # swag
-    r"error-catalog/errors\.en\.json",  # tools/errorcatalog
+    r"ui/errors/en\.json",  # tools/errorcatalog
 )
 UNCOUNTED = re.compile("^(" + "|".join([re.escape(f) for f in LOCK_FILES] + list(GENERATED)) + ")$")
 
@@ -68,7 +68,7 @@ PROTECTED = re.compile(
     r"|(^|/)\.?mise(\.[a-z0-9_-]+)?\.(toml|lock)$"
     r"|(^|/)\.tool-versions$"
     r"|(^|/)\.golangci\.(ya?ml|toml|json)$"
-    r"|^(eslint\.config|vitest\.config|vitest\.setup|playwright\.config)\.(js|cjs|mjs|ts|cts|mts)$"
+    r"|^(eslint\.config|eslint\.base|vitest\.config|vitest\.setup|playwright\.config)\.(js|cjs|mjs|ts|cts|mts)$"
     r"|^\.eslintrc(\.[a-z]+)?$",
     re.IGNORECASE,
 )

@@ -2,7 +2,7 @@
 """Which parts a change must check. stdin: changed paths, one per line. Prints code=true|false, parts=<JSON list>, backend=, images=<JSON matrix>.
 
 Anything not known to belong to one part checks everything (.github, root files, the root scripts); documents alone check nothing.
-The error catalog of the backend is copied into every site, so it checks everything.
+The shared folder ui/ (the error texts among it, which the backend generates and tests) belongs to no one part.
 """
 import json
 import sys
@@ -10,7 +10,7 @@ import sys
 PARTS = ["backend", "id", "admin", "exercises", "event"]
 IMAGES = {
     "backend": {"name": "backend", "image": "cybericebox/backend", "context": "backend", "file": "backend/Dockerfile"},
-    **{p: {"name": f"{p}-frontend", "image": f"cybericebox/{p}-frontend", "context": p, "file": f"{p}/deploy/Dockerfile"}
+    **{p: {"name": f"{p}-frontend", "image": f"cybericebox/{p}-frontend", "context": ".", "file": f"{p}/deploy/Dockerfile"}
        for p in PARTS[1:]},
 }
 
@@ -27,7 +27,7 @@ def route(paths):
         if not path or is_doc(path):
             continue
         part = path.split("/", 1)[0]
-        if "/" not in path or part not in PARTS or path.startswith("backend/error-catalog/"):
+        if "/" not in path or part not in PARTS:
             return list(PARTS)
         picked.add(part)
     return [p for p in PARTS if p in picked]

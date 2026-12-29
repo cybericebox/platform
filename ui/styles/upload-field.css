@@ -1,0 +1,27 @@
+/* The image upload field (page standard 16.31): a label and one frame that is the button. One height in every state. */
+.ib-upload { display: flex; flex-direction: column; gap: var(--ib-1); min-width: 0; --ib-upload-h: 96px; }
+.ib-upload--wide { --ib-upload-h: 120px; }
+.ib-upload__head { display: flex; align-items: center; gap: var(--ib-1); min-height: 20px; color: var(--ib-ink); font-size: var(--ib-fs-14); font-weight: var(--ib-w-medium); line-height: 20px; }
+.ib-upload__box { position: relative; height: var(--ib-upload-h); min-width: 0; }
+.ib-upload__field { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: var(--ib-2); overflow: hidden; border: 1px dashed var(--ib-line-strong, var(--ib-line)); border-radius: var(--ib-r); background: var(--ib-raised); color: var(--ib-ink); font: inherit; cursor: pointer; }
+.ib-upload__field:hover:not(:disabled), .ib-upload[data-state="over"] .ib-upload__field { border-color: var(--ib-action); background: var(--ib-soft); }
+.ib-upload__field:disabled { cursor: default; }
+.ib-upload__field[data-busy] { cursor: progress; }
+.ib-upload[data-state="done"] .ib-upload__field { border-style: solid; }
+.ib-upload.is-error .ib-upload__field { border-color: var(--ib-danger); }
+.ib-upload__text { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; font-size: var(--ib-fs-13); line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.ib-upload__text small { color: var(--ib-dim); font-size: var(--ib-fs-12); line-height: 16px; }
+.ib-upload svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The site's loader stands in the field at the size of an icon. */
+.ib-upload__text > :not(span):not(svg):not(small), .ib-upload__text > :not(span):not(svg):not(small) * { width: 16px; height: 16px; flex: none; }
+.ib-upload__picture { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.ib-upload--icon .ib-upload__picture { width: 32px; height: 32px; }
+.ib-upload[data-state="over"] .ib-upload__picture { opacity: .2; }
+/* What a click does, over the picture: seen on hover, with the keyboard and while a file is over the field. */
+.ib-upload__over { position: absolute; left: 50%; bottom: var(--ib-2); transform: translateX(-50%); max-width: calc(100% - var(--ib-4)); padding: 2px var(--ib-2); border: 1px solid var(--ib-line); border-radius: var(--ib-r); background: var(--ib-raised); font-size: var(--ib-fs-13); line-height: 18px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.ib-upload__field:hover .ib-upload__over, .ib-upload__field:focus-visible .ib-upload__over, .ib-upload[data-state="over"] .ib-upload__over { opacity: 1; }
+.ib-upload__corner { position: absolute; top: var(--ib-1); right: var(--ib-1); }
+.ib-upload__remove { border: 1px solid var(--ib-line); background: var(--ib-raised); opacity: 0; }
+.ib-upload__box:hover .ib-upload__remove, .ib-upload__box:focus-within .ib-upload__remove { opacity: 1; }
+@media (hover: none), (max-width: 560px) { .ib-upload__remove { opacity: 1; } }
+.ib-upload__error { margin: 0; color: var(--ib-danger); font-size: var(--ib-fs-13); line-height: 18px; }

@@ -1,0 +1,16 @@
+{
+  "name": "cybericebox-platform",
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": [
+    "ui",
+    "id",
+    "admin",
+    "exercises",
+    "event"
+  ],
+  "overrides": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19.3.0"
+  }
+}

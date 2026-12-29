@@ -38,19 +38,19 @@ jobs:
             file: backend/Dockerfile
           - name: id-frontend
             image: cybericebox/id-frontend
-            context: id
+            context: .
             file: id/deploy/Dockerfile
           - name: admin-frontend
             image: cybericebox/admin-frontend
-            context: admin
+            context: .
             file: admin/deploy/Dockerfile
           - name: exercises-frontend
             image: cybericebox/exercises-frontend
-            context: exercises
+            context: .
             file: exercises/deploy/Dockerfile
           - name: event-frontend
             image: cybericebox/event-frontend
-            context: event
+            context: .
             file: event/deploy/Dockerfile
     steps:
       # The scripts that run with the Docker Hub credentials are the ones of the branch the workflow runs on (develop or release/*, the

@@ -1,0 +1,49 @@
+/* What every side menu has beyond the design system copy (admin-sidebar.css): one set of metrics for all sites. */
+/* Menu badge: a count beside a menu item (requests that wait for a decision). */
+.ib-admin-side__count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: var(--ib-r-pill); background: var(--ib-on-brand); color: var(--ib-brand); font: var(--ib-w-semibold) var(--ib-fs-12)/20px var(--ib-font); text-align: center; font-variant-numeric: tabular-nums; }
+
+/* The side menu folded to icons (Sidebar): the labels stay for screen readers. */
+.ib-admin-side__fold { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: var(--ib-r); background: none; color: var(--ib-on-brand-3); cursor: pointer; }
+.ib-admin-side__fold:hover { background: var(--ib-brand-hover); color: var(--ib-on-brand); }
+.ib-admin-side__fold svg { width: 14px; height: 14px; }
+/* The bell and the account at the bottom stand on the same line as the menu items: one icon column, one text column. */
+.ib-admin-side__user { min-height: var(--ib-nav-item-h); gap: 9px; padding: var(--ib-1) var(--ib-3) var(--ib-1) 9px; }
+.ib-admin-side__avatar { width: 24px; height: 24px; font-size: 10px; }
+/* The head: the mark, the name and the menu's own button in one row, centred on each other; anything else goes under it. */
+.ib-admin-side__row { display: flex; align-items: center; gap: var(--ib-3); width: 100%; min-width: 0; }
+.ib-admin-side__head:has(> .ib-admin-side__under) { flex-direction: column; align-items: stretch; gap: var(--ib-2); }
+.ib-admin-side__under { display: flex; flex-direction: column; min-width: 0; }
+/* Nothing to say (no countdown): no line and no room, the head is as tall as its row. */
+.ib-admin-side__under:empty { display: none; }
+.ib-admin-side[data-folded] .ib-admin-side__row { display: contents; }
+.ib-admin-side[data-folded] .ib-admin-side__row > .ib-admin-side__fold { order: 2; }
+.ib-admin-side[data-folded] .ib-admin-side__under { order: 1; align-items: center; }
+.ib-admin-side[data-folded] { width: 56px; }
+.ib-admin-side[data-folded] .ib-admin-side__head { flex-direction: column; align-items: center; gap: var(--ib-2); padding: var(--ib-3) 0; }
+.ib-admin-side[data-folded] :is(.ib-admin-side__title, .ib-admin-side__label, .ib-admin-side__person) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ib-admin-side[data-folded] .ib-admin-side__section { display: flex; flex-direction: column; }
+.ib-admin-side[data-folded] .ib-admin-side__item { justify-content: center; padding: 0; }
+.ib-admin-side[data-folded] .ib-admin-side__item > svg ~ svg, .ib-admin-side[data-folded] .ib-admin-side__user > svg { display: none; }
+.ib-admin-side[data-folded] .ib-admin-side__heading[data-current] { background: var(--ib-admin-active); color: var(--ib-on-brand); }
+.ib-admin-side[data-folded] .ib-admin-side__user { justify-content: center; padding: var(--ib-1) 0; }
+.ib-admin-side[data-folded] .ib-admin-side__count { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; }
+.ib-admin-side[data-folded] .ib-admin-side__item { position: relative; }
+.ib-admin-side[data-folded] .ib-admin-side__count { line-height: 16px; }
+.ib-admin-side__heading .ib-admin-side__label { white-space: normal; line-height: 1.25; }
+/* A long name wraps: the menu never scrolls sideways. */
+.ib-admin-side:not([data-folded]) .ib-admin-side__item .ib-admin-side__label { min-width: 0; white-space: normal; line-height: 1.25; }
+/* Point 17: no lines between the groups, only the room; one block at the bottom under one line, rows of one height. */
+/* One step between the rows of the first level, whether a row is a page or a group; no lines and no room of lines. */
+html .ib-admin-side .ib-admin-side__rule { display: none; }
+/* The ruled bottom draws its own lines, from edge to edge: none over the site's rows that open it. */
+html .ib-admin-side .ib-admin-side__foot.is-ruled { border-top: 0; }
+.ib-admin-side__foot > .ib-admin-side__line { height: 1px; margin: var(--ib-1) calc(-1 * var(--ib-2)); border: 0; background: var(--ib-brand-line); }
+html .ib-admin-side .ib-admin-side__section { display: flex; flex-direction: column; gap: 2px; padding: 0; border-top: 0; }
+html .ib-admin-side .ib-admin-side__items { padding-top: 0; }
+/* One weight on the first level, pages of a group are regular, the chosen row is semibold. */
+html .ib-admin-side .ib-admin-side__nav .ib-admin-side__item { font-weight: var(--ib-w-medium); }
+html .ib-admin-side .ib-admin-side__nav .ib-admin-side__items .ib-admin-side__item { font-weight: var(--ib-w-regular); }
+html .ib-admin-side .ib-admin-side__nav .ib-admin-side__item:is([aria-current="page"], [data-current]) { font-weight: var(--ib-w-semibold); }
+.ib-admin-side__foot > :is(.ib-admin-side__item, .ib-admin-side__user), .ib-admin-side__foot .ib-admin-side__item { min-height: var(--ib-nav-item-h); }
+.ib-admin-side:not([data-folded]) .ib-admin-side__foot .ib-admin-side__item .ib-admin-side__label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (pointer: coarse) { html .ib-admin-side .ib-admin-side__nav .ib-admin-side__item { min-height: 44px; } }

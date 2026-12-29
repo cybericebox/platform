@@ -1,0 +1,4 @@
+.ib-tip__copy{display:grid;gap:6px;min-width:0;white-space:normal;text-align:left}
+.ib-tip__copy b{font-weight:var(--ib-w-semibold,600)}
+.ib-tip__point{position:relative;padding-left:12px}
+.ib-tip__point::before{content:"•";position:absolute;left:0}

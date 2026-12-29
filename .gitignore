@@ -1,4 +1,6 @@
 .worktrees/
+# the dependencies of every site and of ui/ are installed here (npm workspaces)
+node_modules/
 .DS_Store
 .idea/
 

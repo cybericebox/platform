@@ -1,0 +1,18 @@
+/* The panel's dialog look (ui/src/controls/dialog.tsx) for a site whose dialogs are native <dialog> elements
+   with the .ib-modal classes: the same paddings, title, description and widths; colours are the site's tokens. */
+/* The shared dialog on a site whose old colour names are light only: the site's tokens, in both themes. */
+.ib-sdialog{background:var(--ib-surface);color:var(--ib-body);border-color:var(--ib-line)}
+.ib-sdialog h2{color:var(--ib-ink)}
+.ib-sdialog .text-muted-foreground{color:var(--ib-dim)}
+.ib-modal__head{padding:var(--ib-6) var(--ib-6) 0}
+.ib-modal__title{font-size:1.125rem;font-weight:600;line-height:1.375;letter-spacing:-0.025em}
+.ib-modal__desc{margin-top:6px;font-size:var(--ib-fs-14);line-height:1.25rem}
+/* The body scrolls: a little room at its end keeps the focus ring of the last field whole. */
+.ib-modal__body{padding:var(--ib-4) var(--ib-6) var(--ib-1)}
+.ib-modal__body:last-child{padding-bottom:var(--ib-6)}
+.ib-modal__foot{gap:var(--ib-2);padding:var(--ib-4) var(--ib-6) var(--ib-6);border-top:0}
+.ib-modal--sm{width:28rem}
+@media(max-width:640px){
+  .ib-modal__head{text-align:center}
+  .ib-modal__foot{flex-direction:column-reverse;align-items:stretch}
+}

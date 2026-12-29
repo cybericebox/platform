@@ -1,0 +1,16 @@
+/* Form page (page standard 5b, 16.13): cards over the whole width; the name at the top left, the fields right under it. */
+.ib-form-page { display: flex; flex-direction: column; gap: var(--ib-4); width: 100%; min-width: 0; }
+.ib-form-card { display: flex; flex-direction: column; gap: var(--ib-4); padding: var(--ib-4) var(--ib-6) var(--ib-6); border: 1px solid var(--ib-line); border-radius: var(--ib-r-lg, 8px); background: var(--ib-raised); }
+.ib-form-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ib-2); min-height: var(--ib-control-h); min-width: 0; }
+.ib-form-card__title { margin: 0; color: var(--ib-ink); font-size: var(--ib-fs-16); font-weight: var(--ib-w-semibold); line-height: var(--ib-lh-ui); letter-spacing: 0; }
+.ib-form-card__help { display: inline-flex; padding: 2px; border: 0; border-radius: var(--ib-r-sm, 4px); background: none; color: var(--ib-dim); cursor: help; }
+/* A finger gets a full target around the small «?»; the head keeps its height. */
+@media (pointer: coarse) { .ib-form-card__help { position: relative; } .ib-form-card__help::after { content: ""; position: absolute; inset: -12px; } }
+.ib-form-card__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ib-2); margin-left: auto; }
+.ib-form-card__fields { display: flex; flex-direction: column; gap: var(--ib-4); width: 100%; min-width: 0; }
+.ib-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; gap: var(--ib-4) var(--ib-3); }
+@media (max-width: 767px) {
+  .ib-form-card { padding: var(--ib-4); }
+}
+/* A page of several matters: the name of each stands on the page, over its cards. */
+.ib-form-section { margin: 0; padding-top: var(--ib-2); color: var(--ib-ink); font-size: var(--ib-fs-18, 18px); font-weight: var(--ib-w-semibold); line-height: var(--ib-lh-ui); }

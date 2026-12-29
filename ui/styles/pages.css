@@ -1,0 +1,50 @@
+/* The page types of the page standard (5): table, overview, object, editor. The form page is form-page.css. */
+.ib-page { display: flex; flex-direction: column; gap: var(--ib-3); width: 100%; min-width: 0; min-height: 0; }
+.ib-page--table, .ib-page--editor { height: 100%; }
+.ib-page--table > :last-child, .ib-page--editor > :last-child { flex: 1; min-height: 0; }
+.ib-page__blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); align-items: start; gap: var(--ib-4); }
+.ib-page__blocks > [data-wide] { grid-column: 1 / -1; }
+.ib-page__facts { display: flex; flex-wrap: wrap; gap: var(--ib-2) var(--ib-8, 32px); margin: 0; }
+.ib-page__facts > div { min-width: 0; }
+.ib-page__facts dt { color: var(--ib-dim); font-size: var(--ib-fs-12); }
+.ib-page__facts dd { margin: 0; color: var(--ib-ink); font-size: var(--ib-fs-14); overflow-wrap: anywhere; }
+.ib-page__body { min-width: 0; }
+
+/* Row details beside their table (16.5, src/page/Details.tsx): 16px apart, own frame, as high as the table. */
+.ib-split { display: flex; flex: 1 1 auto; align-items: stretch; gap: 16px; min-width: 0; min-height: 0; container: ib-split / inline-size; }
+.ib-split__list { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+.ib-split.has-details { min-height: min(440px, calc(100dvh - 220px)); }
+.ib-details { position: relative; flex: 0 0 clamp(300px, 32%, 420px); min-width: 0; overflow: hidden; border: 1px solid var(--ib-line); border-radius: var(--ib-r-lg); background: var(--ib-surface); }
+.ib-details__box { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.ib-details__head { display: flex; flex: none; align-items: flex-start; gap: var(--ib-3); padding: var(--ib-3) var(--ib-4); border-bottom: 1px solid var(--ib-line); }
+.ib-details__head > div { flex: 1; min-width: 0; }
+.ib-details__head h2 { margin: 0; font-size: var(--ib-fs-16); overflow-wrap: anywhere; }
+.ib-details__head p { margin: var(--ib-1) 0 0; color: var(--ib-dim); font-size: var(--ib-fs-13); overflow-wrap: anywhere; }
+.ib-details__body { display: flex; flex: 1; flex-direction: column; gap: var(--ib-3); min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: var(--ib-4); }
+.ib-details__body > * { flex: none; min-width: 0; max-width: 100%; }
+.ib-details__actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: var(--ib-2); padding: var(--ib-3) var(--ib-4); border-top: 1px solid var(--ib-line); }
+@media (max-width: 767px) {
+  .ib-split.has-details { min-height: 0; }
+  .ib-split.has-details > .ib-split__list { display: none; }
+  .ib-details { flex: 1 1 100%; }
+  .ib-details__box { position: static; }
+}
+/* Where the table would keep less than 560px beside the block (a tablet), the block stands in its place, as on a phone.
+   876 = 560 of the table + 16 of the gap + 300 of the block. The block keeps the height and scrolls inside. */
+@container ib-split (max-width: 875px) {
+  .ib-split.has-details > .ib-split__list { display: none; }
+  .ib-split.has-details > .ib-details { flex: 1 1 100%; }
+}
+.ib-split tbody tr[aria-selected="true"] { background: var(--ib-soft); }
+
+/* A sent answer behind its eye (answer/HiddenAnswer). */
+.ib-answer { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.ib-answer code { overflow-wrap: anywhere; font-family: var(--ib-mono); }
+.ib-answer__mask { letter-spacing: 2px; }
+/* The time left of an opened answer: a thin ring round its eye that runs out. It lies over the button, so the row does not
+   move; with reduced motion there is no ring, the answer only hides. */
+.ib-answer > .ib-icon-btn { position: relative; }
+.ib-answer > .ib-icon-btn > .ib-answer__timer { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.ib-answer .ib-answer__timer circle { fill: none; stroke: var(--ib-dim); stroke-width: 1.5; stroke-dasharray: 100; animation: ib-answer-left linear forwards; }
+@keyframes ib-answer-left { to { stroke-dashoffset: 100; } }
+@media (prefers-reduced-motion: reduce) { .ib-answer__timer { display: none; } }

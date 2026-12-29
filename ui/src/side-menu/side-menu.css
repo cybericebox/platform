@@ -1,0 +1,6 @@
+/* A tablet: the opened menu lies over the page. It keeps the room of the icons, so nothing beside it moves; its shade
+   takes the tap that closes it. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  html .ib-admin-side[data-overlay] { position: relative; z-index: 40; margin-right: calc(56px - var(--ib-admin-side-w)); box-shadow: var(--ib-shadow-overlay); }
+  html .ib-admin-side[data-overlay]::after { content: ""; position: fixed; inset: 0 0 0 var(--ib-admin-side-w); background: rgb(0 0 0 / 0.32); }
+}

@@ -1,0 +1,15 @@
+/* One type for every site: one font (the geist package, loaded by next/font in each layout), one family, one base.
+   No site sets a font of its own on the page, and an event's branding changes colours only. */
+:root{
+  --ib-font:var(--font-geist-sans),"GeistSans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ib-mono:var(--font-geist-mono),"GeistMono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+body{font-family:var(--ib-font);font-size:var(--ib-fs-16);font-weight:var(--ib-w-regular);line-height:1.5}
+/* The working panels (admin, catalogue, the event panel) set their controls and tables one step smaller. */
+:root[data-ib-panel],:root:has(.event-manage-shell){--ib-fs-14:13px}
+/* Digits stand in the main font, all of one width; monospace is for code, flags, machine addresses and keys. */
+:root :is(.ib-num,.ib-table td.ib-table__num,.ib-pagination__step,.ib-pagination__gap,.ib-pagination input,.ib-pagination__size select,.ib-page-header__count,.ib-admin-side__count,
+  .ib-board__count,.ib-tile__pts,.ib-solvers__n,.ib-solvers__time,.ib-timer strong,.ib-timer__value,.ib-tower__clock,.ib-tower__points-value,.ib-tower__meta,.ib-event-shell__mclock,
+  .event-side-head__clock,.event-countdown__cell strong,.event-board-stats dd,.ib-block-timeline__time,.event-manage-results__rank,.event-results-table__rank,.event-analytics-feed__time,
+  .ib-banner__meta,.event-state__clock,.g-nav__n,.g-step__n){font-family:var(--ib-font);font-variant-numeric:tabular-nums}
+:root .g-stages>li::before{font-family:var(--ib-font);font-variant-numeric:tabular-nums}
