@@ -36,7 +36,7 @@ check() { # check <name> <expected> <actual>
 
 if [[ -z "${IMAGE:-}" ]]; then
   echo "== build $TAG"
-  docker build -q -f deploy/Dockerfile -t "$TAG" . >/dev/null || { echo "build failed" >&2; exit 1; }
+  docker build -q -f deploy/Dockerfile -t "$TAG" .. >/dev/null || { echo "build failed" >&2; exit 1; }
 fi
 
 echo "== certificates"

@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 
-import { ServerDownPicture } from "@/components/state-pictures/StatePicture"
+import { ServerDownPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"
@@ -106,7 +106,7 @@ function OutageOverlay({ onCheck }: { onCheck: () => Promise<void> }) {
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={textId}>{t("serviceGate.body")}</p>
       <p className="ib-service-down__status" role="status" aria-live="polite">{checking ? t("serviceGate.checking") : t("serviceGate.nextTry", { seconds })}</p>
-      <Button ref={buttonRef} type="button" variant="outline" className="mt-2 w-full" busy={checking} onClick={() => { void check() }}>{t("serviceGate.retryNow")}</Button>
+      <Button ref={buttonRef} type="button" variant="outline" className="mt-2 w-full" busy={checking} busyLabel={t("serviceGate.checking")} onClick={() => { void check() }}>{t("serviceGate.retryNow")}</Button>
     </div>
   </div>
 }

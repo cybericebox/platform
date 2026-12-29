@@ -933,7 +933,7 @@ export function TopologyDiagram({ topology, onPositionChange, onPositionsPin, ar
             {[50, 75, 100, 125, 150, 200, 250].map((percent) => <Button key={percent} type="button" variant="ghost"
               className="justify-start px-2 tabular-nums" onClick={() => setZoomPercent(percent)}>{percent}%</Button>)}
           </div>
-          <form className="mt-2 flex gap-1 border-t border-border pt-2" onSubmit={(event) => { event.preventDefault(); setZoomPercent(Number(zoomDraft)) }}>
+          <form method="post" className="mt-2 flex gap-1 border-t border-border pt-2" onSubmit={(event) => { event.preventDefault(); setZoomPercent(Number(zoomDraft)) }}>
             <Input type="number" min={50} max={250} step={1} aria-label={t("admin.exTopo.zoomCustom")}
               value={zoomDraft} onChange={(event) => setZoomDraft(event.target.value)} className="h-8 min-w-0 flex-1 px-2 text-xs" />
             <Button type="submit" className="h-8 px-2 text-xs">{t("admin.exTopo.zoomApply")}</Button>

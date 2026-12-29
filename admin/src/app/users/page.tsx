@@ -10,17 +10,18 @@ import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Avatar } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
-import { SearchInput } from "@/components/ui/search-input"
+import { SearchInput } from "@ui/table/search-input"
 import { PageHeader } from "@/components/ui/page-header"
-import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
-import { ColumnsMenu } from "@/components/table/ColumnsMenu"
-import { FilterBar, type FacetSource } from "@/components/table/FilterBar"
-import { ResetFilters } from "@/components/table/ResetFilters"
-import { ResizeHandle } from "@/components/table/ResizeHandle"
-import { SelectionBar } from "@/components/table/SelectionBar"
-import { columnWidth } from "@/components/table/columns"
-import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "@/components/table/filters"
-import { useTableView } from "@/components/table/view"
+import { SortTh, TableState, TableWrap, Th, TimeText } from "@ui/table/DsTable"
+import { useFittedWidths } from "@ui/table/useFittedWidths"
+import { ColumnsMenu } from "@ui/table/ColumnsMenu"
+import { FilterBar, type FacetSource } from "@ui/table/FilterBar"
+import { ResetFilters } from "@ui/table/ResetFilters"
+import { ResizeHandle } from "@ui/table/ResizeHandle"
+import { SelectionBar } from "@ui/table/SelectionBar"
+import { columnWidth } from "@ui/table/columns"
+import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "@ui/table/filters"
+import { useTableView } from "@ui/table/view"
 import { useUrlState } from "@/lib/useUrlState"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { onServiceRestored } from "@/lib/serviceStatus"
@@ -33,7 +34,7 @@ import { useAccess, useManagesAccounts } from "@/lib/access"
 import { roleName } from "@/lib/accessModel"
 import InviteUsersDialog from "@/components/users/InviteUsersDialog"
 import { LoadingArea } from "@/components/ui/spinner"
-import { TablePagination } from "@/components/ui/table-pagination"
+import { TablePagination } from "@ui/table/table-pagination"
 import { toast } from "@/components/ui/toast"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { formatListDateTime } from "@/lib/locale"
@@ -46,7 +47,7 @@ const STATUSES = ["active", "blocked", "incomplete"]
 const SIGN_IN = ["password", "google", "passkey"]
 const BULK_LIMIT = 200
 const SELECT_W = 44
-const ACTIONS_W = 190
+const ACTIONS_W = 56
 
 function fullName(u: UserRow): string {
   const n = `${u.FirstName ?? ""} ${u.LastName ?? ""}`.trim()
@@ -54,14 +55,18 @@ function fullName(u: UserRow): string {
 }
 
 // The columns: key, header text, sort field (the API's sortBy), configured width. «user» is the pinned identity.
+// A phone row is at most three lines: the person with the status, the address, then the role and when they were seen.
+const PHONE: Record<string, "end" | "sub" | "hide" | undefined> = { status: "end", email: "sub", signIn: "hide", created: "hide" }
+
 const COLUMNS = [
-  { key: "user", label: "admin.users.col.user", sort: "name", width: 260 },
-  { key: "email", label: "admin.users.col.email", sort: "email", width: 240 },
-  { key: "role", label: "admin.users.col.role", sort: "role", width: 200 },
+  // With the select and the actions columns all of them fit a 1440px screen; a wider one stretches them.
+  { key: "user", label: "admin.users.col.user", sort: "name", width: 180 },
+  { key: "email", label: "admin.users.col.email", sort: "email", width: 190 },
+  { key: "role", label: "admin.users.col.role", sort: "role", width: 120 },
   { key: "status", label: "admin.users.col.status", sort: "status", width: 150 },
-  { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 220 },
-  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 170 },
-  { key: "created", label: "admin.users.col.created", sort: "created", width: 180 },
+  { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 170 },
+  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 150 },
+  { key: "created", label: "admin.users.col.created", sort: "created", width: 170 },
 ] as const
 const ALL_KEYS = COLUMNS.map((c) => c.key)
 const IDENTITY = "user"
@@ -272,7 +277,9 @@ function UsersList() {
   const canResend = can("users.invite")
   const hasSelect = bulkActions.length > 0
   const widthOf = (key: string) => live[key] ?? columnWidth(colOf(key).width, view.widths?.[key])
-  const tableWidth = (hasSelect ? SELECT_W : 0) + cols.reduce((sum, key) => sum + widthOf(key), 0) + ACTIONS_W
+  const fixed = (hasSelect ? SELECT_W : 0) + ACTIONS_W
+  const drawn = useFittedWidths(tableScrollRef, cols, { widthOf, identity: "user", fixed, saved: view.widths })
+  const tableWidth = fixed + cols.reduce((sum, key) => sum + drawn(key), 0)
   const colCount = cols.length + (hasSelect ? 1 : 0) + 1
   const canSelectAll = selectCount < total && total <= BULK_LIMIT && total > selectCount
 
@@ -280,7 +287,7 @@ function UsersList() {
     switch (key) {
       case "user": return <div className="ib-person">
         <Avatar picture={u.Picture} firstName={u.FirstName} lastName={u.LastName} email={u.Email} />
-        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
+        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} aria-label={fullName(u) === u.Email ? u.Email : undefined} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u) === u.Email ? "—" : fullName(u)}</Link>
       </div>
       case "email": return u.Email
       case "role": {
@@ -322,19 +329,19 @@ function UsersList() {
       />
 
       <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0" toolbar={toolbar}
-        footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
+        footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading} unknown={!!error || firstLoad}
           onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />}>
         <table aria-busy={loading} style={{ width: tableWidth, minWidth: "100%" }}
-          className={`ib-table ib-table--cards ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
+          className={`ib-table ib-table--cards ib-table--rows ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
           <colgroup>
             {hasSelect && <col style={{ width: SELECT_W }} />}
-            {cols.map((key) => <col key={key} style={{ width: widthOf(key) }} />)}
+            {cols.map((key) => <col key={key} style={{ width: drawn(key) }} />)}
             <col style={{ width: ACTIONS_W }} />
           </colgroup>
           <thead>
             <tr>
               {hasSelect && <th scope="col" className="ib-table__select">
-                <Checkbox ref={selectAllRef} aria-label={t("admin.table.selectAll")} checked={allSelected} disabled={selectableIds.length === 0}
+                <Checkbox ref={selectAllRef} aria-label={t("ui.table.selectAll")} checked={allSelected} disabled={selectableIds.length === 0}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(selectableIds))} />
               </th>}
               {cols.map((key) => {
@@ -357,16 +364,18 @@ function UsersList() {
               {users.map((u) => (
                 <tr key={u.ID} aria-selected={selected.has(u.ID) || undefined}>
                   {hasSelect && <td className="ib-table__select">
-                    <Checkbox aria-label={t("admin.table.selectRow", { name: fullName(u) })} checked={selected.has(u.ID)} disabled={!selectable(u)} onChange={() => toggleOne(u.ID)} />
+                    <Checkbox aria-label={t("ui.table.selectRow", { name: fullName(u) })} checked={selected.has(u.ID)} disabled={!selectable(u)} onChange={() => toggleOne(u.ID)} />
                   </td>}
                   {cols.map((key) => key === IDENTITY
-                    ? <td key={key} className="ib-table__primary ib-table__pin">{cell(key, u)}</td>
-                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}>{cell(key, u)}</td>)}
+                    ? <td key={key} className="ib-table__primary ib-table__pin" data-phone="main">{cell(key, u)}</td>
+                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}
+                        data-phone={PHONE[key]} data-short={key === "lastSeen" ? t("ui.table.labelValue", { label: t("admin.users.col.lastSeen"), value: isUnsetDate(u.LastSeen) ? t("admin.users.never") : relativeTime(u.LastSeen) }) : undefined}>{cell(key, u)}</td>)}
                   <td className="ib-table__actions">
                     {canResend && u.Status === "incomplete" && selectable(u) && (
-                      <Button type="button" variant="outline" className="min-w-max" busy={resending === u.ID} busyLabel={t("busy.sending")} onClick={() => void resend(u)}>
-                        <Send aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.users.resend.button")}
-                      </Button>
+                      // An icon, so that the column takes no room from the data; its name is in the label and the hint.
+                      <HoverTooltip text={t("admin.users.resend.button")}><Button type="button" size="icon" variant="outline" aria-label={t(resending === u.ID ? "busy.sending" : "admin.users.resend.button")} busy={resending === u.ID} busyLabel="" onClick={() => void resend(u)}>
+                        <Send aria-hidden="true" className="h-4 w-4" />
+                      </Button></HoverTooltip>
                     )}
                   </td>
                 </tr>

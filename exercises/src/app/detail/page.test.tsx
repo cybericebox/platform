@@ -104,7 +104,7 @@ describe("exercise page — modes", () => {
     await waitFor(() => expect(updateExercise).toHaveBeenCalledWith("ex-1", { Name: "Web 102", Description: "", Tags: [] }, ""), { timeout: 2000 })
     expect(await screen.findByText("admin.exPage.save.saved")).toBeInTheDocument()
     expect(saveDraft).not.toHaveBeenCalled() // A name-only edit does not rewrite the unchanged working copy.
-    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.done" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.save" }))
     expect(await screen.findByRole("button", { name: "admin.exPage.action.edit" })).toBeInTheDocument()
     expect(screen.queryByRole("textbox", { name:/ed.a.general.name.label/ })).not.toBeInTheDocument()
   })
@@ -147,7 +147,7 @@ describe("exercise page — modes", () => {
     render(<Page />)
     expect(await screen.findByDisplayValue("Offline name")).toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledWith("admin.exPage.toast.pendingRestored")
-    expect(screen.getByRole("button", { name: "admin.exPage.action.done" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "admin.exPage.action.save" })).toBeInTheDocument()
     await waitFor(() => expect(updateExercise).toHaveBeenCalledWith("ex-1", { Name: "Offline name", Description: "", Tags: [] }, ""), { timeout: 2000 })
   })
 
@@ -272,7 +272,7 @@ describe("exercise page — publishing and history", () => {
     // “Go to” opens the subtask and closes the list.
     fireEvent.click(within(dialog).getByRole("button", { name: "ed.shell.issues.go" }))
     expect(await screen.findByRole("tab", { name: "ed.shell.tab.tasks", selected: true })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "admin.exPage.action.done" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "admin.exPage.action.save" })).toBeInTheDocument()
   })
 
   it("opens a history entry as a read-only version view", async () => {

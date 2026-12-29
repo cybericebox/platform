@@ -2,8 +2,8 @@
 import { useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import type { Broadcast, BroadcastAudience } from "@/api/notifications/broadcasts"
-import { FilterBar } from "@/components/table/FilterBar"
-import { isComplete, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { FilterBar } from "@ui/table/FilterBar"
+import { isComplete, type FilterBag, type FilterDef } from "@ui/table/filters"
 import { Segmented } from "@/components/ui/segmented"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
@@ -52,16 +52,16 @@ export function audienceComplete(state: AudienceState): boolean {
 
 /** Human label of a stored audience (history list and details). */
 export function audienceLabel(audience: BroadcastAudience): string {
-  if (audience.Kind === "roles") return t("admin.notif.broadcast.audience.rolesLine", { roles: (audience.Roles ?? []).map(roleLabel).join(", ") })
-  if (audience.Kind === "users") return t("admin.notif.broadcast.audience.usersLine", { count: (audience.UserIDs ?? []).length })
-  if (audience.Kind === "all") return t("admin.notif.broadcast.audience.all")
+  if (audience.Kind === "roles") return t("ui.notif.broadcast.audience.rolesLine", { roles: (audience.Roles ?? []).map(roleLabel).join(", ") })
+  if (audience.Kind === "users") return t("ui.notif.broadcast.audience.usersLine", { count: (audience.UserIDs ?? []).length })
+  if (audience.Kind === "all") return t("ui.notif.broadcast.audience.all")
   if (audience.Kind === "filter") return [
-    audience.EventIDs?.length ? t("admin.notif.broadcast.audience.eventsLine", { part: t(`admin.notif.broadcast.audience.part.${audience.EventPart ?? "participants"}`), events: (audience.EventNames ?? audience.EventIDs.map((id) => id.slice(0, 8))).join(", ") }) : "",
-    audience.Roles?.length ? t("admin.notif.broadcast.audience.rolesLine", { roles: audience.Roles.map((key, i) => roleName(key, audience.RoleNames?.[i])).join(", ") }) : "",
-    audience.GroupIDs?.length ? t("admin.notif.broadcast.audience.groupsLine", { groups: (audience.GroupNames ?? audience.GroupIDs.map((id) => id.slice(0, 8))).join(", ") }) : "",
-    audience.ActiveDays ? t("admin.notif.broadcast.audience.activeLine", { count: audience.ActiveDays }) : "",
+    audience.EventIDs?.length ? t("ui.notif.broadcast.audience.eventsLine", { part: t(`ui.notif.broadcast.audience.part.${audience.EventPart ?? "participants"}`), events: (audience.EventNames ?? audience.EventIDs.map((id) => id.slice(0, 8))).join(", ") }) : "",
+    audience.Roles?.length ? t("ui.notif.broadcast.audience.rolesLine", { roles: audience.Roles.map((key, i) => roleName(key, audience.RoleNames?.[i])).join(", ") }) : "",
+    audience.GroupIDs?.length ? t("ui.notif.broadcast.audience.groupsLine", { groups: (audience.GroupNames ?? audience.GroupIDs.map((id) => id.slice(0, 8))).join(", ") }) : "",
+    audience.ActiveDays ? t("ui.notif.broadcast.audience.activeLine", { count: audience.ActiveDays }) : "",
   ].filter(Boolean).join(" · ")
-  const key = `admin.notif.broadcast.audience.${audience.Kind}`
+  const key = `ui.notif.broadcast.audience.${audience.Kind}`
   const label = t(key)
   return label === key ? audience.Kind : label
 }
@@ -73,15 +73,15 @@ export function AudiencePicker({ value, onChange }: { value: AudienceState; onCh
   const [pinned, setPinned] = useState<string[]>([])
   const people = usePeopleFilters(isComplete(value.bag.event))
   const defs = useMemo<FilterDef[]>(() => [...people,
-    { key: "role", label: t("admin.access.grants.role"), type: "choice", ops: ["in"], options: [...sortRoles(roles).map((role) => ({ value: role.Key, label: roleName(role.Key, role.Name) })), { value: "user", label: t("admin.notif.broadcast.audience.noRole") }] },
+    { key: "role", label: t("admin.access.grants.role"), type: "choice", ops: ["in"], options: [...sortRoles(roles).map((role) => ({ value: role.Key, label: roleName(role.Key, role.Name) })), { value: "user", label: t("ui.notif.broadcast.audience.noRole") }] },
   ], [t, people, roles])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <Segmented<AudienceState["kind"]> label={t("admin.notif.broadcast.audience.title")} value={value.kind} onChange={(kind) => onChange({ ...value, kind })} className="self-start"
-        options={(["all", "filter", "users"] as const).map((kind) => ({ value: kind, label: t(`admin.notif.broadcast.audience.${kind}`) }))} />
+      <Segmented<AudienceState["kind"]> label={t("ui.notif.broadcast.audience.title")} value={value.kind} onChange={(kind) => onChange({ ...value, kind })} className="self-start"
+        options={(["all", "filter", "users"] as const).map((kind) => ({ value: kind, label: t(`ui.notif.broadcast.audience.${kind}`) }))} />
       {value.kind === "filter" && <div className="rounded-lg border border-border bg-card p-3"><FilterBar defs={defs} bag={value.bag} onChange={(bag) => onChange({ ...value, bag: withEventPart(bag) })} pinned={pinned} onPinned={setPinned} /></div>}
-      {value.kind === "users" && <UserPicker fill value={value.users} onChange={(users) => onChange({ ...value, users })} />}
+      {value.kind === "users" && <UserPicker value={value.users} onChange={(users) => onChange({ ...value, users })} />}
     </div>
   )
 }

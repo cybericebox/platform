@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import type { NetworkIPRefDTO, NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { Input } from "@/components/ui/input"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 
 /** A gateway of the lab as a source of addresses: its name, and the DHCP ranges its hosts are served from. */
 export type GatewaySource = { Name: string; DHCP: boolean; DHCPRanges?: { Start: number; End: number }[] }

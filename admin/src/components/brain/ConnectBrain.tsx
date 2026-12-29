@@ -47,7 +47,7 @@ export function ConnectBrain({ current, onClose, onDone }: { current: BrainConne
   }
 
   return <Wizard title={t(again ? "admin.brain.reconnect" : "admin.brain.connect.title")} submitLabel={t(again ? "admin.brain.reconnect.submit" : "admin.brain.connect")} busy={busy} busyLabel={t("busy.connecting")}
-    error={error} onSubmit={submit} onClose={onClose} steps={[
+    error={error} dirty={endpoint !== current.Endpoint || !!token || !!ca} onSubmit={submit} onClose={onClose} steps={[
       { key: "connect", title: t("admin.brain.connection"), check: () => { setChecked(true); return !badEndpoint && !!token.trim() && !caChecked.error }, content: <div className="grid gap-4">
         <Field id="brain-endpoint" label={t("admin.brain.endpoint")} help={t("admin.brain.endpointHelp")} required error={(checked && badEndpoint ? t("admin.agents.error.endpoint") : "") || refused.Endpoint}>
           <Input id="brain-endpoint" value={endpoint} autoComplete="off" spellCheck={false} placeholder="brain.example.com:443" onChange={(event) => { forget("Endpoint"); setEndpoint(event.target.value) }} />

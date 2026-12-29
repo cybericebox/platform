@@ -42,7 +42,7 @@ function Body() {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile {...tile} label={t(P + "kpi.total")} hint={t(P + "kpi.totalHint")} value={data && formatNumber(data.Total)} delta={compareDelta(data?.Total, previous?.Total)}
         sub={data ? t(P + "kpi.totalSub", { sent: formatNumber(data.Sent) }) : undefined} />
-      <KpiTile {...tile} label={t(P + "kpi.failed")} hint={t(P + "kpi.failedHint")} href="/notifications/logs" value={data && formatNumber(data.Failed)} delta={compareDelta(data?.Failed, previous?.Failed, true)} />
+      <KpiTile {...tile} label={t(P + "kpi.failed")} hint={t(P + "kpi.failedHint")} href="/notifications/journal" value={data && formatNumber(data.Failed)} delta={compareDelta(data?.Failed, previous?.Failed, true)} />
       <KpiTile {...tile} label={t(P + "kpi.rate")} hint={t(P + "kpi.rateHint")} value={data && percent(data.FailureRate, formatNumber)} delta={compareDelta(data?.FailureRate, previous?.FailureRate, true)} />
       <KpiTile {...tile} label={t(P + "kpi.fallbacks")} hint={t(P + "kpi.fallbacksHint")} value={data && formatNumber(data.Fallbacks)} delta={compareDelta(data?.Fallbacks, previous?.Fallbacks, true)} />
     </div>

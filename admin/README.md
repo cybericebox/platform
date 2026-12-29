@@ -78,7 +78,6 @@ field; saving is never blocked. The format is in `retention.schema.json`, with a
 | `npm test` | Unit tests (Vitest with Testing Library) |
 | `npm run check:cfg` | Checks that config placeholders survive the build |
 | `npm run check:ds` | Fails if a copied design-system file was edited by hand |
-| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (reads `../backend/error-catalog`) |
 
 `scripts/test-nginx-tls.sh` checks the container's TLS and client-certificate modes (needs Docker).
 

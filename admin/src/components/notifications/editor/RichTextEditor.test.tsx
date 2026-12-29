@@ -10,7 +10,7 @@ import {
   replaceVariableQueryWithNode,
   insertVariableAtSavedSelection,
   $toggleSelectedVariableFormat,
-} from './RichTextEditor'
+} from '@ui/templates/editor/RichTextEditor'
 
 // Lexical + jsdom: smoke / structural tests only.
 // Full editor interactions (typing, selection, typeahead) require a real browser.
@@ -159,7 +159,7 @@ describe('RichTextEditor', () => {
     expect(document.querySelector('[data-notif-variable="user_name"]')).toBeInTheDocument()
     const invalid = document.querySelector('[data-notif-variable-invalid="ghost"]')
     expect(invalid).toBeInTheDocument()
-    expect(invalid).toHaveClass('text-destructive')
+    expect(invalid).toHaveClass('text-(--ib-danger)')
     expect(document.querySelector('[data-notif-variable="event_name"]')).not.toHaveAttribute('data-notif-variable-invalid')
     expect(document.body.textContent).not.toContain('{{')
     const state = JSON.stringify(onChange.mock.calls.at(-1)?.[0])
@@ -288,7 +288,7 @@ describe('RichTextEditor', () => {
 
     const token = await screen.findByRole('button', { name: /10\.0\.0\.5/ })
     expect(token).toHaveClass('font-bold', 'italic')
-    expect(token).not.toHaveClass('bg-primary/10')
+    expect(token).not.toHaveClass('bg-(--ib-soft)')
     expect(token).not.toHaveAttribute('title')
     fireEvent.focus(token)
     expect(token).toHaveAccessibleDescription('IP')
@@ -297,7 +297,7 @@ describe('RichTextEditor', () => {
     const reveal = screen.getByRole('button', { name: 'Показати підстановки' })
     expect(reveal).not.toHaveTextContent('Показати підстановки')
     fireEvent.click(reveal)
-    expect(token).toHaveClass('bg-primary/10')
+    expect(token).toHaveClass('bg-(--ib-soft)')
     expect(screen.getByRole('button', { name: 'Чистий вигляд' })).toBeInTheDocument()
   })
 

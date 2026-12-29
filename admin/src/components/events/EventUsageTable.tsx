@@ -10,7 +10,7 @@ import { KpiTile } from "@/components/analytics/KpiTile"
 import { Badge } from "@/components/ui/badge"
 import { PageMenu } from "@/components/ui/page-menu"
 import { saveFile } from "@/lib/csv"
-import { SearchInput } from "@/components/ui/search-input"
+import { SearchInput } from "@ui/table/search-input"
 import { apiGetBlob } from "@/api/client"
 import { getEventAnalyticsUsage, isForbidden, usageExportPath, type UsageUser } from "@/api/events/analytics"
 import { t } from "@/i18n/t"
@@ -103,9 +103,10 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
         return <span className="flex items-center gap-2">
           <Button type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-expanded={expanded} aria-label={t(`${P}.toggle`, { name: userName(user) })}
             onClick={() => setOpen(expanded ? null : user.UserID)}><Chevron aria-hidden="true" className="h-4 w-4" /></Button>
-          <span className="flex min-w-0 flex-col"><span className="font-medium text-foreground">{userName(user)}</span><span className="text-xs text-muted-foreground">{user.TeamName}</span></span>
+          <span className="min-w-0 truncate font-medium text-foreground">{userName(user)}</span>
         </span>
       } },
+      { key: "team", header: t("admin.labs.obs.team"), sortValue: (user) => user.TeamName.toLowerCase(), cell: (user) => user.TeamName || "—" },
       { key: "state", header: t(`${P}.col.state`), sortValue: (user) => stateRank[usageState(user)], cell: (user) => <StateTag state={usageState(user)} /> },
       { key: "seen", header: t(`${P}.col.seen`), sortValue: (user) => time(user.LastSeenAt), cell: (user) => <span className="whitespace-nowrap">{formatDateTime(user.LastSeenAt)}</span> },
       { key: "lab", header: t(`${P}.col.lab`), sortValue: (user) => time(user.LastLabAt), cell: (user) => <span className="whitespace-nowrap">{formatDateTime(user.LastLabAt)}</span> },
@@ -125,10 +126,10 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
         <KpiTile label={t(`${P}.stat.proxy`)} hint={t(`${P}.stat.proxyHint`)} value={s && formatCount(s.ProxyUsers)} sub={s ? t(`${P}.stat.proxyNote`, { requests: formatCount(s.ProxyRequests), traffic: formatBytes(s.ProxyBytes) }) : undefined} />
       </div>}
       <DataTable columns={columns} rows={users} rowKey={(user) => user.UserID} loading={report.loading} error={report.failed && !forbidden && !data ? report.error : undefined} onRetry={report.retry}
-        errorMessage={t(`${P}.loadFailed`)} emptyMessage={t(forbidden ? "admin.events.analytics.noAccess" : data && !available ? `${P}.unavailable` : needle ? "admin.table.nothingFound" : `${P}.empty`)}
+        errorMessage={t(`${P}.loadFailed`)} emptyMessage={t(forbidden ? "admin.events.analytics.noAccess" : data && !available ? `${P}.unavailable` : needle ? "ui.table.nothingFound" : `${P}.empty`)}
         emptyPicture={needle && available ? "search" : "table"} onReset={needle && available ? () => setSearch("") : undefined} minHeight={BLOCK_HEIGHT} ariaLabel={t(`${P}.tableLabel`)}
         toolbar={available ? <SearchInput value={search} onChange={setSearch} label={t(`${P}.search`)} /> : undefined}
-        footer={<span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: users.length })}</span>}
+        footer={<span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: users.length })}</span>}
         defaultSort={{ field: "state", direction: "asc" }} renderDetail={(user) => open === user.UserID ? <Detail user={user} /> : null} />
     </div>
   return <AnalyticsBlock title={title} hint={t(`${P}.subtitle`)} actions={<ExportButton eventID={eventID} disabled={!data?.Available} />}>{body}</AnalyticsBlock>

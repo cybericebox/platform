@@ -7,7 +7,7 @@ import { Plus, Trash2, TriangleAlert } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import type { SelectMenuOption } from "@/components/ui/select-menu"
+import type { SelectMenuOption } from "@ui/controls/select-menu"
 import { OBSERVATION_WIRE_KEY } from "@/api/exercises/model"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { emptyCondition, type ConditionFormValues } from "@/lib/editor/schemas/task"
@@ -83,7 +83,7 @@ function Optional({ label, onRemove, disabled, children }: { label: string; onRe
     {children}
     {!disabled && <HoverTooltip text={t("ed.b.cond.dropExpectation")} className="cond-drop">
       <button type="button" aria-label={`${t("ed.b.cond.dropExpectation")}: ${label}`} onClick={onRemove}
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-primary"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded ib-btn--danger-icon text-destructive focus-visible:outline-2 focus-visible:outline-primary"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>
     </HoverTooltip>}
   </div>
 }

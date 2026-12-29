@@ -10,7 +10,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import type { PersonPick } from "@/api/people"
 import { PersonField } from "@/components/people/PersonField"
 import { PersonRow, usePersonByEmail } from "@/components/users/PersonRow"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { useRole } from "@/lib/useRole"
@@ -30,7 +30,7 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
   const [error, setError] = useState("")
 
   const current = head?.Assigned ? head.Email : ""
-  const { can } = useRole()
+  const { can, me } = useRole()
   const account = usePersonByEmail(current, can("users.read"))
   const state = [
     ...(current ? [] : [t("admin.events.head.none")]),
@@ -70,7 +70,7 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
       confirmLabel={t(current ? "admin.events.head.change" : "admin.events.head.assign")} onConfirm={() => void confirm()}>
       <div className="space-y-3">
         <div className="space-y-1"><FieldLabel htmlFor="head-email" required help={t("admin.events.head.emailHelp")}>{t("admin.events.head.email")}</FieldLabel>
-          <PersonField id="head-email" invite aria-required onChange={(pick, name) => setPerson(pick && { pick, name })} /></div>
+          <PersonField id="head-email" invite self={me?.Email && me.Email.toLowerCase() !== current?.toLowerCase() ? me : null} aria-required onChange={(pick, name) => setPerson(pick && { pick, name })} /></div>
         <div className="space-y-1"><FieldLabel htmlFor="head-reason" required help={t("admin.events.head.reasonHelp")}>{t("admin.events.head.reason")}</FieldLabel>
           <Textarea id="head-reason" aria-required rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
       </div>

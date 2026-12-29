@@ -7,6 +7,7 @@ import type { LabCapabilities } from "@/api/exercises/capabilities"
 import { OBSERVATION_KINDS, OBSERVATION_WIRE_KEY, type ObservationKind } from "@/api/exercises/model"
 import { emptyCheck, emptyCondition, type TaskFormValues } from "@/lib/editor/schemas/task"
 import { CheckSection } from "./CheckSection"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { StatePane } from "./StatePane"
 import { KIND_SPEC } from "./conditionSpec"
 import { node, renderInEditor, task } from "./harness"
@@ -358,5 +359,13 @@ describe("what the laboratories can run", () => {
     expect(screen.getByRole("menuitemradio", { name: /ed\.b\.kind\.state(?!Note)/ })).toHaveAttribute("data-disabled")
     fireEvent.click(screen.getByRole("menuitemradio", { name: /ed\.b\.kind\.state(?!Note)/ }))
     expect(values().Variants[0].Tasks[0].Check.Kind).toBe("answer")
+  })
+})
+
+describe("a stand's content is for who edits the module", () => {
+  it("says so instead of showing empty conditions", () => {
+    renderInEditor(<ModuleReadsContext.Provider value={{ flagPolicy: false, variantStats: false, standContent: false }}><CheckSection variantIndex={0} taskIndex={0} /></ModuleReadsContext.Provider>, { disabled: true, variants: [{ tasks: [stateTask([])], devices: devices() }] })
+    expect(screen.getByText("ed.b.check.stateHidden")).toBeInTheDocument()
+    expect(screen.queryByRole("listitem")).toBeNull()
   })
 })

@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
-import { SelectMenu } from "@/components/ui/select-menu"
-import { Textarea } from "@/components/ui/textarea"
+import { SelectMenu } from "@ui/controls/select-menu"
+import { Textarea } from "@ui/controls/textarea"
 import { elevationPresets, formatCPU, formatMemory, type Preset, resourcesFor } from "@/lib/deviceResources"
 import { blockHint, presetOptionLabel } from "@/lib/presetLabels"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -198,7 +198,7 @@ function ElevationDialog({ exerciseId, issues, config, onPickBlock, isVm, flush,
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("admin.exPage.dialog.cancel")}</Button>
-        <Button type="button" busy={busy} disabled={!trimmed || tooLong} onClick={() => void submit()}>{t("exercises.res.dialog.send")}</Button>
+        <Button type="button" busy={busy} busyLabel={t("exercises.res.dialog.sending")} disabled={!trimmed || tooLong} onClick={() => void submit()}>{t("exercises.res.dialog.send")}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

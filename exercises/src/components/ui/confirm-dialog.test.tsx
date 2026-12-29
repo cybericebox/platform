@@ -17,12 +17,12 @@ describe("ConfirmDialog", () => {
   it("focuses Cancel first and makes the danger action a solid red button", () => {
     renderDialog()
     expect(screen.getByRole("button", { name: "confirm.cancel" })).toHaveFocus()
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("bg-destructive")
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("ib-btn--danger-solid")
   })
 
   it("uses the primary button for a non-destructive confirmation", () => {
     renderDialog({ tone: "default" })
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("ib-btn--primary")
   })
 
   it("cancels on Esc and confirms on the action", () => {

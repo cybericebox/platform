@@ -8,19 +8,16 @@ const src = (file: string) => readFileSync(join(import.meta.dirname, "..", file)
 
 describe("danger icon buttons", () => {
   it("turn red on hover and keyboard focus, over the hover of their variant", () => {
-    const classes = buttonVariants({ variant: "ghost", size: "icon", className: dangerIconClass })
-    for (const name of ["hover:bg-[var(--ib-danger-bg)]", "hover:text-[var(--ib-danger)]", "focus-visible:bg-[var(--ib-danger-bg)]", "focus-visible:text-[var(--ib-danger)]"]) {
-      expect(classes).toContain(name)
-    }
+    expect(buttonVariants({ variant: "ghost", size: "icon", className: dangerIconClass })).toContain("ib-btn--danger-icon")
+    expect(src("../../../ui/src/button/button.css")).toContain('.ib-btn--danger-icon.ib-btn--danger-icon:is(:hover,:focus-visible):not(:disabled,[aria-disabled="true"]){background:var(--ib-danger-bg)!important;color:var(--ib-danger)!important}')
   })
 
   it.each([
     "errors/ErrorNotifySettings.tsx",
-    "notifications/banners/BannersAdmin.tsx",
-    "notifications/editor/BlockEditor.tsx",
+    "../../../ui/src/notifications/banners/BannersPage.tsx",
+    "../../../ui/src/templates/editor/BlockEditor.tsx",
     "resources/TimelineTab.tsx",
     "settings/MailProvidersCard.tsx",
-    "settings/PreviewDefaultsEditor.tsx",
   ])("%s uses the class", (file) => {
     expect(src(file)).toMatch(/dangerIconClass[)}]/)
   })

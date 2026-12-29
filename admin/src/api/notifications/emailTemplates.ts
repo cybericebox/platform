@@ -12,7 +12,7 @@
  * Block union imported from emailBlocks — single source of truth, never redefined.
  */
 
-import type { EmailBodyBlock } from '@/components/notifications/editor/emailBlocks'
+import type { EmailBodyBlock } from '@ui/templates/editor/emailBlocks'
 import { apiGet, apiPost, apiPut, apiDelete, apiPostMultipart } from '@/api/client'
 
 // ── Path constants ─────────────────────────────────────────────────────────────

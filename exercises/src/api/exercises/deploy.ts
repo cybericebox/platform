@@ -15,6 +15,7 @@
  * The grant is short-lived, so it is fetched on every click and posted in a form body (never put in a URL);
  * the lab proxy turns it into its own cookie on the lab domain, which lasts until the grant ends.
  */
+import { readOnce } from "./readOnce"
 import { apiGet, apiPost, apiDelete } from "@/api/client"
 
 const BASE = "/api/exercises"
@@ -62,9 +63,11 @@ export type DeployListItem = {
   EndingAt?: string | null
 }
 
+const readDeploys = readOnce((path) => apiGet<DeployListItem[]>(path))
+
 /** The caller's active test deploys: of one exercise, or (no argument) of all of them. */
 export function listDeploys(exerciseId?: string): Promise<DeployListItem[]> {
-  return apiGet<DeployListItem[]>(exerciseId ? `${BASE}/deploys?exerciseID=${encodeURIComponent(exerciseId)}` : `${BASE}/deploys`)
+  return readDeploys(exerciseId ? `${BASE}/deploys?exerciseID=${encodeURIComponent(exerciseId)}` : `${BASE}/deploys`)
 }
 
 /** Why a lab waits in the launch queue. */

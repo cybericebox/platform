@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ArrowLeft, CircleAlert, CircleCheck, Clock, Eye, EyeOff, LogOut, MoreHorizontal, Network, Shield, ShieldCheck, ShieldEllipsis, TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
 import { t } from "@/i18n/t"

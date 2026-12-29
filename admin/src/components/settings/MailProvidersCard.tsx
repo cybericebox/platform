@@ -17,7 +17,7 @@ import { Alert } from "@/components/ui/alert"
 import { Button, dangerIconClass } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { sameTemplateValue } from "@/lib/templateEditorState"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FormCard } from "@ui/page/FormPage"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -26,7 +26,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
@@ -242,12 +242,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
   const env = settings.EnvActive ? settings.Env : null
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-        <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.mail.providers.title")}<FieldHelp text={t("admin.mail.providers.description")} /></CardTitle>
-        {canWrite && <Button className="ml-auto" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <FormCard title={t("admin.mail.providers.title")} help={t("admin.mail.providers.description")} actions={<>{canWrite && <Button className="ml-auto" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}</>}>
         {env && (
           <div className="space-y-2" data-testid="mail-env-provider">
             <Alert variant="info">{t("admin.mail.providers.envActive")}</Alert>
@@ -286,7 +281,6 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
           </ul>
         )}
         {providers.length > 0 && <p className="text-xs text-muted-foreground">{t("admin.mail.providers.orderHint")}</p>}
-      </CardContent>
 
       {editing && (
         <ProviderDialog
@@ -309,7 +303,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
         error={deleteError}
         onConfirm={() => void confirmDelete()}
       />
-    </Card>
+    </FormCard>
   )
 }
 

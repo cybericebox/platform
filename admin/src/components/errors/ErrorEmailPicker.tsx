@@ -9,10 +9,10 @@ import { useRole } from "@/lib/useRole"
 import { useAccess, useAssignableRoles } from "@/lib/access"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { errorOr } from "@/i18n/apiError"
+import { NobodyFound } from "@ui/people/NobodyFound"
 import { roleLabel } from "@/lib/roles"
 
 type User = { ID: string; FirstName: string; LastName: string; Email: string; Role: string; Roles?: string[]; Status: string; EmailConfirmed: boolean }
@@ -126,10 +126,10 @@ export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
         if (event.key === "Enter" && !searching && available.length) { event.preventDefault(); choose(available[focused % available.length]) }
       }} />
     <div className="flex h-48 flex-col overflow-auto rounded-md border border-border" aria-busy={searching}>
-      {error ? <LoadError compact className="flex-1" message={t("admin.notif.broadcast.users.loadError")} error={error.cause} onRetry={() => setReload((value) => value + 1)} />
+      {error ? <LoadError compact className="flex-1" message={t("ui.notif.broadcast.users.loadError")} error={error.cause} onRetry={() => setReload((value) => value + 1)} />
         : loadedQuery === null ? <LoadingArea compact className="flex-1" label={t("admin.loading")} />
           : <ul id={`${id}-list`} role="listbox" aria-label={t("admin.errors.settings.searchRecipient")} className="flex flex-1 flex-col">
-            {rows.length === 0 ? <li className="flex flex-1"><EmptyState compact className="flex-1" message={t("admin.notif.broadcast.users.empty")} /></li> : rows.map((user) => {
+            {rows.length === 0 ? <li className="flex flex-1"><span className="flex flex-1 items-center justify-center"><NobodyFound title={t("ui.person.nobody")} hint={t("ui.person.hint")} /></span></li> : rows.map((user) => {
               const disabled = searching || !user.Email || user.Status === "blocked" || (!managesErrors(user) && !canPromote) || isSelected(user.Email)
               return <li key={user.ID} role="presentation"><button type="button" role="option" id={`${id}-${user.ID}`} aria-selected={isSelected(user.Email)} disabled={disabled}
                 onClick={() => choose(user)} tabIndex={-1} className={`flex w-full flex-col gap-0.5 border-b border-border/50 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${available[focused % available.length]?.ID === user.ID && !searching ? "bg-accent" : ""}`}>

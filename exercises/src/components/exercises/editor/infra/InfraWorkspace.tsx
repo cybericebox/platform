@@ -6,7 +6,7 @@ import { useFormContext, useWatch } from "react-hook-form"
 import { ChevronDown, LayoutGrid, Maximize2, Minimize2, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { containerNameError, emptyDevice, type DraftFormValues } from "@/lib/exerciseSchemas"
 import { emptyGateway, gatewayNameError, isConsoleCable } from "@/lib/editor/schemas/infra"
@@ -62,7 +62,12 @@ const PANEL_WIDTH = "xl:w-[23.75rem]"
  */
 export function InfraWorkspace() {
   const t = useT()
-  const { variantIndex, disabled, resources, goTo } = useEditor()
+  const { variantIndex, disabled, resources, goTo, addRequested, takeAddRequest } = useEditor()
+  // Sent here to add something (a gateway for a placeholder): the «Add» menu is open already.
+  const [addOpen, setAddOpen] = useState(false)
+  const [wasRequested, setWasRequested] = useState(false)
+  if (addRequested !== wasRequested) { setWasRequested(addRequested); if (addRequested) setAddOpen(true) }
+  useEffect(() => { if (addRequested) takeAddRequest() }, [addRequested, takeAddRequest])
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology` as const
   // The base of this variant, read here from the form: the editor's own value can lag behind a variant switch.
@@ -344,8 +349,8 @@ export function InfraWorkspace() {
   }
 
   // One "Add" menu for everything that can be added (devices, gateways, a network link, a console cable): the toolbar stays one row.
-  const addMenu = !readOnly && (activeView === "diagram" || activeView === "devices" || activeView === "connections") && !connectMode && <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button type="button" variant="outline"><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.c.add.menu")}<ChevronDown aria-hidden="true" className="ml-1.5 h-4 w-4 opacity-60" /></Button></DropdownMenuTrigger>
+  const addMenu = !readOnly && (activeView === "diagram" || activeView === "devices" || activeView === "connections") && !connectMode && <DropdownMenu open={addOpen} onOpenChange={setAddOpen}>
+    <DropdownMenuTrigger asChild><Button type="button" variant="outline"><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.c.add.menu")}<ChevronDown aria-hidden="true" className="h-4 w-4 opacity-60" /></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="min-w-60">
       <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("ed.c.add.devices")}</DropdownMenuLabel>
       {DEVICE_OPTIONS.map((option) => <DropdownMenuItem key={option.type} className="gap-2" onSelect={() => addDevice(option.type)}>
@@ -448,7 +453,7 @@ export function InfraWorkspace() {
                 <Button type="button" variant="outline" onClick={() => { setView("connections"); setExpandedConnection(selectedEdge) }}>{readOnly ? t("ed.c.panel.view") : t("ed.c.panel.configure")}</Button>
                 <HoverTooltip text={readOnly ? readOnlyReason : t("ed.c.panel.delete")} describe={readOnly ? "always" : false}>
                   <Button type="button" variant="outline" size="icon" aria-label={t("ed.c.panel.delete")} aria-disabled={readOnly || undefined}
-                    className="text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                    className="ib-btn--danger-icon text-muted-foreground hover:border-destructive/40 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                     onClick={() => { if (!readOnly) setPendingEdgeRemoval(selectedEdge) }}><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
                 </HoverTooltip>
               </>}>

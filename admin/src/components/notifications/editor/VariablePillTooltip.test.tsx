@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { VariableRichText } from "./VariableRichText"
-import { InAppBodyEditor } from "./InAppBodyEditor"
+import { VariableRichText } from "@ui/templates/editor/VariableRichText"
+import { InAppBodyEditor } from "@ui/templates/editor/InAppBodyEditor"
 
 const editors = [VariableRichText, InAppBodyEditor]
 afterEach(() => vi.useRealTimers())

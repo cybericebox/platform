@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { PlaceholderFormValues } from "@/lib/exerciseSchemas"
 import { emptyPlaceholder, placeholderToDTO } from "@/lib/exerciseSchemas"
@@ -39,15 +39,17 @@ type PlaceholderDialogProps = {
   value: PlaceholderFormValues | null
   topology: PlaceholderTopology
   onSave: (value: PlaceholderFormValues) => void
+  /** Leads to where a missing gateway or external access is added; absent where there is no topology to go to. */
+  onAddToTopology?: () => void
 }
 
-export function PlaceholderDialog({ open, onOpenChange, value, topology, onSave }: PlaceholderDialogProps) {
+export function PlaceholderDialog({ open, onOpenChange, value, topology, onSave, onAddToTopology }: PlaceholderDialogProps) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    {open && <PlaceholderDialogContent key={value?.Key ?? "new"} value={value} topology={topology} onSave={onSave} onOpenChange={onOpenChange} />}
+    {open && <PlaceholderDialogContent key={value?.Key ?? "new"} value={value} topology={topology} onSave={onSave} onOpenChange={onOpenChange} onAddToTopology={onAddToTopology} />}
   </Dialog>
 }
 
-function PlaceholderDialogContent({ value, topology, onSave, onOpenChange }: Omit<PlaceholderDialogProps, "open">) {
+function PlaceholderDialogContent({ value, topology, onSave, onOpenChange, onAddToTopology }: Omit<PlaceholderDialogProps, "open">) {
   const t = useT()
   const [draft, setDraft] = useState<PlaceholderFormValues | null>(value)
   const dirty = Boolean(draft && (!value || JSON.stringify(placeholderToDTO(draft)) !== JSON.stringify(placeholderToDTO(value))))
@@ -119,6 +121,7 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange }: Omi
           {!option.enabled && <span className="mt-1 block text-xs leading-snug text-muted-foreground">{option.reason}</span>}
         </button>)}
       </div>
+      {onAddToTopology && (!canGateway || externalNames.length === 0) && <Button type="button" variant="outline" onClick={() => { onOpenChange(false); onAddToTopology() }}>{t("admin.exPh.toTopology")}</Button>}
       </div>
       {draft && (kind === "gateway.subnet" || kind === "ip") && <div className="space-y-3 border-t border-border pt-4">
         {needsGateway && <div>

@@ -140,7 +140,7 @@ describe('In-app templates grouped list page', () => {
     render(<Page />)
     // One heading for both channels; the table says which channel it lists.
     expect(await screen.findByRole('table', { name: 'admin.notif.inapp.list.title' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('admin.nav.notif.templates')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ui.notif.menu.templates')
     expect(screen.queryByText('admin.notif.list.title')).not.toBeInTheDocument()
     expect(screen.queryByText('admin.notif.list.new')).not.toBeInTheDocument()
   })

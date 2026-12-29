@@ -7,7 +7,7 @@ import { Check, Copy } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
-import { LoadErrorPicture, NoAccessPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
+import { LoadErrorPicture, NoAccessPicture, NotFoundPicture } from "@ui/state-pictures/StatePicture"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
 import { isServerError, reference, reportHref } from "@/lib/errorReport"

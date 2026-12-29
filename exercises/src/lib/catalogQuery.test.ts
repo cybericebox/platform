@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ListQuery } from "@/components/table/useIndexList"
+import type { ListQuery } from "@ui/table/useIndexList"
 import { MAX_AUTHORS, MAX_EVENTS } from "./catalogList"
 import { catalogQuery } from "./catalogQuery"
 

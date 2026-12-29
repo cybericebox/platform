@@ -10,7 +10,7 @@ import { apiGet, apiPost, apiPut, apiDelete } from "@/api/client"
 import type { PersonPick } from "@/api/people"
 import type { CursorPage, OffsetPage } from "@/api/pagination"
 import { isUnsetEventDate } from "@/lib/eventDates"
-import { appendChosen, isComplete, withoutKey, type FilterBag } from "@/components/table/filters"
+import { appendChosen, isComplete, withoutKey, type FilterBag } from "@ui/table/filters"
 
 const BASE = "/api/events"
 

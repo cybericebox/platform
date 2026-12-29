@@ -1,5 +1,5 @@
 import { t } from "@/i18n/t"
-import { inspectTemplate, type VariableDef } from "./variableUtils"
+import { inspectTemplate, type VariableDef } from "@ui/templates/editor/variableUtils"
 
 /** Inline guidance only: saving drafts and existing send rules retain their own contracts. */
 export function templateFieldError(value: unknown, variables: VariableDef[], required = false): string {

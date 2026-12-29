@@ -1,11 +1,13 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
+import { useContext } from "react"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Switch } from "@/components/ui/switch"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Segmented } from "@/components/ui/segmented"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { MAX_INPUT_HINT } from "@/api/exercises/model"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { useEditor } from "../context"
@@ -27,6 +29,7 @@ export function CheckSection({ variantIndex, taskIndex }: { variantIndex: number
   const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { disabled, baseIndex } = useEditor()
+  const { standContent } = useContext(ModuleReadsContext)
   const linked = baseIndex >= 0
   const lock = disabled || linked
   const checksOff = useLabSupport()("checks")
@@ -50,7 +53,7 @@ export function CheckSection({ variantIndex, taskIndex }: { variantIndex: number
       <FieldError path={kindPath} />
     </div>
     {choice === "state"
-      ? <StatePane variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} />
+      ? standContent ? <StatePane variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} /> : <p className="text-sm text-muted-foreground">{t("ed.b.check.stateHidden")}</p>
       : choice === "one" || choice === "many" ? <ChoiceOptions variantIndex={variantIndex} taskIndex={taskIndex} />
       : choice === "match" ? <MatchPairs variantIndex={variantIndex} taskIndex={taskIndex} />
       : <AnswerPane variantIndex={variantIndex} taskIndex={taskIndex} choice={choice} answer={check.Answer} taskKey={taskKey ?? ""} />}

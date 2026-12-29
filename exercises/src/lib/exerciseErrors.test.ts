@@ -46,6 +46,12 @@ describe('exerciseErrorMessage', () => {
     expect(exerciseErrorMessage(apiError(400, 21002, 'x'))).toBe('admin.ex.err.fileTooLarge')
   })
 
+  it('tells a random flag nobody receives from a malformed one', () => {
+    const undelivered = new ApiError(400, { Status: { Code: 20915, Context: { reason: 'random_not_delivered' } } }, 'x')
+    expect(exerciseErrorMessage(undelivered)).toBe('admin.ex.err.flagRandomNotDelivered')
+    expect(exerciseErrorMessage(apiError(400, 20915, 'x'))).toBe('admin.ex.err.flagInvalid')
+  })
+
   it('answers an overload 503 with the overloaded text, a bare 503 with the generic one', () => {
     const overload = new ApiError(503, undefined, undefined, undefined, undefined, 1)
     expect(exerciseErrorMessage(overload)).toBe('error.overloaded')

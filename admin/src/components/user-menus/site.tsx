@@ -9,7 +9,6 @@ import { apiGet, apiPatch, apiPost } from "@/api/client"
 import { PULSE_SITE } from "@/api/notifications/pulse"
 import { getPulseLoop } from "@/lib/pulse"
 import { useThemeChoice as useSiteThemeChoice } from "@/components/shell/ThemeSwitch"
-import { EmptyState } from "@/components/ui/empty-state"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
 import { Spinner } from "@/components/ui/spinner"
@@ -58,14 +57,12 @@ export function useLeaveGuard(): (go: () => void) => void {
 export function Loader({ label, small = false }: { label: string; small?: boolean }) {
   return <Spinner size={small ? "sm" : "lg"} label={label} />
 }
-export function Empty({ message }: { message: string }) {
-  return <EmptyState tray message={message} />
-}
 export function LoadFailed({ message, error, onRetry }: { message: string; error: unknown; onRetry: () => void }) {
   return <LoadError message={message} error={error} compact onRetry={onRetry} />
 }
-export function Tooltip({ content, children }: { content: string; children: ReactElement }) {
-  return <HoverTooltip text={content}>{children}</HoverTooltip>
+// The header's hint flips below by itself at the top of the page; `off` keeps it away while its window is open.
+export function Tooltip({ content, children, off = false }: { content: string; children: ReactElement; below?: boolean; off?: boolean }) {
+  return <HoverTooltip text={content} off={off}>{children}</HoverTooltip>
 }
 
 /** The language item of the account menu; null on a site that has one language only. */

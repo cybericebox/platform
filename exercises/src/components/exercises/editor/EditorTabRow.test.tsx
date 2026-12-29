@@ -24,9 +24,9 @@ function Api({ expose }: { expose: (api: EditorApi) => void }) {
   return null
 }
 
-function Harness({ expose }: { expose: (api: EditorApi) => void }) {
+function Harness({ expose, variants = 1 }: { expose: (api: EditorApi) => void; variants?: number }) {
   const draft = emptyDraft()
-  draft.Variants = [{ ...emptyVariant(1), ID: "a" }]
+  draft.Variants = ["a", "b"].slice(0, variants).map((ID, index) => ({ ...emptyVariant(index + 1), ID }))
   const form = useForm<DraftFormValues>({ defaultValues: draft })
   const [position, setPosition] = useState(DEFAULT_EDITOR_POSITION)
   return <EditorPositionProvider position={position} onChange={(key, value) => setPosition((current) => ({ ...current, [key]: value }))}>
@@ -40,7 +40,7 @@ function Harness({ expose }: { expose: (api: EditorApi) => void }) {
 // A layout model of the 390 px phone: the row shows 358 px; the tabs sit at fixed offsets inside the scrolled content.
 const ROW = { left: 16, width: 358 }
 const CONTENT = 449
-const TABS: Record<string, [number, number]> = { general: [0, 80], "variant-trigger": [90, 250], tasks: [250, 340], infrastructure: [340, 449] }
+const TABS: Record<string, [number, number]> = { general: [0, 80], tasks: [250, 340], infrastructure: [340, 449] }
 const FADE = 24
 let scrollLeft = 0
 let content = CONTENT
@@ -71,7 +71,8 @@ const shown = (element: HTMLElement) => {
   const box = element.getBoundingClientRect()
   return { clearOfStart: box.left >= row.left + FADE, clearOfEnd: box.right <= row.right - FADE, inside: box.left >= row.left && box.right <= row.right }
 }
-const trigger = () => screen.getByRole("button", { name: /ed\.shell\.variant\.trigger/ })
+const tabOf = (name: "general" | "tasks" | "infrastructure") => screen.getByRole("tab", { name: `ed.shell.tab.${name}` })
+const trigger = () => screen.queryByRole("button", { name: /ed\.shell\.variant\.trigger/ })
 
 describe("editor tab row on a narrow screen", () => {
   it("marks the edge where more tabs are hidden, and follows the scroll", () => {
@@ -113,7 +114,7 @@ describe("editor tab row on a narrow screen", () => {
     expect(screen.getByRole("tablist")).toHaveAttribute("data-overflow", "both")
   })
 
-  it("scrolls back for a tab at the start and for the variant dropdown of the all-variants view", () => {
+  it("scrolls back for a tab at the start", () => {
     layout()
     let api: EditorApi | undefined
     render(<Harness expose={(value) => { api = value }} />)
@@ -121,9 +122,6 @@ describe("editor tab row on a narrow screen", () => {
     act(() => api?.goTo({ tab: "general" }))
     expect(scrollLeft).toBe(0)
     expect(screen.getByRole("tablist")).toHaveAttribute("data-overflow", "end")
-    act(() => api?.goTo({ tab: "infrastructure", variant: 0 }))
-    act(() => api?.goTo({ tab: "variants" }))
-    expect(shown(trigger()).clearOfStart).toBe(true)
   })
 
   it("brings a focused tab into view", () => {
@@ -131,8 +129,8 @@ describe("editor tab row on a narrow screen", () => {
     let api: EditorApi | undefined
     render(<Harness expose={(value) => { api = value }} />)
     act(() => api?.goTo({ tab: "infrastructure", variant: 0 }))
-    act(() => trigger().focus())
-    expect(shown(trigger()).clearOfStart).toBe(true)
+    act(() => tabOf("general").focus())
+    expect(scrollLeft).toBe(0)
   })
 
   it("follows a tab that changes size inside a row of the same width", () => {
@@ -144,12 +142,27 @@ describe("editor tab row on a narrow screen", () => {
     render(<Harness expose={(value) => { api = value }} />)
     act(() => api?.goTo({ tab: "infrastructure", variant: 0 }))
     expect(screen.getByRole("tablist")).toHaveAttribute("data-overflow", "start")
-    expect(observed).toContain(trigger())
-    // The variant label grows ("· separate" → "· based on 1"): the scroll range grows, the row does not.
+    expect(observed).toContain(tabOf("tasks"))
+    // A tab grows (a late web font): the scroll range grows, the row does not.
     content = CONTENT + 40
     act(() => callbacks.forEach((callback) => callback()))
     expect(screen.getByRole("tablist")).toHaveAttribute("data-overflow", "both")
     expect(shown(screen.getByRole("tab", { name: "ed.shell.tab.infrastructure" })).inside).toBe(true)
+  })
+
+  it("offers the variant only beside the tasks and the laboratory: a choice with several, only a second one with one", () => {
+    let api: EditorApi | undefined
+    const view = render(<Harness expose={(value) => { api = value }} />)
+    const add = () => screen.queryByRole("button", { name: "ed.shell.variant.add" })
+    expect(add()).toBeNull()
+    act(() => api?.goTo({ tab: "tasks", variant: 0 }))
+    expect(add()).not.toBeNull()
+    expect(trigger()).toBeNull()
+    view.unmount()
+    render(<Harness variants={2} expose={(value) => { api = value }} />)
+    act(() => api?.goTo({ tab: "tasks", variant: 0 }))
+    expect(trigger()).not.toBeNull()
+    expect(trigger()!.closest('[role="tablist"]')).toBeNull()
   })
 
   it("fades the hidden edge in the stylesheet", () => {

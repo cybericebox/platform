@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { ArrowUp, Check, Copy, Paperclip, Square, X } from "lucide-react"
 import type { Attachment, Idea } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
-import { EmptyPicture } from "@/components/state-pictures/StatePicture"
+import { EmptyPicture } from "@ui/state-pictures/StatePicture"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { Segmented } from "@/components/ui/segmented"
@@ -15,6 +15,7 @@ import { FailureNote } from "./FailureNote"
 import type { ChatMessage } from "@/lib/assistant/session"
 import { cn } from "@/utils/cn"
 import { Markdown } from "./Markdown"
+import { IdeasLoading } from "./IdeasMark"
 
 /** The longest message the field accepts. */
 export const MESSAGE_LIMIT = 4000
@@ -50,7 +51,7 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
     <div className="flex min-h-44 items-center justify-center">
       {state.error
         ? <LoadError compact message={t("exercises.assistant.ideas.loadError")} error={state.error} onRetry={onRetry} />
-        : <LoadingArea compact message={t("exercises.assistant.ideas.loading")} />}
+        : <IdeasLoading message={t("exercises.assistant.ideas.loading")} />}
     </div>
   </div>
   const kinds = [...new Set(state.items.map((idea) => idea.kind))]
@@ -184,7 +185,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
           </ol>}
       </div>
     {!silent && <div className="mx-auto w-full max-w-3xl shrink-0 pt-3">
-      <form onSubmit={(event) => { event.preventDefault(); send() }} aria-invalid={tooLong || undefined}
+      <form method="post" onSubmit={(event) => { event.preventDefault(); send() }} aria-invalid={tooLong || undefined}
         className="rounded-xl border border-border bg-card transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40 aria-[invalid=true]:border-destructive">
         {attachments.length > 0 && <ul aria-label={t("exercises.assistant.attach.list")} className="flex flex-wrap gap-1.5 px-2 pt-2">
           {attachments.map((file) => <li key={file.id} className="flex max-w-full items-center gap-1 rounded-md border border-border py-0.5 pl-2 pr-0.5 text-xs text-foreground">
@@ -198,9 +199,9 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
         {attaching && <p role="status" className="px-3 pt-2 text-xs text-muted-foreground">{t("exercises.assistant.attach.busy")}</p>}
         <div className="flex items-end gap-1 p-1.5">
           <input ref={picker} type="file" multiple hidden tabIndex={-1} onChange={(event) => pick(event.target.files)} />
-          <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={closed} busy={attaching} onClick={() => picker.current?.click()}
+          <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={closed} busy={attaching} busyLabel={t("exercises.assistant.attaching")} onClick={() => picker.current?.click()}
             aria-label={t("exercises.assistant.attach")} aria-describedby={fileError ? "assistant-file-error" : undefined}>
-            {!attaching && <Paperclip className="h-4 w-4" aria-hidden="true" />}
+            <Paperclip className="h-4 w-4" aria-hidden="true" />
           </Button>
           <textarea ref={field} rows={1} value={draft} disabled={closed} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown}
             aria-label={t("exercises.assistant.field")} aria-invalid={tooLong || undefined} aria-describedby={tooLong ? "assistant-field-error" : undefined}

@@ -9,6 +9,8 @@ import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { catalogStatus, difficultyName, type CatalogStatus } from "@/lib/catalogList"
 import { formatExerciseDate, formatExerciseTime } from "@/lib/exerciseStatus"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
+import {moduleDifficultyKey} from "@ui/difficulty/difficulty"
+import { SuitabilityMark } from "@ui/suitability/SuitabilityMark"
 
 const STATUS_BADGES: Record<CatalogStatus, { key: string; tone: BadgeTone }[]> = {
   published: [{ key: "admin.ex.status.published", tone: "ok" }],
@@ -32,11 +34,13 @@ export function ResourceHeavyBadge({ show }: { show: boolean }) {
   return show ? <Badge tone="info" data-badge="resource-heavy">{t("exercises.res.heavy")}</Badge> : null
 }
 
-/** Whether the published version fits a competition; a mixed one carries no mark. */
-export function SuitabilityBadge({ suitability }: { suitability?: Suitability }) {
+/** Whether the published version fits a competition, and why; a mixed one carries no mark. */
+export function SuitabilityBadge({ suitability, stateTask }: { suitability?: Suitability; stateTask?: string }) {
   const t = useT()
   if (suitability !== "competition" && suitability !== "not_for_events") return null
-  return <Badge tone={suitability === "competition" ? "info" : "warn"} data-badge={suitability}>{t(`exercises.suitability.${suitability}`)}</Badge>
+  const reason = suitability === "competition" ? t("exercises.suitability.why.competition")
+    : stateTask ? t("exercises.suitability.why.stateTask", { name: stateTask }) : t("exercises.suitability.why.state")
+  return <SuitabilityMark value={suitability} label={t(`exercises.suitability.${suitability}`)} reason={reason} />
 }
 
 /** One status per row. */
@@ -59,7 +63,7 @@ const oneDecimal = () => new Intl.NumberFormat(getLocale(), { minimumFractionDig
 export function DifficultyCell({ average }: { average: number | null }) {
   const t = useT()
   if (average === null) return <span aria-label={t("exercises.difficulty.none")} className="text-muted-foreground">—</span>
-  const level = t(`admin.ex.difficulty.${difficultyName(average)}`)
+  const level = t(moduleDifficultyKey(difficultyName(average)))
   const value = oneDecimal().format(average)
   return <span aria-label={t("exercises.difficulty.value", { level, value })} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
     <span aria-hidden="true">{level}</span>

@@ -7,9 +7,9 @@ import Link from "next/link"
 import { listElevations, type ElevationRequest, type ElevationStatus } from "@/api/elevations"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { LoadingArea } from "@/components/ui/spinner"
-import { IndexTable, TimeText } from "@/components/table/IndexTable"
-import { useIndexList, type ColumnDef, type ListQuery } from "@/components/table/useIndexList"
-import { chosen, type FilterDef } from "@/components/table/filters"
+import { IndexTable, TimeText } from "@ui/table/IndexTable"
+import { useIndexList, type ColumnDef, type ListQuery } from "@ui/table/useIndexList"
+import { chosen, type FilterDef } from "@ui/table/filters"
 import { formatDateTime } from "@/lib/locale"
 
 const STATUS_TONE: Record<ElevationRequest["Status"], BadgeTone> = { pending: "info", approved: "ok", rejected: "danger" }

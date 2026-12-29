@@ -1,7 +1,7 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { NoAccessPicture } from "@/components/state-pictures/StatePicture"
+import { NoAccessPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { useRole } from "@/lib/useRole"
@@ -46,7 +46,7 @@ export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page"
           <p className="text-sm text-muted-foreground">{t("auth.noAccess.body", { email: me.Email })}</p>
           {failed && <p role="alert" className="text-sm text-destructive">{t("auth.noAccess.failed")}</p>}
           <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <Button busy={working} onClick={() => void switchAccount()}>{t("auth.noAccess.switch")}</Button>
+            <Button busy={working} busyLabel={t("auth.noAccess.switching")} onClick={() => void switchAccount()}>{t("auth.noAccess.switch")}</Button>
             <Button variant="outline" asChild className="cfg-main-only"><a href={process.env.NEXT_PUBLIC_MAIN_SITE_URL}>{t("auth.noAccess.home")}</a></Button>
           </div>
         </div>

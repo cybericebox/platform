@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useId, useState, useRef, useLayoutEffect, type Ref } from "react"
 import { createPortal } from "react-dom"
-import { keepOwnScroll } from "@/components/ui/keep-own-scroll"
+import { keepOwnScroll } from "@ui/controls/keep-own-scroll"
 import { X } from "lucide-react"
 import { cn } from "@/utils/cn"
 
@@ -76,7 +76,7 @@ export function TagInput({
       const below = window.innerHeight - rect.bottom - 12
       const above = rect.top - 12
       const useAbove = below < 208 && above > below
-      setPosition({ left: Math.max(8, rect.left), top: useAbove ? rect.top - 4 : rect.bottom + 4,
+      setPosition({ left: Math.max(8, rect.left), top: useAbove ? rect.top - 8 : rect.bottom + 8,
         width: Math.min(rect.width, window.innerWidth - 16), maxHeight: Math.max(40, Math.min(208, useAbove ? above : below)), above: useAbove })
     }
     place()
@@ -96,7 +96,7 @@ export function TagInput({
 
   return (
     <div ref={anchor} className="relative min-w-0">
-    <div className={cn("flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-[3px] pointer-coarse:min-h-11 focus-within:border-[var(--ib-action)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ib-action)]", className)}>
+    <div className={cn("flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-[3px] max-md:min-h-11 pointer-coarse:min-h-11 focus-within:border-[var(--ib-action)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ib-action)]", className)}>
       {value.map((tag) => (
         <span
           key={tag}
@@ -153,7 +153,7 @@ export function TagInput({
         onFocus={() => { setFocused(true); setSuggestionsDismissed(false); onFocusChange?.(true) }}
         onBlur={() => { setFocused(false); onFocusChange?.(false); commit() }}
         placeholder={disabled ? undefined : placeholder ?? t("admin.ex.tagHint")}
-        className="min-w-24 flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
+        className="!min-h-0 min-w-24 flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
       />
     </div>
     {showSuggestions && position && createPortal(<div id={listId} role="listbox" {...keepOwnScroll({})} style={{ left: position.left, top: position.top, width: position.width, maxHeight: position.maxHeight, transform: position.above ? "translateY(-100%)" : undefined }} className="fixed z-(--ib-z-popover) overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground">

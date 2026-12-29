@@ -21,7 +21,10 @@ describe("broadcast history", () => {
     api.list.mockResolvedValue({ Items: [], Total: 0 })
     render(<BroadcastsList />)
     expect(await screen.findByText(/^Розсилок ще не було/)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Надіслати повідомлення" })).toHaveAttribute("href", "/notifications/broadcasts/new")
+    // The page's action stands in the header and again in the empty list.
+    const send = screen.getAllByRole("link", { name: "Надіслати повідомлення" })
+    expect(send).toHaveLength(2)
+    for (const link of send) expect(link).toHaveAttribute("href", "/notifications/broadcasts/new")
   })
 
   it("shows the load error and retries", async () => {

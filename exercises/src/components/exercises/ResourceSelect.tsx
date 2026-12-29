@@ -2,7 +2,7 @@
 
 import { useLang } from "@/i18n/useT"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
-import { SelectMenu, type SelectMenuOption } from "@/components/ui/select-menu"
+import { SelectMenu, type SelectMenuOption } from "@ui/controls/select-menu"
 import { t } from "@/i18n/t"
 import { outsideFrame, type Preset } from "@/lib/deviceResources"
 import { amountLabel, blocksLabel, presetOptionLabel, unitHelp } from "@/lib/presetLabels"
@@ -19,7 +19,7 @@ function option(preset: Preset, config: ResourcesConfig): SelectMenuOption {
     label: presetOptionLabel(preset),
     content: <span data-preset-option={preset.ID} className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
       <span className="truncate font-medium">{name}</span>
-      <span className="text-right font-mono text-xs tabular-nums">{amount}</span>
+      <span className="text-right text-xs tabular-nums">{amount}</span>
       <span className="text-xs text-muted-foreground">{blocks}</span>
       {approval ? <span data-needs-approval className={`text-right text-xs ${APPROVAL}`}>{t("exercises.res.tag.approval")}</span> : <span />}
     </span>,

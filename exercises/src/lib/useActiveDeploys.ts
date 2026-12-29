@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { listDeploys, type DeployListItem } from "@/api/exercises/deploy"
 
 export const ACTIVE_DEPLOYS_POLL_MS = 15000
+const RETURN_GAP_MS = 1000
 
 /** `all` lists the user's running tests of every exercise (the navbar), otherwise those of `exerciseId`. */
 export function useActiveDeploys(exerciseKey: string | null, all = false) {
@@ -33,20 +34,26 @@ export function useActiveDeploys(exerciseKey: string | null, all = false) {
 
   useEffect(() => {
     void refresh()
-    const onFocus = () => void refresh()
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh() }
-    window.addEventListener("focus", onFocus)
-    document.addEventListener("visibilitychange", onVisible)
+    // Coming back fires both focus and visibilitychange: one read for the two.
+    let returnedAt = -Infinity
+    const onReturn = () => {
+      if (document.visibilityState !== "visible" || Date.now() - returnedAt < RETURN_GAP_MS) return
+      returnedAt = Date.now()
+      void refresh()
+    }
+    window.addEventListener("focus", onReturn)
+    document.addEventListener("visibilitychange", onReturn)
     return () => {
-      window.removeEventListener("focus", onFocus)
-      document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("focus", onReturn)
+      document.removeEventListener("visibilitychange", onReturn)
     }
   }, [refresh])
 
   const active = items.length > 0
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => void refresh(), ACTIVE_DEPLOYS_POLL_MS)
+    // A hidden tab asks nothing; it reads again when it is looked at.
+    const timer = setInterval(() => { if (!document.hidden) void refresh() }, ACTIVE_DEPLOYS_POLL_MS)
     return () => clearInterval(timer)
   }, [active, refresh])
 

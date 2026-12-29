@@ -27,6 +27,22 @@ describe("InviteUsersDialog", () => {
     expect(await screen.findByText("admin.users.invite.outcome.invited")).toBeInTheDocument()
   })
 
+  it("counts a complete address still in the field, and shows an incomplete one as wrong", async () => {
+    render(<InviteUsersDialog open onOpenChange={vi.fn()} />)
+    const input = screen.getByPlaceholderText("admin.users.invite.emailPlaceholder")
+    const submit = screen.getByRole("button", { name: "admin.users.invite.submit" })
+    expect(submit).toBeDisabled()
+    fireEvent.change(input, { target: { value: "new@example.test" } })
+    expect(submit).toBeEnabled()
+    fireEvent.blur(input)
+    fireEvent.click(submit)
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/users/invite", { Entries: [{ Email: "new@example.test", FirstName: "", LastName: "", Role: "user" }] }))
+    fireEvent.change(input, { target: { value: "broken@" } })
+    fireEvent.blur(input)
+    expect(screen.getByRole("alert")).toHaveTextContent("admin.users.invite.invalidCount")
+    expect(screen.getByRole("button", { name: "admin.users.invite.submit" })).toBeDisabled()
+  })
+
   it("keeps the request failed state available for retry", async () => {
     post.mockRejectedValueOnce(new Error("offline"))
     const error = vi.spyOn(toast, "error")

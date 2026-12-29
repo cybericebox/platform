@@ -6,7 +6,7 @@ import { useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@ui/controls/dropdown-menu"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { cn } from "@/utils/cn"
 import { useEditorPosition } from "../EditorPosition"
@@ -29,6 +29,19 @@ function rowsOf(variants: { ID: string; LinkedTo: string; Weight: number }[]): R
   }
   variants.forEach((variant, index) => { if (variant.LinkedTo === "" || baseOf(index) < 0) add(index) })
   return rows
+}
+
+/** At the right of the tab row: the choice of a variant where there are several, else only the way to a second one. */
+export function VariantSwitch() {
+  const t = useT()
+  const { form, openWizard, disabled } = useEditor()
+  const count = useWatch({ control: form.control, name: "Variants", compute: (all: DraftFormValues["Variants"]) => all.length })
+  if (count > 1) return <VariantMenu />
+  if (disabled) return null
+  return <button type="button" className="editor-vsel editor-vadd" aria-label={t("ed.shell.variant.add")} onClick={openWizard}>
+    <Plus aria-hidden="true" className="h-4 w-4" />
+    <span className="editor-vadd-label">{t("ed.shell.variant.add")}</span>
+  </button>
 }
 
 /**

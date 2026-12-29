@@ -141,6 +141,7 @@ function consoleErrorText(code: number, context: Record<string, string>): string
   const max = Number(limit) || undefined
   const by = (table: Record<string, string>) => (table[reason] ? t(table[reason], max ? { max } : undefined) : null)
   switch (code) {
+    case 20915: return by({ random_not_delivered: "admin.ex.err.flagRandomNotDelivered" })
     case 23701: return by({ name: "ed.c.port.val.consoleName", command: "ed.c.port.err.command", user: "ed.c.val.terminalUser", native: "ed.c.port.err.native", stdio_twice: "ed.c.port.val.stdioTwice" })
     case 23702: return by({ name: "ed.c.port.val.serialName", path: "ed.c.port.val.serialPath" })
     case 23703: return t("ed.c.port.val.nameTaken")
@@ -246,7 +247,7 @@ const DOCUMENT_FIELDS: Record<string, DeviceErrorField> = { image: "Image", acce
 
 /** Why an image file was refused (22829) and why the registry did not give an image up (72830). */
 const IMAGE_FILE_REASONS = new Set(["gzip", "not_tar", "no_image", "multi_image", "no_amd64", "too_large", "digest_mismatch", "invalid_image", "upload_missing"])
-const REGISTRY_REASONS = new Set(["needs_event_secret", "credential_conflict", "not_configured", "unreachable", "unauthorized", "not_found", "invalid_reference", "rate_limited"])
+const REGISTRY_REASONS = new Set(["needs_key", "not_configured", "unreachable", "unauthorized", "not_found", "invalid_reference", "rate_limited"])
 
 // The codes whose reason is about an image; any other archive error words its reason itself (a key, a place in the document).
 const IMAGE_REASON_CODES = new Set([22829, 72830])

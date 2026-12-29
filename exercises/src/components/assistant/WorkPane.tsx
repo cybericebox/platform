@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Check, ChevronDown, Minus, TriangleAlert, X } from "lucide-react"
+import { Check, ChevronDown, Minus, TriangleAlert, X, Download } from "lucide-react"
 import Link from "next/link"
 import type { Measure, SpecTask } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
@@ -96,7 +96,7 @@ function RunList({ runs }: { runs: TestRun[] }) {
       </div>
       <ol className="flex flex-col">
         {run.actions.map((action) => <li key={action.n} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1 py-0.5 text-xs leading-5">
-          <span className="text-right font-mono text-muted-foreground">{action.n}</span>
+          <span className="text-right tabular-nums text-muted-foreground">{action.n}</span>
           <span className="min-w-0">
             <span className={cn("block truncate font-mono", action.deadEnd ? "text-muted-foreground" : "text-foreground")} data-overflow-tip={action.summary}>{action.summary}</span>
             {action.thought && <span className="block text-muted-foreground">{action.thought}</span>}
@@ -116,7 +116,7 @@ function ActList({ acts, now }: { acts: StageAction[]; now: number }) {
         : act.status === "failed" ? <X className="h-3.5 w-3.5 text-destructive" aria-label={t("exercises.assistant.stepStatus.failed")} />
         : <Check className="h-3.5 w-3.5 text-[var(--ib-ok)]" aria-hidden="true" />}</span>
       <span className="min-w-0 break-words text-foreground">{act.summary || act.tool}</span>
-      <span className="font-mono tabular-nums text-muted-foreground">{clock(Math.max(0, (act.endedAt ?? now) - act.startedAt))}</span>
+      <span className="tabular-nums text-muted-foreground">{clock(Math.max(0, (act.endedAt ?? now) - act.startedAt))}</span>
     </li>)}
   </ol>
 }
@@ -148,7 +148,7 @@ function StepMark({ step, index }: { step: StepState; index: number }) {
   if (step.status === "done") return <span className={cn(box, "text-[var(--ib-ok)]")}><Check className="h-4 w-4" aria-hidden="true" /></span>
   if (step.status === "failed") return <span className={cn(box, "text-destructive")}><X className="h-4 w-4" aria-hidden="true" /></span>
   if (step.status === "skipped") return <span className={cn(box, "text-muted-foreground")}><Minus className="h-4 w-4" aria-hidden="true" /></span>
-  return <span className={cn(box, "font-mono text-xs text-muted-foreground")} aria-hidden="true">{index + 1}</span>
+  return <span className={cn(box, "text-xs tabular-nums text-muted-foreground")} aria-hidden="true">{index + 1}</span>
 }
 
 function StepRow({ step, index, state, now }: { step: StepState; index: number; state: SessionState; now: number }) {
@@ -177,7 +177,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
       <span className="sr-only">{t(`exercises.assistant.stepStatus.${step.status}`)}</span>
       {step.status === "queued" && <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">{t("exercises.assistant.stepStatus.queued")}</span>}
       {step.attempt && <span className="shrink-0 text-xs text-muted-foreground">{t("exercises.assistant.run", { n: step.attempt.n, total: step.attempt.of })}</span>}
-      {duration !== null && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{clock(duration)}</span>}
+      {duration !== null && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(duration)}</span>}
       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180", detail === null && "invisible")} />
     </button>
     {step.attempt?.reason && step.status !== "done" && <p className="pb-2 pl-7 text-xs text-muted-foreground">{t("exercises.assistant.attempt.reason", { reason: step.attempt.reason })}</p>}
@@ -254,12 +254,12 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
         </p>
         : <Button onClick={onSave} busy={saving} busyLabel={t(editing ? "exercises.assistant.edit.saving" : "exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
       {!state.savedExerciseId && saveProblem && <SaveFailureNote problem={saveProblem} />}
-      <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
+      <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}><Download aria-hidden="true" className="h-4 w-4" />{t("exercises.assistant.download")}</Button>
     </section>}
     {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
       <p className="flex items-center justify-between gap-2 border-b border-border py-2 text-xs text-muted-foreground">
         <span>{t("exercises.assistant.progress", { done: state.steps.filter((step) => step.status === "done" || step.status === "skipped").length, total: state.steps.length })}</span>
-        <span className="font-mono tabular-nums">{clock(state.steps.reduce((sum, step) => sum + (stepDuration(step, now) ?? 0), 0))}</span>
+        <span className="tabular-nums">{clock(state.steps.reduce((sum, step) => sum + (stepDuration(step, now) ?? 0), 0))}</span>
       </p>
       <ol>{state.steps.map((step, index) => <StepRow key={step.key} step={step} index={index} state={state} now={now} />)}</ol>
     </section>}

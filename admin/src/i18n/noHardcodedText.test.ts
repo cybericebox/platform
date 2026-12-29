@@ -38,7 +38,7 @@ function cyrillicLiterals(file: string): string[] {
 
 describe("no hardcoded UI text", () => {
   it("has no Cyrillic string literals or JSX text outside messages/", () => {
-    const hits = sourceFiles(SRC).filter((f) => !(path.relative(SRC, f) in ALLOWLIST)).flatMap(cyrillicLiterals)
+    const hits = [...sourceFiles(SRC), ...sourceFiles(path.join(SRC, "../../ui/src"))].filter((f) => !(path.relative(SRC, f) in ALLOWLIST)).flatMap(cyrillicLiterals)
     expect(hits).toEqual([])
   })
 

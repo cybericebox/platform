@@ -66,7 +66,7 @@ describe("ExerciseHeader", () => {
     const props = makeProps({ mode: "edit" })
     render(<ExerciseHeader {...props} />)
     expect(screen.getByText("admin.exPage.save.saved")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.done" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.save" }))
     expect(props.onDone).toHaveBeenCalled()
     expect(screen.queryByRole("button", { name: "admin.exPage.action.edit" })).not.toBeInTheDocument()
   })
@@ -106,12 +106,21 @@ describe("ExerciseHeader", () => {
     render(<ExerciseHeader {...props} />)
     expect(screen.queryByRole("button", { name: "admin.exPage.action.test" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "admin.exPage.action.history" })).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "admin.exPage.action.publish" })).toBeDisabled()
+    // «Save» is there from the start; nothing can be published before it.
+    expect(screen.getByRole("button", { name: "admin.exPage.action.save" })).toBeEnabled()
+    expect(screen.queryByRole("button", { name: "admin.exPage.action.publish" })).not.toBeInTheDocument()
     const cancel = screen.getByRole("link", { name: "admin.ex.create.cancel" })
     expect(cancel).toHaveAttribute("href", "/")
     fireEvent.click(cancel)
     expect(props.onCancelNew).toHaveBeenCalled()
     expect(screen.queryByRole("button", { name: "admin.exPage.action.more" })).not.toBeInTheDocument()
+  })
+
+  it("keeps Save disabled with its reason until there is something to save", () => {
+    render(<ExerciseHeader {...makeProps({ mode: "new", badge: null, saveStatus: "idle", saveBlockedReason: "Name it first" })} />)
+    const save = screen.getByRole("button", { name: "admin.exPage.action.save" })
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription("Name it first")
   })
 
   it("hides every action the user has no permission for", () => {

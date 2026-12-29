@@ -6,7 +6,7 @@
 //   POST /api/users/bulk/{action}                    {UserIDs} (max 200) -> {Results: [{UserID, Ok, Code?, Error?}]}, in request order
 import { apiGet, apiPost } from "@/api/client"
 import type { OffsetPage } from "@/api/pagination"
-import { appendChosen, chosen, type FilterBag } from "@/components/table/filters"
+import { appendChosen, chosen, type FilterBag } from "@ui/table/filters"
 
 export type UserRow = {
   ID: string

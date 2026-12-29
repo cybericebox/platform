@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import type { DeployAnswer, DeployAnswerItem, DeployChoice } from "@/api/exercises/deploy"
 import { Checkbox } from "@/components/ui/checkbox"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 
 /** What is chosen: option ids, or for a matching table the right item of each left one. */
 export type Choice = { options: string[]; matches: Record<string, string> }

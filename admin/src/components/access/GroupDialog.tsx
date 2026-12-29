@@ -44,7 +44,7 @@ export function GroupDialog({ title, submitLabel, busyLabel, initial, onClose, o
     <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose() }}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
-        <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+        <form method="post" onSubmit={(event) => void submit(event)} className="grid gap-4">
           <div className="space-y-1">
             <FieldLabel htmlFor="group-name" required>{t("admin.access.groups.name")}</FieldLabel>
             <Input id="group-name" value={name} maxLength={100} disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "group-name-error" : undefined}

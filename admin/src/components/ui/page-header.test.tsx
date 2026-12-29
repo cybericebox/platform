@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { PageTitleContext } from "@/components/shell/PageTitle"
 import { Badge } from "./badge"
-import { Breadcrumbs } from "./breadcrumbs"
+import { Breadcrumbs } from "@ui/controls/breadcrumbs"
 import { PageHeader } from "./page-header"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))

@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
-import { TONES, toneColor, accentOf } from './inAppOptions'
+import { TONES, toneColor, accentOf } from '@ui/templates/editor/inAppOptions'
 import { InAppPreview } from './InAppPreview'
 
 // ── inAppOptions unit tests ───────────────────────────────────────────────────

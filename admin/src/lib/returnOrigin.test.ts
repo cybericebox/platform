@@ -30,7 +30,7 @@ describe("event return origin", () => {
   })
 
   it("accepts only an event host's /manage over https", () => {
-    expect(validEventReturn("https://ctf.example.org/manage/labs?a=1#x", DOMAIN)).toBe("https://ctf.example.org/manage/labs?a=1")
+    expect(validEventReturn("https://ctf.example.org/manage/stands?a=1#x", DOMAIN)).toBe("https://ctf.example.org/manage/stands?a=1")
     expect(validEventReturn("https://ctf.example.org/manage", DOMAIN)).toBe("https://ctf.example.org/manage")
     for (const bad of ["https://evil.com/manage", "https://ctf.example.org.evil.com/manage", "http://ctf.example.org/manage", "https://ctf.example.org/managed", "https://ctf.example.org/", "https://a.b.example.org/manage", "https://admin.example.org/manage", "https://id.example.org/manage", "https://u:p@ctf.example.org/manage", "https://ctf.example.org:8443/manage", "javascript:alert(1)", "", null])
       expect(validEventReturn(bad, DOMAIN, HOSTS), String(bad)).toBeNull()
@@ -56,7 +56,7 @@ describe("event return origin", () => {
   })
 
   it("adds this admin page to a link", () => {
-    expect(withAdminOrigin("https://ctf.example.org/manage/labs", "https://admin.example.org/labs")).toBe("https://ctf.example.org/manage/labs?from=https%3A%2F%2Fadmin.example.org%2Flabs")
+    expect(withAdminOrigin("https://ctf.example.org/manage/stands", "https://admin.example.org/labs")).toBe("https://ctf.example.org/manage/stands?from=https%3A%2F%2Fadmin.example.org%2Flabs")
     expect(withAdminOrigin("https://ctf.example.org/manage", "")).toBe("https://ctf.example.org/manage")
   })
 })

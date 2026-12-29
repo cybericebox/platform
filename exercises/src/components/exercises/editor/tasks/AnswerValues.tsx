@@ -7,10 +7,10 @@ import { Braces, RefreshCw } from "lucide-react"
 import { ModuleReadsContext } from "@/components/exercises/ModuleReadsContext"
 import { useController, useFormContext } from "react-hook-form"
 import { Input } from "@/components/ui/input"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { FieldLabel } from "@/components/ui/field-label"
 import { RemoveAction, REVEAL_ON_HOVER } from "@/components/exercises/RemoveAction"
@@ -203,7 +203,7 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
   return <div className="min-w-0 space-y-1" data-testid="answer-value-row">
     <div className="group flex h-8 min-w-0 max-w-[48rem] items-center overflow-hidden rounded-md border border-border bg-card pr-0.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40 aria-[invalid=true]:border-destructive pointer-coarse:h-11" aria-invalid={error ? true : undefined}>
       {!linked && <SelectMenu value={template ? "template" : "fixed"} ariaLabel={modeLabel} disabled={disabled} triggerVariant="default"
-        className="h-full w-auto shrink-0 gap-1 rounded-none border-0 border-r border-border bg-muted/40 px-3 text-xs text-muted-foreground hover:bg-muted pointer-coarse:h-full"
+        className="h-full w-auto shrink-0 gap-1 rounded-none border-0 border-r border-border bg-muted/40 px-3 text-muted-foreground hover:bg-muted pointer-coarse:h-full"
         menuClassName="min-w-64"
         options={[
           { value: "fixed", label: t("ed.b.answer.fixed"), description: t("ed.b.answer.fixedHint") },
@@ -212,7 +212,7 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
         onChange={(mode) => onText(mode === "template" ? TEMPLATE_PREFIX + (visible || (type === "flag" ? String.raw`ICE{\d\d\d\d}` : String.raw`\l\l\l\l`)) : visible)} />}
       <Input {...props} ref={inputRef} name={path} value={visible} disabled={disabled} spellCheck={false} autoComplete="off" aria-label={t("ed.b.answer.valueN", { n: index + 1 })}
         placeholder={template ? (type === "flag" ? String.raw`ICE{\d\d\d\d}` : String.raw`\l\l\l\l`) : type === "flag" ? "ICE{…}" : t("ed.b.answer.textPlaceholder")}
-        className="h-full min-w-0 flex-1 border-0 bg-transparent font-mono text-sm focus-visible:border-0 focus-visible:ring-0 pointer-coarse:h-full"
+        className="h-full min-w-0 flex-1 border-0 bg-transparent font-mono focus-visible:border-0 focus-visible:ring-0 pointer-coarse:h-full"
         onChange={(event) => onText((template ? TEMPLATE_PREFIX : "") + event.target.value)}
         onSelect={remember} onKeyUp={remember} onClick={remember}
         onPaste={(event) => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { VariableRichText } from './VariableRichText'
+import { VariableRichText } from '@ui/templates/editor/VariableRichText'
 import { t } from '@/i18n/t'
 
 // Menu items render label + <code>name</code>; locate an item by its key.

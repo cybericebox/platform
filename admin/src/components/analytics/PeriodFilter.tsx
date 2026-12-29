@@ -18,18 +18,19 @@ export function PeriodFilter({ period }: { period: Pick<PlatformPeriod, "preset"
   const [open, setOpen] = useState(false)
   const valid = customRange(from, to) !== null
   const custom = period.preset === "custom"
-  const segment = (active: boolean) => `h-full px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${active ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`
+  // A phone: one line each, scrolled sideways when they do not fit.
+  const segment = (active: boolean) => `h-full shrink-0 whitespace-nowrap px-2 sm:px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${active ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <div role="group" aria-label={t("admin.platformAnalytics.period.label")} className={`inline-flex overflow-hidden ${CONTROL_SHAPE}`}>
+    <div role="group" aria-label={t("admin.platformAnalytics.period.label")} className={`inline-flex max-w-full overflow-x-auto [scrollbar-width:none] ${CONTROL_SHAPE}`}>
       {PERIOD_PRESETS.map((value) => <button key={value} type="button" data-in-field aria-pressed={value === period.preset} onClick={() => period.setPreset(value)} className={segment(value === period.preset)}>{t(`admin.platformAnalytics.period.${value}`)}</button>)}
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild><button type="button" data-in-field aria-pressed={custom} className={segment(custom)}>{custom && period.custom ? `${period.custom.from} – ${period.custom.to}` : t("admin.platformAnalytics.period.custom")}</button></Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="z-50 flex w-64 max-w-full flex-col gap-3 rounded-lg border border-border bg-popover p-3 text-popover-foreground outline-none">
-            <label className="flex flex-col gap-1 text-sm">{t("admin.table.dateFrom")}<Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-            <label className="flex flex-col gap-1 text-sm">{t("admin.table.dateTo")}<Input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+            <label className="flex flex-col gap-1 text-sm">{t("ui.table.dateFrom")}<Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+            <label className="flex flex-col gap-1 text-sm">{t("ui.table.dateTo")}<Input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
             {from && to && !valid && <p role="alert" className="text-xs text-destructive">{t("admin.platformAnalytics.period.rangeError")}</p>}
-            <Button type="button" disabled={!valid} onClick={() => { period.setCustom(from, to); setOpen(false) }}>{t("admin.table.apply")}</Button>
+            <Button type="button" disabled={!valid} onClick={() => { period.setCustom(from, to); setOpen(false) }}>{t("ui.table.apply")}</Button>
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>

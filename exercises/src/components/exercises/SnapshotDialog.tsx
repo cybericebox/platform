@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 
 /** Backend limit for POST :id/checkpoints { Note }. */
 export const SNAPSHOT_NOTE_LIMIT = 500
@@ -27,7 +27,7 @@ export function SnapshotDialog({ busy, onCancel, onConfirm }: { busy: boolean; o
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{t("admin.exPage.dialog.cancel")}</Button>
-        <Button type="button" busy={busy} disabled={tooLong} onClick={() => onConfirm(note.trim())}>{t(busy ? "admin.exPage.snapshot.busy" : "admin.exPage.snapshot.confirm")}</Button>
+        <Button type="button" busy={busy} busyLabel={t("admin.exPage.snapshot.busy")} disabled={tooLong} onClick={() => onConfirm(note.trim())}>{t("admin.exPage.snapshot.confirm")}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

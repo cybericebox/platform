@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { getStepUpStatus, stepUpFresh, stepUpPage } from "@/api/stepUp"
-import { ConfirmPicture } from "@/components/state-pictures/StatePicture"
+import { ConfirmPicture } from "@ui/state-pictures/StatePicture"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadingArea } from "@/components/ui/spinner"
 import { confirmWindowURL, useConfirmWindow } from "@/lib/confirmWindow"

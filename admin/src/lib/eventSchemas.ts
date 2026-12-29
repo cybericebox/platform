@@ -17,7 +17,7 @@ export const eventFormSchema = z
       .regex(TAG_RE, { error: () => t('admin.events.val.tag') })
       .min(3, { error: () => t('admin.events.val.tag') })
       .max(63, { error: () => t('admin.events.val.tag') }),
-    Name: z.string().trim().min(1, { error: () => t('admin.events.val.name') }).max(255, { error: () => t('admin.events.val.name') }),
+    Name: z.string().trim().min(1, { error: () => t('admin.events.val.nameRequired') }).max(255, { error: () => t('admin.events.val.name') }),
     AvailableFrom: z.string().min(1, { error: () => t('admin.events.val.availableFrom') }),
     ArchiveAt: z.string(),
   })

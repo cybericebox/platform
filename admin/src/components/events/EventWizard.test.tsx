@@ -4,8 +4,8 @@ import { ApiError } from "@/api/client"
 import { EventWizard } from "./EventWizard"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
-const role = vi.hoisted(() => ({ readsInfrastructure: true }))
-vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => !permission.startsWith("infrastructure.") || role.readsInfrastructure }) }))
+const role = vi.hoisted(() => ({ readsInfrastructure: true, writesInfrastructure: true }))
+vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => permission === "infrastructure.write" ? role.writesInfrastructure : !permission.startsWith("infrastructure.") || role.readsInfrastructure }) }))
 vi.mock("@/lib/origins", () => ({ eventDomain: "cybericebox-dev.pp.ua", apiOrigin: "" }))
 vi.mock("@/api/events/catalog", () => ({ createEvent: vi.fn(), getInfrastructureAvailable: vi.fn(), listEventsIndex: vi.fn() }))
 vi.mock("@/components/ui/date-time-picker", () => ({ DateTimePicker: ({ value, onChange, "aria-label": label }: { value: string; onChange: (value: string) => void; "aria-label": string }) => <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} /> }))
@@ -39,6 +39,7 @@ describe("new event wizard", () => {
     vi.mocked(getInfrastructureAvailable).mockResolvedValue(true)
     vi.mocked(createEvent).mockResolvedValue(saved)
     role.readsInfrastructure = true
+    role.writesInfrastructure = true
   })
 
   it("keeps the person on a step until its fields are right, with each error beside its field", () => {
@@ -88,6 +89,17 @@ describe("new event wizard", () => {
     submit()
     await waitFor(() => expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ Name: "Internal", Tag: "winter", ArchiveAt: null, InfrastructureAllowed: true, HeadEmail: "head@example.com" })))
     await waitFor(() => expect(created).toHaveBeenCalledWith(saved))
+  })
+
+  it("leads to adding an agent only someone who may, and tells the others who does", async () => {
+    vi.mocked(getInfrastructureAvailable).mockResolvedValue(false)
+    const { unmount } = open()
+    expect(await screen.findByRole("link", { name: "admin.agents.add" })).toHaveAttribute("href", "/agents?add=1")
+    unmount()
+    role.writesInfrastructure = false
+    open()
+    expect(await screen.findByText(/infrastructureAskAdmin/)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "admin.agents.add" })).not.toBeInTheDocument()
   })
 
   it("creates without infrastructure when no cluster is connected", async () => {

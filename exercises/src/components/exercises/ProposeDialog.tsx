@@ -6,7 +6,7 @@ import { proposeExercise, type Proposal } from "@/api/exercises/proposals"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
 

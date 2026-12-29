@@ -33,7 +33,7 @@ export const ATTENTION_HREF: Record<AttentionKind, string> = {
   pending_elevations: "/elevations",
   open_errors: "/errors",
   mail_errors: "/analytics/notifications",
-  mail_not_set_up: "/settings/mail",
+  mail_not_set_up: "/settings",
 }
 
 type WireAttention = { Kind: AttentionKind; Count: number; Target?: string; Items?: { ID: string; Label: string; Count?: number; At?: string | null }[] | null }

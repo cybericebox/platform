@@ -1,18 +1,18 @@
 // Localize an API error by its stable numeric code (Status.Code), NOT by the
 // backend's English Status.Message. The backend is the source of truth for codes
-// and English text (messages/errors.en.json is generated from it); uk overrides
-// per code. Resolution: uk → en → generic. A non-API error (network/parse) or an
+// and English text (ui/errors/en.json is generated from it; errorTexts.ts); uk
+// overrides per code. Resolution: uk → en → generic. A non-API error (network/parse) or an
 // error without a code falls back to the generic UI-language message.
 //
-// errors.uk.json is intentionally partial: codes without a uk entry fall through
+// The uk set may be partial: codes without a uk entry fall through
 // to the English catalog until translated.
-import errorsEn from "../../messages/errors.en.json"
 import { ApiError } from "@/api/client"
 import { isOverloadCode, isOverloadError } from "@/api/retry"
 import { activeCatalog } from "./catalogs"
+import { errorsEn } from "./errorTexts"
 import { t } from "./t"
 
-const en = errorsEn as Record<string, string>
+const en = errorsEn
 
 /** The catalog text (uk, else en) of the error's code, or null when the code has none. */
 export function catalogError(err: unknown): string | null {

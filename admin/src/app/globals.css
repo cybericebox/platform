@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* the shared components of the platform (platform/ui) */
+@source '../../../ui/src';
 @import '../styles/cfg.css';
 @import '../styles/ds/tokens.css';
 @import '../styles/ds/admin-sidebar.css';
@@ -12,6 +14,15 @@
 @import '../styles/ds/page-header.css';
 @import '../styles/ds/error-page.css';
 @import '../styles/ds/service-down.css';
+@import '../../../ui/src/button/button.css' layer(components);
+@import '../../../ui/styles/table-app.css';
+@import '../../../ui/styles/type.css';
+@import '../../../ui/styles/side-menu.css';
+@import '../../../ui/styles/control-look.css';
+@import '../../../ui/styles/page-head.css';
+@import '../../../ui/styles/form-page.css';
+@import '../../../ui/styles/pages.css';
+@import '../../../ui/styles/toast-phone.css';
 @import '../styles/app.css';
 @import '../styles/admin-touch.css';
 @import '../styles/motion.css';

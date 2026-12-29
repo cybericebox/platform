@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { THEME_TOKENS, PLATFORM_BRAND, defaultBlockForType } from './emailBlocks'
-import type { LogoBlock, ImageBlock, EmailBodyBlock } from './emailBlocks'
+import { THEME_TOKENS, PLATFORM_BRAND, defaultBlockForType } from '@ui/templates/editor/emailBlocks'
+import type { LogoBlock, ImageBlock, EmailBodyBlock } from '@ui/templates/editor/emailBlocks'
 
 describe('THEME_TOKENS', () => {
   it('lists the three theme tokens the backend accepts', () => {

@@ -1,7 +1,7 @@
 // The catalog table's filters (components/table) as the request of GET /api/exercises.
 import type { ExercisesPageFilter, InfrastructureFilter, ScopeFilter, SuitabilityFilter } from "@/api/exercises/catalog"
-import { chosen } from "@/components/table/filters"
-import type { ListQuery } from "@/components/table/useIndexList"
+import { chosen } from "@ui/table/filters"
+import type { ListQuery } from "@ui/table/useIndexList"
 import { DIFFICULTY_LEVELS, MAX_AUTHORS, MAX_EVENTS, statusQuery, type StatusFilter } from "@/lib/catalogList"
 
 /** wide: the person sees every storage; the others only the modules of their events. */

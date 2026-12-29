@@ -35,3 +35,7 @@
 :where(.exercise-general-screen, [role="dialog"], [role="menu"]) *::-webkit-scrollbar-corner { background: transparent; }
 .exercise-general-screen .editor-tablist::-webkit-scrollbar, .exercise-general-screen .editor-tab-group::-webkit-scrollbar { display: none; }
 @supports (-moz-appearance: none) { :where(.exercise-general-screen, [role="dialog"], [role="menu"]), :where(.exercise-general-screen, [role="dialog"], [role="menu"]) * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ib-faint) 60%, transparent) transparent; } }
+/* The variant at the right of the tab row, one control high; with one variant only the way to a second one. */
+.editor-tabs>button.editor-vsel { margin-left:auto; align-self:stretch; height:auto; }
+.editor-vadd { color:var(--ib-action); }
+@media (max-width:640px) { .editor-vadd-label { display:none; } .editor-vadd { width:var(--ctl); justify-content:center; padding:0; } .editor-tab { --tab-pad:8px; } .editor-tabs-divider { margin:0 4px; } }

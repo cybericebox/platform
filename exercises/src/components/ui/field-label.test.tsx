@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react"
 
 import { FieldLabel } from "./field-label"
 import { SwitchBlock } from "./switch-block"
-import { SelectMenu } from "./select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { fireEvent } from "@testing-library/react"
 
 describe("FieldLabel", () => {

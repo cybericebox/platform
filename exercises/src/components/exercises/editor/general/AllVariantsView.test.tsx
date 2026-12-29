@@ -40,7 +40,7 @@ describe("AllVariantsView", () => {
     setup()
     expect(screen.getByRole("button", { name: "admin.exStats.open" })).toBeInTheDocument()
     cleanup()
-    render(<ModuleReadsContext.Provider value={{ flagPolicy: true, variantStats: false }}><EditorHarness variants={[baseVariant()]}><AllVariantsView /></EditorHarness></ModuleReadsContext.Provider>)
+    render(<ModuleReadsContext.Provider value={{ flagPolicy: true, variantStats: false, standContent: true }}><EditorHarness variants={[baseVariant()]}><AllVariantsView /></EditorHarness></ModuleReadsContext.Provider>)
     expect(screen.queryByRole("button", { name: "admin.exStats.open" })).not.toBeInTheDocument()
   })
 

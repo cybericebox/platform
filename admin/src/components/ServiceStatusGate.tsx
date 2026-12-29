@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
-import { ServerDownPicture } from "@/components/state-pictures/StatePicture"
+import { ServerDownPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"

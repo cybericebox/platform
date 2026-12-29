@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { emailLines, inAppLines, lineDiff } from "./templateDiff"
+import { emailLines, inAppLines, lineDiff } from "@ui/templates/versions/templateDiff"
 
 describe("template version diff", () => {
   it("marks removed, added and unchanged lines in reading order", () => {

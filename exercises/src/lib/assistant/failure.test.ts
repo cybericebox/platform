@@ -18,6 +18,7 @@ const KNOWN: [string, string][] = [
   ["the archive could not be read", "source"],
   ["the original task's identity is missing", "source"],
   ["the file is too large to edit", "tooLarge"],
+  ["no source of models is set", "inferenceNotSet"],
 ]
 
 describe("assistant failure", () => {

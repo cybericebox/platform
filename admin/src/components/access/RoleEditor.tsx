@@ -7,10 +7,10 @@ import { deleteRole, listGrants, listRoles, updateRole, type AccessRole, type Gr
 import { RightsPicker } from "@/components/access/RightsPicker"
 import { ROLE_NAME_TAKEN, RoleWizard } from "@/components/access/RoleWizard"
 import { NotFoundBlock } from "@/components/ErrorPage"
-import type { FilterDef } from "@/components/table/filters"
-import { IndexTable } from "@/components/table/IndexTable"
-import { localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import type { FilterDef } from "@ui/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { localPage, matchChoice, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -176,11 +176,11 @@ function Holders({ roleKey, elsewhere }: { roleKey: string; elsewhere: boolean }
     fetch: async (query) => localPage((await listGrants()).filter((grant) => grant.Role === roleKey), query, HOLDERS),
   })
   const columns: ColumnDef<Grant>[] = [
-    { key: "holder", label: t("admin.access.roles.holder"), sort: "holder", width: 320, cell: (holder) => <Link href={holder.SubjectType === "group" ? `/access/groups/detail?id=${encodeURIComponent(holder.SubjectID)}` : `/users/detail?id=${encodeURIComponent(holder.SubjectID)}`} className="ib-table__name block py-1 hover:underline">{holderName(holder)}</Link> },
+    { key: "holder", label: t("admin.access.roles.holder"), sort: "holder", width: 320, cell: (holder) => <Link href={holder.SubjectType === "group" ? `/access/groups/detail?id=${encodeURIComponent(holder.SubjectID)}` : `/users/detail?id=${encodeURIComponent(holder.SubjectID)}`} aria-label={holderName(holder) === holder.SubjectEmail ? holder.SubjectEmail : undefined} className="ib-table__name block py-1 hover:underline">{holderName(holder) === holder.SubjectEmail ? "—" : holderName(holder)}</Link> },
     { key: "email", label: t("admin.users.col.email"), sort: "email", width: 280, dim: true, cell: (holder) => holder.SubjectEmail || "—" },
     { key: "type", label: t("admin.access.roles.holderType"), sort: "type", width: 140, dim: true, cell: (holder) => t(`admin.access.subject.${holder.SubjectType}`) },
     { key: "until", label: t("admin.access.grants.until"), sort: "until", width: 180, dim: true, cell: (holder) => holder.ExpiresAt ? <time dateTime={holder.ExpiresAt}>{formatListDateTime(holder.ExpiresAt)}</time> : t("admin.access.grants.noEnd") },
   ]
   return <IndexTable bare list={list} columns={columns} identity="holder" title={t("admin.access.roles.holders")} rowId={(holder) => holder.ID} rowLabel={holderName} defs={defs}
-    searchLabel={t("admin.users.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t(elsewhere ? "admin.access.roles.heldElsewhere" : "admin.access.roles.noHolders")} errorLabel={t("admin.access.grants.loadError")} actionsLabel={t("admin.users.col.actions")} />
+    searchLabel={t("admin.users.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(elsewhere ? "admin.access.roles.heldElsewhere" : "admin.access.roles.noHolders")} errorLabel={t("admin.access.grants.loadError")} actionsLabel={t("admin.users.col.actions")} />
 }

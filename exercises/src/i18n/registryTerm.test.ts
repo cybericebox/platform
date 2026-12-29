@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest"
 import uk from "../../messages/uk.json"
-import errorsUk from "../../messages/errors.uk.json"
+import { errorsUk } from "@/i18n/errorTexts"
 
 // The image registry is "image registry" (reiestr obraziv); "storage" (skhovyshche) stays only for other meanings (files, secrets, physical storage).
 describe("image registry wording", () => {

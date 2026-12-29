@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import { fireEvent, render, screen } from "@testing-library/react"
 import { Dialog, DialogContent, DialogTitle } from "./dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 
 const items = Array.from({ length: 40 }, (_, index) => `Item ${index + 1}`)
 

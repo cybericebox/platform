@@ -14,9 +14,9 @@ describe('PlaceholderDialog', () => {
     const existing: PlaceholderFormValues = { Key: 'ph_old', Kind: 'external.link', IPReference: '', Gateway: '', Octets1to3: '', LastOctet: 0, ShowMask: false, DeviceName: 'deleted-web' }
     render(<PlaceholderDialog open onOpenChange={vi.fn()} value={existing} topology={unavailable} onSave={vi.fn()} />)
     const trigger = screen.getByRole('button', { name: 'Пристрій' })
-    expect(trigger.querySelector('span')).toHaveClass('text-destructive')
+    expect(trigger.querySelector('span')).toHaveClass('text-(--ib-danger)')
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    expect(screen.getByRole('menuitemradio', { name: /deleted-web.*джерело недоступне/ })).toHaveClass('text-destructive')
+    expect(screen.getByRole('menuitemradio', { name: /deleted-web.*джерело недоступне/ })).toHaveClass('text-(--ib-danger)')
   })
   it('shows dynamic sources with reasons when the topology has no gateway and has no static IP choice', () => {
     render(<PlaceholderDialog open onOpenChange={vi.fn()} value={null} topology={unavailable} onSave={vi.fn()} />)
@@ -26,6 +26,17 @@ describe('PlaceholderDialog', () => {
     expect(screen.getByRole('button', { name: /Зовнішнє посилання на пристрій/ })).toBeDisabled()
     expect(screen.getByText('Увімкніть зовнішній доступ для пристрою.')).toBeInTheDocument()
     expect(screen.queryByText('Статичні октети')).not.toBeInTheDocument()
+  })
+
+  it('leads to the topology when a gateway or external access is missing, and only where there is one to go to', () => {
+    const go = vi.fn(), close = vi.fn()
+    const { unmount } = render(<PlaceholderDialog open onOpenChange={close} value={null} topology={unavailable} onSave={vi.fn()} onAddToTopology={go} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Відкрити топологію й додати' }))
+    expect(close).toHaveBeenCalledWith(false)
+    expect(go).toHaveBeenCalled()
+    unmount()
+    render(<PlaceholderDialog open onOpenChange={vi.fn()} value={null} topology={unavailable} onSave={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Відкрити топологію й додати' })).not.toBeInTheDocument()
   })
 
   it('creates an IP from a gateway with only relevant fields', () => {
@@ -60,14 +71,14 @@ describe('PlaceholderDialog', () => {
     const existing: PlaceholderFormValues = { Key: 'ph_gone', Kind: 'gateway.subnet', IPReference: '', Gateway: 'old-gw', Octets1to3: '', LastOctet: 0, ShowMask: false, DeviceName: '' }
     render(<PlaceholderDialog open onOpenChange={vi.fn()} value={existing} topology={{ ...unavailable, gateways: [attack] }} onSave={vi.fn()} />)
     const trigger = screen.getByRole('button', { name: 'Шлюз' })
-    expect(trigger.querySelector('span')).toHaveClass('text-destructive')
+    expect(trigger.querySelector('span')).toHaveClass('text-(--ib-danger)')
     expect(screen.getByRole('button', { name: 'Зберегти' })).toBeDisabled()
     // The reason is written beside the select and tied to it.
     expect(trigger).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent('Шлюзу «old-gw» немає в цьому варіанті')
     expect((trigger.getAttribute('aria-describedby') ?? '').split(' ')).toContain(screen.getByRole('alert').id)
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    expect(screen.getByRole('menuitemradio', { name: /old-gw.*джерело недоступне/ })).toHaveClass('text-destructive')
+    expect(screen.getByRole('menuitemradio', { name: /old-gw.*джерело недоступне/ })).toHaveClass('text-(--ib-danger)')
   })
 
   it('says "Select a gateway" beside the select when the placeholder has no gateway (a removed one is cleared)', () => {

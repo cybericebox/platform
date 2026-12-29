@@ -5,19 +5,27 @@
 import { describe, it, expect } from "vitest"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
-import en from "../../messages/en.json"
-import uk from "../../messages/uk.json"
+import ownEn from "../../messages/en.json"
+import ownUk from "../../messages/uk.json"
+import sharedEn from "../../../ui/messages/en.json"
+import sharedUk from "../../../ui/messages/uk.json"
+import commonEn from "../../../ui/messages/common.en.json"
+import commonUk from "../../../ui/messages/common.uk.json"
+
+const en = { ...commonEn, ...sharedEn, ...ownEn }, uk = { ...commonUk, ...sharedUk, ...ownUk }
 
 const root = resolve(import.meta.dirname, "..")
 const files: string[] = []
 const walk = (dir: string) => {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name)
-    if (statSync(path).isDirectory()) walk(path)
+    // ui/src/ds is the event site's own look and ui/src/id the sign-in site's: their texts are in those catalogs, checked there.
+    if (statSync(path).isDirectory()) { if (!["ds", "id"].some((own) => path.endsWith(join("ui", "src", own)))) walk(path) }
     else if (/\.tsx?$/.test(name) && !/\.test\./.test(name)) files.push(path)
   }
 }
 walk(root)
+walk(resolve(root, "../../ui/src"))
 
 describe("translated keys exist", () => {
   it("has every literal t/tRich/tPlural key in uk and en", () => {

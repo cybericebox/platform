@@ -7,9 +7,10 @@ import { PagedTable } from "@/components/analytics/PagedTable"
 import { formatCount, formatDuration, formatPercent } from "@/components/analytics/events/format"
 import { t } from "@/i18n/t"
 import type { TaskUsageRow } from "@/api/platformAnalyticsCatalog"
+import {taskDifficultyKey} from "@ui/difficulty/difficulty"
 
 export function levelLabel(level: string): string {
-  return level ? t(`admin.platformAnalytics.tasks.level.${level}`) : "–"
+  return level ? t(taskDifficultyKey(level)) : "–"
 }
 
 function rowKey(row: TaskUsageRow): string {

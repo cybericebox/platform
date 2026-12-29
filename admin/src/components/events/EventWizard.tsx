@@ -30,7 +30,7 @@ const stepOf = (field: string) => (Object.keys(STEP_FIELDS) as Step[]).find((ste
 /** A new event step by step: what it is, when it is open and whose it is. */
 export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (event: { ID: string; InfrastructureAllowed?: boolean }) => void }) {
   const t = useT()
-  const { can } = useRole()
+  const { can, me } = useRole()
   const [draft, setDraft] = useState<EventFormValues>({ Name: "", Tag: "", AvailableFrom: "", ArchiveAt: "" })
   const [head, setHead] = useState<PersonPick | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
@@ -48,8 +48,11 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
   useEffect(() => {
     if (!canReadInfrastructure) return
     let active = true
-    getInfrastructureAvailable().then((available) => { if (active) setInfrastructureAvailable(available) }).catch(() => {})
-    return () => { active = false }
+    const read = () => getInfrastructureAvailable().then((available) => { if (active) setInfrastructureAvailable(available) }).catch(() => {})
+    void read()
+    // Read again on the way back from adding an agent in another tab.
+    window.addEventListener("focus", read)
+    return () => { active = false; window.removeEventListener("focus", read) }
   }, [canReadInfrastructure])
 
   const clear = (...names: string[]) => setFields((current) => ({ ...current, ...Object.fromEntries(names.map((name) => [name, ""])) }))
@@ -121,7 +124,9 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
         <div className="flex items-center gap-2"><Switch id="new-event-infrastructure" checked={infrastructureAvailable === true && (infrastructure ?? true)} onCheckedChange={setInfrastructure} disabled={infrastructureAvailable !== true} />
           <FieldLabel inRow htmlFor="new-event-infrastructure" help={t("admin.events.field.infrastructureHelp")}>{t("admin.events.field.infrastructure")}</FieldLabel></div>
         {fields.InfrastructureAllowed && <p role="alert" className="text-xs text-destructive">{fields.InfrastructureAllowed}</p>}
-        {infrastructureAvailable === false && <p className="text-xs text-muted-foreground">{t("admin.events.field.infrastructureUnavailable")}</p>}
+        {infrastructureAvailable === false && <p className="text-xs text-muted-foreground">{t("admin.events.field.infrastructureUnavailable")}{" "}
+          {/* A new tab: what is typed in the wizard stays; on the way back the answer is read again. */}
+          {can("infrastructure.write") ? <a href="/agents?add=1" target="_blank" rel="noopener" className="text-primary hover:underline">{t("admin.agents.add")}</a> : t("admin.events.field.infrastructureAskAdmin")}</p>}
       </div>}
     </div> },
     { key: "time", title: t("admin.events.create.step.time"), check: () => check("time"), content: <div className="grid max-w-xl gap-4">
@@ -136,8 +141,8 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
     </div> },
     { key: "owner", title: t("admin.events.create.step.owner"), check: () => check("owner"), content: <div className="max-w-xl space-y-1">
       <FieldLabel htmlFor="new-event-head" required help={t("admin.events.head.help")}>{t("admin.events.head.title")}</FieldLabel>
-      <FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><PersonField id="new-event-head" invite aria-required onChange={(person) => { clear("HeadEmail"); setHead(person) }} /></FieldValidation>
+      <FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><PersonField id="new-event-head" invite self={me?.Email ? me : null} aria-required onChange={(person) => { clear("HeadEmail"); setHead(person) }} /></FieldValidation>
     </div> },
   ]
-  return <Wizard title={t("admin.events.create.title")} steps={steps} submitLabel={t("admin.events.create.submit")} busy={busy} busyLabel={t("busy.creating")} error={error} onSubmit={create} onClose={onClose} />
+  return <Wizard title={t("admin.events.create.title")} steps={steps} submitLabel={t("admin.events.create.submit")} busy={busy} busyLabel={t("busy.creating")} error={error} dirty={Object.values(draft).some(Boolean) || !!head || !!source || infrastructure !== null} onSubmit={create} onClose={onClose} />
 }

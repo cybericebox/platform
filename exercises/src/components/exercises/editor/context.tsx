@@ -16,7 +16,7 @@ export type EditorTarget =
   | { tab: "general" }
   | { tab: "variants" }
   | { tab: "tasks"; variant?: number; task?: number; condition?: number }
-  | { tab: "infrastructure"; variant?: number; view?: InfraView; node?: string; section?: DeviceSection }
+  | { tab: "infrastructure"; variant?: number; view?: InfraView; node?: string; section?: DeviceSection; add?: boolean }
 
 /** Dialogs the editor area hosts (inside the form, so they can read it). The exercise-level ones live in ExercisePage. */
 export type EditorDialogName = "wizard" | "document" | "issues"
@@ -36,6 +36,8 @@ export type EditorPageData = {
   cover?: ModuleCoverData | null
   /** Viewing, not editing: values show as read-only text. */
   viewing: boolean
+  /** A new module: where it will live, when there is a choice. */
+  ownerField?: ReactNode
 }
 
 export type EditorApi = {
@@ -59,6 +61,9 @@ export type EditorApi = {
   resources: ReactNode
   page: EditorPageData
   goTo: (target: EditorTarget) => void
+  /** Someone was sent to the topology to add something: its «Add» menu opens once, then the request is taken. */
+  addRequested: boolean
+  takeAddRequest: () => void
   /** Opens the tab, variant and sub-view that hold the field at a form path, then focuses it. */
   goToField: (path: PropertyKey[]) => void
   dialog: EditorDialogName | null
@@ -76,6 +81,9 @@ export type IssuesMode = "publish" | "test"
 export type IssuesState = { issues: EditorIssue[]; mode: IssuesMode; onRunAnyway?: () => void }
 
 const EditorContext = createContext<EditorApi | null>(null)
+
+/** The editor's api where there is an editor around, else null. */
+export const useEditorIfAny = (): EditorApi | null => useContext(EditorContext)
 
 /** The editor's api; only inside EditorProvider. */
 export function useEditor(): EditorApi {
@@ -128,6 +136,8 @@ export function EditorProvider({ form, exerciseId, disabled, reading = false, in
     return linkedTo ? pairs.findIndex(([id]) => id !== "" && id === linkedTo) : -1
   }, [pairs, variantIndex])
 
+  const [addRequested, setAddRequested] = useState(false)
+  const takeAddRequest = useCallback(() => setAddRequested(false), [])
   const selectVariant = useCallback((index: number) => setVariant(index), [setVariant])
   const goTo = useCallback((target: EditorTarget) => {
     setTab(target.tab)
@@ -141,6 +151,7 @@ export function EditorProvider({ form, exerciseId, disabled, reading = false, in
       if (target.view) setInfraView(target.view)
       if (target.node !== undefined) setOpenNode(target.node)
       if (target.section) setDeviceSection(target.section)
+      if (target.add) setAddRequested(true)
     }
   }, [setTab, setVariant, setTask, setCondition, setInfraView, setOpenNode, setDeviceSection])
   const openDialog = useCallback((name: EditorDialogName) => setDialog(name), [])
@@ -153,8 +164,8 @@ export function EditorProvider({ form, exerciseId, disabled, reading = false, in
 
   const value = useMemo<EditorApi>(() => ({
     form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, reading, infrastructureBlocked, showNotes, resources, page,
-    goTo, goToField: onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues,
-  }), [form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, reading, infrastructureBlocked, showNotes, resources, page, goTo, onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues])
+    goTo, addRequested, takeAddRequest, goToField: onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues,
+  }), [form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, reading, infrastructureBlocked, showNotes, resources, page, goTo, addRequested, takeAddRequest, onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues])
   useEffect(() => {
     if (!apiRef) return
     apiRef.current = value

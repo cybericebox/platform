@@ -8,10 +8,10 @@ import { GrantsTable } from "@/components/access/GrantsTable"
 import { GroupDialog } from "@/components/access/GroupDialog"
 import { NotFoundBlock } from "@/components/ErrorPage"
 import { UserPicker, type PickedUser } from "@/components/notifications/broadcast/UserPicker"
-import { IndexTable } from "@/components/table/IndexTable"
-import type { FilterDef } from "@/components/table/filters"
-import { localPage, matchDate, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { IndexTable } from "@ui/table/IndexTable"
+import type { FilterDef } from "@ui/table/filters"
+import { localPage, matchDate, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { Button, dangerIconClass } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -91,11 +91,11 @@ export function GroupDetail({ groupID }: { groupID: string }) {
             canManage && { label: t("admin.access.groups.rename"), icon: Pencil, onSelect: () => open("groups.manage", "rename") },
             canManage && { label: t("admin.access.groups.archive"), icon: Archive, danger: true, onSelect: () => open("groups.manage", "archive") },
           ]} />
-          {tab === "members" ? canManage && <Button onClick={() => open("groups.manage", "add")}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.access.groups.addMember")}</Button>
-            : canGrant && <Button onClick={() => open("roles.grant", "grant")}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.access.grants.add")}</Button>}
+          {tab === "members" ? canManage && <Button onClick={() => open("groups.manage", "add")}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.access.groups.addMember")}</Button>
+            : canGrant && <Button onClick={() => open("roles.grant", "grant")}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.access.grants.add")}</Button>}
         </> : undefined} />
       <PageTabs value={tab} onChange={setTab} label={t("admin.access.groups.tabs")} tabs={[
-        { value: "members", label: t("admin.access.groups.members"), content: <Members key={reload} groupID={groupID} canManage={canManage} onChanged={refresh} /> },
+        { value: "members", label: t("admin.access.groups.members"), content: <Members key={reload} groupID={groupID} canManage={canManage} onChanged={refresh} onAdd={() => open("groups.manage", "add")} /> },
         { value: "rights", label: t("admin.access.tab.rights"), content: <GrantsTable subject={{ type: "group", id: groupID }} own={own} adding={dialog === "grant"} onAdding={(next) => setDialog(next ? "grant" : null)} /> },
       ]} />
 
@@ -110,15 +110,15 @@ export function GroupDetail({ groupID }: { groupID: string }) {
   )
 }
 
-const MEMBER_COLUMNS = [{ key: "name", width: 420 }, { key: "added", width: 180 }] as const
+const MEMBER_COLUMNS = [{ key: "name", width: 300 }, { key: "email", width: 300 }, { key: "added", width: 180 }] as const
 const asPerson = (m: GroupMember) => ({ ID: m.UserID, FirstName: m.FirstName, LastName: m.LastName, Email: m.Email })
 const MEMBERS: LocalSpec<GroupMember> = {
   search: (m) => `${m.FirstName} ${m.LastName} ${m.Email}`,
-  sort: { name: (m) => personName(asPerson(m)), added: (m) => m.AddedAt },
+  sort: { name: (m) => personName(asPerson(m)), email: (m) => m.Email, added: (m) => m.AddedAt },
   match: { added: (m, cond) => matchDate(m.AddedAt, cond) },
 }
 
-function Members({ groupID, canManage, onChanged }: { groupID: string; canManage: boolean; onChanged: () => void }) {
+function Members({ groupID, canManage, onChanged, onAdd }: { groupID: string; canManage: boolean; onChanged: () => void; onAdd: () => void }) {
   const t = useT()
   const { act } = useAccess()
   const [removing, setRemoving] = useState<GroupMember | null>(null)
@@ -130,7 +130,8 @@ function Members({ groupID, canManage, onChanged }: { groupID: string; canManage
     fetch: async (query) => localPage((await getGroup(groupID)).Members ?? [], query, MEMBERS),
   })
   const columns: ColumnDef<GroupMember>[] = [
-    { key: "name", label: t("admin.users.col.user"), sort: "name", width: 420, cell: (m) => <PersonRow link size="sm" person={asPerson(m)} /> },
+    { key: "name", label: t("admin.users.col.user"), sort: "name", width: 300, cell: (m) => <PersonRow link size="sm" email={false} person={asPerson(m)} /> },
+    { key: "email", label: t("admin.users.col.email"), sort: "email", width: 300, dim: true, cell: (m) => <span data-overflow-tip={m.Email} className="block truncate">{m.Email}</span> },
     { key: "added", label: t("admin.access.groups.addedAt"), sort: "added", firstDesc: true, width: 180, dim: true, cell: (m) => <time dateTime={m.AddedAt}>{formatListDateTime(m.AddedAt)}</time> },
   ]
   async function remove() {
@@ -150,7 +151,8 @@ function Members({ groupID, canManage, onChanged }: { groupID: string; canManage
   }
   return <>
     <IndexTable bare list={list} columns={columns} identity="name" title={t("admin.access.groups.members")} rowId={(m) => m.UserID} rowLabel={(m) => personName(asPerson(m))} defs={defs}
-      searchLabel={t("admin.users.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.noMembers")} errorLabel={t("admin.access.groups.loadError")} actionsLabel={t("admin.users.col.actions")}
+      searchLabel={t("admin.users.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.noMembers")} errorLabel={t("admin.access.groups.loadError")} actionsLabel={t("admin.users.col.actions")}
+      emptyAction={canManage && <Button type="button" onClick={onAdd}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.access.groups.addMember")}</Button>}
       rowActions={canManage ? (m) => <Button variant="outline" className={dangerIconClass} onClick={() => act("groups.manage", () => { setError(null); setRemoving(m) })}>{t("admin.access.groups.remove")}</Button> : undefined} />
     <ConfirmDialog open={removing !== null} tone="danger" busy={busy} busyLabel={t("busy.removing")} error={error}
       title={removing ? t("admin.access.groups.removeTitle", { name: personName(asPerson(removing)) }) : ""} description={t("admin.access.groups.removeBody")} confirmLabel={t("admin.access.groups.remove")}

@@ -132,7 +132,8 @@ export function donutOption(items: Slice[], opts: { theme?: ChartTheme; valueFor
   const theme = opts.theme ?? readChartTheme()
   return {
     ...base(theme, true, opts.valueFormatter, "item"),
-    legend: legendOf(theme, { top: undefined, bottom: 0, left: "center" }),
+    // Squares, not the 2px lines of the axis charts: the white rim of a slice would swallow such a line.
+    legend: legendOf(theme, { top: undefined, bottom: 0, left: "center", icon: "roundRect", itemWidth: 10, itemHeight: 10, itemStyle: { borderWidth: 0 } }),
     series: [{
       name: opts.name, type: "pie", radius: ["50%", "72%"], center: ["50%", "44%"], avoidLabelOverlap: true,
       label: { show: false }, labelLine: { show: false },

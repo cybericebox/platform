@@ -11,13 +11,13 @@ vi.mock("@/api/notifications/broadcastTemplates", async (importOriginal) => ({
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: api.push, replace: api.replace }), usePathname: () => "/notifications/templates/custom" }))
 // The editors and previews are covered by their own tests; here they are plain stand-ins.
-vi.mock("@/components/notifications/editor/VariableRichText", () => ({
+vi.mock("@ui/templates/editor/VariableRichText", () => ({
   VariableRichText: ({ value, onChange, placeholder, error }: { value: string; onChange: (v: string) => void; placeholder?: string; error?: string }) => <><input aria-label={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />{error && <p>{error}</p>}</>,
 }))
-vi.mock("@/components/notifications/editor/BlockEditor", () => ({
+vi.mock("@ui/templates/editor/BlockEditor", () => ({
   BlockEditor: ({ onChange }: { onChange: (b: unknown[]) => void }) => <button type="button" onClick={() => onChange([{ type: "rich_text", content: {} }])}>add-block</button>,
 }))
-vi.mock("@/components/notifications/editor/InAppBodyEditor", () => ({
+vi.mock("@ui/templates/editor/InAppBodyEditor", () => ({
   InAppBodyEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="in-app body" value={value} onChange={(e) => onChange(e.target.value)} />,
 }))
 vi.mock("@/components/notifications/editor/EmailPreview", () => ({ EmailPreview: () => <div data-testid="email-preview" /> }))

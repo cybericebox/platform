@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useFormContext, useWatch } from "react-hook-form"
 import { ACCESS_KINDS, type AccessKind } from "@/api/exercises/model"
-import type { SelectMenuOption } from "@/components/ui/select-menu"
+import type { SelectMenuOption } from "@ui/controls/select-menu"
 import { emptyAccess } from "@/lib/editor/schemas/infra"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { SwitchBlock, SwitchList } from "../../kit"

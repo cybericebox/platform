@@ -12,13 +12,13 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { useState } from 'react'
-import type { EmailBodyBlock, ButtonBlock, ImageBlock, LogoBlock } from './emailBlocks'
+import type { EmailBodyBlock, ButtonBlock, ImageBlock, LogoBlock } from '@ui/templates/editor/emailBlocks'
 import type { BlockPreset } from '@/api/notifications/emailTemplates'
 import { ApiError } from '@/api/client'
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-vi.mock('./RichTextEditor', () => ({
+vi.mock('@ui/templates/editor/RichTextEditor', () => ({
   RichTextEditor: ({ placeholder }: { placeholder?: string }) => (
     <div data-testid="rich-text-editor" aria-label={placeholder ?? 'rich text editor'} />
   ),
@@ -76,6 +76,8 @@ const samplePreset: BlockPreset = {
 
 // A picture of the block itself: a button that can be busy keeps the crest loaded in its hidden face.
 const BLOCK_PICTURE = `img:not([src="${CREST_SRC}"])`
+
+const openBlock = (i: number) => fireEvent.click(screen.getAllByTestId("block-item")[i].querySelector("button[aria-expanded=false]")!)
 
 describe('BlockEditor', () => {
   let onChange: Mock<(blocks: EmailBodyBlock[]) => void>
@@ -268,8 +270,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const removeButtons = screen.getAllByRole('button', { name: 'Видалити блок' })
-    fireEvent.click(removeButtons[0])
+    openBlock(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Видалити блок' }))
     expect(onChange).toHaveBeenCalledOnce()
     const [next] = onChange.mock.calls[0] as [EmailBodyBlock[]]
     expect(next).toHaveLength(1)
@@ -285,8 +287,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const removeButtons = screen.getAllByRole('button', { name: 'Видалити блок' })
-    fireEvent.click(removeButtons[1])
+    openBlock(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Видалити блок' }))
     const [next] = onChange.mock.calls[0] as [EmailBodyBlock[]]
     expect(next).toHaveLength(1)
     expect(next[0].type).toBe('rich_text')
@@ -301,7 +303,8 @@ describe('BlockEditor', () => {
     }
     render(<Harness />)
     const [first, second] = screen.getAllByTestId('block-item')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Перемістити блок вниз' })[0])
+    openBlock(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вниз' }))
     const moved = screen.getAllByTestId('block-item')
     expect(moved[0]).toBe(second)
     expect(moved[1]).toBe(first)
@@ -316,8 +319,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const downButtons = screen.getAllByRole('button', { name: 'Перемістити блок вниз' })
-    fireEvent.click(downButtons[0])
+    openBlock(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вниз' }))
     expect(onChange).toHaveBeenCalledOnce()
     const [next] = onChange.mock.calls[0] as [EmailBodyBlock[]]
     expect(next).toHaveLength(2)
@@ -334,8 +337,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const upButtons = screen.getAllByRole('button', { name: 'Перемістити блок вгору' })
-    fireEvent.click(upButtons[1])
+    openBlock(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вгору' }))
     expect(onChange).toHaveBeenCalledOnce()
     const [next] = onChange.mock.calls[0] as [EmailBodyBlock[]]
     expect(next).toHaveLength(2)
@@ -352,9 +355,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const downButtons = screen.getAllByRole('button', { name: 'Перемістити блок вниз' })
-    // Last button should be disabled — click it anyway
-    fireEvent.click(downButtons[downButtons.length - 1])
+    openBlock(screen.getAllByTestId("block-item").length - 1)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вниз' }))
     expect(onChange).not.toHaveBeenCalled()
   })
 
@@ -367,8 +369,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const upButtons = screen.getAllByRole('button', { name: 'Перемістити блок вгору' })
-    fireEvent.click(upButtons[0])
+    openBlock(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вгору' }))
     expect(onChange).not.toHaveBeenCalled()
   })
 
@@ -384,8 +386,8 @@ describe('BlockEditor', () => {
         onSavePreset={onSavePreset}
       />
     )
-    const downButtons = screen.getAllByRole('button', { name: 'Перемістити блок вниз' })
-    fireEvent.click(downButtons[1]) // move middle down
+    openBlock(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вниз' }))
     const [next] = onChange.mock.calls[0] as [EmailBodyBlock[]]
     expect(next.map((b) => b.type)).toEqual(['rich_text', 'divider', 'button'])
   })
@@ -685,7 +687,8 @@ describe('BlockEditor', () => {
     await waitFor(() => expect(uploadEmailImage).toHaveBeenCalled())
 
     // Reorder while the upload is still in flight: move block A down.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Перемістити блок вниз' })[0])
+    openBlock(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Перемістити блок вниз' }))
 
     // Now resolve — the continuation must locate block A at its NEW position.
     await act(async () => {

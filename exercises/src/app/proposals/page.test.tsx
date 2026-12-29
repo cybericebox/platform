@@ -45,10 +45,17 @@ describe("proposals page", () => {
     expect(await screen.findByText("Header tricks")).toBeInTheDocument()
     expect(screen.getByText("Winter CTF")).toBeInTheDocument()
     expect(screen.queryByText("Old trick")).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "admin.table.filterEdit" }))
+    fireEvent.click(screen.getByRole("button", { name: "ui.table.filterEdit" }))
     fireEvent.click(await screen.findByRole("checkbox", { name: /exercises\.proposals\.status\.approved/ }))
     expect(await screen.findByText("Old trick")).toBeInTheDocument()
     expect(screen.getByText("Header tricks")).toBeInTheDocument()
+  })
+
+  it("shows an empty section, not a search that found nothing, while only its own default filter is on", async () => {
+    serve()
+    render(<ProposalsPage />)
+    expect(await screen.findByText("exercises.proposals.empty.pending")).toBeInTheDocument()
+    expect(screen.queryByText("ui.table.nothingFound")).not.toBeInTheDocument()
   })
 
   it("keeps the full rationale and actions with the proposal in its row", async () => {

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { toast } from "@/components/ui/toast"
 import { errorOr, localizedError } from "@/i18n/apiError"
 import type { useAccess } from "@/lib/access"
@@ -49,7 +49,7 @@ export function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
     <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose() }}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{t("admin.access.grants.add")}</DialogTitle></DialogHeader>
-        <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+        <form method="post" onSubmit={(event) => void submit(event)} className="grid gap-4">
           <div className="space-y-1">
             <FieldLabel required>{t("admin.access.grants.role")}</FieldLabel>
             <SelectMenu ariaLabel={t("admin.access.grants.role")} value={role} onChange={setRole} disabled={busy} className="w-full" placeholder={t("admin.access.grants.choose")}

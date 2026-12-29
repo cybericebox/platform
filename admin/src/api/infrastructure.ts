@@ -4,7 +4,7 @@
  * JSON PascalCase; payload objects (protojson) keep their inner camelCase keys.
  */
 import { apiGet, apiPost } from "@/api/client"
-import { appendChosen, type FilterBag } from "@/components/table/filters"
+import { appendChosen, type FilterBag } from "@ui/table/filters"
 import type { OffsetPage } from "@/api/pagination"
 import { z } from "zod"
 import { ManagedGroupSchema, ManagedLabSchema, type ManagedGroupView, type ManagedLabView } from "@/api/labLifecycle"

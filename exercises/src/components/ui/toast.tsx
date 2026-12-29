@@ -7,13 +7,14 @@ import { CheckCircle2, CircleAlert, TriangleAlert, X } from "lucide-react"
 type Tone = "success" | "warning" | "error"
 /** A button in the toast; clicking it closes the toast and runs `onClick`. */
 export type ToastAction = { label: string; onClick: () => void }
-export type ToastOptions = { action?: ToastAction }
-type Toast = { id: number; message: string; tone: Tone; action?: ToastAction }
+/** `id`: a toast with the same id replaces the one on screen, so quick changes leave one. */
+export type ToastOptions = { action?: ToastAction; id?: string }
+type Toast = { id: number; message: string; tone: Tone; action?: ToastAction; key?: string }
 let nextToastId = 0
 const listeners = new Set<(item: Toast) => void>()
 
 function show(tone: Tone, message: string, options?: ToastOptions) {
-  const item = { id: ++nextToastId, message, tone, action: options?.action }
+  const item = { id: ++nextToastId, message, tone, action: options?.action, key: options?.id }
   listeners.forEach((listener) => listener(item))
 }
 
@@ -43,7 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const receive = (item: Toast) => setItems((current) => [...current.slice(-3), item])
+    const receive = (item: Toast) => setItems((current) => [...current.filter((other) => !item.key || other.key !== item.key).slice(-3), item])
     listeners.add(receive)
     return () => { listeners.delete(receive) }
   }, [])
@@ -57,7 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return <>
     {children}
-    <div className="pointer-events-none fixed left-1/2 top-4 z-(--ib-z-toast) flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2" aria-label={t("ui.toast.region")}>
+    <div className="ib-toasts pointer-events-none fixed left-1/2 top-4 z-(--ib-z-toast) flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2" aria-label={t("ui.toast.region")}>
       {items.map((item) => <div key={item.id} role={item.tone === "success" ? "status" : "alert"} data-tone={item.tone}
         className={`pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 text-sm ${toneStyle[item.tone]}`}>
         {item.tone === "success" ? <CheckCircle2 aria-hidden="true" className={`mt-0.5 h-4 w-4 shrink-0 ${iconStyle[item.tone]}`} />

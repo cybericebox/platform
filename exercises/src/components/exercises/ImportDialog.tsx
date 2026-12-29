@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { FileInput } from "@/components/ui/file-input"
 import { Field, type FieldControlProps } from "@/components/ui/form-field"
 import { PasswordInput } from "@/components/ui/password-input"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { FieldHelp } from "@/components/ui/field-help"
@@ -237,7 +237,7 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
               {fileInput(control, false)}
               <p className="text-xs text-muted-foreground">{t("admin.exImport.update.zipHelp")}</p>
             </div>}</Field>
-            {!flow.file && <p className="exercise-import-example-line">{t("admin.exImport.noArchive")}{" "}<Button type="button" variant="link" className="h-auto p-0 pointer-coarse:h-auto" busy={exampleBusy} busyLabel={t("admin.exImport.update.exampleDownloading")} onClick={() => void downloadExample()}>{!exampleBusy && <Download aria-hidden="true" className="mr-1 h-4 w-4" />}{t("admin.exImport.example")}</Button></p>}
+            {!flow.file && <p className="exercise-import-example-line">{t("admin.exImport.noArchive")}{" "}<Button type="button" variant="link" className="h-auto p-0 pointer-coarse:h-auto" busy={exampleBusy} busyLabel={t("admin.exImport.update.exampleDownloading")} onClick={() => void downloadExample()}>{!exampleBusy && <Download aria-hidden="true" className="h-4 w-4" />}{t("admin.exImport.example")}</Button></p>}
             {(exampleError || flow.error) && <p role="alert" className="text-sm text-destructive">{exampleError ?? flow.error}</p>}
           </>
         : <>
@@ -245,7 +245,7 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
             <FileArchive aria-hidden="true" className="h-4 w-4 shrink-0" /><strong>{flow.file?.name ?? t("admin.exImport.fileKept")}</strong>
             {flow.file && <span className="text-muted-foreground">{flow.items.length ? t("admin.exImport.update.fileMetaCount", { size: formatBytes(flow.file.size), count: flow.items.length }) : t("admin.exImport.update.fileMeta", { size: formatBytes(flow.file.size) })}</span>}
             <span className="flex-1" />
-            {choosing && !passwordShown && <Button type="button" variant="link" className="h-auto p-0 text-xs pointer-coarse:h-auto" onClick={() => setShowPassword(true)}><Lock aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("admin.exImport.hasPassword")}</Button>}
+            {choosing && !passwordShown && <Button type="button" variant="link" className="h-auto p-0 text-xs pointer-coarse:h-auto" onClick={() => setShowPassword(true)}><Lock aria-hidden="true" className="h-3.5 w-3.5" />{t("admin.exImport.hasPassword")}</Button>}
             {fileInput(control, true)}
           </div>}</Field>
           {passwordShown && !activeJob && !result && <div className="exercise-import-password">

@@ -38,9 +38,9 @@ describe("date picker labels", () => {
     expect(monthTitle(new Date(2026, 9, 1))).toMatch(/^Жовтень 2026 р\.$/)
   })
 
-  it("names Kyiv for the old Europe/Kiev id and writes the offset as UTC", () => {
+  it("names Kyiv for the old Europe/Kiev id and writes the offset as GMT", () => {
     const label = zoneLabel(new Date("2026-10-19T12:00:00Z"), "Europe/Kiev")
-    expect(label.offset).toBe("UTC+3")
+    expect(label.offset).toBe("GMT+3")
     expect(label.zone).toBe("Київ")
   })
 })

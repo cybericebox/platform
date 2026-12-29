@@ -11,6 +11,7 @@ import type { VariableDef } from "@/components/editor/variableUtils"
 import type { DescriptionEditorConfig } from "../../HintsEditor"
 import { gatewayKindOf, isGatewayType, type GatewayDeviceType } from "@/lib/gatewayTypes"
 import { PlaceholderDialog, type ExternalDevice, type GatewayOption } from "../../PlaceholderDialog"
+import { useEditorIfAny } from "../context"
 
 /** The distinct messages of the errors below a path (an array of objects of fields), in order. */
 export function placeholderMessages(errors: object, path: string): string[] {
@@ -36,6 +37,7 @@ export type PlaceholdersPath = `Variants.${number}.Tasks.${number}.Placeholders`
  */
 export function useTextEditor(variantIndex: number, path: PlaceholdersPath): { config: DescriptionEditorConfig; dialog: ReactNode } {
   const t = useT()
+  const editor = useEditorIfAny()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []
   const placeholders = useWatch({ control, name: path }) ?? []
@@ -80,6 +82,7 @@ export function useTextEditor(variantIndex: number, path: PlaceholdersPath): { c
   const dialog = <PlaceholderDialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) pendingInsert.current = null }}
     value={editing}
     topology={{ gateways, externalDevices }}
+    onAddToTopology={editor ? () => editor.goTo({ tab: "infrastructure", variant: variantIndex, view: "diagram", add: true }) : undefined}
     onSave={(next: PlaceholderFormValues) => {
       const key = editingKey ?? next.Key
       const index = placeholders.findIndex((placeholder) => placeholder.Key === key)

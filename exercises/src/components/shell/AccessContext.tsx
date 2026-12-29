@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { getExerciseAccess, losesAccess, type ExerciseAccess } from "@/api/exercises/access"
+import { resolveEventId, resolveReturnContext } from "@/lib/returnContext"
 import { onServiceRestored } from "@/lib/serviceStatus"
 import { ACCESS_REFUSED_EVENT, clearPageCache } from "@/lib/pageCache"
 import { RECHECK_AFTER_MS } from "@/lib/useRole"
@@ -32,9 +33,12 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     let checkedAt = 0
     const load = () => {
       checkedAt = Date.now()
-      getExerciseAccess()
+      const search = new URLSearchParams(window.location.search)
+      getExerciseAccess(resolveEventId(search, resolveReturnContext(search)))
         .then((access) => {
           if (cancelled) return
+          // The same rights keep the same object: nothing that depends on them is read again for a look at the tab.
+          if (known.current !== null && JSON.stringify(known.current) === JSON.stringify(access)) return
           // Only a loss starts the page over: a new event or a new name must not cost what is typed in an open editor.
           const lost = known.current !== null && losesAccess(known.current, access)
           // Cleared before the new state renders: what was read with the lost rights is not shown again.

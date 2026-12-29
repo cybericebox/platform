@@ -8,9 +8,9 @@ import { EventSiteLink } from "@/components/events/EventSiteLink"
 import { ImageWarningIcon, LabQueueIndicator, standQueueLabs } from "@/components/infrastructure/LabIndicators"
 import { ResourceCell } from "@/components/infrastructure/ResourceCell"
 import { STAND_KIND_FILTERS, STAND_STATUS_FILTERS, StandStatusBadge, teamLabel } from "@/components/infrastructure/labView"
-import { IndexTable, TimeText } from "@/components/table/IndexTable"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
-import type { FilterDef } from "@/components/table/filters"
+import { IndexTable, TimeText } from "@ui/table/IndexTable"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
+import type { FilterDef } from "@ui/table/filters"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -37,7 +37,8 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
   }, [])
 
   const columns = useMemo<ColumnDef<Stand>[]>(() => [
-    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 260, cell: (s) => <span className="block min-w-0"><span className="ib-table__name block truncate">{s.EventName || s.EventTag}</span><EventSiteLink tag={s.EventTag} path="/manage/labs" tooltip={t("admin.labs.stands.openManage")} /></span> },
+    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 260, cell: (s) => <span className="ib-table__name block truncate">{s.EventName || s.EventTag}</span> },
+    { key: "tag", label: t("admin.events.col.tag"), width: 150, cell: (s) => <EventSiteLink tag={s.EventTag} path="/manage/stands" tooltip={t("admin.labs.stands.openManage")} line /> },
     { key: "team", label: t("admin.labs.stands.col.team"), sort: "team", width: 180, cell: (s) => teamLabel(s) },
     { key: "status", label: t("admin.labs.stands.col.status"), sort: "status", width: 200, cell: (s) => <span className="inline-flex flex-wrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
     { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 220, cell: (s) => s.Reason ? standReasonText(s.Reason) : "—" },
@@ -87,7 +88,7 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
       bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
       defs={defs} searchLabel={t("admin.labs.stands.search")} emptyLabel={t("admin.labs.stands.emptyFiltered")} emptyInitialLabel={t("admin.labs.stands.empty")} errorLabel={t("admin.labs.error.stands")}
       actionsLabel={t("admin.labs.stands.col.actions")} actionsWidth={canWrite ? 104 : 64} selectable={(s) => s.Status !== "removed"}
-      bulk={canWrite ? <Button type="button" variant="outline" onClick={() => { setError(null); setBulk(true) }}><RotateCw aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.stands.recreate")}</Button> : undefined}
+      bulk={canWrite ? <Button type="button" variant="outline" onClick={() => { setError(null); setBulk(true) }}><RotateCw aria-hidden="true" className="h-3.5 w-3.5" />{t("admin.labs.stands.recreate")}</Button> : undefined}
       rowActions={(s) => <span className="flex items-center justify-end gap-1">
         <Button type="button" variant="ghost" size="icon" aria-label={t("admin.labs.actionOnPair", { action: t("admin.labs.detail.open"), name: s.EventName || s.EventTag, who: teamLabel(s) })} onClick={() => onDetails(s)}><Info aria-hidden="true" className="h-4 w-4" /></Button>
         {canWrite && s.Status !== "removed" && <HoverTooltip text={t("admin.labs.stands.recreate")}><Button type="button" variant="ghost" size="icon" aria-label={t("admin.labs.actionOnPair", { action: t("admin.labs.stands.recreate"), name: s.EventName || s.EventTag, who: teamLabel(s) })} onClick={() => { setError(null); setTarget(s) }}><RotateCw aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}

@@ -8,13 +8,13 @@ import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { EmailHtmlFrame } from "@/components/notifications/editor/EmailPreview"
-import { RichTextEditor } from "@/components/notifications/editor/RichTextEditor"
-import type { VariableDef } from "@/components/notifications/editor/variableUtils"
+import { RichTextEditor } from "@ui/templates/editor/RichTextEditor"
+import type { VariableDef } from "@ui/templates/editor/variableUtils"
 import { Button } from "@/components/ui/button"
 import { CardActions } from "@/components/settings/CardActions"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { sameTemplateValue } from "@/lib/templateEditorState"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FormCard } from "@ui/page/FormPage"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FieldHelp } from "@/components/ui/field-help"
 import { LoadError } from "@/components/ui/load-error"
@@ -115,12 +115,8 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
   const isDefault = sameTemplateValue(footerValue(draft), footerValue(footer.DefaultContent))
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.mail.footer.title")}<FieldHelp text={t("admin.mail.footer.description")} /></CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+    <FormCard title={t("admin.mail.footer.title")} help={t("admin.mail.footer.description")} actions={canWrite && <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>}>
+        <div className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-2">
           <div className="min-w-0 space-y-2" data-testid="mail-footer-editor">
             <div className="flex items-center gap-1.5">
               <span className="block text-sm font-medium">{t("admin.mail.footer.text")}</span>
@@ -138,13 +134,13 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
           </div>
           <div className="min-w-0 space-y-1">
             <span className="block text-sm font-medium">{t("admin.mail.footer.preview")}</span>
-            <div data-testid="mail-footer-preview" className="flex min-h-40 flex-col justify-center overflow-hidden rounded-md border border-border bg-card">
+            <div data-testid="mail-footer-preview" className="flex min-h-72 flex-col justify-center overflow-hidden rounded-md border border-border bg-card">
               {preview.status === "loading" ? (
                 <LoadingArea compact label={t("admin.loading")} />
               ) : preview.status === "error" ? (
                 <LoadError compact message={preview.message} error={preview.cause} onRetry={() => { setPreview({ status: "loading" }); setRetry((n) => n + 1) }} />
               ) : preview.preview.HTML ? (
-                <EmailHtmlFrame html={preview.preview.HTML} className="h-40" />
+                <EmailHtmlFrame html={preview.preview.HTML} className="h-72" />
               ) : (
                 <EmptyState picture="doc" message={t("admin.mail.footer.previewEmpty")} />
               )}
@@ -156,11 +152,8 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
         {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}
 
         <RequirePermission perm="platform.settings.write">
-          <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)}>
-            <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>
-          </CardActions>
+          <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)} />
         </RequirePermission>
-      </CardContent>
-    </Card>
+      </FormCard>
   )
 }

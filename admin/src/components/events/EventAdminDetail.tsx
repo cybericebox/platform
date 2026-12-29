@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation"
 import { MoreHorizontal } from "lucide-react"
 import { EventActionDialog, EventActionItems, type Confirming } from "@/components/events/EventLifecycle"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
 import { useEventSiteAddress } from "@/lib/eventSite"
-import { formatListDateTime } from "@/lib/locale"
+import { formatDateTime, formatListDateTime } from "@/lib/locale"
 import { isUnsetEventDate } from "@/lib/eventDates"
 import { ExternalLink } from "lucide-react"
 import { EventAnalyticsTab } from "@/components/events/EventAnalyticsTab"
@@ -58,7 +58,18 @@ function PanelButton({ tag }: { tag: string }) {
   const t = useT()
   const { address } = useEventSiteAddress(tag, "/manage")
   if (!address) return null
-  return <Button asChild><a href={address} target="_blank" rel="noopener noreferrer">{t("admin.events.summary.panel")}<ExternalLink aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></a></Button>
+  return <Button asChild><a href={address} target="_blank" rel="noopener noreferrer">{t("admin.events.summary.panel")}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a></Button>
+}
+
+/** Before its date the event site answers nobody: the card says next to the way in when it starts to. */
+function PanelOpens({ availableFrom }: { availableFrom: string }) {
+  const t = useT()
+  const [now] = useState(() => Date.now())
+  const opens = new Date(availableFrom)
+  if (!(opens.getTime() > now)) return null
+  const vars = { date: formatDateTime(availableFrom, { day: "numeric", month: "long" }), time: formatDateTime(availableFrom, { hour: "2-digit", minute: "2-digit" }) }
+  // Ukrainian «о» becomes «об» before eleven.
+  return <span className="self-center text-sm text-muted-foreground">{t(opens.getHours() === 11 ? "admin.events.summary.panelOpensVowel" : "admin.events.summary.panelOpens", vars)}</span>
 }
 
 /** The summary on top of the card: dates, participants, teams and stands. */
@@ -226,6 +237,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end"><EventActionItems event={event} onAsk={(kind) => setAction({ kind, event })} /></DropdownMenuContent>
         </DropdownMenu>}
+        {event.Status !== "archived" && <PanelOpens availableFrom={event.AvailableFrom} />}
         <PanelButton tag={event.Tag} />
       </>} />
 
@@ -245,7 +257,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
     <TabsContent value="overview" className="space-y-4">
     <Card><CardContent className="pt-5">
       <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-foreground">{t("admin.events.details.title")}<FieldHelp text={t("admin.events.details.description")} /></h2>
-      <form className="space-y-4" onSubmit={save}>
+      <form method="post" className="space-y-4" onSubmit={save}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1"><FieldLabel htmlFor="event-name" required help={t("admin.events.field.nameHelp")}>{t("admin.events.field.name")}</FieldLabel><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="event-name" value={draft.Name} onChange={(e) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
           <div className="space-y-1"><FieldLabel htmlFor="event-tag" required help={t("admin.events.field.tagHelp")}>{t("admin.events.field.tag")}</FieldLabel><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><Input id="event-tag" value={draft.Tag} onChange={(e) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>

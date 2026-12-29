@@ -7,10 +7,10 @@ import type { ObjectClass, RightInfo, RoleKind } from "@/api/access"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { SearchInput } from "@/components/ui/search-input"
+import { SearchInput } from "@ui/table/search-input"
 import { Segmented } from "@/components/ui/segmented"
 import { Switch } from "@/components/ui/switch"
-import { TableWrap } from "@/components/common/DsTable"
+import { TableWrap } from "@ui/table/DsTable"
 import { fitsKind, groupRights, rightLabel, withRight, withoutRight } from "@/lib/accessModel"
 
 const CLASSES: ObjectClass[] = ["platform", "event", "module"]

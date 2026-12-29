@@ -101,7 +101,7 @@ export function BroadcastCompose() {
   const both = message.email && message.inApp
   const part = { email: { ...message, inApp: false }, in_app: { ...message, email: false } }
   const checkPart = (channel: BroadcastChannel) => { touch(...(channel === "email" ? ["subject", "body"] : ["title", "inAppBody"])); return messageComplete(part[channel]) }
-  const partStep = (channel: BroadcastChannel, index: number): WizardStep => ({ key: channel, title: t(`admin.notif.broadcast.channel.${channel}`), number: both ? `2.${index + 1}` : "2", check: () => checkPart(channel),
+  const partStep = (channel: BroadcastChannel, index: number): WizardStep => ({ key: channel, title: t(`ui.notif.broadcast.channel.${channel}`), number: both ? `2.${index + 1}` : "2", check: () => checkPart(channel),
     content: <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(400px,45%)]">
       <div className="min-w-0 space-y-6 xl:min-h-0 xl:overflow-y-auto xl:pr-1"><BroadcastMessageFields bare value={part[channel]} onChange={set} state={state} /></div>
       <PreviewPanel><BroadcastMessagePreview value={part[channel]} /></PreviewPanel>
@@ -121,7 +121,7 @@ export function BroadcastCompose() {
       const text = cause instanceof ApiError ? (cause.body as { Status?: { Message?: string } } | null)?.Status?.Message ?? cause.message : ""
       const field = code === NOBODY ? "audience" : code === INVALID ? FIELD_OF[text] ?? (/role|user|event|group|filter/i.test(text) ? "audience" : undefined) : undefined
       if (field) {
-        const fieldText = field === "audience" ? t(code === NOBODY ? "admin.notif.broadcast.count.zero" : "admin.notif.broadcast.audience.incomplete") : field === "channels" ? t("admin.notif.broadcast.channelsRequired") : field === "body" ? t("admin.notif.validation.required") : t("admin.notif.broadcast.textInvalid", { max: 200 })
+        const fieldText = field === "audience" ? t(code === NOBODY ? "ui.notif.broadcast.count.zero" : "ui.notif.broadcast.audience.incomplete") : field === "channels" ? t("ui.notif.broadcast.channelsRequired") : field === "body" ? t("admin.notif.validation.required") : t("ui.notif.broadcast.textInvalid", { max: 200 })
         setFieldErrors((errors) => ({ ...errors, [field]: fieldText }))
         setConfirmOpen(false)
         setStep(goTo(field))
@@ -131,53 +131,54 @@ export function BroadcastCompose() {
   }
 
   const steps: WizardStep[] = [
-    { key: "start", title: t("admin.notif.broadcast.step.start"), check: () => { touch("channels"); return messageChannels(message).length > 0 }, content: <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {copyFailed && <p role="alert" className="text-sm text-destructive">{t("admin.notif.broadcast.copyError")}</p>}
+    { key: "start", title: t("ui.notif.broadcast.step.start"), check: () => { touch("channels"); return messageChannels(message).length > 0 }, content: <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {copyFailed && <p role="alert" className="text-sm text-destructive">{t("ui.notif.broadcast.copyError")}</p>}
       <ChannelsField value={message} onChange={(patch) => { set(patch); setTemplate("") }} state={state} />
       <div className="flex min-h-0 flex-1 flex-col gap-0">
-        <FieldLabel help={t("admin.notif.broadcast.template.help")}>{t("admin.notif.broadcast.template.start")}</FieldLabel>
+        <FieldLabel help={t("ui.notif.broadcast.template.help")}>{t("ui.notif.broadcast.template.start")}</FieldLabel>
         <TemplateList channels={message} value={template} onPick={pickTemplate} />
       </div>
     </div> },
     ...messageChannels(message).map(partStep),
-    { key: "audience", title: t("admin.notif.broadcast.audience.title"), number: "3", content: <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <FieldValidation className="flex min-h-0 flex-1 flex-col" label={t("admin.notif.broadcast.audience.title")} error={fieldErrors.audience || (complete && count === 0 ? t("admin.notif.broadcast.count.zero") : "")}>
+    { key: "audience", title: t("ui.notif.broadcast.audience.title"), number: "3", content: <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <FieldValidation className="flex min-h-0 flex-1 flex-col" label={t("ui.notif.broadcast.audience.title")} error={fieldErrors.audience || (complete && count === 0 ? t("ui.notif.broadcast.count.zero") : "")}>
         <AudiencePicker value={audience} onChange={(value) => { clearField("audience"); setAudience(value) }} />
       </FieldValidation>
       <div className="flex min-h-6 shrink-0 items-center gap-2 text-sm" aria-live="polite">
-        {!complete ? <span className="text-muted-foreground">{t("admin.notif.broadcast.audience.incomplete")}</span>
-          : countError ? <><span className="text-destructive">{t("admin.notif.broadcast.count.error")}</span><Button type="button" variant="outline" onClick={() => { setCounted(null); setCountReload((n) => n + 1) }}>{t("error.load.retry")}</Button></>
-          : count === null ? <Spinner size="sm" label={t("admin.notif.broadcast.count.loading")} />
-          : <span className="font-medium text-foreground">{t("admin.notif.broadcast.count.value", { count })}</span>}
+        {!complete ? <span className="text-muted-foreground">{t("ui.notif.broadcast.audience.incomplete")}</span>
+          : countError ? <><span className="text-destructive">{t("ui.notif.broadcast.count.error")}</span><Button type="button" variant="outline" onClick={() => { setCounted(null); setCountReload((n) => n + 1) }}>{t("error.load.retry")}</Button></>
+          : count === null ? <Spinner size="sm" label={t("ui.notif.broadcast.count.loading")} />
+          : <span className="font-medium text-foreground">{t("ui.notif.broadcast.count.value", { count })}</span>}
       </div>
     </div> },
   ]
 
   return <>
-    <Wizard wide title={t("admin.notif.broadcast.new")} steps={steps} at={step} submitLabel={t("admin.notif.broadcast.confirm.action")} busy={false} busyLabel={t("busy.sending")}
-      extra={messageComplete(message) && <Button type="button" variant="outline" onClick={() => setSaveTemplateOpen(true)}><BookmarkPlus className="mr-2 h-4 w-4" aria-hidden="true" />{t("admin.notif.customTpl.saveAs.action")}</Button>}
+    <Wizard wide title={t("ui.notif.broadcast.new")} steps={steps} at={step} submitLabel={t("ui.notif.broadcast.confirm.action")} busy={false} busyLabel={t("busy.sending")}
+      dirty={[message.subject, message.preheader, message.title, message.inAppBody, message.link].some((text) => text.trim() !== "") || message.body.length > 0 || JSON.stringify(audience) !== JSON.stringify(EMPTY_AUDIENCE)}
+      extra={messageComplete(message) && <Button type="button" variant="outline" onClick={() => setSaveTemplateOpen(true)}><BookmarkPlus className="h-4 w-4" aria-hidden="true" />{t("admin.notif.customTpl.saveAs.action")}</Button>}
       onClose={() => router.push(LIST)}
       onSubmit={async () => {
         setStep(undefined)
         const unfinished = messageChannels(message).find((channel) => !checkPart(channel))
         if (unfinished) return unfinished
         if (complete && (count ?? 0) > 0) { setSendError(""); setConfirmOpen(true) }
-        else if (!complete) setFieldErrors((errors) => ({ ...errors, audience: t("admin.notif.broadcast.audience.required") }))
+        else if (!complete) setFieldErrors((errors) => ({ ...errors, audience: t("ui.notif.broadcast.audience.required") }))
       }} />
     <ConfirmDialog
       open={pendingTemplate !== null}
       onCancel={() => setPendingTemplate(null)}
-      title={t("admin.notif.broadcast.template.replace.title")}
-      description={t("admin.notif.broadcast.template.replace.body", { name: pendingTemplate?.label ?? "" })}
-      confirmLabel={t("admin.notif.broadcast.template.replace.action")}
+      title={t("ui.notif.broadcast.template.replace.title")}
+      description={t("ui.notif.broadcast.template.replace.body", { name: pendingTemplate?.label ?? "" })}
+      confirmLabel={t("ui.notif.broadcast.template.replace.action")}
       onConfirm={() => { if (pendingTemplate) applyTemplate(pendingTemplate); setPendingTemplate(null) }}
     />
     <ConfirmDialog
       open={confirmOpen}
       onCancel={() => setConfirmOpen(false)}
-      title={t(count === 1 ? "admin.notif.broadcast.confirm.titleOne" : "admin.notif.broadcast.confirm.title", { count: count ?? 0 })}
-      description={t("admin.notif.broadcast.confirm.body")}
-      confirmLabel={t("admin.notif.broadcast.confirm.action")}
+      title={t(count === 1 ? "ui.notif.broadcast.confirm.titleOne" : "ui.notif.broadcast.confirm.title", { count: count ?? 0 })}
+      description={t("ui.notif.broadcast.confirm.body")}
+      confirmLabel={t("ui.notif.broadcast.confirm.action")}
       busy={sending} busyLabel={t("busy.sending")}
       error={sendError}
       onConfirm={() => void send()}

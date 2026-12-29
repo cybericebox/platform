@@ -2,7 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { Wordmark } from "@/components/brand/Wordmark"
 import { Menu, X } from "lucide-react"
-import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs"
+import { Breadcrumbs, type Crumb } from "@ui/controls/breadcrumbs"
 import { ShellAccount } from "./ShellAccount"
 
 // The bar of a screen without the side menu: a phone, or an account that may not open the panel. On a wide screen the bell

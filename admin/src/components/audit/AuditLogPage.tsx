@@ -1,18 +1,20 @@
 "use client"
+import { Details, DetailsSplit } from "@ui/page/Details"
+import { opensRow } from "@ui/table/IndexTable"
 import { hasMessage } from "@/i18n/hasMessage"
 import { t } from "@/i18n/t"
 import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { auditExportPath, getAuditFacets, listAuditLog, type AuditFacets, type AuditFilters, type AuditRecord } from "@/api/auditLog"
+import { auditExportPath, getAuditFacets, listAuditLog, AUDIT_PAGE_SIZE, type AuditFacets, type AuditFilters, type AuditRecord } from "@/api/auditLog"
 import { apiGetBlob } from "@/api/client"
-import { ChevronDown } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { PageMenu } from "@/components/ui/page-menu"
 import { PageHeader } from "@/components/ui/page-header"
-import { TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
+import { TableState, TableWrap, Th, TimeText } from "@ui/table/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
 import { formatDateTime } from "@/lib/locale"
 import { auditOutcome, auditSubject, auditVerb, type AuditOutcome } from "@/lib/auditAction"
@@ -22,13 +24,14 @@ import { auditTargetLink } from "@/lib/auditTarget"
 import { useDebounced } from "@/lib/useDebounced"
 import { useUserNames } from "@/lib/userNames"
 import { useRole } from "@/lib/useRole"
-import { FilterBar } from "@/components/table/FilterBar"
-import { ColumnsMenu } from "@/components/table/ColumnsMenu"
-import { useTableView } from "@/components/table/view"
-import { MoreFooter } from "@/components/table/MoreFooter"
-import { SearchInput } from "@/components/ui/search-input"
-import { ResetFilters } from "@/components/table/ResetFilters"
-import { bagFromUrl, chosen, isComplete, serializeCond, urlKey, withoutKey, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { FilterBar } from "@ui/table/FilterBar"
+import { ColumnsMenu } from "@ui/table/ColumnsMenu"
+import { useTableView } from "@ui/table/view"
+import { TablePagination } from "@ui/table/table-pagination"
+import { useCursorTrail } from "@ui/table/useCursorTrail"
+import { SearchInput } from "@ui/table/search-input"
+import { ResetFilters } from "@ui/table/ResetFilters"
+import { bagFromUrl, chosen, isComplete, serializeCond, urlKey, withoutKey, type FilterBag, type FilterDef } from "@ui/table/filters"
 
 const METHODS = ["POST", "PUT", "PATCH", "DELETE", "GET"] as const
 const STATUS_FILTERS = ["2xx", "3xx", "4xx", "5xx", "403", "409"] as const
@@ -52,6 +55,8 @@ const FILTER_KEYS = ["actor", "permission", "kind", "status", "period", "route",
 type Shown = { key: string; rows: AuditRecord[]; next: string; total: number | null }
 const DEFAULT_COLUMNS = ["time", "actor", "what", "target", "outcome"]
 const COLUMNS = [...DEFAULT_COLUMNS, "permission", "route"]
+// A phone row is three lines: what with its outcome, the object, then who and when; the rest is in the opened row.
+const PHONE: Record<string, "main" | "end" | "sub" | "hide" | undefined> = { what: "main", outcome: "end", target: "sub", permission: "hide", route: "hide" }
 
 const fieldName = (field: string) => hasMessage(`admin.audit.field.${field}`) ? t(`admin.audit.field.${field}`) : field
 
@@ -90,7 +95,7 @@ function AuditTargets({ targets }: { targets: AuditRecord["Targets"] }) {
   })}</ul>
 }
 
-/** One entry in words; its technical side (the request, the permission, what changed) opens under it. */
+/** One entry in words; its technical side (the request, the permission, what changed) opens beside the table. */
 function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols: readonly string[]; actor: string; open: boolean; onToggle: () => void }) {
   const t = useT()
   const what = t("admin.audit.what", { verb: t(`admin.audit.verb.${auditVerb(row.Method, row.Route)}`), subject: t(`admin.audit.subject.${auditSubject(row.Permission, row.Route)}`) })
@@ -106,23 +111,28 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
       default: return <Badge tone={OUTCOME_TONE[outcome]} size="sm">{t(`admin.audit.outcome.${outcome}`)}</Badge>
     }
   }
-  return <>
-    <tr>
-      {cols.map((column) => <td key={column} className={column === "time" ? "ib-table__dim" : column === "what" ? "ib-table__primary" : undefined} data-label={column === "what" ? undefined : t(`admin.audit.col.${column}`)}>{cell(column)}</td>)}
-      <td className="ib-table__actions"><Button type="button" variant="ghost" size="icon" aria-expanded={open} aria-label={t("admin.audit.detailsOf", { what })} onClick={onToggle} className="text-muted-foreground"><ChevronDown aria-hidden="true" className={open ? "h-4 w-4 rotate-180" : "h-4 w-4"} /></Button></td>
-    </tr>
-    {open && <tr><td colSpan={cols.length + 1} className="!h-auto !whitespace-normal bg-[var(--ib-table-head)] !py-3">
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-sm">
-        <dt className="text-muted-foreground">{t("admin.audit.col.changes")}</dt><dd><AuditChanges changes={row.Changes} /></dd>
-        <dt className="text-muted-foreground">{t("admin.audit.col.route")}</dt><dd className="break-all font-mono text-xs leading-5">{row.Method} {row.Route}</dd>
-        <dt className="text-muted-foreground">{t("admin.audit.col.permission")}</dt><dd>{rightText(row.Permission)}</dd>
-        <dt className="text-muted-foreground">{t("admin.audit.col.code")}</dt><dd className="font-mono text-xs leading-5">{row.ResponseStatus}</dd>
-      </dl>
-    </td></tr>}
-  </>
+  return <tr aria-selected={open} className="cursor-pointer" onClick={(event) => { if (opensRow(event)) onToggle() }}>
+    {cols.map((column) => <td key={column} className={column === "time" ? "ib-table__dim" : column === "what" ? "ib-table__primary" : undefined} data-label={column === "what" ? undefined : t(`admin.audit.col.${column}`)} data-phone={PHONE[column]}>{cell(column)}</td>)}
+    <td className="ib-table__actions"><Button type="button" variant="ghost" size="icon" aria-expanded={open} aria-label={t("admin.audit.detailsOf", { what })} onClick={onToggle} className="text-muted-foreground"><ChevronRight aria-hidden="true" className="h-4 w-4" /></Button></td>
+  </tr>
 }
 
-export function AuditLogPage() {
+/** The technical side of one entry, beside the table. */
+function AuditDetails({ row, actor, onClose }: { row: AuditRecord; actor: string; onClose: () => void }) {
+  const t = useT()
+  const what = t("admin.audit.what", { verb: t(`admin.audit.verb.${auditVerb(row.Method, row.Route)}`), subject: t(`admin.audit.subject.${auditSubject(row.Permission, row.Route)}`) })
+  return <Details title={what} meta={`${actor} · ${formatDateTime(row.CreatedAt)}`} onClose={onClose}>
+    <dl className="flex flex-col gap-3 text-sm">
+      <div><dt className="text-muted-foreground">{t("admin.audit.col.target")}</dt><dd><AuditTargets targets={row.Targets} /></dd></div>
+      <div><dt className="text-muted-foreground">{t("admin.audit.col.changes")}</dt><dd><AuditChanges changes={row.Changes} /></dd></div>
+      <div><dt className="text-muted-foreground">{t("admin.audit.col.route")}</dt><dd className="break-all font-mono text-xs leading-5">{row.Method} {row.Route}</dd></div>
+      <div><dt className="text-muted-foreground">{t("admin.audit.col.permission")}</dt><dd>{rightText(row.Permission)}</dd></div>
+      <div><dt className="text-muted-foreground">{t("admin.audit.col.code")}</dt><dd className="tabular-nums">{row.ResponseStatus}</dd></div>
+    </dl>
+  </Details>
+}
+
+export function AuditLogPage({ slices }: { slices?: React.ReactNode }) {
   const t = useT()
   const { can } = useRole()
   // What the filters are chosen from; without it they are only not offered.
@@ -146,13 +156,13 @@ export function AuditLogPage() {
       choice("method", t("admin.audit.filter.method"), METHODS.map((value) => ({ value, label: value === "GET" ? t("admin.audit.filter.methodGet") : value }))),
     ]
   }, [t, facets, seesPeople])
-  const [url, setUrl] = useUrlState({ q: "", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), ""])) } as Record<string, string>)
+  const [url, setUrl] = useUrlState({ q: "", page: "1", at: "", size: "", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), ""])) } as Record<string, string>)
   const [pinned, setPinned] = useState<string[]>([])
   const bag = bagFromUrl(url, defs)
-  const setBag = (next: FilterBag) => setUrl(Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), serializeCond(next[key])])))
+  const setBag = (next: FilterBag) => setUrl({ page: "1", at: "", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), serializeCond(next[key])])) })
   const [search, setSearch] = useState(url.q)
   const name = useDebounced(search.trim())
-  useEffect(() => { setUrl({ q: name }) }, [name, setUrl])
+  useEffect(() => { if (name !== url.q) setUrl({ q: name, page: "1", at: "" }) }, [name, url.q, setUrl])
   const period = bag.period
   const fromDay = isComplete(period) && period.op !== "before" ? period.v[0] ?? "" : ""
   const toDay = isComplete(period) ? (period.op === "before" ? period.v[0] : period.op === "between" ? period.v[1] ?? "" : "") : ""
@@ -160,7 +170,6 @@ export function AuditLogPage() {
   // The shown rows stay on screen while a changed filter loads, so the table never flashes empty.
   const [data, setData] = useCachedState<Shown | null>("audit", null)
   const [failure, setFailure] = useState<{ key: string; cause: unknown } | null>(null)
-  const [more, setMore] = useState<{ key: string; loading: boolean; error: unknown } | null>(null)
   // Answers of anything but the latest request are dropped.
   const latest = useRef(0)
 
@@ -172,40 +181,40 @@ export function AuditLogPage() {
     targetKind: chosen(bag, "kind"), targetName: name ? [name] : [], from: from ? [from] : [], to: to ? [to] : [],
   }
   const query = JSON.stringify(filters)
-  const key = `${query}|${reload}`
+  const { cols, update: updateView, reset: resetView, changed: viewChanged, view } = useTableView({ table: "admin.audit", allKeys: COLUMNS, identity: "time", defaultCols: DEFAULT_COLUMNS, remote: false })
+  const page = Math.max(1, Number(url.page) || 1)
+  const pageSize = Number(url.size || view.size) || AUDIT_PAGE_SIZE
+  const at = url.at
+  const key = `${query}|${pageSize}|${at}|${reload}`
 
   useEffect(() => {
     if (badRange) { latest.current++; return }
     const request = ++latest.current
-    listAuditLog(JSON.parse(query) as AuditFilters)
-      .then((page) => { if (request === latest.current) { setData({ key, rows: page.Items, next: page.NextCursor, total: page.Total }); setFailure(null) } })
+    listAuditLog(JSON.parse(query) as AuditFilters, at, pageSize)
+      .then((answer) => { if (request === latest.current) { setData({ key, rows: answer.Items, next: answer.NextCursor, total: answer.Total }); setFailure(null) } })
       .catch((cause) => { if (request === latest.current) setFailure({ key, cause }) })
-  }, [key, query, badRange, setData])
+  }, [key, query, at, pageSize, badRange, setData])
 
-  const loadMore = () => {
-    if (!data?.next || data.key !== key) return
-    const request = ++latest.current
-    const cursor = data.next
-    setMore({ key, loading: true, error: null })
-    listAuditLog(filters, cursor)
-      .then((page) => {
-        if (request !== latest.current) return
-        setData((current) => current && current.key === key ? { ...current, rows: [...current.rows, ...page.Items.filter((item) => !current.rows.some((row) => row.ID === item.ID))], next: page.NextCursor } : current)
-        setMore(null)
-      })
-      .catch((cause) => { if (request === latest.current) setMore({ key, loading: false, error: cause }) })
-  }
+  const shown = data?.key === key ? data : null
+  const trail = useCursorTrail({
+    viewKey: `admin.audit:${query}|${pageSize}`, on: true, page, at, next: shown?.next || null, total: shown?.total ?? null,
+    step: async (cursor) => {
+      const answer = await listAuditLog(filters, cursor ?? "", pageSize)
+      return { next: answer.NextCursor || null, total: answer.Total }
+    },
+    go: (to, start) => setUrl({ page: String(to), at: start }),
+  })
 
   const failed = failure?.key === key ? failure : null
   const refreshing = !badRange && !failed && data?.key !== key
-  const moreState = more?.key === key ? more : null
   const loaded = data?.rows
   const filtered = Object.values(filters).some((values) => values.length > 0)
   const names = useUserNames((loaded ?? []).map((row) => row.ActorID))
-  // Newest first, as the server pages it: sorting would reorder only the part loaded so far.
+  // Newest first, as the server pages it: sorting would reorder only the page shown.
   const rows = data?.rows ?? []
-  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.audit", allKeys: COLUMNS, identity: "time", defaultCols: DEFAULT_COLUMNS, remote: false })
   const [openRow, setOpenRow] = useState<string | null>(null)
+  const picked = rows.find((row) => row.ID === openRow)
+  const actorOf = (row: AuditRecord) => names[row.ActorID]?.name ?? row.ActorID.slice(0, 8)
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
 
   const { me } = useRole()
@@ -230,20 +239,24 @@ export function AuditLogPage() {
     <div className="ib-index">
       <PageHeader title={t("admin.nav.audit")} help={t("admin.audit.sub")}
         actions={<ExportMenu filters={filters} disabled={!data || badRange} />} />
+      {slices}
 
+      <DetailsSplit details={picked ? <AuditDetails key={picked.ID} row={picked} actor={actorOf(picked)} onClose={() => setOpenRow(null)} /> : null}>
       <TableWrap fill label={t("admin.audit.table")} rows={10} className="min-h-0"
-        toolbar={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex w-full flex-wrap items-center gap-2">{filterControls}</div>} footer={<MoreFooter shown={rows.length} total={data?.total} more={!!data?.next} busy={!!moreState?.loading} refreshing={refreshing && !!data} error={moreState?.error} errorLabel={t("admin.audit.loadMoreError")} onMore={loadMore} />}>
-        <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table ib-table--cards">
+        toolbar={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex w-full flex-wrap items-center gap-2">{filterControls}</div>} footer={<TablePagination page={page} pageSize={pageSize} total={trail.total} cursor={{ hasNext: !!shown?.next }} busy={refreshing && !!data} unknown={!data || !!failed} onPage={trail.goToPage}
+          onPageSize={(size) => { updateView({ size: String(size) }); setUrl({ size: String(size), page: "1", at: "" }) }} />}>
+        <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table ib-table--cards ib-table--rows">
           <thead><tr>{cols.map((column) => <Th key={column}>{t(`admin.audit.col.${column}`)}</Th>)}<Th className="w-10"><span className="sr-only">{t("admin.audit.details")}</span></Th></tr></thead>
           {state ? <TableState colSpan={cols.length + 1} kind={state}
             message={state === "error" ? t("admin.audit.loadError") : t(filtered ? "admin.audit.emptyFiltered" : "admin.audit.empty")} picture={filtered ? "search" : "table"} onReset={filtered ? reset : undefined}
             error={failed?.cause} onRetry={() => setReload((value) => value + 1)} /> : (
             <tbody>
-              {rows.map((row) => <AuditRow key={row.ID} row={row} cols={cols} actor={names[row.ActorID]?.name ?? row.ActorID.slice(0, 8)} open={openRow === row.ID} onToggle={() => setOpenRow((current) => current === row.ID ? null : row.ID)} />)}
+              {rows.map((row) => <AuditRow key={row.ID} row={row} cols={cols} actor={actorOf(row)} open={openRow === row.ID} onToggle={() => setOpenRow((current) => current === row.ID ? null : row.ID)} />)}
             </tbody>
           )}
         </table>
       </TableWrap>
+      </DetailsSplit>
     </div>
   )
 }

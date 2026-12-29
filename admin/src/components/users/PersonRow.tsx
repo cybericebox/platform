@@ -10,14 +10,18 @@ export type Person = { ID?: string; FirstName?: string; LastName?: string; Email
 export const personName = (person: Person) => `${person.FirstName ?? ""} ${person.LastName ?? ""}`.trim() || person.Email
 
 /** A person as a row: the avatar, the name and the address. With a link the name leads to the person's page. */
-export function PersonRow({ person, link, size }: { person: Person; link?: boolean; size?: "sm" | "md" }) {
-  const name = personName(person)
+/** `email={false}`: a table has a column of its own for the address. */
+export function PersonRow({ person, link, size, email = true }: { person: Person; link?: boolean; size?: "sm" | "md"; email?: boolean }) {
+  // With a column of its own for the address, a person without a name has a dash here, not the address twice.
+  const full = personName(person)
+  const unnamed = !email && full === person.Email
+  const name = unnamed ? "—" : full
   return <span className="flex min-w-0 items-center gap-3">
     <Avatar picture={person.Picture} firstName={person.FirstName} lastName={person.LastName} email={person.Email} size={size} />
     <span className="flex min-w-0 flex-col">
-      {link && person.ID ? <Link href={`/users/detail?id=${encodeURIComponent(person.ID)}`} data-overflow-tip={name} className="truncate text-sm font-medium text-foreground hover:underline">{name}</Link>
+      {link && person.ID ? <Link href={`/users/detail?id=${encodeURIComponent(person.ID)}`} data-overflow-tip={full} aria-label={unnamed ? full : undefined} className="truncate text-sm font-medium text-foreground hover:underline">{name}</Link>
         : <span data-overflow-tip={name} className="truncate text-sm font-medium text-foreground">{name}</span>}
-      {name !== person.Email && <span data-overflow-tip={person.Email} className="truncate text-xs text-muted-foreground">{person.Email}</span>}
+      {email && full !== person.Email && <span data-overflow-tip={person.Email} className="truncate text-xs text-muted-foreground">{person.Email}</span>}
     </span>
   </span>
 }

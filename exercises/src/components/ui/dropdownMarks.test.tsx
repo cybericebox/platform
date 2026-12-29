@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { fireEvent, render, screen } from "@testing-library/react"
 import { CheckMenu } from "./check-menu"
-import { SelectMenu } from "./select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 
 describe("selection marks in menus", () => {
   it("several items: every item has a square in the reserved column on the first line, filled when on", () => {

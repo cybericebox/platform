@@ -5,7 +5,7 @@ import { OWNERSHIP } from "@/test/exerciseFixtures"
 import type { Version, VersionResources } from "@/api/exercises/versions"
 import type { Exercise } from "@/api/exercises/catalog"
 import { emptyDraft, emptyTask, emptyVariant, type DraftFormValues } from "@/lib/exerciseSchemas"
-import { averageDifficulty, ExerciseGeneralMetadata, type GeneralStatus } from "./ExerciseGeneralMetadata"
+import { averageDifficulty, ExerciseGeneralMetadata } from "./ExerciseGeneralMetadata"
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => vars ? `${key} ${JSON.stringify(vars)}` : key }))
 const exercise: Exercise = { ...OWNERSHIP, ID:"ex1", Name:"Public task", Description:"", Tags:[], DraftVersionID:"draft", PublishedVersionID:"pub", ArchivedAt:null, HasChanges:true, CreatedAt:"2026-01-01", CreatedBy:"creator", AuthorName:"Creator Name", UpdatedAt:"", UpdatedBy:null }
 const totals = { Devices:0, Blocks:0, CPUMillicores:0, MemoryBytes:0 }
@@ -21,10 +21,10 @@ function draft(): DraftFormValues {
   return value
 }
 
-function Card({ value = exercise, status = "changed", withResources = true, published = publication, usage = [] }: { value?: Exercise; status?: GeneralStatus; withResources?: boolean; published?: Version | null; usage?: string[] }) {
+function Card({ value = exercise, withResources = true, published = publication, usage = [] }: { value?: Exercise; withResources?: boolean; published?: Version | null; usage?: string[] }) {
   const form = useForm<DraftFormValues>({ defaultValues: draft() })
   return <ExerciseGeneralMetadata exercise={value} publishedVersion={published} publishedAt={published?.PublishedAt ?? null}
-    draftForm={form} status={status} resources={withResources ? resources : null} usageEvents={usage} />
+    draftForm={form} resources={withResources ? resources : null} usageEvents={usage} />
 }
 
 const fact = (label: string) => screen.getByText(label, { selector: "dt, dt *" }).closest("div")!
@@ -32,13 +32,14 @@ const fact = (label: string) => screen.getByText(label, { selector: "dt, dt *" }
 describe("General facts", () => {
   it("lists status, publication, counts, the average difficulty of variant 1, the largest variant's resources and author", () => {
     render(<Card usage={["Winter CTF", "School CTF"]} />)
-    expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.status.short.changed")
+    // The status is said once, by the page header.
+    expect(screen.queryByText("admin.exGeneral.status")).toBeNull()
     expect(fact("admin.exGeneral.published")).toBeInTheDocument()
     expect(fact("admin.exGeneral.counts")).toHaveTextContent('admin.exGeneral.countsValue {"subtasks":2,"variants":2}')
     // (easy 2 + hard 4) / 2 = 3 → medium; variant 2 does not count.
-    expect(fact("admin.exGeneral.difficulty")).toHaveTextContent("admin.ex.difficulty.medium")
+    expect(fact("admin.exGeneral.difficulty")).toHaveTextContent("ui.difficulty.module.medium")
     expect(fact("admin.exGeneral.resources")).toHaveTextContent("admin.exGeneral.resourcesValue")
-    expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.res.heavy")
+    expect(fact("admin.exGeneral.resources")).toHaveTextContent("exercises.res.heavy")
     // A catalog module has an author, no separate owner.
     expect(screen.queryByText("admin.exGeneral.owner")).toBeNull()
     expect(fact("admin.exGeneral.authorLabel")).toHaveTextContent("Creator Name")
@@ -46,11 +47,10 @@ describe("General facts", () => {
   })
 
   it("leaves out what is unknown: no publication, no devices, no use", () => {
-    render(<Card status="draft" withResources={false} published={null} />)
+    render(<Card withResources={false} published={null} />)
     expect(screen.queryByText("admin.exGeneral.published")).not.toBeInTheDocument()
     expect(screen.queryByText("admin.exGeneral.resources")).not.toBeInTheDocument()
     expect(screen.queryByText("admin.exGeneral.usedIn")).not.toBeInTheDocument()
-    expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.status.short.draft")
   })
 
   it("computes the average level of the subtasks", () => {

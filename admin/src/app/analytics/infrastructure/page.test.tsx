@@ -87,8 +87,8 @@ describe("infrastructure analytics page", () => {
     // Lab hours and the active count include the test labs: 42,5 + 2,5 and 7 + 3.
     expect(screen.getByText("45")).toBeInTheDocument()
     expect(screen.getByText("10")).toBeInTheDocument()
-    expect(screen.getByText("Стенди заходів: 6, модераторів: 1, тестові: 3")).toBeInTheDocument()
-    expect(screen.getByText("Заходи: 40 год · модератори: 2,5 год · тестові: 2,5 год")).toBeInTheDocument()
+    expect(screen.getByText("Стенди заходів: 6, організаторів: 1, тестові: 3")).toBeInTheDocument()
+    expect(screen.getByText("Заходи: 40 год · організатори: 2,5 год · тестові: 2,5 год")).toBeInTheDocument()
     const charts = await screen.findAllByTestId("echart")
     expect(charts.map((c) => c.textContent)).toEqual(["Усього|Стенди команд|Тестові лабораторії", "Доступно|Зарезервовано", "Доступно|Зарезервовано"])
   })
@@ -97,7 +97,7 @@ describe("infrastructure analytics page", () => {
     mocks.apiGet.mockResolvedValue(report)
     render(<Page />)
     const kinds = await screen.findByRole("table", { name: "Години за типом лабораторії" })
-    for (const name of ["Команди заходів", "Команда модераторів", "Тестові лабораторії завдань"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
+    for (const name of ["Команди заходів", "Команда організаторів", "Тестові лабораторії завдань"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
     expect(within(kinds).getAllByText("2,5 год", { selector: "td" })).toHaveLength(2)
   })
 

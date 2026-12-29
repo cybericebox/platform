@@ -4,11 +4,11 @@ import { useT } from "@/i18n/useT"
 import { useMemo } from "react"
 import { listSignalDefaults, updateSignalDefault, type SignalDefault } from "@/api/notifications/signalDefaults"
 import { Switch } from "@/components/ui/switch"
-import { IndexTable } from "@/components/table/IndexTable"
-import type { FilterDef } from "@/components/table/filters"
-import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
-import { useRowSaves } from "@/components/table/useRowSaves"
+import { IndexTable } from "@ui/table/IndexTable"
+import type { FilterDef } from "@ui/table/filters"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
+import { useRowSaves } from "@ui/table/useRowSaves"
 import { useRole } from "@/lib/useRole"
 import { notifAudienceLabel, notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
 
@@ -56,5 +56,5 @@ export function SignalDefaultsSection() {
   ]
   return <IndexTable<Row> bare list={list} columns={columns} identity="type" title={t("admin.notif.signalDefaults.title")} rowId={rowKey} rowLabel={label} defs={defs}
     facets={async (def, others) => localFacets(await read(), def, others, SPEC)}
-    searchLabel={t("admin.notif.settings.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
+    searchLabel={t("admin.notif.settings.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
 }

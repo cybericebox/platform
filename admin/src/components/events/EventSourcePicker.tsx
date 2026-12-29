@@ -80,7 +80,7 @@ export function EventSourcePicker({ value, onChange, help }: { value: EventRow |
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={4} className="z-50 w-[var(--radix-popover-trigger-width)] space-y-2 rounded-md border border-border bg-card p-2">
+        <Popover.Content align="start" sideOffset={8} className="z-50 w-[var(--radix-popover-trigger-width)] space-y-2 rounded-md border border-border bg-card p-2">
           <Input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder={t("admin.events.search")} aria-label={t("admin.events.search")} />
           <div className="flex h-56 flex-col overflow-auto">
             {failed?.query === query ? <LoadError compact className="flex-1" message={t("admin.events.loadError")} error={failed.cause} onRetry={() => { setFailed(null); setHits(null); setAttempt((n) => n + 1) }} />

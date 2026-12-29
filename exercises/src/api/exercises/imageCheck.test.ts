@@ -13,11 +13,11 @@ beforeEach(() => { apiPost.mockReset() })
 
 describe("checkImages", () => {
   it("asks the exercise check route with the distinct non-empty images", async () => {
-    apiPost.mockResolvedValue([{ Image: "nginx:1", Status: "available" }, { Image: "acme/x", Status: "unavailable", Reason: "needs_event_secret" }])
+    apiPost.mockResolvedValue([{ Image: "nginx:1", Status: "available" }, { Image: "acme/x", Status: "unavailable", Reason: "needs_key" }])
     const signal = new AbortController().signal
     const result = await checkImages("ex-1", ["nginx:1", " ", "acme/x", "nginx:1"], signal)
     expect(apiPost).toHaveBeenCalledWith("/api/exercises/ex-1/images/check", { Images: ["nginx:1", "acme/x"] }, { signal })
-    expect(result).toEqual([{ Image: "nginx:1", Status: "available" }, { Image: "acme/x", Status: "unavailable", Reason: "needs_event_secret" }])
+    expect(result).toEqual([{ Image: "nginx:1", Status: "available" }, { Image: "acme/x", Status: "unavailable", Reason: "needs_key" }])
   })
 
   it("asks nothing when there is no image", async () => {

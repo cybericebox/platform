@@ -10,7 +10,7 @@ import { useAttachmentDownload } from "@/components/exercises/AttachmentDownload
 import { RemoveAction } from "@/components/exercises/RemoveAction"
 import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
 import { MAX_BLOCK_CAPTION } from "@/api/exercises/model"

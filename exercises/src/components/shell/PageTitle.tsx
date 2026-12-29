@@ -1,6 +1,6 @@
 "use client"
 import { createContext, useContext, useEffect } from "react"
-import type { Crumb } from "@/components/ui/breadcrumbs"
+import type { Crumb } from "@ui/controls/breadcrumbs"
 
 export type PageMeta = { title: string | null; crumbs: readonly Crumb[] | null }
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { LexicalState, MailFooter, MailSettings } from "@/api/mail/settings"
-import type { RichTextEditorProps } from "@/components/notifications/editor/RichTextEditor"
+import type { RichTextEditorProps } from "@ui/templates/editor/RichTextEditor"
 
 const previewMailFooter = vi.fn()
 const saveMailFooter = vi.fn()
@@ -15,7 +15,7 @@ vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
 // Lexical needs a real browser for typing; the wiring is what is tested here.
 // The real editor is mounted in the smoke test below.
 let editorProps: RichTextEditorProps | null = null
-vi.mock("@/components/notifications/editor/RichTextEditor", () => ({
+vi.mock("@ui/templates/editor/RichTextEditor", () => ({
   RichTextEditor: (props: RichTextEditorProps) => {
     editorProps = props
     return <div data-testid="editor" data-disabled={props.disabled ? "yes" : "no"} data-value={JSON.stringify(props.value)} />

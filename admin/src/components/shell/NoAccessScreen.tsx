@@ -1,7 +1,7 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { NoAccessPicture } from "@/components/state-pictures/StatePicture"
+import { NoAccessPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { useRole } from "@/lib/useRole"

@@ -70,7 +70,6 @@ any environment. A missing required value fails the build or the container start
 | `npm test` | Unit tests (Vitest with Testing Library) |
 | `npm run check:cfg` | Checks that config placeholders survive the build |
 | `npm run check:ds` | Fails if a copied design-system file was edited by hand |
-| `npm run sync:errors` | Adds new backend error codes to `messages/errors.*.json` (reads `../backend/error-catalog`) |
 | `npm run sync:icons` | Copies the backend's schema pictogram list to `src/lib/topology-icons.json` (needs a `backend` checkout at `../backend`) |
 
 `scripts/test-nginx-tls.sh` checks the container's TLS and client-certificate modes (needs Docker).

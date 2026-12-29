@@ -60,8 +60,8 @@ export function GroupWizard({ onClose, onCreated }: { onClose: () => void; onCre
         </div>
       </div> },
     ...(has("roles.grant") ? [{ key: "roles", title: t("admin.access.tab.rights"), content: <RolePicker value={roles} onChange={setRoles} /> }] : []),
-    ...(has("users.view") ? [{ key: "people", title: t("admin.access.groups.members"), content: <UserPicker fill value={people} onChange={setPeople} /> }] : []),
+    ...(has("users.view") ? [{ key: "people", title: t("admin.access.groups.members"), content: <UserPicker value={people} onChange={setPeople} /> }] : []),
   ]
-  return <Wizard title={t("admin.access.groups.newTitle")} steps={steps} submitLabel={t("admin.access.groups.create")} busy={busy} busyLabel={t("busy.creating")} error={error}
+  return <Wizard title={t("admin.access.groups.newTitle")} steps={steps} submitLabel={t("admin.access.groups.create")} busy={busy} busyLabel={t("busy.creating")} error={error} dirty={!!(name || description || roles.length || people.length)}
     onSubmit={create} onClose={() => { if (done.current.groupID) onCreated(done.current.groupID); else onClose() }} />
 }

@@ -42,10 +42,10 @@ describe("LogsTab recipient and error lines", () => {
   it("shows one recipient row on top as a user link, none in channel cards, humanized errors", async () => {
     render(<LogsTab />)
     fireEvent.click(within((await screen.findByText("Ann Lee")).closest("tr")!).getAllByRole("button")[0])
-    const dialog = await screen.findByRole("dialog")
+    const dialog = await screen.findByRole("complementary")
     const link = await within(dialog).findByRole("link", { name: "Ann Lee (ann@example.com)" })
     expect(link).toHaveAttribute("href", "/users/detail?id=11111111-1111-1111-1111-111111111111")
-    expect(within(dialog).getAllByText("Одержувач:")).toHaveLength(1)
+    expect(within(dialog).getAllByText("Отримувач:")).toHaveLength(1)
     expect(within(dialog).queryByText("bob@example.com")).toBeNull()
 
     expect(within(dialog).getByText(/SMTP-сервер відхилив вхід/)).toBeInTheDocument()
@@ -62,7 +62,7 @@ describe("LogsTab recipient and error lines", () => {
     detailOverride = { ...detail, RecipientUserID: id, RecipientName: "", RecipientEmail: "ann@example.com" }
     render(<LogsTab />)
     fireEvent.click(within((await screen.findByText("Ann Lee")).closest("tr")!).getAllByRole("button")[0])
-    const dialog = await screen.findByRole("dialog")
+    const dialog = await screen.findByRole("complementary")
     expect(await within(dialog).findByText("ann@example.com")).toBeInTheDocument()
     expect(within(dialog).queryByRole("link")).toBeNull()
   })
@@ -71,7 +71,7 @@ describe("LogsTab recipient and error lines", () => {
     detailOverride = { ...detail, RecipientName: "", RecipientEmail: "" }
     render(<LogsTab />)
     fireEvent.click(within((await screen.findByText("Ann Lee")).closest("tr")!).getAllByRole("button")[0])
-    const dialog = await screen.findByRole("dialog")
+    const dialog = await screen.findByRole("complementary")
     expect(await within(dialog).findByText("—")).toBeInTheDocument()
     expect(within(dialog).queryByRole("link")).toBeNull()
   })
@@ -81,7 +81,7 @@ describe("LogsTab recipient and error lines", () => {
     detailOverride = { ...detail, Targets: [{ Channel: "email", Status: "error", Attempts: 1, Error: raw, ErrorKind: "smtp_auth", ErrorCode: "530", UpdatedAt: "" }] }
     render(<LogsTab />)
     fireEvent.click(within((await screen.findByText("Ann Lee")).closest("tr")!).getAllByRole("button")[0])
-    const dialog = await screen.findByRole("dialog")
+    const dialog = await screen.findByRole("complementary")
     expect(await within(dialog).findByText(/SMTP-сервер відхилив вхід: перевірте логін і пароль SMTP/)).toBeInTheDocument()
     expect(within(dialog).getByText("Технічні деталі")).toBeInTheDocument()
     expect(within(dialog).getByText(raw)).toBeInTheDocument()

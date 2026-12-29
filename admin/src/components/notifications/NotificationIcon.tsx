@@ -1,7 +1,7 @@
 import { AlertTriangle, Bell, CalendarDays, CheckCircle2, CircleHelp, Info, Mail, ShieldCheck, Trophy, UserRound, XCircle } from "lucide-react"
 import type { ComponentType } from "react"
 import type { LucideProps } from "lucide-react"
-import { accentCss } from "./editor/inAppOptions"
+import { accentCss } from "@ui/templates/editor/inAppOptions"
 
 const ICONS: Record<string, ComponentType<LucideProps>> = {
   info: Info,

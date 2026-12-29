@@ -6,7 +6,7 @@ import { getNodeProfiles, saveNodeProfiles, type NodeProfile, type NodeProfileSe
 import { localizedError } from "@/i18n/apiError"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useRole } from "@/lib/useRole"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FormCard } from "@ui/page/FormPage"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -88,12 +88,9 @@ export function NodeProfilesCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("admin.nodeProfiles.title")}</CardTitle>
-      </CardHeader>
+    <FormCard title={t("admin.nodeProfiles.title")}>
       {/* The height of the three rows, so the loader does not shift the page. */}
-      <CardContent className="flex min-h-[7rem] flex-col gap-3">
+      <div className="flex min-h-[7rem] flex-col gap-3">
         {loadError ? (
           <LoadError className="flex-1" message={t("admin.limits.loadError")} error={loadError.cause} onRetry={() => void load()} />
         ) : !settings || !ticks ? (
@@ -124,7 +121,7 @@ export function NodeProfilesCard() {
             {canWrite && <CardActions dirty={dirty} busy={saving} onSave={() => void save()} onCancel={cancel} />}
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </FormCard>
   )
 }

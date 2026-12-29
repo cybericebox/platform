@@ -58,7 +58,7 @@ vi.mock('@/components/notifications/templateTypes', () => ({
   ],
 }))
 
-vi.mock('@/components/ui/select-menu', () => ({
+vi.mock('@ui/controls/select-menu', () => ({
   SelectMenu: ({ value, onChange, options, placeholder }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; placeholder: string }) => (
     <select aria-label={placeholder} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{placeholder}</option>
@@ -89,7 +89,7 @@ vi.mock('@/components/notifications/editor/BlockEditor', () => ({
 }))
 
 // ColorPicker — avoid EyeDropper / canvas
-vi.mock('@/components/notifications/editor/ColorPicker', () => ({
+vi.mock('@ui/templates/editor/ColorPicker', () => ({
   ColorPicker: ({ label, value }: { label?: string; value: string }) => (
     <div data-testid={`color-picker-${label ?? 'unknown'}`}>{value}</div>
   ),
@@ -245,7 +245,7 @@ describe('Email template editor page', () => {
 
     fireEvent.change(radius, { target: { value: '6' } })
     expect(save).toBeEnabled()
-    expect(save).toHaveClass('bg-primary')
+    expect(save).toHaveClass("ib-btn--primary")
     expect(screen.queryByRole('button', { name: 'admin.notif.tpl.publish' })).not.toBeInTheDocument()
 
     fireEvent.click(save)
@@ -279,7 +279,7 @@ describe('Email template editor page', () => {
     render(<Page />)
     await waitFor(() => {
       expect(
-        screen.queryByRole('button', { name: 'admin.notif.tpl.rollback' }),
+        screen.queryByRole('button', { name: 'ui.tpl.versions.restore' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -325,7 +325,7 @@ describe('Email template editor page', () => {
     expect(screen.queryByTestId('block-editor')).not.toBeInTheDocument()
     expect(screen.queryByTestId('subject-wrapper')).not.toBeInTheDocument()
     await choose('admin.notif.versions.title')
-    expect(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'ui.tpl.versions.restore' })).toBeInTheDocument()
   })
 
   it('does NOT show Save or Publish buttons for a published template', async () => {
@@ -447,8 +447,8 @@ describe('Email template editor page', () => {
     expect(screen.queryByTestId('block-editor')).not.toBeInTheDocument()
 
     await choose('admin.notif.versions.title')
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.notif.tpl.rollback' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'ui.tpl.versions.restore' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'ui.tpl.versions.restore' }))
 
     // After rollback to draft: BlockEditor appears with rolled-back block count (0)
     await waitFor(() => {
@@ -464,8 +464,8 @@ describe('Email template editor page', () => {
     vi.mocked(rollbackEmailTemplate).mockResolvedValue(makeDraftTemplate({ Subject: 'Live subject' }))
     render(<Page />)
     await choose('admin.notif.versions.title')
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.notif.tpl.rollback' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'ui.tpl.versions.restore' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'ui.tpl.versions.restore' }))
     await waitFor(() => expect(rollbackEmailTemplate).toHaveBeenCalledWith('tpl-published'))
     expect(await screen.findByRole('button', { name: 'admin.notif.tpl.publish' })).toBeInTheDocument()
   })

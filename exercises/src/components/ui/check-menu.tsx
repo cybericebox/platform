@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { cn } from "@/utils/cn"
 
 export type CheckMenuOption = { value: string; label: string; description?: string; disabled?: boolean }
@@ -32,7 +32,7 @@ export function CheckMenu({ label, values, options, onToggle, disabled, classNam
     <DropdownMenuTrigger asChild>
       <Button type="button" variant="outline" id={id} disabled={disabled} aria-label={label} aria-invalid={invalid} aria-describedby={describedBy} className={cn("h-8 justify-between font-normal pointer-coarse:h-11", className)}>
         <span className="truncate">{triggerContent ?? label}</span>
-        <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-60" />
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 opacity-60" />
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" className={cn("min-w-[var(--radix-dropdown-menu-trigger-width)]", menuClassName)}>

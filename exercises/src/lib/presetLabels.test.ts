@@ -19,6 +19,6 @@ describe("presetLabels", () => {
   })
 
   it("explains the unit and the approval-free frame from the platform settings", () => {
-    expect(unitHelp(RESOURCES_CONFIG)).toBe("1 блок = 0,007 CPU і 32 МіБ памʼяті. Без погодження — до 32 блоків (0,25 CPU, 1 ГіБ). Більше потребує погодження.")
+    expect(unitHelp(RESOURCES_CONFIG)).toBe("1 блок = 0,007 CPU і 32 МіБ памʼяті.\nБез погодження — до 32 блоків (0,25 CPU, 1 ГіБ).\nБільше потребує погодження.")
   })
 })

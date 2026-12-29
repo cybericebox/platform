@@ -64,8 +64,9 @@ export function RoleWizard({ source, onClose, onCreated }: { source?: AccessRole
         </div>
       </div> },
     { key: "rights", title: t("admin.access.tab.rights"), content: <RightsPicker key={kind} kind={kind} catalogue={rights} chosen={chosen} held={held} readOnly={busy} onChange={setChosen} /> },
-    ...(has("roles.grant") && has("users.view") ? [{ key: "people", title: t("admin.access.roles.holders"), content: <UserPicker fill value={people} onChange={setPeople} /> }] : []),
+    ...(has("roles.grant") && has("users.view") ? [{ key: "people", title: t("admin.access.roles.holders"), content: <UserPicker value={people} onChange={setPeople} /> }] : []),
   ]
   return <Wizard title={t("admin.access.roles.newTitle")} steps={steps} submitLabel={t("admin.access.roles.create")} busy={busy} busyLabel={t("busy.creating")} error={error}
+    dirty={name !== (source ? t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) }) : "") || kind !== (source?.Kind ?? "platform") || people.length > 0 || chosen.size !== (source?.Rights.length ?? 0) || !!source?.Rights.some((right) => !chosen.has(right))}
     onSubmit={create} onClose={() => { if (done.current.key) onCreated(done.current.key); else onClose() }} />
 }

@@ -62,7 +62,7 @@ export function losesAccess(before: ExerciseAccess, next: ExerciseAccess): boole
   })
 }
 
-/** GET /api/exercises/access */
-export async function getExerciseAccess(): Promise<ExerciseAccess> {
-  return normalizeAccess(await apiGet<RawAccess | null>("/api/exercises/access"))
+/** GET /api/exercises/access; `eventId`: the event the person came from, listed when they may create modules there. */
+export async function getExerciseAccess(eventId: string | null = null): Promise<ExerciseAccess> {
+  return normalizeAccess(await apiGet<RawAccess | null>(eventId ? `/api/exercises/access?event=${encodeURIComponent(eventId)}` : "/api/exercises/access"))
 }

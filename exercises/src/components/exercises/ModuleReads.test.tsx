@@ -9,7 +9,7 @@ vi.mock("@/api/exercises/flagPolicy", () => ({ getFlagPolicy: vi.fn().mockResolv
 
 function Values({ flagPolicy }: { flagPolicy: boolean }) {
   const form = useForm({ defaultValues: { Variants: [{ Tasks: [{ Check: { Answer: { Values: ["ICE{a}"] } } }] }] } })
-  return <ModuleReadsContext.Provider value={{ flagPolicy, variantStats: true }}>
+  return <ModuleReadsContext.Provider value={{ flagPolicy, variantStats: true, standContent: true }}>
     <FormProvider {...form}><AnswerValues variantIndex={0} taskIndex={0} type="flag" disabled linked={false} /></FormProvider>
   </ModuleReadsContext.Provider>
 }

@@ -8,7 +8,7 @@
  *   PUT    /api/notifications/templates/custom/:id
  *   DELETE /api/notifications/templates/custom/:id
  */
-import type { EmailBodyBlock } from '@/components/notifications/editor/emailBlocks'
+import type { EmailBodyBlock } from '@ui/templates/editor/emailBlocks'
 import { apiDelete, apiGet, apiPost, apiPut } from '@/api/client'
 import type { BroadcastChannel } from '@/api/notifications/broadcasts'
 

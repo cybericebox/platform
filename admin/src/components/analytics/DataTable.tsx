@@ -3,15 +3,15 @@
 import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { Fragment, useMemo, useState, type ReactNode } from "react"
-import { SortTh, TableState, TableWrap, Th } from "@/components/common/DsTable"
-import type { EmptyKind } from "@/components/state-pictures/StatePicture"
-import { SearchInput } from "@/components/ui/search-input"
-import { ColumnsMenu } from "@/components/table/ColumnsMenu"
-import { FilterBar } from "@/components/table/FilterBar"
-import { ResetFilters } from "@/components/table/ResetFilters"
-import type { FilterBag, FilterDef } from "@/components/table/filters"
-import { matchChoice, matchNumber } from "@/components/table/localList"
-import { useTableView } from "@/components/table/view"
+import { SortTh, TableState, TableWrap, Th } from "@ui/table/DsTable"
+import type { EmptyKind } from "@ui/state-pictures/StatePicture"
+import { SearchInput } from "@ui/table/search-input"
+import { ColumnsMenu } from "@ui/table/ColumnsMenu"
+import { FilterBar } from "@ui/table/FilterBar"
+import { ResetFilters } from "@ui/table/ResetFilters"
+import type { FilterBag, FilterDef } from "@ui/table/filters"
+import { matchChoice, matchNumber } from "@ui/table/localList"
+import { useTableView } from "@ui/table/view"
 
 export type Column<Row> = {
   key: string
@@ -36,7 +36,7 @@ export type Column<Row> = {
  * A list that grows with the data is a full table: give it `search` (or its own toolbar and footer). Without them it is a
  * summary of a few fixed rows (a channel, a role): no tools, no count, no empty room, set into the card of its block.
  */
-export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel }: {
+export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, emptyAction, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -49,6 +49,8 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   /** "search" when a search or filter found nothing; the table picture otherwise. */
   emptyPicture?: EmptyKind
   onReset?: () => void
+  /** Offered in a section with nothing in it yet: the way to add the first. */
+  emptyAction?: ReactNode
   minHeight?: number
   ariaLabel: string
   defaultSort?: { field: string; direction: "asc" | "desc" }
@@ -119,7 +121,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   const state = loading ? "loading" : failed ? "error" : sorted.length === 0 ? "empty" : "ready"
   return <TableWrap label={ariaLabel} fill={fill} rows={fill ? 8 : undefined} minHeight={!fill && (full || state !== "ready") ? minHeight : undefined} className={fill ? "min-h-0" : full ? undefined : "ib-table-inset"}
     toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
-    footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: sorted.length })}</span> : undefined}>
+    footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: sorted.length })}</span> : undefined}>
     <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
       <thead>
         <tr>{columns.map((column) => column.sortValue
@@ -127,8 +129,8 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
           : <Th key={column.key} num={column.numeric}>{column.header}</Th>)}{rowActions && <Th className="ib-table__actions"><span className="sr-only">{actionsLabel}</span></Th>}</tr>
       </thead>
       {state !== "ready" && <TableState colSpan={span} kind={state}
-        message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : needle || filtered ? t("admin.table.nothingFound") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
-        picture={needle || filtered ? "search" : emptyPicture} onReset={state !== "empty" ? undefined : needle || filtered ? () => { setFind(""); setBag({}) } : onReset} error={error} onRetry={onRetry} />}
+        message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : needle || filtered ? t("ui.table.nothingFound") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
+        picture={needle || filtered ? "search" : emptyPicture} onReset={state !== "empty" ? undefined : needle || filtered ? () => { setFind(""); setBag({}) } : onReset} action={state === "empty" && !needle && !filtered ? emptyAction : undefined} error={error} onRetry={onRetry} />}
       {state === "ready" && <tbody>
         {sorted.map((row) => {
           const href = rowHref?.(row)

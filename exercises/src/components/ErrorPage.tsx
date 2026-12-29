@@ -7,7 +7,7 @@ import { Check, Copy } from "lucide-react"
 
 import { CREST_SRC } from "@/components/brand/Logo"
 import { FeedbackLink } from "@/components/FeedbackLink"
-import { LoadErrorPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
+import { LoadErrorPicture, NotFoundPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { t } from "@/i18n/t"

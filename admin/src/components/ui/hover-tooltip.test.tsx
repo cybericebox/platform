@@ -146,3 +146,14 @@ describe("HoverTooltip", () => {
     })
   })
 })
+
+describe("HoverTooltip placing", () => {
+  it("is never drawn inside the container of its trigger, and goes into the dialog the trigger is in", () => {
+    const { container, unmount } = render(<div style={{ overflow: "hidden" }}><HoverTooltip text="Explanation" describe><button type="button">Button</button></HoverTooltip></div>)
+    expect(screen.getByRole("tooltip", { hidden: true }).parentElement!.parentElement).toBe(document.body)
+    expect(container).not.toContainElement(screen.getByRole("tooltip", { hidden: true }))
+    unmount()
+    render(<div role="dialog"><HoverTooltip text="Explanation" describe><button type="button">Button</button></HoverTooltip></div>)
+    expect(screen.getByRole("tooltip", { hidden: true }).parentElement).toBe(screen.getByRole("dialog"))
+  })
+})

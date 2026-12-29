@@ -1,8 +1,11 @@
 @import 'tailwindcss';
+/* the shared components of the platform (platform/ui) */
+@source '../../../ui/src';
 @import '../styles/ds-tokens.css';
 @import '../styles/ds-admin-sidebar.css';
 @import '../styles/ds-error-page.css';
 @import '../styles/ds-service-down.css';
+@import '../../../ui/src/button/button.css' layer(components);
 @import '../styles/ds-modal-motion.css';
 @import '../styles/layers.css';
 @import '../styles/topology-console.css';
@@ -12,6 +15,14 @@
 @import '../styles/ds-table.css';
 @import '../styles/ds-page-header.css';
 @import '../styles/ds-pagination.css';
+@import '../../../ui/styles/table-app.css';
+@import '../../../ui/styles/type.css';
+@import '../../../ui/styles/side-menu.css';
+@import '../../../ui/styles/control-look.css';
+@import '../../../ui/styles/page-head.css';
+@import '../../../ui/styles/form-page.css';
+@import '../../../ui/styles/pages.css';
+@import '../../../ui/styles/toast-phone.css';
 @import '../styles/ds-table-app.css';
 @import '../styles/panel.css';
 

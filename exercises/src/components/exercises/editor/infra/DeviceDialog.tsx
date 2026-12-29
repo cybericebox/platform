@@ -1,6 +1,8 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
+import { useContext } from "react"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { X } from "lucide-react"
 import { useWatch, useFormContext } from "react-hook-form"
 import { Button } from "@/components/ui/button"
@@ -54,7 +56,8 @@ export function DeviceDialog({ variantIndex, deviceIndex, section, onSection, on
   // A virtual machine has no service command or ports of ours; a Windows one gets no files or script (the section stays while
   // some are left to remove).
   const vm = kind.Profile === "vm"
-  const sections = DEVICE_SECTIONS.filter((item) => item.id === "ports" ? !vm && (canHavePorts(kind) || kind.ports > 0)
+  const { standContent } = useContext(ModuleReadsContext)
+  const sections = DEVICE_SECTIONS.filter((item) => item.id === "init" && !standContent ? false : item.id === "ports" ? !vm && (canHavePorts(kind) || kind.ports > 0)
     : item.id === "service" ? !vm
     : item.id !== "init" || !vm || kind.System !== "windows" || kind.bootstrap > 0)
   const current = sections.find((item) => item.id === section) ?? sections[0]

@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { Suspense, useEffect, useMemo, useState } from "react"
+import { Suspense, useMemo, useState, useLayoutEffect } from "react"
 import Link from "next/link"
 import { approveProposal, listProposals, rejectProposal, type Proposal, type ProposalStatus } from "@/api/exercises/proposals"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
@@ -15,11 +15,11 @@ import { Field } from "@/components/ui/form-field"
 import { LoadingArea } from "@/components/ui/spinner"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { PageHeader } from "@/components/ui/page-header"
-import type { FilterDef, FilterOption } from "@/components/table/filters"
-import { IndexTable } from "@/components/table/IndexTable"
-import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
-import { Textarea } from "@/components/ui/textarea"
+import type { FilterBag, FilterDef, FilterOption } from "@ui/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
+import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { ERR_EXERCISE_EXISTS, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -71,7 +71,7 @@ function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onCl
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("admin.exPage.dialog.cancel")}</Button>
-          <Button type="button" busy={busy} disabled={!nameValid} onClick={() => void approve()}>{busy ? t("exercises.proposals.approving") : t("exercises.proposals.approve")}</Button>
+          <Button type="button" busy={busy} busyLabel={t("exercises.proposals.approving")} disabled={!nameValid} onClick={() => void approve()}>{t("exercises.proposals.approve")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -109,7 +109,7 @@ function RejectDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClo
 }
 
 const IDENTITY = "module"
-const KEYS = [{ key: IDENTITY, width: 240 }, { key: "event", width: 150 }, { key: "by", width: 140 }, { key: "note", width: 160 }, { key: "status", width: 120 }, { key: "proposed", width: 140 }, { key: "decided", width: 140 }]
+const KEYS = [{ key: IDENTITY, width: 240 }, { key: "catalog", width: 140 }, { key: "event", width: 150 }, { key: "by", width: 140 }, { key: "note", width: 160 }, { key: "status", width: 120 }, { key: "proposed", width: 140 }, { key: "decided", width: 140 }]
 const HIDDEN = ["decided"]
 const TONE: Record<ProposalStatus, BadgeTone> = { pending: "warn", approved: "ok", rejected: "muted" }
 const time = (iso: string | null) => (iso ? Date.parse(iso) : 0)
@@ -120,7 +120,11 @@ const SPEC: LocalSpec<Proposal> = {
   sort: { module: (item) => item.ExerciseName, event: (item) => item.EventName, by: (item) => item.ProposedByName, status: (item) => STATUSES.indexOf(item.Status), proposed: (item) => time(item.ProposedAt), decided: (item) => time(item.DecidedAt) },
   match: { status: (item, cond) => matchChoice([item.Status], cond), event: (item, cond) => matchChoice([item.EventID], cond) },
 }
-const readAll = async () => (await Promise.all(STATUSES.map((status) => listProposals(status)))).flat()
+// The page opens on what waits for a decision.
+const PENDING: FilterBag = { status: { op: "in", v: ["pending"] } }
+// The rows and the filter counts ask together: they share the reads on their way, nothing is kept after them.
+let reading: Promise<Proposal[]> | null = null
+const readAll = () => reading ??= Promise.all(STATUSES.map((status) => listProposals(status))).then((lists) => lists.flat()).finally(() => { reading = null })
 
 function Proposals({ canDecide }: { canDecide: boolean }) {
   const t = useT()
@@ -133,24 +137,23 @@ function Proposals({ canDecide }: { canDecide: boolean }) {
     { key: "event", label: t("exercises.proposals.col.event"), type: "choice", ops: ["in"], options: events },
   ], [t, events])
   const list = useIndexList<Proposal>({
-    table: "catalog.proposals", columns: KEYS, hidden: HIDDEN, identity: IDENTITY, defs, defaultSort: { key: "proposed", dir: "desc" }, rowId: (item) => item.ID,
+    table: "catalog.proposals", columns: KEYS, hidden: HIDDEN, identity: IDENTITY, defs, defaultSort: { key: "proposed", dir: "desc" }, defaultBag: PENDING, rowId: (item) => item.ID,
     fetch: async (query) => {
       const all = await readAll()
       setEvents([...new Map(all.map((item) => [item.EventID, item.EventName]))].map(([value, label]) => ({ value, label: label || value })))
       return localPage(all, query, SPEC)
     },
   })
-  // The page opens on what waits for a decision, unless the address names its own filter.
-  useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has("f.status")) list.setBag({ status: { op: "in", v: ["pending"] } })
+  // Set unless the address names its own filter.
+  // Before the first paint: the chip is there with the page, not after it.
+  useLayoutEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("f.status")) list.setBag(PENDING)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, [])
   const date = (iso: string | null) => iso ? <time dateTime={iso}>{formatExerciseDateTime(iso)}</time> : "—"
   const cells: Record<string, Omit<ColumnDef<Proposal>, "key" | "width">> = {
-    module: { label: t("exercises.proposals.col.exercise"), sort: "module", cell: (item) => <span className="flex min-w-0 flex-col">
-      <Link href={exerciseHref(item.ExerciseID)} className="ib-table__name truncate hover:underline" data-overflow-tip={item.ExerciseName}>{item.ExerciseName}</Link>
-      {item.CatalogExerciseID && <Link href={exerciseHref(item.CatalogExerciseID)} className="text-xs text-primary hover:underline">{t("exercises.proposals.openCatalog")}</Link>}
-    </span> },
+    module: { label: t("exercises.proposals.col.exercise"), sort: "module", cell: (item) => <Link href={exerciseHref(item.ExerciseID)} className="ib-table__name block truncate hover:underline" data-overflow-tip={item.ExerciseName}>{item.ExerciseName}</Link> },
+    catalog: { label: t("exercises.proposals.col.catalog"), cell: (item) => item.CatalogExerciseID ? <Link href={exerciseHref(item.CatalogExerciseID)} className="text-primary hover:underline">{t("exercises.proposals.openCatalog")}</Link> : "—" },
     event: { label: t("exercises.proposals.col.event"), sort: "event", cell: (item) => <span data-overflow-tip={item.EventName}>{item.EventName}</span> },
     by: { label: t("exercises.proposals.col.by"), sort: "by", cell: (item) => item.ProposedByName || "—" },
     note: { label: t("exercises.proposals.col.note"), cell: (item) => { const note = [item.Note, item.DecisionNote && t("exercises.proposals.decisionNoteLine", { note: item.DecisionNote })].filter(Boolean).join(" · "); return <span data-overflow-tip={note}>{note || "—"}</span> } },
@@ -169,16 +172,16 @@ function Proposals({ canDecide }: { canDecide: boolean }) {
     )}
     <IndexTable<Proposal> bare list={list} columns={KEYS.map((column) => ({ ...column, ...cells[column.key] }))} identity={IDENTITY} title={t("exercises.nav.proposals")} rowId={(item) => item.ID} rowLabel={(item) => item.ExerciseName}
       defs={defs} facets={async (def, others) => localFacets(await readAll(), def, others, SPEC)}
-      searchLabel={t("exercises.proposals.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("exercises.proposals.empty.pending")} errorLabel={t("exercises.proposals.loadError")}
+      searchLabel={t("exercises.proposals.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("exercises.proposals.empty.pending")} errorLabel={t("exercises.proposals.loadError")}
       actionsLabel={t("exercises.proposals.col.actions")} actionsWidth={190}
       rowActions={canDecide ? (item) => item.Status === "pending" && <span className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => setRejecting(item)}>{t("exercises.proposals.reject")}</Button>
         <Button type="button" onClick={() => setApproving(item)}>{t("exercises.proposals.approve")}</Button>
       </span> : undefined} />
     {approving && <ApproveDialog proposal={approving} onClose={() => setApproving(null)}
-      onDone={(proposal) => { setApproving(null); setApproved(proposal); list.reload(); toast.success(t("exercises.proposals.approvedToast")) }} />}
+      onDone={(proposal) => { setApproving(null); setApproved(proposal); reading = null; list.reload(); toast.success(t("exercises.proposals.approvedToast")) }} />}
     {rejecting && <RejectDialog proposal={rejecting} onClose={() => setRejecting(null)}
-      onDone={() => { setRejecting(null); list.reload(); toast.success(t("exercises.proposals.rejectedToast")) }} />}
+      onDone={() => { setRejecting(null); reading = null; list.reload(); toast.success(t("exercises.proposals.rejectedToast")) }} />}
   </div>
 }
 

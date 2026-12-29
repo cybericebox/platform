@@ -136,7 +136,7 @@ export function DeviceImageField({ variantIndex, deviceIndex, disabled, compact 
     control_ = <div className={cn(CONTROL, "border-border")}>
       {pushing ? <Spinner size="sm" /> : <FileArchive aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
       <span className="min-w-0 flex-1 truncate">{pushing ? t("exercises.image.pushing") : fileName}</span>
-      {!pushing && <span className="font-mono text-xs tabular-nums text-muted-foreground">{t("exercises.image.percent", { percent: progress.percent })}</span>}
+      {!pushing && <span className="text-xs tabular-nums text-muted-foreground">{t("exercises.image.percent", { percent: progress.percent })}</span>}
       <IconButton label={t("exercises.image.cancelUpload")} onClick={() => store.cancel(deviceId)}><X aria-hidden="true" className="h-4 w-4" /></IconButton>
       {!pushing && <div role="progressbar" aria-label={t("exercises.image.uploading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}
         className="h-1 basis-full overflow-hidden rounded-full bg-border">
@@ -151,7 +151,7 @@ export function DeviceImageField({ variantIndex, deviceIndex, disabled, compact 
         ? <Spinner size="sm" />
         : <HoverTooltip text={t("exercises.image.queuedTip")}><span className="inline-flex text-[var(--ib-warn)]"><Clock aria-hidden="true" className="h-4 w-4" /></span></HoverTooltip>}
       <span className="min-w-0 flex-1 truncate">{queued.file.name}</span>
-      <span className="text-xs text-muted-foreground">{checking ? t("exercises.image.checking") : <span className="font-mono tabular-nums">{formatBytes(queued.file.size)}</span>}</span>
+      <span className="text-xs text-muted-foreground">{checking ? t("exercises.image.checking") : <span className="tabular-nums">{formatBytes(queued.file.size)}</span>}</span>
       <IconButton label={t("exercises.image.removeFile")} onClick={() => store.unqueue(deviceId)}><X aria-hidden="true" className="h-4 w-4" /></IconButton>
     </div>
     under = checking ? null : <>

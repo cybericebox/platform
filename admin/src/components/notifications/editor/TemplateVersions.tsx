@@ -1,20 +1,14 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { getLocale } from "@/lib/language"
 import { useEffect, useState } from "react"
-import Link from "next/link"
-import { listEmailTemplates } from "@/api/notifications/emailTemplates"
-import { listInAppTemplates } from "@/api/notifications/inAppTemplates"
+import { getEmailTemplate, listEmailTemplates } from "@/api/notifications/emailTemplates"
+import { getInAppTemplate, listInAppTemplates } from "@/api/notifications/inAppTemplates"
 import { statusLabelKey } from "@/lib/templateStatus"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { StatusPill } from "@/components/notifications/StatusPill"
-import { LoadingArea } from "@/components/ui/spinner"
-import { EmptyState } from "@/components/ui/empty-state"
-import { LoadError } from "@/components/ui/load-error"
-import { VersionDiffDialog } from "./VersionDiffDialog"
+import { VersionsDialog } from "@ui/templates/versions/VersionsDialog"
+import { emailLines, inAppLines, lineDiff } from "@ui/templates/versions/templateDiff"
+import { diffLabels } from "@ui/templates/versions/diffLabels"
 
 type Version = {
   ID: string
@@ -43,10 +37,6 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [restoreSource, setRestoreSource] = useState<Version | null>(null)
-  const [restoring, setRestoring] = useState(false)
-  const [restoreError, setRestoreError] = useState(false)
-  const [diffId, setDiffId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open || !notificationType) return
@@ -64,62 +54,13 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
     return () => { active = false }
   }, [channel, notificationType, open, refreshKey, attempt])
 
-  async function restore() {
-    if (!restoreSource || restoring || busy) return
-    setRestoring(true)
-    setRestoreError(false)
-    try {
-      if (await onRestore(restoreSource.ID)) {
-        setRestoreSource(null)
-        onOpenChange(false)
-      } else {
-        setRestoreError(true)
-      }
-    } finally {
-      setRestoring(false)
-    }
-  }
+  const diff = (id: string) => channel === "email"
+    ? Promise.all([getEmailTemplate(id), getEmailTemplate(currentId)]).then(([a, b]) => lineDiff(emailLines(a, diffLabels(t).email), emailLines(b, diffLabels(t).email)))
+    : Promise.all([getInAppTemplate(id), getInAppTemplate(currentId)]).then(([a, b]) => lineDiff(inAppLines(a, diffLabels(t).inApp), inAppLines(b, diffLabels(t).inApp)))
 
-  return <>
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="max-w-2xl">
-      <DialogHeader><DialogTitle>{t("admin.notif.versions.title")}</DialogTitle></DialogHeader>
-      <div className="min-h-40">
-        {loadError && <LoadError message={t("admin.notif.versions.loadError")} error={loadError.cause} compact onRetry={() => { setLoadError(null); setVersions(null); setAttempt((key) => key + 1) }} />}
-        {!loadError && versions === null && <LoadingArea compact label={t("admin.loading")} />}
-        {!loadError && versions?.length === 0 && <EmptyState picture="doc" message={t("admin.notif.versions.empty")} />}
-        {!loadError && versions?.map((version) => <div key={version.ID} className="flex flex-wrap items-center gap-3 border-b border-border py-2.5 last:border-b-0">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusPill status={version.Status} label={t(statusLabelKey(version.Status))} />
-              <span className="text-xs text-muted-foreground">{new Date(version.PublishedAt ?? version.UpdatedAt).toLocaleString(getLocale())}</span>
-            </div>
-            <p className="mt-1 truncate text-sm text-foreground">{channel === "email" ? version.Subject : version.Title}</p>
-          </div>
-          {version.ID === currentId
-            ? <span className="text-xs font-medium text-muted-foreground">{t("admin.notif.versions.current")}</span>
-            : <Link href={`/notifications/templates/${channel}/detail?id=${version.ID}`} className="text-xs font-medium text-primary hover:underline">{t("admin.notif.versions.open")}</Link>}
-          {version.ID !== currentId && <Button type="button" variant="outline" onClick={() => setDiffId(version.ID)}>{t("admin.notif.diff.action")}</Button>}
-          {canWrite && version.Status !== "draft" && <Button type="button" variant="outline" disabled={busy || restoring}
-            onClick={() => { setRestoreError(false); setRestoreSource(version) }}>
-            {t("admin.notif.tpl.rollback")}
-          </Button>}
-        </div>)}
-      </div>
-      </DialogContent>
-    </Dialog>
-
-    <VersionDiffDialog channel={channel} versionId={diffId} currentId={currentId} onClose={() => setDiffId(null)} />
-
-    <ConfirmDialog open={restoreSource !== null} onCancel={() => { if (!restoring) setRestoreSource(null) }}
-      busy={restoring} busyLabel={t("busy.restoring")} disabled={busy} error={restoreError ? t("admin.notif.versions.restoreError") : null}
-      title={t("admin.notif.versions.restoreTitle")}
-      description={t(versions?.some((version) => version.Status === "draft")
-        ? "admin.notif.versions.restoreDescription"
-        : "admin.notif.versions.restoreDescriptionNoDraft")}
-      cancelLabel={t("admin.notif.tpl.cancel")} confirmLabel={t("admin.notif.tpl.rollback")}
-      onConfirm={() => void restore()}>
-      {dirty && <p className="text-sm text-destructive">{t("admin.notif.versions.unsavedWarning")}</p>}
-    </ConfirmDialog>
-  </>
+  return <VersionsDialog open={open} onOpenChange={onOpenChange} currentId={currentId} canWrite={canWrite} dirty={dirty} busy={busy} onRestore={onRestore} diff={diff}
+    versions={versions && versions.map((version) => ({ ...version, Heading: (channel === "email" ? version.Subject : version.Title) ?? "" }))}
+    loadError={loadError} onRetry={() => { setLoadError(null); setVersions(null); setAttempt((key) => key + 1) }}
+    hrefFor={(id) => `/notifications/templates/${channel}/detail?id=${id}`}
+    status={(status) => <StatusPill status={status} label={t(statusLabelKey(status))} />} />
 }

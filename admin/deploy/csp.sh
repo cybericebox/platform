@@ -7,7 +7,7 @@
 # listed in script-src. Sources of inline scripts:
 #   1. the <script> elements in out/*.html (Next bootstrap + RSC payload + theme boot script);
 #   2. scripts the client creates at runtime (the Google Analytics boot, via next/script). The build
-#      step (scripts/csp-inline.mjs) writes their text, with placeholders, to _csp/*.txt; the
+#      step (deploy/csp-inline.mjs of the platform) writes their text, with placeholders, to _csp/*.txt; the
 #      substitution step has filled them in by now, so the hash matches what the browser executes.
 # nginx limits one config string to 4096 bytes, and a site-wide list of hashes is longer than that, so
 # each page gets its own hash list through an nginx map keyed by the request URI (conf.d/csp-map.conf),

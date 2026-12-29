@@ -2,13 +2,13 @@ import { t } from "@/i18n/t"
 import type { Broadcast } from "@/api/notifications/broadcasts"
 
 export function broadcastChannelLabel(channel: string): string {
-  const key = `admin.notif.broadcast.channel.${channel}`
+  const key = `ui.notif.broadcast.channel.${channel}`
   const label = t(key)
   return label === key ? channel : label
 }
 
 export function broadcastStatusLabel(status: string): string {
-  const key = `admin.notif.broadcast.status.${status}`
+  const key = `ui.notif.broadcast.status.${status}`
   const label = t(key)
   return label === key ? status : label
 }
@@ -25,5 +25,5 @@ export function broadcastHeading(broadcast: Pick<Broadcast, "Subject" | "InAppTi
 
 /** Sample value of a variable for previews; event_* are empty in a platform broadcast. */
 export function broadcastSample(name: string): string {
-  return name.startsWith("event_") ? "" : t(`admin.notif.broadcast.sample.${name}`)
+  return name.startsWith("event_") ? "" : t(`ui.notif.broadcast.sample.${name}`)
 }

@@ -4,7 +4,8 @@ export type ServiceStatus = "up" | "suspect" | "down"
 
 let status: ServiceStatus = "up"
 const listeners = new Set<(status: ServiceStatus) => void>()
-const restoredListeners = new Set<() => void>()
+// wasDown: the outage was confirmed (the modal showed); false: one failed call, and the probe then answered.
+const restoredListeners = new Set<(wasDown: boolean) => void>()
 
 export function isServiceDown(): boolean {
   return status !== "up"
@@ -28,10 +29,11 @@ export function confirmServiceUnavailable(): void {
 
 export function reportServiceAvailable(): void {
   if (status === "up") return
+  const wasDown = status === "down"
   status = "up"
   listeners.forEach((listener) => listener(status))
   // A copy: a listener that re-subscribes while running must not be called again in this pass.
-  Array.from(restoredListeners).forEach((listener) => listener())
+  Array.from(restoredListeners).forEach((listener) => listener(wasDown))
 }
 
 export function subscribeServiceStatus(listener: (status: ServiceStatus) => void): () => void {
@@ -39,7 +41,7 @@ export function subscribeServiceStatus(listener: (status: ServiceStatus) => void
   return () => listeners.delete(listener)
 }
 
-export function onServiceRestored(listener: () => void): () => void {
+export function onServiceRestored(listener: (wasDown: boolean) => void): () => void {
   restoredListeners.add(listener)
   return () => restoredListeners.delete(listener)
 }

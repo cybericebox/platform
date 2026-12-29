@@ -95,7 +95,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
       {typeof listError?.message === "string" && <FieldError path={conditionsPath} />}
       {!disabled && <div>
         <Button type="button" variant="outline" aria-disabled={state.length >= MAX_CONDITIONS || undefined} onClick={() => { if (state.length < MAX_CONDITIONS) add() }}>
-          <Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.state.addCondition")}
+          <Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.state.addCondition")}
         </Button>
       </div>}
     </div>

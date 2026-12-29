@@ -31,7 +31,7 @@ describe("Button busy", () => {
     const { container, rerender } = render(<Button busy={false} busyLabel="Saving…">Save</Button>)
     const crest = container.querySelector("img")
     expect(crest).toHaveAttribute("src", CREST_SRC)
-    expect(crest?.closest("[aria-hidden='true']")?.parentElement).toHaveClass("invisible")
+    expect(crest?.closest(".ib-btn__face")).toHaveAttribute("aria-hidden", "true")
 
     rerender(<Button busy busyLabel="Saving…">Save</Button>)
     expect(container.querySelector("img")).toBe(crest)
@@ -47,6 +47,15 @@ describe("Button busy", () => {
   it("SaveButton says 'Saving' while saving", () => {
     render(<SaveButton dirty busy>admin.common.save</SaveButton>)
     expect(screen.getByRole("button", { name: "Зберігаємо…" })).toBeDisabled()
+  })
+})
+
+describe("Icon button busy", () => {
+  it("shows only the crest in the icon's place and keeps naming the operation", () => {
+    const { container } = render(<Button size="icon" busy busyLabel="Opening…" aria-label="Open"><svg data-testid="icon" /></Button>)
+    expect(screen.queryByTestId("icon")).not.toBeInTheDocument()
+    expect(container.querySelector(".crest-loader")).toBeInTheDocument()
+    expect(container.querySelector(".sr-only")).toHaveTextContent("Opening…")
   })
 })
 

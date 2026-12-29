@@ -12,7 +12,7 @@ describe("console frame", () => {
   })
 
   it("the container CSP builds the same labs domain with the same rule, with no blob: and no broader wildcard", () => {
-    const shell = execFileSync("sh", ["-c", ". ./deploy/base-domain.sh; base_domain_host labs"], { env: { ...process.env, NEXT_PUBLIC_DOMAIN: "example.test" } }).toString().trim()
+    const shell = execFileSync("sh", ["-c", ". ../deploy/base-domain.sh; base_domain_host labs"], { env: { ...process.env, NEXT_PUBLIC_DOMAIN: "example.test" } }).toString().trim()
     expect(shell).toBe(labsHost("example.test"))
     expect(frameSrcLine()).toEqual(['frame_src="https://*.$(base_domain_host labs)"'])
     const line = frameSrcLine()[0]

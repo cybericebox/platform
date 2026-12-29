@@ -81,7 +81,7 @@ function NodeCard({ topology, status, nodeKey, actions, onClose }: {
   return <SidePanel title={device.Name} subtitle={deviceKindText(device)} onClose={onClose} footer={device.Type === "node" ? <>
     <div className="flex items-center gap-1">
       {web && <HoverTooltip text={t("ed.d.dev.openWebNamed", { device: device.Name })}>
-        <span><Button type="button" variant="outline" size="icon" disabled={!ready || actions.openingKey !== null} busy={actions.openingKey === `${web.Device}:${web.Port}`}
+        <span><Button type="button" variant="outline" size="icon" disabled={!ready || actions.openingKey !== null} busy={actions.openingKey === `${web.Device}:${web.Port}`} busyLabel={t("ed.d.dev.openingWeb")}
           aria-label={t("ed.d.dev.openWebNamed", { device: device.Name })} onClick={() => actions.openWeb(web.Device, web.Port)}><ExternalLink aria-hidden="true" size={16} /></Button></span>
       </HoverTooltip>}
       {hasConsole(device) && <HoverTooltip text={actions.consoleReason || t("ed.d.dev.openConsoleNamed", { device: device.Name })}>
@@ -89,7 +89,7 @@ function NodeCard({ topology, status, nodeKey, actions, onClose }: {
           aria-label={t("ed.d.dev.openConsoleNamed", { device: device.Name })} onClick={() => actions.openConsole(device.Name)}><Terminal aria-hidden="true" size={16} /></Button></span>
       </HoverTooltip>}
     </div>
-    <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
+    <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} />{t("admin.exLive.reset")}</Button>
   </> : undefined}>
     <SummaryList rows={rows} />
   </SidePanel>
@@ -113,7 +113,7 @@ export function SchemaFull({ open, onClose, topology, status, actions }: {
           <DialogPrimitive.Title className="text-base font-semibold text-foreground">{t("ed.d.schema.title")}</DialogPrimitive.Title>
           <span className="hidden text-sm text-muted-foreground sm:inline">{t("ed.d.schema.ready", { ready, total: topology.Devices.length })}</span>
           <span className="grow" />
-          <DialogPrimitive.Close asChild><Button type="button" variant="outline"><X aria-hidden="true" size={16} className="mr-1.5" />{t("ed.d.close")}</Button></DialogPrimitive.Close>
+          <DialogPrimitive.Close asChild><Button type="button" variant="outline"><X aria-hidden="true" size={16} />{t("ed.d.close")}</Button></DialogPrimitive.Close>
         </header>
         <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
           <div className="relative min-h-0 min-w-0 flex-1"><SchemaView topology={topology} status={status} selected={selected} onSelect={setSelected} /></div>

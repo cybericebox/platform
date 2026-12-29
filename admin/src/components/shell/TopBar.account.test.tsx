@@ -4,7 +4,7 @@ import { TopBar } from "./TopBar"
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }), useSelectedLayoutSegment: () => null, useSearchParams: () => new URLSearchParams() }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ role: null, me: null, can: () => false, permissions: [] }) }))
-vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@ui/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 
 describe("TopBar without an account", () => {

@@ -66,6 +66,19 @@ async function filterByState(state: string) {
 }
 
 describe("agents page", () => {
+  it("opens the form by the address only for someone who may add an agent", async () => {
+    window.history.replaceState(null, "", "/agents?add=1")
+    serve([agent()])
+    permissions = ["infrastructure.read"]
+    const { unmount } = render(<AgentsPage />)
+    await row("Київ")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    unmount()
+    permissions = ["infrastructure.read", "infrastructure.write"]
+    render(<AgentsPage />)
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
   it("lists agents with status, source, tenant, capacity and features", async () => {
     serve([agent(), agent({ ID: "a2", Name: "Львів", Source: "env", Priority: 20, Features: null, Connected: false })])
     render(<AgentsPage />)

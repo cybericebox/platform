@@ -1,0 +1,18 @@
+# context: the platform root
+**
+!package.json
+!package-lock.json
+!ui
+!deploy
+!tsconfig.base.json
+!id/package.json
+!admin/package.json
+!exercises/package.json
+!event/package.json
+!exercises
+**/node_modules
+**/.next
+**/out
+**/out-en
+**/.env*
+**/*.tsbuildinfo
