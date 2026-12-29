@@ -338,7 +338,7 @@ function ProfileShell() {
                 <item.icon className="h-5 w-5 shrink-0 text-dim" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{t(item.label)}</span>
-                  <span className="block truncate text-xs text-dim">
+                  <span className="block text-xs text-dim">
                     {t(item.desc)}
                   </span>
                 </span>
