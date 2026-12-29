@@ -10,7 +10,7 @@ const sheets = (readdirSync(src, {recursive: true}) as string[]).filter(file => 
 // Rules that draw a shared control itself (not something inside it) and set its height.
 function heights(file: string): {selector: string; value: string}[] {
     return [...read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => {
-        const ownsControl = selector.split(",").some(part => /(\.ib-btn|\.ib-icon-btn|\.ib-input|\.event-manage-input)(--[a-z-]+|\[[^\]]*\]|:[a-z-]+(\([^)]*\))?|\.[a-z-]+)*\s*$/.test(part.trim()) && !/textarea/.test(part.replace(/:not\(textarea\)/g, "")));
+        const ownsControl = selector.split(",").some(part => /(\.ib-btn|\.ib-icon-btn|\.ib-input|\.event-manage-input)(--[a-z]+(?:-[a-z]+)*|\[[^\]]*\]|:[a-z]+(?:-[a-z]+)*(\([^)]*\))?|\.[a-z]+(?:-[a-z]+)*)*\s*$/.test(part.trim()) && !/textarea/.test(part.replace(/:not\(textarea\)/g, "")));
         if (!ownsControl) return [];
         return [...body.matchAll(/(?<![-\w])(?:min-|max-)?height\s*:\s*([^;}!]+)/g)].map(match => ({selector: selector.trim(), value: match[1].trim()}));
     });

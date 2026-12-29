@@ -23,7 +23,7 @@ describe("one look of the controls", () => {
     });
 
     it("has no sheet that gives a field or a list its own corner or text size", () => {
-        const own = /(\.ib-input|\.event-manage-input|\.event-select|\.event-date-picker__trigger)(--[a-z-]+|\[[^\]]*\]|:[a-z-]+(\([^)]*\))?|\.[a-z-]+)*\s*$/;
+        const own = /(\.ib-input|\.event-manage-input|\.event-select|\.event-date-picker__trigger)(--[a-z]+(?:-[a-z]+)*|\[[^\]]*\]|:[a-z]+(?:-[a-z]+)*(\([^)]*\))?|\.[a-z]+(?:-[a-z]+)*)*\s*$/;
         // A field drawn inside a frame has none of its own; a touch screen needs 16px, or the phone zooms in.
         const allowed = /^(0|inherit|16px|var\(--ib-control-r\)|var\(--ib-control-fs\)|.*var\(--ib-control-fs\).*|inherit)$/;
         const wrong = SITES.flatMap(dir => files(dir, ".css")).flatMap(file => [...read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => {

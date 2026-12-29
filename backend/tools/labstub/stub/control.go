@@ -46,6 +46,9 @@ func (s *Stub) ServeControl(ctx context.Context) error {
 	}
 	defer func() { _ = os.Remove(path) }()
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The answer may repeat the command: it is plain text, never a page.
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		answer, commandErr := s.Command(r.URL.Query()["arg"])
 		if commandErr != nil {
 			w.WriteHeader(http.StatusBadRequest)

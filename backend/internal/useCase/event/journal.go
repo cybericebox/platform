@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -257,7 +258,10 @@ func (u *EventUseCase) ListEventJournal(ctx context.Context, eventID uuid.UUID, 
 	if f.Page == 0 {
 		limit++ // one more row says whether a next page follows
 	}
-	rows, err := u.journal.List(ctx, eventID, filter, int32(limit)) //nolint:gosec // the page size is bounded above
+	if limit > math.MaxInt32 {
+		limit = journalMaxPage
+	}
+	rows, err := u.journal.List(ctx, eventID, filter, int32(limit)) //nolint:gosec // bounded above
 	if err != nil {
 		return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the event journal").Err()
 	}
