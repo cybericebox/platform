@@ -38,7 +38,7 @@ const flag = () => screen.getByLabelText("Відповідь") as HTMLInputEleme
 const keys = () => api.submit.mock.calls.map(call => call[3]);
 async function send(answer: string) {
     fireEvent.change(flag(), {target: {value: answer}});
-    await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
+    await act(async () => {fireEvent.click(screen.getByRole("button", {name: /^Надіслати/}));});
 }
 
 describe("answer retry after an overloaded server", () => {

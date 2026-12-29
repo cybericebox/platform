@@ -70,6 +70,43 @@ describe("trackApiFetch", () => {
     });
 });
 
+describe("a read of the API", () => {
+    const json = {headers: {Accept: "application/json"}};
+    const hanging = () => trackApiFetch((_, init) => new Promise((resolve, reject) => {
+        setTimeout(() => resolve(new Response("{}")), 25_000);
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    }), "https://api.test");
+
+    it("that is only slow is waited for", async () => {
+        vi.useFakeTimers();
+        const answer = hanging()("https://api.test/api/x", json);
+        await vi.advanceTimersByTimeAsync(25_000);
+        expect((await answer).status).toBe(200);
+        expect(getServiceStatus()).toBe("up");
+    });
+
+    it("with no answer in half a minute fails; a report has no limit", async () => {
+        vi.useFakeTimers();
+        const never = trackApiFetch((_, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason))), "https://api.test");
+        const answer = expect(never("https://api.test/api/x", json)).rejects.toMatchObject({name: "TimeoutError"});
+        let settled = false;
+        void never("https://api.test/api/events/e1/manage/analytics/overview", json).finally(() => { settled = true; });
+        await vi.advanceTimersByTimeAsync(30_000);
+        await answer;
+        expect(settled).toBe(false);
+        expect(getServiceStatus()).toBe("suspect");
+    });
+
+    it("that the server keeps refusing as busy is answered within eight seconds, repeats included", async () => {
+        vi.useFakeTimers();
+        const busy = vi.fn(async () => new Response("", {status: 503, headers: {"Retry-After": "5"}}));
+        const answer = trackApiFetch(busy, "https://api.test")("https://api.test/api/x", json);
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect((await answer).status).toBe(503);
+        expect(busy).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe("EventServiceStatusGate", () => {
     it("shows over the page after a failed confirmation and hides on recovery", async () => {
         vi.useFakeTimers();
@@ -204,7 +241,7 @@ describe("EventServiceStatusGate", () => {
     });
 
     it("renders the /manage frame with the modal when the server-side event fetch failed", () => {
-        navigation.pathname = "/manage/teams";
+        navigation.pathname = "/manage/participants";
         const html = renderToStaticMarkup(withQuery(<AppShell event={null} unavailable><p>page</p></AppShell>));
         expect(html).toContain("ib-admin-shell");
         expect(html).toContain('role="alertdialog"');

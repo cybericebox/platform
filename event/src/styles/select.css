@@ -9,7 +9,7 @@
 .ib-select>select.ib-input{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer}
 .ib-select>svg{position:absolute;right:10px;top:50%;width:16px;height:16px;margin-top:-8px;color:var(--ib-dim);pointer-events:none;
   stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ib-select--sm>select.ib-input{height:var(--ib-control-h);font-size:var(--ib-fs-13)}
+.ib-select--sm>select.ib-input{font-size:var(--ib-control-fs)}
 .ib-select--inline{width:auto}
 .ib-select>select:disabled{cursor:not-allowed}
 .ib-select>select:disabled~svg{color:var(--ib-faint)}
@@ -22,12 +22,26 @@
 .ib-select__trigger[aria-expanded="true"]{outline:2px solid var(--ib-action);outline-offset:-1px;border-color:var(--ib-action)}
 
 .ib-listbox{list-style:none;margin:var(--ib-1) 0 0;padding:var(--ib-1);min-width:200px;max-height:264px;overflow:auto;
-  background:var(--ib-raised);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);box-shadow:var(--ib-shadow-overlay)}
-.ib-listbox__opt{display:flex;align-items:center;gap:10px;min-height:var(--ib-control-h);padding:0 10px;border-radius:var(--ib-r-sm);color:var(--ib-ink);font-size:var(--ib-fs-14);cursor:pointer}
+  background:var(--ib-raised);border:1px solid var(--ib-line);border-radius:var(--ib-popup-r);box-shadow:var(--ib-shadow-overlay)}
+.ib-listbox__opt{display:flex;align-items:center;gap:10px;min-height:var(--ib-control-h);padding:0 10px;border-radius:var(--ib-r-sm);color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-regular);cursor:pointer}
 .ib-listbox__opt:hover,.ib-listbox__opt.is-active,.ib-listbox__opt[data-highlighted]{background:var(--ib-soft)}
 .ib-listbox__opt[aria-disabled="true"],.ib-listbox__opt[data-disabled]{color:var(--ib-faint);cursor:not-allowed;background:none}
 .ib-listbox__opt .ib-num{margin-left:auto;padding-left:var(--ib-2);flex:none;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .ib-listbox__opt:hover .ib-num,.ib-listbox__opt.is-active .ib-num{color:var(--ib-body)}
 
+/* A menu whose rows say what they do: a title with its help right under it, the icon on the line of the title. */
+.ib-listbox.ib-menu-desc{display:flex;flex-direction:column;gap:4px;width:300px;max-width:calc(100vw - 16px);max-height:none;margin:0;padding:8px}
+.ib-menu-desc__row{display:flex;flex:none;align-items:flex-start;gap:12px;padding:12px;border-radius:8px;color:var(--ib-ink);text-align:left;text-decoration:none;cursor:pointer;outline:none}
+.ib-menu-desc__row:is(:hover,:focus,:active,:visited),.ib-menu-desc__row :is(b,small){text-decoration:none}
+.ib-menu-desc__row:hover,.ib-menu-desc__row[data-highlighted]{background:var(--ib-soft);color:var(--ib-ink)}
+.ib-menu-desc .ib-menu-desc__row:is(:focus,:focus-visible){outline:none}
+.ib-menu-desc[data-keys] .ib-menu-desc__row:focus{outline:2px solid var(--ib-action);outline-offset:-2px}
+.ib-menu-desc__row>svg{width:20px;height:20px;flex:none;margin:0}
+.ib-menu-desc__row>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ib-menu-desc__row b{margin:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);line-height:20px}
+.ib-menu-desc__row small{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13);line-height:18px}
+
 /* Portal menus must clear sticky board headers and form fields, including in native dialogs. */
 .event-select__menu{z-index:80}
+/* A quiet first line of a menu: whom its actions are for. */
+.event-menu-heading{padding:var(--ib-1) var(--ib-2) var(--ib-2);border-bottom:1px solid var(--ib-line);margin-bottom:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}

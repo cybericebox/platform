@@ -27,6 +27,35 @@
 .event-pp-dates dd{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-13)}
 .event-pp-link{color:var(--ib-ink);text-decoration:underline;text-underline-offset:3px}
 
+/* One line about who this is, then two columns. */
+.event-pp-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-4);min-width:0}
+.event-pp-head__name{font-size:var(--ib-fs-20,20px);font-weight:var(--ib-w-semibold);color:var(--ib-ink);overflow-wrap:anywhere}
+.event-pp-head__note{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-pp-head__score{display:flex;flex-wrap:wrap;gap:var(--ib-2) var(--ib-6);margin:0 0 0 auto;font-size:var(--ib-fs-13)}
+.event-pp-head__score div{display:flex;align-items:baseline;gap:var(--ib-2)}
+.event-pp-head__score dt{color:var(--ib-dim)}
+.event-pp-head__score dd{margin:0;color:var(--ib-ink);font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
+.event-pp-columns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--ib-5) var(--ib-8);align-items:start}
+.event-pp-column{display:grid;gap:var(--ib-5);align-content:start;min-width:0}
+.event-pp-column:empty{display:none}
+.event-pp-columns:has(>.event-pp-column:empty){grid-template-columns:minmax(0,1fr)}
+@media(max-width:960px){.event-pp-columns{grid-template-columns:minmax(0,1fr)}}
+.event-pp-head__score .event-pp-head__rate{color:var(--ib-dim);font-weight:var(--ib-w-regular)}
+/* Sections are told apart by space and one line, not by cards. */
+.event-participation .event-pp-card{border:0;border-radius:0;background:none}
+.event-participation .event-pp-card__head{padding:0 0 var(--ib-2)}
+.event-participation .event-pp-card__body{padding:0}
+.event-participation .event-pp-card__foot{padding:var(--ib-3) 0 0}
+.event-participation .event-pp-table th:first-child,.event-participation .event-pp-table td:first-child{padding-left:0}
+.event-participation .event-pp-table th:last-child,.event-participation .event-pp-table td:last-child{padding-right:0}
+.event-participation .event-pp-table__scroll--solves{min-height:0}
+.event-participation .event-pp-table tr:last-child td{border-bottom:1px solid var(--ib-line)}
+.event-participation .event-pp-card .event-analytics-chart{padding:0}
+.event-participation .event-pp-card>.event-pp-card__body>.event-block-state{height:auto!important;min-height:160px}
+.event-participation .event-pp-danger{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--ib-3);padding:0;border:0;background:none}
+.event-pp-own-menu__danger{color:var(--ib-danger);cursor:pointer}
+.event-line__actions,.event-line>.event-fairplay-reports__actions{display:flex;align-items:center;gap:var(--ib-2);margin-left:auto}
+
 .event-pp-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-5)}
 .event-pp-charts--team{grid-template-columns:minmax(0,1fr)}
 .event-pp-chartpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ib-5)}
@@ -58,6 +87,7 @@
 .event-pp-table td.is-actions .ib-btn+.ib-btn{margin-left:var(--ib-1)}
 .event-pp-table__scroll{position:relative;overflow-x:auto}
 .event-pp-table__scroll--solves{min-height:300px}
+.event-pp-table__group{display:block;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-pp-table__name{display:flex;align-items:center;gap:var(--ib-2);flex-wrap:wrap;min-width:0}
 .event-pp-time{color:var(--ib-body);cursor:default}
 .event-pp-more{display:flex;justify-content:center;padding:var(--ib-3) var(--ib-5) var(--ib-4);border-top:1px solid var(--ib-line)}
@@ -112,8 +142,145 @@
 .event-pp-rename{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2)}
 .event-pp-rename>.ib-input{flex:1 1 220px;min-width:0}
 /* No team: the join field first, creating a team as one line under it. */
-.event-pp-join{margin-top:var(--ib-3)}
-.event-pp-create{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-2) var(--ib-4);margin-top:var(--ib-4);padding-top:var(--ib-4);border-top:1px solid var(--ib-line)}
 .event-pp-state{display:flex;flex-direction:column;flex:1 1 auto;min-height:var(--event-block-state-h,240px)}
 
 .event-pp-rename>.ib-field{flex:1 1 220px;min-width:0}
+/* A phone: a solve is two lines, the task with its points and under them the module, who and when. */
+@media(max-width:640px){
+  .event-pp-table__scroll--solves thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .event-pp-table__scroll--solves table,.event-pp-table__scroll--solves tbody{display:block}
+  .event-pp-table__scroll--solves tbody tr{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ib-2);row-gap:var(--ib-1);padding:var(--ib-3) 0;border-bottom:1px solid var(--ib-line)}
+  .event-participation .event-pp-table__scroll--solves tbody tr td,.event-participation .event-pp-table__scroll--solves tbody tr:last-child td{display:block;height:auto;padding:0;border:0}
+  .event-pp-table__scroll--solves td.is-task{order:1;flex:1 1 0;min-width:0}
+  .event-pp-table__scroll--solves td.is-points{order:2}
+  .event-pp-table__scroll--solves tbody tr::after{content:"";order:3;flex-basis:100%}
+  .event-pp-table__scroll--solves td.is-who{order:5;min-width:0;color:var(--ib-dim)}
+  .event-pp-table__scroll--solves td.is-when{order:6;color:var(--ib-dim)}
+}
+
+/* «Команда» and «Мій профіль»: one column of plain sections, no cards. */
+.event-pp.is-page{width:100%;padding:0;gap:32px}
+.event-pp.is-page.is-tail{padding-top:0}
+.event-participation:has(>.event-pp.is-tail)>.event-pp.is-page:not(.is-tail){padding-bottom:32px}
+.event-pp.is-page .event-pp-card{border:0;border-radius:0;background:none}
+.event-pp.is-page .event-pp-card__head{align-items:center;padding:0}
+.event-pp.is-page .event-pp-card__body{padding:var(--ib-3) 0 0}
+.event-pp.is-page .event-pp-card__body--flush{padding-top:var(--ib-2)}
+.event-pp.is-page .event-pp-card__foot{padding:var(--ib-3) 0 0}
+.event-pp.is-page .event-pp-table th:first-child,.event-pp.is-page .event-pp-table td:first-child{padding-left:0}
+.event-pp.is-page .event-pp-table th:last-child,.event-pp.is-page .event-pp-table td:last-child{padding-right:0}
+@media(min-width:601px){.event-pp.is-page .event-pp-table .is-num{width:1%;text-align:right}}
+.event-pp.is-page .event-pp-table__scroll--solves{min-height:0}
+.event-pp.is-page .event-analytics-chart{padding:var(--ib-2) 0 0}
+.event-pp.is-page .event-pp-head{display:grid;gap:var(--ib-2);padding:0;border:0;background:none}
+.event-pp-title{display:flex;align-items:flex-start;gap:var(--ib-2)}
+.event-pp.is-page .event-pp-head__name{flex:1;min-width:0;margin:0;overflow-wrap:anywhere;font-size:var(--ib-fs-16);line-height:32px;color:var(--ib-ink)}
+.event-pp-facts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1) var(--ib-4);margin:0;color:var(--ib-dim);font-size:var(--ib-fs-14)}
+.event-pp.is-page .event-pp-head__score{display:flex;flex-wrap:wrap;gap:var(--ib-2) 32px;margin:var(--ib-3) 0 0}
+.event-pp.is-page .event-pp-head__score>div{display:flex;flex-direction:column}
+.event-pp.is-page .event-pp-head__score dd{order:-1;margin:0;color:var(--ib-ink);font-size:22px;font-weight:var(--ib-w-bold)}
+.event-pp.is-page .event-pp-head__score dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-pp.is-page .event-pp-head__score dd.event-pp-head__rate{order:1;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular)}
+.event-pp-section{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0}
+.event-pp-section>h2{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-pp.is-page .event-pp-section .event-pp-card__head{display:none}
+.event-pp-formation{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-3)}
+.event-pp-formation p{display:flex;align-items:center;gap:6px;margin:0;color:var(--ib-ink)}
+.event-pp.is-page .event-pp-create{display:grid;justify-items:start;gap:var(--ib-3);margin:0;padding-top:var(--ib-5);border-top:1px solid var(--ib-line)}
+.event-pp-create p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-14)}
+@media(max-width:600px){
+  .event-pp.is-page{gap:var(--ib-6)}
+  .event-pp.is-page.is-tail{padding-top:0}
+}
+.event-pp.is-page .event-fairplay-reports{margin:0;gap:var(--ib-2)}
+.event-pp.is-page .event-fairplay-reports__head h2{font-size:var(--ib-fs-16)}
+.event-pp.is-page .event-fairplay-reports__list{gap:0}
+.event-pp.is-page .event-fairplay-reports__list li{padding:var(--ib-3) 0;border:0;border-bottom:1px solid var(--ib-line);border-radius:0;background:none}
+/* The one thin line that says what is being looked at. */
+.event-view-line{margin:0;padding:var(--ib-2) var(--ib-3);border-bottom:1px solid var(--ib-line);color:var(--ib-warn);font-size:var(--ib-fs-13);text-align:center}
+.event-pp.is-page .event-pp-head__score dt{display:flex;align-items:center;gap:6px}
+
+/* «Моя участь»: the tabs of the two pages, the big numbers of a team, the free place of a roster. */
+.event-pp-tabs a[role="tab"]{text-decoration:none}
+.event-participation>.event-pp-tabs{margin-bottom:var(--ib-4)}
+.event-pp-numbers{display:flex;flex-basis:100%;flex-wrap:wrap;gap:var(--ib-3) var(--ib-10,40px);margin:0}
+.event-pp-numbers>div{display:flex;flex-direction:column-reverse}
+.event-pp-numbers dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-pp-numbers dd{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-20,20px);font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
+.event-pp-table__free td{color:var(--ib-dim)}
+/* The blocks of a team and of one's own page are cards, as in the approved layout. */
+.event-participation .event-pp>.event-pp-card{padding:var(--ib-4) var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg,12px);background:var(--ib-surface)}
+.event-participation .event-pp>.event-pp-card .event-pp-table tr:last-child td{border-bottom:0}
+.event-pp-table__free td>span{margin-right:var(--ib-3)}
+
+/* «Моя участь»: grey page, white cards; who and the numbers on top, then two columns. */
+.event-participant-shell .ib-admin-shell__main:has(.event-participation){background:var(--ib-paper)}
+/* «Результати» stands on the same ground; its chart and table are white sheets of their own. */
+.event-participant-shell .ib-admin-shell__main:has(.event-results-head),.event-guest-shell:has(.event-results-head){background:var(--ib-paper)}
+.event-participation>.event-pp.is-board{width:100%;gap:var(--ib-4)}
+.event-participation .event-pp.is-board .event-pp-card{padding:var(--ib-4) var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-pp.is-board .event-pp-card__head{align-items:center;min-height:var(--ib-control-h)}
+.event-pp.is-board .event-pp-card__head h2{flex:1}
+.event-pp.is-board .event-pp-card__body{padding:var(--ib-2) 0 0}
+.event-participation .event-pp.is-board .event-pp-table tr:last-child td{border-bottom:0}
+.event-participation .event-pp.is-board .event-pp-id{flex-flow:row wrap;align-items:center;justify-content:space-between;gap:var(--ib-4) var(--ib-8)}
+.event-pp-id__who{display:grid;gap:var(--ib-1);min-width:0}
+/* Renaming takes the line: the field and its two buttons stand in one row. */
+.event-pp-id__who:has(.event-pp-rename){flex:1 1 420px}
+.event-pp-id .event-pp-title>.event-pp-rename{flex:1;max-width:560px}
+.event-pp-id .event-pp-title{flex-wrap:wrap;align-items:center}
+.event-pp.is-board .event-pp-id .event-pp-head__name{margin:0;font-size:var(--ib-fs-20,20px);line-height:32px}
+.event-pp-id .event-pp-numbers{flex-basis:auto;gap:var(--ib-3) var(--ib-8)}
+.event-pp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:var(--ib-4);align-items:start}
+.event-pp-cols:has(>.event-pp-column:empty){grid-template-columns:minmax(0,1fr)}
+.event-pp-cols .event-pp-column{gap:var(--ib-4)}
+@media(max-width:960px){.event-pp-cols{grid-template-columns:minmax(0,1fr)}.event-pp-cols>.is-side{order:-1}}
+
+.event-pp-actions{display:inline-flex;gap:var(--ib-1)}
+.event-pp-danger-icon{color:var(--ib-danger)}
+.event-pp-roster,.event-pp-todo{margin:0;padding:0;list-style:none}
+.event-pp-roster>li,.event-pp-todo>li{display:flex;align-items:center;gap:var(--ib-3);min-height:52px;padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line)}
+.event-pp-roster>li:last-child,.event-pp-todo>li:last-child{border-bottom:0}
+.event-pp-roster__who,.event-pp-todo>li>div{display:grid;flex:1;min-width:0}
+.event-pp-roster__who small,.event-pp-todo small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-pp-roster__share{display:grid;justify-items:end;gap:2px;width:64px;font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums;color:var(--ib-ink)}
+.event-pp-roster__share i{width:100%;height:4px;border-radius:999px;background:linear-gradient(to right,var(--ib-ink) var(--share),var(--ib-line) var(--share))}
+.event-pp-roster__actions{display:flex;justify-content:flex-end;gap:var(--ib-1);min-width:calc(var(--ib-control-h) * 2 + var(--ib-1))}
+.event-pp-roster:not(:has(.event-pp-roster__actions:not(:empty))) .event-pp-roster__actions{display:none}
+@media(pointer:coarse){.event-pp-roster__actions{min-width:calc(44px * 2 + var(--ib-1))}}
+.event-pp-invite{gap:var(--ib-2);margin-top:var(--ib-2);padding-top:var(--ib-3);border-top:1px solid var(--ib-line)}
+.event-pp-invite__row{flex-wrap:nowrap;align-items:center;gap:var(--ib-1)}
+.event-pp-invite__row>.ib-input{flex:1 1 0}
+.event-pp-invite__meta:empty{display:none}
+.event-pp-quiet{display:flex;align-items:center;gap:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-pp-quiet>span:first-child{margin-right:auto}
+.event-pp-invite>strong{font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);color:var(--ib-ink)}
+.event-pp-todo__mark{display:grid;flex:none;place-items:center;width:20px;height:20px;border:1px solid var(--ib-control);border-radius:999px}
+.event-pp-todo .is-done .event-pp-todo__mark{border-color:var(--ib-ok);background:var(--ib-ok);color:var(--ib-surface)}
+.event-pp.is-board .event-pp-answers{grid-template-columns:minmax(96px,160px) minmax(0,1fr)}
+.event-pp.is-board .event-pp-answers+.event-pp-answers,.event-pp.is-board .event-pp-answers:has(+.event-pp-answers){border-top:0}
+.event-pp.is-board .event-pp-answers:has(+.event-pp-answers)>:is(dt,dd):nth-last-child(-n+2){border-bottom:1px solid var(--ib-line)}
+.event-pp.is-board .event-pp-answers .event-pp-actions{margin-left:auto}
+.event-pp.is-board .event-pp-form__grid{grid-template-columns:minmax(0,1fr)}
+.event-pp.is-board .event-fairplay-reports__list{margin:0;padding:0;list-style:none}
+.event-pp.is-board .event-fairplay-reports__list li{padding:var(--ib-3) 0;border:0;border-bottom:1px solid var(--ib-line);border-radius:0;background:none}
+.event-pp.is-board .event-fairplay-reports__list{gap:0;font-size:var(--ib-fs-13)}
+.event-pp-roster__who strong,.event-pp-todo strong{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+.event-pp.is-board .event-fairplay-reports__list li:last-child{border-bottom:0}
+.event-pp.is-board .event-fairplay-reports__list p{margin:0}
+.event-pp-lead{margin:0;color:var(--ib-body);font-size:var(--ib-fs-14)}
+.event-pp-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-4);align-items:start}
+@media(max-width:767px){.event-pp-two{grid-template-columns:minmax(0,1fr)}}
+.event-pp-one{max-width:560px}
+.event-pp-one__switch{width:100%}
+/* The team's card is one line: the name with its actions, and how far the team got at the right edge. */
+.event-participation .event-pp.is-board .event-pp-id.is-line{gap:var(--ib-3) var(--ib-6)}
+.event-pp-id.is-line .event-pp-id__who{flex:1 1 auto;min-width:0}
+.event-pp-id.is-line .event-pp-title{gap:var(--ib-3)}
+.event-pp-id.is-line .event-pp-numbers{flex-wrap:wrap;justify-content:flex-end;margin-left:auto;gap:var(--ib-2) var(--ib-6)}
+.event-pp-id.is-line .event-pp-numbers>div{flex-direction:row-reverse;align-items:baseline;gap:6px}
+/* The card's own actions show under a pointer or with focus inside it; a touch screen has neither and keeps them. */
+.event-pp-reveal{display:inline-flex;gap:var(--ib-1);opacity:0;transition:opacity var(--ib-t,.15s)}
+.event-pp-id:is(:hover,:focus-within) .event-pp-reveal,.event-pp-reveal:has([data-state="open"]){opacity:1}
+@media(hover:none){.event-pp-reveal{opacity:1}}
+.event-pp-menu .ib-listbox__opt.event-pp-menu__danger{color:var(--ib-danger)}

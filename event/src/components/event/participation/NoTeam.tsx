@@ -12,14 +12,15 @@ import {ApiErrorCode} from "@/api/apiErrors";
 import {createEventTeam, getSelfTeamFields, joinEventTeam} from "@/api/eventTeams";
 import type {ParticipantAnswers} from "@/api/participantForm";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {DialogModal} from "@/components/event/DialogModal";
 import {EventBanner} from "@/components/event/EventBanner";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {TeamFieldsInputs} from "@/components/event/TeamFieldsInputs";
+import {TeamCreateFields} from "./TeamCreateFields";
+import {NoTeamScene} from "./NoTeamScene";
 import {collectFormAnswers} from "@/components/event/ParticipantFormFields";
+import {checkErrors, serverFieldErrors} from "@/components/event/answerErrors";
 import {EventButton} from "@/components/ui/EventButton";
 import {t} from "@/i18n/t";
-import {Card} from "./participationBlocks";
+import {shortTime} from "./participationStatsModel";
 import {forgetJoinCode, parseJoinCode} from "./participationModel";
 import {errorText} from "./participationParts";
 
@@ -30,33 +31,44 @@ const MIN_NAME = 3;
 export function createTeamErrors(name: string, form: Parameters<typeof collectFormAnswers>[0], fields: ParticipantAnswers): {name?: string; fields: Record<string, string>} {
     const trimmed = name.trim();
     const nameError = !trimmed ? t("participation.noTeam.nameRequired") : trimmed.length < MIN_NAME ? t("participation.noTeam.nameShort", {count: MIN_NAME}) : undefined;
-    const fieldErrors = form?.Enabled && form.Required ? collectFormAnswers(form, fields).errors ?? {} : {};
+    // A form that may be skipped is still checked in what was filled.
+    const fieldErrors = form?.Enabled ? form.Required ? collectFormAnswers(form, fields).errors ?? {} : checkErrors(form.Document.blocks, fields) : {};
     return {name: nameError, fields: fieldErrors};
 }
 
-// No team yet: one card to join with a link or a code, and below it the way to create a team.
-export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, createReason = "", joinReason = ""}: {event: PublicEventInfo; rosterOpen: boolean; closedReason: string; linkCode: string; preview: boolean; createReason?: string; joinReason?: string}) {
+// No team yet: one form with a switch, to create a team or to join one with a link or a code.
+// The demonstration joins by a code already in its field, so that both ways can be shown.
+const DEMO_JOIN_CODE = "demo-team-2026";
+
+export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, createReason = "", joinReason = "", min, max, until}: {event: PublicEventInfo; rosterOpen: boolean; closedReason: string; linkCode: string; preview: boolean; createReason?: string; joinReason?: string;
+    // The size a team must have and the moment it must be gathered by, where the server tells them.
+    min?: number | null; max?: number | null; until?: string | null}) {
     const t = useT()
-    const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
-    const [code, setCode] = useSessionDraftState("team-join-code", linkCode);
+    const simulation = useParticipantPreview(event.EventID);
+    const [code, setCode] = useSessionDraftState("team-join-code", simulation.active ? DEMO_JOIN_CODE : linkCode);
     const [name, setName] = useSessionDraftState("create-team-name", "");
     const [fields, setFields] = useSessionDraftState<ParticipantAnswers>("create-team-fields", {});
-    const [createOpen, setCreateOpen] = useSessionDraftState("create-team-open", false, {dirty: () => false});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [fieldError, setFieldError] = useState<{field: "name" | "code"; message: string} | null>(null);
     const [teamFieldErrors, setTeamFieldErrors] = useState<Record<string, string>>({});
     const createForm = useRef<HTMLFormElement>(null);
-    const fieldsQuery = useQuery({queryKey: [simulation.active ? "event-management-team-fields" : "event-team-fields", event.EventID], queryFn: () => simulation.active ? getManageTeamFields(event.EventID) : getSelfTeamFields(), select: simulation.active ? participantPreviewForm : undefined, enabled: createOpen && (!preview || simulation.active), refetchOnWindowFocus: false});
+    // One form at a time: creating comes first, a link with a code opens joining.
+    const [picked, setPicked] = useState<"create" | "join" | null>(null);
+    const mode = picked ?? (linkCode ? "join" : "create");
+    const fieldsQuery = useQuery({queryKey: [simulation.active ? "event-management-team-fields" : "event-team-fields", event.EventID], queryFn: () => simulation.active ? getManageTeamFields(event.EventID) : getSelfTeamFields(), select: simulation.active ? participantPreviewForm : undefined, enabled: rosterOpen && !createReason && (!preview || simulation.active), refetchOnWindowFocus: false});
     const refresh = () => Promise.all([
         queryClient.invalidateQueries({queryKey: ["event-own-team", event.EventID]}),
         queryClient.invalidateQueries({queryKey: ["event-participant-info", event.EventID]}),
+        queryClient.invalidateQueries({queryKey: ["event-participation", event.EventID]}),
     ]);
-    if (!rosterOpen) return <p className="event-part__note">{closedReason || t("participation.noTeam.frozen")}</p>;
+    // Nothing to join or create: the page says so as a state, not as a line over an empty page.
+    if (!rosterOpen) return <NoTeamScene note={closedReason || t("participation.noTeam.frozen")} />;
+    const lead = [t("participation.noTeam.note").replace(/([^.])$/, "$1."), min && max ? t("participation.my.teamSize", {min, max}) : "", until ? t("participation.my.gatherBy", {date: shortTime(until)}) : ""].filter(Boolean).join(" ");
     const join = async (submit: FormEvent) => {
         submit.preventDefault();
-        if (simulation.active) { simulation.update({team: {ID: crypto.randomUUID(), Name: t("participantPreview.joinedTeam"), Role: 1, MemberCount: 2, MinTeamSize: simulation.config?.MinTeamSize, MaxTeamSize: simulation.config?.MaxTeamSize, CaptainID: crypto.randomUUID(), JoinCode: "", JoinCodeExpiresAt: null, ExtraFields: {}, Admitted: true, Formed: false}}); return; }
+        if (simulation.active) { simulation.update({team: {ID: crypto.randomUUID(), Name: t("participantPreview.joinedTeam"), Role: 1, MemberCount: Math.max(2, simulation.config?.MinTeamSize ?? 0), MinTeamSize: simulation.config?.MinTeamSize, MaxTeamSize: simulation.config?.MaxTeamSize, CaptainID: crypto.randomUUID(), JoinCode: "", JoinCodeExpiresAt: null, ExtraFields: {}, Admitted: true, Formed: false}}); return; }
         if (preview) { toast(t("participation.preview.noChanges")); return; }
         setBusy(true);
         setError("");
@@ -69,9 +81,12 @@ export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, crea
         } catch (failure) {
             // JoinTeam: 404 = unknown link; 409 = full team, expired link or closed roster.
             const code = failure && typeof failure === "object" && "code" in failure ? failure.code : undefined;
-            const message = errorText(failure, t("participation.noTeam.joinFailed"));
+            // A full team is a dead end without the next step.
+            const message = code === ApiErrorCode.TeamFull ? t("participation.noTeam.full") : errorText(failure, t("participation.noTeam.joinFailed"));
             if (code === ApiErrorCode.TeamNotFound || code === ApiErrorCode.TeamInvitationUnavailable || code === ApiErrorCode.InvitationExpired) setFieldError({field: "code", message});
             else setError(message);
+            // The team filled up or the rosters closed meanwhile: the page shows what is left to do.
+            void refresh();
         } finally { setBusy(false); }
     };
     const create = async (submit: FormEvent) => {
@@ -86,46 +101,48 @@ export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, crea
             });
             return;
         }
-        if (simulation.active) { simulation.update({team: {ID: crypto.randomUUID(), Name: name.trim(), Role: 0, CaptainID: simulation.state!.userID, MemberCount: 1, MinTeamSize: simulation.config?.MinTeamSize, MaxTeamSize: simulation.config?.MaxTeamSize, JoinCode: `preview-${crypto.randomUUID()}`, JoinCodeExpiresAt: null, ExtraFields: fields, Admitted: true, Formed: false}}); setName(""); setFields({}); setCreateOpen(false); return; }
+        if (simulation.active) { simulation.update({team: {ID: crypto.randomUUID(), Name: name.trim(), Role: 0, CaptainID: simulation.state!.userID, MemberCount: Math.max(1, simulation.config?.MinTeamSize ?? 0), MinTeamSize: simulation.config?.MinTeamSize, MaxTeamSize: simulation.config?.MaxTeamSize, JoinCode: `preview-${crypto.randomUUID()}`, JoinCodeExpiresAt: null, ExtraFields: fields, Admitted: true, Formed: false}}); setName(""); setFields({}); return; }
         if (preview) { toast(t("participation.preview.noChanges")); return; }
         setBusy(true);
         setError("");
         setFieldError(null);
         try {
             await createEventTeam(event.EventID, name.trim(), fields);
-            setName(""); setFields({}); setCreateOpen(false);
+            setName(""); setFields({});
             await refresh();
         } catch (failure) {
             const code = failure && typeof failure === "object" && "code" in failure ? failure.code : undefined;
             const message = errorText(failure, t("participation.noTeam.createFailed"));
-            if (code === ApiErrorCode.TeamNameInvalid || code === ApiErrorCode.TeamExists || code === ApiErrorCode.NameInvalidCharacters) setFieldError({field: "name", message});
+            const refused = serverFieldErrors(fieldsQuery.data?.Document.blocks, fields, failure);
+            if (refused) setTeamFieldErrors(refused);
+            else if (code === ApiErrorCode.TeamNameInvalid || code === ApiErrorCode.TeamExists || code === ApiErrorCode.NameInvalidCharacters) setFieldError({field: "name", message});
             else setError(message);
+            // The team filled up or the rosters closed meanwhile: the page shows what is left to do.
+            void refresh();
         } finally { setBusy(false); }
     };
     return <>
-        {linkCode && <div className="event-participation__banners ib-banner-stack"><EventBanner tone="info" title={t("participation.noTeam.linkTitle")} message={t("participation.noTeam.linkMessage")} /></div>}
-        <Card title={t("participation.noTeam.joinTitle")}>
-            <p className="event-pp-invite__note">{t("participation.noTeam.joinNote")}</p>
-            <form className="event-part__inline event-pp-join" noValidate onSubmit={event => void join(event)}>
-                <div className="ib-field"><input className="ib-input ib-input--mono" type="text" aria-invalid={fieldError?.field === "code" || undefined} aria-describedby={fieldError?.field === "code" ? "team-join-code-error" : undefined} value={code} onChange={event => {setCode(event.target.value); setFieldError(null);}} aria-label={t("participation.noTeam.code")} placeholder={t("participation.noTeam.code")} autoComplete="off" disabled={busy} />{fieldError?.field === "code" && <p className="ib-field__error" id="team-join-code-error" role="alert">{fieldError.message}</p>}</div>
-                <button type="submit" className="ib-btn ib-btn--primary" disabled={busy || !!joinReason || !parseJoinCode(code)}>{t("participation.noTeam.join")}</button>
-            </form>
-            {error && !createOpen && <p className="ib-cmodal__msg is-error" role="alert">{error}</p>}
-            {joinReason && <p className="event-part__note">{joinReason}</p>}
-            <div className="event-pp-create">
-                <p className="event-pp-invite__note">{t("participation.noTeam.orCreate")}</p>
-                <button type="button" className="ib-btn" disabled={!!createReason} onClick={() => { setError(""); setFieldError(null); setTeamFieldErrors({}); setCreateOpen(true); }}>{t("participation.noTeam.create")}</button>
-            </div>
-            {createReason && <p className="event-part__note">{createReason}</p>}
-        </Card>
-        <DialogModal open={createOpen} onClose={() => { if (!busy) setCreateOpen(false); }} title={t("participation.noTeam.create")} description={t("participation.noTeam.createDescription")}>
-            <form ref={createForm} className="event-part__form" noValidate onSubmit={event => void create(event)}>
-                <label className="ib-field"><span className="ib-field__label">{t("participation.team.name")}</span><input className="ib-input" aria-invalid={fieldError?.field === "name" || undefined} aria-describedby={fieldError?.field === "name" ? "create-team-name-error" : undefined} value={name} onChange={event => {setName(event.target.value); setFieldError(null);}} maxLength={64} disabled={busy} autoFocus />{fieldError?.field === "name" && <span className="ib-field__error" id="create-team-name-error" role="alert">{fieldError.message}</span>}</label>
-                {fieldsQuery.data?.Enabled && <TeamFieldsInputs form={fieldsQuery.data} answers={fields} errors={teamFieldErrors} onChange={(key, value) => {setFields(current => ({...current, [key]: value})); setTeamFieldErrors(current => { const next = {...current}; delete next[key]; return next; });}} disabled={busy} />}
-                {fieldsQuery.isError && <EventLoadError compact message={t("participation.noTeam.fieldsFailed")} error={fieldsQuery.error} onRetry={() => void fieldsQuery.refetch()} />}
-                {error && <p className="ib-cmodal__msg is-error" role="alert">{error}</p>}
-                <div className="event-part__actions"><EventButton type="submit" className="ib-btn ib-btn--primary" disabled={busy || (fieldsQuery.isPending && (!preview || simulation.active))} busy={busy} busyLabel={t("common.busy.creating")}>{t("participation.noTeam.createAction")}</EventButton></div>
-            </form>
-        </DialogModal>
+        {linkCode && <div className="event-participation__banners ib-banner-stack"><EventBanner tone="info" title={t("participation.noTeam.linkTitle")} /></div>}
+        <p className="event-pp-lead">{lead}</p>
+        <section className="event-pp-card event-pp-one" aria-label={t("participation.noTeam.ways")}>
+            <header className="event-pp-card__head">
+                <div className="ib-seg ib-seg--block event-pp-one__switch" role="group" aria-label={t("participation.noTeam.ways")}>{(["create", "join"] as const).map(way =>
+                    <button key={way} type="button" aria-pressed={mode === way} onClick={() => {setPicked(way); setError(""); setFieldError(null);}}>{t(way === "create" ? "participation.noTeam.create" : "participation.noTeam.join")}</button>)}
+                </div>
+            </header>
+            <div className="event-pp-card__body">{mode === "join" ?
+                <form method="post" className="event-part__form" noValidate onSubmit={event => void join(event)}>
+                    <label className="ib-field"><span className="ib-field__label">{t("participation.noTeam.code")}</span><input className="ib-input ib-input--mono" type="text" aria-invalid={fieldError?.field === "code" || undefined} aria-describedby={fieldError?.field === "code" ? "team-join-code-error" : undefined} value={code} onChange={event => {setCode(event.target.value); setFieldError(null);}} autoComplete="off" disabled={busy} />{fieldError?.field === "code" && <span className="ib-field__error" id="team-join-code-error" role="alert">{fieldError.message}</span>}</label>
+                    <button type="submit" className="ib-btn ib-btn--primary" disabled={busy || !!joinReason || !parseJoinCode(code)}>{t("participation.noTeam.join")}</button>
+                    {joinReason && <p className="event-part__note">{joinReason}</p>}
+                </form>
+                : createReason ? <p className="event-part__note">{createReason}</p> : <form method="post" ref={createForm} className="event-part__form" noValidate onSubmit={event => void create(event)}>
+                    <TeamCreateFields name={name} onName={value => {setName(value); setFieldError(null);}} nameError={fieldError?.field === "name" ? fieldError.message : undefined} form={fieldsQuery.data} answers={fields} errors={teamFieldErrors} onAnswer={(key, value) => {setFields(current => ({...current, [key]: value})); setTeamFieldErrors(current => { const next = {...current}; delete next[key]; return next; });}} disabled={busy} />
+                    {fieldsQuery.isError && <EventLoadError compact message={t("participation.noTeam.fieldsFailed")} error={fieldsQuery.error} onRetry={() => void fieldsQuery.refetch()} />}
+                    <EventButton type="submit" className="ib-btn ib-btn--primary" disabled={busy || (fieldsQuery.isPending && (!preview || simulation.active))} busy={busy} busyLabel={t("common.busy.creating")}>{t("participation.noTeam.createAction")}</EventButton>
+                </form>
+            }</div>
+        </section>
+        {error && <p className="ib-cmodal__msg is-error" role="alert">{error}</p>}
     </>;
 }

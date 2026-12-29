@@ -1,19 +1,41 @@
 /* The participant frame: the tower (tower.css) inside the event site. Banners sit above it; the shell fills the rest. */
 .event-participant-frame{display:flex;flex-direction:column;height:100dvh;min-height:0}
 .event-participant-frame>.event-participant-shell{--ib-shell-h:auto;flex:1;min-height:0}
-.event-participant-shell .ib-tower__item>svg{width:18px;height:18px;flex:none}
-.event-participant-shell .event-tower__page{display:contents}
-.event-participant-shell .event-tower__brand{display:inline-flex;flex:none}
-.event-participant-shell .ib-tower__avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
-.event-participant-shell .ib-tower__me{border-top:0;margin-top:0;padding-top:0}
-.event-participant-shell .event-page-content{max-width:1280px}
-.event-tower__collapse{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border:0;border-radius:var(--ib-r);background:none;color:var(--ib-on-brand);cursor:pointer}
-.event-tower__collapse:hover{background:var(--ib-brand-hover)}
-.event-tower__collapse .ib-icon{width:18px;height:18px}
-.event-participant-shell.is-collapsed .ib-tower__head{flex-direction:column;gap:var(--ib-2)}
-@container ib-event-shell (max-width: 767px){
-  .event-participant-shell .ib-event-shell__mbar{position:relative;z-index:81}
-  .event-participant-shell .ib-tower{top:var(--ib-tower-mbar-h)}
-  .event-participant-shell .ib-tower__head,.event-participant-shell .ib-tower__live{display:none}
-  .event-participant-shell.is-drawer-open .ib-event-shell__backdrop{top:var(--ib-tower-mbar-h)}
+/* The shared side menu (ui/side-menu); the pages bring their own padding. */
+.event-participant-shell .ib-admin-shell__scroll{position:relative;padding:0}
+.event-side-head{display:flex;flex:1;flex-direction:column;gap:var(--ib-2);min-width:0}
+/* On a phone the bar above the open menu already says the name and the time: the menu adds the team and the score. */
+@media(max-width:767px){html .event-participant-shell .ib-admin-side .ib-admin-side__head :is(.ib-admin-side__crest,.ib-admin-side__title>b,.event-side-head__clock,.event-side-head__status,.event-side-head__ended){display:none}
+  html .event-participant-shell .ib-admin-side .ib-admin-side__under{display:none}}
+:is(.event-side-head,.ib-admin-side__row) :is(.ib-admin-side__title,.event-manage-brand){min-width:0;overflow:hidden}
+/* The team on its own line, the points under it: the fold button leaves the name little room otherwise. */
+.event-participant-shell .ib-admin-shell__main{background:var(--ib-surface)}
+/* Numbers in running text use the text face; only their widths line up. */
+.event-participant-shell .ib-num{font-family:inherit}
+.event-side-head__clock{font:var(--ib-w-semibold) var(--ib-fs-20,20px)/1.2 var(--ib-mono);font-variant-numeric:tabular-nums}
+.event-participant-shell .ib-topbar .event-side-head__clock{font-size:var(--ib-fs-16);color:var(--ib-ink)}
+.event-side-vpn.is-connected svg{color:var(--ib-ok)}
+/* A working page takes the whole width, with one padding on every side. */
+.event-participant-frame .event-participant-shell .event-page-content{max-width:none;padding:var(--ib-6)}
+.event-participant-shell .event-challenges{max-width:none;margin:0;padding:0}
+.event-participant-shell .event-participation{max-width:none;margin:0;padding:0}
+.event-participant-shell .event-line{margin:calc(-1 * var(--ib-6)) calc(-1 * var(--ib-6)) var(--ib-6);padding-inline:var(--ib-6);background:var(--ib-surface)}
+@media(max-width:760px){
+  .event-participant-frame .event-participant-shell .event-page-content{padding:var(--ib-4)}
+  .event-participant-shell .event-line{margin:calc(-1 * var(--ib-4)) calc(-1 * var(--ib-4)) var(--ib-4);padding:var(--ib-2) var(--ib-4)}
 }
+.event-side-dot{width:8px;height:8px;margin-left:auto;flex:none;border-radius:50%;background:var(--ib-warn)}
+/* The staff's own entry, set apart from what a participant has. */
+.event-participant-shell .event-side-head__clock.is-small{width:100%;font-family:var(--ib-font);font-size:var(--ib-fs-12);text-align:center;white-space:nowrap}
+/* Folded: the mark of the team stands on its icon, the staff's corner at the bottom of the list. */
+.event-participant-shell .ib-admin-side[data-folded] .event-side-dot{position:absolute;top:6px;right:6px;margin:0}
+.event-participant-shell .ib-admin-side[data-folded] .ib-admin-side__nav{display:flex;flex-direction:column}
+.event-side-frozen{display:flex;margin-left:auto;flex:none}
+.event-side-frozen svg{width:16px;height:16px}
+.event-participant-shell .ib-admin-side[data-folded] .event-side-frozen{position:absolute;top:2px;right:6px;margin:0}
+.event-participant-shell .ib-admin-side[data-folded] .event-side-frozen svg{width:12px;height:12px}
+.event-side-head__status{display:flex;flex-direction:column;gap:var(--ib-1);min-width:0}
+.event-side-head__state{display:flex;min-width:0;align-items:center;gap:var(--ib-2);color:var(--ib-on-brand-3);font-size:var(--ib-fs-12)}
+.event-side-head__state svg{width:14px;height:14px;flex:none}
+/* The main way back of the staff: it stands out of the ordinary items of the menu. */
+.event-participant-shell .ib-admin-side .ib-admin-side__item.event-side-settings{background:var(--ib-brand-line);color:var(--ib-on-brand);font-weight:var(--ib-w-semibold)}

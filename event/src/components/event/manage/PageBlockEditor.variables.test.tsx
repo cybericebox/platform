@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {useState} from "react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {PageBlockEditor} from "./PageBlockEditor";
 import type {ContentBlock} from "@/types/eventContent";
@@ -15,7 +16,7 @@ function setup(canEdit = true) {
     const update = vi.fn();
     const block: ContentBlock = {id: "heading", type: "countdown", title: "Мій захід"};
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
-        <PageBlockEditor eventID="event-1" coverImage="" block={block} index={0} count={1} values={{"event.name": "CTF"}} catalog={catalog} canEdit={canEdit} selected onSelect={() => {}} onUpdate={update} onMove={() => {}} onDelete={() => {}} />
+        <PageBlockEditor eventID="event-1" coverImage="" block={block} values={{"event.name": "CTF"}} catalog={catalog} canEdit={canEdit} onUpdate={update} />
     </QueryClientProvider>);
     return update;
 }
@@ -45,5 +46,20 @@ describe("page block variable picker", () => {
         expect(button.disabled).toBe(true);
         fireEvent.click(button);
         expect(screen.queryByRole("dialog")).toBeNull();
+    });
+});
+
+function Linked() {
+    const [block, setBlock] = useState<ContentBlock>({id: "cta", type: "cta", action: {label: "Далі", href: ""}});
+    return <PageBlockEditor eventID="event-1" coverImage="" block={block} values={{}} catalog={[]} canEdit onUpdate={value => setBlock(current => typeof value === "function" ? value(current) : value)} />;
+}
+
+describe("page block link", () => {
+    it("keeps the address field while an address that starts as a ready-made place is typed", () => {
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><Linked /></QueryClientProvider>);
+        const address = () => screen.getByRole("textbox", {name: "Адреса для посилання кнопки"});
+        address().textContent = "/";
+        fireEvent.input(address());
+        expect(address().textContent).toBe("/");
     });
 });

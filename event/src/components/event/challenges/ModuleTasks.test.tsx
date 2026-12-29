@@ -65,7 +65,7 @@ describe("choice answers", () => {
     it("sends the one marked option and says the attempts left, never the right one", async () => {
         api.submit.mockResolvedValue({Correct: false, FirstSolve: false, Lab: null});
         open(task({type: "one", options}, {MaxAttempts: 3, AttemptsLeft: 1}));
-        expect(screen.getByText("Залишилась 1 спроба")).toBeTruthy();
+        expect(screen.getByText(/Залишил[а-я]+ (1 спроба|спроб: 1)/)).toBeTruthy();
         await send();
         expect(screen.getByText("Оберіть варіант")).toBeTruthy();
         expect(api.submit).not.toHaveBeenCalled();
@@ -196,7 +196,7 @@ describe("theory", () => {
     it("has no points and is not counted among solved tasks", () => {
         const read = theory([embed], {Read: true, EventChallengeID: "33333333-3333-4333-8333-000000000001"});
         const {container} = render(<ChallengeTile challenge={read} onOpen={() => {}} />);
-        expect(container.querySelector(".ib-tile__pts")?.textContent).toBe("");
+        expect(container.querySelector(".ib-tile__pts")).toBeNull();
         expect(screen.getByRole("button", {name: /Теорія/})).toBeTruthy();
         expect(solvedCount([read])).toBe("0 / 0");
     });

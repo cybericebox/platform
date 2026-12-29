@@ -5,6 +5,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {defaultLiveLayout, type LiveEditor as LiveEditorData, type LiveScreens} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveEditor} from "./LiveEditor";
+import {t} from "@/i18n/t";
 import {applyLiveTemplate} from "../liveTemplates";
 import {withLiveSceneMode} from "../liveScenes";
 
@@ -36,14 +37,17 @@ const separate: LiveEditorData = {Published: applyLiveTemplate(applyLiveTemplate
 const roomy: LiveEditorData = {Published: {...defaultLiveLayout(), widgets: defaultLiveLayout().widgets.filter(item => item.id !== "partners")}, Draft: null};
 
 const screens: LiveScreens = {Max: 10, LinksVisible: true, Screens: [
-    {ID: "screen-1", Name: "Екран 1", Position: 0, Version: 1, HasDraft: false, UpdatedAt: "2026-10-22T10:00:00Z", Link: null},
-    {ID: "screen-2", Name: "Бокові", Position: 1, Version: 1, HasDraft: false, UpdatedAt: "2026-10-22T10:00:00Z", Link: null},
+    {ID: "screen-1", Name: "Екран 1", Position: 0, Version: 1, Format: "rating", Standard: false, Published: true, ShownToParticipants: false, HasDraft: false, UpdatedAt: "2026-10-22T10:00:00Z", Link: null},
+    {ID: "screen-2", Name: "Бокові", Position: 1, Version: 1, Format: "rating", Standard: false, Published: true, ShownToParticipants: false, HasDraft: false, UpdatedAt: "2026-10-22T10:00:00Z", Link: null},
 ]};
 function mount(canManage = true, editor = data) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     return render(<QueryClientProvider client={client}><LiveEditor event={event} canManage={canManage} data={editor} screenID="screen-1" screens={screens}
-        onScreenSwitch={api.switchScreen} onScreensChanged={api.screensChanged} /></QueryClientProvider>);
+        onScreenSwitch={api.switchScreen} onBack={vi.fn()} onScreensChanged={api.screensChanged} /></QueryClientProvider>);
 }
+const shape = () => screen.getByRole("combobox", {name: t("manage.live.format.tabs")}) as HTMLSelectElement;
+const chooseShape = (value: string) => fireEvent.change(shape(), {target: {value}});
+const chooseSize = (value: string) => fireEvent.change(screen.getByRole("combobox", {name: t("manage.live.preview.label")}), {target: {value}});
 const widgets = () => document.querySelectorAll(".event-live-editor__native .live-widget").length;
 // A palette block opens large first; “Add to the screen” adds it (or is off when the screen can't take it).
 function openPalette(name: string) {
@@ -113,6 +117,7 @@ describe("live editor", () => {
         vi.useFakeTimers();
         try {
             mount();
+            fireEvent.click(screen.getByRole("button", {name: "Вигляд"}));
             fireEvent.click(screen.getByRole("radio", {name: /Класика світла/}));
             await act(async () => {vi.advanceTimersByTime(1000);});
             expect(api.save).toHaveBeenCalledTimes(1);
@@ -125,15 +130,15 @@ describe("live editor", () => {
 
     it("previews other screen shapes automatically and lets a shape get its own layout", () => {
         mount();
-        fireEvent.click(screen.getByRole("tab", {name: "4:3"}));
+        chooseShape("4:3");
         expect(screen.getAllByText(/1440×1080/).length).toBeGreaterThan(0);
         expect(screen.getByText(/будується автоматично з основного/)).toBeTruthy();
         expect(openPalette("Таймер").disabled).toBe(true); closePalette();
         fireEvent.click(screen.getByRole("button", {name: "Власне розміщення"}));
-        expect(screen.getByRole("tab", {name: "4:3 · власна"})).toBeTruthy();
+        expect(within(shape()).getByRole("option", {name: "4:3 · власна"})).toBeTruthy();
         expect(screen.queryByText(/будується автоматично з основного/)).toBeNull();
         expect(document.querySelector(".event-live-editor__error")).toBeNull();
-        fireEvent.click(screen.getByRole("tab", {name: "16:9 · основний"}));
+        chooseShape("16:9");
         expect(screen.getAllByText(/1920×1080/).length).toBeGreaterThan(0);
     });
 
@@ -152,7 +157,9 @@ describe("live editor", () => {
         expect(screen.getByText("Шаблон: Велике табло")).toBeTruthy();
         expect(document.querySelector(".event-live-editor__native .live-widget--chart")).toBeNull();
         expect(document.querySelectorAll(".event-live-editor__native .live-table-columns > .live-table")).toHaveLength(2);
+        fireEvent.click(screen.getByRole("button", {name: "Вигляд"}));
         fireEvent.click(screen.getByRole("radio", {name: /Класика світла/}));
+        fireEvent.click(screen.getByRole("button", {name: "Екран"}));
         expect(screen.getByText("Шаблон: Велике табло · змінено")).toBeTruthy();
     });
 
@@ -302,11 +309,11 @@ describe("live editor", () => {
     it("previews the screen at a target resolution without changing the layout", async () => {
         mount();
         expect(screen.getByText(/^1920×1080 · проєктор/)).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", {name: "720p"}));
+        chooseSize("720");
         expect(screen.getByText(/^1280×720 · проєктор/)).toBeTruthy();
         const native = document.querySelector(".event-live-editor__native") as HTMLElement;
         expect(native.style.width).toBe("1280px");
-        fireEvent.click(screen.getByRole("button", {name: "LED"}));
+        chooseSize("led");
         expect(screen.getByText(/^1040×624 · LED/)).toBeTruthy();
         // Only the preview changed: nothing to save or publish.
         await act(async () => {await new Promise(resolve => setTimeout(resolve, 900));});

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import en from "../../messages/en.json"
-import errorsEn from "../../messages/errors.en.json"
-import errorsUk from "../../messages/errors.uk.json"
+import {errorsEn, errorsUk} from "./errorTexts"
 import uk from "../../messages/uk.json"
 
 // The content container is a «модуль» (module), inside it a «варіант» (variant), and
@@ -25,9 +24,9 @@ function offenders(messages: unknown, old: RegExp, path = ""): string[] {
 describe("the words of the content model", () => {
   it.each([
     ["uk.json", uk, OLD_UK],
-    ["errors.uk.json", errorsUk, OLD_UK],
+    ["error texts, uk", errorsUk, OLD_UK],
     ["en.json", en, OLD_EN],
-    ["errors.en.json", errorsEn, OLD_EN],
+    ["error texts, en", errorsEn, OLD_EN],
   ])("keeps the old words out of %s", (_file, messages, old) => {
     expect(offenders(messages, old)).toEqual([])
   })

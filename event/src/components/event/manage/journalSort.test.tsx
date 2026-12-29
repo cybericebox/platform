@@ -10,6 +10,7 @@ vi.mock("@/utils/origins", async original => ({...(await original() as object), 
 import {AttemptsManager} from "./AttemptsManager";
 import {MailJournal} from "./MailJournal";
 import {newestFirst, serverSort} from "./journalSort";
+import {clearPageCache} from "@host/lib/pageCache";
 
 const uuid = (n: number) => `0190c6a4-0000-7000-8000-0000000001${String(n).padStart(2, "0")}`;
 const attempt = (n: number, team: string) => ({
@@ -42,11 +43,11 @@ function server(list: string, plain: unknown, sorted: unknown) {
 
 const open = (page: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{page}</QueryClientProvider>);
 
-afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); clearPageCache(); window.localStorage.clear(); });
 
 describe("journals sorted by the server", () => {
     it("sorts the attempts log from its first page, keeps the rows meanwhile and writes the order into the address", async () => {
-        const api = server("/solution-attempts", {Items: [attempt(1, "Zulu")], Total: 2, NextCursor: uuid(1)}, {Items: [attempt(2, "Alpha")], Total: 2, NextCursor: "b3BhcXVl"});
+        const api = server("/solution-attempts", {Items: [attempt(1, "Zulu")], Total: 80, NextCursor: uuid(1)}, {Items: [attempt(2, "Alpha")], Total: 80, NextCursor: "b3BhcXVl"});
         open(<AttemptsManager />);
         expect(await screen.findByText("Zulu")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
@@ -54,14 +55,14 @@ describe("journals sorted by the server", () => {
         expect(api.urls.every(url => !url.searchParams.has("sortBy"))).toBe(true);
 
         const table = screen.getByRole("table");
-        fireEvent.click(within(table).getByRole("button", {name: "Команда · учасник"}));
+        fireEvent.click(within(table).getByRole("button", {name: "Команда"}));
         await waitFor(() => expect(api.urls.at(-1)!.searchParams.get("sortBy")).toBe("team"));
         expect(api.urls.at(-1)!.searchParams.get("sortDir")).toBe("asc");
         expect(api.urls.at(-1)!.searchParams.has("cursor")).toBe(false);
         expect(screen.getByText("Zulu")).toBeTruthy();
         api.release();
         expect(await screen.findByText("Alpha")).toBeTruthy();
-        expect(within(table).getByRole("columnheader", {name: "Команда · учасник"}).getAttribute("aria-sort")).toBe("ascending");
+        expect(within(table).getByRole("columnheader", {name: /^Команда/}).getAttribute("aria-sort")).toBe("ascending");
         expect(window.location.search).toContain("sort=team");
 
         // The next page of the sorted list goes by the cursor the server gave.
@@ -70,14 +71,14 @@ describe("journals sorted by the server", () => {
     });
 
     it("opens the sending log in the order of the address and reverses it on a second click", async () => {
-        window.history.replaceState(null, "", "/manage/mail-journal?sort=recipient&dir=desc");
+        window.history.replaceState(null, "", "/manage/notifications/journal?sort=recipient&dir=desc");
         const api = server("/mail/journal", {Items: [mail(1)], Total: 1}, {Items: [mail(2)], Total: 1});
         api.release();
         open(<MailJournal />);
         expect(await screen.findByText("user2@example.com")).toBeTruthy();
         expect(api.urls[0].searchParams.get("sortBy")).toBe("recipient");
         expect(api.urls[0].searchParams.get("sortDir")).toBe("desc");
-        fireEvent.click(within(screen.getByRole("table")).getByRole("button", {name: "Одержувач"}));
+        fireEvent.click(within(screen.getByRole("table")).getByRole("button", {name: "Отримувач"}));
         await waitFor(() => expect(api.urls.at(-1)!.searchParams.get("sortDir")).toBe("asc"));
     });
 

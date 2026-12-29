@@ -55,4 +55,4 @@
   .ib-block-hero .ib-block-hero__cta--center{justify-content:center}
   .ib-block-hero .ib-block-hero__cta--end{justify-content:flex-end}
 }
-@container ib-blocks (max-width:520px){.ib-block-hero__facts{grid-template-columns:minmax(0,1fr)}.ib-block-hero__cta .ib-btn{flex:0 1 auto;max-width:100%;height:auto;min-height:var(--ib-control-h-lg);padding-block:var(--ib-2);white-space:normal}}
+@container ib-blocks (max-width:520px){.ib-block-hero__facts{grid-template-columns:minmax(0,1fr)}.ib-block-hero__cta .ib-btn{flex:0 1 auto;max-width:100%;height:auto;min-height:var(--ib-control-h);padding-block:var(--ib-2);white-space:normal}}

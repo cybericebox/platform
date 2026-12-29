@@ -1,14 +1,18 @@
-.staff-note{margin:var(--ib-1) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.staff-note{margin:0;padding:var(--ib-3) var(--ib-6) 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .staff-form{display:grid;gap:var(--ib-3)}
-.staff-who{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1) var(--ib-2)}
-.staff-who small{flex-basis:100%;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.staff-until{display:inline-flex;align-items:center;gap:var(--ib-2);flex-wrap:wrap}
-.staff-who .ib-btn{flex:none;white-space:nowrap}
-.staff-page .event-manage-table__actions-col{width:1%;white-space:nowrap}
-/* A phone card: the menu of a row stands at the top right, beside the name. */
-@container event-manage-table (max-width:560px){
-  .staff-page .event-manage-table__scroll>table:not(.is-state)>tbody>tr{position:relative}
-  .staff-page .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td.event-manage-table__actions-col{position:absolute;top:var(--ib-3);right:var(--ib-4);display:block;width:auto}
-  .staff-page .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:first-child{padding-right:calc(var(--ib-6) + var(--ib-4))}
-  .staff-page .event-manage-table__actions{justify-content:flex-end}
+.staff-state{display:flex;align-items:center;gap:var(--ib-2);min-width:0;white-space:nowrap}
+.staff-state .ib-btn{flex:none;white-space:nowrap}
+.staff-who{display:block;overflow:hidden;font-weight:var(--ib-w-semibold);text-overflow:ellipsis;white-space:nowrap}
+/* The list of roles is long: on a phone the dialog takes the whole screen. */
+.staff-add{gap:var(--ib-4)}
+@media(max-width:600px){.event-modal-backdrop:has(.staff-add){padding:0}.event-modal:has(.staff-add){width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}
+/* A phone card: the name and the address, under them the role · the end; the menu at the top right. */
+@container (max-width:767px){
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr{position:relative;display:flex;flex-wrap:wrap;column-gap:var(--ib-1);padding-right:56px}
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr>td.ib-table__primary{flex:0 0 100%;padding-inline:0}
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr>td[data-label]::before{content:none}
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr>td[data-label]:has(time)::before{content:"· " attr(data-label);margin-right:var(--ib-1);color:var(--ib-dim)}
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr>td:has(.staff-noend){display:none}
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr>td:has(.staff-state){flex:0 0 100%}
+  .staff-page .ib-table--cards>tbody:not(.ib-table__state)>tr>td.ib-table__actions{position:absolute;top:var(--ib-3);right:var(--ib-3)}
 }

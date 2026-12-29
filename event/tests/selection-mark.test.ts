@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 
-// A chosen item of a menu is marked by selection-mark.css (a filled dot, or a checkbox for several), drawn from role and aria-checked.
+// A chosen item of a menu is marked by selection-mark.css (a filled dot, or a round check mark for several), drawn from role and aria-checked.
 // A Radix indicator child would draw a second mark, so no menu item carries one.
 const root = resolve(import.meta.dirname, "..")
 const sources = (dir: string): string[] => readdirSync(dir).flatMap(name => {

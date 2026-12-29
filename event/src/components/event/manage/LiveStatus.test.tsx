@@ -21,44 +21,35 @@ describe("status wording", () => {
     });
 });
 
-describe("live status", () => {
+describe("live sign", () => {
     beforeEach(() => {vi.useFakeTimers(); vi.setSystemTime(at + 1000);});
 
-    it("shows 'Live' with the last confirmation and says what the time means", () => {
+    it("shows the time alone and says in the tooltip that the page updates itself", () => {
         render(<LiveStatus freshness={stream("live")} updatedAt={at} />);
-        expect(screen.getByText("Наживо")).toBeTruthy();
-        expect(screen.getByText("Оновлено 14:05:09")).toBeTruthy();
-        expect(screen.getByRole("tooltip").textContent).toBe("Нові дані зʼявляються одразу. «Оновлено» — останнє підтвердження від сервера, що зʼєднання живе (щонайменше кожні 15 с).");
+        const sign = screen.getByRole("status");
+        expect(sign.textContent).toBe("14:05");
+        expect(sign.getAttribute("aria-label")).toBe("Оновлюється наживо · останнє оновлення 14:05:09");
+        expect(sign.className).toBe("ib-live");
     });
 
-    it("never keeps 'Live' with an old time: after 2× heartbeat it says 'Reconnecting…'", () => {
+    it("turns grey when the stream goes silent or polling fails", () => {
         render(<LiveStatus freshness={stream("live")} updatedAt={at} />);
-        expect(screen.getByText("Наживо")).toBeTruthy();
         act(() => {vi.advanceTimersByTime(35_000);});
-        expect(screen.queryByText("Наживо")).toBeNull();
-        expect(screen.getByText("Перепідключення…")).toBeTruthy();
-    });
-
-    it("says 'Auto-refresh' in the polling fallback and 'Not connected' when polling fails too", () => {
-        render(<LiveStatus freshness={stream("fallback")} updatedAt={at} />);
-        expect(screen.getByText("Автооновлення")).toBeTruthy();
-        expect(screen.getByRole("tooltip").textContent).toBe("Сторінка сама перевіряє нові дані приблизно кожні 30 с. «Оновлено» — час останньої перевірки.");
+        expect(screen.getByRole("status").getAttribute("aria-label")).toBe("Немає звʼязку, оновлено 14:05:09");
         cleanup();
         render(<LiveStatus freshness={stream("fallback", true)} updatedAt={at} />);
-        expect(screen.getByText("Не підключено")).toBeTruthy();
+        expect(screen.getByRole("status").className).toBe("ib-live is-off");
     });
 
-    it("takes a page's own tooltip text", () => {
+    it("adds the page's own sentence to the tooltip", () => {
         render(<LiveStatus freshness={{kind: "polling", seconds: 30}} updatedAt={at} hint="Рейтинг заморожено о 14:00." />);
-        expect(screen.getByText("Автооновлення")).toBeTruthy();
-        expect(screen.getByRole("tooltip").textContent).toBe("Рейтинг заморожено о 14:00.");
+        expect(screen.getByRole("status").getAttribute("aria-label")).toContain("14:05:09. Рейтинг заморожено о 14:00.");
     });
 
-    it("offers a refresh button when the list does not refresh itself", () => {
+    it("offers a refresh button and no sign when the list does not refresh itself", () => {
         const onRefresh = vi.fn();
         render(<LiveStatus freshness={{kind: "manual", onRefresh, refreshing: false}} updatedAt={at} />);
-        expect(screen.queryByText("Наживо")).toBeNull();
-        expect(screen.getAllByText("Список не оновлюється сам — натисніть, щоб оновити").length).toBeGreaterThan(0);
+        expect(screen.queryByRole("status")).toBeNull();
         fireEvent.click(screen.getByRole("button", {name: "Оновити список"}));
         expect(onRefresh).toHaveBeenCalledOnce();
     });

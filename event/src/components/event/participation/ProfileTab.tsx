@@ -1,7 +1,9 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
+import {tPlural} from "@/i18n/t";
 import {useParticipantPreview} from "../ParticipantPreview";
+import {eventStarted} from "@/components/event/useLiveSchedule";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useLayoutEffect, useRef, useState} from "react";
@@ -9,25 +11,30 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {ApiErrorCode} from "@/api/apiErrors";
-import {Lock} from "lucide-react";
+import {Lock, Pencil, Trash2} from "lucide-react";
+import {IconAction} from "./IconAction";
+import {IdHead, type Fact} from "./IdHead";
+import {BeforeStart, type Todo} from "./BeforeStart";
+import {FairPlayReports} from "@/components/event/fairplay/FairPlayReports";
 import {getOwnParticipantAnswers, putOwnParticipantAnswers, putSelfPseudonym, type ParticipantAnswers} from "@/api/participantForm";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import type {OwnTeam} from "@/api/clientAuth";
+import {TeamRole} from "@/api/eventTeams";
+import Link from "next/link";
 import type {ParticipantEventInfo} from "@/types/participantEventInfo";
-import {EventBanner} from "@/components/event/EventBanner";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
-import {VpnConnectionStatus, useEventVpn} from "@/components/event/vpn/EventVpn";
 import {EventButton} from "@/components/ui/EventButton";
-import {EmptyState} from "@/components/ui/EmptyState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {eventRoleLabel} from "@/utils/roles";
 import {AnswersCard} from "./AnswersCard";
-import {CategoryChartCard, Card, PointsChartCard, SolvesTable, StatTiles, statTiles, formatNumber, type BlockState} from "./participationBlocks";
+import {Card, SolvesTable, formatNumber, type BlockState} from "./participationBlocks";
 import {changedEditableAnswers} from "./participationModel";
 import {errorText} from "./participationParts";
-import {chartWindow, cumulativePoints, ownSolves, placeText, shortTime, solveEntries, timelineEntries} from "./participationStatsModel";
-import {useEventAccent} from "./useEventAccent";
+import {useParticipation} from "./participationRules";
+import {useOwnProgress, withDone} from "./useOwnProgress";
+import {NoTeamScene} from "./NoTeamScene";
+import {ownSolves, successRate} from "./participationStatsModel";
 import {useParticipationStats} from "./useParticipationStats";
 
 function PseudonymEditor({info, eventID}: {info: ParticipantEventInfo; eventID: string}) {
@@ -59,28 +66,22 @@ function PseudonymEditor({info, eventID}: {info: ParticipantEventInfo; eventID: 
             else toastFailure(error, message);
         } finally { setBusy(false); }
     };
-    if (editing) return <form className="event-pp-rename" onSubmit={event => { event.preventDefault(); void save(value.trim() || null); }}>
+    if (editing) return <><dt>{t("participation.pseudonym.label")}</dt><dd><form method="post" className="event-pp-rename" onSubmit={event => { event.preventDefault(); void save(value.trim() || null); }}>
         <div className="ib-field"><input className="ib-input" aria-invalid={!!fieldError || undefined} aria-describedby={fieldError ? "participant-pseudonym-error" : undefined} value={value} onChange={event => {setFieldError(""); setValue((event.target.value.trim() || null) === (info.Pseudonym?.trim() || null) ? null : event.target.value);}} maxLength={32} minLength={2} aria-label={t("participation.pseudonym.label")} autoFocus />{fieldError && <p className="ib-field__error" id="participant-pseudonym-error" role="alert">{fieldError}</p>}</div>
         <EventButton saveDirty={dirty} type="submit" className="ib-btn ib-btn--primary ib-btn--sm" busy={busy} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton>
         <button type="button" className="ib-btn ib-btn--sm" disabled={busy} onClick={() => setEditing(false)}>{t("common.cancel")}</button>
-    </form>;
-    return <div className="event-pp-rename">
-        <span className="event-pp-hero__sub">{t("participation.pseudonym.line", {value: info.Pseudonym || t("participation.pseudonym.notSet")})}</span>
-        {info.PseudonymEditable
-            ? <><button type="button" className="ib-btn ib-btn--sm" onClick={() => { setEditing(true); }}>{info.Pseudonym ? t("participation.pseudonym.change") : t("common.add")}</button>
-                {info.Pseudonym && <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost" disabled={busy} onClick={() => void save(null)}>{t("participation.pseudonym.remove")}</button>}</>
-            : <EventTooltip content={t("participation.pseudonym.locked")}>{id => <span className="event-pp-field__lock" tabIndex={0} aria-describedby={id} aria-label={t("participation.pseudonym.locked")}><Lock aria-hidden="true" /></span>}</EventTooltip>}
-    </div>;
-}
-
-function VpnCard() {
-    const t = useT()
-    const vpn = useEventVpn();
-    if (!vpn.available) return null;
-    return <Card title={t("participation.vpn.title")}>
-        <VpnConnectionStatus ready={vpn.ready} connected={vpn.connected} />
-        <div className="event-part__actions"><button type="button" className="ib-btn ib-btn--primary" onClick={vpn.openVpn}>{t("participation.vpn.setup")}</button></div>
-    </Card>;
+    </form></dd></>;
+    return <>
+        <dt>{t("participation.pseudonym.label")}</dt>
+        <dd><span>{info.Pseudonym || t("participation.pseudonym.notSet")}</span>
+            {info.PseudonymEditable
+                ? <span className="event-pp-actions">
+                    <IconAction label={t(info.Pseudonym ? "participation.my.changePseudonym" : "participation.my.addPseudonym")} icon={<Pencil size={18} aria-hidden="true" />} onClick={() => setEditing(true)} />
+                    {info.Pseudonym && <IconAction danger disabled={busy} label={t("participation.my.removePseudonym")} icon={<Trash2 size={18} aria-hidden="true" />} onClick={() => void save(null)} />}
+                </span>
+                : <EventTooltip content={t("participation.pseudonym.locked")}>{id => <span className="event-pp-field__lock" tabIndex={0} aria-describedby={id} aria-label={t("participation.pseudonym.locked")}><Lock aria-hidden="true" /></span>}</EventTooltip>}
+        </dd>
+    </>;
 }
 
 // The participant's own page: who they are, how they do and what they answered.
@@ -90,21 +91,25 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
     const t = useT()
     const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
-    const accent = useEventAccent();
     // The organizers' preview reads the real moderators team, so it is always a team.
     const teamMode = event.Participation === 1 || preview && !simulation.active;
     // In a team event the statistics are the team's: without a team the server has none (and answers an error).
     const noTeam = event.Participation === 1 && !team && !preview;
+    // Before the start nobody has points or solves: the page says nothing of them.
+    const started = eventStarted(event) || Date.parse(event.StartTime) <= now;
     const stats = useParticipationStats(event.EventID, {preview, enabled: !noTeam});
-    const answers = useQuery({queryKey: ["event-own-answers", event.EventID], queryFn: () => getOwnParticipantAnswers(), enabled: !preview, retry: false, refetchOnWindowFocus: false});
+    const participation = useParticipation(event.EventID, noTeam);
+    const progress = useOwnProgress(event.EventID, started && !noTeam && (simulation.active || !preview));
+    // An organiser playing in the organisers' team has no registration: no questionnaire and no name to change.
+    const organisers = !!info?.Staff;
+    const answers = useQuery({queryKey: ["event-own-answers", event.EventID], queryFn: () => getOwnParticipantAnswers(), enabled: !preview && !organisers && !simulation.active, retry: false, refetchOnWindowFocus: false});
     const data = stats.stats;
     const me = data?.Me;
     // In a team the participant's own line is their share of the solves; alone it is the whole result, hints paid from the balance included.
-    const mine = data ? (teamMode ? ownSolves(data.Team.Solves, data.Me.UserID) : data.Team.Solves) : [];
+    const listed = data ? withDone(data.Team.Solves, progress?.done ?? []) : [];
+    // A task done without a flag is known by the name of whoever answered it.
+    const mine = data ? (teamMode ? [...ownSolves(listed, data.Me.UserID), ...listed.filter(item => !item.SolvedByUserID && !!data.Me.Name && item.SolvedByName === data.Me.Name)] : listed) : [];
     const points = data ? (teamMode ? data.Me.Points : data.Points) : 0;
-    const series = data ? (teamMode ? cumulativePoints(solveEntries(mine)) : cumulativePoints(timelineEntries(data.Timeline))) : [];
-    const lastAt = series.length ? series[series.length - 1][0] : null;
-    const window = chartWindow(event.StartTime, event.FinishTime, now, lastAt);
     const scopeState: BlockState = !data ? (stats.state as BlockState) : mine.length === 0 ? "empty" : "ready";
     const save = async (draft: ParticipantAnswers) => {
         if (preview) { toast(t("participation.preview.noChanges")); return; }
@@ -118,52 +123,49 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
             throw new Error(errorText(error, t("participation.fields.saveFailed")), {cause: error});
         }
     };
-    const tiles = statTiles({
-        solves: data ? (teamMode ? data.Me.Solves : data.Solved) : 0, firstBloods: me?.FirstBloods ?? 0, hints: me?.Hints ?? 0,
-        // Hints are a choice of each task now: the tile shows once one was opened.
-        hintsEnabled: (me?.Hints ?? 0) > 0,
-        attempts: me?.Attempts ?? 0, correct: me?.CorrectAttempts ?? 0, scope: "me",
-    });
-    const shownTiles = tiles.map(tile => data ? tile : {...tile, value: "—", note: undefined});
-    const admitted = team?.Admitted !== false;
     const allowPseudonym = !teamMode && !!info?.AllowPseudonyms;
     const name = info?.DisplayName || info?.RealName || me?.Name || "—";
-    return <div className="event-pp">
-        {preview && !simulation.active && <div className="event-participation__banners ib-banner-stack"><EventBanner tone="info" title={t("participation.preview.title")} message={t("participation.preview.message")} /></div>}
-        <section className="event-pp-card event-pp-hero" aria-label={t("participation.self.title")}>
-            <div className="event-pp-hero__who">
-                <h2 className="event-pp-hero__name">{name}</h2>
-                {allowPseudonym && info?.RealName && info.DisplayName && info.DisplayName !== info.RealName && <span className="event-pp-hero__sub">{t("participation.self.realName", {name: info.RealName})}</span>}
-                <div className="event-pp-hero__tags">
-                    {preview && !simulation.active
-                        ? me && <span className="ib-tag ib-tag--role">{me.Role === 0 ? eventRoleLabel(0) : t("participation.team.member")}</span>
-                        : <span className="ib-tag ib-tag--ok">{me?.JoinedAt ? t("participation.self.confirmedAt", {date: shortTime(me.JoinedAt)}) : t("participation.self.confirmed")}</span>}
-                    {teamMode && !admitted && <span className="ib-tag ib-tag--warn">{t("participation.team.incomplete")}</span>}
-                </div>
-                {allowPseudonym && info && !preview && <PseudonymEditor info={info} eventID={event.EventID} />}
+    // What one did oneself: the points, how often an answer was right, the tasks solved first.
+    const rate = me ? successRate(me.CorrectAttempts, me.Attempts) : null;
+    const facts: Fact[] = data && started && !noTeam ? [
+        ...(progress?.points !== false ? [["points", formatNumber(points), tPlural("participation.my.points", points)] as Fact] : []),
+        ...(!teamMode && (simulation.active || !preview) && progress && progress.total > 0 ? [["solved", t("participation.stats.outOf", {solved: progress.solved, total: progress.total}), t("participation.my.solved")] as Fact] : []),
+        ...(rate !== null ? [["rate", `${rate}%`, t("participation.my.rate")] as Fact] : []),
+        ...(me && me.FirstBloods > 0 ? [["first", formatNumber(me.FirstBloods), tPlural("participation.my.firstBloods", me.FirstBloods)] as Fact] : []),
+    ] : [];
+    // A person alone has no team to name, though the server keeps one of one.
+    const role = !teamMode ? null : preview && !simulation.active ? me && (me.Role === 0 ? eventRoleLabel(0) : t("participation.team.member")) : team?.Role === TeamRole.Captain ? t("participation.team.captainMark") : null;
+    const form = answers.data?.Form.Enabled ? answers.data : undefined;
+    const todos: Todo[] = !teamMode && form ? [{key: "data", title: t("participation.my.data"), done: !form.Missing?.length,
+        note: form.Missing?.length ? t("participation.form.missingNote") : t("participation.my.filled"), action: t("participation.my.fill"),
+        run: () => document.querySelector<HTMLButtonElement>("#my-data .event-pp-card__actions button")?.click()}] : [];
+    const nameRows = <dl className="event-pp-answers">
+        <dt>{t("participation.my.nameInResults")}</dt>
+        <dd>{name}{allowPseudonym && info?.RealName && info.DisplayName && info.DisplayName !== info.RealName && <span className="event-pp-head__note">{t("participation.self.realName", {name: info.RealName})}</span>}</dd>
+        {allowPseudonym && info && !preview && <PseudonymEditor info={info} eventID={event.EventID} />}
+    </dl>;
+    const sub = teamMode && (team || role) ? <>{team && <Link href="/team">{team.Name}</Link>}{role && <span>{role}</span>}</> : teamMode ? undefined : t("participation.my.solo");
+    return <div className="event-pp is-board">
+        <IdHead label={t("participation.self.title")} name={<h2 className="event-pp-head__name">{name}</h2>} sub={sub} facts={facts} startsAt={started ? undefined : event.StartTime} now={now} finished={finished} />
+        {/* After the start only the organisers put a person into a team: no way to the team page is offered then. */}
+        {noTeam && (participation.data?.RosterReason === "roster_frozen_at_start"
+            ? <NoTeamScene note={t("participation.noTeam.frozenAtStart")} />
+            : <NoTeamScene note={t("participation.stats.noTeam")}><button type="button" className="ib-btn" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button></NoTeamScene>)}
+        {/* The columns come whole: filled one by one, they moved each other. */}
+        {!noTeam && started && scopeState === "loading" || !organisers && !preview && !simulation.active && answers.isLoading ? <EventLoading event={event} label={t(scopeState === "loading" ? "participation.solves.loading" : "participation.loading")} /> : <div className="event-pp-cols">
+            <div className="event-pp-column">
+                {!started && !teamMode && <BeforeStart todos={todos} blocking={progress?.blocking} />}
+                {/* Nothing solved yet: no empty table. */}
+                {!noTeam && started && scopeState !== "empty" && <SolvesTable event={event} state={scopeState} solves={mine} now={now} showSolver={false} error={stats.error} onRetry={stats.retry} title={t("participation.my.mySolves")} />}
             </div>
-            {!noTeam && <dl className="event-pp-hero__score">
-                {!preview && <div><dt>{teamMode ? t("participation.stats.teamPlace") : t("participation.stats.myPlace")}</dt><dd>{data ? placeText(data.Rank) : "—"}</dd></div>}
-                <div><dt>{teamMode ? t("participation.stats.myPoints") : t("participation.stats.points")}</dt><dd>{data ? formatNumber(points) : "—"}</dd></div>
-            </dl>}
-        </section>
-        {noTeam ? <Card title={t("participation.stats.title")}>
-            <EmptyState picture="columns" message={t("participation.stats.noTeam")} action={<button type="button" className="ib-btn ib-btn--primary" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button>} />
-        </Card> : <>
-            <StatTiles label={t("participation.stats.title")} tiles={shownTiles} />
-            <div className="event-pp-charts">
-                {/* Partly credited answers are points without a solve: the chart has them while the lists stay empty. */}
-                <PointsChartCard event={event} title={t("participation.chart.points.title")} state={series.length ? "ready" : scopeState} error={stats.error} onRetry={stats.retry} window={window}
-                    series={[{name: t("participation.chart.points.mine"), points: series, color: accent}]} />
-                <CategoryChartCard event={event} state={scopeState} solves={mine} color={accent} error={stats.error} onRetry={stats.retry} />
+            <div className="event-pp-column">
+                {organisers ? null : answers.isPending && !preview && !simulation.active ? <Card title={t("participation.my.data")}><EventLoading event={event} label={t("participation.loading")} /></Card>
+                    : answers.isError ? <Card title={t("participation.my.data")}><EventLoadError message={t("participation.fields.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} /></Card>
+                        : <div id="my-data"><AnswersCard scope="participant" title={t("participation.my.data")} editLabel={t("participation.my.editData")} lead={nameRows} form={form?.Form} erased={form?.ErasedAnswers} answers={form?.Answers ?? {}}
+                            missing={form?.Missing ?? []} canEdit={!!form?.Editable && !finished} whyReadOnly={!form || finished ? undefined : t("participation.form.readOnly")} onSave={save} /></div>}
+                {/* The team's reports with their answers. */}
+                {(simulation.active || !preview) && !organisers && !!team && <FairPlayReports eventID={event.EventID} canAppeal={team.CanAppeal} />}
             </div>
-            <SolvesTable event={event} state={scopeState} solves={mine} now={now} showSolver={false} error={stats.error} onRetry={stats.retry} title={t("participation.solves.title")} />
-        </>}
-        {preview && !simulation.active && <Card title={t("participation.form.cardTitle")}><EmptyState message={t("participation.preview.noForm")} picture="list" /></Card>}
-        {answers.isPending && !preview && <Card title={t("participation.form.cardTitle")}><EventLoading event={event} label={t("participation.loading")} /></Card>}
-        {answers.isError && <Card title={t("participation.form.cardTitle")}><EventLoadError message={t("participation.fields.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} /></Card>}
-        {answers.data && answers.data.Form.Enabled && <AnswersCard scope="participant" title={t("participation.form.cardTitle")} form={answers.data.Form} erased={answers.data.ErasedAnswers} answers={answers.data.Answers}
-            missing={answers.data.Missing ?? []} canEdit={answers.data.Editable && !finished} whyReadOnly={finished ? t("participation.form.finished") : t("participation.form.readOnly")} onSave={save} />}
-        {!preview && <VpnCard />}
+        </div>}
     </div>;
 }

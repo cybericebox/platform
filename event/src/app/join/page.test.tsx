@@ -13,11 +13,12 @@ const state = vi.hoisted(() => ({
     staff: false,
     form: false,
     participant: null as unknown,
+    times: {} as {Status?: number; StartTime?: string; FinishTime?: string; CanViewResults?: boolean; ResultsAvailability?: string; ResultsPageOwn?: boolean},
 }));
 
 vi.mock("next/link", () => ({default: ({href, children, ...rest}: {href: string; children: ReactNode}) => <a href={href} {...rest}>{children}</a>}));
 vi.mock("next/navigation", () => ({useRouter: () => ({push: api.push, replace: api.replace})}));
-vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => ({EventID: "event-1", Name: "Олімпіада", Registration: 2, Participation: state.participant ? 1 : 0})}));
+vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => ({EventID: "event-1", Name: "Олімпіада", Registration: 2, Participation: state.participant ? 1 : 0, ...state.times})}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => state.participant}));
 vi.mock("@/components/event/useStaffAccess", () => ({useStaffAccess: () => ({staff: state.staff, pending: false})}));
 vi.mock("@/components/event/join/JoinPreview", () => ({JoinPreview: () => <div>join-preview</div>}));
@@ -36,21 +37,53 @@ vi.mock("@/api/participantForm", async importOriginal => ({
 
 const block = (register: {Allowed: boolean; Reason: string}, extra: Record<string, unknown> = {}) => ({Phase: "published", Staff: false, RosterOpen: true, RegistrationWindowOpen: true, Register: register, ...extra});
 
-function view() {
-    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+function view(client = new QueryClient({defaultOptions: {queries: {retry: false}}})) {
     return render(<QueryClientProvider client={client}><JoinPage /></QueryClientProvider>);
 }
 
-beforeEach(() => { HTMLDialogElement.prototype.showModal=function(){this.open=true;}; HTMLDialogElement.prototype.close=function(){this.open=false;}; api.replace.mockReset(); api.invitation.mockReset(); api.invitation.mockImplementation(async()=>({Status:state.status,Invited:false})); state.status = 0; state.participation = null; state.staff = false; state.form = false; state.participant = null; api.join.mockClear(); window.history.replaceState(null, "", "/join"); sessionStorage.clear(); });
+beforeEach(() => { HTMLDialogElement.prototype.showModal=function(){this.open=true;}; HTMLDialogElement.prototype.close=function(){this.open=false;}; api.replace.mockReset(); api.invitation.mockReset(); api.invitation.mockImplementation(async()=>({Status:state.status,Invited:false})); state.status = 0; state.participation = null; state.staff = false; state.form = false; state.participant = null; state.times = {}; api.join.mockClear(); window.history.replaceState(null, "", "/join"); sessionStorage.clear(); });
 afterEach(cleanup);
 
 describe("join page", () => {
+    it("draws no window on the way of somebody registered to a running event", async () => {
+        state.status = 2;
+        state.times = {Status: 2, StartTime: "2020-01-01T00:00:00Z", FinishTime: "2099-01-01T00:00:00Z"};
+        view();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        await vi.waitFor(() => expect(api.replace).toHaveBeenCalledWith("/challenges"));
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(screen.queryByText("Приєднатися до заходу")).toBeNull();
+    });
+
+    it("says the event is over, not that its tasks are open", async () => {
+        state.status = 2;
+        state.times = {StartTime: "2020-01-01T00:00:00Z", FinishTime: "2020-01-02T00:00:00Z"};
+        view();
+        expect(await screen.findByText("Захід завершено.")).toBeTruthy();
+        expect(screen.queryByRole("link", {name: "До результатів"})).toBeNull();
+        expect(api.replace).not.toHaveBeenCalled();
+        cleanup();
+        state.times = {...state.times, CanViewResults: true, ResultsAvailability: "available", ResultsPageOwn: false};
+        view();
+        expect((await screen.findByRole("link", {name: "До результатів"})).getAttribute("href")).toBe("/scoreboard");
+    });
+
     it("does not ask a participant who already has a team to create or join one", async () => {
         state.status = 2;
         state.participant = {event: {EventID: "event-1", Name: "Олімпіада", Participation: 1}, ownTeam: {ID: "t", Name: "Сині"}};
         view();
         expect(await screen.findByText("Ви вже в команді «Сині».")).toBeTruthy();
         expect(screen.queryByText(/Створіть команду/)).toBeNull();
+    });
+
+    it("drops what the person could do before the application was sent", async () => {
+        state.participation = block({Allowed: true, Reason: ""});
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+        const invalidated = vi.spyOn(client, "invalidateQueries");
+        view(client);
+        const submit = await screen.findByRole("button", {name: "Підтвердити участь"});
+        await act(async () => submit.click());
+        await vi.waitFor(() => expect(invalidated).toHaveBeenCalledWith({queryKey: ["event-participation", "event-1"]}));
     });
 
     it("offers the registration button when the server allows registering", async () => {
@@ -63,7 +96,7 @@ describe("join page", () => {
         state.staff = true;
         state.participation = block({Allowed: false, Reason: "staff_cannot_participate"}, {Staff: true});
         view();
-        expect(await screen.findByText(/Власник і модератори заходу не беруть участі як учасники/)).toBeTruthy();
+        expect(await screen.findByText(/Організатори не беруть участі/)).toBeTruthy();
         expect(screen.queryByText("join-preview")).toBeNull();
     });
 
@@ -215,6 +248,6 @@ it("does not mask an invitation load error as a submitted application",async()=>
 });
 it("offers an approved individual the participation page, never team setup",async()=>{
  state.status=2;state.participation=block({Allowed:false,Reason:""});view();
- const link=await screen.findByRole("link",{name:"Участь"});expect(link.getAttribute("href")).toBe("/participation");
+ const link=await screen.findByRole("link",{name:"Мій профіль"});expect(link.getAttribute("href")).toBe("/profile");
  expect(screen.queryByRole("link",{name:"Перейти до команди"})).toBeNull();
 });

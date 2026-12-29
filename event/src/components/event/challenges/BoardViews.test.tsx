@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {bigTaskSchema, blockingSchema, challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
 
@@ -10,7 +10,7 @@ vi.mock("@/api/taskOpenedBeacon", () => ({reportTaskOpened: () => {}}));
 
 const {Board} = await import("./ChallengesBoard");
 
-beforeEach(() => { window.history.replaceState(null, "", "/challenges"); });
+beforeEach(() => { window.history.replaceState(null, "", "/challenges"); window.sessionStorage.clear(); });
 afterEach(cleanup);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -22,8 +22,6 @@ const bigTasks = [1, 2].map(n => bigTaskSchema.parse({ID: uuid(700 + n), Name: `
 const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2, 1), question(3, 2)]) => render(<QueryClientProvider client={new QueryClient()}>
     <Board view={view} bigTasks={bigTasks} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
 </QueryClientProvider>);
-
-const names = () => [...document.querySelectorAll(".event-task__name")].map(node => node.textContent);
 
 describe("pages that block", () => {
     const board2 = (blocking: unknown[], challenges: OwnChallenge[] = []) => render(<QueryClientProvider client={new QueryClient()}>
@@ -39,26 +37,23 @@ describe("pages that block", () => {
         board2([{Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["challenge.submit"]}]);
         expect(screen.queryByRole("link", {name: "Rules"})).toBeNull();
     });
-    it("puts the line in place of the answer field when only the answers are held", () => {
-        window.history.replaceState(null, "", `/challenges?task=${uuid(701)}`);
-        board2([{Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["challenge.submit"]}], [question(1, 1)]);
-        expect(screen.getByRole("link", {name: "Rules"})).toBeTruthy();
-        expect(screen.queryByRole("textbox", {name: "Відповідь"})).toBeNull();
-    });
 });
 
 describe("the two views of the board", () => {
-    it("shows the big tasks as the default view, with no visible title, points or place", () => {
+    it("shows the modules alone as the first level of the default view, under the page name, with no points or place", () => {
         board();
-        expect(screen.getAllByRole("heading", {level: 2}).map(heading => heading.textContent)).toEqual(["Big 1", "Big 2"]);
-        expect(screen.getByRole("heading", {level: 1}).className).toContain("ib-sr");
+        expect([...document.querySelectorAll(".event-modules__name")].map(node => node.textContent)).toEqual(["Big 1", "Big 2"]);
+        expect(document.querySelector(".event-task")).toBeNull();
+        expect(screen.queryByRole("button", {name: /Question/})).toBeNull();
+        expect(screen.getByRole("heading", {level: 1}).textContent).toBe("Завдання");
+        expect(screen.getByRole("heading", {level: 1}).className).toBe("ib-page-header__title");
         expect(document.querySelector(".event-board-stats")).toBeNull();
         expect(document.querySelector(".ib-board")).toBeNull();
     });
     it("shows the tiles when the organizer chose them", () => {
         board("tiles");
         expect(document.querySelector(".ib-board")).not.toBeNull();
-        expect(document.querySelector(".event-bigtasks")).toBeNull();
+        expect(document.querySelector(".event-task")).toBeNull();
     });
     it("puts the tiles under their modules, in the order of the list, the tasks in the author's order", () => {
         board("tiles", [question(3, 2), question(2, 1), question(1, 1, {ModuleName: "Web"})]);
@@ -74,18 +69,54 @@ describe("the two views of the board", () => {
         board();
         expect(document.body.textContent).not.toContain("Old group");
     });
-    it("opens a big task into its questions, keeps it in the address and goes back", () => {
+    it("opens a module with its own tasks only, leads back to the modules", async () => {
         board();
-        fireEvent.click(screen.getByRole("link", {name: /Big 1/}));
-        expect(window.location.search).toBe(`?task=${uuid(701)}`);
-        expect(names()).toEqual(["Question 1", "Question 2"]);
-        fireEvent.click(document.querySelector(".event-task__back")!);
-        expect(window.location.search).toBe("");
-        expect(document.querySelector(".event-bigtasks")).not.toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: /Big 2/}));
+        expect(window.location.pathname).toBe("/challenges/big-2-00000702");
+        expect([...document.querySelectorAll(".event-task__bar h2")].map(node => node.textContent)).toEqual(["Big 2"]);
+        expect(screen.queryByRole("button", {name: /Question 1/})).toBeNull();
+        expect(document.activeElement?.textContent).toBe("Big 2");
+        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(document.querySelector(".event-task")).toBeNull();
+        expect(document.activeElement?.textContent).toContain("Big 2");
+        await waitFor(() => expect(window.location.pathname).toBe("/challenges"));
     });
-    it("opens the task named in the address on arrival", () => {
-        window.history.replaceState(null, "", `/challenges?task=${uuid(702)}`);
+    it("is the list at /challenges, whatever was looked at before", () => {
+        window.sessionStorage.setItem("event-tasks-place:e:participant", JSON.stringify({task: uuid(701), q: uuid(2)}));
         board();
-        expect(names()).toEqual(["Question 3"]);
+        expect(document.querySelector(".event-task")).toBeNull();
+        expect(window.location.pathname).toBe("/challenges");
+    });
+    it("opens the module of a task named alone in the address, on that task", () => {
+        window.history.replaceState(null, "", "/challenges/00000702/00000003");
+        board();
+        expect(document.querySelector('[aria-current="true"]')?.textContent).toContain("Question 3");
+        expect(document.querySelector(".event-task")?.getAttribute("data-pane")).toBe("question");
+    });
+    it("shows the list of the tasks of a module named in the address, without the other modules", () => {
+        window.history.replaceState(null, "", "/challenges/00000702");
+        board();
+        expect(document.querySelector('[aria-current="true"]')?.textContent).toContain("Question 3");
+        expect(document.querySelector(".event-task")?.getAttribute("data-pane")).toBe("list");
+        expect(document.body.textContent).not.toContain("Big 1");
+    });
+    it("lists the only module of an event too: it opens from the list", () => {
+        window.history.replaceState(null, "", "/challenges");
+        render(<QueryClientProvider client={new QueryClient()}>
+            <Board bigTasks={[bigTasks[0]]} eventID="e" mode="participant" challenges={[question(1, 1)]} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+        </QueryClientProvider>);
+        expect(document.querySelector(".event-task")).toBeNull();
+    });
+    it("leads to the next module after the last task of one", () => {
+        window.history.replaceState(null, "", "/challenges/00000701");
+        board("list", [question(1, 1, {SolvedAt: "2026-10-01T10:00:00Z"}), question(3, 2)]);
+        fireEvent.click(screen.getByRole("button", {name: "Наступний модуль"}));
+        expect([...document.querySelectorAll(".event-task__bar h2")].map(node => node.textContent)).toEqual(["Big 2"]);
+    });
+    it("names no points anywhere when no task gives them", () => {
+        window.history.replaceState(null, "", "/challenges/00000701");
+        board("list", [question(1, 1, {Points: 0}), question(3, 2, {Points: 0})]);
+        expect(document.body.textContent).not.toMatch(/бал/);
+        expect([...document.querySelectorAll(".event-task__pts")].map(node => node.textContent)).toEqual([""]);
     });
 });

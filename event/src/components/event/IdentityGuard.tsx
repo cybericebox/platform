@@ -5,6 +5,7 @@ import {useQueryClient, type Query} from "@tanstack/react-query";
 import {useRouter} from "next/navigation";
 import {ParticipationStatusEnum} from "@/types/event";
 import {forgetRememberedState} from "@/utils/rememberedState";
+import {clearPageCache} from "@/host/lib/pageCache";
 import {forgetScrollPlaces} from "./useScrollMemory";
 
 // Pages show what the cache holds at once, so the cache must never outlive the person it was read for. This forgets it
@@ -26,6 +27,7 @@ export function IdentityGuard() {
         const refused = new Set<string>();
         function forget() {
             forgetRememberedState();
+            clearPageCache();
             forgetScrollPlaces();
             const rest = {predicate: (query: Query) => !isIdentity(query)};
             queryClient.removeQueries({...rest, type: "inactive"});

@@ -7,10 +7,11 @@ import {PageBlockEditor} from "./PageBlockEditor";
 import {ContentBlocks} from "../content/ContentBlocks";
 import type {ContentBlock} from "@/types/eventContent";
 vi.mock("@/api/manage",async original=>({...await original<typeof import("@/api/manage")>(),getManagePages:vi.fn(async()=>[]),getManageContent:vi.fn(async()=>({})),uploadManageBannerImage:vi.fn()}));
-afterEach(cleanup);
+// The folding of a group is remembered by the browser: each test starts anew.
+afterEach(()=>{cleanup();localStorage.clear();});
 function Editor({canEdit=true}:{canEdit?:boolean}){
  const [block,setBlock]=useState<ContentBlock>({id:"banner",type:"banner",title:"CTF"});
- return <QueryClientProvider client={new QueryClient()}><PageBlockEditor eventID="e" coverImage="" block={block} index={0} count={1} values={{}} catalog={[]} canEdit={canEdit} selected onSelect={()=>{}} onUpdate={setBlock} onMove={()=>{}} onDelete={()=>{}}/><ContentBlocks document={{blocks:[block]}} variables={{}} preview /></QueryClientProvider>;
+ return <QueryClientProvider client={new QueryClient()}><PageBlockEditor eventID="e" coverImage="" block={block} values={{}} catalog={[]} canEdit={canEdit} onUpdate={setBlock}/><ContentBlocks document={{blocks:[block]}} variables={{}} preview /></QueryClientProvider>;
 }
 it("edits independent responsive spacing, preserves zero and resets to inherited values",()=>{
  const {container}=render(<Editor/>);
@@ -31,6 +32,6 @@ it("identifies invalid spacing beside the input and disables layout controls for
  fireEvent.change(input,{target:{value:'200'}});
  expect(input.getAttribute('aria-invalid')).toBe('true');
  expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain('160');
- cleanup();render(<Editor canEdit={false}/>);fireEvent.click(screen.getByText('Відступи й ширина'));
+ cleanup();localStorage.clear();render(<Editor canEdit={false}/>);fireEvent.click(screen.getByText('Відступи й ширина'));
  expect((screen.getByRole('spinbutton',{name:'Верхній відступ — телефон'}) as HTMLInputElement).disabled).toBe(true);
 });

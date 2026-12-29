@@ -1,5 +1,9 @@
 "use client";
 
+import {downloadedToast} from "@/components/ui/feedback";
+import {useTasksGate} from "../useTasksGate";
+import {useSignal} from "@/utils/signals";
+import {safetyPollMs} from "@/utils/participantSignals";
 import { useT } from "@/i18n/useT"
 import {VpnCommand} from "./VpnCommand";
 import {useParticipantPreview} from "../ParticipantPreview";
@@ -63,6 +67,7 @@ function VpnModal({eventID, eventTag, moderators, vpnReady, connected, open, onC
         setError("");
         try {
             downloadText(preview.active ? await getPreviewVPNConfig(eventID, previewSelectionID ?? "") : moderators ? await getModeratorVPNConfig(eventID) : await issueVPNConfig(eventID), fileName);
+            downloadedToast(t);
         } catch (failure) {
             setError(failure instanceof VPNApiError && failure.status === 404 ? t("vpn.error.notReady") : t("vpn.error.failed"));
         } finally {
@@ -113,15 +118,20 @@ export function vpnStatusInterval(query: {state: {data?: {Connected?: boolean | 
 }
 
 // VPN is shown only when the event has infrastructure tasks; it never blocks anything.
-export function EventVpnProvider({eventID, eventTag, enabled, moderators = false, children}: {eventID: string; eventTag: string; enabled: boolean; moderators?: boolean; children: ReactNode}) {
+export function EventVpnProvider({eventID, eventTag, enabled: asked, moderators = false, children}: {eventID: string; eventTag: string; enabled: boolean; moderators?: boolean; children: ReactNode}) {
     const [open, setOpen] = useState(false);
     const preview = useParticipantPreview(eventID);
+    // Nothing of the stands is asked while the tasks are closed.
+    const gate = useTasksGate(eventID);
+    const enabled = asked && gate.open;
     const board = useQuery({queryKey: previewBoardKey(eventID), queryFn: () => getPreviewBoard(eventID), enabled: preview.active && enabled, retry: false, refetchInterval: 10000});
     const selectionID = board.data?.Challenges.find(item => item.PreviewDynamic && item.PreviewRunID)?.PreviewSelectionID;
     const available = enabled && (!preview.active || board.data?.Challenges.some(item => item.PreviewDynamic && (item.PreviewCanStart === true || !!item.PreviewRunID)) === true);
     const previewRuntime = useQuery({queryKey: ["event-preview-vpn-lab", eventID, selectionID], queryFn: () => getPreviewLab(eventID, selectionID!), enabled: preview.active && enabled && !!selectionID, retry: false, refetchInterval: 10000});
-    const own = useQuery({queryKey: ["event-own-stand", eventID], queryFn: () => getOwnStandStatus(eventID), enabled: enabled && !preview.active && !moderators, retry: false, refetchInterval: 30000, refetchOnWindowFocus: false});
-    const labs = useQuery({queryKey: ["event-management-labs", eventID], queryFn: () => getManageLabs(eventID), enabled: enabled && !preview.active && moderators, retry: false, refetchInterval: 30000, refetchOnWindowFocus: false});
+    const teamSignalled = useSignal(eventID, "team", enabled && !preview.active && !moderators);
+    const standsSignalled = useSignal(eventID, "stands", enabled && !preview.active && moderators);
+    const own = useQuery({queryKey: ["event-own-stand", eventID], queryFn: () => getOwnStandStatus(eventID), enabled: enabled && !preview.active && !moderators, retry: false, refetchInterval: teamSignalled ? safetyPollMs : 30000, refetchOnWindowFocus: false});
+    const labs = useQuery({queryKey: ["event-management-labs", eventID], queryFn: () => getManageLabs(eventID), enabled: enabled && !preview.active && moderators, retry: false, refetchInterval: standsSignalled ? safetyPollMs : 30000, refetchOnWindowFocus: false});
     const status: StandStatus | null = preview.active ? !selectionID ? "not_deployed" : previewRuntime.data?.Ready ? "ready" : previewRuntime.isError || previewRuntime.data?.Phase === "failed" ? "failed" : "creating" : moderators ? labs.data?.Items.find(item => item.Moderators)?.Status ?? null : own.data?.Status ?? null;
     const ready = preview.active ? previewRuntime.data?.Ready === true && !previewRuntime.data.Expired && !previewRuntime.data.Removing : moderators ? labs.data?.ModeratorVPNReady === true : own.data?.VPNReady === true;
     const connection = useQuery({queryKey: ["event-vpn-status", eventID, moderators], queryFn: () => moderators ? getModeratorVPNStatus(eventID) : getVPNStatus(eventID), enabled: enabled && !preview.active && ready, retry: false, refetchInterval: vpnStatusInterval, refetchOnWindowFocus: true});
@@ -146,24 +156,11 @@ export function VpnHeaderButton() {
     </button>}</EventTooltip>;
 }
 
-// The participant sidebar entry: «VPN» while connected, «VPN not connected» otherwise; the full status is the tooltip.
-export function VpnTowerItem() {
-    const t = useT()
-    const {available, ready, connected, checkFailed, openVpn} = useEventVpn();
-    if (!available) return null;
-    const state = vpnConnectionState(ready, connected);
-    const status = t(!ready && checkFailed ? "vpn.header.checkFailed" : ready && connected === null ? "vpn.header.unknown" : `vpn.header.${state}`);
-    return <button type="button" className={`ib-tower__item event-tower-vpn is-${state}`} aria-label={status} data-own-tip={status} onClick={openVpn}>
-        <VpnConnectionIcon ready={ready} connected={connected} />
-        <span className="ib-tower__label">{t(connected === true ? "nav.pin.vpn" : "tower.vpnOff")}</span>
-    </button>;
-}
-
 export function vpnConnectionState(ready: boolean, connected: boolean | null): "pending" | "available" | "connected" {
     return !ready ? "pending" : connected === true ? "connected" : "available";
 }
 
-function VpnConnectionIcon({ready, connected}: {ready: boolean; connected: boolean | null}) {
+export function VpnConnectionIcon({ready, connected}: {ready: boolean; connected: boolean | null}) {
     return ready && connected === true ? <ShieldCheck aria-hidden="true" /> : ready ? <Shield aria-hidden="true" /> : <ShieldEllipsis aria-hidden="true" />;
 }
 

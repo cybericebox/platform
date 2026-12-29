@@ -19,7 +19,7 @@ vi.mock("@/utils/pulse", () => ({
     pulseNow: pulses.now,
 }));
 vi.mock("next/navigation", () => ({usePathname: () => "/manage/settings", useRouter: () => ({push: vi.fn(), replace: vi.fn()})}));
-const {InboxButton} = await import("./InboxButton");
+const {InboxButton} = await import("@ui/user-menus/InboxButton");
 
 const lab = (id: string, extra = {}) => ({
     ID: id, Title: `Заявка ${id}`, Body: "", Link: "", ReadAt: null, CreatedAt: "2026-10-01T10:00:00Z",
@@ -175,7 +175,10 @@ describe("inbox", () => {
         await waitFor(() => expect(screen.getAllByRole("button", {name: "Вирішено"})).toHaveLength(2));
     });
 
+    const note = lab("note", {Category: "personal", ActionRequired: false, ReadAt: "2026-10-01T10:05:00Z"});
+
     it("keeps the previous items while another tab loads", async () => {
+        api.getInbox.mockResolvedValue({Items: [lab("a"), note], NextCursor: null});
         await openInbox();
         api.getInbox.mockImplementationOnce(() => new Promise(() => {}));
         fireEvent.click(screen.getByRole("tab", {name: /Особисті|Особисте/}));
@@ -201,7 +204,8 @@ describe("inbox", () => {
     it("a read open request still says 'Needs action', is not 'New', and the bell says what it counts", async () => {
         const alarm = {...lab("alarm", {Type: "resources.alarm.raised", Resolvable: true, ReadAt: "2026-10-01T10:05:00Z"})};
         api.getInboxSince.mockResolvedValue({...poll, Unread: 0, Counts: {All: 1, Requests: 1, Personal: 0, Activity: 0}});
-        api.getInbox.mockResolvedValue({Items: [alarm], NextCursor: null});
+        const note = lab("note", {Category: "personal", ActionRequired: false, ReadAt: "2026-10-01T10:05:00Z"});
+        api.getInbox.mockResolvedValue({Items: [alarm, note], NextCursor: null});
         render(<InboxButton event={{id: "e1", otherEventsHref: "/"}} />);
         const bell = await screen.findByRole("button", {name: t("inbox.titleRequests", {count: 1})});
         fireEvent.click(bell);

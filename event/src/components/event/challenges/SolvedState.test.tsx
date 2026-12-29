@@ -56,7 +56,7 @@ describe("solved task card", () => {
         const {container, rerender} = render(<ChallengeTile challenge={{...base, SolvedAt: "2026-10-01T11:52:00Z", AwardedPoints: 80}} onOpen={noop} />);
         const tile = container.querySelector(".ib-tile")!;
         expect(tile.classList.contains("is-solved")).toBe(true);
-        expect(tile.querySelector(".ib-tile__pts")?.textContent).toBe("+80");
+        expect(tile.querySelector(".ib-tile__pts")?.textContent).toBe("80");
         expect(tile.querySelector(".ib-tile__solved")).toBeNull();
         rerender(<ChallengeTile challenge={base} onOpen={noop} />);
         expect(container.querySelector(".ib-tile")!.classList.contains("is-solved")).toBe(false);
@@ -68,19 +68,20 @@ describe("hints after the solve", () => {
     it("shows the still closed hints as free, as the server charges nothing once the task is solved", () => {
         const hints = [{ID: uuid(501), Cost: 50, Unlocked: false, Content: null, Level: "nudge"}];
         renderModal(challengeSchema.parse({...base, Hints: hints, HintCostTotal: 0}));
-        expect(screen.getByText(/· −50/, {selector: ".ib-num"})).toBeTruthy();
+        expect(screen.getByRole("button", {name: /· −50/})).toBeTruthy();
         cleanup();
         renderModal(challengeSchema.parse({...base, Hints: hints, HintCostTotal: 0, SolvedAt: "2026-10-01T11:52:00Z", AwardedPoints: 100}));
         expect(screen.queryByText(/−50/)).toBeNull();
-        expect(screen.getByText(/· безкоштовно/, {selector: ".ib-num"})).toBeTruthy();
+        expect(screen.getByRole("button", {name: /· безкоштовно/})).toBeTruthy();
     });
 
     it("keeps the flag error under the field, before the submit button", async () => {
         renderModal(base);
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
-        const field = screen.getByLabelText("Відповідь").closest(".ib-cmodal__field")!;
-        expect(field.querySelector(".ib-cmodal__msg")?.textContent).not.toBe("");
-        expect(within(field as HTMLElement).queryByRole("button", {name: "Надіслати"})).toBeNull();
+        const form = screen.getByLabelText("Відповідь").closest("form")!;
+        const message = form.querySelector(".ib-cmodal__msg")!;
+        expect(message.textContent).not.toBe("");
+        expect(message.previousElementSibling?.classList.contains("ib-cmodal__row")).toBe(true);
     });
 });
 
@@ -130,12 +131,12 @@ describe("authoritative shared Lab on the participant board", () => {
         expect(final.Challenges.map(item => item.Lab?.LogicalClosed)).toEqual([true, true, false]);
         expect(client.getQueryData(labKey("other-event", runningLab.ID))).toEqual(runningLab);
         expect(client.getQueryData(labKey("e", runningLab.ID, "moderators"))).toEqual(runningLab);
-        const dialog = document.querySelector("dialog");
+        const dialog = document.querySelector("dialog.ib-cmodal");
         await act(async () => {boardReply(initial); runtimeReply({Lab: runningLab, Phase: "Ready", Ready: true, Gateways: [], Access: [], Queue: null});});
         await waitFor(() => expect(client.getQueryData<OwnBoard>(key)!.Challenges[0].Lab?.LogicalClosed).toBe(true));
         await waitFor(() => expect(client.getQueryData<LabRuntime>(["event-challenge-lab", "participant", "e", uuid(2)])?.Lab).toEqual(runningLab));
-        expect(screen.getByText("Середовище закрито.")).toBeTruthy();
-        expect(document.querySelector("dialog")).toBe(dialog);
+        expect(screen.getByText("Стенд закрито.")).toBeTruthy();
+        expect(document.querySelector("dialog.ib-cmodal")).toBe(dialog);
         expect(client.getQueryData(labKey("e", otherLab.ID))).toEqual(otherLab);
     });
 
@@ -144,12 +145,12 @@ describe("authoritative shared Lab on the participant board", () => {
         api.runtime.mockResolvedValue({Lab: runningLab, Phase: "Ready", Ready: true, Queue: null, Gateways: [{Name: "attack", Kind: "vpn", CIDR: "10.128.1.0/24", Ready: true}], Access: [{Device: "web", Port: 80, Protocol: "http", URL: "https://old.test"}]});
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 1/}));
         await waitFor(() => expect(document.querySelector("[data-copy-block] code")?.textContent).toContain("https://old.test"));
-        const dialog = document.querySelector("dialog");
+        const dialog = document.querySelector("dialog.ib-cmodal");
         const replacement = {...completedLab, ID: uuid(102), Revision: "1"};
         await act(async () => {client.setQueryData(key, {...initial, Challenges: initial.Challenges.map((item, index) => index === 0 ? {...item, Lab: replacement, SolvedAt: "2026-10-08T12:00:00Z", AwardedPoints: 100} : item)});});
-        await screen.findByText("Середовище закрито.");
-        expect(document.querySelector("[data-copy-block] code")?.textContent).toBe("—"); expect(document.querySelector("dialog")).toBe(dialog);
-        expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
+        await screen.findByText("Стенд закрито.");
+        expect(document.querySelector("[data-copy-block] code")?.textContent).toBe("—"); expect(document.querySelector("dialog.ib-cmodal")).toBe(dialog);
+        expect(screen.getByText("Зараховано", {selector: "b"})).toBeTruthy();
         expect(client.getQueryData<LabRuntime>(["event-challenge-lab", "participant", "e", uuid(1)])?.Lab?.ID).toBe(runningLab.ID);
     });
 
@@ -187,17 +188,17 @@ describe("authoritative shared Lab on the participant board", () => {
 describe("solved task dialog", () => {
     it("shows the solved panel with points, hint penalty, who and when, and no answer form", () => {
         renderModal({...base, SolvedAt: "2026-10-01T11:52:00Z", AwardedPoints: 80, HintPenalty: 20, SolvedBy: {UserID: uuid(7), Name: "Тест Учасник01"}});
-        const panel = screen.getByText("Розвʼязано", {selector: "b"}).closest("[role=status]") as HTMLElement;
-        expect(within(panel).getByText("80 з 100 · −20 за підказку")).toBeTruthy();
+        const panel = screen.getByText("Зараховано", {selector: "b"}).closest("[role=status]") as HTMLElement;
+        expect(within(panel).getByText("· 80 з 100 · −20 за підказку")).toBeTruthy();
         expect(panel.textContent).toContain("Тест Учасник01, ");
         expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
-        expect(screen.getByRole("tab", {name: /^Розвʼязання/})).toBeTruthy();
+        expect(screen.getByRole("tab", {name: /^Розвʼяза/})).toBeTruthy();
     });
 
     it("without a hint penalty shows just the awarded points", () => {
         renderModal({...base, SolvedAt: "2026-10-01T11:52:00Z"});
-        expect(screen.getByText("+100")).toBeTruthy();
+        expect(screen.getByText("· +100")).toBeTruthy();
     });
 
 });

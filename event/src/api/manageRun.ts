@@ -1,3 +1,4 @@
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
@@ -66,13 +67,10 @@ export const RunPulseSchema = z.object({
     Solves: z.number().int().nullish().transform(value => value ?? 0),
     LastSolveAt: optionalTime,
     FailedStands: list(z.object({
-        TeamID: id, TeamName: z.string().nullish().transform(value => value ?? ""), ChallengeID: id.nullish(), ChallengeName: z.string().nullish().transform(value => value ?? ""),
+        Moderators: moderatorsFlag, TeamID: id, TeamName: z.string().nullish().transform(value => value ?? ""), ChallengeID: id.nullish(), ChallengeName: z.string().nullish().transform(value => value ?? ""),
         ReasonCode: z.enum(PULSE_REASONS).catch("lab_failed"), Device: z.string().nullish().transform(value => value ?? ""),
-    })),
+    }).transform(organisersNamed("TeamName"))),
     FailedStandsTotal: z.number().int().nullish().transform(value => value ?? 0),
-    // Without the right to read answers the server sends no texts and AnswersAllowed is false.
-    AnswersAllowed: z.boolean().nullish().transform(value => value ?? false),
-    SameWrongAnswers: list(z.object({ChallengeID: id, Name: z.string().nullish().transform(value => value ?? ""), Answer: z.string(), Teams: z.number().int(), Attempts: z.number().int()})),
     Stuck: list(z.object({TeamID: id, Name: z.string().nullish().transform(value => value ?? ""), WrongAttempts: z.number().int().nullish().transform(value => value ?? 0), MinutesWithoutSolve: z.number().int().nullish().transform(value => value ?? 0), LastActivityAt: optionalTime})),
     StuckTotal: z.number().int().nullish().transform(value => value ?? 0),
     // The answers of forms that wait for a decision, by form (the most waiting first). Absent: the caller may not decide on forms.

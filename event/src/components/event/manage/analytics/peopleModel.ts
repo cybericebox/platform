@@ -56,7 +56,7 @@ export const registrationsHaveData = (registrations: AnalyticsParticipants["Regi
 export function registrationsChartOption(registrations: AnalyticsParticipants["Registrations"]) {
     const days = registrations.Days.map(day => Date.parse(day.Day));
     const bars = (name: string, color: string, pick: (day: AnalyticsParticipants["Registrations"]["Days"][number]) => number) => ({
-        name, type: "bar", stack: "channel", color, emphasis: {focus: "series"},
+        name, type: "bar", barMaxWidth: 40, stack: "channel", color, emphasis: {focus: "series"},
         data: registrations.Days.map((day, index) => [days[index], pick(day)]),
     });
     return {
@@ -64,7 +64,8 @@ export function registrationsChartOption(registrations: AnalyticsParticipants["R
         grid: {...baseGrid, bottom: 64},
         legend: {type: "scroll", top: 0, textStyle: {color: "var(--ib-chart-legend)"}},
         tooltip: {trigger: "axis", axisPointer: {type: "line"}},
-        xAxis: {type: "time", axisLine, axisLabel: {color: axisText}, splitLine: {show: false}},
+        // One bar is one day: the axis never breaks it into hours, even when there is a single day.
+        xAxis: {type: "time", minInterval: 86_400_000, axisLine, axisLabel: {color: axisText, formatter: "{dd}.{MM}", hideOverlap: true}, splitLine: {show: false}},
         yAxis: {type: "value", min: 0, minInterval: 1, axisLabel: {color: axisText}, splitLine: {lineStyle: {color: gridLine}}},
         dataZoom: [{type: "inside", filterMode: "none"}, {type: "slider", height: 18, bottom: 8, filterMode: "none"}],
         series: [
@@ -75,7 +76,7 @@ export function registrationsChartOption(registrations: AnalyticsParticipants["R
     };
 }
 
-export const fillHasData = (teams: AnalyticsParticipants["Teams"]) => teams.Total > 0;
+export const fillHasData = (teams: AnalyticsParticipants["Teams"]) => teams.Total > 0 && teams.Histogram.some(bucket => bucket.Teams > 0);
 
 // Teams by size; the bars below the minimum are the incomplete ones.
 export function fillChartOption(teams: AnalyticsParticipants["Teams"]) {

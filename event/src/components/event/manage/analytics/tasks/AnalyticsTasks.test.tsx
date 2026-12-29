@@ -7,7 +7,6 @@ const event = vi.hoisted(() => ({EventID: "01a0d498-32b3-7a38-8355-30cc209f56ab"
 import {ManagerContext} from "@/components/event/manage/managerContext";
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event, canManage: true})}));
 vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams(window.location.search)}));
-vi.mock("echarts-for-react", () => ({default: ({option}: {option: {series: unknown[]}}) => <div data-testid="chart" data-series={option.series.length} />}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
 
@@ -50,13 +49,13 @@ const detail = {
 
 const noChoices = {Type: "", Variants: [], Period: list.Period};
 
-function mockApi({sensitive, choices = noChoices}: {sensitive: boolean; choices?: unknown}) {
+function mockApi({answers, choices = noChoices}: {answers: boolean; choices?: unknown}) {
     const calls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         calls.push(url);
         const reply = (data: unknown) => new Response(JSON.stringify({Status: {Code: 0}, Data: data}), {status: 200});
-        if (url.endsWith("/analytics/access")) return reply({Sections: true, Sensitive: sensitive});
+        if (url.endsWith("/analytics/access")) return reply({Sections: true, Sensitive: answers, Answers: answers});
         if (url.includes("/choices")) return reply(choices);
         if (url.includes("/wrong-answers")) return reply({Answers: [{Answer: "ICE{wrong}", Attempts: 5, Teams: 3, LastAt: past}], Period: list.Period});
         if (url.includes("/analytics/tasks/c1")) return reply(detail);
@@ -69,107 +68,78 @@ function renderTasks() {
     return render(<ManagerContext.Provider value={{event: event as never, canManage: true, canExport: true}}><QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><AnalyticsTasks /></QueryClientProvider></ManagerContext.Provider>);
 }
 
+const open = async (name: string) => {
+    fireEvent.click((await screen.findAllByRole("button", {name}))[0]);
+    return screen.findByRole("complementary", {name});
+};
+const names = () => within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1).map(row => row.querySelector(".event-analytics-tasks__name > span")?.textContent);
+
 describe("Tasks", () => {
-    it("lists the tasks and the module summary, without the declared difficulty check or a chart", async () => {
-        mockApi({sensitive: false});
+    it("lists the tasks, the ones tried and barely solved first", async () => {
+        mockApi({answers: false});
         renderTasks();
-        expect(screen.getAllByRole("status", {name: "Завантажуємо завдання"}).length).toBeGreaterThan(0);
-        expect(await screen.findByText("Pwn 1")).toBeTruthy();
-        const table = screen.getAllByRole("table")[0];
-        const rows = within(table).getAllByRole("row");
-        expect(within(rows[1]).getByText("80%")).toBeTruthy();
-        expect(within(rows[1]).getByText("1 год 05 хв")).toBeTruthy();
-        const modules = await screen.findByRole("region", {name: "Модулі"});
-        expect(within(modules).getByText("Pwn")).toBeTruthy();
-        expect(screen.queryByTestId("chart")).toBeNull();
-        expect(screen.getByRole("button", {name: "Експорт CSV"})).toBeTruthy();
+        await screen.findByText("Pwn 1");
+        expect(names()).toEqual(["Rare", "Web 1", "Pwn 1"]);
+        expect(screen.getByText("4 з 5 команд")).toBeTruthy();
+        expect(screen.getByText("0 з 1 команди")).toBeTruthy();
     });
 
     it("speaks of participants, not teams, in an individual event", async () => {
         event.Participation = 0;
-        mockApi({sensitive: true});
+        mockApi({answers: true});
         renderTasks();
         await screen.findByText("Pwn 1");
-        expect(screen.getByRole("columnheader", {name: /Учасників пробувало/})).toBeTruthy();
-        fireEvent.click(within(screen.getAllByRole("table")[0]).getByText("Web 1"));
-        const drawer = await screen.findByRole("dialog");
-        await within(drawer).findByText("ICE{wrong}");
-        expect(document.body.innerHTML.toLocaleLowerCase("uk")).not.toMatch(/команд/);
+        const panel = await open("Web 1");
+        await within(panel).findByText("5 разів · 3 учасники");
+        expect(panel.textContent?.toLocaleLowerCase("uk")).not.toMatch(/команд/);
         event.Participation = 1;
     });
 
     it("narrows the list by the search and says so when nothing is left", async () => {
-        mockApi({sensitive: false});
+        mockApi({answers: false});
         renderTasks();
         await screen.findByText("Pwn 1");
         fireEvent.change(screen.getByRole("searchbox", {name: "Пошук завдання"}), {target: {value: "zzz"}});
-        const block = screen.getAllByRole("table")[0].closest("section") as HTMLElement;
-        expect(await within(block).findByText("Завдань не знайдено")).toBeTruthy();
-        fireEvent.click(within(block.querySelector(".event-manage-table__state") as HTMLElement).getByRole("button", {name: "Скинути фільтри"}));
-        expect(await screen.findByText("Pwn 1")).toBeTruthy();
+        expect(await screen.findByText("Завдань не знайдено")).toBeTruthy();
     });
 
-    it("sorts by a column and keeps the choice in the address", async () => {
-        mockApi({sensitive: false});
+    it("opens the block of a task without asking for answers when the person may not read them", async () => {
+        const calls = mockApi({answers: false});
         renderTasks();
-        await screen.findByText("Pwn 1");
-        const table = screen.getAllByRole("table")[0];
-        const names = () => within(table).getAllByRole("row").slice(1).map(row => row.querySelector(".event-analytics-tasks__name > span")?.textContent);
-        fireEvent.click(within(table).getByRole("button", {name: "Завдання"}));
-        expect(names()).toEqual(["Pwn 1", "Rare", "Web 1"]);
-        expect(within(table).getByRole("columnheader", {name: /^Завдання/}).getAttribute("aria-sort")).toBe("ascending");
-        expect(window.location.search).toContain("sort=task");
-    });
-
-    it("shows only the task the shared filter names, and asks for the period of the address", async () => {
-        const task = "0190c6a4-0000-7000-8000-000000000003";
-        window.history.replaceState(null, "", `/manage/analytics/tasks?task=${task}&from=2026-09-29T07:00:00Z`);
-        const calls = mockApi({sensitive: false});
-        renderTasks();
-        await waitFor(() => expect(calls.some(url => url.includes("/analytics/tasks?from=2026-09-29T07"))).toBe(true));
-        expect(screen.queryByText("Pwn 1")).toBeNull();
-        expect(await within(screen.getAllByRole("table")[0]).findByText("Завдань не знайдено")).toBeTruthy();
-    });
-
-    it("opens the drawer of a task without the wrong answers for a read-only viewer", async () => {
-        const calls = mockApi({sensitive: false});
-        renderTasks();
-        fireEvent.click((await screen.findAllByRole("button", {name: /Web 1/}))[0]);
-        const drawer = await screen.findByRole("dialog");
-        expect(await within(drawer).findByText("Пробували, але не розвʼязали")).toBeTruthy();
-        expect(within(drawer).getByText("Red")).toBeTruthy();
-        expect(within(drawer).getByText("Підказку відкрили команди: 2, з них розвʼязали: 1, медіана від підказки до розвʼязання: 5 хв")).toBeTruthy();
-        expect(within(drawer).queryByText("Найчастіші неправильні відповіді")).toBeNull();
+        const panel = await open("Web 1");
+        expect(await within(panel).findByText("Red")).toBeTruthy();
+        expect(within(panel).getByText("Blue")).toBeTruthy();
+        expect(within(panel).getByText("Застрягли · 1 команда")).toBeTruthy();
+        expect(within(panel).getByText("Підказку відкрили команди: 2, з них розвʼязали: 1, медіана від підказки до розвʼязання: 5 хв")).toBeTruthy();
+        expect(within(panel).queryByText("Часті неправильні відповіді")).toBeNull();
         await waitFor(() => expect(calls.some(url => url.endsWith("/analytics/access"))).toBe(true));
         expect(calls.some(url => url.includes("/wrong-answers") || url.includes("/choices"))).toBe(false);
     });
 
-    it("shows the wrong answers to the sensitive access", async () => {
-        const calls = mockApi({sensitive: true});
+    it("keeps a wrong answer behind its eye", async () => {
+        mockApi({answers: true});
         renderTasks();
-        fireEvent.click((await screen.findAllByRole("button", {name: /Web 1/}))[0]);
-        const drawer = await screen.findByRole("dialog");
-        expect(await within(drawer).findByText("ICE{wrong}")).toBeTruthy();
-        expect(calls.some(url => url.includes("/tasks/c1/wrong-answers"))).toBe(true);
+        const panel = await open("Web 1");
+        const eye = await within(panel).findByRole("button", {name: "Показати відповідь"});
+        expect(within(panel).queryByText("ICE{wrong}")).toBeNull();
+        fireEvent.click(eye);
+        expect(within(panel).getByText("ICE{wrong}")).toBeTruthy();
     });
 
-    it("shows what was chosen, per variant, in place of the wrong answers of a choice task", async () => {
-        const variant = (index: number) => ({VariantIndex: index, Teams: 3 + index, Pairs: [], Options: [{ID: `o${index}`, Text: `Option ${index}`, Teams: 2, Correct: true}, {ID: `x${index}`, Text: `Other ${index}`, Teams: 1, Correct: false}]});
-        mockApi({sensitive: true, choices: {Type: "one", Variants: [variant(0), variant(1)], Period: list.Period}});
+    it("shows what was chosen in a choice task only when asked", async () => {
+        const variant = {VariantIndex: 0, Teams: 3, Pairs: [], Options: [{ID: "o", Text: "Option A", Teams: 2, Correct: true}, {ID: "x", Text: "Option B", Teams: 1, Correct: false}]};
+        mockApi({answers: true, choices: {Type: "one", Variants: [variant], Period: list.Period}});
         renderTasks();
-        fireEvent.click((await screen.findAllByRole("button", {name: /Web 1/}))[0]);
-        const drawer = await screen.findByRole("dialog");
-        const block = await within(drawer).findByRole("region", {name: "Що обирали"});
-        expect(within(block).getByText("Варіант 2, команд: 4")).toBeTruthy();
-        expect(within(block).getByText("Option 1")).toBeTruthy();
-        expect(within(block).getAllByRole("img", {name: "Правильна"})).toHaveLength(2);
-        expect(within(drawer).queryByRole("region", {name: "Найчастіші неправильні відповіді"})).toBeNull();
+        const panel = await open("Web 1");
+        const show = await within(panel).findByRole("button", {name: "Показати вибір"});
+        expect(within(panel).queryByText("Option A")).toBeNull();
+        fireEvent.click(show);
+        expect(within(panel).getByText("Option A")).toBeTruthy();
     });
 
     it("shows a load error inside the table block", async () => {
         globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({Status: {Code: 1}}), {status: 500})) as typeof fetch;
         renderTasks();
         expect((await screen.findAllByText("Не вдалося завантажити аналітику завдань")).length).toBeGreaterThan(0);
-        expect(screen.getAllByRole("button", {name: "Спробувати ще раз"}).length).toBeGreaterThan(0);
     });
 });

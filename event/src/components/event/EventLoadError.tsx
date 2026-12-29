@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import {TriangleAlert} from "lucide-react";
 import {t} from "@/i18n/t";
 import {overloadedMessage} from "@/i18n/apiError";
-import {LoadErrorPicture} from "@/components/state-pictures/StatePicture";
+import {LoadErrorPicture} from "@ui/state-pictures/StatePicture";
 import {openSecurity, SECOND_FACTOR_NEEDED} from "@/lib/secondFactorNeeded";
 import {idOrigin} from "@/utils/origins";
 
@@ -43,7 +43,7 @@ export function EventLoadError({message = t("error.load.title"), onRetry, error,
         {compact ? <span className="ib-empty__icon"><TriangleAlert aria-hidden="true" /></span> : <LoadErrorPicture small />}
         <p className="ib-empty__text">{overloadedMessage(error) ?? message}</p>
         {!compact && <p className="ib-empty__hint">{hint ?? t("error.load.body")}</p>}
-        {code !== undefined && <p className="ib-empty__code">{t("error.load.code", {code})}</p>}
+        {/* 0 is a request that got no answer: there is no code to quote. */}{!!code && <p className="ib-empty__code">{t("error.load.code", {code})}</p>}
         {onRetry && <div className="ib-empty__action"><button type="button" className={compact ? "ib-btn ib-btn--sm" : "ib-btn"} onClick={onRetry}>{t("error.load.retry")}</button></div>}
     </div>;
 }

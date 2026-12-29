@@ -1,12 +1,16 @@
 "use client";
 
+import {EventButton} from "@/components/ui/EventButton";
+import {CancelChanges} from "@ui/page/CancelChanges";
+import {savedToast} from "@/components/ui/feedback";
+import {PageName} from "@/components/event/manage/PageLine";
 import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {useRef, useState, type FormEvent} from "react";
+import {useRef, useState, type FormEvent, type KeyboardEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {toast} from "react-hot-toast";
 import {isVersionConflict} from "@/api/versionConflict";
+import {ApiErrorCode, apiErrorText} from "@/api/apiErrors";
 import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {
     getManageConfig, getManageLifecycle, getManageScoring, manageConfigInput, putManageConfig, putManageScoring, POINTS_LEVELS,
@@ -16,10 +20,16 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {LabPolicyNumberField} from "@/components/event/manage/LabPolicyNumberField";
 import {AttemptLimitField} from "@/components/event/manage/AttemptLimitField";
-import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {ManageFieldHelp, ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {FormCard} from "@ui/page/FormPage";
+import {HintsSwitch} from "./HintsSwitch";
+import {DecayProblem, useDecayParts} from "./DecayProblem";
+import {ChevronUp, Lightbulb, Pencil, RotateCw, Server, Trophy} from "lucide-react";
+import {DynamicPointsPicture, FixedPointsPicture, HintBalancePicture, HintRewardPicture} from "@ui/format-pictures/FormatPictures";
+import {ChoiceTiles} from "@/components/event/manage/ChoiceTiles";
+import {Seg} from "@/components/event/manage/Seg";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {withTimeDecayFloor} from "@/components/event/manage/scoringFloor";
-import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {t} from "@/i18n/t";
@@ -28,6 +38,13 @@ import {PointsTableFields, tableValid} from "./PointsTableFields";
 import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
 import {FirstSolveBonusFields, bonusDraftOf, bonusInputOf, bonusOffered, bonusValid, type BonusDraft} from "./FirstSolveBonusFields";
 import "./challengesManage.css";
+import "./scoring.css";
+import {taskDifficultyKey} from "@ui/difficulty/difficulty";
+
+const isDecayRefusal = (failure: unknown) => {
+    const code = (failure as {code?: unknown} | null)?.code;
+    return code === ApiErrorCode.EventScoringNeedsPartEnd || code === ApiErrorCode.EventScoringNeedsLockedJoin;
+};
 
 type ScoringDraft = {Mode: ScoringMode; MinPercent: number; FloorAtPercent: number; ForceEventScoring: boolean; PointsByDifficulty: PointsTable; Bonus: BonusDraft};
 
@@ -57,6 +74,10 @@ const revealModes = () => ([
 
 // “Settings” of the challenges group: event scoring (“Scoring”),
 // hints and what the board shows.
+type ScoringPart = "main" | "bonus";
+// What the toast names for each setting of the tasks that saves itself.
+const configWhat = {ShowDifficulty: "saved.difficulty", HintChargeMode: "saved.hintCharge", TaskRevealMode: "saved.reveal", MaxFlagAttempts: "saved.attempts", LabPolicy: "saved.standRules"} as const;
+
 export function ChallengeSettings() {
     const t = useT()
     const {event, canManage} = useManager();
@@ -66,9 +87,15 @@ export function ChallengeSettings() {
     const lifecycle = useQuery({queryKey: ["event-management-lifecycle", eventID], queryFn: () => getManageLifecycle(eventID), refetchOnWindowFocus: false});
     const config = useQuery({queryKey: ["event-management-config", eventID], queryFn: () => getManageConfig(eventID), refetchOnWindowFocus: false});
     const [edit, setEdit] = useSessionDraftState<{eventID: string; value: ScoringDraft} | null>("challenge-scoring-table", null, {reconcile: true, dirty: current => !scoring.data ? undefined : !!current && JSON.stringify(current.value) !== JSON.stringify(draftOf(scoring.data))});
-    const [saving, setSaving] = useState(false);
-    // What waits for the answer to «Change the scoring?»: the form, or the new position of the partial points switch.
-    const [confirming, setConfirming] = useState<"form" | null>(null);
+    // A change of the scoring that waits for the answer to «Change the scoring?».
+    const [confirming, setConfirming] = useState<{next: ScoringDraft; part: ScoringPart} | null>(null);
+    // The group of the scoring that is being saved.
+    const [saving, setSaving] = useState<ScoringPart | null>(null);
+    const parts = useDecayParts(eventID);
+    // A way that cannot run yet: shown with its reason, never sent and not remembered; the saved one stays in force.
+    const [blocked, setBlocked] = useState<ScoringMode | null>(null);
+    // The points table stands folded into one line until it is opened.
+    const [opened, setOpened] = useState(false);
     // Config saves run one after another; the controls never wait for them.
     const configQueue = useRef<Promise<void>>(Promise.resolve());
     const configVersion = useRef(0);
@@ -76,53 +103,94 @@ export function ChallengeSettings() {
     // The newest choice queued when someone else's write was met: everything up to it was made on the old values.
     const lostConfig = useRef(0);
 
-    if (scoring.isPending || lifecycle.isPending || config.isPending) return <EventLoading event={event} />;
+    if (scoring.isPending || lifecycle.isPending || config.isPending || parts.isPending) return <EventLoading event={event} />;
     if (!scoring.data || !lifecycle.data || !config.data) return <EventLoadError message={t("manage.challenges.settings.loadFailed")} error={scoring.error ?? lifecycle.error ?? config.error} onRetry={() => {void scoring.refetch(); void lifecycle.refetch(); void config.refetch();}} />;
 
     const saved = scoring.data;
     const original = draftOf(saved);
     const value = edit?.eventID === eventID ? edit.value : original;
-    const dirty = JSON.stringify(inputOf(value, saved)) !== JSON.stringify(inputOf(original, saved));
-    const dynamic = value.Mode !== 0;
-    const problem = dynamic ? decayProblem(value.Mode, lifecycle.data) : "";
+    const problemOf = (mode: ScoringMode) => decayProblem(mode, lifecycle.data, parts.data);
+    const mode = blocked !== null && problemOf(blocked) ? blocked : value.Mode;
+    const dynamic = mode !== 0;
+    // What the tile of the dynamic scoring shows while the fixed one is chosen: the saved way, else the usual one.
+    const way = (mode || saved.Mode || 1) as 1 | 2 | 3;
+    const problem = dynamic ? problemOf(mode) : "";
     const bonusShown = bonusOffered(saved, value.Mode);
-    const valid = tableValid(value.PointsByDifficulty) && (!dynamic || dynamicValid(value)) && (!bonusShown || bonusValid(value.Bonus));
-    const errors = dynamic ? dynamicErrors(value) : {min: "", floor: ""};
+    const errors = dynamic ? dynamicErrors({...value, Mode: mode}) : {min: "", floor: ""};
     const disabled = !canManage;
     // The reveal mode is locked once the event has started (the backend refuses a change then).
     const started = lifecycle.data.Status === "started" || lifecycle.data.Status === "finished" || lifecycle.data.Status === "withdrawn";
-    const update = (patch: Partial<ScoringDraft>) => setEdit({eventID, value: {...value, ...patch}});
-
-    function save(submitEvent: FormEvent<HTMLFormElement>) {
-        submitEvent.preventDefault();
-        if (!dirty || !valid || problem || disabled || saving) return;
-        if (recomputesResults(lifecycle.data!)) setConfirming("form");
-        else void store();
+    // The scoring fields belong together and change the results: the person saves them, in two groups — how points are
+    // counted (with the table), and the bonus for the first solves. The cards below save each choice by itself.
+    const scoringPart = (draft: ScoringDraft, part: ScoringPart): ScoringDraft => part === "bonus" ? {...original, Bonus: draft.Bonus} : {...draft, Bonus: original.Bonus};
+    const changedPart = (part: ScoringPart) => JSON.stringify(inputOf(scoringPart(value, part), saved)) !== JSON.stringify(inputOf(original, saved));
+    const validPart = (part: ScoringPart) => {
+        const next = scoringPart(value, part);
+        return part === "bonus" ? !bonusOffered(saved, next.Mode) || bonusValid(next.Bonus)
+            : tableValid(next.PointsByDifficulty) && (next.Mode === 0 || dynamicValid(next) && !problemOf(next.Mode));
+    };
+    function commit(part: ScoringPart) {
+        if (!canManage || saving || !changedPart(part) || !validPart(part)) return;
+        const change = {next: scoringPart(value, part), part};
+        if (recomputesResults(lifecycle.data!)) setConfirming(change);
+        else store(change);
     }
+    const update = (patch: Partial<ScoringDraft>) => setEdit({eventID, value: {...value, ...patch}});
+    const discard = (part: ScoringPart) => {
+        if (part === "main") setBlocked(null);
+        const rest = part === "bonus" ? {...value, Bonus: original.Bonus} : {...original, Bonus: value.Bonus};
+        setEdit(JSON.stringify(rest) === JSON.stringify(original) ? null : {eventID, value: rest});
+    };
+    const actions = (part: ScoringPart) => (changedPart(part) || saving === part) && <div className="event-scoring__save">
+        <CancelChanges dirty disabled={!!saving} onCancel={() => discard(part)} />
+        <EventButton className="ib-btn ib-btn--primary" type="button" disabled={disabled || !!saving || !validPart(part)} busy={saving === part} busyLabel={t("common.busy.saving")} onClick={() => commit(part)}>{t("common.save")}</EventButton>
+    </div>;
+    function chooseMode(next: ScoringMode) {
+        if (next !== 0 && problemOf(next)) {setBlocked(next); return;}
+        setBlocked(null);
+        update(next === 0 ? {Mode: 0} : {Mode: next, FloorAtPercent: value.FloorAtPercent || 50});
+    }
+    // Enter in a field of a group saves that group.
+    const saves = (part: ScoringPart) => ({
+        onSubmit: (event: FormEvent) => {event.preventDefault(); commit(part);},
+        onKeyDown: (event: KeyboardEvent) => {if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "number") {event.preventDefault(); commit(part);}},
+    });
 
     function confirmChange() {
         const change = confirming;
         setConfirming(null);
-        if (change === "form") void store();
+        if (change) store(change);
     }
 
-    async function store() {
-        setSaving(true);
+    async function store({next, part}: {next: ScoringDraft; part: ScoringPart}) {
+        const key = ["event-management-scoring", eventID];
+        const before = queryClient.getQueryData<ManageScoring>(key) ?? saved;
+        setSaving(part);
         try {
-            const stored = await putManageScoring(eventID, inputOf(value, saved));
-            queryClient.setQueryData(["event-management-scoring", eventID], stored);
+            const stored = await putManageScoring(eventID, inputOf(next, before));
+            queryClient.setQueryData(key, stored);
+            savedToast(t, "saved.scoring");
             // A new table rewrites the points of the tasks: re-read the boards that show them, also the ones not open now,
             // so that the task list opened next has the new values.
-            if (POINTS_LEVELS.some(level => stored.PointsByDifficulty[level] !== saved.PointsByDifficulty[level])) {
+            if (POINTS_LEVELS.some(level => stored.PointsByDifficulty[level] !== before.PointsByDifficulty[level])) {
                 for (const queryKey of [["event-exercise-boards", eventID], ["event-moderators-board", eventID]]) void queryClient.invalidateQueries({queryKey, refetchType: "all"});
             }
-            setEdit(current => current?.value === value ? null : current);
-            toast.success(t("manage.challenges.scoring.saved"));
+            // What was saved now reads as the server holds it; what was typed meanwhile, and the other group, stays.
+            const kept = draftOf(stored);
+            setEdit(current => {
+                if (!current || JSON.stringify(scoringPart(current.value, part)) !== JSON.stringify(next)) return current;
+                const rest = part === "bonus" ? {...current.value, Bonus: kept.Bonus} : {...kept, Bonus: current.value.Bonus};
+                return JSON.stringify(rest) === JSON.stringify(kept) ? null : {...current, value: rest};
+            });
         } catch (failure) {
             if (isVersionConflict(failure)) toastConflict(t("manage.settingsConflict"), () => {setEdit(null); void scoring.refetch();});
-            else toastFailure(failure, t("manage.challenges.scoring.saveFailed"));
-        }
-        finally {setSaving(false);}
+            else if (isDecayRefusal(failure)) {
+                // Something changed since the page was read: say why at the field, with the fresh schedule.
+                setBlocked(next.Mode);
+                void lifecycle.refetch(); void parts.refetch();
+                toastFailure(failure, apiErrorText(failure, t("manage.challenges.scoring.saveFailed")));
+            } else toastFailure(failure, t("manage.challenges.scoring.saveFailed"));
+        } finally {setSaving(null);}
     }
 
     function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "LabPolicy">>) {
@@ -139,6 +207,7 @@ export function ChallengeSettings() {
             if (version <= lostConfig.current) return;
             try {
                 const saved = await putManageConfig(eventID, manageConfigInput(wanted));
+                savedToast(t, configWhat[Object.keys(patch)[0] as keyof typeof configWhat]);
                 const shown = queryClient.getQueryData<ManageConfig>(key);
                 if (version === configVersion.current && JSON.stringify(shown) === JSON.stringify(wanted) && JSON.stringify(saved) !== JSON.stringify(shown)) queryClient.setQueryData(key, saved);
             } catch (failure) {
@@ -160,75 +229,89 @@ export function ChallengeSettings() {
         if (policy) saveConfig({LabPolicy: {...policy, ...patch}});
     }
 
-    return <div className="event-manage-settings event-manage-general event-challenge-settings">
-        <header className="event-manage-heading"><div><h1>{t("manage.nav.challengeSettings")}</h1><p>{t("manage.challenges.settings.subtitle")}</p></div></header>
-        <form className="event-manage-section" aria-labelledby="scoring-title" onSubmit={save}>
-            <div className="event-manage-section__head"><h2 id="scoring-title">{t("manage.challenges.scoring.title")}</h2><p>{t("manage.challenges.scoring.subtitle")}</p></div>
-            <fieldset className="event-challenge-settings__kind" disabled={disabled}>
-                <legend className="event-manage-visually-hidden">{t("manage.challenges.scoring.kind")}</legend>
-                <div className="event-manage-choice-group">
-                    <label><input type="radio" name="scoring-kind" checked={!dynamic} onChange={() => update({Mode: 0})} /><span><strong>{t("manage.challenges.scoring.static")}</strong><small>{t("manage.challenges.scoring.staticNote")}</small></span></label>
-                    <label><input type="radio" name="scoring-kind" checked={dynamic} onChange={() => update({Mode: 1, FloorAtPercent: value.FloorAtPercent || 50})} /><span><strong>{t("manage.challenges.scoring.dynamic")}</strong><small>{t("manage.challenges.scoring.dynamicNote")}</small></span></label>
+    const tableTitle = t(dynamic ? "manage.challenges.scoring.tableMaximum" : "manage.challenges.scoring.table");
+    // A value that cannot be saved is never folded away.
+    const tableOpen = opened || !tableValid(value.PointsByDifficulty);
+    const decayFields = <div className="event-scoring__decay">
+        <div className="event-manage-field"><ManageFieldLabel title={t("manage.challenges.scoring.decay")} help={t("manage.scoring.modeHelp")} />
+            <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} invalid={!!problem} describedBy={problem ? "score-decay-problem" : undefined} value={String(mode)} options={decayOptions()} onValueChange={next => chooseMode(Number(next) as ScoringMode)} disabled={disabled} />
+            <DecayProblem id={"score-decay-problem"} text={problem} /></div>
+        <div className="event-manage-field"><ManageFieldLabel htmlFor="score-min" title={t("manage.scoring.minPercent")} help={t("manage.scoring.minPercentHelp")} required />
+            <input id="score-min" className="event-manage-input" type="number" min={0} max={100} step={1} required value={shown(value.MinPercent)} aria-invalid={!!errors.min} aria-describedby={errors.min ? "score-min-error" : undefined} onChange={changeEvent => update({MinPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
+            {errors.min && <p className="event-manage-validation" id="score-min-error" role="alert">{errors.min}</p>}</div>
+        {mode !== 3 && <div className="event-manage-field"><ManageFieldLabel htmlFor="score-floor" title={t("manage.scoring.floor")} help={t("manage.scoring.floorHelp")} required />
+            <input id="score-floor" className="event-manage-input" type="number" min={1} max={100} step={1} required value={shown(value.FloorAtPercent)} aria-invalid={!!errors.floor} aria-describedby={errors.floor ? "score-floor-error" : undefined} onChange={changeEvent => update({FloorAtPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
+            {errors.floor && <p className="event-manage-validation" id="score-floor-error" role="alert">{errors.floor}</p>}</div>}
+    </div>;
+
+    return <div className="event-manage-settings event-scoring">
+        <PageName>{t("manage.nav.challengeSettings")}</PageName>
+        <FormCard title={t("manage.challenges.scoring.kindTitle")}>
+            <form method="post" className="event-scoring__kind" aria-label={t("manage.challenges.scoring.kind")} {...saves("main")}>
+                <ChoiceTiles legend={t("manage.challenges.scoring.kind")} value={dynamic ? "dynamic" : "static"} disabled={disabled}
+                    onChange={kind => chooseMode(kind === "static" ? 0 : (saved.Mode || 1) as ScoringMode)}
+                    options={[
+                        {value: "static", label: t("manage.challenges.scoring.static"), line: t("manage.challenges.scoring.staticNote"), picture: <FixedPointsPicture />},
+                        {value: "dynamic", label: t("manage.challenges.scoring.dynamic"), line: t(`manage.challenges.scoring.wayNote.${way}`), picture: <DynamicPointsPicture way={way} />, more: decayFields},
+                    ]} />
+            </form>
+        </FormCard>
+        {tableOpen ? <FormCard title={tableTitle} actions={<button type="button" className="ib-icon-btn ib-icon-btn--sm" aria-expanded="true" aria-label={t("manage.challenges.scoring.foldTable")} disabled={!tableValid(value.PointsByDifficulty)} onClick={() => setOpened(false)}><ChevronUp size={16} aria-hidden="true" /></button>}>
+            <form method="post" className="event-scoring__points" aria-label={tableTitle} {...saves("main")}>
+                <PointsTableFields title={tableTitle} table={value.PointsByDifficulty} onChange={PointsByDifficulty => update({PointsByDifficulty})} disabled={disabled} />
+                <div className="event-scoring__force">
+                    <EventSwitch checked={value.ForceEventScoring} onCheckedChange={checked => update({ForceEventScoring: checked})} disabled={disabled} label={t("manage.challenges.scoring.force")} />
+                    <ManageFieldHelp title={t("manage.challenges.scoring.force")} help={t("manage.challenges.scoring.forceNote")} />
                 </div>
-            </fieldset>
-            <PointsTableFields title={t(dynamic ? "manage.challenges.scoring.tableMaximum" : "manage.challenges.scoring.table")} table={value.PointsByDifficulty}
-                onChange={PointsByDifficulty => update({PointsByDifficulty})} disabled={disabled} />
-            {dynamic && <div className="event-challenge-settings__fields">
-                <div className="event-manage-field"><ManageFieldLabel title={t("manage.challenges.scoring.decay")} help={t("manage.scoring.modeHelp")} />
-                    <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} value={String(value.Mode)} options={decayOptions()} onValueChange={mode => update({Mode: Number(mode) as ScoringMode})} disabled={disabled} /></div>
-                <div className="event-manage-fields-two">
-                    <div className="event-manage-field"><ManageFieldLabel htmlFor="score-min" title={t("manage.scoring.minPercent")} help={t("manage.scoring.minPercentHelp")} required />
-                        <input id="score-min" className="event-manage-input" type="number" min={0} max={100} step={1} required value={shown(value.MinPercent)} aria-invalid={!!errors.min} aria-describedby={errors.min ? "score-min-error" : undefined} onChange={changeEvent => update({MinPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
-                        {errors.min && <p className="event-manage-validation" id="score-min-error" role="alert">{errors.min}</p>}</div>
-                    {value.Mode !== 3 && <div className="event-manage-field"><ManageFieldLabel htmlFor="score-floor" title={t("manage.scoring.floor")} help={t("manage.scoring.floorHelp")} required />
-                        <input id="score-floor" className="event-manage-input" type="number" min={1} max={100} step={1} required value={shown(value.FloorAtPercent)} aria-invalid={!!errors.floor} aria-describedby={errors.floor ? "score-floor-error" : undefined} onChange={changeEvent => update({FloorAtPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
-                        {errors.floor && <p className="event-manage-validation" id="score-floor-error" role="alert">{errors.floor}</p>}</div>}
-                </div>
-            </div>}
-            {bonusShown && <FirstSolveBonusFields draft={value.Bonus} onChange={Bonus => update({Bonus})} disabled={disabled} />}
-            {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
-            <div className="event-challenge-settings__force">
-                <EventSwitch className="event-manage-form__switch" checked={value.ForceEventScoring} onCheckedChange={checked => update({ForceEventScoring: checked})} disabled={disabled} label={t("manage.challenges.scoring.force")} />
-                <p>{t("manage.challenges.scoring.forceNote")}</p>
-            </div>
-            <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || saving || !valid || !!problem} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
-        </form>
-        <ScoringChangeConfirm open={confirming !== null} onCancel={() => setConfirming(null)} onConfirm={confirmChange} />
-        {config.data.LabPolicy && <section className="event-manage-section" aria-labelledby="lab-policy-title">
-            <div className="event-manage-section__head"><h2 id="lab-policy-title">{t("manage.labs.policy.title")}</h2><p>{t("manage.labs.policy.help")}</p></div>
-            <div className="event-manage-field"><ManageFieldLabel title={t("manage.labs.policy.snapshot")} help={t("manage.labs.policy.snapshotHelp")} />
-                <EventSelect ariaLabel={t("manage.labs.policy.snapshot")} value={config.data.LabPolicy.SnapshotMode}
-                    options={[{value: "skip", label: t("manage.labs.policy.skip")}, {value: "required", label: t("manage.labs.policy.required")}]}
-                    disabled={!canManage} onValueChange={mode => savePolicy({SnapshotMode: mode as "skip" | "required"})} />
-            </div>
-            {/* Labs live only until the reservation window ends: no retention setting (the policy keeps the server's value). */}
-            <LabPolicyNumberField id="lab-active-limit" title={t("manage.labs.policy.activeLimit")} value={config.data.LabPolicy.MaxActiveLabsPerTeam}
-                min={1} max={1000} nullable placeholder={t("manage.labs.policy.unlimited")} disabled={!canManage}
-                onCommit={limit => savePolicy({MaxActiveLabsPerTeam: limit})} />
+            </form>
+        </FormCard> : <section className="ib-form-card event-scoring__fold">
+            {/* The press on any place of the row opens the table: the button covers it. */}
+            <h2 className="ib-form-card__title"><button type="button" aria-expanded="false" onClick={() => setOpened(true)}>{tableTitle}</button></h2>
+            <dl>{POINTS_LEVELS.map(level => <div key={level}><dt>{t(taskDifficultyKey(level))}</dt><dd className="ib-num">{value.PointsByDifficulty[level]}</dd></div>)}</dl>
+            <Pencil size={16} aria-hidden="true" className="event-scoring__pencil" />
         </section>}
-        <section className="event-manage-section" aria-labelledby="attempts-title">
-            <div className="event-manage-section__head"><h2 id="attempts-title">{t("manage.challenges.attempts.title")}</h2><p>{t("manage.challenges.attempts.subtitle")}</p></div>
-            <AttemptLimitField id="max-flag-attempts" title={t("manage.challenges.attempts.label")} help={t("manage.challenges.attempts.help")} value={config.data.MaxFlagAttempts}
-                placeholder={t("manage.challenges.attempts.placeholder")} disabled={!canManage} onCommit={limit => saveConfig({MaxFlagAttempts: limit})} />
-        </section>
-        <section className="event-manage-section" aria-labelledby="reveal-title">
-            <div className="event-manage-section__head"><h2 id="reveal-title">{t("manage.challenges.reveal.title")}</h2><p>{t("manage.challenges.reveal.subtitle")}</p></div>
-            <fieldset className="event-hint-charge" disabled={!canManage || started}>
-                <legend className="event-manage-visually-hidden">{t("manage.challenges.reveal.title")}</legend>
-                <div className="event-manage-choice-group">{revealModes().map(mode => <label key={mode.value}><input type="radio" name="task-reveal-mode" value={mode.value} checked={config.data.TaskRevealMode === mode.value} onChange={() => void saveConfig({TaskRevealMode: mode.value})} /><span><strong>{mode.label}</strong><small>{mode.note}</small></span></label>)}</div>
-            </fieldset>
-            {started && <p className="event-manage-feedback" role="status">{t("manage.challenges.reveal.locked")}</p>}
-        </section>
-        <section className="event-manage-section" aria-labelledby="hints-title">
-            <div className="event-manage-section__head"><h2 id="hints-title">{t("manage.challenges.hints.title")}</h2><p>{t("manage.challenges.hints.subtitle")}</p></div>
-            <fieldset className="event-hint-charge" disabled={!canManage}>
-                <legend>{t("manage.board.chargeLegend")}</legend>
-                <div className="event-manage-choice-group">{chargeModes().map(mode => <label key={mode.value}><input type="radio" name="hint-charge-mode" value={mode.value} checked={config.data.HintChargeMode === mode.value} onChange={() => void saveConfig({HintChargeMode: mode.value})} /><span><strong>{mode.label}</strong><small>{mode.note}</small></span></label>)}</div>
-            </fieldset>
-        </section>
-        <section className="event-manage-section" aria-labelledby="board-title">
-            <div className="event-manage-section__head"><h2 id="board-title">{t("manage.challenges.display.title")}</h2><p>{t("manage.board.subtitle")}</p></div>
-            <EventSwitch className="event-manage-form__switch" checked={config.data.ShowDifficulty} disabled={!canManage} onCheckedChange={checked => void saveConfig({ShowDifficulty: checked})} label={t("manage.board.showDifficulty")} />
-        </section>
+        {actions("main")}
+        <div className="event-scoring__rules">
+            <FormCard title={<><Lightbulb size={16} aria-hidden="true" />{t("manage.challenges.hints.title")}</>}
+                actions={<HintsSwitch eventID={eventID} running={lifecycle.data.Status === "started"} canManage={canManage}
+                    onSwitched={() => queryClient.invalidateQueries({queryKey: ["event-exercise-boards", eventID], refetchType: "all"})} />}>
+                <span className="event-scoring__legend">{t("manage.board.chargeLegend")}</span>
+                <ChoiceTiles legend={t("manage.board.chargeLegend")} value={config.data.HintChargeMode} disabled={!canManage} onChange={mode => saveConfig({HintChargeMode: mode})}
+                    options={chargeModes().map(mode => ({value: mode.value, label: mode.label, line: mode.note, picture: mode.value === "reward" ? <HintRewardPicture /> : <HintBalancePicture />}))} />
+            </FormCard>
+            <div className="event-scoring__column">
+                <FormCard title={<><RotateCw size={16} aria-hidden="true" />{t("manage.challenges.attempts.title")}</>}>
+                    <div className="event-scoring__attempts"><AttemptLimitField id="max-flag-attempts" title={t("manage.challenges.attempts.label")} help={t("manage.challenges.attempts.help")} value={config.data.MaxFlagAttempts}
+                        placeholder={t("manage.challenges.attempts.placeholder")} disabled={!canManage} onCommit={limit => saveConfig({MaxFlagAttempts: limit})} /></div>
+                </FormCard>
+                {bonusShown && <FormCard title={<><Trophy size={16} aria-hidden="true" />{t("manage.challenges.scoring.bonus")}</>} help={t(value.Bonus.on ? "manage.challenges.scoring.bonusNote" : "manage.challenges.scoring.bonusOff")}
+                    actions={<EventSwitch checked={value.Bonus.on} disabled={disabled} ariaLabel={t("manage.challenges.scoring.bonus")} onCheckedChange={on => update({Bonus: {...value.Bonus, on}})} />}>
+                    <form method="post" className="event-scoring__bonus" aria-label={t("manage.challenges.scoring.bonus")} {...saves("bonus")}>
+                        <FirstSolveBonusFields draft={value.Bonus} onChange={Bonus => update({Bonus})} disabled={disabled} />
+                    </form>
+                    {actions("bonus")}
+                </FormCard>}
+            </div>
+        </div>
+        {/* Every setting of the stands in one place, and only for an event that may use them. */}
+        {config.data.InfrastructureAllowed && <FormCard title={<><Server size={16} aria-hidden="true" />{t("manage.labs.policy.title")}</>}>
+            <div className="event-scoring__stands">
+                <div className="event-manage-field"><ManageFieldLabel title={t("manage.challenges.reveal.title")} help={started ? `${t("manage.challenges.reveal.help")} ${t("manage.challenges.reveal.locked")}` : t("manage.challenges.reveal.help")} />
+                    <Seg label={t("manage.challenges.reveal.title")} value={config.data.TaskRevealMode} disabled={!canManage || started} onChange={mode => saveConfig({TaskRevealMode: mode})}
+                        options={revealModes().map(mode => ({value: mode.value, label: mode.label}))} /></div>
+                {config.data.LabPolicy && <>
+                    <div className="event-manage-field"><ManageFieldLabel title={t("manage.labs.policy.snapshot")} help={t("manage.labs.policy.snapshotHelp")} />
+                        <EventSelect ariaLabel={t("manage.labs.policy.snapshot")} value={config.data.LabPolicy.SnapshotMode}
+                            options={[{value: "skip", label: t("manage.labs.policy.skip")}, {value: "required", label: t("manage.labs.policy.required")}]}
+                            disabled={!canManage} onValueChange={mode => savePolicy({SnapshotMode: mode as "skip" | "required"})} />
+                    </div>
+                    {/* Labs live only until the reservation window ends: no retention setting (the policy keeps the server's value). */}
+                    <LabPolicyNumberField id="lab-active-limit" title={t("manage.labs.policy.activeLimit")} value={config.data.LabPolicy.MaxActiveLabsPerTeam}
+                        min={1} max={1000} nullable placeholder={t("manage.labs.policy.unlimited")} disabled={!canManage}
+                        onCommit={limit => savePolicy({MaxActiveLabsPerTeam: limit})} />
+                </>}
+            </div>
+        </FormCard>}
+        <ScoringChangeConfirm open={confirming !== null} onCancel={() => setConfirming(null)} onConfirm={confirmChange} />
     </div>;
 }

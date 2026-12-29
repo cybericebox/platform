@@ -1,13 +1,13 @@
-import {getLocale} from "@/utils/language";
 import {type AnalyticsModuleRow, type AnalyticsTaskRow} from "@/api/manageAnalyticsTasks";
 import {t} from "@/i18n/t";
+import {taskDifficultyKey} from "@ui/difficulty/difficulty";
 
 // Pure helpers of “Task” (§6.3): formatting, filters, totals and the sort values.
 
 export const difficultyOrder = ["elementary", "easy", "medium", "hard", "expert"] as const;
 
 export const difficultyLabel = (difficulty: string) =>
-    (difficultyOrder as readonly string[]).includes(difficulty) ? t(`manage.exercises.difficulty.${difficulty}`) : t("manage.analytics.tasks.difficultyUnknown");
+    (difficultyOrder as readonly string[]).includes(difficulty) ? t(taskDifficultyKey(difficulty)) : t("manage.analytics.tasks.difficultyUnknown");
 
 export const formatPercent = (rate: number) => `${Math.round(rate * 100)}%`;
 
@@ -21,20 +21,6 @@ export function formatDuration(seconds: number | null): string {
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return t("manage.analytics.duration.hours", {hours, minutes: String(minutes % 60).padStart(2, "0")});
     return t("manage.analytics.duration.days", {days: Math.floor(hours / 24), hours: hours % 24});
-}
-
-export type TaskFilters = {search: string; module: string};
-export const allModules = "all";
-export const emptyTaskFilters: TaskFilters = {search: "", module: allModules};
-export const taskFiltersActive = (filters: TaskFilters) => filters.search.trim() !== "" || filters.module !== allModules;
-
-export function filterTasks(rows: AnalyticsTaskRow[], filters: TaskFilters): AnalyticsTaskRow[] {
-    const needle = filters.search.trim().toLocaleLowerCase(getLocale());
-    return rows.filter(row => {
-        if (needle && !row.Name.toLocaleLowerCase(getLocale()).includes(needle)) return false;
-        if (filters.module !== allModules && row.ModuleID !== filters.module) return false;
-        return true;
-    });
 }
 
 // What a column of the task table sorts by; nothing to measure sorts last.
@@ -54,16 +40,9 @@ export function taskSortValue(row: AnalyticsTaskRow, key: string): string | numb
     }
 }
 
+export const allModules = "all";
+
 export function moduleOptions(modules: AnalyticsModuleRow[]): {value: string; label: string}[] {
     return [{value: allModules, label: t("manage.analytics.tasks.filter.allModules")}, ...modules.map(row => ({value: row.ModuleID, label: row.ModuleName}))];
 }
 
-export type TaskTotals = {tasks: number; solved: number; hints: number};
-
-export function taskTotals(rows: AnalyticsTaskRow[]): TaskTotals {
-    return rows.reduce<TaskTotals>((totals, row) => ({
-        tasks: totals.tasks + 1,
-        solved: totals.solved + (row.Solves > 0 ? 1 : 0),
-        hints: totals.hints + row.HintsOpened,
-    }), {tasks: 0, solved: 0, hints: 0});
-}

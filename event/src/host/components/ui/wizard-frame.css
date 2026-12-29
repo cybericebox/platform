@@ -1,0 +1,4 @@
+/* The step-by-step dialog: the steps stay on top, the buttons at the bottom, only the step scrolls. */
+.ib-modal.event-wizard{display:flex;flex-direction:column;padding:0;overflow:hidden;width:calc(100vw - var(--ib-6));max-width:768px;height:min(calc(100dvh - var(--ib-6)),640px);max-height:none}
+.ib-modal.event-wizard--wide{max-width:1280px;height:calc(100dvh - 48px)}
+.event-wizard__head{display:flex;flex:none;flex-direction:column;gap:var(--ib-3);padding:var(--ib-5) var(--ib-6) var(--ib-4);border-bottom:1px solid var(--ib-line)}

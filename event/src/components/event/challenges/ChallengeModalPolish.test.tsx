@@ -40,21 +40,15 @@ function renderModal(mode: "participant" | "moderators") {
     </QueryClientProvider>);
 }
 
-describe("challenge modal tabs", () => {
-    it("shows the number of solves in the tab", () => {
+describe("the solvers list", () => {
+    it("is a second tab beside the task", () => {
         renderModal("participant");
-        expect(screen.getByRole("tab", {name: "Розвʼязання (7)"})).toBeTruthy();
-    });
-
-    it("a mouse click turns the focus ring off for the tabs, a key brings it back", () => {
-        renderModal("participant");
-        const list = screen.getByRole("tablist");
-        expect(list.hasAttribute("data-pointer")).toBe(false);
-        fireEvent.pointerDown(screen.getByRole("tab", {name: "Розвʼязання (7)"}));
-        expect(list.hasAttribute("data-pointer")).toBe(true);
-        fireEvent.keyDown(list, {key: "ArrowLeft"});
-        expect(list.hasAttribute("data-pointer")).toBe(false);
-        expect(readFileSync(resolve(process.cwd(), "src/styles/challenge-modal.css"), "utf8")).toMatch(/\.ib-cmodal__tabs\[data-pointer\]>\[role="tab"\]:focus\{outline:none\}/);
+        const tab = (name: RegExp) => screen.getByRole("tab", {name});
+        expect(tab(/^Завдання/).getAttribute("aria-selected")).toBe("true");
+        fireEvent.click(tab(/^Розвʼязали.*7/));
+        expect(tab(/^Розвʼязали/).getAttribute("aria-selected")).toBe("true");
+        fireEvent.click(tab(/^Завдання/));
+        expect(tab(/^Завдання/).getAttribute("aria-selected")).toBe("true");
     });
 });
 
@@ -75,22 +69,37 @@ describe("a task without a flag", () => {
 });
 
 describe("moderators block", () => {
-    it("holds the moderator-only info in one block with the access method and no links", async () => {
+    it("holds what a moderator needs at the task, not the sentence the «?» already says", async () => {
         const {container} = renderModal("moderators");
-        const block = await screen.findByRole("region", {name: "Лише для модераторів"});
+        const block = await screen.findByRole("region", {name: "Лише для організаторів"});
+        // folded until asked for
+        expect(within(block).queryByRole("link")).toBeNull();
+        fireEvent.click(within(block).getByRole("button", {name: "Лише для організаторів"}));
         expect(await within(block).findByText("Доступ: VPN, вебпосилання")).toBeTruthy();
-        expect(within(block).getByText(/Відповіді надсилаються від імені прихованої команди модераторів/)).toBeTruthy();
-        expect(block.querySelector("a, button")).toBeNull();
+        expect(within(block).queryByRole("heading")).toBeNull();
+        expect(within(block).queryByText(/Відповіді надсилаються/)).toBeNull();
+        // the one link leads to the panel, none to a service of the stand
+        expect([...block.querySelectorAll("a")].map(link => link.getAttribute("href"))).toEqual(["/manage/modules"]);
         // no separate list of services and links
         expect(container.querySelector(".event-cmodal__hosts, .ib-copy")).toBeNull();
         expect(screen.queryByRole("heading", {name: "Сервіс"})).toBeNull();
     });
 
+    it("stands under a task without a lab too: folded, with the way to the panel", async () => {
+        render(<QueryClientProvider client={readyClient("moderators")}><ChallengeModal challenge={{...fixtureChallenge, Infrastructure: false}} eventID="e" mode="moderators" teamMode finished={false} showDifficulty showHints={false} onClose={() => {}} onAccepted={() => {}} /></QueryClientProvider>);
+        const block = await screen.findByRole("region", {name: "Лише для організаторів"});
+        // It stays as it was left on the task before.
+        const toggle = within(block).getByRole("button", {name: "Лише для організаторів"});
+        if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+        expect(await within(block).findByRole("link", {name: "Завдання в панелі"})).toBeTruthy();
+        expect(within(block).queryByText(/^Доступ:/)).toBeNull();
+    });
+
     it("participants see the lab tag and VPN prompt without an automatic service list", () => {
         renderModal("participant");
-        expect(screen.queryByRole("region", {name: "Лише для модераторів"})).toBeNull();
+        expect(screen.queryByRole("region", {name: "Лише для організаторів"})).toBeNull();
         expect(screen.queryByRole("heading", {name: /Сервіс|Підключення/})).toBeNull();
-        expect(screen.getByLabelText("Лабораторія")).toBeTruthy();
+        expect(screen.getByLabelText("Стенд")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Відкрити VPN"})).toBeTruthy();
     });
 });
@@ -101,16 +110,6 @@ describe("challenge modal keyboard", () => {
         expect(document.activeElement).toBe(screen.getByRole("heading", {name: fixtureChallenge.Snapshot.name}));
     });
 
-    it("moves the focus with the arrow keys between the tabs", () => {
-        renderModal("participant");
-        const task = screen.getByRole("tab", {name: "Завдання"});
-        fireEvent.keyDown(task, {key: "ArrowRight"});
-        const solves = screen.getByRole("tab", {name: "Розвʼязання (7)"});
-        expect(solves.getAttribute("aria-selected")).toBe("true");
-        expect(document.activeElement).toBe(solves);
-        fireEvent.keyDown(solves, {key: "Home"});
-        expect(document.activeElement).toBe(task);
-    });
 });
 
 
@@ -125,28 +124,27 @@ it.each([{lab:false,available:true,connected:false},{lab:true,available:false,co
     render(<QueryClientProvider client={readyClient()}><ChallengeModal challenge={{...fixtureChallenge,Infrastructure:lab}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints={false} onClose={()=>{}} onAccepted={()=>{}}/></QueryClientProvider>);
     const prompt=screen.queryByRole("button",{name:"Відкрити VPN"});
     expect(!!prompt).toBe(lab&&available&&!connected);
-    expect(!!screen.queryByLabelText("Лабораторія")).toBe(lab);
+    expect(!!screen.queryByLabelText("Стенд")).toBe(lab);
     if(prompt){fireEvent.click(prompt); expect(vpn.openVpn).toHaveBeenCalledOnce();}
 });
 it("solves tab keeps the task flag form out of the visible panel", () => {
     const client = new QueryClient(); client.setQueryData(["event-challenge-lab", "participant", "e", fixtureChallenge.EventChallengeID], runtimeFixture);
     render(<QueryClientProvider client={client}><ChallengeModal challenge={{...fixtureChallenge,SolvedAt:null}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints={false} onClose={()=>{}} onAccepted={()=>{}}/></QueryClientProvider>);
     expect(screen.getByRole("textbox",{name:"Відповідь"})).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab",{name:"Розвʼязання (7)"}));
+    fireEvent.click(screen.getByRole("tab",{name:/^Розвʼязали/}));
     expect(screen.queryByRole("textbox",{name:"Відповідь"})).toBeNull();
 });
 
-it("keeps the flag footer outside the bounded scrolling task body", () => {
+it("keeps the answer at the foot of the scrolling task, with the hints after it", () => {
     const client = new QueryClient(); client.setQueryData(["event-challenge-lab", "participant", "e", fixtureChallenge.EventChallengeID], runtimeFixture);
     render(<QueryClientProvider client={client}><ChallengeModal challenge={{...fixtureChallenge,SolvedAt:null}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints onClose={()=>{}} onAccepted={()=>{}}/></QueryClientProvider>);
-    const form=document.querySelector(".ib-cmodal__flag")!;
-    expect(form.closest(".ib-cmodal__body")).toBeNull();
-    expect(form.parentElement?.className).toBe("ib-cmodal__task-pane");
-    expect(form.previousElementSibling?.className).toBe("ib-cmodal__body");
+    const form=document.querySelector("form.ib-cmodal__flag")!;
+    expect(form.classList.contains("is-sticky")).toBe(true);
+    expect(form.parentElement?.classList.contains("ib-cmodal__body")).toBe(true);
     const css=readFileSync(resolve(process.cwd(),"src/styles/challenge-modal.css"),"utf8");
     expect(css).toMatch(/max-height:calc\(100dvh - 112px\)/);
     expect(css).toMatch(/\.ib-cmodal__body\{[^}]*overflow:auto/);
-    expect(css).toMatch(/\.ib-cmodal__flag \.ib-cmodal__row\{flex-direction:column/);
+    expect(css).toMatch(/\.ib-cmodal__flag\.is-sticky\{position:sticky/);
 });
 
 describe("a solved task with a bonus for the first solves", () => {

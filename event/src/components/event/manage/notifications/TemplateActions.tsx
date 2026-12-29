@@ -1,19 +1,25 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {useState} from "react";
-import {Pencil, RotateCcw, Trash2} from "lucide-react";
+import {useState, type ReactNode} from "react";
+import {History, MoreHorizontal, Pencil, RotateCcw, Send, Trash2, type LucideIcon} from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import type {TemplateMode} from "./notificationModel";
 
-// The buttons of a template page for the current mode. A platform template is
-// only shown; “Customize for this event” makes the event copy. A published copy
-// is edited through a draft; “Restore the default” deletes the event's
-// versions and goes back to the platform template.
-export function TemplateActions({mode, canManage, busy, onCustomize, onEdit, onRestore, onReset, onDeleteDraft}: {
+type Item = {key: string; label: string; icon: LucideIcon; onSelect: () => void; danger?: boolean; disabled?: boolean};
+
+// The actions of a template page: `save`, the «⋯» menu and the one primary button. A platform template is only shown;
+// “Customize for this event” makes the event copy. A published copy is edited through a draft; “Restore the default”
+// deletes the event's versions and goes back to the platform template.
+export function TemplateActions({mode, canManage, busy, save, publish, onTest, onVersions, onCustomize, onEdit, onRestore, onReset, onDeleteDraft}: {
     mode: TemplateMode;
     canManage: boolean;
     busy: boolean;
+    save?: ReactNode;
+    publish?: ReactNode;
+    onTest?: () => void;
+    onVersions?: () => void;
     onCustomize: () => void;
     onEdit: () => void;
     onRestore: () => void;
@@ -29,7 +35,6 @@ export function TemplateActions({mode, canManage, busy, onCustomize, onEdit, onR
     const [deleting, setDeleting] = useState(false);
     const [deletingDraft, setDeletingDraft] = useState(false);
     const [draftError, setDraftError] = useState("");
-    if (mode === "none" || !canManage) return null;
 
     async function confirm() {
         setResetting(true);
@@ -49,12 +54,26 @@ export function TemplateActions({mode, canManage, busy, onCustomize, onEdit, onR
         else setDraftError(done);
     }
 
+    const manage = canManage && mode !== "none";
+    const items: Item[] = [
+        ...(manage && onTest ? [{key: "test", label: t("manage.email.sendTest"), icon: Send, onSelect: onTest, disabled: busy}] : []),
+        ...(onVersions ? [{key: "versions", label: t("manage.notifications.versions"), icon: History, onSelect: onVersions}] : []),
+        ...(manage && mode === "edit" ? [{key: "delete", label: t("manage.notifications.deleteDraft"), icon: Trash2, danger: true, disabled: busy, onSelect: () => {setDraftError(""); setDeleting(true);}}] : []),
+        ...(manage && mode !== "platform" ? [{key: "reset", label: t("manage.notifications.restoreDefault"), icon: RotateCcw, danger: true, disabled: busy, onSelect: () => {setError(""); setConfirming(true);}}] : []),
+    ];
+
     return <>
-        {mode === "platform" && <button className="ib-btn ib-btn--primary" type="button" disabled={busy} onClick={onCustomize}>{t("manage.notifications.customize")}</button>}
-        {mode === "view" && <button className="ib-btn ib-btn--primary" type="button" disabled={busy} onClick={onEdit}><Pencil size={15} /> {t("manage.notifications.edit")}</button>}
-        {mode === "previous" && <button className="ib-btn ib-btn--primary" type="button" disabled={busy} onClick={onRestore}>{t("manage.notifications.restoreAsDraft")}</button>}
-        {mode === "edit" && <button className="ib-btn" type="button" disabled={busy} onClick={() => {setDraftError(""); setDeleting(true);}}><Trash2 size={15} /> {t("manage.notifications.deleteDraft")}</button>}
-        {mode !== "platform" && <button className="ib-btn" type="button" disabled={busy} onClick={() => {setError(""); setConfirming(true);}}><RotateCcw size={15} /> {t("manage.notifications.restoreDefault")}</button>}
+        {save}
+        {items.length > 0 && <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger className="ib-icon-btn" type="button" aria-label={t("manage.editor.draft.more")}><MoreHorizontal size={18} aria-hidden="true"/></DropdownMenu.Trigger>
+            <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox event-draft-menu" sideOffset={4} align="end" collisionPadding={8}>
+                {items.map(item => <DropdownMenu.Item key={item.key} className={`ib-listbox__opt${item.danger ? " event-draft-menu__danger" : ""}`} disabled={item.disabled} onSelect={item.onSelect}><item.icon size={16} aria-hidden="true"/>{item.label}</DropdownMenu.Item>)}
+            </DropdownMenu.Content></DropdownMenu.Portal>
+        </DropdownMenu.Root>}
+        {manage && mode === "platform" && <button className="ib-btn ib-btn--primary" type="button" disabled={busy} onClick={onCustomize}>{t("manage.notifications.customize")}</button>}
+        {manage && mode === "view" && <button className="ib-btn ib-btn--primary" type="button" disabled={busy} onClick={onEdit}><Pencil size={15}/> {t("manage.notifications.edit")}</button>}
+        {manage && mode === "previous" && <button className="ib-btn ib-btn--primary" type="button" disabled={busy} onClick={onRestore}>{t("manage.notifications.restoreAsDraft")}</button>}
+        {manage && publish}
         <ConfirmDialog open={confirming} onCancel={() => setConfirming(false)} tone="danger" busy={resetting} busyLabel={t("common.busy.resetting")} error={error || undefined}
             title={t("manage.notifications.resetTemplateTitle")} description={t("manage.notifications.resetTemplateBody")}
             confirmLabel={t("manage.notifications.restoreDefault")} onConfirm={() => void confirm()} />

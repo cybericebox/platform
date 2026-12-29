@@ -60,12 +60,14 @@ it("uses custom event tooltips for both icon actions without native title hints"
     for (const label of ["Копіювати", "Відкрити в новій вкладці"]) {
         const button = screen.getByRole("button", {name: label});
         expect(button.hasAttribute("title")).toBe(false);
-        expect(button.closest(".ib-tip--floating")?.querySelector(".ib-tip__bubble")?.textContent).toBe(label);
         fireEvent.focus(button);
+        expect(document.querySelector(".ib-tooltip")?.textContent).toBe(label);
+        fireEvent.blur(button);
     }
     await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Копіювати"}));});
     const copied = screen.getByRole("button", {name: "Скопійовано"});
-    expect(copied.closest(".ib-tip--floating")?.querySelector(".ib-tip__bubble")?.textContent).toBe("Скопійовано");
+    fireEvent.focus(copied);
+    expect(document.querySelector(".ib-tooltip")?.textContent).toBe("Скопійовано");
     expect(view.container.querySelector("[data-copy-block] [title]")).toBeNull();
 });
 

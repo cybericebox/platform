@@ -4,8 +4,7 @@ import {getManageParticipants, type ManageParticipant} from "@/api/managePartici
 import {getManageTeams, type ManageTeam} from "@/api/manageTeams";
 import {requireApiOrigin} from "@/utils/origins";
 
-// The calls of the page of people that the other manage pages do not make: correct an invitation's address, accept an
-// invitation for a person, move a person to another team, replace a person in a team, read the log of actions.
+// The calls of the page of people that the other manage pages do not make: correct the address of an added person, move a person to another team, replace a person in a team, read the log of actions.
 
 async function send(eventID: string, path: string, method: "PUT" | "POST", payload?: unknown): Promise<unknown> {
     const api = requireApiOrigin();
@@ -25,10 +24,6 @@ export async function changeInvitationEmail(eventID: string, userID: string, ema
     await send(eventID, `participants/${part(userID)}/invitation/email`, "PUT", {Email: email, SendEmails: sendEmails});
 }
 
-export async function acceptInvitationFor(eventID: string, userID: string): Promise<void> {
-    await send(eventID, `participants/${part(userID)}/invitation/accept`, "POST");
-}
-
 export async function moveParticipantToTeam(eventID: string, userID: string, teamID: string): Promise<void> {
     await send(eventID, `participants/${part(userID)}/team/${part(teamID)}`, "PUT");
 }
@@ -44,29 +39,38 @@ export async function replaceTeamMember(eventID: string, teamID: string, userID:
     return z.object({Data: replaceSchema}).parse(body).Data;
 }
 
-export type PeopleData = {participants: ManageParticipant[]; teams: ManageTeam[]};
+// truncated: the event has more than can be read at once, so whoever shows it must say so.
+export type PeopleData = {participants: ManageParticipant[]; teams: ManageTeam[]; truncated?: boolean};
 const pageSize = 100;
 // A hall holds hundreds of people, not tens of thousands: the page loads everyone once and searches in memory.
 const pageLimit = 40;
+export const PEOPLE_LIMIT = pageSize * pageLimit;
 
 export async function loadPeople(eventID: string, withTeams: boolean): Promise<PeopleData> {
     const participants: ManageParticipant[] = [];
     let cursor: string | null = null;
+    let truncated = false;
     for (let page = 0; page < pageLimit; page++) {
         const result = await getManageParticipants(eventID, {}, cursor, pageSize);
         participants.push(...result.Items);
         if (!result.NextCursor) break;
         cursor = result.NextCursor;
+        truncated ||= page === pageLimit - 1;
     }
+    const teams = withTeams ? await loadTeams(eventID, () => {truncated = true;}) : [];
+    return {participants, teams, truncated};
+}
+
+// Every team: the choice of where to move a person.
+export async function loadTeams(eventID: string, onTruncated?: () => void): Promise<ManageTeam[]> {
     const teams: ManageTeam[] = [];
-    if (withTeams) {
-        cursor = null;
-        for (let page = 0; page < pageLimit; page++) {
-            const result = await getManageTeams(eventID, cursor, {}, pageSize);
-            teams.push(...result.Items);
-            if (!result.NextCursor) break;
-            cursor = result.NextCursor;
-        }
+    let cursor: string | null = null;
+    for (let page = 0; page < pageLimit; page++) {
+        const result = await getManageTeams(eventID, cursor, {}, pageSize);
+        teams.push(...result.Items);
+        if (!result.NextCursor) break;
+        cursor = result.NextCursor;
+        if (page === pageLimit - 1) onTruncated?.();
     }
-    return {participants, teams};
+    return teams;
 }

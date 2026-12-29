@@ -27,9 +27,9 @@ describe("display conditions", () => {
     it("accepts a condition only on a previous question with a value of its type", () => {
         const source = field("a", "number");
         expect(validateParticipantForm({blocks: [source, field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: 3}})]})).toBeNull();
-        expect(validateParticipantForm({blocks: [source, field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: ""}})]})).toBe("Питання 2: вкажіть число в умові.");
-        expect(validateParticipantForm({blocks: [field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: 3}}), source]})).toBe("Питання 1: умова має посилатися на попереднє питання.");
-        expect(validateParticipantForm({blocks: [field("a", "text"), field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: " "}})]})).toBe("Питання 2: вкажіть значення умови.");
+        expect(validateParticipantForm({blocks: [source, field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: ""}})]})).toBe("Вкажіть число в умові.");
+        expect(validateParticipantForm({blocks: [field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: 3}}), source]})).toBe("Умова має посилатися на попереднє питання.");
+        expect(validateParticipantForm({blocks: [field("a", "text"), field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: " "}})]})).toBe("Вкажіть значення умови.");
         expect(validateParticipantForm({blocks: [field("a", "checkbox"), field("b", "text", {condition: {fieldKey: "a", operator: "not_equals", value: false}})]})).toBeNull();
     });
 
@@ -62,9 +62,9 @@ describe("answer options", () => {
 
     it("rejects empty and repeated options", () => {
         expect(invalidOptions(["А", " ", "Б", "А "])).toEqual(new Set([1, 3]));
-        expect(validateParticipantForm({blocks: [field("a", "select", {options: []})]})).toBe("Питання 1: додайте хоча б один варіант відповіді.");
-        expect(validateParticipantForm({blocks: [field("a", "select", {options: ["А", ""]})]})).toBe("Питання 1: заповніть варіант 2.");
-        expect(validateParticipantForm({blocks: [field("a", "multi_select", {options: ["А", "А"]})]})).toBe("Питання 1: варіанти відповіді повторюються.");
+        expect(validateParticipantForm({blocks: [field("a", "select", {options: []})]})).toBe("Додайте хоча б один варіант відповіді.");
+        expect(validateParticipantForm({blocks: [field("a", "select", {options: ["А", ""]})]})).toBe("Заповніть варіант 2.");
+        expect(validateParticipantForm({blocks: [field("a", "multi_select", {options: ["А", "А"]})]})).toBe("Варіанти відповіді повторюються.");
         expect(validateParticipantForm({blocks: [field("a", "multi_select", {options: ["А", "Б"]})]})).toBeNull();
     });
 });
@@ -86,9 +86,9 @@ describe("file questions", () => {
 
     it("need a format and a size within the platform limit", () => {
         expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: ["pdf", "archive"], maxSizeMB: 25})]})).toBeNull();
-        expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: []})]})).toBe("Питання 1: оберіть хоча б один формат файлу.");
-        expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: ["pdf"], maxSizeMB: 26})]})).toBe("Питання 1: розмір файлу має бути від 1 до 25 МБ.");
-        expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: ["pdf"]}), field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: "x"}})]})).toBe("Питання 2: для умови оберіть питання з однією відповіддю.");
+        expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: []})]})).toBe("Оберіть хоча б один формат файлу.");
+        expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: ["pdf"], maxSizeMB: 26})]})).toBe("Розмір файлу має бути від 1 до 25 МБ.");
+        expect(validateParticipantForm({blocks: [field("a", "file", {fileTypes: ["pdf"]}), field("b", "text", {condition: {fieldKey: "a", operator: "equals", value: "x"}})]})).toBe("Для умови оберіть питання з однією відповіддю.");
     });
 });
 
@@ -106,7 +106,7 @@ describe("card operations", () => {
     });
 
     it("report the block a problem is about", () => {
-        expect(participantFormProblem({blocks: [field("a", "text"), field("b", "text", {label: " "})]})).toEqual({index: 1, message: "Питання 2: додайте текст питання."});
+        expect(participantFormProblem({blocks: [field("a", "text"), field("b", "text", {label: " "})]})).toEqual({index: 1, message: "Додайте текст питання."});
         expect(participantFormProblem({blocks})).toBeNull();
     });
 });
@@ -132,16 +132,16 @@ describe("date questions", () => {
         expect(conditionOperators(born)).toEqual(["equals", "not_equals", "before", "after"]);
         expect(conditionOperators(field("a", "text"))).toEqual(["equals", "not_equals"]);
         expect(validateParticipantForm({blocks: [born, field("b", "text", {condition: {fieldKey: "born", operator: "before", value: "2008-01-01"}})]})).toBeNull();
-        expect(validateParticipantForm({blocks: [born, field("b", "text", {condition: {fieldKey: "born", operator: "before", value: ""}})]})).toBe("Питання 2: оберіть дату в умові.");
-        expect(validateParticipantForm({blocks: [field("a", "text"), field("b", "text", {condition: {fieldKey: "a", operator: "after", value: "x"}})]})).toBe("Питання 2: таке порівняння недоступне для цього питання.");
+        expect(validateParticipantForm({blocks: [born, field("b", "text", {condition: {fieldKey: "born", operator: "before", value: ""}})]})).toBe("Оберіть дату в умові.");
+        expect(validateParticipantForm({blocks: [field("a", "text"), field("b", "text", {condition: {fieldKey: "a", operator: "after", value: "x"}})]})).toBe("Таке порівняння недоступне для цього питання.");
         const blocks: FormBlock[] = [born, field("b", "text", {condition: {fieldKey: "born", operator: "after", value: "2008-01-01"}})];
         expect((changeInput(blocks, 0, "text")[1] as FormField).condition).toEqual({fieldKey: "born", operator: "equals", value: ""});
     });
 
     it("check the limits", () => {
         expect(validateParticipantForm({blocks: [field("a", "date", {minDate: "2000-01-01", maxDate: "2010-01-01"})]})).toBeNull();
-        expect(validateParticipantForm({blocks: [field("a", "date", {minDate: "2010-01-01", maxDate: "2000-01-01"})]})).toBe("Питання 1: найраніша дата пізніша за найпізнішу.");
-        expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "datetime", minDate: "2010-01-01"})]})).toBe("Питання 1: некоректна межа дати.");
+        expect(validateParticipantForm({blocks: [field("a", "date", {minDate: "2010-01-01", maxDate: "2000-01-01"})]})).toBe("Найраніша дата пізніша за найпізнішу.");
+        expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "datetime", minDate: "2010-01-01"})]})).toBe("Некоректна межа дати.");
     });
 });
 
@@ -154,9 +154,9 @@ describe("date / time parts", () => {
     });
 
     it("need at least one part and read times of day", () => {
-        expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "none"})]})).toBe("Питання 1: оберіть дату, час або обидва.");
+        expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "none"})]})).toBe("Оберіть дату, час або обидва.");
         expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "time", minDate: "09:00", maxDate: "18:00"})]})).toBeNull();
-        expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "time", minDate: "18:00", maxDate: "09:00"})]})).toBe("Питання 1: найраніша дата пізніша за найпізнішу.");
+        expect(validateParticipantForm({blocks: [field("a", "date", {dateMode: "time", minDate: "18:00", maxDate: "09:00"})]})).toBe("Найраніша дата пізніша за найпізнішу.");
         expect(parseDateAnswer("time", "09:30")).toBe(570);
         expect(parseDateAnswer("time", "24:00")).toBeNull();
         expect(parseDateAnswer("time", "9:30")).toBeNull();

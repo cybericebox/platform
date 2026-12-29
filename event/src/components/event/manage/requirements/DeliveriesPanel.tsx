@@ -1,21 +1,23 @@
 "use client";
 
+import {useSignal} from "@/utils/signals";
+import {safetyPollMs} from "@/utils/participantSignals";
 import { useT } from "@/i18n/useT"
 import {useMemo, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {MoreHorizontal} from "lucide-react";
+import {MoreHorizontal, TriangleAlert} from "lucide-react";
 import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {getManageGenericFormAnswers} from "@/api/manageFormResponses";
 import {acceptDelivery, returnDelivery, waiveDelivery, type FormDelivery} from "@/api/manageRequirements";
-import {loadPeople} from "@/api/managePeople";
+import {loadPeople, PEOPLE_LIMIT} from "@/api/managePeople";
 import {requirementStates, type RequirementState} from "@/api/requirements";
 import {AnswersList} from "@/components/event/manage/FieldColumns";
 import {formFields} from "@/components/event/manage/listColumns";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
-import {ManageTable} from "@/components/event/manage/ManageTable";
+import {ManageTable, useLocalPages} from "@/components/event/manage/ManageTable";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -49,7 +51,7 @@ function ReasonDialog({action, name, onClose, onSend}: {action: "return" | "waiv
             else setError(apiErrorText(failure, t("manage.requirements.decision.failed")));
         } finally {setSaving(false);}
     }
-    return <ManageDialog open onOpenChange={next => {if (!next && !saving) onClose();}} title={t(`manage.requirements.${action}.title`, {name})} onSubmit={event => void submit(event)}
+    return <ManageDialog open onOpenChange={next => {if (!next && !saving) onClose();}} title={t(`manage.requirements.${action}.title`)} subject={name} onSubmit={event => void submit(event)}
         footer={<><button type="button" className="ib-btn" onClick={onClose} disabled={saving}>{t("common.cancel")}</button>
             <EventButton type="submit" className="ib-btn ib-btn--primary" busy={saving} busyLabel={t(`manage.requirements.${action}.busy`)}>{t(`manage.requirements.${action}.confirm`)}</EventButton></>}>
         <div className="event-manage-field"><label htmlFor="requirement-reason">{t("manage.requirements.reason")}</label>
@@ -66,7 +68,7 @@ function AnswerDialog({eventID, formID, row, name, onClose}: {eventID: string; f
     const answers = useQuery({queryKey: ["event-management-generic-form-answers", eventID, formID], queryFn: () => getManageGenericFormAnswers(eventID, formID), refetchOnWindowFocus: false});
     const author = row.AnsweredBy ?? row.UserID;
     const answer = answers.data?.find(item => item.UserID === author);
-    return <ManageDialog open onOpenChange={next => {if (!next) onClose();}} title={t("manage.requirements.answers.title", {name})} footer={<button type="button" className="ib-btn" onClick={onClose}>{t("common.close")}</button>}>
+    return <ManageDialog open onOpenChange={next => {if (!next) onClose();}} title={t("manage.requirements.answers.title")} subject={name} footer={<button type="button" className="ib-btn" onClick={onClose}>{t("common.close")}</button>}>
         {answers.isPending ? <EventLoading compact />
             : answers.isError ? <EventLoadError compact message={t("manage.requirements.answers.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} />
             : answer ? <AnswersList fields={formFields(answer.Document.blocks)} answers={answer.Answers} erased={answer.ErasedAnswers ?? []} /> : <p className="event-stage__lead">{t("manage.requirements.answers.none")}</p>}
@@ -79,7 +81,8 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const key = deliveriesKey(eventID, formID);
-    const list = useFormDeliveries(eventID, formID, {refetchInterval: 30_000});
+    const signalled = useSignal(eventID, "deliveries", true, () => void queryClient.invalidateQueries({queryKey: key}));
+    const list = useFormDeliveries(eventID, formID, {refetchInterval: signalled ? safetyPollMs : 30_000});
     const rows = list.query;
     const people = useQuery({queryKey: ["event-requirement-people", eventID], queryFn: () => loadPeople(eventID, true), refetchOnWindowFocus: false});
     const [state, setState] = useState<"all" | RequirementState>(initialState ?? "all");
@@ -95,6 +98,7 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
     const loaded = list.rows;
     const counts = useMemo(() => countStates(loaded ?? []), [loaded]);
     const shown = (loaded ?? []).filter(row => state === "all" || row.State === state);
+    const paged = useLocalPages(event, shown);
     const [now] = useState(() => Date.now());
     const showDeadline = deadlineMatters(loaded ?? [], now);
     const refresh = () => queryClient.invalidateQueries({queryKey: key, exact: true});
@@ -123,14 +127,18 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
     // Nothing found among the rows loaded so far is not "nobody": while the rest is on its way the block keeps loading.
     const tableState = rows.isPending ? "loading" : rows.isError && !rows.data ? "error" : shown.length === 0 ? (list.loadingRest ? "loading" : "empty") : "ready";
     return <>
-        <ManageTable event={event} fit cards state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} emptyPicture="table" errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} busy={list.loadingRest} label={t("manage.requirements.deliveries")}
+        {people.data?.truncated && <div className="ib-banner ib-banner--warning" role="alert">
+            <span className="ib-banner__icon"><TriangleAlert aria-hidden="true" /></span>
+            <span className="ib-banner__text"><span className="ib-banner__title">{t("manage.requirements.namesTruncated", {count: PEOPLE_LIMIT})}</span></span>
+        </div>}
+        <ManageTable event={event} fit cards footer={paged.footer} state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} emptyPicture="table" errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} busy={list.loadingRest} label={t("manage.requirements.deliveries")}
             toolbar={<div className="requirements-toolbar">
                 <EventSelect ariaLabel={t("manage.requirements.state")} value={state} options={[{value: "all", label: t("manage.requirements.state.all")}, ...requirementStates.filter(item => item !== "declined").map(item => ({value: item, label: list.complete ? `${t(`manage.requirements.state.${item}`)} · ${counts[item]}` : t(`manage.requirements.state.${item}`)}))]} onValueChange={next => setState(next as typeof state)} />
                 {list.restFailed && <span className="requirements-reason-text" role="status">{t("manage.requirements.deliveries.restFailed", {count: loaded?.length ?? 0})} <button className="ib-btn ib-btn--sm" type="button" onClick={list.retryRest}>{t("common.retry")}</button></span>}
                 {list.complete && counts.overdue > 0 && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdue", {count: counts.overdue})}</span>}
             </div>}
             head={<tr><th scope="col">{t("manage.requirements.col.who")}</th><th scope="col">{t("manage.requirements.col.state")}</th><th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.requirements.col.actions")}</span></th></tr>}>
-            <tbody>{shown.map(row => {
+            <tbody>{paged.shown.map(row => {
                 const name = names(row);
                 const actions = canDecide ? decisionsFor(row.State) : [];
                 const reason = row.State === "returned" ? row.ReturnReason : row.State === "waived" ? row.WaiveReason : "";

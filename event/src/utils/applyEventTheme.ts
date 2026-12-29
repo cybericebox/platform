@@ -1,10 +1,9 @@
 import type {PublicEventInfo} from "@/types/publicEventInfo";
+import {themeVars} from "@/utils/themeVars";
 
-// The event colours for a page whose server render could not know them.
+// The event colours for a page whose server render could not know them, or that has just changed them.
 export function applyEventTheme(theme: PublicEventInfo["Theme"]) {
-    const root = document.documentElement;
-    root.style.setProperty("--ev-brand", theme.Brand);
-    root.style.setProperty("--ev-accent-light", theme.AccentLight);
-    root.style.setProperty("--ev-accent-dark", theme.AccentDark);
-    root.style.setProperty("--ev-accent-live", theme.AccentLive);
+    const style = document.documentElement.style;
+    style.removeProperty("--ev-on-brand-3");
+    for (const [name, value] of Object.entries(themeVars(theme))) style.setProperty(name, value);
 }

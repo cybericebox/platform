@@ -49,7 +49,7 @@ describe("forms page: requirements", () => {
     it("71331 says it is already sent and refetches the list", async () => {
         api.pending.mockResolvedValue([pending()]);
         api.own.mockResolvedValue(form());
-        api.submit.mockRejectedValue(new ManageApiError(409, 71331));
+        api.submit.mockRejectedValue(new ManageApiError(409, 1331));
         mount();
                 fireEvent.change(await screen.findByLabelText(/Номер/), {target: {value: "AB123"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати відповідь"}));

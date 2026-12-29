@@ -11,8 +11,8 @@ import type {FormField, ParticipantForm} from "@/api/manageParticipantForm";
 import {EventBanner} from "@/components/event/EventBanner";
 import {formFields} from "@/components/event/participation/participationModel";
 
-export const PROFILE_PATH = "/participation";
-export const TEAM_PATH = "/participation?tab=team";
+export const PROFILE_PATH = "/profile";
+export const TEAM_PATH = "/team";
 
 function labels(form: ParticipantForm | null | undefined, keys: readonly string[]): string {
     const fields: FormField[] = formFields(form);
@@ -30,7 +30,7 @@ export function MissingFieldsNotice({eventID, ownTeam}: {eventID: string; ownTea
     const personal = answers.data?.Missing ?? [];
     const teamKeys = ownTeam?.MissingFields ?? [];
     const teamForm = useQuery({queryKey: ["event-team-fields", eventID], queryFn: () => getSelfTeamFields(), enabled: teamKeys.length > 0, refetchOnWindowFocus: false});
-    const onOwnPage = pathname === PROFILE_PATH;
+    const onOwnPage = pathname === PROFILE_PATH || pathname === TEAM_PATH;
     if (onOwnPage || (personal.length === 0 && teamKeys.length === 0)) return null;
     return <div className="ib-banner-stack">
         {personal.length > 0 && <EventBanner tone="warning" title={t("participation.missing.title")}

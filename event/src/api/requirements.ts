@@ -11,6 +11,8 @@ export const audienceKinds = ["signal_subject", "all_participants", "all_captain
 export const presentations = ["modal", "banner", "task"] as const;
 // What an unfinished requirement can hold back.
 export const gates = ["team.join_or_create", "team.manage", "challenge.submit", "lab.access", "challenge.view"] as const;
+// What a rule may be set to hold. The tasks are held with their answers and stands: the narrower gates are only read.
+export const chosenGates = gates.filter(gate => gate !== "challenge.submit" && gate !== "lab.access");
 export const answerOps = ["equals", "not_equals", "present", "any"] as const;
 
 export type RequirementState = typeof requirementStates[number];

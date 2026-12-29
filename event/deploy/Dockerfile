@@ -1,16 +1,26 @@
+# The build context is the platform root (the shared components of platform/ui and the one lockfile live there):
+#   docker build -f event/deploy/Dockerfile .
 # The standalone runtime is JavaScript (sharp is excluded in next.config.mjs).
 # Install and compile natively: emulated ARM64 npm can crash QEMU and hang.
 FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 
 FROM base AS deps
-WORKDIR /app
+WORKDIR /repo
 COPY package.json package-lock.json ./
-RUN npm ci
+COPY ui/package.json ui/
+COPY id/package.json id/
+COPY admin/package.json admin/
+COPY exercises/package.json exercises/
+COPY event/package.json event/
+RUN npm ci --workspace event-frontend --workspace @cybericebox/ui --include-workspace-root
 
 FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+WORKDIR /repo
+COPY --from=deps /repo ./
+COPY ui ui
+COPY event event
+COPY tsconfig.base.json ./
+WORKDIR /repo/event
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -58,19 +68,19 @@ ENV NODE_ENV=production
 
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs \
-    && mkdir .next \
-    && chown nextjs:nodejs .next
+    && mkdir -p event/.next \
+    && chown nextjs:nodejs event/.next
 
-COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder /repo/event/public ./event/public
+COPY --from=builder --chown=nextjs:nodejs /repo/event/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /repo/event/.next/static ./event/.next/static
 
-COPY --chown=nextjs:nodejs --chmod=0755 deploy/entrypoint.sh /usr/bin/
+COPY --chown=nextjs:nodejs --chmod=0755 event/deploy/entrypoint.sh /usr/bin/
 # The base-domain derivation (the NEXT_PUBLIC_DOMAIN check), sourced by entrypoint.sh.
 COPY deploy/base-domain.sh /usr/local/lib/base-domain.sh
 # The rule for the optional installation settings (URLs and the flag), sourced by entrypoint.sh.
 COPY deploy/cfg-check.sh /usr/local/lib/cfg-check.sh
-COPY deploy/nginx /etc/cybericebox/nginx
+COPY event/deploy/nginx /etc/cybericebox/nginx
 
 USER nextjs
 

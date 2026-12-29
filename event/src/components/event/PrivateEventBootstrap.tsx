@@ -2,12 +2,11 @@
 
 import { useT } from "@/i18n/useT"
 import {createContext, useContext, useEffect, type ReactNode} from "react";
-import Link from "next/link";
-import {usePathname} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
 import {getClientEventInfo} from "@/api/clientEventInfo";
 import {getManageAccess} from "@/api/manage";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
+import {demoParticipant} from "./demoParticipant";
 import {useParticipantPreview} from "./ParticipantPreview";
 import {GuestShell} from "./GuestShell";
 import {EventErrorScreen} from "./EventErrorScreen";
@@ -27,7 +26,6 @@ export function usePrivateEvent(): PublicEventInfo | null {
 
 export function PrivateEventBootstrap({children, initialEvent}: {children: ReactNode; initialEvent?: PublicEventInfo}) {
     const t = useT()
-    const pathname = usePathname();
     const identity = useQuery({
         queryKey: ["event-manager-public-info"], queryFn: getClientEventInfo, enabled: !initialEvent,
         retry: false, refetchInterval: false, refetchOnWindowFocus: false,
@@ -65,11 +63,9 @@ export function PrivateEventBootstrap({children, initialEvent}: {children: React
     }
     const event = verifiedEvent!;
     return <EventBrandProvider logoURL={event.LogoURL} faviconURL={event.FaviconURL}><PrivateEventContext.Provider value={event}>
-        <GuestShell event={event} authenticated notice={preview.active || preview.hinted ? undefined : <div className="event-private-preview-banner" role="status">
-            <span>{t("shell.preview.banner")}</span>
-            <Link href={pathname === "/" ? "/manage/content/landing" : "/manage"}>{pathname === "/" ? t("shell.preview.editLanding") : t("shell.preview.manage")}</Link>
-        </div>}>
-            {children}
-        </GuestShell>
+        {/* Staff see a site that is not open yet: said quietly, under the event's name or in the corner. The
+            demonstration is drawn here as on an open site. */}
+        {preview.active ? <GuestShell event={event} authenticated={preview.state!.status !== 0} joinStatus={preview.state!.status} participant={demoParticipant(event, preview.state!, preview.config)}>{children}</GuestShell>
+            : <GuestShell event={event} authenticated staffOnly={!preview.hinted}>{children}</GuestShell>}
     </PrivateEventContext.Provider></EventBrandProvider>;
 }

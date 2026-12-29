@@ -1,5 +1,9 @@
 "use client";
 
+import {GuestPages} from "@/utils/guestPages";
+import type {NavigationPage} from "@/api/navigationPages";
+import {SignedInHint} from "@/utils/signedInHint";
+import {useParticipation} from "@/components/event/participation/participationRules";
 import { useT } from "@/i18n/useT"
 import {type ReactNode, useState, useSyncExternalStore} from "react";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
@@ -11,6 +15,7 @@ import {ParticipationStatusEnum} from "@/types/event";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {usePathname, useRouter} from "next/navigation";
 import {GuestShell} from "./GuestShell";
+import {demoParticipant} from "./demoParticipant";
 import {ParticipantPreviewProvider, useParticipantPreview} from "./ParticipantPreview";
 import {ManagerShell} from "./manage/ManagerShell";
 import {ManagerBootstrap} from "./manage/ManagerBootstrap";
@@ -24,8 +29,11 @@ import {EventUnavailableScreen} from "./EventUnavailableScreen";
 import {SignInGate} from "./signin/SignInGate";
 import {ProfileStepScreen} from "./signin/ProfileStepScreen";
 import {needsSession} from "@/utils/sessionRoutes";
+import {isOrganiserPage} from "./useInnerPage";
 import {commonPageSlug} from "@/utils/commonPagePath";
 import {eventStarted, useLiveSchedule} from "./useLiveSchedule";
+import {usePulseSignal} from "@/utils/usePulseSignal";
+import {safetyPollMs, useApplicationSignal, useParticipantLive, useParticipantSignals} from "@/utils/participantSignals";
 import {isEventGone, subscribeEventGone} from "@/utils/eventGone";
 import {ManualDraftProvider} from "./manage/manualDraft";
 
@@ -40,12 +48,14 @@ type Props = {
     previewCookie?: string | null;
     // The sign-in hint cookie as the server read it: it grants nothing, it only picks the frame drawn while the person loads.
     signedIn?: boolean;
+    // The pages of the top bar, read by the server for a visitor with no sign of a session.
+    guestPages?: NavigationPage[];
     // The children are the global error screen: the frame stands around them, with no gate or loader in their place.
     crash?: boolean;
 };
 
 // The addresses only a participant reads: a signed-in person on one of them is most likely in the participant's frame.
-const participantPaths = new Set(["/challenges", "/participation", "/vpn"]);
+const participantPaths = new Set(["/challenges", "/team", "/profile"]);
 
 // The outage modal is mounted once over every shell state; the page stays underneath.
 export function AppShell(props: Props) {
@@ -56,7 +66,7 @@ export function AppShell(props: Props) {
     // The live screen tells a missing or unpublished event itself, without the sign-in offer a projector cannot use.
     if (gone && !live) return <EventUnavailableScreen />;
     return <ParticipantPreviewProvider serverCookie={props.previewCookie ?? null}>
-        <div id={APP_ROOT_ID}><ShellContent {...props} /></div>
+        <SignedInHint value={!!props.signedIn}><GuestPages value={props.guestPages}><div id={APP_ROOT_ID}><ShellContent {...props} /></div></GuestPages></SignedInHint>
         {!live && <EventServiceStatusGate serverUnavailable={props.unavailable} />}
     </ParticipantPreviewProvider>;
 }
@@ -71,7 +81,7 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
     const slug = pathname.slice(1);
     // Pages a guest reads too: while the account loads they stay in the guest frame (navbar and footer
     // in place) instead of flashing the full-page loader. /join and /invite are guest pages for the same reason.
-    const isContentPage = crash || pathname === "/" || pathname.startsWith("/p/") || pathname === "/join" || pathname === "/invite" || (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reservedPageSlugs.has(slug));
+    const isContentPage = crash || pathname === "/" || pathname === "/join" || pathname === "/invite" || (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reservedPageSlugs.has(slug));
     const currentUser = useQuery({
         queryKey: ["event-current-user"], queryFn: getCurrentUser,
         enabled: !!event && !unavailable && !isManagement && !isLive,
@@ -82,14 +92,23 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
         enabled: !!currentUser.data && !!event && !unavailable && !isManagement && !isLive,
         retry: false, refetchInterval: false, refetchOnWindowFocus: false,
     });
+    // The same answer as the status: asked beside it, so that no page asks for it a second time.
+    useParticipation(event?.EventID, !!currentUser.data && !!event && !unavailable && !isManagement && !isLive);
+    // The header pulse comes by the signals of the event for who is signed in (the organisers' panel has its own stream).
+    usePulseSignal(event?.EventID, !preview.active && !!currentUser.data && !unavailable && !isManagement && !isLive);
+    useApplicationSignal(event?.EventID, joinStatus.data === ParticipationStatusEnum.PendingParticipationStatus && !unavailable && !isManagement && !isLive);
     const approved = !!currentUser.data && joinStatus.data === ParticipationStatusEnum.ApprovedParticipationStatus;
+    // What the participant's own pages show is read again when a signal says so.
+    const participating = approved && !preview.active && !!event && !unavailable && !isManagement && !isLive;
+    useParticipantSignals(event?.EventID, participating);
+    const signalled = useParticipantLive(event?.EventID, participating);
     const participantInfo = useQuery({
         queryKey: ["event-participant-info", event?.EventID], queryFn: getParticipantEventInfo,
         enabled: approved && !!event && !unavailable && !isManagement && !isLive,
         retry: false, refetchInterval: false, refetchOnWindowFocus: false,
     });
     // A common page asks for its own revision (CommonPageWatcher), so a guest asks for the schedule only elsewhere.
-    const liveEvent = useLiveSchedule(event, !unavailable && !isManagement && !isLive && !preview.active && (approved || commonPageSlug(pathname) === null));
+    const liveEvent = useLiveSchedule(event, !unavailable && !isManagement && !isLive && !preview.active && (approved || commonPageSlug(pathname) === null), approved);
     const [spread] = useState(() => 0.8 + 0.4 * Math.random());
     const ownTeam = useQuery({
         queryKey: ["event-own-team", event?.EventID], queryFn: () => getOwnTeam(event!.EventID),
@@ -97,7 +116,7 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
         // A started event forms its teams: ask again until this one is (a late-join team waits for its captain).
         retry: false, refetchOnWindowFocus: false,
         refetchInterval: query => liveEvent && eventStarted(liveEvent) && query.state.data && !query.state.data.Formed
-            ? spread * (Date.now() - Date.parse(liveEvent.StartTime) < 120_000 ? 5_000 : 30_000) : false,
+            ? spread * (signalled ? safetyPollMs : Date.now() - Date.parse(liveEvent.StartTime) < 120_000 ? 5_000 : 30_000) : false,
     });
 
     const draftFrame = (content: ReactNode) => <ManualDraftProvider userID={preview.active ? `participant-preview:${currentUser.data?.ID ?? ""}` : currentUser.data?.ID ?? ""} eventID={event?.EventID ?? ""}>{content}</ManualDraftProvider>;
@@ -123,15 +142,33 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
     // Signed in with a code and not yet set up: nothing of the event opens before the step.
     if (!crash && isProfileStepRequired(currentUser.error)) return <ProfileStepScreen event={event} />;
     if (isManagement) return <ManagerShell event={event} fallback={crash ? <OutageShell manage event={event}>{children}</OutageShell> : undefined}>{children}</ManagerShell>;
-    if (preview.active) return draftFrame(<GuestShell event={event} authenticated joinStatus={preview.state!.status}>{children}</GuestShell>);
+    if (preview.active) {
+        // The demonstration: the participant's own frame, at the step the person has reached.
+        return draftFrame(<GuestShell event={liveEvent ?? event} authenticated={preview.state!.status !== 0} joinStatus={preview.state!.status} participant={demoParticipant(liveEvent ?? event, preview.state!, preview.config)}>{children}</GuestShell>);
+    }
     // Public content is already in the server response. Keep it visible while
     // browser-only account and team requests finish.
-    const identityPending = currentUser.isPending || (!!currentUser.data && joinStatus.isPending) || (approved && (participantInfo.isPending || ownTeam.isPending));
-    if (isContentPage && (!approved || participantInfo.isPending || ownTeam.isPending || currentUser.isError || joinStatus.isError || participantInfo.isLoadingError || ownTeam.isLoadingError)) {
-        return draftFrame(<GuestShell event={liveEvent ?? event} authenticated={!!currentUser.data} joinStatus={joinStatus.data} pending={identityPending}>{children}</GuestShell>);
+    // With no sign of a session a public page is a guest's at once, in the first HTML; the answer of the session then
+    // changes the frame only for who is signed in after all.
+    const presumedGuest = !signedIn && currentUser.isPending && (isContentPage || pathname === "/scoreboard");
+    const identityPending = !presumedGuest && (currentUser.isPending || (!!currentUser.data && joinStatus.isPending) || (approved && (participantInfo.isPending || ownTeam.isPending)));
+    // A signed-in person reads an organisers' page inside the side menu, so until the person is known neither the
+    // navbar nor the footer may show: the side frame waits where somebody is known to be signed in, a plain loader where
+    // nothing is (the hint cookie needs the person's consent, and the session is out of the server's sight).
+    const organiserPage = !crash && isOrganiserPage(pathname);
+    if (identityPending && organiserPage && (signedIn || currentUser.data)) return <ParticipantFramePending event={liveEvent ?? event} />;
+    if (isContentPage && (identityPending && organiserPage || !approved || participantInfo.isPending || ownTeam.isPending || currentUser.isError || joinStatus.isError || participantInfo.isLoadingError || ownTeam.isLoadingError)) {
+        const page = draftFrame(<GuestShell event={liveEvent ?? event} authenticated={!!currentUser.data} joinStatus={joinStatus.data} pending={identityPending}>{children}</GuestShell>);
+        if (!organiserPage) return page;
+        // The organisers' text stands in the server's markup for guests and search engines, covered until the person
+        // is known: a participant reads it inside the side menu. The box stays, so an uncovered guest redraws nothing.
+        return <>
+            {identityPending && <EventLoading event={event} full label={t("shell.loadingEventFull")} />}
+            <div className="event-identity" hidden={identityPending}>{page}</div>
+        </>;
     }
     if (identityPending) {
-        if (signedIn && participantPaths.has(pathname)) return <ParticipantFramePending event={liveEvent ?? event} />;
+        if (signedIn && ((participantPaths.has(pathname) || pathname.startsWith("/challenges/")) || isOrganiserPage(pathname))) return <ParticipantFramePending event={liveEvent ?? event} />;
         return <EventLoading event={event} full label={t("shell.loadingEventFull")} />;
     }
     if (currentUser.isError || joinStatus.isError || (approved && (participantInfo.isLoadingError || ownTeam.isLoadingError))) {

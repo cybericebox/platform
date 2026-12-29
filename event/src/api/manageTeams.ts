@@ -43,7 +43,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
         body: payload === undefined ? undefined : JSON.stringify(payload),
     });
     if (!response.ok) throw await manageApiError(response);
-    if (method === "DELETE" || path.includes("/members/") || path.includes("/captain/") || /^teams\/[^/]+\/form$/.test(path)) return schema.parse(null);
+    if (method === "DELETE" || path.includes("/members/") || path.includes("/captain/")) return schema.parse(null);
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
 
@@ -71,14 +71,15 @@ export async function setManageTeamHidden(eventID: string, teamID: string, hidde
     return request(eventID, `teams/${encodeURIComponent(teamID)}/hidden`, teamSchema, "PUT", {Hidden: hidden});
 }
 
-// Forms the team without the minimum size check (the moderator's way out of a stuck team).
-export async function formManageTeam(eventID: string, teamID: string): Promise<void> {
-    await request(eventID, `teams/${encodeURIComponent(teamID)}/form`, z.null(), "POST");
-}
+// What the organizers were asked about when fixing rosters: the server counts again and refuses when it differs.
+export type FixRosters = {Teams: number; Outside: string[]; AdmitOutside: boolean};
+export const ROSTERS_CHANGED = 1729;
 
-// Forms every team that is not formed yet (for example right after an import); returns how many it formed.
-export async function formAllManageTeams(eventID: string): Promise<number> {
-    return (await request(eventID, "teams/form", z.object({Formed: z.number().int()}), "POST")).Formed;
+// «Зафіксувати склад», of one team or of all that are still open. Its own address: a server without it refuses,
+// where the earlier one would fix every team whatever the choice.
+export async function formManageTeams(eventID: string, question: FixRosters, teamID?: string): Promise<{Fixed: number; Skipped: number}> {
+    const path = teamID ? `teams/${encodeURIComponent(teamID)}/roster` : "teams/roster";
+    return request(eventID, path, z.object({Fixed: z.number().int(), Skipped: z.number().int()}), "POST", question);
 }
 
 export async function deleteManageTeam(eventID: string, teamID: string): Promise<void> {

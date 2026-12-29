@@ -99,6 +99,8 @@ export type OverloadRetryOptions = {
   /** Total tries including the first one (default 4). */
   maxAttempts?: number
   sleep?: (ms: number, signal?: AbortSignal | null) => Promise<void>
+  /** No repeat starts later than this after the first try: the answer in hand is returned instead. */
+  budgetMs?: number
 }
 
 /**
@@ -112,11 +114,12 @@ export async function fetchWithOverloadRetry(doFetch: () => Promise<Response>, o
   const retryable = method === "GET" || method === "HEAD"
   const maxAttempts = opts.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
   const wait = opts.sleep ?? sleep
+  const started = Date.now()
   for (let attempt = 0; ; attempt++) {
     const res = await doFetch()
     if (!retryable || attempt + 1 >= maxAttempts || !isOverloadResponse(res)) return res
     const delay = retryDelayMs(attempt, res.headers.get("Retry-After"))
-    if (delay === null) return res
+    if (delay === null || opts.budgetMs !== undefined && Date.now() - started + delay > opts.budgetMs) return res
     // Release the connection held by the unread body of the discarded answer.
     res.body?.cancel().catch(() => undefined)
     await wait(delay, opts.signal)

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @config "../../tailwind.config.ts";
+/* the shared components of the platform (platform/ui) */
+@source "../../../ui/src";
 
 @layer base {
     :root {

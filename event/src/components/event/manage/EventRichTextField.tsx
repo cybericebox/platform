@@ -16,7 +16,14 @@ function validLink(value: string) {
     try {const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password;} catch {return false;}
 }
 
-export function EventRichTextField({eventID, label, value, required = true, error, disabled, catalog, values, dateDisplays, onChange}: {
+export function EventRichTextField({eventID, label, value, required = true, error, disabled, catalog, values, dateDisplays, onChange, minimal = false, lists = true, bare = false, toolbarHost, placeholder, compact}: {
+    compact?: boolean;
+    toolbarHost?: HTMLElement | null;
+    placeholder?: string;
+    // No label and no help: the editor stands in the page itself, in place of the text.
+    bare?: boolean;
+    minimal?: boolean;
+    lists?: boolean;
     eventID: string;
     label: string;
     value: ContentRichText;
@@ -34,10 +41,10 @@ export function EventRichTextField({eventID, label, value, required = true, erro
     const [linkPreset, setLinkPreset] = useState("custom");
     const [href, setHref] = useState("");
     const selectedHref = linkPreset === "custom" ? href.trim() : linkPreset;
-    return <div className="event-manage-field event-rich-text-field">
-        <FieldLabel label={label} required={required} help={t("manage.editor.richTextHelp")} />
+    return <div className={`event-manage-field event-rich-text-field${minimal ? " event-rich-text-field--minimal" : ""}`}>
+        {!bare && <FieldLabel label={label} required={required} help={minimal ? undefined : t("manage.editor.richTextHelp")} />}
         <div className={error ? "is-invalid" : ""}>
-            <EventRichTextEditor value={value} onChange={onChange} variables={catalog.filter(insertableContentVariable)} values={values} dateDisplays={dateDisplays} disabled={disabled} ariaLabel={label}
+            <EventRichTextEditor value={value} onChange={onChange} variables={catalog.filter(insertableContentVariable)} values={values} dateDisplays={dateDisplays} disabled={disabled} ariaLabel={label} toolbarHost={toolbarHost} compact={compact} placeholder={placeholder} minimal={minimal} lists={lists}
                 onEditLink={insert => {setInsertLink(() => insert); setLinkPreset("custom"); setHref("");}} />
         </div>
         {insertLink && <div className="event-rich-text-field__link">

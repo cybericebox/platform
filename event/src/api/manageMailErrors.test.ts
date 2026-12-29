@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {classifySMTPError, smtpErrorLine, targetRecipient, type MailJournalItem, type MailJournalTarget} from "./manageMail";
+import {classifySMTPError, smtpErrorLine} from "./manageMail";
 
 const raw = "535 5.7.8 Authentication credentials invalid";
 
@@ -24,13 +24,6 @@ describe("smtpErrorLine", () => {
     });
 });
 
-describe("targetRecipient", () => {
-    const item = {RecipientEmail: "a@x.io", RecipientName: ""} as MailJournalItem;
-    it("prefers the target user, falls back to the item", () => {
-        expect(targetRecipient(item, {Recipient: "u@x.io", RecipientName: "Ірина"} as MailJournalTarget)).toEqual({name: "Ірина", email: "u@x.io"});
-        expect(targetRecipient(item, null)).toEqual({name: "", email: "a@x.io"});
-    });
-});
 
 describe("classifySMTPError (the daemon's ClassifyMailError for the SMTP test answer)", () => {
     it.each([

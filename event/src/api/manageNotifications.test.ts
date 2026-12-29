@@ -7,7 +7,7 @@ describe("notification signal labels", () => {
     it("labels the W7 types and drops the declined invitation", () => {
         expect(signalLabel("participant.event.start_reminder").title).toBe("Нагадування про старт");
         expect(signalLabel("participant.event.finished").title).toBe("Захід завершено");
-        expect(signalLabel("participant.team_invitation.sent").title).toBe("Запрошення до команди");
+        expect(signalLabel("participant.team_invitation.sent").title).toBe("Учасника додано до команди");
         expect(signalLabels()).not.toHaveProperty("participant.invitation.declined");
         expect(signalLabel("custom.type")).toEqual({title: "custom.type", description: "", group: "Інше"});
     });

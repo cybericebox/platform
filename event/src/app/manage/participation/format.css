@@ -1,0 +1,18 @@
+/* «Формат участі»: two questions, each answered by tiles that fill the page to its bottom. */
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-format){display:flex;flex-direction:column}
+.event-manage-shell .ib-admin-shell__scroll>.event-format{display:flex;flex:1 0 auto;flex-direction:column;gap:var(--ib-3);max-width:none;padding-bottom:0;container:event-format/inline-size}
+.event-format>.ib-form-card{flex:1 0 auto;gap:var(--ib-3);margin:0;padding:var(--ib-3) var(--ib-4) var(--ib-4)}
+.event-format .ib-form-card__head{align-items:baseline;gap:var(--ib-1) var(--ib-3)}
+.event-format .ib-form-card__fields{display:flex;flex:1;flex-direction:column}
+.event-format__note{margin:calc(-1 * var(--ib-2)) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-format__sizes{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:var(--ib-2) var(--ib-6)}
+.event-format__sizes .event-manage-field{display:grid;grid-template-columns:auto 72px;align-items:center;row-gap:var(--ib-1);column-gap:var(--ib-2);margin:0;text-align:left}
+.event-format__sizes .event-manage-validation{grid-column:1/-1;max-width:320px;margin:0}
+.event-format__sizes .event-manage-validation a{color:var(--ib-link,var(--ib-action))}
+.event-format__fact{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium)}
+.event-format__why{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-format__why a{color:var(--ib-link,var(--ib-action))}
+/* A phone: the tiles stand one under another. */
+@container event-format (max-width:720px){
+.event-tiles--2 .event-tile__more{min-height:116px}
+}

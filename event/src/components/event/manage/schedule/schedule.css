@@ -1,0 +1,86 @@
+/* «Розклад»: who gets in and when, the countdown, then the parts as a table down to the bottom of the screen. */
+.event-manage-shell .ib-admin-shell__scroll>.event-manage-schedule.event-time-page{max-width:none}
+.event-time-page{container:event-time/inline-size;gap:var(--ib-3)}
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-time-page){display:flex;flex-direction:column}
+.event-manage-shell .ib-admin-shell__scroll>.event-time-page.event-manage-schedule{display:flex;flex:1 0 auto;flex-direction:column}
+.event-time-page>.event-time__pair{flex:none}
+.event-time-page>*,.event-time-page .ib-form-card,.event-time-page .ib-form-card__fields{min-width:0;max-width:100%}
+.event-time-page>.ib-form-card:last-of-type{flex:1 0 auto}
+.event-time-page .ib-form-card{gap:var(--ib-3);padding:var(--ib-3) var(--ib-4) var(--ib-4)}
+.event-time-page .ib-form-card__fields{gap:var(--ib-2)}
+.event-time-page .ib-form-card__actions{align-items:center;gap:var(--ib-2) var(--ib-6)}
+.event-time-page .ib-form-card__actions .event-manage-field{margin:0}
+.event-time-page .event-manage-field{margin:0}
+/* A date as numbers, so it and its time zone fit a column. */
+.event-time-page .event-date-picker__long{display:none}
+.event-time-page .event-date-picker__short{display:inline}
+.event-time-page .event-date-picker__trigger{max-width:none;width:100%}
+/* What the parts are, behind «?»: short paragraphs. */
+.ib-tooltip:has(.event-time-help){max-width:min(320px,calc(100vw - 2rem))!important;padding:10px 12px}
+.event-time-help{display:grid;gap:var(--ib-2);font-weight:var(--ib-w-regular);white-space:normal}
+.event-time-help b{font-weight:var(--ib-w-semibold)}
+.event-time__notices{display:grid;gap:var(--ib-3)}
+.event-time__notice{margin:0}
+.event-time__label{display:flex;align-items:center;gap:var(--ib-1);color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium)}
+.event-time__value{display:inline-flex;align-items:center;min-height:var(--ib-control-h);color:var(--ib-ink);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+
+/* The two cards of the top row, of one height. */
+.event-time__pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ib-3);align-items:stretch}
+.event-time__row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ib-3);align-items:start}
+.event-time__closes{display:flex;align-items:flex-start;gap:var(--ib-1);min-width:0}
+.event-time__closes>.event-manage-field{flex:1;min-width:0}
+/* The cross stands on the line of the field, under its label. */
+.event-time__closes>:not(.event-manage-field){margin-top:calc(var(--ib-fs-13) * var(--ib-lh-ui) + var(--ib-1))}
+.event-time__shown{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-3) var(--ib-6)}
+.event-time__shown .event-select{min-width:200px}
+.event-time__toggle{display:flex;align-items:center;min-height:var(--ib-control-h)}
+.event-time__minutes{width:96px}
+
+/* The parts: one grid of columns for the names and every row, over the whole width. */
+/* A part is always one line: where the columns do not fit, the table scrolls sideways in its own frame (the padding
+   keeps the focus rings of the outer fields whole). */
+.event-time__parts{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--ib-2);min-width:0;overflow-x:auto;margin:-4px;padding:4px}
+.event-time__columns,.event-time-part{display:grid;grid-template-columns:92px minmax(124px,1fr) minmax(216px,1fr) minmax(216px,1fr) minmax(224px,1fr) minmax(160px,1fr) var(--ib-control-h);gap:var(--ib-1) var(--ib-2);align-items:start;min-width:1112px}
+.event-time__columns{padding-bottom:var(--ib-1);border-bottom:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-time-part>*{min-width:0}
+/* The column names stand above the rows; a row's own labels are for screen readers. */
+.event-time-part :is(.event-manage-field>label,.event-manage-field>.event-brand-field__head,.event-time__label){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.event-time-part .event-manage-field{position:relative}
+.event-time-part .event-select{width:100%;min-width:0}
+.event-time-part__head{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h)}
+.event-time-part__head h3{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+/* The start and its countdown share the column: the list takes what the countdown leaves. */
+.event-time-part__run{display:flex;align-items:center;gap:var(--ib-1);min-width:0}
+.event-time-part__run>.event-select{flex:1}
+.event-time-part__run>:not(.event-select){flex:none}
+.event-time-part__how{display:flex;align-items:center;gap:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-13);white-space:nowrap}
+.event-time-part .event-time-part__how>label{position:static;width:auto;height:auto;overflow:visible;clip-path:none;color:inherit}
+.event-time-part .event-time-part__seconds{width:48px;padding-inline:var(--ib-2)}
+.event-time-part__teams{grid-column:2/-1;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-time-part__teams:empty{display:none}
+.event-time-part__danger{color:var(--ib-danger)}
+.event-time-part__why{display:flex}
+.event-time-part__why>.ib-listbox__opt{flex:1}
+.ib-listbox__opt.event-time-part__waiting[data-highlighted]{background:var(--ib-soft)}
+.event-time__gap{margin:0;padding-left:calc(92px + var(--ib-2));color:var(--ib-dim);font-size:var(--ib-fs-12)}
+
+/* An action of a part that is not the point of the page: words and an arrow. */
+.event-time__quiet{display:inline-flex;align-items:center;gap:var(--ib-1);min-height:var(--ib-control-h);padding:0 var(--ib-2);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-dim);font:var(--ib-w-medium) var(--ib-fs-13)/1 var(--ib-font);cursor:pointer}
+.event-time__quiet:hover{background:var(--ib-soft);color:var(--ib-ink)}
+.event-time__removed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+
+@container event-time (max-width:1060px){
+.event-time__pair{grid-template-columns:minmax(0,1fr)}
+}
+/* A phone: a part is a column of fields with their labels. */
+@container event-time (max-width:620px){
+.event-time__columns{display:none}
+.event-time-part{grid-template-columns:minmax(0,1fr) max-content;gap:var(--ib-3);min-width:0;padding:var(--ib-2) 0}
+.event-time-part>:not(.event-time-part__head,.event-time-part__actions){grid-column:1/-1}
+.event-time-part+.event-time-part,.event-time__gap+.event-time-part{border-top:1px solid var(--ib-line);padding-top:var(--ib-3)}
+.event-time-part :is(.event-manage-field>label,.event-manage-field>.event-brand-field__head,.event-time__label){position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+.event-time-part__head{grid-column:1}
+.event-time-part__actions{grid-column:2;grid-row:1;justify-self:end}
+.event-time__gap{padding-left:0}
+.event-time__row{grid-template-columns:minmax(0,1fr)}
+}

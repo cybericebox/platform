@@ -266,24 +266,21 @@ describe("Site banners", () => {
         expect(listCalls(calls)).toHaveLength(1);
     });
 
-    it("shows the server's freeze banner without a close button, a stored mark or a freeze request", async () => {
-        const calls = mockBanners([freezeBanner()]);
-        const {container} = render(<QueryClientProvider client={new QueryClient()}><SiteBannerBar eventID={EVENT_ID} /><main><h1>Правила заходу</h1></main></QueryClientProvider>);
-        expect(await screen.findByText(freezeMessage)).toBeTruthy();
-        expect(container.querySelector(".ib-banner")?.getAttribute("data-level")).toBe("warning");
-        expect(screen.queryByRole("button", {name: "Закрити банер"})).toBeNull();
-        expect(window.localStorage.length).toBe(0);
-        expect(calls.every(call => call.url.includes("/api/notifications/banners?"))).toBe(true);
+    it("shows no strip for a results freeze: the results page has its own line", async () => {
+        mockBanners([freezeBanner(), banner({ID: "w1", Text: "Перше попередження", Level: "warning"})]);
+        renderBar();
+        expect(await screen.findByText("Перше попередження")).toBeTruthy();
+        expect(screen.queryByText(freezeMessage)).toBeNull();
     });
 
-    it("sorts critical announcements above the freeze and preserves the order within each level", async () => {
+    it("sorts critical announcements first and preserves the order within each level", async () => {
         mockBanners([banner({ID: "i", Text: "Інформація"}), banner({ID: "w1", Text: "Перше попередження", Level: "warning"}),
-            banner({ID: "c", Text: "Критичне", Level: "critical"}), banner({ID: "w2", Text: "Друге попередження", Level: "warning"}), freezeBanner()]);
+            banner({ID: "c", Text: "Критичне", Level: "critical"}), banner({ID: "w2", Text: "Друге попередження", Level: "warning"})]);
         renderBar();
         expect(await screen.findByText("Критичне")).toBeTruthy();
-        fireEvent.click(await screen.findByRole("button", {name: "Ще 4 оголошення"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Ще 3 оголошення"}));
         const others = await screen.findByRole("dialog", {name: "Інші оголошення"});
-        expect([...others.querySelectorAll(".ib-banner__msg")].map(item => item.textContent)).toEqual(["Перше попередження", "Друге попередження", freezeMessage, "Інформація"]);
+        expect([...others.querySelectorAll(".ib-banner__msg")].map(item => item.textContent)).toEqual(["Перше попередження", "Друге попередження", "Інформація"]);
     });
 
     it("dismisses a personal banner on the server, not in the browser", async () => {

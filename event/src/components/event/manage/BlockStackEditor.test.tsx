@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {useState} from "react";
-import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {ContentBlock, ContentDocument} from "@/types/eventContent";
 import {t} from "@/i18n/t";
@@ -39,81 +39,121 @@ function Harness({validation = null, blocks = [first, second]}: {validation?: st
 }
 
 const block = (n: number) => screen.getByRole("region", {name: new RegExp(` ${n}$`)});
-const titleToggle = (n: number) => block(n).querySelector<HTMLButtonElement>(".event-content-editor__block-title")!;
-const isOpen = (n: number) => block(n).querySelector(".event-content-editor__block-body") !== null;
+const name = (n: number) => block(n).querySelector<HTMLButtonElement>(".event-page-row__name")!;
+// The block whose settings are shown.
+const edited = () => document.querySelector("[data-editor-fields-id]")?.getAttribute("data-editor-fields-id");
 const order = () => screen.getAllByRole("region").map(region => region.getAttribute("data-editor-block-id")).filter(Boolean);
-const chevron = (n: number) => block(n).querySelector<HTMLButtonElement>(".event-content-editor__block-toggle")!;
+const act = (n: number, item: string) => {
+    fireEvent.keyDown(screen.getByRole("button", {name: t("manage.blocks.row.more", {n})}), {key: "Enter"});
+    fireEvent.click(screen.getByRole("menuitem", {name: item}));
+};
 
-describe("collapsible blocks", () => {
-    it("toggles a block from its header and chevron with accessible state", () => {
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
+
+describe("the block list", () => {
+    it("opens an obligatory page as the participant, and keeps a viewer picked by hand", () => {
+        const client = new QueryClient();
+        const editor = (button?: string) => <QueryClientProvider client={client}><BlockStackEditor editorKey="e:p" eventID="e" coverImage="" document={{blocks: [first]}} catalog={[]} values={{}} validation={null} canEdit previewTitle="" confirmButton={button} onChange={() => undefined} /></QueryClientProvider>;
+        const viewer = () => screen.getByLabelText(t("manage.blocks.preview.viewer"));
+        const {rerender} = render(editor());
+        // Who looks at the page is chosen only in «Перегляд».
+        expect(screen.queryByLabelText(t("manage.blocks.preview.viewer"))).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.mode.preview")}));
+        // A page is met as the participant has it, under its title.
+        expect(viewer().textContent).toContain(t("manage.editor.preview.participant"));
+        expect(document.querySelector(".event-organiser-page")).toBeTruthy();
+        rerender(editor("Приймаю"));
+        expect(viewer().textContent).toContain(t("manage.editor.preview.participant"));
+        expect(screen.getByText("Приймаю")).toBeTruthy();
+        fireEvent.keyDown(viewer(), {key: "Enter"});
+        fireEvent.click(screen.getByRole("menuitemradio", {name: t("manage.editor.preview.guest")}));
+        expect(screen.queryByText("Приймаю")).toBeNull();
+        rerender(editor("Приймаю все"));
+        expect(viewer().textContent).toContain(t("manage.editor.preview.guest"));
+    });
+    it("writes a text in the page: a press opens it, Escape leaves what was typed", () => {
+        const {container} = render(<Harness />);
+        const page = () => container.querySelector(".event-manage-content__preview-window")!;
+        expect(page().querySelector("[contenteditable=true]")).toBeNull();
+        fireEvent.click(page().querySelector(".ib-block__title")!);
+        const field = screen.getByRole("textbox", {name: t("manage.blocks.write.label")});
+        field.textContent = "Інший";
+        fireEvent.input(field);
+        expect(field.textContent).toBe("Інший");
+        fireEvent.keyDown(window, {key: "Escape"});
+        expect(page().querySelector("[contenteditable=true]")).toBeNull();
+        expect(page().querySelector(".ib-block__title")!.textContent).toBe("Інший");
+    });
+    it("shows the settings of the first block, then of the chosen one", () => {
         render(<Harness />);
-        expect(isOpen(1)).toBe(false);
-        const title = titleToggle(1);
-        expect(title.getAttribute("aria-label")).toBe(t("manage.blocks.toggle.expand"));
-        expect(title.getAttribute("aria-controls")).toBe("block-body-first");
-        fireEvent.click(title);
-        expect(isOpen(1)).toBe(true);
-        expect(title.getAttribute("aria-expanded")).toBe("true");
-        expect(chevron(1).getAttribute("aria-expanded")).toBe("true");
-        expect(chevron(1).getAttribute("aria-label")).toBe(t("manage.blocks.toggle.collapse"));
-        expect(block(1).querySelector("#block-body-first")).not.toBeNull();
-        fireEvent.click(chevron(1));
-        expect(isOpen(1)).toBe(false);
-        // Clicking the empty part of the row toggles too.
-        fireEvent.click(block(1).querySelector(".event-content-editor__block-head")!);
-        expect(isOpen(1)).toBe(true);
+        expect(edited()).toBe("first");
+        fireEvent.click(name(2));
+        expect(edited()).toBe("second");
+        expect(name(2).getAttribute("aria-pressed")).toBe("true");
+        expect(name(1).getAttribute("aria-pressed")).toBe("false");
     });
 
-    it("ignores clicks on the header's action buttons", () => {
+    it("leads a row with the drag handle and keeps the actions behind one button", () => {
         render(<Harness />);
-        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.duplicateAria", {n: 2})}));
-        expect(screen.getAllByRole("region").filter(region => region.hasAttribute("data-editor-block-id"))).toHaveLength(3);
-        expect(isOpen(2)).toBe(false);
-        // The duplicate is a new block, so it opens.
-        expect(isOpen(3)).toBe(true);
-        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.move.downAria", {n: 1})}));
-        expect(isOpen(1)).toBe(false);
-    });
-
-    it("leads the header with the drag handle and keeps the actions, delete in red, on the right", () => {
-        render(<Harness />);
-        const head = block(1).querySelector(".event-content-editor__block-head")!;
         const handle = screen.getByRole("button", {name: t("manage.blocks.drag.aria", {n: 1})});
-        expect(head.firstElementChild?.contains(handle)).toBe(true);
-        expect(head.lastElementChild?.querySelector(".event-content-editor__block-toggle")).not.toBeNull();
-        expect(screen.getByRole("button", {name: t("manage.blocks.delete.aria", {n: 1})}).className).toContain("event-content-editor__danger");
-        fireEvent.click(handle);
-        expect(isOpen(1)).toBe(false);
+        expect(block(1).firstElementChild?.contains(handle)).toBe(true);
+        expect(block(1).lastElementChild?.contains(screen.getByRole("button", {name: t("manage.blocks.row.more", {n: 1})}))).toBe(true);
     });
 
-    it("keeps the open state when a block moves", () => {
+    it("keeps the choice when a block moves, and chooses the copy of a duplicated one", () => {
         render(<Harness />);
-        fireEvent.click(titleToggle(1));
-        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.move.downAria", {n: 1})}));
-        expect(block(2).getAttribute("data-editor-block-id")).toBe("first");
-        expect(isOpen(2)).toBe(true);
-        expect(isOpen(1)).toBe(false);
+        act(1, t("manage.blocks.move.down"));
+        expect(order()).toEqual(["second", "first"]);
+        fireEvent.click(name(2));
+        act(2, t("manage.blocks.duplicate"));
+        expect(order()).toHaveLength(3);
+        expect(edited()).toBe(order()[2]);
     });
 
-    it("opens a newly added block", () => {
+    it("chooses a neighbour when the chosen block is deleted", () => {
         render(<Harness />);
-        const palette = screen.getByLabelText(t("manage.blocks.stack.add"));
-        fireEvent.click(within(palette).getByRole("button", {name: t("manage.blocks.type.divider")}));
-        expect(isOpen(3)).toBe(true);
+        fireEvent.click(name(2));
+        act(2, t("manage.blocks.delete.tooltip"));
+        expect(order()).toEqual(["first"]);
+        expect(edited()).toBe("first");
     });
 
-    it("collapses every block while dragging and restores them after the drop", async () => {
+    it("chooses a newly added block", () => {
         render(<Harness />);
-        fireEvent.click(titleToggle(2));
-        expect(isOpen(2)).toBe(true);
-        await keyboardDrag(screen.getByRole("button", {name: t("manage.blocks.drag.aria", {n: 1})}), 1, "drop", () => {
-            expect(isOpen(1)).toBe(false);
-            expect(isOpen(2)).toBe(false);
-        });
-        // The open block moved up and is open again.
-        expect(block(1).getAttribute("data-editor-block-id")).toBe("second");
-        expect(isOpen(1)).toBe(true);
-        expect(isOpen(2)).toBe(false);
+        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.stack.add")}));
+        fireEvent.click(screen.getByRole("option", {name: t("manage.blocks.type.divider")}));
+        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.picker.add")}));
+        expect(edited()).toBe(order()[2]);
+        expect(screen.queryByRole("listbox")).toBeNull();
+    });
+    it("keeps the chosen block while the pointer goes over the others", () => {
+        render(<Harness />);
+        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.stack.add")}));
+        const name = () => screen.getByRole("heading", {level: 3}).textContent;
+        const divider = screen.getByRole("option", {name: t("manage.blocks.type.divider")});
+        const before = name();
+        fireEvent.mouseMove(divider);
+        fireEvent.mouseOver(divider);
+        expect(name()).toBe(before);
+        fireEvent.click(divider);
+        expect(name()).toBe(t("manage.blocks.type.divider"));
+    });
+    it("shows the chosen block, moves with the arrows and adds it on Enter", () => {
+        render(<Harness />);
+        fireEvent.click(screen.getByRole("button", {name: t("manage.blocks.stack.add")}));
+        const search = screen.getByRole("searchbox", {name: t("manage.blocks.picker.search")});
+        const name = () => screen.getByRole("heading", {level: 3}).textContent;
+        fireEvent.change(search, {target: {value: t("manage.blocks.type.facts")}});
+        expect(name()).toBe(t("manage.blocks.type.facts"));
+        expect(screen.getByRole("img", {name: t("manage.blocks.picker.preview")}).textContent).toContain(t("manage.blocks.sample.facts"));
+        fireEvent.change(search, {target: {value: ""}});
+        const first = name();
+        fireEvent.keyDown(search, {key: "ArrowDown"});
+        expect(name()).not.toBe(first);
+        fireEvent.keyDown(search, {key: "Enter"});
+        expect(edited()).toBe(order()[2]);
     });
 
     it("moves a block several positions in one drag, to the last and the first place", async () => {
@@ -126,15 +166,17 @@ describe("collapsible blocks", () => {
         expect(order()).toEqual(["fourth", "second", "third", "first"]);
     });
 
-    it("opens a collapsed block that gets a validation error", () => {
+    it("chooses the block that gets a validation error and marks its row", () => {
         const {rerender} = render(<Harness />);
-        expect(isOpen(2)).toBe(false);
         rerender(<Harness validation={t("manage.validation.block", {index: 2, message: t("manage.validation.sectionLabel")})} />);
-        expect(isOpen(2)).toBe(true);
+        expect(edited()).toBe("second");
         expect(block(2).className).toContain("is-invalid");
-        // The author may close it again; the outline stays as the indicator.
-        fireEvent.click(chevron(2));
-        expect(isOpen(2)).toBe(false);
+        // Under the block the message stands alone: a whole sentence, without the number.
+        const sentence = t("manage.validation.sectionLabel").replace(/^./, first => first.toLocaleUpperCase("uk"));
+        expect(screen.getAllByText(sentence).length).toBeGreaterThan(0);
+        // The author may leave it; the outline stays as the indicator.
+        fireEvent.click(name(1));
+        expect(edited()).toBe("first");
         expect(block(2).className).toContain("is-invalid");
     });
 });

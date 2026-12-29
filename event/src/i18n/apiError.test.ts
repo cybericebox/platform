@@ -1,7 +1,14 @@
 import {describe, expect, it} from "vitest"
-import en from "../../messages/en.json"
-import uk from "../../messages/uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
+import shared_en from "../../../ui/messages/en.json"
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import shared_uk from "../../../ui/messages/uk.json"
 import {apiErrorText, overloadedMessage} from "./apiError"
+
+const en = { ...common_en, ...shared_en, ...own_en }
+const uk = { ...common_uk, ...shared_uk, ...own_uk }
 
 class TestApiError extends Error {
   constructor(readonly status: number, readonly code?: number, readonly retryAfter?: number) {
@@ -38,7 +45,7 @@ describe("overload messages", () => {
   })
 
   it("prefers the catalog message of a coded error, the wait of a rate limit included", () => {
-    expect(apiErrorText(new TestApiError(503, 2608, 1), "fallback")).toBe("Привʼязка лабораторії відновлюється, спробуйте ще раз")
+    expect(apiErrorText(new TestApiError(503, 2608, 1), "fallback")).toBe("Привʼязка стенда відновлюється, спробуйте ще раз")
     expect(apiErrorText(new TestApiError(429, 428, 30), "fallback")).toBe("Забагато спроб. Спробуйте ще раз через 30 с.")
     expect(overloadedMessage(new TestApiError(429, 428, 30))).toBeUndefined()
   })

@@ -57,7 +57,7 @@ const member = (id: string, name: string, role: number, own: boolean, pending = 
 
 function view() {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    return render(<QueryClientProvider client={client}><ParticipationPage /></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><ParticipationPage section={window.location.search.includes("tab=profile") ? "profile" : "team"} /></QueryClientProvider>);
 }
 
 beforeEach(() => {
@@ -67,6 +67,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const teamMenu = async () => { fireEvent.keyDown(await screen.findByRole("button", {name: "Дії з командою"}), {key: "ArrowDown"}); };
+
 it("gives the captain the join link with copy and reissue", async () => {
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Captain, {JoinCode: "secret-code"})};
     state.members = [member("1", "Олена", TeamRole.Captain, true), member("2", "Іван", TeamRole.Member, false), member("3", "Марія", TeamRole.Member, false, true)];
@@ -74,12 +76,15 @@ it("gives the captain the join link with copy and reissue", async () => {
     const writeText=vi.fn(async()=>{});
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
     const copy=await screen.findByRole("button",{name:"Копіювати запрошення"});
-    expect(screen.queryByRole("textbox",{name:"Посилання для запрошення"})).toBeNull();
+    expect((screen.getByRole("textbox",{name:"Посилання для запрошення"}) as HTMLInputElement).value).toBe(`${window.location.origin}/team?join=secret-code`);
     fireEvent.click(copy);
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/participation?tab=team&join=secret-code`);
-    expect(screen.getByRole("button", {name: "Перевипустити"})).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/team?join=secret-code`);
     expect(await screen.findByText("Очікує підтвердження")).toBeTruthy();
-    expect(screen.getAllByRole("button", {name: /^Виключити /})).toHaveLength(1);
+    // The captain acts on the one other member who has accepted, by icons.
+    expect(await screen.findByRole("button", {name: "Виключити Іван"})).toBeTruthy();
+    expect(screen.getByRole("button", {name: "Зробити капітаном: Іван"})).toBeTruthy();
+    expect(screen.queryByRole("button", {name: /Марія/})).toBeNull();
+    expect(screen.getByRole("button", {name: "Перевипустити посилання"})).toBeTruthy();
 });
 
 it("shows a regular member the team and its roster but no join link", async () => {
@@ -88,9 +93,29 @@ it("shows a regular member the team and its roster but no join link", async () =
     view();
     expect(await screen.findByText("Олена")).toBeTruthy();
     expect(screen.queryByLabelText("Посилання для запрошення")).toBeNull();
-    expect(screen.queryByRole("button", {name: "Перевипустити"})).toBeNull();
-    expect(screen.queryByRole("button", {name: /^Виключити /})).toBeNull();
-    expect(screen.getByRole("button", {name: "Вийти з команди"})).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Перевипустити посилання"})).toBeNull();
+    expect(screen.queryByRole("button", {name: /^(Виключити|Зробити капітаном)/})).toBeNull();
+    await teamMenu();
+    expect(screen.getByRole("menuitem", {name: "Вийти з команди"})).toBeTruthy();
+});
+
+it("shows the organisers' team its size alone and a quiet line before the first solve", async () => {
+    state.participant = {event, participantInfo: {...info, Staff: true}, ownTeam: team(TeamRole.Member)};
+    state.members = [member("2", "Іван", TeamRole.Member, true)];
+    state.stats = {Rank: 0, Points: 0, Solved: 0, Frozen: false, Me: {UserID: "u", Name: "Іван", Role: 2, JoinedAt: "2026-01-01T00:00:00Z", Points: 0, Solves: 0, FirstBloods: 0, Attempts: 0, CorrectAttempts: 0, Hints: 0},
+        Team: {TeamID: "t", TeamName: "Сині", Attempts: 0, CorrectAttempts: 0, Hints: 0, FirstBloods: 0, Solves: [], Members: []}, Timeline: []};
+    view();
+    expect(await screen.findByText("Ще немає розвʼязань")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\d з \d/);
+});
+
+it("offers an organiser of the organisers' team nothing to change in it", async () => {
+    state.participant = {event, participantInfo: {...info, Staff: true}, ownTeam: team(TeamRole.Member)};
+    state.members = [member("2", "Іван", TeamRole.Member, true)];
+    view();
+    expect(await screen.findByText("Іван")).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Дії з командою"})).toBeNull();
+    expect(screen.queryByRole("button", {name: "Перевипустити посилання"})).toBeNull();
 });
 
 it("hides the roster management once the roster is closed", async () => {
@@ -98,11 +123,10 @@ it("hides the roster management once the roster is closed", async () => {
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Captain, {JoinCode: "secret-code"})};
     state.members = [member("1", "Олена", TeamRole.Captain, true), member("2", "Іван", TeamRole.Member, false)];
     view();
-    await screen.findByText("Капітан: Олена (ви)");
+    await screen.findByText("Олена");
     expect(screen.queryByRole("button",{name:"Копіювати запрошення"})).toBeNull();
-    expect(screen.queryByRole("button", {name: "Перевипустити"})).toBeNull();
-    expect(screen.queryByRole("button", {name: /^Виключити /})).toBeNull();
-    expect(screen.queryByRole("button", {name: "Розпустити команду"})).toBeNull();
+    expect(screen.queryByRole("button", {name: /^(Виключити|Зробити капітаном)/})).toBeNull();
+    expect(screen.queryByRole("button", {name: "Дії з командою"})).toBeNull();
     // The server's reason is what the section says, not a generic «closed».
     expect(screen.queryByRole("heading",{name:"Запрошення"})).toBeNull();
 });
@@ -112,7 +136,8 @@ it("tells a participant without a team why the roster is closed instead of offer
     state.participant = {event, participantInfo: info, ownTeam: null};
     window.history.replaceState(null, "", "/participation?tab=team");
     view();
-    expect(await screen.findByText(/пізній вхід вимкнено/)).toBeTruthy();
+    expect(await screen.findByText("Після старту до команди додають лише організатори")).toBeTruthy();
+    expect(screen.getByRole("heading", {name: "Ви ще не в команді"})).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Створити команду"})).toBeNull();
     expect(screen.queryByPlaceholderText("Посилання або код команди")).toBeNull();
 });
@@ -136,32 +161,31 @@ it("shows organizers the real moderators team, read-only", async () => {
     state.staff = true;
     state.stats = moderatorsStats([{name: "Веб-вхід", by: ORG}]);
     view();
-    expect(await screen.findByText("Перевірка завдань від імені команди модераторів")).toBeTruthy();
     expect(state.asArgs.every(value => value === "moderators")).toBe(true);
-    expect(screen.getAllByText("Богдан Мельник").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Богдан Мельник")).length).toBeGreaterThan(0);
     expect(screen.getByText("Ірина Гончар")).toBeTruthy();
-    expect(screen.getAllByText("Команда модераторів").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Команда організаторів").length).toBeGreaterThan(0);
     expect(await screen.findByText("Веб-вхід")).toBeTruthy();
-    expect(screen.getByLabelText("Показники команди")).toBeTruthy();
+    expect(screen.getByText("100", {selector: ".event-pp-numbers dd"})).toBeTruthy();
     expect(screen.queryByText(/приклад даних/)).toBeNull();
     expect(screen.queryByText("Команда «Зразок»")).toBeNull();
     expect(screen.queryByLabelText("Посилання для запрошення")).toBeNull();
-    expect(screen.queryByRole("button", {name: "Розпустити команду"})).toBeNull();
+    expect(screen.queryByRole("button", {name: "Дії з командою"})).toBeNull();
     expect(screen.queryByText("Місце команди")).toBeNull();
 });
 
-it("shows the empty state in each block of the moderators team without solves, never fake numbers", async () => {
+it("shows no solved list for the moderators team without solves, never fake numbers", async () => {
     state.guest = event;
     state.staff = true;
     state.stats = moderatorsStats();
     view();
-    expect((await screen.findAllByText("Розвʼязаних завдань поки немає.")).length).toBeGreaterThan(0);
-    expect(document.querySelectorAll("[data-empty-state]").length).toBeGreaterThan(1);
+    expect((await screen.findAllByText("Богдан Мельник")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Розвʼязані завдання/)).toBeNull();
     expect(screen.queryByText("Веб-вхід")).toBeNull();
 });
 
 it("shows the real organizer on the profile tab of the preview", async () => {
-    window.history.replaceState(null, "", "/participation");
+    window.history.replaceState(null, "", "/participation?tab=profile");
     state.guest = event;
     state.staff = true;
     state.stats = moderatorsStats([{name: "Веб-вхід", by: ORG}]);
@@ -170,29 +194,28 @@ it("shows the real organizer on the profile tab of the preview", async () => {
     expect(screen.getByText("Власник")).toBeTruthy();
     expect(screen.queryByText("Олена Коваль")).toBeNull();
     expect(screen.getByText("Веб-вхід")).toBeTruthy();
-    expect(screen.getByText("Організатори не заповнюють анкету учасника.")).toBeTruthy();
 });
 
-it("explains in one empty state that the moderators team does not exist yet (409)", async () => {
-    window.history.replaceState(null, "", "/participation");
+it.each([409, 403])("shows the staff without a team of their own a sample, never a refusal (%s)", async status => {
+    window.history.replaceState(null, "", "/participation?tab=team");
     state.guest = event;
     state.staff = true;
-    state.statsStatus = 409;
+    state.statsStatus = status;
     view();
-    expect(await screen.findByText(/Команду модераторів ще не створено/)).toBeTruthy();
-    expect(document.querySelectorAll("[data-empty-state]").length).toBe(1);
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(await screen.findByRole("heading", {name: "Команда «Зразок»"})).toBeTruthy();
+    // Nothing on the page speaks to the one showing it.
+    expect(screen.queryByText(/Дані вигадані/)).toBeNull();
+    expect(screen.getAllByText("Учасник-зразок").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", {name: "Дії"})).toBeNull();
 });
 
-it("explains in one empty state that read-only staff are not in the moderators team (403)", async () => {
-    window.history.replaceState(null, "", "/participation");
+it("shows the same sample on the staff's own page", async () => {
+    window.history.replaceState(null, "", "/participation?tab=profile");
     state.guest = event;
     state.staff = true;
     state.statsStatus = 403;
     view();
-    expect(await screen.findByText(/не входите до команди модераторів/)).toBeTruthy();
-    expect(document.querySelectorAll("[data-empty-state]").length).toBe(1);
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(await screen.findByRole("heading", {name: "Учасник-зразок"})).toBeTruthy();
 });
 
 it("asks a visitor with a join link to register first and remembers the code", async () => {
@@ -211,7 +234,7 @@ it("sends 'Join' to /join with this browser's intent, so a registration without 
     expect(JSON.parse(sessionStorage.getItem("event-join-intent")!).eventID).toBe("event-1");
 });
 
-it.each([[1, "Заявка на участь очікує рішення організаторів."], [3, "Заявку відхилено. Зверніться до організаторів заходу."]])("names an application in status %s instead of offering to join again", async (status, text) => {
+it.each([[1, "Заявка на розгляді"], [3, "Заявку відхилено. Зверніться до організаторів заходу."]])("names an application in status %s instead of offering to join again", async (status, text) => {
     state.guest = event;
     state.joinStatus = status;
     view();
@@ -221,14 +244,15 @@ it.each([[1, "Заявка на участь очікує рішення орг�
 
 const individual = {...event, Participation: 0};
 
-it("opens the team tab by default for a captain whose team is below the minimum", async () => {
+it("shows a captain below the minimum the link to invite", async () => {
     window.history.replaceState(null, "", "/participation");
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Captain, {MemberCount: 1, JoinCode: "code"})};
     state.members = [member("1", "Олена", TeamRole.Captain, true)];
     view();
-    await screen.findByText("Капітан: Олена (ви)");
+    await screen.findByText("Олена");
     expect(screen.getByRole("button", {name: "Копіювати запрошення"})).toBeTruthy();
     expect(screen.getByRole("tab", {name: "Команда"}).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", {name: "Я"}).getAttribute("href")).toBe("/profile");
 });
 
 it("opens the team tab for a captain with a pending invitation even when the minimum is met", async () => {
@@ -239,41 +263,23 @@ it("opens the team tab for a captain with a pending invitation even when the min
     expect(await screen.findByText("Очікує підтвердження")).toBeTruthy();
 });
 
-it("opens the profile by default for a complete team and for a member", async () => {
-    window.history.replaceState(null, "", "/participation");
-    state.participant = {event, participantInfo: {...info, RealName: "Олена Коваль", AllowPseudonyms: false}, ownTeam: team(TeamRole.Member)};
-    view();
-    expect(await screen.findByText("Олена Коваль")).toBeTruthy();
-    expect(screen.getByRole("tab", {name: "Профіль"}).getAttribute("aria-selected")).toBe("true");
-});
-
-it("has no tabs in individual mode, even for ?tab=team", async () => {
+it("is one page with no tabs, the person's own data on «Мій профіль»", async () => {
+    window.history.replaceState(null, "", "/participation?tab=profile");
     state.participant = {event: individual, participantInfo: {...info, RealName: "Олена Коваль", AllowPseudonyms: false}, ownTeam: null};
     view();
     expect(await screen.findByText("Олена Коваль")).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.queryByRole("tab", {name: "Команда"})).toBeNull();
-});
-
-it("marks a tab whose section has missing fields", async () => {
-    window.history.replaceState(null, "", "/participation");
-    state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member, {MissingFields: ["school"]})};
-    state.missing = ["phone"];
-    view();
-    await screen.findByRole("tab", {name: /Профіль/});
-    expect((await screen.findByRole("tab", {name: /Профіль/})).textContent).toContain("Заповніть");
-    expect(screen.getByRole("tab", {name: /Команда/}).textContent).toContain("Заповніть");
 });
 
 it("does not expose invitations or duplicate locked-roster cards once formed",async()=>{
  state.participant={event,participantInfo:info,ownTeam:team(TeamRole.Captain,{Formed:true,FormedAt:"2026-10-16T10:00:00Z",JoinCode:"closed-secret"})};
  state.members=[member("1","Олена",TeamRole.Captain,true),member("2","Іван",TeamRole.Member,false)];
- view();await screen.findByText("Капітан: Олена (ви)");
+ view();await screen.findByText("Олена");
  expect(screen.queryByRole("button",{name:"Копіювати запрошення"})).toBeNull();
  expect(screen.queryByRole("heading",{name:"Запрошення"})).toBeNull();
  expect(screen.queryByRole("region",{name:"Підтвердити склад команди?"})).toBeNull();
  expect(screen.queryByRole("region",{name:"Розпустити команду"})).toBeNull();
- expect(screen.getByRole("cell",{name:"Олена (ви)"})).toBeTruthy();
+ expect(screen.getByText("Олена").closest("li")!.textContent).toMatch(/капітан · ви/);
  expect(screen.queryByText(/^Склад сформовано /)).toBeNull();
  expect(screen.queryByText(/Склад команди вже зафіксовано/)).toBeNull();
 });
@@ -283,7 +289,8 @@ it("confirms leaving a formed team with the verb of its question: 'Leave'", asyn
     state.members = [member("1", "Олена", TeamRole.Captain, false), member("2", "Іван", TeamRole.Member, true)];
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {this.setAttribute("open", "");};
     view();
-    fireEvent.click(await screen.findByRole("button", {name: "Покинути захід"}));
+    await teamMenu();
+    fireEvent.click(screen.getByRole("menuitem", {name: "Покинути захід"}));
     expect(await screen.findByRole("button", {name: "Покинути"})).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Вийти"})).toBeNull();
 });

@@ -6,6 +6,8 @@ import {isOverloadError, parseRetryAfterSeconds} from "./retry";
 // (informCode) never breaks a message.
 export const ApiErrorCode = {
     EventModified: 1103,
+    // A published event that takes registrations keeps its main page.
+    LandingRequired: 1171,
     RegistrationClosed: 1301,
     AlreadyParticipant: 1303,
     ParticipantFormRequired: 1309,
@@ -28,6 +30,10 @@ export const ApiErrorCode = {
     TeamSwitchLocked: 1720,
     TeamFormed: 1721,
     TeamBelowMinimum: 1722,
+    TeamSizeLocked: 1211,
+    TeamSizeDropsTeams: 1230,
+    EventScoringNeedsPartEnd: 21172,
+    EventScoringNeedsLockedJoin: 21173,
     TeamNotFormed: 1723,
     TeamFieldsInvalid: 1712,
     TeamNotAdmitted: 1713,
@@ -50,6 +56,8 @@ export const ApiErrorCode = {
     ResultsHidden: 1213,
     ResultsParticipantsOnly: 1214,
     ResultsNotStarted: 1215,
+    // An agreement, a form or new obligatory fields come first.
+    TasksClosed: 71340,
     ChallengeNotFound: 1903,
     ChallengePrerequisites: 1912,
     NothingToAnnul: 1930,
@@ -60,9 +68,6 @@ export const ApiErrorCode = {
     MailSecretsKeyMissing: 2102,
     MailNotificationRequired: 2103,
     MailSettingsInvalid: 2104,
-    EventAnalyticsSolveNotFound: 2205,
-    EventAnalyticsReviewNoteTooLong: 2206,
-    EventAnalyticsPatternNotDismissible: 2207,
     BroadcastNotFound: 220,
     BroadcastInvalid: 221,
     BroadcastEmptyAudience: 222,
@@ -93,7 +98,10 @@ export const ApiErrorCode = {
     StageClosedLocked: 1148,
     StageOpenedLocked: 1149,
     StageNotDeletable: 1150,
-    StageNeedsFinish: 1151,
+    // Only the last part may have no end; an event keeps one part; the only part is open to every team.
+    StageEndRequired: 1166,
+    StageLast: 1167,
+    StageChosenTeamsSingle: 1168,
     StageClosed: 1940,
     // The organizers withdrew the question: it takes no answers and no hints.
     QuestionWithdrawn: 1966,
@@ -153,7 +161,7 @@ export async function readApiErrorCode(response: Response): Promise<number | und
     return (await readApiError(response)).code;
 }
 
-// Messages live in messages/errors.{uk,en}.json, keyed by detail code.
+// Messages come from i18n/errorTexts, keyed by detail code.
 import {apiErrorMessage} from "@/i18n/apiError";
 export {apiErrorMessage, apiErrorText, overloadedMessage, waitText} from "@/i18n/apiError";
 

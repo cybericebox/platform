@@ -1,0 +1,26 @@
+/* Two columns to the bottom of the window, each with its own scroll. */
+.event-manage-shell .ib-admin-shell__scroll:has(.event-template-editor){padding:0}
+.event-manage-shell .ib-admin-shell__scroll:has(.event-template-editor)>.event-page-line{top:0;margin:0}
+.event-manage-shell .ib-admin-shell__scroll>.event-template-editor{display:flex;flex-direction:column;flex:1;min-height:0;max-width:none;margin:0}
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-template-editor){display:flex;flex-direction:column}
+/* The page has no name in the line: the way back stands in the first row, left of the buttons, over one full rule. */
+.event-manage-shell .ib-admin-shell__scroll:has(.event-template-editor)>.event-page-line{border-bottom:1px solid var(--ib-line)}
+.event-manage-shell .ib-admin-shell__scroll:has(.event-template-editor)>.event-page-line>.event-page-line__own{order:1;flex:1 1 0;align-self:stretch;height:auto;border:0}
+.event-template-editor__line{display:flex;align-items:center;gap:var(--ib-4);min-width:0}
+.event-template-editor__back{display:inline-flex;align-items:center;gap:var(--ib-1);color:var(--ib-action);font-size:var(--ib-fs-13);white-space:nowrap;text-decoration:none}
+.event-template-editor__back:hover{text-decoration:underline}
+.event-template-editor__actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-2)}
+.event-template-editor__panes{display:none}
+.event-template-editor__columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,45%);grid-template-rows:minmax(0,1fr);flex:1;min-height:0}
+.event-template-editor__columns.is-single{grid-template-columns:minmax(0,1fr)}
+.event-template-editor__fields{display:grid;align-content:start;gap:var(--ib-5);min-width:0;overflow:auto;padding:var(--ib-5) var(--ib-6)}
+.event-template-editor__preview{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0;overflow:auto;padding:var(--ib-5) var(--ib-6);border-left:1px solid var(--ib-line);background:var(--ib-paper)}
+.event-template-editor__title{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
+.event-template-editor__title h1{margin:0;min-width:0;overflow-wrap:break-word;font-size:var(--ib-fs-18);font-weight:var(--ib-w-semibold)}
+.event-template-editor__hint{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+@container ib-admin-shell (max-width:900px){
+  .event-template-editor__panes{display:inline-flex;align-self:flex-start;margin:var(--ib-3) var(--ib-4) 0}
+  .event-template-editor__columns{grid-template-columns:minmax(0,1fr)}
+  .event-template-editor__columns.is-text>.event-template-editor__preview,.event-template-editor__columns.is-preview>.event-template-editor__fields{display:none}
+  .event-template-editor__fields,.event-template-editor__preview{padding:var(--ib-4);border-left:0}
+}

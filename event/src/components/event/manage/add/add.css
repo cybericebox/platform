@@ -1,0 +1,40 @@
+/* The window that adds people and teams. */
+.add-window{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0}
+.add-window .ib-field{margin:0}
+.add-label{display:flex;justify-content:space-between;align-items:baseline;gap:var(--ib-2)}
+.add-label small{color:var(--ib-dim);font-size:var(--ib-fs-12,12px);font-weight:var(--ib-w-regular)}
+.add-label small.is-error{color:var(--ib-danger)}
+.add-list{margin:0;padding:0;list-style:none}
+.add-person{display:flex;align-items:center;gap:var(--ib-2);min-height:44px;border-bottom:1px solid var(--ib-line)}
+.add-person__who{display:flex;flex:1;flex-direction:column;min-width:0}
+.add-person__who b{overflow:hidden;color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);text-overflow:ellipsis;white-space:nowrap}
+.add-person__who small{color:var(--ib-dim);font-size:var(--ib-fs-12,12px);overflow-wrap:anywhere}
+.add-person.is-error small{color:var(--ib-danger)}
+.add-person__captain{flex:none;opacity:0}
+.add-person:is(:hover,:focus-within) .add-person__captain{opacity:1}
+@media (hover:none),(pointer:coarse){.add-person__captain{opacity:1}}
+.add-link{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h);padding:0;border:0;background:none;color:var(--ib-link,var(--ib-action));font:inherit;font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);cursor:pointer}
+.add-link:hover{text-decoration:underline}
+.add-group h3{margin:0 0 var(--ib-1);color:var(--ib-ink);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+.add-group ul{margin:0;padding:0;list-style:none}
+.add-group li{display:flex;flex-direction:column;justify-content:center;min-height:32px;border-bottom:1px solid var(--ib-line);color:var(--ib-ink);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+.add-group li small{color:var(--ib-danger);font-size:var(--ib-fs-12,12px)}
+/* The extra fields of a team stand two in a row where they are short. */
+.add-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-3);align-items:start}
+.add-fields>:is(h3,hr,.event-join-markdown),.add-fields>:has(textarea,.event-join-options){grid-column:1/-1}
+.add-label__name{display:flex;align-items:center;gap:var(--ib-1)}
+@media (max-width:600px){.add-fields{grid-template-columns:minmax(0,1fr)}}
+/* A phone: the window takes the screen. */
+@media (max-width:600px){
+.event-modal-backdrop:has(.add-window){padding:0}
+.event-modal:has(.add-window){width:100%;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+.event-modal:has(.add-window) :is(.event-modal__form){flex:1}
+.event-modal:has(.add-window) .ib-modal__body{flex:1;overflow:auto}
+.ib-modal.event-modal:has(.add-window) .ib-modal__head{text-align:left}
+/* No hover to reveal «make captain» with, and a whole address matters more than one line. */
+.add-person{flex-wrap:wrap;padding:var(--ib-1) 0}
+.add-person__who{flex-basis:calc(100% - var(--ib-control-h) - var(--ib-2))}
+.add-person__who b{white-space:normal;overflow-wrap:anywhere}
+.add-person__captain{opacity:1}
+.add-person>:is(.add-person__captain,.ib-tag){order:1}
+}

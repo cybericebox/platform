@@ -8,6 +8,8 @@ import {AnalyticsStat, AnalyticsStatGrid} from "../analytics/AnalyticsStat";
 import {formatCount} from "../analytics/analyticsFormat";
 import type {BoardSet} from "./challengeOrder";
 import {taskStats, type StatBucket} from "./taskStatsModel";
+import {partLabel} from "@/utils/partLabel";
+import {taskDifficultyKey} from "@ui/difficulty/difficulty";
 
 function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<K>[]; name: (key: K) => string}) {
     const t = useT()
@@ -27,7 +29,7 @@ function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<
 export function TaskStatsSummary({sets, stages, categories = true}: {sets: BoardSet[]; stages: ManageStage[]; categories?: boolean}) {
     const t = useT()
     if (sets.length === 0) return null;
-    const stageNames = new Map(stages.map(stage => [stage.ID, stage.Name]));
+    const stageNames = new Map(stages.map(stage => [stage.ID, partLabel(stage, stages)]));
     const stats = taskStats(sets, {stageOrder: stages.map(stage => stage.ID)});
     return <div className="event-task-stats">
         <AnalyticsStatGrid label={t("manage.exercises.stats.label")}>
@@ -41,7 +43,7 @@ export function TaskStatsSummary({sets, stages, categories = true}: {sets: Board
                 note={t("manage.exercises.stats.hintsNote", {count: formatCount(stats.hints)})} />
         </AnalyticsStatGrid>
         <ChipRow label={t("manage.exercises.stats.byDifficulty")} buckets={stats.byDifficulty}
-            name={key => key === null ? t("manage.exercises.stats.difficultyNone") : t(`manage.exercises.difficulty.${key}`)} />
+            name={key => key === null ? t("manage.exercises.stats.difficultyNone") : t(taskDifficultyKey(key))} />
         {categories && <ChipRow label={t("manage.exercises.stats.byCategory")} buckets={stats.byCategory} name={key => key ?? t("manage.exercises.stats.categoryNone")} />}
         {stages.length > 0 && <ChipRow label={t("manage.exercises.stats.byStage")} buckets={stats.byStage}
             name={key => (key !== null && stageNames.get(key)) || t("manage.exercises.stats.stageNone")} />}

@@ -5,7 +5,7 @@ import {useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyn
 import {useRouter} from "next/navigation";
 import {useQueryClient} from "@tanstack/react-query";
 import {EventButton} from "@/components/ui/EventButton";
-import {ServerDownPicture} from "@/components/state-pictures/StatePicture";
+import {ServerDownPicture} from "@ui/state-pictures/StatePicture";
 import {
     getServiceStatus,
     installServiceStatusTracking,
@@ -158,7 +158,12 @@ export function EventServiceStatusGate({serverUnavailable = false}: {serverUnava
     const router = useRouter();
     const queryClient = useQueryClient();
 
-    useEffect(() => onServiceRestored(() => { void queryClient.invalidateQueries(); }), [queryClient]);
+    // After an outage everything is read again. After one failed call the failed reads are asked once more, and only
+    // once: a read that keeps failing must not put its block back to the loader every time another probe answers.
+    useEffect(() => onServiceRestored(wasDown => {
+        if (wasDown) void queryClient.invalidateQueries();
+        else void queryClient.refetchQueries({type: "active", predicate: query => query.state.status === "error" && query.state.errorUpdateCount <= 1});
+    }), [queryClient]);
 
     useEffect(() => {
         if (status !== "suspect") return;

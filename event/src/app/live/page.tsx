@@ -3,6 +3,7 @@ import type {Metadata} from "next";
 import {getLiveScreenStart} from "@/api/liveScreenServer";
 import {LiveBootstrap} from "@/components/event/live/LiveBootstrap";
 import {serverT} from "@/i18n/serverT";
+import {themeVars} from "@/utils/themeVars";
 
 // Every request renders anew and nothing is stored anywhere: a screen link
 // page is for its screen only (the response headers are set in proxy.ts).
@@ -28,16 +29,13 @@ export async function generateMetadata({searchParams}: Props): Promise<Metadata>
 
 // Staff under their own session, or a projector PC with a screen link
 // (/live?token=…): the server reads the link and renders the screen in the
-// event's style from the first byte; the data comes in the browser. Links of
-// the older form (/live#screen=…) move the token into the query once.
+// event's style from the first byte; the data comes in the browser.
 export default async function LivePage({searchParams}: Props) {
     const token = tokenOf((await searchParams).token);
     if (!token) return <LiveBootstrap />;
     const start = await getLiveScreenStart(token);
     if (start.kind !== "ok") return <LiveBootstrap link={{token, start}} />;
     const theme = start.screen.Event.Theme;
-    const themeStyle = {
-        "--ev-brand": theme.Brand, "--ev-accent-light": theme.AccentLight, "--ev-accent-dark": theme.AccentDark, "--ev-accent-live": theme.AccentLive,
-    } as CSSProperties;
+    const themeStyle = themeVars(theme) as CSSProperties;
     return <div className="live-theme" style={themeStyle}><LiveBootstrap link={{token, start}} /></div>;
 }

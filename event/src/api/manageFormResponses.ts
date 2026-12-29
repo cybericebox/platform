@@ -15,6 +15,8 @@ export const genericFormSchema = z.object({
     SensitiveRetentionDays: z.number().int().nullish().transform(value => value ?? 0),
     // The days count from the acceptance of the application or a later answer: an event with no finish date.
     SensitiveAfterAcceptance: z.boolean().nullish().transform(value => value ?? false),
+    // Somebody has answered: the form is switched off, not deleted. A server that cannot delete forms sends nothing.
+    HasAnswers: z.boolean().optional(),
 });
 const baseAnswerSchema = z.object({
     UserID: id, Name: z.string(), Email: z.string(), Answers: z.record(z.string(), z.unknown()),
@@ -63,6 +65,13 @@ export function createManageGenericForm(eventID: string, input: ManageGenericFor
 
 export function updateManageGenericForm(eventID: string, formID: string, input: ManageGenericFormInput): Promise<ManageGenericForm> {
     return writeForm(eventID, `forms/${encodeURIComponent(formID)}`, "PUT", input, formID);
+}
+
+export async function deleteManageGenericForm(eventID: string, formID: string): Promise<void> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/forms/${encodeURIComponent(formID)}`, {
+        method: "DELETE", credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+    });
+    if (!response.ok) throw await manageApiError(response);
 }
 
 export async function getManageGenericFormAnswers(eventID: string, formID: string): Promise<ManageGenericFormAnswer[]> {

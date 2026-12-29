@@ -41,7 +41,7 @@ function LivePodiumSteps({widget, top, metrics, empty}: {widget: LiveWidget; top
     const order = [top[1], top[0], top[2]].filter(Boolean);
     const marker = liveMarkerOf(widget);
     const images = livePlaceImages(widget);
-    const fit = livePodiumFit({width: size.width, height: size.height, names: top.map(team => team.TeamName), body: metrics.body, caption: metrics.caption, measure: measureName});
+    const fit = livePodiumFit({width: size.width, height: size.height, names: top.map(team => team.TeamName), body: metrics.body, caption: metrics.caption, mark: marker === "numbers" ? "text" : "icon", measure: measureName});
     const points = widget.props.showPoints !== false;
     return <div className="live-podium__stage" ref={ref} style={{gap: fit.gap}}>
         {!top.length ? empty : size.width > 0 && order.map(team => {
@@ -145,7 +145,7 @@ export function LiveStagesBlock({widget, event, stages, now, metrics, caption, s
     const current = liveCurrentStage(shown, now);
     const next = liveNextStage(shown, now);
     const rows: StageRow[] = [...shown].sort((a, b) => a.OpensAt.localeCompare(b.OpensAt)).map(stage => ({
-        stage, status: stage === current ? "now" : Date.parse(stage.ClosesAt) <= now ? "done" : stage === next ? "next" : "later",
+        stage, status: stage === current ? "now" : stage.ClosesAt && Date.parse(stage.ClosesAt) <= now ? "done" : stage === next ? "next" : "later",
     }));
     const visible = widget.props.showDone === false ? rows.filter(row => row.status !== "done") : rows;
     return <LiveList caption={caption} rows={Math.max(1, visible.length)} header={false} metrics={metrics} empty={visible.length ? null : t(shown.length ? "live.stages.allDone" : "live.stages.empty")}>
@@ -153,7 +153,7 @@ export function LiveStagesBlock({widget, event, stages, now, metrics, caption, s
             const fit = liveTwoLineRow({rowHeight: geometry.rowHeight, width, chars: liveStageNameChars(visible.map(row => row.stage)), body: metrics.body, caption: metrics.caption});
             return <ol className="live-stages" style={{fontSize: fit.name}}>{visible.map(row => <li key={`${row.stage.Name}-${row.stage.OpensAt}`} className={`is-${row.status}`} style={{height: geometry.rowHeight}}>
                 <span>{row.stage.Name}</span>
-                <small style={{fontSize: fit.meta}}><time>{t("live.stages.time", {from: clockLabel(row.stage.OpensAt), to: clockLabel(row.stage.ClosesAt)})}</time><b>{t(`live.stages.status.${row.status}`)}</b></small>
+                <small style={{fontSize: fit.meta}}><time>{row.stage.ClosesAt ? t("live.stages.time", {from: clockLabel(row.stage.OpensAt), to: clockLabel(row.stage.ClosesAt)}) : clockLabel(row.stage.OpensAt)}</time><b>{t(`live.stages.status.${row.status}`)}</b></small>
             </li>)}</ol>;
         }}
     </LiveList>;

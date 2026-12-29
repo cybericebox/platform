@@ -142,7 +142,7 @@ describe("a new rule", () => {
         api.rows.mockResolvedValue([]);
         api.create.mockResolvedValue(undefined);
         renderPanel(undefined, "rules");
-        fireEvent.click(await screen.findByRole("button", {name: "Нове правило"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Нова умова"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.keyDown(within(dialog).getByRole("button", {name: "Кому"}), {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "За відповіддю"}));
@@ -150,12 +150,18 @@ describe("a new rule", () => {
         fireEvent.keyDown(within(dialog).getByRole("button", {name: "Питання реєстрації"}), {key: "Enter"});
         expect(screen.queryByRole("menuitemradio", {name: "Документ"})).toBeNull();
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Вік"}));
-        fireEvent.click(within(dialog).getByRole("checkbox", {name: "Відповіді"}));
+        expect(within(dialog).queryByRole("checkbox", {name: "Відповіді"})).toBeNull();
+        expect(within(dialog).queryByRole("checkbox", {name: "Стенди"})).toBeNull();
+        fireEvent.click(within(dialog).getByRole("checkbox", {name: "Завдання"}));
         fireEvent.change(within(dialog).getByLabelText("Значення"), {target: {value: " 17 "}});
         fireEvent.click(within(dialog).getByRole("radio", {name: "Перевіряє організатор"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
+        // The event runs: holding the tasks is confirmed first.
+        expect(api.create).not.toHaveBeenCalled();
+        const sure = await screen.findByRole("alertdialog", {name: "Закрити завдання?", hidden: true});
+        fireEvent.click(within(sure).getByRole("button", {name: "Увімкнути", hidden: true}));
         await waitFor(() => expect(api.create).toHaveBeenCalled());
-        expect(api.create.mock.calls[0][2]).toMatchObject({IncludeFuture: true, Enabled: true, Rule: {Trigger: "manual", Gates: ["challenge.submit"], Review: "organiser", Subject: "person", Audience: {kind: "by_answer", answer: {key: "age", op: "equals", value: "17"}}}});
+        expect(api.create.mock.calls[0][2]).toMatchObject({IncludeFuture: true, Enabled: true, Rule: {Trigger: "manual", Gates: ["challenge.view"], Review: "organiser", Subject: "person", Audience: {kind: "by_answer", answer: {key: "age", op: "equals", value: "17"}}}});
     });
 });
 
@@ -165,7 +171,7 @@ describe("the moment of a new rule", () => {
         api.rows.mockResolvedValue([]);
         api.create.mockResolvedValue(undefined);
         renderPanel(undefined, "rules", registration);
-        fireEvent.click(await screen.findByRole("button", {name: "Нове правило"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Нова умова"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.keyDown(within(dialog).getByRole("button", {name: "Коли"}), {key: "Enter"});
         return dialog;
@@ -214,7 +220,7 @@ describe("a refused rule", () => {
         api.rows.mockResolvedValue([]);
         api.create.mockRejectedValue(new ManageApiError(422, 1335, undefined, context));
         renderPanel(undefined, "rules");
-        fireEvent.click(await screen.findByRole("button", {name: "Нове правило"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Нова умова"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.create).toHaveBeenCalled());
@@ -228,7 +234,7 @@ describe("a refused rule", () => {
         // The select of the audience says it is refused and is tied to the text.
         const who = within(dialog).getByRole("button", {name: "Кому"});
         expect(who.getAttribute("aria-invalid")).toBe("true");
-        expect(who.getAttribute("aria-describedby")).toBe("rule-audience-error");
+        expect(who.getAttribute("aria-describedby")?.split(" ")).toContain("rule-audience-error");
         // The refusal goes away when the audience changes.
         fireEvent.keyDown(who, {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Усі капітани"}));
@@ -250,17 +256,17 @@ describe("reminders and deleting a rule", () => {
         api.rows.mockResolvedValue([delivery(11, "pending")]);
         api.remindNow.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
         renderPanel(undefined, "rules");
-        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з умовою/}), {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitem", {name: "Нагадати"}));
         await waitFor(() => expect(api.remindNow).toHaveBeenCalledWith(id(1), FORM, id(1)));
         await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Нагадано: 3"));
-        fireEvent.keyDown(screen.getByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.keyDown(screen.getByRole("button", {name: /Дії з умовою/}), {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitem", {name: "Нагадати"}));
         await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Усім уже нагадали"));
         cleanup();
         api.rows.mockResolvedValue([delivery(11, "accepted")]);
         renderPanel(undefined, "rules");
-        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з умовою/}), {key: "Enter"});
         await screen.findByRole("menuitem", {name: "Видалити"});
         expect(screen.queryByRole("menuitem", {name: "Нагадати"})).toBeNull();
     });
@@ -270,13 +276,13 @@ describe("reminders and deleting a rule", () => {
         api.rows.mockResolvedValue([]);
         api.del.mockResolvedValue(undefined);
         renderPanel(undefined, "rules");
-        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з умовою/}), {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitem", {name: "Видалити"}));
         expect(await screen.findByText(/Відповіді залишаться/)).toBeTruthy();
         expect(api.del).not.toHaveBeenCalled();
         fireEvent.click(screen.getAllByRole("button", {name: "Видалити"}).at(-1)!);
         await waitFor(() => expect(api.del).toHaveBeenCalledWith(id(1), FORM, id(1)));
-        await waitFor(() => expect(screen.queryByRole("button", {name: /Дії з правилом/})).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("button", {name: /Дії з умовою/})).toBeNull());
     });
 
     it("shows the switch of reminders only for a rule with a deadline, at once and put back on a refusal", async () => {

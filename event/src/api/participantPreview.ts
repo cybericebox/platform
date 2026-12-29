@@ -1,3 +1,4 @@
+import {envelopeData} from "@/api/envelopeData";
 import {z} from "zod";
 import {trackPreviewRunStart} from "./previewRunLifecycle";
 import {readApiError, readRetryAfter} from "@/api/apiErrors";
@@ -5,8 +6,14 @@ import {LabRuntimeSchema} from "@/api/manageLabs";
 import {hintSchema, ownBoardSchema, ParticipantChallengeError, solvesPageSchema, submissionSchema, type OwnChallenge, type AnswerInput} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
+import {t} from "@/i18n/t";
 
-type PreviewTask = Pick<OwnChallenge, "EventChallengeID" | "PreviewSelectionID" | "PreviewTaskID">;
+type PreviewTask = Pick<OwnChallenge, "EventChallengeID" | "PreviewSelectionID" | "PreviewTaskID" | "PreviewFirstBlood">;
+// The demonstration shows no real data: whoever the server names (the organiser who runs it) is its invented participant.
+const demoName = () => t("participantPreview.member", {number: 1});
+const renamed = (name: string) => name ? demoName() : name;
+const namedAnswer = <T extends {ByName: string} | null | undefined>(answer: T) => answer && {...answer, ByName: renamed(answer.ByName)};
+const namedHint = <T extends {UnlockedByName: string}>(hint: T) => ({...hint, UnlockedByName: renamed(hint.UnlockedByName)});
 export const previewBoardKey = (eventID: string | undefined) => ["event-participant-preview-board", eventID] as const;
 export function previewBase(eventID: string) {
     return `${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/participant-preview`;
@@ -30,21 +37,25 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
         throw new ParticipantChallengeError(response.status, failure.code, readRetryAfter(response), failure.context);
     }
     if (response.status === 204) return schema.parse(undefined);
-    return z.object({Data: schema}).parse(await response.json()).Data;
+    return envelopeData(schema, await response.json());
 }
 export async function getPreviewBoard(eventID: string) {
     const board = await request(eventID, "/board", ownBoardSchema);
-    return {...board, Challenges: board.Challenges.map(task => {
+    // The demonstration's modules carry no progress of their own: it is counted from its own solves (theory is not solved).
+    const solvedIn = (selection: string) => board.Challenges.filter(task => task.PreviewSelectionID === selection && task.SolvedAt && task.Snapshot.kind !== "theory").length;
+    return {...board, BigTasks: board.BigTasks.map(module => ({...module, Solved: solvedIn(module.ID), Total: null})), Challenges: board.Challenges.map(task => {
         if (!task.PreviewSelectionID) throw new Error("Preview task has no selection identity");
-        return {...task, PreviewTaskID: task.EventChallengeID, ID: `${task.PreviewSelectionID}:${task.ID}`, EventChallengeID: `${task.PreviewSelectionID}:${task.EventChallengeID}`};
+        return {...task, SolvedBy: task.SolvedBy && {...task.SolvedBy, Name: demoName()}, LastAnswer: namedAnswer(task.LastAnswer), Hints: task.Hints.map(namedHint), PreviewTaskID: task.EventChallengeID, ID: `${task.PreviewSelectionID}:${task.ID}`, EventChallengeID: `${task.PreviewSelectionID}:${task.EventChallengeID}`};
     })};
 }
-export const submitPreviewFlag = (eventID: string, task: PreviewTask, answer: AnswerInput) => request(eventID, `${taskPath(task)}/submit`, submissionSchema, "POST", typeof answer === "string" ? {Flag: answer} : answer);
-export const unlockPreviewHint = (eventID: string, task: PreviewTask, hintID: string) => request(eventID, `${taskPath(task)}/hints/${encodeURIComponent(hintID)}/unlock`, hintSchema, "POST");
+export const submitPreviewFlag = (eventID: string, task: PreviewTask, answer: AnswerInput) => request(eventID, `${taskPath(task)}/submit`, submissionSchema, "POST", typeof answer === "string" ? {Flag: answer} : answer).then(result => ({...result, LastAnswer: namedAnswer(result.LastAnswer)}));
+// The price the person saw goes along, as for a team: a changed price reveals nothing and comes back to be confirmed.
+export const unlockPreviewHint = (eventID: string, task: PreviewTask, hintID: string, seenCost: number) => request(eventID, `${taskPath(task)}/hints/${encodeURIComponent(hintID)}/unlock`, hintSchema, "POST", {ExpectedCost: seenCost}).then(namedHint);
+export const markPreviewRead = (eventID: string, task: PreviewTask) => request(eventID, `${taskPath(task)}/read`, z.undefined(), "POST");
 export async function getPreviewSolves(eventID: string, task: PreviewTask) {
     const page = await request(eventID, `${taskPath(task)}/solves`, solvesPageSchema);
-    // A preview run is isolated to its caller: its sole solve is the first one in that run.
-    return {...page, Items: page.Items.map(row => ({...row, FirstBlood: row.Own}))};
+    // The icebreaker is what the board says of this task, the same as in the person's own numbers.
+    return {...page, Items: page.Items.map(row => ({...row, TeamName: renamed(row.TeamName), FirstBlood: row.Own && !!task.PreviewFirstBlood}))};
 }
 export const previewModuleFileUrl = (eventID: string, selectionID: string, fileID: string) => `${previewBase(eventID)}${selectionPath(selectionID)}/files/${encodeURIComponent(fileID)}`;
 export const previewFileUrl = (eventID: string, task: PreviewTask, fileID: string) => `${previewBase(eventID)}${taskPath(task)}/files/${encodeURIComponent(fileID)}`;

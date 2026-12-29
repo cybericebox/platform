@@ -1,0 +1,11 @@
+/* The block beside the table of «Завдання» and «Команди»: titled parts, each a list of «what — value» lines. */
+.event-analytics-part{padding:var(--ib-3) 0;border-bottom:1px solid var(--ib-line)}
+.event-analytics-part:first-child{padding-top:0}
+.event-analytics-part:last-child{border-bottom:0;padding-bottom:0}
+.event-analytics-part h3{margin:0 0 var(--ib-1);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+.event-analytics-part ul{margin:0;padding:0;list-style:none}
+.event-analytics-part li{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-3);padding:3px 0;font-size:var(--ib-fs-13)}
+.event-analytics-part li>:first-child{min-width:0;overflow-wrap:anywhere}
+.event-analytics-part li>:last-child{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.event-analytics-part li.is-long>:last-child{flex:0 1 auto;min-width:0}
+.event-analytics-part p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}

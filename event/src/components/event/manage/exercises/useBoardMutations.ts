@@ -1,5 +1,6 @@
 "use client";
 
+import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {useQueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -47,6 +48,7 @@ export function useBoardMutations(eventID: string) {
     // busy), then the shown sets and the warnings follow without a reload of the page.
     async function saveShowing(ids: string[], showing: Showing) {
         await setModulesShowing(eventID, ids, showing);
+        savedToast(t, "saved.moduleShowing");
         const patch = <T extends {ID: string}>(item: T): T => ids.includes(item.ID) ? {...item, ...showing} : item;
         patchSets(set => ({...set, attachment: patch(set.attachment)}));
         queryClient.setQueryData<EventExerciseAttachment[]>(exerciseListKey(eventID), current => current?.map(patch));
@@ -63,6 +65,7 @@ export function useBoardMutations(eventID: string) {
             const current = find();
             if (!current) return;
             const saved = await updateEventBoardChallenge(eventID, attachmentID, challengeID, {Points: current.Points, HintsEnabled: current.HintsEnabled, MaxFlagAttempts: current.MaxFlagAttempts});
+            savedToast(t, "MaxFlagAttempts" in patch ? "saved.attempts" : "saved.taskHints");
             void queryClient.invalidateQueries({queryKey: hintsSwitchKey(eventID)});
             const shown = find();
             // Apply the answer only when no newer save waits and it differs from what is shown.

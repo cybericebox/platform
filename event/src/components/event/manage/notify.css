@@ -1,0 +1,7 @@
+/* «Повідомити…» with its ready text inside a confirmation. */
+.event-notify{display:grid;justify-items:start;gap:var(--ib-1)}
+.event-notify textarea{justify-self:stretch;height:auto;resize:vertical}
+.event-notify .event-manage-validation{margin:0}
+.event-notify__restore{font-size:var(--ib-fs-13)}
+.event-notify__example{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-notify__example p{margin:0}

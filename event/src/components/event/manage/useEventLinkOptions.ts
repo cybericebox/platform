@@ -48,7 +48,8 @@ export function useEventLinkOptions(eventID: string, values: Record<string, Cont
             {value: "/", label: t("manage.editor.links.home")},
             ...(landing ? documentAnchors(landing).map(item => ({value: `/#${item.anchor}`, label: t("manage.editor.links.homeAnchor", {label: item.label})})) : []),
             {value: "/challenges", label: t("manage.editor.links.challenges")},
-            {value: "/participation", label: t("manage.editor.links.participation")},
+            {value: "/team", label: t("participation.tab.team")},
+            {value: "/profile", label: t("participation.tab.profile")},
             ...(profileURL ? [{value: profileURL, label: t("manage.editor.links.profile")}] : []),
             ...(pages.data ?? []).flatMap(page => {
                 // Links point to the address the page will have once its draft is published.

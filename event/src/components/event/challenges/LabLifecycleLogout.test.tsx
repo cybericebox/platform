@@ -36,6 +36,8 @@ vi.mock("@/utils/origins", async original => ({...await original<typeof import("
 const event = PublicEventInfoSchema.parse({EventID: "00000000-0000-4000-8000-000000000010", Tag: "event-a", Name: "Event A", StartTime: "2026-01-01T00:00:00Z", FinishTime: null, Status: 1, Participation: 1, Registration: 1, CanViewResults: false, CanViewParticipants: false, PreviewDescription: "", PreviewPicture: "", Theme: {Brand: "#123456", Accent: "", AccentLight: "#123456", AccentDark: "#123456", AccentLive: "#123456", Version: 1}});
 const question = {...fixtureChallenge, Snapshot: {...fixtureChallenge.Snapshot, name: "Pending task", description: {}}, SolvedAt: null, Hints: [], Lab: runningLab};
 const initial = ownBoardSchema.parse({ServerNow: "2026-10-08T12:00:00Z", Challenges: [question]});
+// An address of a place names its module and task by the end of their ids.
+const tail = (id: string) => id.replace(/-/g, "").slice(-8);
 const runtime: LabRuntime = {Lab: completedLab, Phase: "Ready", Ready: true, Gateways: [], Access: [], Queue: null};
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -73,7 +75,7 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         client.setQueryData(["event-challenge-lab", moderators ? "moderators" : "participant", event.EventID, question.EventChallengeID], runtimeFixture);
         // The moderators board is the list of big tasks: open the task that holds the question first (a module with a
         // stand opens on its intro, so the address names the question).
-        if (moderators) window.history.replaceState(null, "", `/challenges?task=${encodeURIComponent(question.EventExerciseID ?? question.EventChallengeID)}&q=${question.EventChallengeID}`);
+        if (moderators) window.history.replaceState(null, "", `/challenges/${tail(question.EventExerciseID ?? question.EventChallengeID)}/${tail(question.EventChallengeID)}`);
         render(<QueryClientProvider client={client}><Session /></QueryClientProvider>);
         // Participants open the tile's dialog; the moderators board opens the question in the page itself.
         if (!moderators) fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
@@ -84,7 +86,7 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         void client.refetchQueries({queryKey: [moderators ? "event-moderators-board" : "event-own-challenges", event.EventID], exact: true});
         // The modal blocks the account menu: close its UI while the request is still pending.
         // The moderators board shows the question in the page: there is no dialog to close.
-        if (!moderators) fireEvent.click(screen.getByRole("button", {name: t("common.close")}));
+        if (!moderators) fireEvent.click(screen.getByRole("button", {name: "Закрити"}));
         fireEvent.keyDown(screen.getByRole("button", {name: t("accountMenu.label")}), {key: "ArrowDown"});
         await act(async () => {fireEvent.click(screen.getByRole("menuitem", {name: "Вийти"}));});
         expect(screen.getByText("Signed out")).toBeTruthy();

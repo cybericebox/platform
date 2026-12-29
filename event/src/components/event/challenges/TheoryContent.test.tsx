@@ -80,6 +80,7 @@ describe("the words and the files of a picture or a film", () => {
         show([{type: "file", file_id: "z", name: "dump.pcap"}], new Map([["z", 4096]]));
         const row = screen.getByRole("button", {name: "Завантажити «dump.pcap»"});
         expect(row.textContent).toContain("4");
+        fireEvent.focus(row);
         expect(screen.getByText("Завантажити")).toBeTruthy();
     });
 });

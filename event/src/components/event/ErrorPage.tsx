@@ -8,7 +8,7 @@ import crest from "@/styles/assets/crest-128.png";
 import {BRAND} from "@/i18n/brand";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";
-import {LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@/components/state-pictures/StatePicture";
+import {LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@ui/state-pictures/StatePicture";
 import "@/styles/error-page.css";
 
 // The platform error code an API error carries (its numeric Status.Code, not the HTTP status).

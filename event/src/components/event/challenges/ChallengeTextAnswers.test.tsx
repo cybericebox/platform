@@ -50,7 +50,7 @@ describe("the field a question needs", () => {
         await act(async () => {fireEvent.keyDown(field, {key: "Enter", ctrlKey: true});});
         expect(api.submit).toHaveBeenCalledTimes(1);
         expect(api.submit.mock.calls[0][2]).toBe("Перший рядок\nДругий рядок");
-        expect(screen.getByText("Відповідь не прийнято")).toBeTruthy();
+        expect(screen.getByText("Неправильно")).toBeTruthy();
     });
 
     it("sends with Cmd+Enter too", async () => {
@@ -73,10 +73,9 @@ describe("the field a question needs", () => {
         expect(screen.getByText("Відповідь задовга: не більше 10 байт")).toBeTruthy();
     });
 
-    it("shows the last answer above the field", () => {
+    it("holds the last answer in the field", () => {
         render(modal(asText({LastAnswer: {Answer: "Моя відповідь\nу два рядки", Correct: false, At: "2026-12-22T10:00:00Z", ByName: "Іра"}})));
-        expect(screen.getByText("Остання відповідь команди (Іра)")).toBeTruthy();
-        expect(screen.getByText(/Моя відповідь/)).toBeTruthy();
+        expect((screen.getByLabelText("Відповідь") as HTMLTextAreaElement).value).toBe("Моя відповідь\nу два рядки");
     });
 
     it("says an answer to a text is rejected in its own words", async () => {
@@ -84,6 +83,6 @@ describe("the field a question needs", () => {
         render(modal(asText()));
         fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "x"}});
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
-        expect(screen.getByText("Відповідь не прийнято")).toBeTruthy();
+        expect(screen.getByText("Неправильно")).toBeTruthy();
     });
 });

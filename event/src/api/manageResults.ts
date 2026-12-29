@@ -127,7 +127,7 @@ export type ModeratorResultsSolve = ModeratorResultsTeam["Solves"][number];
 
 const settingsSchema = z.object({
     ScoreboardVisibility: z.union([z.literal(0), z.literal(1), z.literal(2)]),
-    FreezeEnabled: z.boolean(), FreezeMinutes: z.number().int(), FreezeEndMode: z.enum(["at_finish", "manual"]).default("at_finish"), LiveFreeze: z.boolean(),
+    FreezeEnabled: z.boolean(), FreezeMinutes: z.number().int(), FreezeStartMode: z.enum(["before_finish", "at_time"]), FreezeAt: z.string().nullable(), FreezeEndMode: z.enum(["at_finish", "manual"]).default("at_finish"), LiveFreeze: z.boolean(),
     FreezeBannerText: z.string().nullish().transform(value => value ?? ""), FreezeBannerLevel: z.enum(bannerLevels).default("warning"),
     ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(),
     OpenedAt: z.string().nullable(), Freeze: freezeSchema,
@@ -137,17 +137,17 @@ const settingsSchema = z.object({
     SolvesVisibility: z.enum(["names", "count", "hidden"]).catch("names"),
     ShowOwnPoints: z.boolean().nullish().transform(value => value ?? true),
     ResultsDetail: z.enum(["full", "totals"]).catch("full"),
-    TeamDetail: z.enum(["minimal", "normal", "full"]).catch("normal"),
+    ShowLastAnswer: z.boolean(),
 });
 export type ResultsSettings = z.infer<typeof settingsSchema>;
-export const VISIBILITY_KEYS = ["SolvesVisibility", "ShowOwnPoints", "ResultsDetail", "TeamDetail"] as const;
+export const VISIBILITY_KEYS = ["SolvesVisibility", "ShowOwnPoints", "ResultsDetail", "ShowLastAnswer"] as const;
 export type ResultsVisibility = Pick<ResultsSettings, (typeof VISIBILITY_KEYS)[number]>;
 // The form of the page saves all but what participants see: a field left out keeps its saved value on the server.
 export type ResultsSettingsInput = Omit<ResultsSettings, "OpenedAt" | "Freeze" | "NoticeSentAt" | "NoticeRecipients" | (typeof VISIBILITY_KEYS)[number]>;
 
 export function resultsSettingsInput(settings: ResultsSettings): ResultsSettingsInput {
-    const {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeEndMode = "at_finish", FreezeBannerText = "", FreezeBannerLevel = "warning", LiveFreeze, ChartEnabled, ChartTeams, RowsLimit} = settings;
-    return {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeEndMode, FreezeBannerText, FreezeBannerLevel, LiveFreeze, ChartEnabled, ChartTeams, RowsLimit};
+    const {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeStartMode, FreezeAt, FreezeEndMode = "at_finish", FreezeBannerText = "", FreezeBannerLevel = "warning", LiveFreeze, ChartEnabled, ChartTeams, RowsLimit} = settings;
+    return {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeStartMode, FreezeAt, FreezeEndMode, FreezeBannerText, FreezeBannerLevel, LiveFreeze, ChartEnabled, ChartTeams, RowsLimit};
 }
 
 // The server keeps the results settings, the opening and the notice on the event config: they share its version.
@@ -173,8 +173,22 @@ export async function getResultsSettings(eventID: string): Promise<ResultsSettin
     return manageRequest(eventID, "results-settings", settingsSchema);
 }
 
+// The answer of a save must hold what was sent: a server that drops a field answers 200 all the same.
+export class ResultsNotSavedError extends Error {
+    constructor(readonly fields: string[]) {
+        super(`results settings not saved: ${fields.join(", ")}`);
+    }
+}
+
+const sameSetting = (sent: unknown, got: unknown) => sent === got
+    // One moment, written another way.
+    || typeof sent === "string" && typeof got === "string" && Date.parse(sent) === Date.parse(got) && /^\d{4}-\d\d-\d\dT/.test(sent);
+
 export async function putResultsSettings(eventID: string, input: ResultsSettingsInput & Partial<ResultsVisibility>): Promise<ResultsSettings> {
-    return manageRequest(eventID, "results-settings", settingsSchema, "PUT", input);
+    const saved = await manageRequest(eventID, "results-settings", settingsSchema, "PUT", input);
+    const lost = (Object.keys(input) as (keyof typeof input)[]).filter(key => !sameSetting(input[key], saved[key]));
+    if (lost.length) throw new ResultsNotSavedError(lost);
+    return saved;
 }
 
 // “Reveal results” (opened) ends the freeze early; false restores it.

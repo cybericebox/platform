@@ -51,7 +51,12 @@ export function apiURL(path: string): string | null {
 // keeps retrying every fallbackRetryMs and goes live again when it opens.
 // onAlive fires whenever the stream proves the page is current: on open, on
 // every listed event and on the server heartbeat.
-export function useEventStream({url, events, resetEvents = [], onChange, onAlive, enabled, debounceMs = 1000, pauseWhenHidden = false}: {
+// With revisionOf the events are signals carrying a revision: only a revision not seen before reloads (the first one
+// is what the page has just read by itself), and nothing else does — no reload on an error or on showing the tab.
+export function useEventStream({url, events, resetEvents = [], onChange, onAlive, enabled, debounceMs = 1000, pauseWhenHidden = false, revisionOf, on}: {
+    revisionOf?: (data: string) => string;
+    // Other events of the same stream, given as they come; the set of names stays the same while the stream lives.
+    on?: Record<string, (data: string) => void>;
     url: () => string | null;
     events: string[];
     resetEvents?: string[];
@@ -62,8 +67,8 @@ export function useEventStream({url, events, resetEvents = [], onChange, onAlive
     pauseWhenHidden?: boolean;
 }): StreamMode {
     const [state, setState] = useState<{failures: number; open: boolean}>({failures: 0, open: false});
-    const latest = useRef({url, onChange, onAlive});
-    useEffect(() => { latest.current = {url, onChange, onAlive}; });
+    const latest = useRef({url, onChange, onAlive, revisionOf, on});
+    useEffect(() => { latest.current = {url, onChange, onAlive, revisionOf, on}; });
     const eventsKey = events.join(",");
     const resetKey = resetEvents.join(",");
     useEffect(() => {
@@ -74,6 +79,16 @@ export function useEventStream({url, events, resetEvents = [], onChange, onAlive
         let stopped = false;
         let paused = false;
         let lastAlive = 0;
+        let revision: string | undefined;
+        // A failed or resumed stream reads once, unless its own revisions say what changed.
+        const readAgain = () => { if (!latest.current.revisionOf) latest.current.onChange(); };
+        const signal = (data: string) => {
+            const read = latest.current.revisionOf;
+            if (!read) return true;
+            const next = read(data), first = revision === undefined, same = revision === next;
+            revision = next;
+            return !first && !same;
+        };
         const reload = debounce(() => latest.current.onChange(), debounceMs);
         const close = () => { source?.close(); source = null; };
         const schedule = (delay: number) => { if (!stopped) timer = setTimeout(connect, delay); };
@@ -85,7 +100,8 @@ export function useEventStream({url, events, resetEvents = [], onChange, onAlive
             lastAlive = Date.now(); // a new connection gets a full staleStreamMs to speak
             const alive = () => { lastAlive = Date.now(); latest.current.onAlive?.(); };
             source.onopen = () => { failures = 0; setState({failures: 0, open: true}); alive(); };
-            for (const name of eventsKey.split(",").filter(Boolean)) source.addEventListener(name, () => { reload.call(); alive(); });
+            for (const name of eventsKey.split(",").filter(Boolean)) source.addEventListener(name, message => { if (signal((message as MessageEvent<string> | undefined)?.data ?? "")) reload.call(); alive(); });
+            for (const name of Object.keys(latest.current.on ?? {})) source.addEventListener(name, message => { latest.current.on?.[name]?.((message as MessageEvent<string>).data); alive(); });
             source.addEventListener(heartbeatEvent, alive);
             for (const name of resetKey.split(",").filter(Boolean)) source.addEventListener(name, () => {
                 close();
@@ -100,7 +116,7 @@ export function useEventStream({url, events, resetEvents = [], onChange, onAlive
             close();
             failures += 1;
             setState({failures, open: false});
-            latest.current.onChange();
+            readAgain();
             schedule(jitter(failures < streamFailureLimit ? reconnectDelay(failures) : fallbackRetryMs));
         }
         // Watchdog: an open stream with no event or heartbeat for
@@ -124,7 +140,7 @@ export function useEventStream({url, events, resetEvents = [], onChange, onAlive
             paused = false;
             failures = 0;
             setState({failures: 0, open: false});
-            latest.current.onChange();
+            readAgain();
             schedule(jitter(1000));
         };
         if (pauseWhenHidden) {

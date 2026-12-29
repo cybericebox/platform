@@ -61,7 +61,7 @@ describe("ChangeRequestDialog", () => {
         fireEvent.change(screen.getByLabelText("На скільки більше, ГБ"), {target: {value: "1"}});
         fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "x"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати запит"}));
-        expect((await screen.findByRole("alert")).textContent).toBe("Попередній запит ще розглядається.");
+        expect((await screen.findByRole("alert")).textContent).toBe("Для заходу вже є запит на зміну ресурсів, що очікує рішення");
     });
 
     it("shows 32513 inline", async () => {
@@ -70,6 +70,6 @@ describe("ChangeRequestDialog", () => {
         fireEvent.change(screen.getByLabelText("На скільки більше, ГБ"), {target: {value: "1"}});
         fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "x"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати запит"}));
-        expect((await screen.findByRole("alert")).textContent).toBe("Для заходу ще не зарезервовано ресурси.");
+        expect((await screen.findByRole("alert")).textContent).toBe("Для заходу не заплановано резерв ресурсів");
     });
 });

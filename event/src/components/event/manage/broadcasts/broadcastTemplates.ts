@@ -3,7 +3,7 @@ import type {ManageEmailTemplate} from "@/api/manageEmailTemplates";
 import type {ManageInAppTemplate} from "@/api/manageNotifications";
 import {signalLabel} from "@/api/manageNotifications";
 import {orderedVersions} from "../notifications/notificationModel";
-import type {EmailBodyBlock} from "../notifications/editor/emailBlocks";
+import type {EmailBodyBlock} from "@ui/templates/editor/emailBlocks";
 import type {BroadcastTemplateRecord} from "@/api/manageBroadcastTemplates";
 import {broadcastVariableNames, templateMessage, type BroadcastDraft, type BroadcastMessage} from "./broadcastModel";
 

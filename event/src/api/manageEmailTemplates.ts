@@ -1,3 +1,5 @@
+import {manageApiError} from "@/api/manage";
+import {versionOfTime} from "@/api/versioned";
 import {z} from "zod";
 import {readRetryAfter} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
@@ -34,15 +36,15 @@ export async function uploadManageEmailImage(eventID: string, templateID: string
     const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/notification-templates/email/${encodeURIComponent(templateID)}/images`, {
         method: "POST", credentials: "include", body,
     });
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
+    if (!response.ok) throw await manageApiError(response);
     return imageUploadSchema.parse(z.object({Data: imageUploadSchema}).parse(await response.json()).Data);
 }
 
-async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", body?: unknown, version?: string): Promise<T> {
     const api = requireApiOrigin();
     const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/notification-templates/email${path}`, {
         method, credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"})},
+        headers: {Accept: "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"}), ...(version ? {"If-Match": version} : {})},
         ...(body === undefined ? {} : {body: JSON.stringify(body)}),
     });
     if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
@@ -65,12 +67,12 @@ export async function createManageEmailTemplate(eventID: string, input: ManageEm
     return request(eventID, "", templateSchema, "POST", input);
 }
 
-export async function updateManageEmailTemplate(eventID: string, templateID: string, input: ManageEmailTemplateInput): Promise<ManageEmailTemplate> {
-    return request(eventID, `/${templateID}`, templateSchema, "PUT", input);
+export async function updateManageEmailTemplate(eventID: string, templateID: string, input: ManageEmailTemplateInput, base?: string): Promise<ManageEmailTemplate> {
+    return request(eventID, `/${templateID}`, templateSchema, "PUT", input, base ? versionOfTime(base) : undefined);
 }
 
 export async function publishManageEmailTemplate(eventID: string, template: ManageEmailTemplate): Promise<ManageEmailTemplate> {
-    return request(eventID, `/${template.ID}/publish`, templateSchema, "POST");
+    return request(eventID, `/${template.ID}/publish`, templateSchema, "POST", undefined, versionOfTime(template.UpdatedAt));
 }
 
 export async function resetManageEmailTemplate(eventID: string, notificationType: string): Promise<void> {
@@ -83,8 +85,8 @@ export async function deleteManageEmailTemplate(eventID: string, templateID: str
 
 // M8: queues the template (event or inherited platform row) to the current
 // user through the regular dispatcher; the result lands in the mail journal.
-export async function sendManageEmailTemplateTest(eventID: string, templateID: string): Promise<{Recipient: string}> {
-    return request(eventID, `/${encodeURIComponent(templateID)}/test`, z.object({Recipient: z.string()}), "POST");
+export async function sendManageEmailTemplateTest(eventID: string, templateID: string, variables: Record<string, string> = {}): Promise<{Recipient: string}> {
+    return request(eventID, `/${encodeURIComponent(templateID)}/test`, z.object({Recipient: z.string()}), "POST", Object.keys(variables).length ? {Variables: variables} : undefined);
 }
 
 export async function previewManageEmailTemplate(eventID: string, input: ManageEmailTemplateInput): Promise<ManageEmailPreview> {

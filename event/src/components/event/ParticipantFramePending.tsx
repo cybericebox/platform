@@ -6,27 +6,31 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {EventBrandLogo} from "./EventBrandLogo";
 import {EventLoading} from "./EventLoading";
 
-// The participant's frame before the person is known: the tower's column (on a phone the top bar) and the page, with the
+// The participant's frame before the person is known: the menu's column (on a phone the top bar) and the page, with the
 // event's own name and mark and nothing about an account: no sections, no team, no clock. It repeats the boxes of
-// ParticipantFrame (ParticipantTower), so nothing moves when that one takes its place. A folded tower is known before
+// ParticipantFrame (ParticipantTower), so nothing moves when that one takes its place. A folded menu is known before
 // the first paint from the mark the theme script leaves on <html>.
 export function ParticipantFramePending({event}: {event: PublicEventInfo}) {
     const t = useT()
-    return <div className="ib-event-shell event-participant-shell event-frame-pending">
-        <div className="ib-event-shell__layout">
-            <header className="ib-event-shell__mbar ib-mass ib-mass-waves">
-                <span className="ib-event-shell__mbtn" aria-hidden="true"><Menu className="ib-icon" /></span>
-                <span className="ib-event-shell__mname">{event.Name}</span>
-            </header>
-            <aside className="ib-tower ib-mass ib-mass-waves" aria-hidden="true">
-                <div className="ib-tower__head">
-                    <span className="event-tower__brand"><EventBrandLogo event={event} className="ib-tower__crest" /></span>
-                    <div className="ib-tower__title"><b className="ib-tower__event">{event.Name}</b></div>
+    return <div className="ib-admin-shell event-participant-shell event-frame-pending">
+        <div className="ib-admin-shell__layout">
+            <aside className="ib-admin-side ib-mass" aria-hidden="true">
+                <div className="ib-admin-side__head">
+                    <div className="event-side-head"><span className="event-manage-brand">
+                        <EventBrandLogo event={event} className="ib-admin-side__crest" />
+                        <div className="ib-admin-side__title"><b>{event.Name}</b></div>
+                    </span></div>
                 </div>
             </aside>
-            <main id="main" tabIndex={-1} className="ib-event-shell__main event-guest-main">
-                <div className="event-page-content"><EventLoading event={event} full label={t("shell.loadingEventFull")} /></div>
-            </main>
+            <div className="ib-admin-shell__main">
+                <header className="ib-topbar event-frame-pending__bar">
+                    <span className="ib-topbar__icon-btn ib-topbar__menu" aria-hidden="true"><Menu size={20} /></span>
+                    <p className="ib-topbar__title">{event.Name}</p>
+                </header>
+                <main id="main" tabIndex={-1} className="ib-admin-shell__scroll event-guest-main">
+                    <div className="event-page-content"><EventLoading event={event} full label={t("shell.loadingEventFull")} /></div>
+                </main>
+            </div>
         </div>
     </div>;
 }

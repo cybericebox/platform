@@ -1,8 +1,12 @@
 /* Shared DS modal shell on Radix (invitation dialogs and the analytics drawer): raised fill, no divider above the actions. */
 .event-modal-backdrop{overflow:auto}
+/* A list, a calendar or a menu opened from inside the dialog renders in the body and takes its own z-index, which is
+   below the backdrop: every such layer is lifted above it (the date picker's own 1200). */
+body:has(.event-modal-backdrop) [data-radix-popper-content-wrapper]{z-index:1200!important}
 .event-modal{max-height:calc(100dvh - 2 * var(--ib-4))}
 .event-modal{position:relative}
 .event-modal:focus{outline:none}
-.event-modal .ib-modal__foot{border-top:0;padding-top:0}
+.event-modal .ib-modal__foot{border-top:0}
 .event-modal .ib-modal__body{min-width:0}
+.event-modal__subject{margin:0;color:var(--ib-ink);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
 .event-modal .ib-modal__body>*{min-width:0;max-width:100%}

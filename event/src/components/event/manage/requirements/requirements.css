@@ -22,13 +22,14 @@
 .requirements-name{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--ib-line);text-underline-offset:3px;cursor:pointer}
 .requirements-name:hover{text-decoration-color:currentColor}
 .requirements-actions{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-top:var(--ib-2)}
-@media(min-width:641px){.requirements .event-manage-table tbody td:first-child{min-width:380px}.requirements-actions{flex-wrap:nowrap}}
+@media(min-width:641px){.requirements-actions{flex-wrap:nowrap}}
+/* The wide name column only where the state and the buttons still fit beside it: below, they would cover the state. */
+@media(min-width:1101px){.requirements .event-manage-table tbody td:first-child{min-width:380px}}
 .requirements-optional{color:var(--ib-dim);font-weight:var(--ib-w-regular)}
 .requirements .event-manage-table__actions .ib-btn{flex:none}
 .requirements .event-manage-table__actions{display:inline-flex}
 @media(min-width:641px){.requirements .event-manage-table__actions-col{text-align:right}}
 .requirements-reason-text.requirements-deadline{display:flex;max-width:none;gap:var(--ib-2) var(--ib-3)}
-.event-manage-surveys__panel{display:grid;gap:var(--ib-5);min-width:0}
 @container event-manage-table (max-width:560px){
   .requirements .event-manage-table tbody tr{position:relative}
   .requirements .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td.requirements-menu-only{position:absolute;top:var(--ib-2);right:var(--ib-4);left:auto;width:32px;display:block;padding:0}

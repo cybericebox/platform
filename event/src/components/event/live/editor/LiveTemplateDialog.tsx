@@ -6,6 +6,7 @@ import type {LiveLayout} from "@/api/manageLive";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {DialogModal} from "@/components/event/DialogModal";
+import {ManageFieldHelp} from "@/components/event/manage/ManageFieldLabel";
 import {liveSceneLayout, liveScenePreviewNow, liveScenePreviewResults, type LiveSceneKey} from "../liveScenes";
 import type {LiveStage} from "../liveStages";
 import {applyLiveTemplate, liveTemplates, type LiveTemplateKey} from "../liveTemplates";
@@ -45,7 +46,7 @@ export function LiveTemplateDialog({open, layout, scene, separate, event, stages
     const replaces = chosen ? liveTemplates()[chosen].scene === "all" ? true : liveSceneLayout(layout, scene).widgets.length > 0 : false;
     const sceneName = t(`manage.live.scene.${scene}`);
     return <DialogModal open={open} onClose={close} size="md" title={t("manage.live.templates.title")}
-        description={separate ? t("manage.live.templates.descriptionState", {scene: sceneName}) : t("manage.live.templates.descriptionSingle")}
+        headerActions={<ManageFieldHelp title={t("manage.live.templates.title")} help={separate ? t("manage.live.templates.descriptionState", {scene: sceneName}) : t("manage.live.templates.descriptionSingle")} placement="bottom" />}
         footer={<>
             <button className="ib-btn" type="button" onClick={close}>{t("common.cancel")}</button>
             <button className="ib-btn ib-btn--primary" type="button" disabled={!chosen} onClick={() => {if (chosen) {onApply(chosen); setChosen(null);}}}>

@@ -157,10 +157,11 @@ export function liveTableFit({width, rowHeight, body, rankChars, pointsChars, na
 }
 
 // Podium: three tiles side by side in the order 2-1-3, the winner's the
-// tallest. Tile heights as shares of the block; the name gets up to two
-// lines, the place and the points a line each.
+// tallest. Tile heights as shares of the block. A name is always whole: up to
+// two lines broken between words, the letters shrinking until it fits.
 export const livePodiumHeights = [1, 0.82, 0.72] as const;
-const podiumLines = 0.72 + 2 * nameLeading + 0.72;
+// The height of the place mark in name sizes: a number, or a cup, medal or picture.
+const podiumMark = {text: 1.05, icon: 1.8} as const;
 
 export type LivePodiumFit = {
     // Name text of places 2–3 and of the winner, the place and points text.
@@ -169,23 +170,44 @@ export type LivePodiumFit = {
     readable: boolean;
 };
 
-// The names fit the narrowest and lowest tile (the third); the winner's name
-// is a fifth larger when its tile allows. Readable while the names keep the
-// body size.
-export function livePodiumFit({width, height, names, body, caption, measure = liveEstimateWidth}: {
-    width: number; height: number; names: string[]; body: number; caption: number; measure?: LiveMeasure;
+// The lines a name takes when words are kept whole; a word wider than the line does not fit at all.
+function wordLines(name: string, font: number, room: number, measure: LiveMeasure): number {
+    let lines = 1, line = "";
+    for (const word of name.split(/\s+/).filter(Boolean)) {
+        if (measure(word, font) > room) return Infinity;
+        const next = line ? `${line} ${word}` : word;
+        if (line && measure(next, font) > room) {lines += 1; line = word;} else line = next;
+    }
+    return lines;
+}
+
+export function livePodiumFit({width, height, names, body, caption, mark = "text", measure = liveEstimateWidth}: {
+    // `names` in the order of the places: the winner first.
+    width: number; height: number; names: string[]; body: number; caption: number;
+    mark?: keyof typeof podiumMark; measure?: LiveMeasure;
 }): LivePodiumFit {
     const gap = Math.max(4, width * 0.02);
     const tile = Math.max(0, (width - 2 * gap) / 3);
     const pad = Math.max(4, Math.min(tile, height) * 0.08);
-    const room = Math.max(0, tile - 2 * pad);
-    const lowest = height * livePodiumHeights[2] - 2 * pad;
-    const widest = Math.max(1, ...names.map(name => measure(name, 1)));
-    const byHeight = lowest / podiumLines;
-    const byWidth = room * 1.8 / widest;
-    const name = Math.max(0, Math.min(byHeight, byWidth, body * 3));
-    const lead = Math.min(name * 1.2, (height - 2 * pad) / podiumLines, room * 1.8 / widest * 1.2);
-    return {name, lead: Math.max(name, lead), meta: Math.max(caption, name * 0.6), gap, pad, readable: name >= body};
+    // 7% spare: the name is semibold, a little wider than the measured weight.
+    const room = Math.max(0, tile - 2 * pad) * 0.93;
+    const meta = (name: number) => Math.max(caption, name * 0.6);
+    // The largest size, up to `most`, at which the name stands whole in the tile of this place.
+    const fit = (name: string, place: number, most: number) => {
+        const free = height * livePodiumHeights[place] - 2 * pad - 0.4 * caption;
+        let low = 0, high = Math.max(0, most);
+        for (let step = 0; step < 24; step++) {
+            const font = (low + high) / 2, lines = wordLines(name, font, room, measure);
+            if (lines <= 2 && podiumMark[mark] * font + nameLeading * lines * font + 1.2 * meta(font) <= free) low = font;
+            else high = font;
+        }
+        return low;
+    };
+    const rest = names.slice(1, 3).map((name, index) => fit(name, index + 1, body * 3));
+    const first = names[0] ?? "";
+    const name = rest.length ? Math.min(...rest) : fit(first, 0, body * 3);
+    const lead = fit(first, 0, name * 1.2);
+    return {name, lead, meta: meta(name), gap, pad, readable: Math.min(name, lead) >= body};
 }
 
 // “Podium → Cards”: three equal cards, each a name line over the points and
@@ -215,9 +237,14 @@ export function liveCardsFit({width, height, names, pointsChars, ring, rings = r
     const widest = Math.max(1, ...names.map(name => measure(name, 1)));
     // The badge takes about two of its own letters plus a gap beside the name.
     const byWidth = inner / (widest + 1.6);
-    const name = Math.max(0, Math.min(byWidth, height * 0.2, body * 2.4));
+    const oneLine = Math.max(0, Math.min(byWidth, height * 0.2, body * 2.4));
+    // A name too long for one readable line takes two (some width is lost at the break) before it shrinks further.
+    const longestWord = Math.max(1, ...names.flatMap(name => name.split(/\s+/)).map(word => measure(word, 1)));
+    const twoLines = oneLine < body ? Math.max(0, Math.min(inner * 1.8 / (widest + 2.9), inner / (longestWord + 1.6), height * 0.14, body * 2.4)) : 0;
+    const lines = twoLines > oneLine ? 2 : 1;
+    const name = lines === 2 ? twoLines : oneLine;
     const meta = Math.max(caption, name * 0.62);
-    const bodyHeight = Math.max(0, height - 2 * pad - Math.max(name * 1.3, meta * 1.9));
+    const bodyHeight = Math.max(0, height - 2 * pad - Math.max(name * (lines === 2 ? 2.45 : 1.3), meta * 1.9));
     const count = Math.max(0, Math.floor(rings));
     const labelRoom = ringLabels ? meta * 1.4 : 0;
     const ringSize = count ? Math.max(0, Math.min(bodyHeight * 0.92 - labelRoom, (inner - meta * 0.6 * (count - 1)) * (count > 1 ? 0.46 : 0.48))) : 0;

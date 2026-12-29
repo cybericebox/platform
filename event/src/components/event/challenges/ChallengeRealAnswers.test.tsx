@@ -36,9 +36,13 @@ describe("what the server says about an answer and a question", () => {
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
     });
 
-    it("shows the last answer of the team under the field", () => {
+    it("holds the last answer of the team in the field, marked when it was wrong, without who sent it", () => {
         render(modal({...open, LastAnswer: {Answer: "ICE{old}", Correct: false, At: "2026-12-22T10:00:00Z", ByName: "Іра"}}));
-        expect(screen.getByText("Остання відповідь команди (Іра)")).toBeTruthy();
-        expect(screen.getByText("ICE{old}")).toBeTruthy();
+        const field = screen.getByLabelText("Відповідь") as HTMLInputElement;
+        expect(field.value).toBe("ICE{old}");
+        expect(field.getAttribute("aria-invalid")).toBe("true");
+        expect(screen.getByText("Неправильно")).toBeTruthy();
+        expect(screen.getByRole("button", {name: "Надіслати ще раз"})).toBeTruthy();
+        expect(document.body.textContent).not.toContain("Іра");
     });
 });

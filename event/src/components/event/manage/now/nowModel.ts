@@ -1,3 +1,4 @@
+import {t} from "@/i18n/t";
 import {getLocale} from "@/utils/language";
 import type {RunPart, RunState} from "@/api/manageRun";
 
@@ -31,11 +32,33 @@ export function clockText(totalSeconds: number): string {
 
 // «11:00», and «3 жовтня 11:00» when the day is not today.
 export function timeLabel(iso: string | null, now: number): string {
-    if (!iso) return "";
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return "";
-    const time = date.toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit", hour12: false});
-    return date.toDateString() === new Date(now).toDateString() ? time : `${date.toLocaleDateString(getLocale(), {day: "numeric", month: "long"})} ${time}`;
+    const {date, time} = dayAndTime(iso, now);
+    return date ? `${date} ${time}` : time;
 }
+
+/** Date and clock, today too: for a span longer than a day. */
+export const dateTimeLabel = (iso: string) => new Date(iso).toLocaleString(getLocale(), {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false});
+
+/** The same moment inside a sentence: the preposition stands before the clock, never before the date. */
+export function atLabel(iso: string | null, now: number): string {
+    const {date, time} = dayAndTime(iso, now);
+    if (!time) return "";
+    return date ? t("manage.now.dateAtTime", {date, time}) : t("manage.now.atTime", {time});
+}
+
+/** The clock of a moment and, when it is not today, its date. */
+function dayAndTime(iso: string | null, now: number): {date: string; time: string} {
+    const moment = iso ? new Date(iso) : null;
+    if (!moment || Number.isNaN(moment.getTime())) return {date: "", time: ""};
+    const time = moment.toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit", hour12: false});
+    const today = moment.toDateString() === new Date(now).toDateString();
+    return {date: today ? "" : moment.toLocaleDateString(getLocale(), {day: "numeric", month: "long"}), time};
+}
+
+/** A moment on the line of the event: day, month and clock. */
+export const shortMoment = (iso: string) => new Date(iso).toLocaleString(getLocale(), {day: "numeric", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false});
+
+/** A number with its thousands apart: «1 200». */
+export const figure = (value: number) => new Intl.NumberFormat(getLocale(), {useGrouping: "always"} as Intl.NumberFormatOptions).format(value);
 
 export const addMinutes = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString();

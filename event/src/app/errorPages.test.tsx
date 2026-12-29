@@ -6,12 +6,19 @@ import {describe, expect, it, vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
-import uk from "../../messages/uk.json";
-import en from "../../messages/en.json";
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import shared_uk from "../../../ui/messages/uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
+import shared_en from "../../../ui/messages/en.json"
 import ErrorPage from "./error";
 import GlobalError from "./global-error";
 import {EventBrandProvider} from "@/components/event/EventBrandLogo";
 import {AppShell} from "@/components/event/AppShell";
+
+const uk = { ...common_uk, ...shared_uk, ...own_uk }
+const en = { ...common_en, ...shared_en, ...own_en }
 
 // next/font needs the Next compiler
 vi.mock("geist/font/sans", () => ({GeistSans: {variable: "font-sans"}}));

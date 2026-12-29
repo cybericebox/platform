@@ -4,8 +4,8 @@ import type {ManageEmailTemplateInput} from "@/api/manageEmailTemplates";
 import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
 import {t} from "@/i18n/t";
 import {emailRichText} from "../emailBlocks";
-import {defaultBlockForType, type EmailBodyBlock} from "../notifications/editor/emailBlocks";
-import type {VariableDef} from "../notifications/editor/variableUtils";
+import {defaultBlockForType, type EmailBodyBlock} from "@ui/templates/editor/emailBlocks";
+import type {VariableDef} from "@ui/templates/editor/variableUtils";
 
 // How often a broadcast is read again while its counters still move, false once they stand. The fan-out is «done»
 // before the letters have gone, so the recipients not yet accounted for keep it asking, for ten minutes at most.

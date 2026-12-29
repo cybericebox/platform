@@ -36,7 +36,7 @@ it("offers a visitor without an application to join", async () => {
 it("names an application under review instead of 'Join'", async () => {
     state.joinStatus = 1;
     view();
-    expect(await screen.findByText("Заявка на участь очікує рішення організаторів.")).toBeTruthy();
+    expect(await screen.findByText("Заявка на розгляді")).toBeTruthy();
     expect(screen.queryByRole("link", {name: "Приєднатися"})).toBeNull();
 });
 

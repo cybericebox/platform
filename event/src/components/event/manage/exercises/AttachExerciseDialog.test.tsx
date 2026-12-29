@@ -9,11 +9,11 @@ import {ManualDraftProvider} from "../manualDraft";
 import {t} from "@/i18n/t";
 /* eslint-disable @next/next/no-html-link-for-pages -- Tests interception of a navigation link. */
 
-const api = vi.hoisted(() => ({choices: vi.fn(), preview: vi.fn(), attach: vi.fn(), tags: vi.fn()}));
+const api = vi.hoisted(() => ({choices: vi.fn(), preview: vi.fn(), attach: vi.fn(), tags: vi.fn(), reading: vi.fn()}));
 vi.mock("@/api/manageChallenges", () => ({
-    getPublishedExerciseChoices: api.choices, getPublishedExercisePreview: api.preview, attachEventExercise: api.attach, getPublishedExerciseTags: api.tags,
+    getPublishedExerciseChoices: api.choices, getPublishedExercisePreview: api.preview, attachEventExercise: api.attach, getPublishedExerciseTags: api.tags, getModuleReading: api.reading,
 }));
-vi.mock("next/navigation", () => ({usePathname: () => "/manage/exercises", useRouter: () => ({push: vi.fn(), replace: vi.fn()})}));
+vi.mock("next/navigation", () => ({usePathname: () => "/manage/modules", useRouter: () => ({push: vi.fn(), replace: vi.fn()})}));
 
 beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -22,7 +22,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 beforeEach(() => sessionStorage.clear());
 
-const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], Suitability: "", WithoutFlag: 0, MatchedCount: null, AvailableCount: null, ShownCount: 0, LastShownAt: null, ShownEventNames: []}) as PublishedExerciseChoice;
+const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], Suitability: "", WithoutFlag: 0, StateTask: "", MatchedCount: null, AvailableCount: null, ShownCount: 0, LastShownAt: null, ShownEventNames: []}) as PublishedExerciseChoice;
 
 // The filters are selects: open one, then pick an option (a radio item for one choice, a check for several).
 async function pick(label: string, option: string) {
@@ -33,8 +33,8 @@ async function check(label: string, option: string) {
     fireEvent.pointerDown(screen.getByRole("button", {name: new RegExp(`^${label}:`)}), {button: 0, ctrlKey: false});
     fireEvent.click(await screen.findByRole("menuitemcheckbox", {name: new RegExp(`^${option}`)}));
 }
-const infra = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.infrastructure"), t(`manage.exercises.attachDialog.infrastructureChoice.${option}`));
-const added = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.attachedFilter.label"), t(`manage.exercises.attachDialog.attachedChoice.${option}`));
+const infra = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.infrastructure"), t(option === "all" ? "manage.exercises.attachDialog.all" : `manage.exercises.attachDialog.infrastructureChoice.${option}`));
+const added = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.attachedFilter.label"), t(option === "all" ? "manage.exercises.attachDialog.all" : `manage.exercises.attachDialog.attachedChoice.${option}`));
 const filterCall = (patch: Record<string, unknown> = {}) => ({search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all", ...patch});
 
 function renderDialog(infrastructureAllowed: boolean, withDrafts = false) {
@@ -48,8 +48,10 @@ describe("AttachExerciseDialog", () => {
         const shown = {...choice("22222222-2222-4222-8222-222222222222", "Web", false), ShownCount: 3, LastShownAt: "2026-11-15T10:00:00Z", ShownEventNames: ["Own CTF"]};
         api.choices.mockResolvedValue([shown, choice("33333333-3333-4333-8333-333333333333", "Crypto", false)]);
         renderDialog(true);
-        expect(await screen.findByText(/Вже показували: 3 рази, востаннє листопад 2026 · ваші заходи: Own CTF/)).toBeTruthy();
-        expect(screen.getAllByText(/Вже показували/)).toHaveLength(1);
+        // A short badge; the whole sentence is its tooltip.
+        const badge = await screen.findByText("Уже показували");
+        expect(screen.getAllByText("Уже показували")).toHaveLength(1);
+        expect(document.getElementById(badge.getAttribute("aria-describedby")!)?.textContent).toMatch(/Вже показували: 3 рази, востаннє листопад 2026 · ваші заходи: Own CTF/);
     });
 
     it("restores a pending attachment and its variant policy after refresh, then clears it after success", async () => {
@@ -81,16 +83,17 @@ describe("AttachExerciseDialog", () => {
         const lab = await screen.findByRole("checkbox", {name: /Lab/});
         expect((lab as HTMLInputElement).disabled).toBe(true);
         expect(document.getElementById(lab.getAttribute("aria-describedby")!)?.textContent).toBe(t("manage.exercises.attachDialog.labChecked"));
-        const flags = screen.getByRole("checkbox", {name: /Flags/}).closest("label")!;
-        expect(within(flags).getByText(t("manage.exercises.attachDialog.forCompetition"))).toBeTruthy();
+        const flags = screen.getByRole("checkbox", {name: /Flags/}).closest("li")!;
+        const mark = within(flags).getByText(t("manage.exercises.attachDialog.forCompetition")).closest("[data-suitability]")!;
+        expect(document.getElementById(mark.getAttribute("aria-describedby") ?? mark.parentElement!.getAttribute("aria-describedby")!)?.textContent).toBe(t("manage.exercises.attachDialog.badge.competitionTip"));
         await pick(t("manage.exercises.attachDialog.suitabilityFilter.label"), t("manage.exercises.attachDialog.suitabilityChoice.competition"));
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({suitability: "competition"})));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({suitability: "competition"}), expect.anything()));
     });
 
     it("says once, with the sum, that tasks without a flag give no points, and adds at once", async () => {
         api.choices.mockResolvedValue([
-            {...choice("88888888-8888-4888-8888-888888888888", "Quiz", false), Suitability: "mixed", WithoutFlag: 2},
-            {...choice("99999999-9999-4999-8999-999999999999", "Survey", false), Suitability: "mixed", WithoutFlag: 3},
+            {...choice("88888888-8888-4888-8888-888888888888", "Quiz", false), Suitability: "", WithoutFlag: 2},
+            {...choice("99999999-9999-4999-8999-999999999999", "Survey", false), Suitability: "", WithoutFlag: 3},
         ]);
         api.attach.mockResolvedValue(undefined);
         renderDialog(true);
@@ -105,11 +108,11 @@ describe("AttachExerciseDialog", () => {
     it("starts at 'None' and disables sets that need infrastructure when the event has none", async () => {
         api.choices.mockResolvedValue([choice("11111111-1111-4111-8111-111111111111", "Test", true)]);
         renderDialog(false);
-        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "no", tags: [], difficulties: [], attached: "all", suitability: "all"});
+        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "no", tags: [], difficulties: [], attached: "all", suitability: "all"}, expect.anything());
         const item = await screen.findByRole("checkbox", {name: /Test/});
         expect((item as HTMLInputElement).disabled).toBe(true);
-        expect(item.closest("label")!.textContent).toContain("Потрібна інфраструктура — у заходу її вимкнено");
-        expect(document.getElementById(item.getAttribute("aria-describedby")!)?.textContent).toContain("Потрібна інфраструктура — у заходу її вимкнено");
+        expect(within(item.closest("li")!).getByText("Потрібен стенд")).toBeTruthy();
+        expect(document.getElementById(item.getAttribute("aria-describedby")!)?.textContent).toContain("Потрібні стенди — у заходу їх вимкнено");
     });
 
     it("marks resource-heavy sets and shows each set's total resources", async () => {
@@ -120,13 +123,13 @@ describe("AttachExerciseDialog", () => {
             choice("55555555-5555-4555-8555-555555555555", "Plain", false),
         ]);
         renderDialog(true);
-        const heavy = (await screen.findByRole("checkbox", {name: /Heavy/})).closest("label")!;
-        expect(heavy.querySelector("[data-resource-heavy]")?.textContent).toBe("Ресурсоємне");
+        const heavy = (await screen.findByRole("checkbox", {name: /Heavy/})).closest("li")!;
+        expect(within(heavy.querySelector<HTMLElement>("[data-resource-heavy]")!).getByText("Ресурсоємне")).toBeTruthy();
         expect(heavy.querySelector("[data-resources-total]")?.textContent).toBe("CPU 500 мілі-ядер · памʼять 2 ГіБ · пристроїв: 2");
-        const light = screen.getByRole("checkbox", {name: /Light/}).closest("label")!;
+        const light = screen.getByRole("checkbox", {name: /Light/}).closest("li")!;
         expect(light.querySelector("[data-resource-heavy]")).toBeNull();
         expect(light.querySelector("[data-resources-total]")?.textContent).toBe("CPU 50 мілі-ядер–250 мілі-ядер · памʼять 128 МіБ–1 ГіБ · пристроїв: 1–3");
-        expect(screen.getByRole("checkbox", {name: /Plain/}).closest("label")!.querySelector("[data-resources-total]")).toBeNull();
+        expect(screen.getByRole("checkbox", {name: /Plain/}).closest("li")!.querySelector("[data-resources-total]")).toBeNull();
     });
 
     it("shows a failed attach inside the dialog", async () => {
@@ -134,7 +137,7 @@ describe("AttachExerciseDialog", () => {
         api.preview.mockResolvedValue({ID: "22222222-2222-4222-8222-222222222222", Name: "Web", Description: "", VersionID: "v", VariantCount: 1, Variant: 0, Tasks: []});
         api.attach.mockRejectedValue(new ManageApiError(409, 1808));
         renderDialog(true);
-        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all"});
+        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all"}, expect.anything());
         fireEvent.click(await screen.findByRole("checkbox", {name: /Web/}));
         fireEvent.click(await screen.findByRole("button", {name: "Додати"}));
         await waitFor(() => expect(screen.getByText("Модуль потребує інфраструктури, а в заходу її вимкнено.")).toBeTruthy());
@@ -154,12 +157,12 @@ describe("AttachExerciseDialog", () => {
     it("warns under the filter when sets with stands are listed but the event has no infrastructure", async () => {
         api.choices.mockResolvedValue([]);
         renderDialog(false);
-        expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull();
+        expect(screen.queryByText(/У заходу вимкнені стенди/)).toBeNull();
         await infra("yes");
-        const notice = await screen.findByText(/У заходу немає інфраструктури/);
-        expect(notice.textContent).toBe("У заходу немає інфраструктури — модулі зі стендами додати не можна. Її може увімкнути адміністратор платформи до публікації.");
+        const notice = await screen.findByText(/У заходу вимкнені стенди/);
+        expect(notice.textContent).toBe("У заходу вимкнені стенди — такі модулі додати не можна. Їх може увімкнути адміністратор платформи до публікації.");
         await infra("no");
-        await waitFor(() => expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull());
+        await waitFor(() => expect(screen.queryByText(/У заходу вимкнені стенди/)).toBeNull());
     });
 
     it("on 'All' warns only when a listed set needs infrastructure", async () => {
@@ -167,57 +170,90 @@ describe("AttachExerciseDialog", () => {
         renderDialog(false);
         await infra("all");
         await screen.findByText("Plain");
-        expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull();
+        expect(screen.queryByText(/У заходу вимкнені стенди/)).toBeNull();
         api.choices.mockResolvedValue([choice("a", "Plain", false), choice("b", "Stands", true)]);
         await infra("yes");
         await infra("all");
         await screen.findByText("Stands");
-        expect(screen.getByText(/У заходу немає інфраструктури/)).toBeTruthy();
+        expect(screen.getByText(/У заходу вимкнені стенди/)).toBeTruthy();
     });
 
     it("refetches at once with the picked tags and lists each set's tags", async () => {
         api.tags.mockResolvedValue([{Tag: "web", ExerciseCount: 2}]);
         api.choices.mockResolvedValue([{...choice("c", "Tagged", false), Tags: ["web", "crypto"]}]);
         renderDialog(true);
-        expect((await screen.findByRole("checkbox", {name: /Tagged/})).closest("label")!.textContent).toContain("crypto");
+        expect((await screen.findByRole("checkbox", {name: /Tagged/})).closest("li")!.textContent).toContain("crypto");
         fireEvent.pointerDown(screen.getByRole("button", {name: new RegExp(`^${t("manage.exercises.attachDialog.tags")}:`)}), {button: 0, ctrlKey: false});
         fireEvent.click(await screen.findByRole("menuitemcheckbox", {name: /web/}));
         // A list with several choices stays open while picking; Esc closes it.
         fireEvent.keyDown(document.activeElement ?? document.body, {key: "Escape"});
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", {search: "", infrastructure: "all", tags: ["web"], difficulties: [], attached: "all", suitability: "all"}));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", {search: "", infrastructure: "all", tags: ["web"], difficulties: [], attached: "all", suitability: "all"}, expect.anything()));
         // The previous list stays on screen while the filtered one loads.
         expect(screen.getByRole("checkbox", {name: /Tagged/})).toBeTruthy();
     });
 
-    it("shows no categories while the list view is chosen", async () => {
+    it("shows no category chips while the list view is chosen, but still filters by tag", async () => {
         api.choices.mockResolvedValue([{...choice("c", "Tagged", false), Tags: ["web"]}]);
         render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><AttachExerciseDialog eventID="e" infrastructureAllowed categories={false} open onClose={vi.fn()} onAttached={vi.fn(async () => undefined)} /></QueryClientProvider>);
         expect(await screen.findByText("Tagged")).toBeTruthy();
         expect(screen.queryByText("web")).toBeNull();
-        expect(api.tags).not.toHaveBeenCalled();
+        expect(screen.getByRole("button", {name: new RegExp(`^${t("manage.exercises.attachDialog.tags")}:`)})).toBeTruthy();
     });
-    it("shows each row's tags, average difficulty and subtask count; the count opens the names", async () => {
+
+    it("searches while typing, without a button", async () => {
+        api.choices.mockResolvedValue([]);
+        renderDialog(true);
+        fireEvent.change(screen.getByLabelText(t("manage.exercises.attachDialog.search")), {target: {value: " web "}});
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({search: "web"}), expect.anything()));
+    });
+
+    it("shows each row's tags, the difficulty in a word and the number of tasks", async () => {
         const web = {...choice("33333333-3333-4333-8333-333333333333", "Web", false), Description: "A long description", Tags: ["web", "sqli", "auth"],
             AvgDifficulty: 3.33, TaskCount: 3, TaskNames: ["Recon", "Exploit", "Report"]};
-        const bare = {...choice("44444444-4444-4444-8444-444444444444", "Bare", false)};
-        api.choices.mockResolvedValue([web, bare]);
+        api.choices.mockResolvedValue([web, choice("44444444-4444-4444-8444-444444444444", "Bare", false)]);
         renderDialog(true);
         const row = (await screen.findByRole("checkbox", {name: /Web/})).closest("li")!;
         for (const tag of ["web", "sqli", "auth"]) expect(within(row).getByText(tag)).toBeTruthy();
-        expect(within(row).getByLabelText(t("manage.exercises.avgDifficulty.value", {level: t("manage.exercises.avgDifficulty.medium"), value: "3,3"}))).toBeTruthy();
-        const count = within(row).getByRole("button", {name: t("manage.exercises.subtasks.show", {count: 3})});
-        expect(count.textContent).toBe("3");
-        // Not inside the card's label, and it does not select the card.
-        expect(count.closest(".event-exercise-picker__item")).toBeNull();
-        const panel = document.getElementById(count.getAttribute("popovertarget")!)!;
-        expect(panel.getAttribute("popover")).toBe("auto");
-        expect([...panel.querySelectorAll("li")].map(item => item.textContent)).toEqual(["Recon", "Exploit", "Report"]);
-        fireEvent.click(count);
-        expect(within(row).getByRole("checkbox", {name: /Web/})).toHaveProperty("checked", false);
-        // Without a variant or a difficulty: «—».
-        const bareRow = screen.getByRole("checkbox", {name: /Bare/}).closest("li")!;
-        expect(within(bareRow).getByLabelText(t("manage.exercises.avgDifficulty.none")).textContent).toBe("—");
-        expect(within(bareRow).getByLabelText(t("manage.exercises.subtasks.none")).textContent).toBe("—");
+        expect(row.querySelector(".event-exercise-picker__facts")!.textContent).toBe("Середній3 завдання");
+        const bare = screen.getByRole("checkbox", {name: /Bare/}).closest("li")!;
+        expect(within(bare).getByLabelText(t("manage.exercises.avgDifficulty.none")).textContent).toBe("—");
+    });
+
+    it("shows the text and the files of the tasks, or says that the text is closed", async () => {
+        const web = choice("33333333-3333-4333-8333-333333333333", "Web", false);
+        api.choices.mockResolvedValue([web]);
+        api.preview.mockResolvedValue({ID: web.ID, Name: "Web", Description: "", VersionID: "v", VariantCount: 1, Variant: 0, Tasks: [{Name: "Recon", Difficulty: "medium", HintCount: 0}]});
+        api.reading.mockResolvedValue({VariantCount: 1, Tasks: [{ID: "t", Name: "Recon", Description: "Find the open port", Texts: [], Placeholders: [], Options: ["22", "80"], Left: [], Right: [], Files: ["dump.pcap"]}]});
+        renderDialog(true);
+        fireEvent.click(await screen.findByRole("button", {name: t("manage.exercises.attachDialog.read", {name: "Web"})}));
+        const preview = await screen.findByRole("dialog", {name: "Web"});
+        expect(await within(preview).findByText("Find the open port")).toBeTruthy();
+        expect(within(preview).getByText("dump.pcap")).toBeTruthy();
+        expect(api.reading).toHaveBeenCalledWith(web.ID, web.PublishedVersionID, 0);
+        cleanup();
+        api.reading.mockRejectedValue(new ManageApiError(403, 1));
+        renderDialog(true);
+        fireEvent.click(await screen.findByRole("button", {name: t("manage.exercises.attachDialog.read", {name: "Web"})}));
+        expect(await screen.findByText(t("manage.exercises.attachDialog.textClosed"))).toBeTruthy();
+        expect(await screen.findByText("Recon")).toBeTruthy();
+    });
+
+    it("reads a module in a window of its own and keeps the picker as it was", async () => {
+        const web = choice("33333333-3333-4333-8333-333333333333", "Web", false);
+        api.choices.mockResolvedValue([web, choice("44444444-4444-4444-8444-444444444444", "Bare", false)]);
+        api.preview.mockResolvedValue({ID: web.ID, Name: "Web", Description: "", VersionID: "v", VariantCount: 1, Variant: 0, Tasks: [{Name: "Recon", Difficulty: "medium", HintCount: 2}]});
+        renderDialog(true);
+        fireEvent.click(await screen.findByRole("checkbox", {name: /Bare/}));
+        // A press on the card or on the eye reads; it does not pick.
+        fireEvent.click(screen.getByText("Web"));
+        const preview = await screen.findByRole("dialog", {name: "Web"});
+        expect((await within(preview).findByText("Recon")).closest("h3")!.textContent).toBe("ReconСереднє2 підказки");
+        expect(document.querySelector<HTMLInputElement>('input[aria-label="Вибрати «Web»"]')!.checked).toBe(false);
+        fireEvent.click(within(preview).getAllByRole("button", {name: t("common.close")}).at(-1)!);
+        expect(screen.queryByRole("dialog", {name: "Web"})).toBeNull();
+        expect(screen.getByRole("checkbox", {name: /Bare/})).toHaveProperty("checked", true);
+        fireEvent.click(screen.getByRole("button", {name: t("manage.exercises.attachDialog.read", {name: "Web"})}));
+        expect(screen.getByRole("dialog", {name: "Web"})).toBeTruthy();
     });
 
     it("filters by difficulty (in level order) and by attached on the server, and counts what is shown", async () => {
@@ -225,16 +261,16 @@ describe("AttachExerciseDialog", () => {
         renderDialog(true);
         expect(await screen.findByText(t("manage.exercises.attachDialog.count", {shown: 1, total: 40}))).toBeTruthy();
         const level = t("manage.exercises.attachDialog.difficultyFilter.label");
-        await check(level, t("manage.exercises.difficulty.hard"));
-        expect(screen.getByRole("menuitemcheckbox", {name: t("manage.exercises.difficulty.hard")}).getAttribute("aria-checked")).toBe("true");
+        await check(level, t("ui.difficulty.module.hard"));
+        expect(screen.getByRole("menuitemcheckbox", {name: t("ui.difficulty.module.hard")}).getAttribute("aria-checked")).toBe("true");
         // The menu stays open while picking several.
-        fireEvent.click(screen.getByRole("menuitemcheckbox", {name: t("manage.exercises.difficulty.easy")}));
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({difficulties: ["easy", "hard"]})));
+        fireEvent.click(screen.getByRole("menuitemcheckbox", {name: t("ui.difficulty.module.easy")}));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({difficulties: ["easy", "hard"]}), expect.anything()));
         fireEvent.click(screen.getByRole("menuitemcheckbox", {name: t("manage.exercises.attachDialog.difficultyFilter.none")}));
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({difficulties: ["easy", "hard", "none"]})));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({difficulties: ["easy", "hard", "none"]}), expect.anything()));
         fireEvent.keyDown(document.activeElement ?? document.body, {key: "Escape"});
         await added("no");
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({difficulties: ["easy", "hard", "none"], attached: "no"})));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({difficulties: ["easy", "hard", "none"], attached: "no"}), expect.anything()));
     });
 
     it("says when the list stops before every match", async () => {
@@ -252,8 +288,8 @@ describe("AttachExerciseDialog", () => {
         const empty = (await screen.findByText(t("manage.exercises.attachDialog.noFilterResults"))).closest("[data-empty-state]") as HTMLElement;
         expect(empty).toBeTruthy();
         fireEvent.click(within(empty).getByRole("button", {name: t("manage.exercises.attachDialog.resetFilters")}));
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall()));
-        expect(screen.getByRole("button", {name: t("manage.exercises.attachDialog.attachedFilter.label")}).textContent).toBe(t("manage.exercises.attachDialog.attachedChoice.all"));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall(), expect.anything()));
+        expect(screen.getByRole("button", {name: t("manage.exercises.attachDialog.attachedFilter.label")}).textContent).toBe(t("manage.exercises.attachDialog.name.attached"));
     });
 });
 

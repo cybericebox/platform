@@ -1,6 +1,6 @@
-import {redirect} from "next/navigation";
+import {PeopleGate} from "@/components/event/manage/people/PeopleGate";
+import {PeopleManager} from "@/components/event/manage/people/PeopleManager";
 
-// The page of teams moved into the page of people.
 export default function TeamsPage() {
-    redirect("/manage/people?view=teams");
+    return <PeopleGate need="event.teams.read"><PeopleManager view="teams" /></PeopleGate>;
 }

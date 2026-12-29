@@ -4,7 +4,8 @@ import type {BigTaskInfo, OwnChallenge, SnapshotPlaceholder} from "@/api/partici
 import {descriptionValues} from "./descriptionValues";
 import {richTextHasContent, richTextPlainText} from "@/components/event/content/richTextState";
 import {t} from "@/i18n/t";
-import {formatClock, isTheory} from "./challengeBoardModel";
+import {isTheory, momentWords} from "./challengeBoardModel";
+import {countdownText} from "./BreakLine";
 
 // What keeps a closed big task closed, in the words of the list: the one thing that opens it.
 export type BigTaskLock =
@@ -13,7 +14,7 @@ export type BigTaskLock =
     | {kind: "button" | "confirmation" | "part" | "other"};
 
 export type BigTask = {
-    key: string; title: string; story: unknown; storyPlaceholders?: SnapshotPlaceholder[]; coverURL: string | null; cover?: ModuleCoverData | null; files: BigTaskInfo["Files"]; challenges: OwnChallenge[];
+    key: string; title: string; story: unknown; storyPlaceholders?: SnapshotPlaceholder[]; coverURL: string | null; cover?: ModuleCoverData | null; tags?: string[]; files: BigTaskInfo["Files"]; challenges: OwnChallenge[];
     solved: number; total: number; percent: number; finished: boolean;
     closesAt: string | null; lock: BigTaskLock | null;
     // Its time is gone: it stays on the board to be read, no answers are taken.
@@ -48,7 +49,7 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
         return bigTasks.map(info => {
             const questions = questionsOf(info.ID);
             return {
-                key: info.ID, title: info.Name, story: info.Story, storyPlaceholders: info.StoryPlaceholders, coverURL: info.CoverURL, cover: info.Cover, files: info.Files, challenges: questions,
+                key: info.ID, title: info.Name, story: info.Story, storyPlaceholders: info.StoryPlaceholders, coverURL: info.CoverURL, cover: info.Cover, tags: info.Tags, files: info.Files, challenges: questions,
                 ...progress(questions, info), closesAt: info.ClosesAt, lock: lockOf(info), over: info.State === "over",
             };
         });
@@ -68,15 +69,28 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
     });
 }
 
-// «до 17:00» only when the task closes at another time than the event does.
-export function closingLabel(task: Pick<BigTask, "closesAt">, eventFinish: string | null): string {
-    if (!task.closesAt) return "";
-    if (eventFinish && Math.abs(Date.parse(task.closesAt) - Date.parse(eventFinish)) < 60_000) return "";
-    return t("challenges.big.until", {time: formatClock(task.closesAt)});
+const DAY = 86_400_000;
+
+// The end of a module's own time: null when it has none or ends with the event, whose clock the menu already shows.
+export function ownEnd(task: Pick<BigTask, "closesAt">, eventFinish: string | null): number | null {
+    if (!task.closesAt) return null;
+    if (eventFinish && Math.abs(Date.parse(task.closesAt) - Date.parse(eventFinish)) < 60_000) return null;
+    return Date.parse(task.closesAt);
+}
+
+// The time of a module in words: what opens a shut one, that a gone one is over, how long an own end leaves (less than
+// a day ahead it counts down, further it is a date). Empty for a module without its own time.
+export function moduleTime(task: Pick<BigTask, "lock" | "over" | "finished" | "closesAt">, eventFinish: string | null, now: number): string {
+    if (task.lock) return lockLabel(task.lock) || t("challenges.big.closed");
+    if (task.over) return task.finished ? "" : t("challenges.big.finished");
+    const end = ownEnd(task, eventFinish);
+    if (end === null || end <= now) return "";
+    if (end - now >= DAY) return t("challenges.big.closesAt", momentWords(task.closesAt!, now));
+    return t("challenges.big.left", {time: countdownText(end - now)});
 }
 
 export function lockLabel(lock: BigTaskLock): string {
-    if (lock.kind === "time") return t("challenges.big.opensAt", {time: formatClock(lock.at)});
+    if (lock.kind === "time") return t("challenges.big.opensAt", momentWords(lock.at, Date.now()));
     if (lock.kind === "after") return t("challenges.big.opensAfter", {names: lock.names.map(name => `«${name}»`).join(", ")});
     if (lock.kind === "other") return "";
     return t(`challenges.big.opens.${lock.kind}`);

@@ -33,6 +33,7 @@ import {liveAccentContrastMin, liveBlockColors, liveFillColor, liveFillOf, liveF
 import {LiveRatingWeights} from "./LiveRatingWeights";
 import {LiveLogosEditor} from "./LiveLogosEditor";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {namedParts} from "@/utils/partLabel";
 
 type SettingsTab = "display" | "awards" | "colors" | "place";
 
@@ -116,7 +117,7 @@ function PageSecondsField({widget, rows, disabled, onProp}: {widget: LiveWidget;
 function TimerFields({widget, event, disabled, onProp, onProps}: {widget: LiveWidget; event: PublicEventInfo; disabled: boolean; onProp: (key: string, value: PropValue) => void; onProps: (changes: Record<string, PropValue>) => void}) {
     const t = useT()
     const settings = useQuery({queryKey: ["event-management-results-settings", event.EventID], queryFn: () => getResultsSettings(event.EventID), refetchOnWindowFocus: false});
-    const stages = useQuery({queryKey: ["event-management-stages", event.EventID], queryFn: () => getManageStages(event.EventID), refetchOnWindowFocus: false});
+    const stages = useQuery({queryKey: ["event-management-stages", event.EventID], queryFn: () => getManageStages(event.EventID), refetchOnWindowFocus: false, select: namedParts});
     const source = (textProp(widget, "source") || "auto") as LiveTimerSource;
     const freezeAvailable = !!settings.data?.FreezeEnabled;
     // Stage sources need stages; until the list loads they stay offered.
@@ -382,7 +383,7 @@ export function LiveWidgetSettings({event, layout, widget, disabled, placeDisabl
     return <div className="event-live-settings">
         <header className="event-live-settings__head">
             <h3>{liveWidgetName(widget)}</h3>
-            {!disabled && <EventTooltip content={t("manage.live.removeWidget")}>{id => <button className="ib-icon-btn ib-icon-btn--sm event-live-settings__remove event-danger-icon" type="button" aria-label={t("manage.live.removeWidget")} aria-describedby={id} onClick={onRemove}><Trash2 size={16} /></button>}</EventTooltip>}
+            {!disabled && <EventTooltip content={t("manage.live.removeWidget")}>{id => <button className="ib-icon-btn ib-icon-btn--sm event-live-settings__remove ib-btn--danger-icon" type="button" aria-label={t("manage.live.removeWidget")} aria-describedby={id} onClick={onRemove}><Trash2 size={16} /></button>}</EventTooltip>}
         </header>
         <div className="ib-seg ib-seg--block event-live-settings__tabs" role="tablist" aria-label={t("manage.live.settingsTabs")}>
             {tabs.map(key => <button key={key} type="button" role="tab" id={`${tabsID}-${key}`} aria-selected={tab === key} aria-controls={`${tabsID}-panel`} onClick={() => setTab(key)}>{t(`manage.live.settingsTab.${key}`)}</button>)}
@@ -430,7 +431,6 @@ export function LiveWidgetSettings({event, layout, widget, disabled, placeDisabl
                     options={[{value: "name", label: t("manage.live.prop.barsAt.name")}, {value: "points", label: t("manage.live.prop.barsAt.points")}]}
                     onChange={value => onProp("barsAt", value === "points" ? value : null)} />}
                 <LiveSwitch label={t("manage.live.prop.showFlags")} help={t("manage.live.prop.showFlagsHelp")} checked={widget.props.showFlags === true} disabled={disabled} onChange={value => onProp("showFlags", value ? true : null)} /></>}
-                <LiveSwitch label={t("manage.live.prop.showFlags")} help={t("manage.live.prop.showFlagsHelp")} checked={widget.props.showFlags === true} disabled={disabled} onChange={value => onProp("showFlags", value ? true : null)} />
                 <LiveSwitch label={t("manage.live.prop.showTasks")} help={t("manage.live.prop.showTasksHelp")} checked={widget.props.showTasks === true} disabled={disabled} onChange={value => onProp("showTasks", value ? true : null)} />
                 <LiveSwitch label={t("manage.live.prop.showInitials")} help={t("manage.live.prop.showInitialsHelp")} checked={widget.props.showInitials === true} disabled={disabled} onChange={value => onProp("showInitials", value ? true : null)} />
                 {/* The legend repeats the chart's line colours: only with a chart on this screen. */}

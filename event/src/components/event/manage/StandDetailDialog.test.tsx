@@ -10,7 +10,7 @@ vi.mock("@/api/manageLabs", async importOriginal => ({
 vi.mock("react-hot-toast", () => ({toast: {success: vi.fn(), error: vi.fn()}}));
 
 import {getStandDetail, resetStandDevice, setStandDeviceRescue, StandDetailSchema} from "@/api/manageLabs";
-import {StandDetailDialog} from "./StandDetailDialog";
+import {StandDetails} from "./StandDetailDialog";
 
 const teamID = "01900000-0000-7000-8000-000000000022";
 const challengeID = "01900000-0000-7000-8000-0000000000c2";
@@ -30,7 +30,7 @@ const detail = StandDetailSchema.parse({
 
 function mount(canManage = true) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    return render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage={canManage} onClose={() => undefined} /></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage={canManage} onClose={() => undefined} /></QueryClientProvider>);
 }
 
 beforeEach(() => {
@@ -42,6 +42,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("StandDetailDialog", () => {
+    beforeEach(() => window.localStorage.setItem("cib.fold.panel-stand-technical", "1"));
     it("shows the queue, a failed device and the saved state", async () => {
         mount();
         expect(await screen.findByText(/Наступна в черзі\. Готуємо образи пристроїв/)).toBeTruthy();
@@ -103,7 +104,7 @@ it("does not claim current/released resources from a stale revision even with a 
 it("prevents an already-open reset confirmation from acting after closure", async () => {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     vi.mocked(getStandDetail).mockResolvedValue(canonicalDetail({...managedLab, ClosedAt: null, DesiredState: "Running", ActualState: "Running"}));
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("button", {name: "Скинути пристрій"}));
     const confirm = screen.getAllByRole("button", {name: "Скинути пристрій"}).at(-1)!;
     await act(async () => {client.setQueryData(["event-management-stand-detail", "e1", teamID], canonicalDetail());});
@@ -123,7 +124,7 @@ it.each([
 it("changes release facts only with the matching stop and allocation observation", async () => {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     vi.mocked(getStandDetail).mockResolvedValue(canonicalDetail());
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     await screen.findByText("First objective");
     const stopped = {...managedLab, Revision: "8", ObservedRevision: "8", ActualState: "Stopped" as const, SnapshotState: "Succeeded" as const, ActualStoppedAt: "2026-10-08T10:01:00Z", ObservedAt: "2026-10-08T10:02:00Z", FailureCode: "", FailureMessage: "", Resources: {...managedLab.Resources, RuntimeState: "Released" as const, ObservedAt: "2026-10-08T10:02:00Z", ReleasedAt: "2026-10-08T10:01:00Z", AllocatedRequests: {CPUMillicores: "0", MemoryBytes: "0"}, ReleasedRequests: {CPUMillicores: "500", MemoryBytes: "1024"}}};
     await act(async () => {client.setQueryData(["event-management-stand-detail", "e1", teamID], canonicalDetail({...stopped, ObservedRevision: "7"}));});
@@ -144,7 +145,7 @@ it("fences queued rescue work when the Lab revision changes before its turn", as
     vi.mocked(setStandDeviceRescue).mockImplementation(() => new Promise<void>(done => {resolve = done;}));
     const running = {...managedLab, ClosedAt: null, DesiredState: "Running" as const, ActualState: "Running" as const};
     vi.mocked(getStandDetail).mockResolvedValue(canonicalDetail(running));
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     const toggle = await screen.findByRole("switch");
     fireEvent.click(toggle);
     await waitFor(() => expect(setStandDeviceRescue).toHaveBeenCalledTimes(1));
@@ -161,7 +162,7 @@ it("cancels queued rescue when its physical Lab row is replaced", async () => {
     vi.mocked(setStandDeviceRescue).mockImplementation(() => new Promise<void>(done => {resolve = done;}));
     const running = {...managedLab, ClosedAt: null, DesiredState: "Running" as const, ActualState: "Running" as const};
     vi.mocked(getStandDetail).mockResolvedValue(canonicalDetail(running));
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     const toggle = await screen.findByRole("switch"); fireEvent.click(toggle);
     await waitFor(() => expect(setStandDeviceRescue).toHaveBeenCalledTimes(1)); fireEvent.click(toggle);
     await act(async () => {client.setQueryData(["event-management-stand-detail", "e1", teamID], canonicalDetail({...running, ID: "01900000-0000-7000-8000-000000000099", ExerciseName: "Replacement"}));});
@@ -172,7 +173,7 @@ it("withdraws a reset confirmation on a newer running revision", async () => {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     const running = {...managedLab, ClosedAt: null, DesiredState: "Running" as const, ActualState: "Running" as const};
     vi.mocked(getStandDetail).mockResolvedValue(canonicalDetail(running));
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("button", {name: "Скинути пристрій"}));
     expect(screen.getAllByRole("button", {name: "Скинути пристрій", hidden: true})).toHaveLength(2);
     await act(async () => {client.setQueryData(["event-management-stand-detail", "e1", teamID], canonicalDetail({...running, Revision: "8"}));});
@@ -183,7 +184,7 @@ it("withdraws a reset confirmation on a newer running revision", async () => {
 it("retains held and Live DOM but withdraws current observation claims after a failed refresh", async () => {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     vi.mocked(getStandDetail).mockResolvedValue(canonicalDetail());
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     await screen.findByText("First objective");
     const live = document.querySelector(".event-stands__devices");
     vi.mocked(getStandDetail).mockRejectedValue(new Error("offline"));
@@ -237,7 +238,7 @@ it("shows group pause/prewarm observations separately from solved child snapshot
     const group: ManagedGroupView = {Name: "team-services", Revision: "7", ObservedRevision: "7", AgentUID: "group-agent", DesiredState: "Stopped", ActualState: "Stopped", Ready: false, ObservedAt: managedLab.ObservedAt, FailureCode: "", FailureMessage: "", Resources: {...managedLab.Resources, RuntimeState: "Released", AllocatedRequests: {CPUMillicores: "0", MemoryBytes: "0"}, ReleasedRequests: {CPUMillicores: "50", MemoryBytes: "1024"}, ReleasedAt: managedLab.ObservedAt}};
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     vi.mocked(getStandDetail).mockResolvedValue({...canonicalDetail(), Group: group});
-    render(<QueryClientProvider client={client}><StandDetailDialog eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><StandDetails eventID="e1" teamID={teamID} canManage onClose={() => undefined} /></QueryClientProvider>);
     await screen.findByText("First objective");
     const groupNode = document.querySelector('[data-group-name="team-services"]')! as HTMLElement;
     expect(within(groupNode).getByText("Підтверджено звільнено").parentElement?.textContent).toContain("50 мілі-ядер");

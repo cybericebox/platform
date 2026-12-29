@@ -1,0 +1,4 @@
+/* A tab of extra fields: the two switches, then the cards over the whole width. */
+.fields-tab{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0}
+.fields-tab__switches{display:flex;flex-wrap:wrap;column-gap:var(--ib-6);padding:var(--ib-2) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.fields-tab__empty{display:grid;place-items:center;min-height:320px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}

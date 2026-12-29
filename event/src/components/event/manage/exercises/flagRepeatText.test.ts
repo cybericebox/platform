@@ -1,18 +1,18 @@
 import {describe, expect, it} from "vitest";
 import {flagRepeatText} from "./ExerciseAttachments";
 
-const text = (flags: number, teams: number, reason: "limit" | "teams" | "repeated" = "limit") => flagRepeatText({Flags: flags, Teams: teams, Reason: reason}, "Маршрут");
+const text = (flags: number, teams: number, reason: "limit" | "teams" | "repeated" = "limit") => flagRepeatText({Flags: flags, Teams: teams, Reason: reason});
 
 describe("the flag warning's numbers", () => {
     it("has the special line for one flag", () => {
-        expect(text(1, 20)).toBe("Модуль «Маршрут» має лише один прапор: усі команди отримають однаковий.");
-        expect(text(1, 3, "repeated")).toBe("Модуль «Маршрут» має лише один прапор: усі команди отримають однаковий.");
+        expect(text(1, 20)).toBe("Лише один прапор: усі команди отримають однаковий.");
+        expect(text(1, 3, "repeated")).toBe("Лише один прапор: усі команди отримають однаковий.");
     });
 
     it.each([
         [2, "2 різні прапори"], [5, "5 різних прапорів"], [21, "21 різний прапор"], [22, "22 різні прапори"], [25, "25 різних прапорів"],
     ])("says %i flags in the right form", (flags, words) => {
-        expect(text(flags, 100)).toBe(`Модуль «Маршрут» має ${words}, а в заході може бути до 100 команд: після ${flags}-ї команди прапори почнуть повторюватися.`);
+        expect(text(flags, 100)).toBe(`${words}, а в заході може бути до 100 команд: після ${flags}-ї команди прапори почнуть повторюватися.`);
     });
 
     it.each([

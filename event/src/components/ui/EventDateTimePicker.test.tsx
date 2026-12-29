@@ -47,12 +47,13 @@ describe("EventDateTimePicker", () => {
         expect(onValue).toHaveBeenLastCalledWith(`${today}T18:59`);
     });
 
-    it("shows the viewer's time zone and clears the value", () => {
+    it("shows the time zone of the chosen date and clears the value", () => {
         const onValue = vi.fn();
         render(<Controlled initial="2026-09-29T14:30" onValue={onValue} />);
         expect(screen.getByRole("button", {name: "Від"}).textContent).toContain("GMT+3");
         fireEvent.click(screen.getByRole("button", {name: "Від"}));
-        expect(screen.getByText(/^Europe\/Ki.*\(GMT\+3\)$/)).toBeTruthy();
+        expect(screen.getAllByText("Час вказано за GMT+3 (Київ)").length).toBeGreaterThan(0);
+        expect(screen.getByRole("button", {name: "Від", hidden: true}).getAttribute("aria-describedby")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Без дати"}));
         expect(onValue).toHaveBeenLastCalledWith("");
     });

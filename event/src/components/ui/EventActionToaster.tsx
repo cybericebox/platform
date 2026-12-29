@@ -5,6 +5,7 @@ import {isValidElement, useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 import {CheckCircle2, CircleAlert, TriangleAlert, X} from "lucide-react";
 import toast, {Toaster, resolveValue, type Toast} from "react-hot-toast";
+import {useMediaQuery} from "@/utils/useMediaQuery";
 
 export type ToastAction = {label: string; onClick: () => void};
 
@@ -78,6 +79,8 @@ export function useTopModalLayer(): HTMLElement | null {
 // in the page. So a toast is always above every modal, visible and closable, and closing it never closes the dialog.
 export function EventActionToaster() {
     const dialog = useTopModalLayer();
-    const toaster = <Toaster position="top-center" gutter={8} containerStyle={{top: 16, zIndex: 100}} toastOptions={{duration: 5000}}>{item => <ActionToast item={item} />}</Toaster>;
+    // A phone: at the foot, clear of the titles (ui/styles/toast-phone.css).
+    const phone = useMediaQuery("(max-width: 767px)", false);
+    const toaster = <Toaster position={phone ? "bottom-center" : "top-center"} gutter={8} containerStyle={phone ? {bottom: "calc(var(--ib-toast-bottom) + env(safe-area-inset-bottom))", zIndex: 100} : {top: 16, zIndex: 100}} toastOptions={{duration: 5000}}>{item => <ActionToast item={item} />}</Toaster>;
     return dialog ? createPortal(toaster, dialog) : toaster;
 }

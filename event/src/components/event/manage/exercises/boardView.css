@@ -1,0 +1,45 @@
+/* «Порядок і вигляд»: the view of the board in tiles, under it the order of the modules; the page fills to its bottom. */
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-board-view){display:flex;flex-direction:column}
+.event-manage-shell .ib-admin-shell__scroll>.event-board-view{display:flex;flex:1 0 auto;flex-direction:column;gap:var(--ib-3);max-width:none;padding-bottom:0;container:event-board-view/inline-size}
+.event-board-view>.ib-form-card{gap:var(--ib-3);margin:0;padding:var(--ib-3) var(--ib-4) var(--ib-4)}
+.event-board-view>.ib-form-card:last-child{flex:1 0 auto}
+.event-board-view>.ib-form-card:last-child>.ib-form-card__fields{display:flex;flex:1;flex-direction:column}
+.event-board-view__switch{display:inline-flex;align-items:center;gap:var(--ib-2)}
+.event-board-view .event-tile__art{flex:none;height:clamp(196px,24vh,260px);min-height:0;margin-top:var(--ib-3)}
+.event-board-view .event-tile__art>svg{max-height:none}
+.event-board-view .event-tile__pick{padding:var(--ib-3)}
+.event-board-view .event-tile__more{min-height:0;padding:0}
+.event-board-order{display:flex;flex:1;flex-direction:column;min-width:0}
+.event-board-order>.ib-empty{flex:1;min-height:240px;padding-block:0}
+/* One grid for the head and the rows: place · module · tasks · points · difficulty · showing · arrows. */
+.event-board-order__head,.event-board-order__task{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.6fr) minmax(0,.6fr) minmax(96px,1fr) minmax(0,1fr);align-items:center;gap:var(--ib-3)}
+.event-board-order__head{grid-template-columns:32px minmax(0,2.2fr) minmax(0,.6fr) minmax(0,.6fr) minmax(96px,1fr) minmax(0,1fr) 66px;gap:var(--ib-3);min-height:32px;border-bottom:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-board-order__head>:first-child{text-align:center}
+.event-board-order .event-sortable{gap:0}
+.event-board-order .event-sortable__row{gap:var(--ib-3);min-height:48px;padding:0;border:0;border-bottom:1px solid var(--ib-line);border-radius:0;background:transparent}
+.event-board-order .event-sortable__grip{width:32px;font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.event-board-order .event-sortable__grip svg{display:none}
+.event-board-order .event-sortable__row:hover .event-sortable__grip:enabled svg,.event-board-order .event-sortable__grip:enabled:focus-visible svg{display:block}
+.event-board-order .event-sortable__row:hover .event-sortable__grip:enabled .event-sortable__place,.event-board-order .event-sortable__grip:enabled:focus-visible .event-sortable__place{display:none}
+.event-board-order .event-sortable__actions{justify-content:flex-end;width:66px}
+.event-board-order__task{flex:1;min-width:0}
+.event-board-order__task strong{min-width:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
+.event-board-order__fact{min-width:0;font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+.event-board-order__fact.is-warn{color:var(--ib-warn-ink,var(--ib-warn,inherit))}
+/* A finger has no hover: the grip stands there. */
+@media (hover:none),(pointer:coarse){
+.event-board-order .event-sortable__grip:enabled{height:44px}
+.event-board-order .event-sortable__grip:enabled svg{display:block}
+.event-board-order .event-sortable__grip:enabled .event-sortable__place{display:none}
+.event-board-order .event-sortable__actions,.event-board-order__head{--arrows:90px}
+.event-board-order .event-sortable__actions{width:var(--arrows)}
+}
+/* A phone: the name, its facts under it. */
+@container event-board-view (max-width:640px){
+.event-board-order__head{display:none}
+.event-board-order__task{display:flex;flex-wrap:wrap;gap:0 var(--ib-2);padding:var(--ib-2) 0}
+.event-board-order__task strong{flex:0 0 100%}
+.event-board-order__fact{color:var(--ib-dim);font-size:var(--ib-fs-12);white-space:nowrap}
+.event-board-order__fact .ib-sr{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:nowrap}
+.event-board-order .event-sortable__actions{width:auto}
+}

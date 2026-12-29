@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import type {ReactNode} from "react";
+import type {FocusEventHandler, ReactNode} from "react";
 import {ChevronDown} from "lucide-react";
 
 // The one required mark: the star is decoration, the screen reader hears “Required question”.
@@ -13,7 +13,8 @@ export function RequiredMark() {
 // One question of a participant form on the DS `.ib-field`: label (or a legend when the answer is
 // a group of controls: several checkboxes, a file, a date), required mark, help, the control and
 // the inline error under it. `locked` disables the whole question.
-export function FormQuestion({id, label, required = false, help, error, group = false, locked = false, children}: {
+export function FormQuestion({id, label, required = false, help, error, group = false, locked = false, onBlur, children}: {
+    onBlur?: FocusEventHandler<HTMLElement>;
     id: string;
     label: string;
     required?: boolean;
@@ -25,7 +26,7 @@ export function FormQuestion({id, label, required = false, help, error, group = 
 }) {
     const Root = group || locked ? "fieldset" : "div";
     const text = <>{label}{required && <RequiredMark />}</>;
-    return <Root className={`ib-field event-join-question${error ? " is-invalid" : ""}`} disabled={locked || undefined}>
+    return <Root className={`ib-field event-join-question${error ? " is-invalid" : ""}`} disabled={locked || undefined} onBlur={onBlur}>
         {group ? <legend className="ib-field__label">{text}</legend> : <label className="ib-field__label" htmlFor={id}>{text}</label>}
         {help && <p className="ib-field__hint" id={`${id}-help`}>{help}</p>}
         {children}

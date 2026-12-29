@@ -1,18 +1,18 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {useRef} from "react";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {ManageApiError} from "@/api/manage";
-import {getEventExerciseOrder, putEventExerciseOrder, type EventExerciseOrder} from "@/api/manageChallenges";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
-import {toastFailure} from "@/components/ui/toastApiError";
-import {bigTaskOrder} from "./bigTaskOrderModel";
+import Link from "next/link";
+import {cn} from "@/utils/cn";
+import {useModuleOrder} from "./useModuleOrder";
+import {averageLevel} from "./CatalogStats";
+import {SHOWING, showingOf, showingShort} from "./showingModel";
 import {SortableList} from "./SortableList";
-import {exerciseListKey} from "./useBoardSets";
+import {useBoardSets} from "./useBoardSets";
+import {moduleDifficultyKey} from "@ui/difficulty/difficulty";
 
 // The order of the big tasks, the one the participant list follows. A move shows at once; the writes go one after another,
 // each with the version the one before it got.
@@ -20,43 +20,31 @@ export function BigTaskOrder() {
     const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
-    const queryClient = useQueryClient();
-    const key = [...exerciseListKey(eventID), "order"];
-    const attachments = useQuery({queryKey: key, queryFn: () => getEventExerciseOrder(eventID), refetchOnWindowFocus: false});
-    const queue = useRef<Promise<void>>(Promise.resolve());
-    // Grows with every failure: what was queued on the order that was lost is not sent.
-    const generation = useRef(0);
-
-    function reorder(ids: string[]) {
-        const current = queryClient.getQueryData<EventExerciseOrder>(key);
-        if (!current || !canManage) return;
-        const place = new Map(ids.map((id, index) => [id, index]));
-        const mine = generation.current;
-        void queryClient.cancelQueries({queryKey: key});
-        queryClient.setQueryData<EventExerciseOrder>(key, {...current, Items: current.Items.map(item => place.has(item.ID) ? {...item, SortOrder: place.get(item.ID)} : item)});
-        queue.current = queue.current.then(async () => {
-            if (mine !== generation.current) return;
-            try {
-                const version = await putEventExerciseOrder(eventID, ids, queryClient.getQueryData<EventExerciseOrder>(key)?.Version ?? "");
-                queryClient.setQueryData<EventExerciseOrder>(key, latest => latest && {...latest, Version: version});
-                // The other pages read the same list without the version.
-                void queryClient.invalidateQueries({queryKey: exerciseListKey(eventID), exact: true});
-            } catch (failure) {
-                generation.current++;
-                await queryClient.invalidateQueries({queryKey: key, exact: true});
-                const changed = failure instanceof ManageApiError && failure.status === 409;
-                toastFailure(failure, t(changed ? "manage.boardView.orderChanged" : "manage.boardView.orderFailed"));
-            }
-        });
-    }
+    const {query: attachments, items, reorder} = useModuleOrder(eventID, canManage);
+    // The points stand on the tasks of each module; the list shows without them.
+    const board = useBoardSets(eventID);
+    const points = new Map((board.sets.data ?? []).map(set => [set.attachment.ID, set.challenges.reduce((sum, challenge) => sum + challenge.Points, 0)]));
 
     if (attachments.isPending) return <EventLoading event={event} />;
     if (attachments.isError && !attachments.data) return <EventLoadError message={t("manage.exercises.loadFailed")} error={attachments.error} onRetry={() => void attachments.refetch()} />;
-    const items = bigTaskOrder(attachments.data?.Items ?? []);
-    return <section className="event-manage-section" aria-labelledby="big-task-order-title">
-        <div className="event-manage-section__head"><h2 id="big-task-order-title">{t("manage.boardView.order")}</h2></div>
-        {items.length === 0 ? <EmptyState picture="list" message={t("manage.exercises.empty")} /> : <SortableList ariaLabel={t("manage.boardView.order")} items={items}
+    if (items.length === 0) return <div className="event-board-order"><EmptyState picture="table" message={t("manage.boardView.noModules")}
+        action={<Link className="ib-btn" href="/manage/modules">{t("manage.boardView.goModules")}</Link>} /></div>;
+    const columns = [t("manage.exercises.col.tasks"), t("manage.exercises.col.points"), t("manage.exercises.facts.difficulty"), t("manage.showing.label")];
+    return <div className="event-board-order">
+        <div className="event-board-order__head" aria-hidden="true"><span>№</span><span>{t("manage.exercises.col.module")}</span>{columns.map(column => <span key={column}>{column}</span>)}</div>
+        <SortableList numbered ariaLabel={t("manage.boardView.order")} items={items}
             itemID={item => item.ID} itemName={item => item.ExerciseName || t("manage.exercises.set")} disabled={!canManage} onReorder={reorder}
-            renderItem={(item, index) => ({content: <span className="event-board-order__task"><span className="event-group-order__position">{index + 1}</span><strong>{item.ExerciseName || t("manage.exercises.set")}</strong></span>})} />}
-    </section>;
+            renderItem={item => {
+                const facts = [
+                    item.TaskCount ?? "—",
+                    points.get(item.ID) ?? "—",
+                    item.AvgDifficulty === null || item.AvgDifficulty === undefined ? "—" : t(moduleDifficultyKey(averageLevel(item.AvgDifficulty))),
+                    showingShort(showingOf(item)),
+                ];
+                return {content: <span className="event-board-order__task"><strong>{item.ExerciseName || t("manage.exercises.set")}</strong>
+                    {facts.map((fact, i) => <span key={columns[i]} className={cn("event-board-order__fact ib-num", i === 3 && item.OpenMode === SHOWING.notChosen && "is-warn")}>
+                        <span className="ib-sr">{columns[i]}: </span>{fact}</span>)}
+                </span>};
+            }} />
+    </div>;
 }

@@ -45,7 +45,7 @@ function view({preview = true, authenticated = true, approved = false, pages = [
 
 it("hides the empty hamburger for an unregistered test participant despite their real organizer access", () => {
     const {container} = view();
-    expect(screen.getByRole("region", {name: "Режим тестового учасника"})).toBeTruthy();
+    expect(screen.getByRole("complementary")).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Відкрити меню"})).toBeNull();
     expect(container.querySelector("#event-menu")).toBeNull();
 });
@@ -68,14 +68,14 @@ it("opens the test guest menu when a published public page is available", () => 
     const menu = within(document.getElementById("event-menu")!);
     expect(menu.getByRole("link", {name: "Rules"}).getAttribute("href")).toBe("/rules");
     expect(menu.queryByRole("link", {name: "Панель заходу"})).toBeNull();
-    expect(menu.queryByRole("link", {name: "Участь"})).toBeNull();
+    expect(menu.queryByRole("link", {name: "Мій профіль"})).toBeNull();
 });
 
 it("keeps the menu and participation link for an approved test participant", () => {
     view({approved: true});
     fireEvent.click(screen.getByRole("button", {name: "Відкрити меню"}));
     const menu = within(document.getElementById("event-menu")!);
-    expect(menu.getByRole("link", {name: "Участь"}).getAttribute("href")).toBe("/participation");
+    expect(menu.getByRole("link", {name: "Мій профіль"}).getAttribute("href")).toBe("/profile");
     expect(menu.getByRole("link", {name: "Завдання"}).getAttribute("href")).toBe("/challenges");
 });
 
@@ -199,14 +199,8 @@ it("shows the organizers' results page instead of the built-in one", () => {
     expect(within(screen.getByRole("navigation", {name: "Розділи заходу"})).getAllByRole("link", {name: "Rules"})).toHaveLength(1);
 });
 
-it("answers the test participant by the event settings, not by the organizer's own rights", () => {
+it("shows the demonstration its results whatever the event chose", () => {
     const shown = {...started, CanViewResults: false, ResultsAvailability: "participants_only" as const};
-    view({shown, settings: {...config, ScoreboardVisibility: 1}});
-    expect(resultsLink()).toBeNull();
-    cleanup();
-    view({approved: true, shown, settings: {...config, ScoreboardVisibility: 1}});
+    view({shown, settings: {...config, ScoreboardVisibility: 0}});
     expect(resultsLink()).toBeTruthy();
-    cleanup();
-    view({approved: true, shown, settings: {...config, ScoreboardVisibility: 0}});
-    expect(resultsLink()).toBeNull();
 });

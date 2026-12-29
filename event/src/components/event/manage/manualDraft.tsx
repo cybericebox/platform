@@ -4,9 +4,11 @@ import { useT } from "@/i18n/useT"
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
+import {addLeaveSource, noteLeaveWarning, type LeaveOwner} from "@/utils/leaveGuards";
 import {manualDraftKey, manualDraftPagePrefix, STORAGE_MANUAL_DRAFT_PREFIX} from "@/utils/storageKeys";
 
-type Registration = {dirty: boolean; changed: boolean; reset: () => void};
+// quiet: a window's field. It warns while it is on screen and leaves nothing behind that would warn later.
+type Registration = {dirty: boolean; changed: boolean; reset: () => void; quiet?: boolean};
 type DraftContextValue = {userID: string; eventID: string; pathname: string; register: (key: string, value: Registration) => void; unregister: (key: string) => void; setDirty: (keys: string[], dirty: boolean | undefined, preserveInput?: boolean) => void; navigate: (action: () => void) => void};
 const DraftContext = createContext<DraftContextValue | null>(null);
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
@@ -49,7 +51,9 @@ function changesPage(href: string) {
 
 // The hook stores only serializable form state. Callers retain server data as
 // their fallback, and reset their edit state only after that save succeeds.
-export function useSessionDraftState<T>(slot: string, initial: T | (() => T), options?: {serialize?: (value: T) => T; restore?: (value: T) => T; dirty?: (value: T) => boolean | undefined; reconcile?: boolean | "storage"}): [T, Dispatch<SetStateAction<T>>] {
+// `open` marks a field of a dialog (whether the dialog is on screen): its text waits for the next opening, but once
+// the dialog is closed nothing on the page is unsaved, so it neither warns on leaving nor on a reload.
+export function useSessionDraftState<T>(slot: string, initial: T | (() => T), options?: {serialize?: (value: T) => T; restore?: (value: T) => T; dirty?: (value: T) => boolean | undefined; reconcile?: boolean | "storage"; open?: boolean}): [T, Dispatch<SetStateAction<T>>] {
     const context = useContext(DraftContext);
     const [initialValue] = useState<T>(() => typeof initial === "function" ? (initial as () => T)() : initial);
     const key = context?.userID ? manualDraftKey(context.userID, context.eventID, context.pathname, slot) : null;
@@ -62,16 +66,16 @@ export function useSessionDraftState<T>(slot: string, initial: T | (() => T), op
     useLayoutEffect(() => {latest.current = {key, value}; latestOptions.current = options;}, [key, value, options]);
     const assessed = options?.dirty?.(value);
     const changed = !same(value, initialValue);
-    const dirty = assessed ?? changed;
+    const dirty = options?.open === false ? false : assessed ?? changed;
     const register = context?.register;
     const unregister = context?.unregister;
     const reset = useCallback(() => {if (latest.current.key !== key) return; latest.current = {key, value: initialValue}; setState({key, value: initialValue}); write(key, initialValue, initialValue);}, [key, initialValue]);
     useLayoutEffect(() => {
         if (!key || !register) return;
-        register(key, {dirty, changed, reset});
+        register(key, {dirty, changed, reset, quiet: options?.open !== undefined});
         if (options?.reconcile && assessed === false && changed) {write(key, initialValue, initialValue); if (options.reconcile === true) reset();}
         return () => unregister?.(key);
-    }, [key, register, unregister, dirty, changed, assessed, options?.reconcile, initialValue, reset]);
+    }, [key, register, unregister, dirty, changed, assessed, options?.reconcile, options?.open, initialValue, reset]);
     const setValue: Dispatch<SetStateAction<T>> = useCallback(update => {
         if (latest.current.key !== key) return;
         const next = typeof update === "function" ? (update as (previous: T) => T)(latest.current.value) : update;
@@ -79,9 +83,10 @@ export function useSessionDraftState<T>(slot: string, initial: T | (() => T), op
         const settings = latestOptions.current;
         const stored = settings?.serialize ? settings.serialize(next) : next;
         const changed = !same(next, initialValue);
-        const dirty = settings?.dirty?.(next) ?? changed;
-        write(key, stored, initialValue, dirty);
-        if (key && register) register(key, {dirty, changed, reset});
+        const dirty = settings?.open === false ? false : settings?.dirty?.(next) ?? changed;
+        // A dialog's field is stored as quiet: a dialog that left the page takes its warning with it.
+        write(key, stored, initialValue, settings?.open === undefined && dirty);
+        if (key && register) register(key, {dirty, changed, reset, quiet: settings?.open !== undefined});
         setState({key, value: next});
     }, [key, initialValue, register, reset]);
     return [value, setValue];
@@ -95,6 +100,22 @@ export function useDraftDirty(slot: string | string[], dirty: boolean | undefine
         const names: string[] = typeof slot === "string" ? [slot] : slot;
         context.setDirty(names.map(name => manualDraftKey(context.userID, context.eventID, context.pathname, name)), dirty, options?.preserveInput);
     });
+}
+
+// Unsaved text that lives only in a component (a number not left yet, an editor with its own state): it warns on a
+// reload and asks before leaving the page, like a stored draft. The returned call drops the warning at once, for a page
+// that moves on right after it saved or removed what it showed.
+export function useUnsavedGuard(slot: string, dirty: boolean) {
+    const context = useContext(DraftContext);
+    const key = context?.userID ? manualDraftKey(context.userID, context.eventID, context.pathname, slot) : null;
+    const register = context?.register;
+    const unregister = context?.unregister;
+    useLayoutEffect(() => {
+        if (!key || !register) return;
+        register(key, {dirty, changed: dirty, reset: () => {}});
+        return () => unregister?.(key);
+    }, [key, register, unregister, dirty]);
+    return useCallback(() => {if (key) unregister?.(key);}, [key, unregister]);
 }
 
 export function useDraftNavigation() {
@@ -120,10 +141,20 @@ export function ManualDraftProvider({userID, eventID, children}: {userID: string
     const entries = useRef(new Map<string, Registration>());
     const [pending, setPending] = useState<(() => void) | null>(null);
     const prefix = manualDraftPagePrefix(userID, eventID, pathname);
-    const dirty = useCallback(() => {
-        if (Array.from(entries.current.entries()).some(([key, value]) => key.startsWith(prefix) && value.dirty)) return true;
-        try {return Object.keys(window.sessionStorage).some(key => {if (entries.current.has(key) || !key.startsWith(prefix)) return false; try {return JSON.parse(window.sessionStorage.getItem(key) ?? "null")?.dirty === true;} catch {return false;}});} catch {return false;}
-    }, [prefix]);
+    // What is unsaved on this page, by block: the fields on screen, and (marked «stored») what only storage still holds.
+    const owners = useCallback((): LeaveOwner[] => {
+        const own = (key: string, note = "") => ({page: pathname, block: decodeURIComponent(key.slice(prefix.length)) + note});
+        const found = Array.from(entries.current.entries()).filter(([key, value]) => key.startsWith(prefix) && value.dirty).map(([key]) => own(key));
+        try {
+            for (const key of Object.keys(window.sessionStorage)) {
+                if (entries.current.has(key) || !key.startsWith(prefix)) continue;
+                try {if (JSON.parse(window.sessionStorage.getItem(key) ?? "null")?.dirty === true) found.push(own(key, " (stored)"));} catch { /* A broken record is no draft. */ }
+            }
+        } catch { /* Blocked storage holds nothing. */ }
+        return found;
+    }, [prefix, pathname]);
+    const dirty = useCallback(() => owners().length > 0, [owners]);
+    useEffect(() => addLeaveSource(owners), [owners]);
     const register = useCallback((key: string, value: Registration) => {entries.current.set(key, value);}, []);
     const unregister = useCallback((key: string) => {entries.current.delete(key);}, []);
     const clearPage = useCallback(() => {
@@ -135,13 +166,14 @@ export function ManualDraftProvider({userID, eventID, children}: {userID: string
         for (const key of keys) {
             const registered = entries.current.get(key);
             if (registered) {
-                entries.current.set(key, {...registered, dirty, changed: registered.changed});
+                // What nobody has edited is not unsaved, however a page compares its own value with the server's.
+                entries.current.set(key, {...registered, dirty: dirty && registered.changed, changed: registered.changed});
                 if (!dirty && registered.changed && !preserveInput) {registered.reset(); continue;}
             }
             try {
                 if (!dirty) {window.sessionStorage.removeItem(key); continue;}
                 const raw = window.sessionStorage.getItem(key);
-                if (raw) window.sessionStorage.setItem(key, JSON.stringify({...JSON.parse(raw), dirty}));
+                if (raw && !registered?.quiet) window.sessionStorage.setItem(key, JSON.stringify({...JSON.parse(raw), dirty}));
             } catch { /* Storage is optional. */ }
         }
     }, []);
@@ -153,13 +185,15 @@ export function ManualDraftProvider({userID, eventID, children}: {userID: string
     // synchronously persisted, including when the user proceeds with a reload.
     useEffect(() => {
         const beforeUnload = (event: BeforeUnloadEvent) => {
-            if (!dirty()) return;
+            const unsaved = owners();
+            if (!unsaved.length) return;
+            noteLeaveWarning(unsaved);
             event.preventDefault();
             event.returnValue = "";
         };
         window.addEventListener("beforeunload", beforeUnload);
         return () => window.removeEventListener("beforeunload", beforeUnload);
-    }, [dirty]);
+    }, [owners]);
 
     useEffect(() => {
         const click = (event: MouseEvent) => {

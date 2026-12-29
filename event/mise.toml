@@ -14,9 +14,10 @@ description = "Local caches stay under a size limit (the workspace script of inf
 run = 'd="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"; for up in .. ../..; do g="$d/$up/infrastructure/scripts/cache-guard.sh"; [ -x "$g" ] && break; done; if [ -z "${CI:-}" ] && [ -x "$g" ]; then "$g"; fi'
 
 [tasks.install]
-description = "Install the dependencies exactly as package-lock.json pins them"
+description = "Install the dependencies of every site and of ui/ exactly as the platform package-lock.json pins them"
 depends = ["cache-guard"]
-run = "npm ci"
+# from the platform root: an install of one site alone would take the others' dependencies away (npm workspaces)
+run = "npm --prefix .. ci"
 
 [tasks.dev]
 description = "npm run dev: next dev -p 3003"
@@ -42,10 +43,6 @@ run = "npm run sync:ds"
 [tasks."check:ds"]
 description = "npm run check:ds: node scripts/sync-ds.mjs --check"
 run = "npm run check:ds"
-
-[tasks."sync:errors"]
-description = "npm run sync:errors: node scripts/sync-error-catalog.mjs"
-run = "npm run sync:errors"
 
 [tasks.test]
 description = "npm test: vitest run"

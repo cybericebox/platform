@@ -1,0 +1,4 @@
+/* The head of the participant's open side menu (the organiser panel has the head of the other panels): the name of the event, up to two lines, and the small
+   button at its right on the same line, as in the organiser menu; the status of the event under the name. */
+html .event-participant-shell .ib-admin-side .ib-admin-side__row{gap:var(--ib-1)}
+html .event-participant-shell .ib-admin-side:not([data-folded]) .ib-admin-side__title b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:var(--ib-lh-tight)}

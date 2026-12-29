@@ -3,7 +3,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {expect, it, vi} from "vitest";
 vi.mock("next/navigation", () => ({usePathname: () => "/", useRouter: () => ({push: vi.fn()})}));
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: async () => null}));
-vi.mock("./GuestShell", () => ({GuestShell: ({notice, children}: {notice?: unknown; children: unknown}) => <div>{notice as never}{children as never}</div>}));
+vi.mock("./GuestShell", () => ({GuestShell: ({staffOnly, children}: {staffOnly?: boolean; children: unknown}) => <div>{staffOnly && <b>staff-only</b>}{children as never}</div>}));
 import {ParticipantPreviewProvider} from "./ParticipantPreview";
 import {PrivateEventBootstrap} from "./PrivateEventBootstrap";
 
@@ -12,16 +12,14 @@ const html = (serverCookie: string | null) => renderToString(<QueryClientProvide
     <ParticipantPreviewProvider serverCookie={serverCookie}><PrivateEventBootstrap initialEvent={event}><main>page</main></PrivateEventBootstrap></ParticipantPreviewProvider>
 </QueryClientProvider>);
 
-it("server render with the preview cookie has no staff line or edit button", () => {
+it("server render with the preview cookie does not call the page staff-only", () => {
     const out = html("event-1");
-    expect(out).not.toContain("Попередній перегляд. Сторінка ще недоступна відвідувачам.");
-    expect(out).not.toContain("Редагувати головну");
+    expect(out).not.toContain("staff-only");
     expect(out).toContain("page");
 });
-it("without the cookie, or with another event's cookie, a staff user sees them as before", () => {
+it("without the cookie, or with another event's cookie, a staff user is told the page is for staff only", () => {
     for (const cookie of [null, "event-2"]) {
         const out = html(cookie);
-        expect(out).toContain("Попередній перегляд. Сторінка ще недоступна відвідувачам.");
-        expect(out).toContain("Редагувати головну");
+        expect(out).toContain("staff-only");
     }
 });

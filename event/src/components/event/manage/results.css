@@ -4,22 +4,63 @@
 .event-results-freeze.is-frozen>svg{color:var(--ib-action)}
 .event-results-freeze__text{flex:1 1 280px;min-width:0}
 .event-results-freeze__text strong{font-weight:var(--ib-w-semibold)}
-.event-results-table__tools{display:flex;margin-left:auto;gap:var(--ib-2)}
+.event-manage-results>.event-manage-notice{margin:var(--ib-3) var(--ib-6) 0}
+/* A phone: two lines a team — place, name and points; under them the solves and the time. */
+@container (max-width:767px){
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr{grid-template-columns:minmax(28px,max-content) auto minmax(0,1fr);column-gap:var(--ib-2)}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td[data-label]::before{content:none}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(1){grid-area:1/1;padding-inline:0;white-space:nowrap}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(2){grid-area:1/2/2/4;padding-right:80px}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(3){grid-area:1/3;justify-self:end}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(4){grid-area:2/2;color:var(--ib-dim)}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(4)::after{content:" ✓ ·"}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(5){grid-area:2/3}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:nth-child(n+6){grid-column:2/4}
+}
+.event-results-table__name{min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.event-results-table__name:hover{color:var(--ib-action)}
 .event-results-table__title{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2)}
 .event-results-table__rank{color:var(--ib-dim);font-family:var(--ib-mono);font-variant-numeric:tabular-nums}
 .event-results-table__points{font-weight:var(--ib-w-semibold)}
-.event-results-table__toggle svg{transition:transform var(--ib-dur-fast) var(--ib-ease)}
-.event-results-table__toggle[aria-expanded="true"] svg{transform:rotate(90deg)}
-.event-manage-table tr.is-open td{background:var(--ib-soft)}
-.event-manage-table tr.event-results-table__detail td{padding:0 var(--ib-4) var(--ib-4) calc(var(--ib-4) + 40px);background:var(--ib-soft)}
-.event-manage-table tr.event-results-table__detail:hover td{background:var(--ib-soft)}
-.event-results-table__solves{width:100%;border-collapse:collapse;font-size:var(--ib-fs-13)}
-.event-results-table__solves th{padding:var(--ib-2) var(--ib-3);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold);text-align:left}
-.event-results-table__solves td{padding:var(--ib-2) var(--ib-3);border-top:1px solid var(--ib-line);background:transparent}
-.event-manage-table .event-results-table__solves tbody tr:hover td{background:transparent}
-.event-results-table__solves .ib-num{text-align:right}
+/* A solve in the panel beside the table: the task and its points, under them the time and the badge. */
+.event-results-solves{margin:0;padding:0;list-style:none;font-size:var(--ib-fs-13)}
+.event-results-solves li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ib-1) var(--ib-3);padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line)}
+.event-results-solves li:last-child{border-bottom:0}
+.event-results-solves .ib-num{justify-self:end}
+.event-results-solves time{color:var(--ib-dim)}
+.event-results-solves .ib-tag{justify-self:end}
 .event-results-settings__select{max-width:160px}
 .event-results-settings__hint{color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular,400)}
-.event-manage-fields-two>.event-manage-field>.ib-seg{justify-self:start}
-/* A phone: the choices of one setting go to a second line instead of being cut off. */
-.event-results-settings .ib-seg{max-width:100%;flex-wrap:wrap}
+/* A card has no column names over it (a phone, a tablet): the time and the hints say what they are, and hints nobody
+   opened say nothing. */
+.event-results-last{display:none}
+@container (max-width:767px){
+  .event-manage-results .event-results-last{display:inline}
+  .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr>td:has(>.event-results-none){display:none}
+}
+/* «Visibility»: who sees the results over the whole width, the two settings of a task side by side, the freeze under them. */
+.event-vis{display:flex;width:100%;max-width:none;flex-direction:column;gap:var(--ib-4);container:ib-form-page/inline-size}
+.event-vis .ib-form-card{grid-template-columns:minmax(0,1fr);margin:0}
+/* Nothing follows a choice here: each tile is as high as its picture and words. */
+.event-vis .event-tiles{grid-template-rows:auto}
+.event-vis .event-tile{display:flex;flex-direction:column;grid-row:auto}
+.event-vis .event-tile__pick{padding:var(--ib-4)}
+.event-vis .event-tile__art{flex:none;height:112px;min-height:0}
+.event-vis .event-tile__more{display:none}
+.event-vis__pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-4)}
+.event-vis .event-vis__card{display:flex;flex-direction:column;gap:var(--ib-4);padding:var(--ib-5) var(--ib-6)}
+.event-vis__head{display:flex;align-items:center;gap:var(--ib-3);min-height:var(--ib-control-h)}
+.event-vis__head h2{margin:0;font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-vis__head-switch{margin-left:auto}
+.event-vis__columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-6);align-items:start}
+.event-vis__column{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ib-4);min-width:0}
+.event-vis__column>.event-manage-field{width:100%;max-width:440px;margin:0}
+.event-vis__column p{margin:0}
+.event-vis__card>.ib-seg{max-width:440px}
+.event-vis__row{display:flex;flex-wrap:wrap;gap:var(--ib-3)}
+.event-vis__row .event-manage-field{margin:0}
+.event-vis .event-vis__number{width:96px}
+.event-vis__moment{max-width:280px}
+.event-vis__line{color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
+.event-vis__banner{display:flex;align-items:center;gap:var(--ib-2)}
+@container ib-form-page (max-width:760px){.event-vis__pair,.event-vis__columns{grid-template-columns:minmax(0,1fr)}}

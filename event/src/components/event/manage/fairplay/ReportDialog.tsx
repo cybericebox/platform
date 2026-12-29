@@ -6,7 +6,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {ManageApiError} from "@/api/manage";
 import {answerReport, fairplayError, MAX_FAIRPLAY_ANSWER, openCaseFromReport, type Report} from "@/api/manageFairplay";
-import {DialogModal} from "@/components/event/DialogModal";
+import {Details} from "@ui/page/Details";
 import {EventButton} from "@/components/ui/EventButton";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -28,7 +28,7 @@ export const machinesLine = (report: Report): string => {
 
 // A report of a team: the words of the team, what the platform knows (the task, the state of the machines), one answer.
 // A problem is answered by an organizer, an appeal by the jury; «Відкрити випадок» makes a case of it.
-export function ReportDialog({report, taskNames, canDecide, canProblem, onCase, onClose}: {report: Report; taskNames: Record<string, string>; canDecide: boolean; canProblem: boolean; onCase: (caseID: string) => void; onClose: () => void}) {
+export function ReportDetails({report, taskNames, canDecide, canProblem, onCase, onClose}: {report: Report; taskNames: Record<string, string>; canDecide: boolean; canProblem: boolean; onCase: (caseID: string) => void; onClose: () => void}) {
     const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
@@ -76,21 +76,22 @@ export function ReportDialog({report, taskNames, canDecide, canProblem, onCase, 
             : <EventButton type="button" className="ib-btn event-fairplay__foot-left" busy={busy === "case"} busyLabel={t("manage.fairplay.opening")} onClick={() => void openCase()}>{t("manage.fairplay.openCase")}</EventButton>)}
         {mayAnswer && <EventButton type="submit" form="fp-answer-form" className="ib-btn ib-btn--primary" busy={busy === "answer"} busyLabel={t("common.busy.sending")}>{t("manage.fairplay.sendAnswer")}</EventButton>}
     </> : undefined;
-    return <DialogModal open onClose={onClose} size="md" title={t(report.Kind === "appeal" ? "manage.fairplay.kind.appeal" : "manage.fairplay.kind.problem")}
-        description={[report.TeamName, report.ChallengeID ? taskNames[report.ChallengeID] : "", when(report.CreatedAt)].filter(Boolean).join(" · ")}
-        footer={footer}>
+    return <Details onClose={onClose} title={t(report.Kind === "appeal" ? "manage.fairplay.kind.appeal" : "manage.fairplay.kind.problem")}
+        meta={[report.TeamName, report.ChallengeID ? taskNames[report.ChallengeID] : "", when(report.CreatedAt)].filter(Boolean).join(" · ")}
+        actions={footer}>
         <div className="event-fairplay">
             {notice && <p className="ib-form__error" role="alert">{notice}</p>}
             <p className="event-fairplay__body">{report.Body || t("fairplay.textErased")}</p>
             {line && <p className="event-fairplay__meta">{line}</p>}
             {report.Status === "answered" && <section aria-labelledby="fp-answer"><h3 id="fp-answer">{t("manage.fairplay.answer")}</h3><p className="event-fairplay__body">{report.Answer || t("fairplay.textErased")}</p><p className="event-fairplay__meta">{when(report.AnsweredAt)}</p></section>}
-            {mayAnswer && <form id="fp-answer-form" className="event-fairplay__form" onSubmit={event => void send(event)} noValidate>
+            {mayAnswer && <form method="post" id="fp-answer-form" className="event-fairplay__form" onSubmit={event => void send(event)} noValidate>
                 <div className={`ib-field${error ? " is-invalid" : ""}`}>
                     <label className="ib-field__label" htmlFor="fp-answer-text">{t("manage.fairplay.answer")}</label>
-                    <textarea id="fp-answer-text" className="ib-input" rows={4} maxLength={MAX_FAIRPLAY_ANSWER} value={answer} aria-invalid={!!error} aria-describedby={error ? "fp-answer-error" : undefined} onChange={event => {setAnswer(event.target.value); setError("");}} />
+                    <textarea id="fp-answer-text" className="ib-input" rows={4} maxLength={MAX_FAIRPLAY_ANSWER} value={answer} aria-invalid={!!error} aria-describedby={error ? "fp-answer-who fp-answer-error" : "fp-answer-who"} onChange={event => {setAnswer(event.target.value); setError("");}} />
+                    <p className="ib-field__hint" id="fp-answer-who">{t("manage.fairplay.answerWho", {team: report.TeamName})}</p>
                     {error && <p className="ib-field__error" id="fp-answer-error" role="alert">{error}</p>}
                 </div>
             </form>}
         </div>
-    </DialogModal>;
+    </Details>;
 }

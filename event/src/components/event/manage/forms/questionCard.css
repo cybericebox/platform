@@ -1,0 +1,38 @@
+/* A question of a form as a card: fields tabs and «Форми». */
+.question-list{display:grid;gap:var(--ib-3)}
+.question-card{min-width:0;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.question-card.is-selected{border-color:var(--ib-action)}
+.question-card__head{display:flex;align-items:center;gap:var(--ib-2);min-height:48px;padding:0 var(--ib-2);cursor:pointer}
+.question-card.is-open>.question-card__head{border-bottom:1px solid var(--ib-line)}
+.question-card__title{display:flex;flex:1;align-items:center;gap:var(--ib-1);min-width:0;min-height:var(--ib-control-h);padding:0;border:0;background:none;color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-13);text-align:left;cursor:pointer}
+.question-card__title:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}
+.question-card__question,.question-card__summary{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.question-card__question{font-weight:var(--ib-w-semibold)}
+.question-card__question.is-empty{font-weight:var(--ib-w-regular);color:var(--ib-dim)}
+.question-card__summary{color:var(--ib-dim)}
+/* The type stands right beside the arrow, the actions to its left. */
+.question-card__type{flex:none;color:var(--ib-dim);font-size:var(--ib-fs-13);line-height:var(--ib-control-h);white-space:nowrap}
+.question-card__lead{position:relative;display:grid;flex:none;place-items:center;width:var(--ib-control-h);height:var(--ib-control-h)}
+.question-card__lead>*{grid-area:1/1}
+.question-card__number{color:var(--ib-dim);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.question-card:is(:hover,:focus-within)>.question-card__head>.question-card__lead:has(.question-card__drag)>.question-card__number{visibility:hidden}
+.question-card__mark{display:inline-flex;flex:none;color:var(--ib-danger)}
+.question-card__actions{display:flex;flex:none;align-items:center;gap:var(--ib-1);opacity:0}
+.question-card:is(:hover,:focus-within)>.question-card__head>.question-card__actions,.question-card:is(:hover,:focus-within)>.question-card__head>.question-card__lead>.question-card__actions{opacity:1}
+.question-card__drag{cursor:grab;touch-action:none}
+.question-card__drag:active{cursor:grabbing}
+.question-card__toggle svg{transition:transform .16s ease}
+.question-card.is-open .question-card__toggle svg{transform:rotate(180deg)}
+/* Touch has no hover: the actions stand in the opened card only. */
+@media (hover:none),(pointer:coarse){
+.question-card:not(.is-open)>.question-card__head>.question-card__actions,.question-card:not(.is-open)>.question-card__head>.question-card__lead>.question-card__actions{display:none}
+.question-card.is-open>.question-card__head>.question-card__actions,.question-card.is-open>.question-card__head>.question-card__lead>.question-card__actions{opacity:1}
+.question-card:not(.is-open)>.question-card__head>.question-card__lead>.question-card__number{visibility:visible}
+.question-card.is-open>.question-card__head>.question-card__lead:has(.question-card__drag)>.question-card__number{visibility:hidden}
+}
+@media (max-width:600px){
+.question-card__head{flex-wrap:wrap}
+.question-card__type{display:none}
+.question-card.is-open>.question-card__head>.question-card__actions{order:1;flex-basis:100%;justify-content:flex-end}
+}
+@media (prefers-reduced-motion:reduce){.question-card__toggle svg{transition:none}}

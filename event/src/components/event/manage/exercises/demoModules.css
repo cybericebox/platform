@@ -1,0 +1,35 @@
+/* The demonstration: the modules as the rows of a table that is ordered by hand. */
+.event-demo__frame{container:demo/inline-size;display:flex;flex:1;flex-direction:column;min-width:0;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-demo__frame>.ib-empty{flex:1;min-height:240px}
+.event-demo__head,.event-demo__row{display:grid;grid-template-columns:32px minmax(0,2.4fr) minmax(0,.6fr) minmax(0,.9fr) 56px;align-items:center;gap:var(--ib-3)}
+.event-demo__head{grid-template-columns:32px 32px minmax(0,2.4fr) minmax(0,.6fr) minmax(0,.9fr) 56px 106px;min-height:40px;border-bottom:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-demo .event-sortable{gap:0}
+.event-demo .event-sortable__row{gap:var(--ib-3);min-height:48px;padding:0;border:0;border-bottom:1px solid var(--ib-line);border-radius:0;background:transparent}
+.event-demo .event-sortable__row.is-selected{background:var(--ib-soft)}
+.event-demo .event-sortable__grip{width:32px;visibility:hidden}
+.event-demo .event-sortable__row:hover .event-sortable__grip,.event-demo .event-sortable__grip:focus-visible{visibility:visible}
+.event-demo .event-sortable__main{flex:1;min-width:0}
+.event-demo .event-sortable__actions{justify-content:flex-end;width:106px;padding-right:var(--ib-2)}
+.event-demo__row{flex:1;width:100%;font-size:var(--ib-fs-13)}
+.event-demo__pick,.event-demo__all{display:flex;justify-content:center}
+.event-demo__name{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:48px;justify-content:center;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.event-demo__name strong{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
+.event-demo__name small{color:var(--ib-warn);font-size:var(--ib-fs-12)}
+.event-demo__warn{margin:var(--ib-3) 0 0;color:var(--ib-warn);font-size:var(--ib-fs-12)}
+.event-demo__total{margin:auto 0 0;padding:var(--ib-3) var(--ib-4);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-demo__tasks{margin:var(--ib-3) 0 0;padding:0;list-style:none}
+.event-demo__tasks li{display:flex;align-items:center;gap:var(--ib-2);min-height:44px;border-bottom:1px solid var(--ib-line);font-size:var(--ib-fs-13)}
+.event-demo__tasks li>span:first-child{flex:1;min-width:0;font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
+.event-demo__tasks small{color:var(--ib-dim)}
+/* A narrow list (a phone, or a tablet beside the panel): the facts stand under the name with their words, the actions on a line of their own. */
+@container demo (max-width:560px){
+  .event-demo__head{display:none}
+  .event-demo .event-sortable__row{flex-wrap:wrap;row-gap:0}
+  .event-demo .event-sortable__grip{visibility:visible}
+  .event-demo .event-sortable__main{flex:1 1 calc(100% - 44px)}
+  .event-demo__row{grid-template-columns:32px minmax(0,1fr);row-gap:var(--ib-1)}
+  .event-demo__row>:nth-child(n+3){grid-column:2}
+  .event-demo__row>:empty{display:none}
+  .event-demo__row .ib-sr{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;color:var(--ib-dim)}
+  .event-demo .event-sortable__actions{width:100%}
+}

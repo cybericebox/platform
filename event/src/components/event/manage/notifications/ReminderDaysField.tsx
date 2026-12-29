@@ -2,6 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import {useState} from "react";
+import {useUnsavedGuard} from "../manualDraft";
 import {REMINDER_MAX_DAYS, REMINDER_MIN_DAYS, validReminderDays} from "@/api/manageNotifications";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 
@@ -15,6 +16,8 @@ export function ReminderDaysField({days, disabled, onCommit}: {days: number; dis
     if (shown !== days) {setShown(days); setText(String(days));}
     const value = Number(text);
     const invalid = text.trim() === "" || !validReminderDays(value);
+
+    useUnsavedGuard("number-reminder-days", text !== String(days));
 
     function commit() {
         if (invalid) {setText(String(days)); return;}

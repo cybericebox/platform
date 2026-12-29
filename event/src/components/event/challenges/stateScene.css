@@ -1,0 +1,43 @@
+/* A state miniature: alone in its area, in its exact centre both ways. */
+.event-scene{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;gap:var(--ib-3);width:100%;padding:var(--ib-6);text-align:center}
+.event-scene>*{margin:0}
+.event-scene>.event-state{flex:none}
+/* With content under it (the tiles) the state says its words only. */
+.event-scene:has(~*)>.event-state{display:none}
+.event-scene h2{font-size:var(--ib-fs-20)}
+.event-scene__note{min-height:1.5em;color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:1.5}
+.event-scene__numbers{display:flex;justify-content:center;gap:var(--ib-8)}
+.event-scene__numbers>div{display:flex;flex-direction:column}
+.event-scene__numbers dd{order:-1;margin:0;color:var(--ib-ink);font-size:var(--ib-fs-32);font-weight:var(--ib-w-bold);line-height:1.15}
+.event-scene__numbers dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* Alone on its page, the state has the whole frame: no page paddings shift its centre. */
+.event-page-content:has(>.event-challenges:not(:has(>.ib-page-header))>.event-scene:last-child),.event-challenges:not(:has(>.ib-page-header)):has(>.event-scene:last-child){padding-block:0}
+/* One countdown on the screen: the state's own, not the menu's too. An open part with nothing to show yet has none of
+   its own, so the menu's clock stays. */
+.event-participant-shell:has(.event-scene:is([data-kind="before"],[data-kind="break"]),.event-scene[data-kind="hidden"] .event-state__clock) :is(.event-side-head__clock,.event-side-head__status,.event-side-bar__clock){display:none}
+/* On a phone the state stands above the list, on one screen with it. */
+@media(max-width:600px){
+  .event-task[data-scene] .event-task__body{display:flex;order:-1}
+  .event-task[data-scene] .event-task__list-btn{display:none}
+  .event-task .event-scene{padding:var(--ib-8) var(--ib-4)}
+}
+
+/* The site before its date: the scene alone in the platform frame. */
+.event-opening{flex:1;display:flex;flex-direction:column;justify-content:center}
+
+/* A state inside a participant page takes the room the page has left and stands in its middle. */
+.event-participation:has(.event-scene),.event-pp:has(>.event-scene){display:flex;flex:1 0 auto;flex-direction:column}
+
+/* Over the tiles the state is a block as wide as the grid, on its left line: title, figures, the way on. */
+.event-scene:has(~*){flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:var(--ib-6);margin-bottom:var(--ib-4);padding:0 0 var(--ib-4);text-align:left;border-bottom:1px solid var(--ib-line)}
+.event-scene:has(~*) .event-scene__note{min-height:0}
+.event-scene:has(~*)>.ib-btn{margin-left:auto}
+/* Several things to do before the tasks open: a row each, what it is and where it stands. */
+.event-gates{display:grid;width:min(100%,420px);padding:0;list-style:none;text-align:left}
+.event-gates>li{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-4);padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line);font-size:var(--ib-fs-14)}
+.event-gates>li:last-child{border-bottom:0}
+.event-gates~.event-named-btn{max-width:min(100%,420px)}
+.event-gates a{min-width:0;overflow-wrap:anywhere}
+.event-gates span{flex:none;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-gates span.is-done{display:inline-flex;align-items:baseline;gap:var(--ib-1);color:var(--ib-ink)}
+.event-gates span.is-done>svg{align-self:center;width:14px;height:14px}

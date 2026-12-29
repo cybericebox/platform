@@ -1,137 +1,89 @@
 "use client";
 
-import { useT } from "@/i18n/useT"
-import {getLocale} from "@/utils/language";
-import {useState} from "react";
-import {keepPreviousData, useQuery} from "@tanstack/react-query";
-import {getAnalyticsTasks} from "@/api/manageAnalyticsTasks";
+import {useEffect, useState} from "react";
+import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import type {FilterDef} from "@ui/table/filters";
+import {IndexTable} from "@ui/table/IndexTable";
+import {localPage, matchChoice, type LocalSpec} from "@ui/table/localList";
+import {useIndexList, type ColumnDef} from "@ui/table/useIndexList";
+import {getAnalyticsTasks, type AnalyticsTaskRow} from "@/api/manageAnalyticsTasks";
+import {wholeEvent} from "@/api/manageAnalytics";
+import {useAnalyticsFreshness} from "@/components/event/manage/analytics/useAnalyticsFreshness";
+import {ExportMenu, saveList} from "@/components/event/manage/ExportMenu";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
-import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
-import {sortRows, type FilterSpec} from "@/components/event/manage/tableFilterModel";
-import {useTableState} from "@/components/event/manage/useTableState";
+import {NoModulesLink} from "@/components/event/manage/NoModulesLink";
+import {tPlural} from "@/i18n/t";
+import {useT} from "@/i18n/useT";
+import {getLocale} from "@/utils/language";
 import {useModeText} from "../modeText";
-import {AnalyticsExportButton} from "../AnalyticsExportButton";
 import {AnalyticsPage} from "../AnalyticsPage";
-import {AnalyticsFilterRow} from "../AnalyticsFilterRow";
-import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
-import {useAnalyticsFilters} from "../useAnalyticsFilters";
-import {HelpHead, SectionBlock} from "./SectionBlock";
-import {TaskDrawer} from "./TaskDrawer";
-import {
-    allModules, difficultyLabel, filterTasks, formatDuration, formatPercent, moduleOptions,
-    taskFiltersActive, taskSortValue, taskTotals, type TaskFilters,
-} from "./tasksModel";
-import "./tasks.css";
+import {HelpButton} from "./SectionBlock";
+import {TaskPanel} from "./TaskPanel";
+import {difficultyLabel, formatDuration, moduleOptions, taskSortValue} from "./tasksModel";
 
 // Polls a little slower than the server's 10 s report cache.
 export const TASKS_POLL_SECONDS = 30;
 
 const number = () => new Intl.NumberFormat(getLocale());
-const solveTime = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 
-// “Task” (§6.3): the per-task table and the module summary; a click on a task opens its drawer.
+// What does not work or is too hard first: tried and solved by few, then the tasks nobody has tried.
+const hardness = (row: AnalyticsTaskRow) => row.TeamsTried > 0 ? row.Solves / row.TeamsTried - row.TeamsTried / 1e6 : 2;
+
+// «Завдання»: one row per task, beside it the block of the chosen one.
 export function AnalyticsTasks() {
-    const t = useT()
-    const {tm} = useModeText();
-    const {event} = useManager();
+    const t = useT();
+    const {teamMode, tm} = useModeText();
+    const {event, canManage} = useManager();
     const eventID = event.EventID;
-    const filter = useAnalyticsFilters();
     const [openID, setOpenID] = useState<string | null>(null);
-    const tasks = useQuery({
-        queryKey: ["event-analytics-tasks", eventID, filter.period.from, filter.period.to],
-        queryFn: () => getAnalyticsTasks(eventID, filter.period),
-        refetchInterval: TASKS_POLL_SECONDS * 1000,
-        refetchOnWindowFocus: false,
-        // Changing the period keeps the page, and its filter, in place.
-        placeholderData: keepPreviousData,
-    });
-    const data = tasks.data;
-    // The first option of each list is “all of them”, which a filter does not need.
-    const specs: FilterSpec[] = [
-        {key: "module", param: "module", kind: "one", label: t("manage.analytics.tasks.filter.module"), options: moduleOptions(data?.Modules ?? []).slice(1)},
+    const {over, read: freshness} = useAnalyticsFreshness(TASKS_POLL_SECONDS);
+    const query = {queryKey: ["event-analytics-tasks", eventID], queryFn: () => getAnalyticsTasks(eventID, wholeEvent)};
+    const tasks = useQuery({...query, ...freshness, placeholderData: keepPreviousData});
+    const queryClient = useQueryClient();
+    const modules = moduleOptions(tasks.data?.Modules ?? []).slice(1);
+    const defs: FilterDef[] = [{key: "module", label: t("manage.analytics.tasks.filter.module"), type: "choice", ops: ["in"], options: modules}];
+    const spec: LocalSpec<AnalyticsTaskRow> = {
+        search: row => `${row.Name} ${row.ModuleName}`,
+        sort: {
+            order: hardness, task: row => row.Name, module: row => row.ModuleName, difficulty: row => taskSortValue(row, "difficulty") ?? -1,
+            solves: hardness, wrong: row => row.Attempts - row.Correct, hints: row => row.HintsOpened, time: row => row.MedianSinceOpenSeconds ?? -1,
+        },
+        match: {module: (row, cond) => matchChoice([row.ModuleID], cond)},
+    };
+    const count = (value: number) => <span className="ib-num">{number().format(value)}</span>;
+    const column = (key: string, width: number, cell: (row: AnalyticsTaskRow) => React.ReactNode, text: (row: AnalyticsTaskRow) => string, firstDesc = false): ColumnDef<AnalyticsTaskRow> => {
+        const label = t(`manage.analytics.tasks.col.${key}`);
+        return {key, label, sort: key, width, firstDesc, text, cell, help: <HelpButton label={label} hint={tm(`manage.analytics.tasks.col.${key}Hint`)} size={12} />};
+    };
+    const solved = (row: AnalyticsTaskRow) => row.TeamsTried > 0 ? tPlural(teamMode ? "manage.analytics.tasks.solvedOf" : "manage.analytics.tasks.solvedOfSolo", row.TeamsTried, {solved: row.Solves}) : "—";
+    const columns: ColumnDef<AnalyticsTaskRow>[] = [
+        column("task", 180, row => <button type="button" className="event-analytics-tasks__name" onClick={() => setOpenID(row.ChallengeID)}><span data-overflow-tip={row.Name}>{row.Name}</span></button>, row => row.Name),
+        column("module", 160, row => row.ModuleName, row => row.ModuleName),
+        column("difficulty", 140, row => difficultyLabel(row.Difficulty), row => difficultyLabel(row.Difficulty)),
+        {...column("solves", 140, row => solved(row), solved), beside: true},
+        column("wrong", 190, row => count(row.Attempts - row.Correct), row => String(row.Attempts - row.Correct), true),
+        column("hints", 130, row => row.HintsOpened > 0 ? count(row.HintsOpened) : "—", row => String(row.HintsOpened), true),
+        column("time", 180, row => formatDuration(row.MedianSinceOpenSeconds), row => formatDuration(row.MedianSinceOpenSeconds), true),
     ];
-    const table = useTableState(specs, {key: "order", desc: false});
-    const modules = useTableState([], {key: "order", desc: false}, {prefix: "modules."});
-    const filters: TaskFilters = {search: table.search, module: table.drafts.module?.values?.[0] ?? allModules};
-    const rows = sortRows(filterTasks(data?.Tasks ?? [], filters).filter(row => !filter.task || row.ChallengeID === filter.task), table.sort, taskSortValue);
-    const moduleRows = sortRows(data?.Modules ?? [], modules.sort, (row, key) => key === "module" ? row.ModuleName : key === "tasks" ? row.Tasks : key === "attempts" ? row.Attempts
-        : key === "tried" ? row.TeamsTried : key === "solves" ? row.Solves : key === "rate" ? row.TeamsTried > 0 ? row.SolveRate : null : null);
-    const head = (column: string, label: string, numeric = false) => <HelpHead column={column} label={label} numeric={numeric} hint={tm(`manage.analytics.tasks.col.${column}Hint`)} sort={table.sort} onSort={table.setSort} />;
-    const moduleHead = (column: string, label: string, numeric = true) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={modules.sort} onSort={modules.setSort} />;
-    const totals = taskTotals(data?.Tasks ?? []);
-    const filtered = taskFiltersActive(filters) || !!filter.task;
-    const tableState: ManageTableState = tasks.isPending ? "loading" : !data ? "error" : rows.length === 0 ? "empty" : "ready";
-    const modulesState: ManageTableState = tasks.isPending ? "loading" : !data ? "error" : data.Modules.length === 0 ? "empty" : "ready";
-    const retry = () => void tasks.refetch();
+    const list = useIndexList<AnalyticsTaskRow>({
+        table: "event.analytics.tasks", scope: eventID, columns, identity: "task", defs, defaultSort: {key: "order", dir: "asc"}, rowId: row => row.ChallengeID,
+        fetch: async request => localPage((await queryClient.fetchQuery({...query, staleTime: 2000})).Tasks, request, spec),
+    });
+    const updated = tasks.dataUpdatedAt;
+    const {reload} = list;
+    useEffect(() => {if (updated) reload();}, [updated]); // eslint-disable-line react-hooks/exhaustive-deps
+    const open = tasks.data?.Tasks.find(row => row.ChallengeID === openID);
+    const actions = <>
+        {!over && <LiveStatus freshness={{kind: "polling", seconds: TASKS_POLL_SECONDS, failing: tasks.isError}} updatedAt={updated} />}
+        <ExportMenu disabled={list.total === 0} run={() => saveList(list, columns, "tasks")} />
+    </>;
 
-    const status = <LiveStatus freshness={{kind: "polling", seconds: TASKS_POLL_SECONDS, failing: tasks.isError}} updatedAt={tasks.dataUpdatedAt} />;
-    const actions = <>{status}<AnalyticsExportButton eventID={eventID} section="tasks" period={filter.period} disabled={!data} /></>;
-
-    const toolbar = <TableToolbar table={table} specs={specs} searchLabel={t("manage.analytics.tasks.search")} />;
-
-    return <AnalyticsPage title={t("manage.analytics.section.tasks.title")} description={t("manage.analytics.section.tasks.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} task />}>
-        <AnalyticsStatGrid label={t("manage.analytics.tasks.stats.label")}>
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number().format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : "\u00a0"} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number().format(totals.hints) : "—"} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
-        </AnalyticsStatGrid>
-
-        <ManageTable cards event={event} state={tableState} busy={tasks.isPlaceholderData}
-            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} emptyPicture={filtered ? "search" : "table"} onReset={filtered ? () => {table.reset(); if (filter.task) filter.setTask("");} : undefined} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
-            toolbar={toolbar}
-            head={<tr>
-                {head("task", t("manage.analytics.tasks.col.task"))}
-                {head("difficulty", t("manage.analytics.tasks.col.difficulty"))}
-                {head("attempts", t("manage.analytics.tasks.col.attempts"), true)}
-                {head("tried", tm("manage.analytics.tasks.col.tried"), true)}
-                {head("solves", t("manage.analytics.tasks.col.solves"), true)}
-                {head("rate", t("manage.analytics.tasks.col.rate"), true)}
-                {head("sinceStart", t("manage.analytics.tasks.col.sinceStart"), true)}
-                {head("sinceOpen", t("manage.analytics.tasks.col.sinceOpen"), true)}
-                {head("firstBlood", t("manage.analytics.tasks.col.firstBlood"))}
-                {head("hints", t("manage.analytics.tasks.col.hints"), true)}
-            </tr>}
-            footer={<div className="event-manage-table__footer"><div className="event-manage-table__meta"><span>{t("manage.table.total", {count: rows.length})}</span></div></div>}>
-            <tbody>{rows.map(row => <tr key={row.ChallengeID} className="is-clickable" onClick={() => setOpenID(row.ChallengeID)}>
-                <td><button className="event-analytics-tasks__name" type="button" onClick={() => setOpenID(row.ChallengeID)}>
-                    <span data-overflow-tip={row.Name}>{row.Name}</span><small>{`${row.ModuleName} · `}{t("manage.analytics.tasks.points", {points: row.Points})}</small>
-                </button></td>
-                <td>{difficultyLabel(row.Difficulty)}</td>
-                <td className="ib-num">{number().format(row.Attempts)}</td>
-                <td className="ib-num">{number().format(row.TeamsTried)}</td>
-                <td className="ib-num">{number().format(row.Solves)}</td>
-                <td className="ib-num">{row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "—"}</td>
-                <td className="ib-num">{formatDuration(row.MedianSinceStartSeconds)}</td>
-                <td className="ib-num">{formatDuration(row.MedianSinceOpenSeconds)}</td>
-                <td>{row.FirstBloodTeam ? <span className="event-analytics-tasks__name"><span data-overflow-tip={row.FirstBloodTeam}>{row.FirstBloodTeam}</span>{row.FirstBloodAt && <small>{solveTime().format(new Date(row.FirstBloodAt))}</small>}</span> : <span className="event-analytics-tasks__dim">—</span>}</td>
-                <td className="ib-num">{row.HintsOpened > 0 ? number().format(row.HintsOpened) : "—"}</td>
-            </tr>)}</tbody>
-        </ManageTable>
-
-        <SectionBlock title={t("manage.analytics.tasks.modules.title")} subtitle={t("manage.analytics.tasks.modules.subtitle")} hint={tm("manage.analytics.tasks.modules.hint")}>
-            <div className="event-analytics-tasks__table">
-                <ManageTable cards event={event} state={modulesState} loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={t("manage.analytics.tasks.modules.empty")} emptyPicture="table" errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
-                    head={<tr>
-                        {moduleHead("module", t("manage.analytics.tasks.modules.col.module"), false)}
-                        {moduleHead("tasks", t("manage.analytics.tasks.modules.col.tasks"))}
-                        {moduleHead("attempts", t("manage.analytics.tasks.col.attempts"))}
-                        {moduleHead("tried", tm("manage.analytics.tasks.modules.col.pairs"))}
-                        {moduleHead("solves", t("manage.analytics.tasks.col.solves"))}
-                        {moduleHead("rate", t("manage.analytics.tasks.col.rate"))}
-                    </tr>}>
-                    <tbody>{moduleRows.map(row => <tr key={row.ModuleID}>
-                        <td>{row.ModuleName}</td>
-                        <td className="ib-num">{number().format(row.Tasks)}</td>
-                        <td className="ib-num">{number().format(row.Attempts)}</td>
-                        <td className="ib-num">{number().format(row.TeamsTried)}</td>
-                        <td className="ib-num">{number().format(row.Solves)}</td>
-                        <td className="ib-num">{row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "—"}</td>
-                    </tr>)}</tbody>
-                </ManageTable>
-            </div>
-        </SectionBlock>
-
-        <TaskDrawer eventID={eventID} challengeID={openID} period={filter.period} onClose={() => setOpenID(null)} />
+    return <AnalyticsPage table title={t("manage.analytics.section.tasks.title")} actions={actions}>
+        <IndexTable<AnalyticsTaskRow> bare list={list} columns={columns} identity="task" title={t("manage.analytics.section.tasks.title")} rowId={row => row.ChallengeID} rowLabel={row => row.Name} defs={defs}
+            searchLabel={t("manage.analytics.tasks.search")} emptyLabel={t("manage.analytics.tasks.emptyFiltered")} emptyInitialLabel={t("manage.analytics.tasks.empty")} errorLabel={t("manage.analytics.tasks.loadFailed")}
+            emptyAction={<NoModulesLink eventID={eventID} canManage={canManage} />} actionsLabel={t("manage.analytics.tasks.col.task")}
+            onRowClick={row => setOpenID(row.ChallengeID)} current={openID ?? undefined}
+            details={open ? <TaskPanel key={open.ChallengeID} eventID={eventID} task={open} onClose={() => setOpenID(null)} /> : null} />
     </AnalyticsPage>;
 }

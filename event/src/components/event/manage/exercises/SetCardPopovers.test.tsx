@@ -1,37 +1,27 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it} from "vitest";
 import {cleanup, render, screen, within} from "@testing-library/react";
-import type {EventBoardChallenge, TaskResources} from "@/api/manageChallenges";
+import type {EventBoardChallenge} from "@/api/manageChallenges";
 import type {ManageScoring} from "@/api/manage";
 import {SubtaskCount} from "./CatalogStats";
 import {InfrastructureIcon} from "./InfrastructureIcon";
-import {InfrastructurePopover, ScoringPopover, scoringBadge} from "./SetCardPopovers";
+import {ScoringPopover, StandSign, scoringBadge} from "./SetCardPopovers";
 
 afterEach(cleanup);
-const MIB = 1024 ** 2;
-const amount = (cpu: number, mib: number, devices: number) => ({Blocks: devices * 4, CPUMillicores: cpu, MemoryBytes: mib * MIB, Devices: devices});
-const resources: TaskResources = {Min: amount(15, 64, 1), Max: amount(500, 512, 3)} as TaskResources;
 const scoring = (extra: Partial<ManageScoring> = {}): ManageScoring => ({Mode: 1, MinPercent: 20, FloorAtPercent: 20, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, easy: 100, medium: 200, hard: 300, expert: 500}, UpdatedAt: "", ...extra});
 const task = (name: string, extra: Partial<EventBoardChallenge> = {}) => ({ID: name, Points: 300, ScoringOverride: null, Snapshot: {name, placeholders: []}, ...extra}) as unknown as EventBoardChallenge;
 
-describe("the infrastructure mark", () => {
+describe("the infrastructure and stand marks", () => {
     it("is the catalog's three-node icon in every app", () => {
         const {container} = render(<InfrastructureIcon interactive={false} />);
         expect(container.querySelector("svg.lucide-network")).not.toBeNull();
         expect(container.querySelector("svg.lucide-server")).toBeNull();
     });
 
-    it("opens the set's lab resources and the stand state", () => {
-        render(<InfrastructurePopover resources={resources} stand="notReady" />);
-        const trigger = screen.getByRole("button", {name: "Модуль з лабораторією: ресурси"});
-        expect(trigger.querySelector("svg.lucide-network")).not.toBeNull();
-        const panel = document.getElementById(trigger.getAttribute("popovertarget")!)!;
-        expect(panel.getAttribute("role")).toBe("dialog");
-        const text = panel.textContent!;
-        expect(text).toContain("15 мілі-ядер–500 мілі-ядер");
-        expect(text).toContain("64 МіБ–512 МіБ");
-        expect(text).toContain("1–3");
-        expect(text).toContain("Стенд не готовий");
+    it("marks a module's stand with the stand sign, saying its state", () => {
+        const {container} = render(<StandSign ready="notReady" />);
+        expect(screen.getByRole("img", {name: "Стенд не готовий"})).toBeTruthy();
+        expect(container.querySelector("svg.lucide-server")).not.toBeNull();
     });
 });
 

@@ -10,8 +10,8 @@ import type {Person, Team} from "./peopleModel";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Correct the address of an invitation: the invitation moves to the new address (team and captaincy stay) and the mail goes
-// again at once; the old link stops working. One field, one button.
+// Correct the address of a person who has not answered: the place moves to the new address (team and captaincy stay) and the
+// letter goes again at once; the old link stops working. One field, one button.
 export function ChangeEmailDialog({eventID, person, onClose, onDone}: {eventID: string; person: Person; onClose: () => void; onDone: () => Promise<void>}) {
     const t = useT()
     const id = useId();
@@ -70,7 +70,7 @@ export function ReplaceMemberDialog({eventID, team, person, onClose, onDone}: {e
             setError(apiErrorText(failure, t("manage.people.replace.failed")));
         } finally {setBusy(false);}
     }
-    return <ManageDialog open onOpenChange={open => {if (!open && !busy) onClose();}} title={t("manage.people.replace.title", {team: team.name})}
+    return <ManageDialog open onOpenChange={open => {if (!open && !busy) onClose();}} title={t("manage.people.replace.title")} subject={team.name}
         description={t("manage.people.replace.description", {name: person.name || person.email})} onSubmit={event => void submit(event)}
         footer={<>
             <button className="ib-btn" type="button" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>

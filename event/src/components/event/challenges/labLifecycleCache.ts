@@ -103,11 +103,20 @@ export function applySubmission(client: QueryClient, eventID: string, id: string
         const latest = rememberLab(client, "participant", eventID, result.Lab);
         rememberQuestionLab(client, "participant", eventID, id, latest);
     }
+    // The team's points and solves are counted by the server: read them again.
+    if (result.Correct) void client.invalidateQueries({queryKey: ["event-participation-stats", eventID]});
     client.setQueryData<OwnBoard>(["event-own-challenges", eventID], old => {
         if (!old) return old;
         const Challenges = !result.Correct ? old.Challenges : markSolved(old.Challenges, id, at);
         return reconcileBoard(client, "participant", eventID, {...old, Challenges});
     });
+}
+
+// A refused answer shows on the board at once; the refetch that follows brings the server's own record of it.
+export function markRefused(client: QueryClient, mode: "participant" | "moderators", eventID: string, id: string, answer: string, at: string): void {
+    const refused = (list: OwnChallenge[]) => list.map(item => item.EventChallengeID === id && !item.SolvedAt ? {...item, LastAnswer: {Answer: answer, Correct: false, At: at, ByName: ""}} : item);
+    if (mode === "participant") client.setQueryData<OwnBoard>(["event-own-challenges", eventID], old => old && {...old, Challenges: refused(old.Challenges)});
+    else client.setQueryData<OwnChallenge[]>(["event-moderators-board", eventID], old => old && refused(old));
 }
 
 export function applyModeratorSubmission(client: QueryClient, eventID: string, id: string, result: ModeratorSubmission, at: string): void {

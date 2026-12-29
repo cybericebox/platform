@@ -49,6 +49,8 @@ it.each(["guest", "participant"])("places announcements before navigation in the
     const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
     client.setQueryData(["site-banners", event.EventID], [{ID: "b1", Text: "Announcement", Level: "info", LinkURL: "", LinkLabel: "", Dismissible: false, Version: 1}]);
     const content = <p>Page content</p>;
+    // the side menu stands on the working pages only
+    route.pathname = kind === "participant" ? "/challenges" : "/";
     render(<QueryClientProvider client={client}>{kind === "guest"
         ? <GuestShell event={event} authenticated={false}>{content}</GuestShell>
         : <GuestShell event={event} authenticated participant={{event, participantInfo: {HasInfrastructureChallenges: false} as never, ownTeam: null}}>{content}</GuestShell>}

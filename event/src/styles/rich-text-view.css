@@ -30,5 +30,7 @@
 .event-rich-text-view .event-lexical__code code{padding:0;background:none;font:inherit;overflow-wrap:normal}
 .event-rich-text-view .event-lexical__link{overflow-wrap:anywhere}
 /* Keep a fitting lab address together; only addresses wider than the block wrap inside it. */
+/* The signature is as tall as the platform's line that stands there when it is empty: no space under its last paragraph. */
+.ib-footer__signature .event-rich-text-view>:last-child{margin-bottom:0}
 .event-rich-text-view a[data-event-variable]{display:inline-block;max-width:100%;vertical-align:baseline;overflow-wrap:anywhere;word-break:normal}
 .event-rich-text-view mark{padding:0 2px;border-radius:2px;background:var(--ib-warn-bg);color:var(--ib-ink)}

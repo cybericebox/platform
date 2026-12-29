@@ -1,21 +1,6 @@
 {
+  "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "esnext"
-    ],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "jsx": "react-jsx",
-    "incremental": true,
     "plugins": [
       {
         "name": "next"
@@ -24,18 +9,34 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@ui/*": [
+        "../ui/src/*"
+      ],
+      "@host/*": [
+        "./src/host/*"
       ]
-    },
-    "target": "ES2017"
+    }
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "../ui/src/**/*.ts",
+    "../ui/src/**/*.tsx"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "../ui/src/id/**",
+    "../ui/src/**/*.test.ts",
+    "../ui/src/**/*.test.tsx",
+    "../ui/src/controls/load-error.tsx",
+    "../ui/src/controls/empty-state.tsx",
+    "../ui/src/controls/load-error-block.tsx",
+    "../ui/src/controls/avatar.tsx",
+    "../ui/src/controls/page-header.tsx",
+    "../ui/src/controls/hover-tooltip.tsx"
   ]
 }

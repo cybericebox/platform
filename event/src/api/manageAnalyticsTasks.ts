@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {analyticsRequest, periodQuery, wholeEvent, type AnalyticsPeriod} from "@/api/manageAnalytics";
 
 // “Task” and “Progress” (docs/EVENT-ANALYTICS.md §6.3, §6.4):
@@ -53,7 +54,7 @@ export type AnalyticsHintGroup = z.infer<typeof hintGroupSchema>;
 export const AnalyticsTaskDetailSchema = z.object({
     Task: TaskRowSchema,
     Series: list(seriesPointSchema),
-    FailedTeams: list(z.object({TeamID: z.string(), TeamName: z.string(), Attempts: count, LastAttemptAt: z.string(), HintsOpened: count})),
+    FailedTeams: list(z.object({TeamID: z.string(), TeamName: z.string(), Attempts: count, LastAttemptAt: z.string(), HintsOpened: count, Hidden: z.boolean().optional(), Moderators: moderatorsFlag}).transform(organisersNamed("TeamName"))),
     HintEffect: z.object({With: hintGroupSchema, Without: hintGroupSchema}),
     Period: periodSchema,
     RefreshedAt: optionalTime,
@@ -86,7 +87,7 @@ export const AnalyticsScoresSchema = z.object({
 });
 export type AnalyticsScores = z.infer<typeof AnalyticsScoresSchema>;
 
-const matrixTeamSchema = z.object({TeamID: z.string(), Name: z.string(), Points: count, Solved: count});
+const matrixTeamSchema = z.object({TeamID: z.string(), Name: z.string(), Points: count, Solved: count, Hidden: z.boolean().optional(), Moderators: moderatorsFlag}).transform(organisersNamed("Name"));
 export type AnalyticsMatrixTeam = z.infer<typeof matrixTeamSchema>;
 
 export const AnalyticsMatrixSchema = z.object({

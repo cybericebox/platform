@@ -22,7 +22,7 @@ describe("the run pulse client", () => {
         expect(call().url).toBe(`${base}/run/pulse`);
         expect(pulse.Teams).toEqual({Active: 2, Total: 5});
         expect(pulse.FailedStands[0].ReasonCode).toBe("lab_failed");
-        expect(pulse).toMatchObject({SameWrongAnswers: [], Stuck: [], Unopened: [], AnswersAllowed: false, LastSolveAt: null});
+        expect(pulse).toMatchObject({Stuck: [], Unopened: [], LastSolveAt: null});
     });
 });
 

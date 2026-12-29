@@ -24,7 +24,7 @@ const broadcastSchema = z.object({
     RecipientCount: z.number().int(), SentCount: z.number().int(), FailedCount: z.number().int(),
     // Deliberately not sent (an address that takes no mail); not part of SentCount.
     SkippedCount: z.number().int().nullish().transform(value => value ?? 0),
-    Status: z.enum(["sending", "done", "failed"]).catch("sending"),
+    Status: z.enum(["sending", "done", "failed", "canceled"]).catch("sending"),
     CreatedAt: z.string(), FinishedAt: z.string().nullable(),
 });
 const pageSchema = z.object({Items: list(broadcastSchema), Total: z.number().int().nullish().transform(value => value ?? 0), NextCursor: id.nullish().transform(value => value ?? undefined)});
@@ -61,13 +61,33 @@ export function getEventBroadcasts(eventID: string, cursor: string | null, limit
     return request(eventID, `?${params}`, pageSchema);
 }
 
+// The history by page number, with a search, the statuses and a sort.
+export function getEventBroadcastsPage(eventID: string, query: {page: number; pageSize: number; search: string; statuses: string[]; sortBy: string; sortDir: "asc" | "desc"}): Promise<BroadcastPage> {
+    const params = new URLSearchParams({page: String(query.page), pageSize: String(query.pageSize), sortBy: query.sortBy, sortDir: query.sortDir});
+    if (query.search) params.set("search", query.search);
+    for (const status of query.statuses) params.append("status", status);
+    return request(eventID, `?${params}`, pageSchema);
+}
+
 export function getEventBroadcast(eventID: string, broadcastID: string): Promise<Broadcast> {
     return request(eventID, `/${encodeURIComponent(broadcastID)}`, broadcastSchema);
 }
 
 // Failures come first, so the first page is the one worth reading.
-export function getEventBroadcastDeliveries(eventID: string, broadcastID: string, page: number, pageSize: number): Promise<BroadcastDeliveryPage> {
-    return request(eventID, `/${encodeURIComponent(broadcastID)}/deliveries?page=${page}&pageSize=${pageSize}`, deliveryPageSchema);
+export function getEventBroadcastDeliveries(eventID: string, broadcastID: string, page: number, pageSize: number, status = ""): Promise<BroadcastDeliveryPage> {
+    return request(eventID, `/${encodeURIComponent(broadcastID)}/deliveries?page=${page}&pageSize=${pageSize}${status ? `&status=${status}` : ""}`, deliveryPageSchema);
+}
+
+// Stops a broadcast that is still being sent.
+export function cancelEventBroadcast(eventID: string, broadcastID: string): Promise<Broadcast> {
+    return request(eventID, `/${encodeURIComponent(broadcastID)}/cancel`, broadcastSchema, "POST", {});
+}
+
+// The recipients as a CSV file, with the chosen outcome only when one is chosen.
+export async function exportEventBroadcastDeliveries(eventID: string, broadcastID: string, status = ""): Promise<Blob> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/broadcasts/${encodeURIComponent(broadcastID)}/deliveries/export${status ? `?status=${status}` : ""}`, {credentials: "include", cache: "no-store"});
+    if (!response.ok) throw await manageApiError(response);
+    return response.blob();
 }
 
 export async function countEventBroadcastAudience(eventID: string, audience: BroadcastAudience): Promise<number> {

@@ -41,7 +41,7 @@ describe("explicit manual Lab controls", () => {
     });
     it("asks with a danger confirm, cancellation focus and a future filesystem requirement", () => {
         mount(); fireEvent.click(screen.getByRole("button", {name: "Зупинити"}));
-        expect(screen.getByText("Зупинити середовище?")).toBeTruthy();
+        expect(screen.getByText("Зупинити стенд?")).toBeTruthy();
         expect(screen.getByText(/Перед фізичною зупинкою потрібен успішний знімок файлового стану/)).toBeTruthy();
         expect(document.activeElement).toBe(screen.getByRole("button", {name: "Скасувати"}));
         expect(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Зупинити"}).className).toContain("ib-btn--danger-solid");

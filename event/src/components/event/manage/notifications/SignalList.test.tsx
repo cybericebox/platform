@@ -27,13 +27,13 @@ describe("SignalList", () => {
         render(<SignalList signals={signals} rows={rows} selected={signals[0]} canManage busy={false} ariaLabel="Листи" onSelect={onSelect} onToggle={onToggle} />);
         fireEvent.click(screen.getByRole("switch", {name: "Надсилати «Нагадування про старт» для цього заходу"}));
         expect(onToggle).toHaveBeenCalledWith("participant.event.start_reminder", true);
-        fireEvent.click(screen.getByRole("button", {name: "Запрошення надіслано"}));
+        fireEvent.click(screen.getByRole("button", {name: "Учасника додано"}));
         expect(onSelect).toHaveBeenCalledWith("participant.invitation.sent");
     });
 
     it("locks a required signal and every switch for a viewer or while busy", () => {
         const {rerender} = render(<SignalList signals={signals} rows={rows} selected={signals[0]} canManage busy={false} ariaLabel="Листи" onSelect={vi.fn()} onToggle={vi.fn()} />);
-        const locked = screen.getByRole("switch", {name: "Надсилати «Запрошення надіслано» для цього заходу"}) as HTMLInputElement;
+        const locked = screen.getByRole("switch", {name: "Надсилати «Учасника додано» для цього заходу"}) as HTMLInputElement;
         expect(locked.disabled).toBe(true);
         rerender(<SignalList signals={signals} rows={rows} selected={signals[0]} canManage={false} busy={false} ariaLabel="Листи" onSelect={vi.fn()} onToggle={vi.fn()} />);
         expect((screen.getAllByRole("switch") as HTMLInputElement[]).every(item => item.disabled)).toBe(true);

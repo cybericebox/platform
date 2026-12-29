@@ -1,7 +1,8 @@
 "use client";
 
+import {CancelChanges} from "@ui/page/CancelChanges";
 import { useT } from "@/i18n/useT"
-import {useDraftDirty, useDraftRouter as useRouter} from "@/components/event/manage/manualDraft";
+import {useDraftRouter as useRouter, useUnsavedGuard} from "@/components/event/manage/manualDraft";
 import {useRevealFirstError} from "@/components/event/manage/useRevealFirstError";
 
 import {useRef, useState, type FocusEvent} from "react";
@@ -20,8 +21,10 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {ManageFieldLabel} from "../ManageFieldLabel";
+import {TemplateNameField} from "@ui/templates/message/TemplateNameField";
+import {ManageFieldHelp} from "../ManageFieldLabel";
 import {useManager} from "../ManagerShell";
+import {TemplateFrame} from "./TemplateFrame";
 import {sameValue} from "./notificationModel";
 import {BroadcastMessageFields, BroadcastMessagePreview} from "../broadcasts/BroadcastMessageFields";
 import {templateSaveError} from "../broadcasts/SaveTemplateDialog";
@@ -33,8 +36,8 @@ type Channel = "email" | "in_app";
 
 // The templates page a custom template is opened from: its address, its title and the channel a new template starts on.
 const pages: Record<Channel, {basePath: string; title: string}> = {
-    email: {basePath: "/manage/email", title: "manage.nav.emailTemplates"},
-    in_app: {basePath: "/manage/notifications", title: "manage.nav.notificationsOnSite"},
+    email: {basePath: "/manage/notifications/templates/email", title: "manage.nav.emailTemplates"},
+    in_app: {basePath: "/manage/notifications/templates/site", title: "manage.nav.notificationsOnSite"},
 };
 
 // One custom template (a saved broadcast message, not bound to any platform action): a name and the very fields of
@@ -54,10 +57,10 @@ export function CustomTemplateEditor({templateID, channel}: {templateID?: string
     if (templateID && query.isPending) return <EventLoading event={event} label={t("manage.customTemplates.loadingOne")} />;
     if (templateID && query.isError) return <div className="event-manage-settings">{back}<EventLoadError message={t("manage.customTemplates.loadOneError")} error={query.error} onRetry={() => void query.refetch()} /></div>;
     // A saved template remounts the form only when another template is opened, never after its own save.
-    return <TemplateForm key={templateID ?? "new"} event={event} back={back} basePath={page.basePath} channel={channel} saved={query.data ?? null} />;
+    return <TemplateForm key={templateID ?? "new"} event={event} backLabel={t(page.title)} basePath={page.basePath} channel={channel} saved={query.data ?? null} />;
 }
 
-function TemplateForm({event, back, basePath, channel, saved: loaded}: {event: PublicEventInfo; back: React.ReactNode; basePath: string; channel: Channel; saved: BroadcastTemplateRecord | null}) {
+function TemplateForm({event, backLabel, basePath, channel, saved: loaded}: {event: PublicEventInfo; backLabel: string; basePath: string; channel: Channel; saved: BroadcastTemplateRecord | null}) {
     const t = useT()
     const eventID = event.EventID;
     const router = useRouter();
@@ -82,7 +85,7 @@ function TemplateForm({event, back, basePath, channel, saved: loaded}: {event: P
     };
     const reference = initial();
     const dirty = !sameValue(templateInput(form.Name, form.message), templateInput(reference.Name, reference.message));
-    useDraftDirty("custom-template", dirty);
+    const settle = useUnsavedGuard("custom-template", dirty);
     const nameError = (visible("name") ? templateNameError(form.Name) : "") || (serverName && serverName.name === form.Name ? serverName.error : "");
 
     async function save() {
@@ -104,7 +107,7 @@ function TemplateForm({event, back, basePath, channel, saved: loaded}: {event: P
             setSaved(result);
             // Edits made while saving stay; the saved values become the new reference.
             setForm(current => current === submitted ? {Name: result.Name, message: templateMessage(result)} : current);
-            if (!saved) router.replace(`${basePath}/custom/${result.ID}`);
+            if (!saved) {settle(); router.replace(`${basePath}/custom/${result.ID}`);}
         } catch (failure) {
             const errors = templateSaveError(failure);
             if (errors.name) setServerName({name: submitted.Name, error: errors.name});
@@ -122,40 +125,31 @@ function TemplateForm({event, back, basePath, channel, saved: loaded}: {event: P
             queryClient.removeQueries({queryKey: [...broadcastTemplatesKey(eventID), saved.ID], exact: true});
             toast.success(t("manage.customTemplates.deleted"));
             setConfirmDelete(false);
+            settle();
             router.push(basePath);
         } catch (failure) {
             setDeleteError(apiErrorMessage(failure instanceof ManageApiError ? failure.code : undefined, t("manage.customTemplates.error.delete")));
         } finally {setDeleting(false);}
     }
 
-    return <div className="event-manage-settings event-template-page">
-        <div className="event-template-header">
-            {back}
-            <div className="event-template-header__title"><h1>{saved ? saved.Name : t("manage.customTemplates.newTitle")}</h1><span className="ib-tag ib-tag--ok">{t("manage.customTemplates.kind.custom")}</span></div>
-            <div className="event-template-header__actions">
-                {saved && <button className="ib-btn" type="button" onClick={() => {setDeleteError(""); setConfirmDelete(true);}}><Trash2 size={15} aria-hidden="true" /> {t("manage.customTemplates.delete")}</button>}
+    return <>
+        <TemplateFrame back={basePath} backLabel={backLabel}
+            actions={<>
+                {saved && <button className="ib-icon-btn ib-btn--danger-icon" type="button" aria-label={t("manage.customTemplates.delete")} onClick={() => {setDeleteError(""); setConfirmDelete(true);}}><Trash2 size={18} aria-hidden="true" /></button>}
+                <CancelChanges dirty={dirty} disabled={saving} onCancel={() => {setForm(initial()); setFormError(""); setServerName(null); setTouched(new Set()); setAttempted(false);}} />
                 <EventButton className="ib-btn ib-btn--primary" type="button" busy={saving} busyLabel={t("common.busy.saving")} saveDirty={dirty} onClick={() => void save()}>{t("common.save")}</EventButton>
-            </div>
-        </div>
-        <p className="event-template-page__intro">{t("manage.customTemplates.editorIntro")}</p>
-        {formError && <p className="event-manage-validation" role="alert">{formError}</p>}
-        <div className="event-template-grid">
-            <div className="event-template-grid__fields" ref={fieldsRef}>
-                <div className="event-manage-field event-broadcast-template" onBlur={leave("name")}>
-                    <ManageFieldLabel title={t("manage.customTemplates.field.name")} help={t("manage.customTemplates.field.nameHelp")} htmlFor="custom-template-name" required />
-                    <input id="custom-template-name" className="event-manage-input" value={form.Name} maxLength={BROADCAST_TEMPLATE_NAME_MAX} autoComplete="off"
-                        aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "custom-template-name-error" : undefined}
-                        onChange={change => setForm(current => ({...current, Name: change.target.value}))} />
-                    {nameError && <p id="custom-template-name-error" className="event-manage-validation" role="alert">{nameError}</p>}
+            </>}
+            editor={<div className="contents" ref={fieldsRef}>
+                <div className="event-template-editor__title"><h1>{saved ? saved.Name : t("manage.customTemplates.newTitle")}</h1><span className="ib-tag ib-tag--ok">{t("manage.customTemplates.kind.custom")}</span><ManageFieldHelp title={t("manage.customTemplates.kind.custom")} help={t("manage.customTemplates.editorIntro")}/></div>
+                {formError && <p className="event-manage-validation" role="alert">{formError}</p>}
+                <div onBlur={leave("name")}>
+                    <TemplateNameField id="custom-template-name" value={form.Name} max={BROADCAST_TEMPLATE_NAME_MAX} error={nameError} onChange={Name => setForm(current => ({...current, Name}))}/>
                 </div>
                 <BroadcastMessageFields event={event} value={form.message} onChange={patch => setForm(current => ({...current, message: {...current.message, ...patch}}))}
-                    fields={{visible, leave}} idPrefix="custom-template" canLoadPresets />
-            </div>
-            <div className="event-template-grid__preview event-broadcast-preview">
-                <BroadcastMessagePreview event={event} value={form.message} />
-            </div>
-        </div>
+                    fields={{visible, leave}} canLoadPresets />
+            </div>}
+            preview={<div className="event-broadcast-preview"><BroadcastMessagePreview event={event} value={form.message} /></div>} />
         <ConfirmDialog open={confirmDelete} onCancel={() => setConfirmDelete(false)} tone="danger" title={t("manage.customTemplates.deleteTitle")} description={t("manage.customTemplates.deleteBody")}
             subject={saved?.Name} confirmLabel={t("manage.customTemplates.deleteAction")} busy={deleting} busyLabel={t("common.busy.deleting")} error={deleteError || undefined} onConfirm={() => void remove()} />
-    </div>;
+    </>;
 }

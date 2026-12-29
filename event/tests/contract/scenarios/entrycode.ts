@@ -1,6 +1,7 @@
 import {describe, it, expect} from "vitest";
 import {as, raw, data, users, COOKIE_NAME, EVENT_ID as E, type Actor} from "../lib/shim";
 import * as codes from "@/api/entryCode";
+import {getManageConfig, manageConfigInput, putManageConfig} from "@/api/manage";
 import {sendInvitations} from "@/api/manageInvites";
 import {getCurrentUser} from "@/api/clientAuth";
 import {isProfileStepRequired} from "@/api/apiErrors";
@@ -31,6 +32,9 @@ export function entrycode() {
         let person = "";
 
         it("is off until the organizer switches it on", async () => {
+            // Sign-in by code is for people in the room: an online event, the default, has none.
+            as("org");
+            await putManageConfig(E, {...manageConfigInput(await getManageConfig(E)), Venue: "onsite"});
             as("anon");
             expect(await codes.getSignInCodeEnabled()).toBe(false);
             as("org");

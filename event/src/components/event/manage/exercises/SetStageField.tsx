@@ -1,8 +1,8 @@
 "use client";
 
+import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
-import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {useState} from "react";
 import {ApiErrorCode, apiErrorText} from "@/api/apiErrors";
@@ -10,6 +10,7 @@ import {ManageApiError} from "@/api/manage";
 import {getEventExerciseAttachments, type EventExerciseAttachment} from "@/api/manageChallenges";
 import {setExerciseStage, type ManageStage} from "@/api/manageStages";
 import {EventSelect} from "@/components/ui/EventSelect";
+import {partHint, partLabel} from "@/utils/partLabel";
 
 const WHOLE_EVENT = "";
 
@@ -49,8 +50,8 @@ export function SetStageField({eventID, attachment: shownAttachment, stages, can
     const options = [
         {value: WHOLE_EVENT, label: t("manage.stages.set.whole")},
         ...stages.map(stage => stage.State === "closed" && stage.ID !== attachment.StageID
-            ? {value: stage.ID, label: t("manage.stages.set.closedOption", {name: stage.Name}), disabled: true}
-            : {value: stage.ID, label: stage.Name}),
+            ? {value: stage.ID, label: t("manage.stages.set.closedOption", {name: partLabel(stage, stages)}), description: partHint(stage), disabled: true}
+            : {value: stage.ID, label: partLabel(stage, stages), description: partHint(stage)}),
     ];
 
     function choose(value: string) {
@@ -62,7 +63,7 @@ export function SetStageField({eventID, attachment: shownAttachment, stages, can
             const wanted = shownOf()?.StageID ?? null;
             try {
                 const saved = await setExerciseStage(eventID, attachment.ID, wanted);
-                toast.success(t("manage.stages.set.saved"));
+                savedToast(t, "saved.part");
                 // Take the server's answer for this set only when no newer change of it is waiting; other sets stay as they are.
                 const shown = shownOf();
                 if (saved && shown && (shown.StageID ?? null) === wanted && JSON.stringify(saved) !== JSON.stringify(shown)) {

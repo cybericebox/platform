@@ -1,0 +1,76 @@
+/* The task page inside the example: the sizes of the prototype, drawn at real size. Colours are the event's tokens. */
+.event-sample__side{display:flex;flex-direction:column;width:240px;flex:none;min-height:0;padding:0 8px;background:var(--ib-brand);color:var(--ib-on-brand)}
+.event-sample__brand{display:flex;align-items:center;gap:10px;margin:0 -8px;padding:14px 16px 0}
+.event-sample__brand img{width:32px;height:32px;flex:none;object-fit:contain}
+.event-sample__brand>b{display:-webkit-box;overflow:hidden;font-weight:var(--ib-w-semibold);line-height:18px;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.event-sample__clock{display:grid;margin:10px 8px 0;flex:none}
+.event-sample__clock span{display:flex;align-items:center;gap:6px;color:var(--ib-on-brand-2);font-size:12px}
+.event-sample__clock b{font-size:24px;font-weight:var(--ib-w-medium);line-height:1.25;font-variant-numeric:tabular-nums}
+.event-sample__nav{position:relative;flex:1;min-height:0;margin:12px -8px 0;border-top:1px solid var(--ib-brand-line)}
+.event-sample__nav>div,.event-sample__list>div,.event-sample__task>div{position:absolute;display:flex;flex-flow:column wrap;align-content:flex-start;overflow:hidden}
+.event-sample__nav>div{inset:8px 8px 0}
+.event-sample__nav span,.event-sample__foot span{display:flex;align-items:center;gap:12px;width:100%;height:36px;flex:none;padding:0 12px;border-radius:6px}
+.event-sample__nav span.is-on{background:var(--ib-brand-active);font-weight:var(--ib-w-semibold)}
+.event-sample__side svg{width:16px;height:16px;flex:none}
+.event-sample__foot{display:none;margin:0 -8px;padding:8px;border-top:1px solid var(--ib-brand-line)}
+.event-sample__foot em{margin-left:auto;min-width:20px;border-radius:999px;background:var(--ib-on-brand);color:var(--ib-brand);font-size:12px;font-style:normal;font-weight:var(--ib-w-semibold);text-align:center}
+.event-sample__foot i{display:grid;place-items:center;width:20px;height:20px;margin-inline:-2px;border-radius:50%;background:var(--ib-on-brand);color:var(--ib-brand);font-size:11px;font-style:normal;font-weight:var(--ib-w-semibold)}
+[data-tall] .event-sample__foot{display:block}
+.event-sample__main{display:flex;flex:1;flex-direction:column;min-width:0}
+.event-sample__bar{display:none;align-items:center;gap:12px;height:56px;flex:none;padding:0 16px;background:var(--ib-brand);color:var(--ib-on-brand)}
+.event-sample__bar svg{width:20px;height:20px}
+.event-sample__head{position:relative;display:flex;align-items:center;gap:12px;height:56px;flex:none;padding:0 16px;border-bottom:1px solid var(--ib-line);white-space:nowrap}
+.event-sample__back{display:flex;align-items:center;gap:8px;padding:0 12px 0 8px;border-right:1px solid var(--ib-line);font-weight:var(--ib-w-medium);font-size:13px}
+.event-sample__back svg{width:16px;height:16px}
+.event-sample__module{min-width:0;overflow:hidden;font-size:16px;text-overflow:ellipsis}
+.event-sample__solved{margin-left:auto;color:var(--ib-dim);font-size:13px}
+.event-sample__score{font-size:16px}
+.event-sample__head>i{position:absolute;right:0;bottom:-1px;left:0;height:3px;background:linear-gradient(90deg,var(--ib-ok) 22%,var(--ib-line) 22%)}
+.event-sample__body{display:flex;flex:1;min-height:0}
+.event-sample__list{position:relative;width:296px;flex:none;border-right:1px solid var(--ib-line)}
+.event-sample__list>div{inset:12px 0 8px}
+.event-sample__list>div>span{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:40px;flex:none;margin-bottom:2px;padding:0 16px 0 24px}
+.event-sample__list>div>span::before{content:"";position:absolute;top:4px;bottom:4px;left:12px;width:4px;border-radius:2px;background:var(--ib-line)}
+.event-sample__list>div>span[data-state="ok"]::before{background:var(--ib-ok)}
+.event-sample__list>div>span[data-state="open"]{background:var(--ib-soft);font-weight:var(--ib-w-semibold)}
+.event-sample__list>div>span[data-state="open"]::before{background:var(--ib-mark)}
+.event-sample__list small{width:16px;flex:none;font-size:14px;text-align:right}
+.event-sample__list svg{width:16px;height:16px;flex:none}
+.event-sample__list em{flex:1;min-width:0;overflow:hidden;font-style:normal;text-overflow:ellipsis;white-space:nowrap}
+.event-sample__list i{width:6px;height:6px;flex:none;border-radius:50%;background:var(--ib-warn)}
+.event-sample__list b{min-width:36px;padding:0 6px;border-radius:999px;background:var(--ib-hover);color:var(--ib-dim);font-size:12px;font-weight:var(--ib-w-semibold);line-height:20px;text-align:center}
+.event-sample__list [data-state="ok"] b{background:var(--ib-ok-bg);color:var(--ib-ok)}
+.event-sample__task{position:relative;flex:1;min-width:0}
+.event-sample__task>div{inset:28px 40px 12px;right:auto;width:min(720px,calc(100% - 80px));gap:20px}
+.event-sample__task>div>*{width:100%;flex:none;margin:0}
+.event-sample__task h4{font-size:24px;font-weight:var(--ib-w-semibold);line-height:1.2}
+.event-sample__tabs{display:flex;gap:24px;border-bottom:1px solid var(--ib-line)}
+.event-sample__tabs span{height:32px;padding:0 4px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--ib-dim);font-weight:var(--ib-w-medium);line-height:28px}
+.event-sample__tabs span.is-on{border-bottom-color:var(--ib-mark);color:var(--ib-ink)}
+.event-sample__task p{font-size:15px;line-height:1.6}
+.event-sample__host{display:flex;align-items:center;gap:8px;color:var(--ib-dim)}
+.event-sample__host svg,.event-sample__files svg,.event-sample__send svg{width:16px;height:16px}
+.event-sample__host code{color:var(--ib-ink);font-family:var(--ib-mono);font-weight:var(--ib-w-semibold)}
+.event-sample__files .ib-link{display:inline-flex;align-items:center;gap:8px}
+.event-sample__answer{display:grid;gap:4px}
+.event-sample__answer>span:first-child{display:flex;justify-content:space-between;font-size:13px}
+.event-sample__answer small{color:var(--ib-dim);font-size:13px}
+.event-sample__answer>.ib-input{display:flex;align-items:center;color:var(--ib-dim);font-family:var(--ib-mono)}
+.event-sample__send{display:flex;align-items:center;justify-content:space-between}
+.event-sample__send>b{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+/* A low frame: the answer and its button are seen whole; what only frames them steps aside. */
+[data-low] .event-sample__tabs,[data-low] .event-sample__host{display:none}
+[data-low] .event-sample__head{height:44px}
+[data-low] .event-sample__task>div{inset:10px 40px 4px;gap:8px}
+[data-low] .event-sample__task h4{font-size:20px}
+[data-low] .event-sample__task p{line-height:1.4}
+[data-low] .event-sample__answer>span:first-child{display:none}
+/* Lower still (a short laptop screen): the question in one line and no file, so the answer's button stays seen. */
+[data-tiny] .event-sample__files,[data-tiny] .event-sample__task>div>div:last-child{display:none}
+[data-tiny] .event-sample__task p{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A phone's page: the bar of the site over the task, nothing beside it. */
+[data-phone] .event-sample__side,[data-phone] .event-sample__list,[data-phone] .event-sample__back,[data-phone] .event-sample__solved{display:none}
+[data-phone] .event-sample__bar{display:flex}
+[data-phone] .event-sample__score{margin-left:auto}
+[data-phone] .event-sample__task>div{inset:16px 16px 8px;width:calc(100% - 32px);gap:16px}
+[data-phone] .event-sample__task h4{font-size:20px}

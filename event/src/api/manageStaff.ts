@@ -35,6 +35,8 @@ export const staffListSchema = z.object({
     CanChange: z.boolean().catch(false),
     // The caller may pass the role of the head on.
     CanTransferHead: z.boolean().catch(false),
+    // The caller holds the right to give roles, and it waits for a second factor.
+    NeedsSecondFactor: z.boolean().catch(false),
     Roles: z.array(roleSchema).nullish().transform(value => value ?? []),
     Items: z.array(staffItemSchema).nullish().transform(value => value ?? []),
 });
@@ -67,7 +69,8 @@ export async function passHead(eventID: string, input: PassHeadInput): Promise<{
 }
 
 export const getStaff = (eventID: string) => call(eventID, "", staffListSchema);
-export type AddStaffInput = {Email: string; Role: string; Until: string | null};
+// An account chosen from the search, or an address: never both.
+export type AddStaffInput = ({Email: string} | {UserID: string}) & {Role: string; Until: string | null};
 // The answer is the same for an address with an account and for one without: nothing of it is shown.
 export const addStaff = (eventID: string, input: AddStaffInput) => call(eventID, "", anything, "POST", input).then(() => undefined);
 export const changeStaffUntil = (eventID: string, staffID: string, until: string | null) => call(eventID, `/${encodeURIComponent(staffID)}`, anything, "PATCH", {Until: until}).then(() => undefined);

@@ -12,7 +12,7 @@
 .ib-block-timeline--list .ib-block-timeline__step::before{display:none}
 .ib-block-timeline--list .ib-block-timeline__time,.ib-block-timeline--list .ib-block-timeline__label{padding-left:0;margin:0}
 @container ib-blocks (max-width:520px){.ib-block-timeline--list .ib-block-timeline__step{grid-template-columns:minmax(0,1fr);gap:var(--ib-1)}}
-.ib-block-timeline__step.is-now .ib-block-timeline__time{color:var(--ib-action)}
+.ib-block-timeline__step.is-now .ib-block-timeline__time{color:var(--ib-mark)}
 .ib-block-timeline__step.is-now .ib-block-timeline__label{color:var(--ib-ink);font-weight:var(--ib-w-medium)}
 .ib-mass .ib-block-timeline__step{border-color:var(--ib-on-brand)}
 .ib-mass .ib-block-timeline__step::before{background:var(--ib-on-brand)}

@@ -2,6 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
+import {openerOf} from "@ui/controls/opener";
 import {useId, useRef, type ReactNode, useLayoutEffect} from "react";
 import {X} from "lucide-react";
 
@@ -29,13 +30,21 @@ export function DialogModal({open, onClose, title, description, size = "sm", foo
         const dialog = ref.current;
         if (!dialog) return;
         if (open && !dialog.open) {
-            opener.current = document.activeElement;
+            opener.current = openerOf();
             dialog.showModal();
         } else if (!open && dialog.open) {
             dialog.close();
         }
     }, [open]);
     const releaseDialogLayer = useNativeDialogLayer(ref, open);
+    // Most callers drop the whole component on close, so the dialog never gets to close itself: the focus goes back here.
+    useLayoutEffect(() => {
+        const dialog = ref.current;
+        return () => queueMicrotask(() => {
+            const back = opener.current;
+            if (dialog && !dialog.isConnected && back instanceof HTMLElement && back.isConnected && document.activeElement === document.body) back.focus();
+        });
+    }, []);
     return <dialog ref={ref} className={`ib-modal event-dialog${size === "sm" ? " ib-modal--sm" : size === "lg" ? " event-dialog--lg" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleID}
         onClose={event => { if (event.target !== ref.current) return; releaseDialogLayer(); onClose(); if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus(); }}
         onCancel={event => { if (event.target !== ref.current) return; event.preventDefault(); if (closable) onClose(); }}

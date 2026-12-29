@@ -8,7 +8,8 @@ import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {createFormRule} from "@/api/manageRequirements";
 import {getManageParticipantForm} from "@/api/manageParticipantForm";
-import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type Presentation, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
+import {TasksClosingConfirm} from "../tasksClosing";
+import {chosenGates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type Presentation, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {formFields} from "@/components/event/manage/listColumns";
 import {isoOf} from "@/components/event/manage/stagesModel";
@@ -82,10 +83,18 @@ export function RuleDialog({eventID, formID, running, teamEvent, registrationMod
         };
     }
 
+    // A rule that holds the tasks while people are at them is confirmed first.
+    const [asking, setAsking] = useState(false);
     async function submit(event: FormEvent) {
         event.preventDefault();
         setTouched(true);
         if (!valid || saving) return;
+        if (running && held.includes("challenge.view")) { setAsking(true); return; }
+        await create();
+    }
+
+    async function create() {
+        setAsking(false);
         setSaving(true);
         setError("");
         setRefused({});
@@ -145,7 +154,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, registrationMod
             {teamEvent && radio("rule-subject", t("manage.requirements.rule.subject"), subject, ["person", "team"] as Subject[], setSubject, option => t(`manage.requirements.subject.${option}`))}
             {select(t("manage.requirements.rule.show"), presentation, presentationOptions, setPresentation, option => t(`manage.requirements.presentation.${option}`))}
             <div className="event-manage-field"><span className="event-manage-field__label">{t("manage.requirements.rule.holds")}</span>
-                <div className="requirements-gates">{gates.map(gate => <EventCheckbox key={gate} checked={held.includes(gate)} label={t(`manage.requirements.gate.${gate}`)} onCheckedChange={on => setHeld(current => on ? [...current, gate] : current.filter(item => item !== gate))} />)}</div>
+                <div className="requirements-gates">{chosenGates.map(gate => <EventCheckbox key={gate} checked={held.includes(gate)} label={t(`manage.requirements.gate.${gate}`)} onCheckedChange={on => setHeld(current => on ? [...current, gate] : current.filter(item => item !== gate))} />)}</div>
                 {held.length > 0 && running && <p className="requirements-note">{t("manage.requirements.rule.holdsRunning")}</p>}</div>
             {radio("rule-review", t("manage.requirements.rule.review"), review, ["auto", "organiser"] as ReviewMode[], setReview, option => t(`manage.requirements.review.${option}`))}
             <div className="event-manage-field"><label htmlFor="rule-deadline">{t("manage.requirements.rule.deadline")} <small className="requirements-optional">({t("manage.requirements.rule.optional")})</small></label>
@@ -159,5 +168,6 @@ export function RuleDialog({eventID, formID, running, teamEvent, registrationMod
                 : <EventCheckbox checked={future} onCheckedChange={setFuture} label={t("manage.requirements.rule.future")} />}
             {error && <p className="event-manage-validation" role="alert">{error}</p>}
         </div>
+        <TasksClosingConfirm open={asking} reason="form" onCancel={() => setAsking(false)} onConfirm={() => void create()} />
     </ManageDialog>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {useRef} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -28,6 +29,7 @@ export function PartNamesSetting({eventID, disabled}: {eventID: string; disabled
             try {
                 const latest = queryClient.getQueryData<ManageConfig>(key) ?? current;
                 const saved = await putManageConfig(eventID, {...manageConfigInput(latest), ShowPartNamesBeforeOpen: shown});
+                savedToast(t, "saved.partNames");
                 if (mine === version.current) queryClient.setQueryData<ManageConfig>(key, saved);
             } catch (failure) {
                 await queryClient.invalidateQueries({queryKey: key, exact: true});

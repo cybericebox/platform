@@ -4,6 +4,8 @@
 .live-canvas--light{--live-bg:#F7F7F9;--live-ink:#16152B;--live-dim:#5A5A70;--live-faint:#66667A;--live-line:#E4E4EC;--live-lead:color-mix(in srgb,#fff,var(--ev-accent-light,#211a52) 8%);--live-tile:#E4E4EC;--live-accent:var(--ev-accent-light,#211a52);--live-logo-filter:brightness(0);--live-logo-ink:rgba(22,21,43,.85)}
 /* “Classic light”: a brand band across the first grid row. */
 .live-canvas--light::before{content:"";grid-column:1/-1;grid-row:1;background:var(--ev-brand,#211a52)}
+/* The strip is the head of the screen: a screen with nothing of a head on it has none. */
+.live-canvas--light:not(:has(.live-widget--band,.live-widget--title,.live-widget--timer,.live-widget--clock))::before{display:none}
 .live-widget--band{--live-ink:#fff;--live-dim:color-mix(in srgb,var(--ev-brand,#211a52),#fff 86%);--live-faint:color-mix(in srgb,var(--ev-brand,#211a52),#fff 60%);--live-line:color-mix(in srgb,var(--ev-brand,#211a52),#fff 17%);--live-tile:color-mix(in srgb,var(--ev-brand,#211a52),#fff 13%);--live-accent:var(--ev-accent-live,#fff);--live-logo-filter:brightness(0) invert(1);--live-logo-ink:rgba(255,255,255,.88)}
 .live-widget--masked{background:var(--live-bg)}
 /* A branded screen: its own background (and picture) under every block. */
@@ -78,9 +80,6 @@
 .live-table tr.is-top td:first-child{color:var(--live-accent);font-weight:600}
 /* The last pinned row: a stronger rule above the scrolling rows. */
 /* The reader's own team: the accent tint and name; below the page it stands apart under a stronger rule. */
-.live-table tr.is-own{background:color-mix(in srgb,var(--live-accent) 18%,transparent)}
-.live-table tr.is-own td:nth-child(2){color:var(--live-accent)}
-.live-table tr.is-own-below td{border-top:2px solid var(--live-faint)}
 .live-list__pager{display:inline-flex;flex:none;align-items:center;gap:.4em}
 .live-list__pager button{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;padding:0;border:0;border-radius:.35em;background:transparent;color:var(--live-ink);cursor:pointer}
 .live-list__pager button:hover:not(:disabled){background:var(--live-tile)}
@@ -168,7 +167,7 @@
 .live-podium__tile{display:flex;flex:1 1 0;flex-direction:column;justify-content:flex-end;gap:.2em;box-sizing:border-box;min-width:0;overflow:hidden;border-radius:calc(var(--live-u) * .3);background:var(--live-tile)}
 .live-podium__tile.is-lead{background:color-mix(in srgb,var(--live-tile),var(--live-accent) 20%)}
 .live-podium__place{color:var(--live-accent);font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:600;line-height:1.2}
-.live-podium__tile strong{display:-webkit-box;overflow:hidden;font-weight:600;line-height:1.15;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+.live-podium__tile strong{flex:none;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 .live-podium__points{color:var(--live-dim);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.2}
 /* “Facts”: a large value over its label, side by side. */
 .live-facts{display:flex;flex:1;align-items:center;min-height:0;margin:0}
@@ -250,7 +249,7 @@
 .live-cards--column .live-card__body{justify-content:flex-end}
 .live-card{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);flex:1 1 0;box-sizing:border-box;min-width:0;overflow:hidden;border-radius:calc(var(--live-u) * .3);background:var(--live-tile)}
 .live-card__head{display:flex;align-items:flex-start;gap:.5em;min-width:0}
-.live-card__head strong{flex:1;min-width:0;overflow:hidden;font-weight:600;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+.live-card__head strong{display:-webkit-box;flex:1;min-width:0;overflow:hidden;font-weight:600;line-height:1.15;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
 .live-card.is-lead .live-card__head strong{color:var(--live-accent)}
 .live-card__badge{display:inline-grid;flex:none;place-items:center;min-width:1.9em;height:1.9em;padding:0 .3em;border-radius:0 0 .5em .5em;background:var(--live-accent);color:var(--live-bg);font-family:var(--font-geist-mono,ui-monospace,monospace);font-weight:700;line-height:1}
 .live-card__mark{flex:none;padding-top:.15em;line-height:1}
@@ -290,7 +289,7 @@
 .live-fullscreen--state .ib-empty__icon svg{width:max(40px,8vh);height:max(40px,8vh)}
 .live-fullscreen--state .ib-empty__text{max-width:32ch;font-size:max(20px,3.6vh)}
 .live-fullscreen--state .ib-empty__hint,.live-fullscreen--state .ib-empty__code{font-size:max(16px,2.4vh)}
-.live-fullscreen--state .ib-empty__action .ib-btn{min-height:max(36px,5vh);padding-inline:1.2em;font-size:max(15px,2.2vh)}
+.live-fullscreen--state .ib-empty__action .ib-btn{padding-inline:1.2em;font-size:max(15px,2.2vh)}
 .live-fullscreen--state .ib-error__code{font-size:max(72px,14vh)}
 .live-fullscreen--state .ib-error__title{max-width:28ch;font-size:max(22px,4.2vh)}
 .live-fullscreen--state .ib-error__text{max-width:40ch;font-size:max(16px,2.6vh)}
@@ -299,7 +298,7 @@
 .live-fullscreen--anchor .live-area{inset:auto;top:0;left:0;width:var(--live-screen-width);height:var(--live-screen-height)}
 .live-controls{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--ib-brand-line);border-radius:8px;background:var(--ib-brand);color:var(--ib-on-brand);font:14px/1.3 var(--font-geist-sans,Arial,sans-serif);transition:opacity .2s}
 .live-fullscreen.is-idle .live-controls:not(:focus-within){opacity:0;pointer-events:none}
-.live-controls button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--ib-brand-line);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.live-controls button{display:inline-flex;align-items:center;gap:6px;min-height:var(--ib-control-h);padding:0 12px;border:1px solid var(--ib-brand-line);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .live-controls button:focus-visible{outline:2px solid var(--ib-on-brand);outline-offset:2px}
 .live-controls button:hover,.live-controls button[aria-pressed="true"]{background:var(--ib-brand-hover)}
 .live-controls>span:not(.ib-tip){padding:0 6px;color:var(--ib-on-brand-3)}
@@ -355,6 +354,8 @@
 /* A phone wraps a long caption (the freeze note) instead of cutting it. */
 .live-canvas--stack .live-widget h2{height:auto!important;min-height:calc(var(--live-fs-caption) * 1.8);white-space:normal}
 .live-canvas--stack .live-list h2>span:first-child{overflow:visible}
+/* A reader's phone page: the blocks stand apart, as cards of the site. */
+.live-canvas--page{gap:var(--ib-3)}
 .live-fullscreen--stack{overflow:hidden auto}
 .live-fullscreen--stack .live-area{position:static;min-height:100%}
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

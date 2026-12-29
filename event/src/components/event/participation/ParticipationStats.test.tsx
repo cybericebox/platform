@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
     answers: {Form: {Version: 1, Enabled: false, Required: false, Document: {blocks: []}}, Answers: {}, Editable: true, Missing: [] as string[]} as unknown,
 }));
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", async importOriginal => ({...await importOriginal<object>(), useRouter: () => ({push, replace: vi.fn()}), usePathname: () => "/profile"}));
 vi.mock("next/link", () => ({default: ({href, children, ...rest}: {href: string; children: ReactNode}) => <a href={href} {...rest}>{children}</a>}));
 vi.mock("echarts-for-react", () => ({default: () => <div data-testid="chart" />}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => state.participant}));
@@ -71,67 +73,61 @@ const stats = (overrides: Partial<ParticipationStats> = {}): ParticipationStats 
 
 function view() {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    return render(<QueryClientProvider client={client}><ParticipationPage /></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><ParticipationPage section={window.location.search.includes("tab=profile") ? "profile" : "team"} /></QueryClientProvider>);
 }
 
 beforeEach(() => {
     state.participant = null; state.statsCalls = 0; state.stats = stats(); state.statsError = false; state.statsPending = false; state.members = [];
     state.answers = {Form: {Version: 1, Enabled: false, Required: false, Document: {blocks: []}}, Answers: {}, Editable: true, Missing: []};
-    window.history.replaceState(null, "", "/participation");
+    window.history.replaceState(null, "", "/participation?tab=profile");
     sessionStorage.clear();
 });
 afterEach(cleanup);
 
-it.each([["profile", 0], ["profile", 1], ["team", 0], ["team", 1]] as const)("shows the hints figure only after a hint was opened: tab=%s used=%i", async (tab, used) => {
-    window.history.replaceState(null, "", `/participation?tab=${tab}`);
-    const base = stats();
-    state.stats = stats({Me: {...base.Me, Hints: used}, Team: {...base.Team, Hints: used}});
-    state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
-    view();
-    await screen.findByText("Веб-один");
-    expect(!!screen.queryByText("Підказки", {selector: ".event-analytics-stat__label span"})).toBe(used > 0);
-});
-
 it("shows the participant their place, own figures and only their own solves, never the wrong answers", async () => {
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
     view();
-    expect(await screen.findByText("3 місце")).toBeTruthy();
-    expect(screen.getByText("Веб-один")).toBeTruthy();
+    expect(await screen.findByText("Веб-один")).toBeTruthy();
     expect(screen.queryByText("Крипто-два")).toBeNull();
-    expect(screen.getByText("Криголам")).toBeTruthy();
-    expect(screen.getByText("Успішних: 25%")).toBeTruthy();
-    expect(screen.getAllByTestId("chart").length).toBe(2);
+    // a zero says nothing: the figure is left out
+    expect(screen.queryByText("Криголами", {selector: "dt"})).toBeNull();
+    expect(screen.getByText("25%")).toBeTruthy();
+    // the place and the line of the points belong to the team page
+    expect(screen.queryByText("Місце", {selector: "dt"})).toBeNull();
+    expect(screen.queryByTestId("chart")).toBeNull();
 });
 
 it("centres the chart error in its block and retries", async () => {
-    state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
+    state.participant = {event: {...event, Participation: 0}, participantInfo: info, ownTeam: team(TeamRole.Member)};
     state.statsError = true;
     view();
-    expect((await screen.findAllByText("Не вдалося завантажити діаграму.")).length).toBe(2);
+    expect((await screen.findAllByText("Не вдалося завантажити розвʼязані завдання.")).length).toBe(1);
     expect(screen.getAllByRole("button", {name: "Спробувати ще раз"}).length).toBeGreaterThan(0);
 });
 
-it("shows the loading state in the chart blocks while the results load", async () => {
-    state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
+it("shows the loading state while the results load", async () => {
+    state.participant = {event: {...event, Participation: 0}, participantInfo: info, ownTeam: team(TeamRole.Member)};
     state.statsPending = true;
     view();
-    expect((await screen.findAllByRole("status", {name: "Завантажуємо діаграму…"})).length).toBe(2);
+    expect((await screen.findAllByRole("status", {name: "Завантажуємо розвʼязані завдання…"})).length).toBe(1);
 });
 
-it("shows the empty states before the first solve", async () => {
+it("draws no empty charts or lists before the first solve", async () => {
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
     state.stats = stats({Team: {...stats().Team, Solves: []}, Timeline: [], Solved: 0, Points: 0});
     view();
-    expect(await screen.findByText("Бали зʼявляться після першого розвʼязаного завдання.")).toBeTruthy();
-    expect(screen.getByText("Розвʼязаних завдань поки немає.")).toBeTruthy();
+    expect(await screen.findByText("25%")).toBeTruthy();
+    expect(screen.queryByTestId("chart")).toBeNull();
+    expect(screen.queryByText("Мої розвʼязання")).toBeNull();
 });
 
-it("has no tabs in individual mode and reads the whole result as the participant's own", async () => {
+it("in individual mode reads the whole result as the participant's own", async () => {
     state.participant = {event: {...event, Participation: 0}, participantInfo: info, ownTeam: null};
     view();
-    expect(await screen.findByText("Місце")).toBeTruthy();
-    expect(screen.queryByRole("tablist")).toBeNull();
     expect(await screen.findByText("Крипто-два")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    // A place stands in the rating only.
+    expect(screen.queryByText("Місце")).toBeNull();
 });
 
 it("marks the required answers still owed and opens the form from the questionnaire card", async () => {
@@ -139,7 +135,7 @@ it("marks the required answers still owed and opens the form from the questionna
     state.answers = {Form: {Version: 1, Enabled: true, Required: true, Document: {blocks: [{id: "p", type: "field", key: "phone", input: "text", label: "Телефон", required: true}]}}, Answers: {}, Editable: true, Missing: ["phone"]};
     view();
     expect((await screen.findAllByText("Заповніть", {selector: ".ib-tag"})).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", {name: "Редагувати"}));
+    fireEvent.click(screen.getByRole("button", {name: "Змінити мої дані"}));
     expect(screen.getByLabelText(/Телефон/)).toBeTruthy();
 });
 
@@ -149,26 +145,30 @@ it("gives the captain the roster with contributions, pending invitees, the link 
     state.members = [member(ME, "Олена", TeamRole.Captain, true), member(MATE, "Іван", TeamRole.Member, false), member("p1", "Марія", TeamRole.Member, false, true)];
     view();
     const roster = await screen.findByRole("region", {name: "Учасники"});
-    expect(within(roster).getByText("Очікує підтвердження")).toBeTruthy();
-    expect(within(roster).getByText("300")).toBeTruthy();
+    expect(await within(roster).findByText("Очікує підтвердження")).toBeTruthy();
+    expect(within(roster).getByText(/внесок/)).toBeTruthy();
+    expect(within(roster).getAllByText(/^\d+%$/).length).toBeGreaterThan(0);
     expect(within(roster).getAllByRole("button", {name: /^Виключити /})).toHaveLength(1);
-    expect(screen.queryByLabelText("Посилання для запрошення")).toBeNull();
     expect(screen.getByRole("button", {name: "Копіювати запрошення"})).toBeTruthy();
-    expect(screen.getByRole("button", {name: "Перевипустити"})).toBeTruthy();
-    expect(screen.getByRole("button", {name: "Розпустити команду"})).toBeTruthy();
-    expect(screen.getByText("Розвʼязав")).toBeTruthy();
-    expect(screen.getByText("Успішність")).toBeTruthy();
+    expect(screen.getByRole("button", {name: "Перевипустити посилання"})).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", {name: "Дії з командою"}), {key: "ArrowDown"});
+    expect(screen.getByRole("menuitem", {name: "Розпустити команду"})).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("menu"), {key: "Escape"});
+    expect(screen.getByRole("button", {name: "Змінити назву команди"})).toBeTruthy();
+    expect(screen.getByRole("columnheader", {name: "Хто"})).toBeTruthy();
 });
 
-it("tells a member how to ask the captain and offers only leaving", async () => {
+it("offers a member only leaving", async () => {
     window.history.replaceState(null, "", "/participation?tab=team");
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
     state.members = [member(ME, "Олена", TeamRole.Captain, false), member(MATE, "Іван", TeamRole.Member, true)];
     view();
-    expect(await screen.findByText(/Посилання-запрошення дає капітан \(Олена\)/)).toBeTruthy();
+    expect(await screen.findByText("Олена", {selector: ".event-pp-table__name"})).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Копіювати запрошення"})).toBeNull();
     expect(screen.queryByLabelText("Посилання для запрошення")).toBeNull();
-    expect(screen.queryByRole("button", {name: /^Виключити /})).toBeNull();
-    expect(screen.getByRole("button", {name: "Вийти з команди"})).toBeTruthy();
+    expect(screen.queryByRole("button", {name: /^(Виключити|Зробити капітаном)/})).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", {name: "Дії з командою"}), {key: "ArrowDown"});
+    expect(screen.getByRole("menuitem", {name: "Вийти з команди"})).toBeTruthy();
 });
 
 it("does not ask for statistics without a team: one note with the way to the team tab instead of load errors", async () => {
@@ -180,19 +180,11 @@ it("does not ask for statistics without a team: one note with the way to the tea
     expect(screen.queryByRole("button", {name: "Спробувати ще раз"})).toBeNull();
     expect(state.statsCalls).toBe(0);
     // No place or points to show without a team, not even dashes.
-    expect(screen.queryByText("Місце команди")).toBeNull();
+    expect(screen.queryByText("Місце")).toBeNull();
     fireEvent.click(screen.getByRole("button", {name: "Перейти до команди"}));
-    expect(screen.getByRole("tab", {name: /Команда/}).getAttribute("aria-selected")).toBe("true");
+    expect(push).toHaveBeenCalledWith("/team");
 });
 
-it("says «participation confirmed» once, with the date", async () => {
-    window.history.replaceState(null, "", "/participation?tab=profile");
-    state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
-    view();
-    await screen.findByText("3 місце");
-    expect(screen.getAllByText(/Участь підтверджено/)).toHaveLength(1);
-    expect(screen.getByText(/Участь підтверджено/).textContent).toMatch(/Участь підтверджено \d/);
-});
 
 it("shows a member the teammates' results although the roster comes without their account ids", async () => {
     window.history.replaceState(null, "", "/participation?tab=team");
@@ -202,6 +194,17 @@ it("shows a member the teammates' results although the roster comes without thei
     state.stats = stats({Team: {...stats().Team, Members: [{...stats().Team.Members[0], UserID: undefined as unknown as string}, stats().Team.Members[1]]}});
     view();
     const card = await screen.findByRole("region", {name: "Учасники"});
-    const row = (await within(card).findByText("Олена", {selector: "td"})).closest("tr")!;
-    expect(within(row).getByText("200")).toBeTruthy();
+    const row = (await within(card).findByText("Олена", {selector: ".event-pp-table__name"})).closest("li")!;
+    // The share is found by the name: the points of the two add up to the whole.
+    expect(within(row).getByText(/^\d+%$/)).toBeTruthy();
+});
+
+it("keeps the finished event readable and offers no roster actions", async () => {
+    window.history.replaceState(null, "", "/participation?tab=team");
+    state.participant = {event: {...event, FinishTime: "2020-01-01T00:00:00Z"}, participantInfo: info, ownTeam: team(TeamRole.Captain, {JoinCode: "secret"})};
+    state.members = [member(ME, "Олена", TeamRole.Captain, true), member(MATE, "Іван", TeamRole.Member, false)];
+    view();
+    expect(await screen.findByText("Іван", {selector: ".event-pp-table__name"})).toBeTruthy();
+    expect(screen.getByText("Захід завершено")).toBeTruthy();
+    expect(screen.queryByRole("button", {name: /^(Виключити|Зробити капітаном|Копіювати запрошення|Перевипустити|Вийти|Розпустити|Змінити назву)/})).toBeNull();
 });

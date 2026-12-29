@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 IMAGE=${IMAGE:-}
 if [ -z "$IMAGE" ]; then
   IMAGE=event-frontend:nginx-test
-  docker build -q -f deploy/Dockerfile -t "$IMAGE" . >/dev/null || exit 1
+  docker build -q -f deploy/Dockerfile -t "$IMAGE" .. >/dev/null || exit 1
 fi
 
 work=$(mktemp -d)
@@ -104,7 +104,7 @@ check "plain: default health port 8081" 200 "$(code ef-plain http://localhost:80
 check "plain: 8443 closed" 000 "$(code ef-plain -k https://localhost:8443/api/health)"
 check "plain: root page served" 200 "$(code ef-plain http://localhost:8080/)"
 check "plain: static asset cache header" "public, max-age=31536000, immutable" \
-  "$(docker exec ef-plain sh -c 'f=$(ls /app/.next/static/chunks/*.js | head -1); echo ${f#/app/.next/static/}' | xargs -I{} docker run --rm --network container:ef-plain "$tools" sh -c "curl -sI http://localhost:8080/_next/static/{} | tr -d '\r' | sed -n 's/^[Cc]ache-[Cc]ontrol: //p'")"
+  "$(docker exec ef-plain sh -c 'f=$(ls /app/event/.next/static/chunks/*.js | head -1); echo ${f#/app/event/.next/static/}' | xargs -I{} docker run --rm --network container:ef-plain "$tools" sh -c "curl -sI http://localhost:8080/_next/static/{} | tr -d '\r' | sed -n 's/^[Cc]ache-[Cc]ontrol: //p'")"
 check "plain: mode logged" "mode: http" "$(docker logs ef-plain 2>&1 | grep -m1 '^mode:')"
 check "plain: event site host served" 200 "$(code ef-plain -H 'Host: khctf.base.test' http://localhost:8080/)"
 check "plain: api host misdirected" 421 "$(code ef-plain -H 'Host: api.base.test' http://localhost:8080/)"
@@ -182,7 +182,7 @@ envs="$site -e NEXT_PUBLIC_DOMAIN=derived.test"
 mounts=
 start ef-dom
 wait_up ef-dom http://localhost:8080/api/health && ok "domain only: starts" || bad "domain only: starts"
-found() { docker exec ef-dom sh -c "grep -rlF '$1' /app/.next | head -1"; }
+found() { docker exec ef-dom sh -c "grep -rlF '$1' /app/event/.next | head -1"; }
 check "domain only: derived id host substituted" "yes" "$([ -n "$(found id.derived.test)" ] && echo yes || echo no)"
 check "domain only: derived api host substituted" "yes" "$([ -n "$(found api.derived.test)" ] && echo yes || echo no)"
 check "domain only: no placeholder left" "no" "$([ -n "$(found __NEXT_PUBLIC_)" ] && echo yes || echo no)"

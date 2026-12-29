@@ -1,5 +1,6 @@
 "use client";
 
+import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {useRef, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -33,6 +34,7 @@ export function HintsSwitch({eventID, running, canManage, onSwitched}: {eventID:
         queue.current = queue.current.then(async () => {
             try {
                 const saved = await setEventHints(eventID, enabled);
+                savedToast(t, "saved.hints");
                 waiting.current -= 1;
                 if (!waiting.current) {
                     queryClient.setQueryData<Hints>(key, saved);
@@ -50,8 +52,10 @@ export function HintsSwitch({eventID, running, canManage, onSwitched}: {eventID:
     // No task has hints: there is nothing to switch.
     if (!data || data.WithHints === 0) return null;
     return <>
-        <EventSwitch className="event-manage-form__switch event-hints-switch" checked={data.Enabled === data.WithHints} disabled={!canManage}
-            onCheckedChange={enabled => running ? setAsking(enabled) : apply(enabled)} label={label(data)} />
+        <div className="event-hints-bar">
+            <EventSwitch className="event-manage-form__switch event-hints-switch" checked={data.Enabled === data.WithHints} disabled={!canManage}
+                onCheckedChange={enabled => running ? setAsking(enabled) : apply(enabled)} label={label(data)} />
+        </div>
         <ConfirmDialog open={asking !== null} onCancel={() => setAsking(null)}
             title={t(asking ? "manage.exercises.hints.enableTitle" : "manage.exercises.hints.disableTitle")}
             description={t(asking ? "manage.exercises.hints.enableDescription" : "manage.exercises.hints.disableDescription")}

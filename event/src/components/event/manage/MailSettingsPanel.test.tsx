@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-vi.mock("next/navigation", () => ({usePathname: () => "/manage/mail", useRouter: () => ({push: () => undefined, replace: () => undefined})}));
+vi.mock("next/navigation", () => ({usePathname: () => "/manage/notifications/settings", useRouter: () => ({push: () => undefined, replace: () => undefined})}));
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
@@ -217,4 +217,56 @@ describe("Event mail: the SMTP password and the browser draft", () => {
         expect(password().value).toBe("");
         expect(JSON.stringify({...window.sessionStorage})).not.toContain("old-secret");
     });
+});
+
+describe("Event mail: the two ways of sending", () => {
+    beforeEach(() => {cleanup(); window.sessionStorage.clear();});
+
+    it("shows the server and the check only for an own SMTP", async () => {
+        mockApi(settings({SMTP: null}));
+        renderPanel();
+        expect(await screen.findByRole("radio", {name: "Пошта платформи"})).toHaveProperty("ariaChecked", "true");
+        expect(screen.queryByLabelText(/^Хост/)).toBeNull();
+        expect(screen.queryByRole("button", {name: "Перевірити підключення"})).toBeNull();
+        fireEvent.click(screen.getByRole("radio", {name: "Власний SMTP"}));
+        expect(screen.getByLabelText(/^Хост/)).toBeTruthy();
+        expect(screen.getByRole("button", {name: "Перевірити підключення"})).toBeTruthy();
+    });
+
+    it("asks before dropping a saved server, and says that a password is saved without showing one", async () => {
+        HTMLDialogElement.prototype.showModal = function () {this.setAttribute("open", "");};
+        HTMLDialogElement.prototype.close = function () {this.removeAttribute("open");};
+        mockApi(settings());
+        renderPanel();
+        expect((await screen.findByLabelText(/^Пароль/)).getAttribute("placeholder")).toBe("Збережено");
+        fireEvent.click(screen.getByRole("radio", {name: "Пошта платформи"}));
+        expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    });
+
+    it("speaks of your SMTP at the sender address only when an own SMTP is chosen", async () => {
+        mockApi(settings({SMTP: null}));
+        renderPanel();
+        await screen.findByLabelText("Адреса", {selector: "#mail-sender-address"});
+        const help = () => document.body.textContent ?? "";
+        expect(help()).not.toContain("вашого SMTP");
+        fireEvent.click(screen.getByRole("radio", {name: "Власний SMTP"}));
+        await waitFor(() => expect(help()).toContain("вашого SMTP"));
+    });
+
+    it("warns that nothing is sent when neither way is set up", async () => {
+        mockApi(settings({SMTP: null, PlatformConfigured: false}));
+        renderPanel();
+        expect((await screen.findByRole("alert")).textContent).toContain("листи не надсилаються");
+        expect(screen.getByText("Зараз не налаштована")).toBeTruthy();
+        expect(screen.queryByText("Нічого налаштовувати не треба.")).toBeNull();
+    });
+});
+
+it("offers «Скасувати» as soon as another way of sending is chosen", async () => {
+    mockApi(settings({SMTP: null}));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("radio", {name: "Власний SMTP"}));
+    fireEvent.click(screen.getByRole("button", {name: "Скасувати"}));
+    expect((screen.getByRole("radio", {name: "Власний SMTP"}) as HTMLInputElement).getAttribute("aria-checked") ?? String((screen.getByRole("radio", {name: "Власний SMTP"}) as HTMLInputElement).checked)).toBe("false");
+    expect(screen.queryByRole("button", {name: "Скасувати"})).toBeNull();
 });

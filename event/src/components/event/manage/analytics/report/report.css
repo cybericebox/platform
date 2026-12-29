@@ -1,0 +1,56 @@
+/* «Звіт»: blocks that fill the width; a row without a block gives its room to the others. */
+.event-report{display:flex;flex-direction:column;gap:var(--ib-4);min-width:0;padding-bottom:var(--ib-4)}
+.event-report__facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--ib-4);margin:0}
+.event-report__facts>div,.event-report__card{background:var(--ib-surface);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg,12px)}
+.event-report__facts>div{display:flex;flex-direction:column-reverse;padding:var(--ib-3) var(--ib-4)}
+.event-report__facts dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-report__facts dd{margin:0;font-size:24px;font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
+.event-report__row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--ib-4)}
+.event-report__row:empty{display:none}
+.event-report__row.is-wide{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.event-report__row.is-wide>:only-child{grid-column:1/-1}
+.event-report__card{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0;padding:var(--ib-4)}
+.event-report__card h2{margin:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-report__card h3{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.event-report__sub{margin:calc(-1 * var(--ib-2)) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-report__card ul,.event-report__card ol{margin:0;padding:0;list-style:none;font-size:var(--ib-fs-13)}
+.event-report__columns{display:flex;flex:1;align-items:stretch;gap:2px;min-height:180px}
+.event-report__columns li{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--ib-1);min-width:0}
+.event-report__columns i{width:min(24px,80%);border-radius:4px 4px 0 0;background:var(--ib-s1);opacity:.55}
+.event-report__columns .is-peak i{opacity:1}
+.event-report__columns b{font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular);font-variant-numeric:tabular-nums}
+.event-report__columns .is-peak b{font-weight:var(--ib-w-semibold)}
+.event-report__columns span{color:var(--ib-dim);font-size:var(--ib-fs-12);white-space:nowrap}
+.event-report__columns span{min-height:1lh}
+.event-report__moments li{display:flex;gap:var(--ib-3);padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line)}
+.event-report__moments li:last-child,.event-report__lines li:last-child{border-bottom:0}
+.event-report__moments time{flex:none;min-width:44px;font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
+.event-report__card small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-report__bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:var(--ib-2) var(--ib-3)}
+.event-report__bars li{display:contents}
+.event-report__bars b{text-align:right;font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
+.event-report__track{display:block;height:16px}
+.event-report__track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--ib-s1)}
+.event-report__lines li{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-3);padding:var(--ib-1) 0;border-bottom:1px solid var(--ib-line)}
+.event-report__lines li>:first-child{min-width:0;overflow-wrap:anywhere}
+.event-report__lines li>:last-child{flex:none;font-variant-numeric:tabular-nums}
+.event-report__legend{display:flex;flex-wrap:wrap;gap:var(--ib-1) var(--ib-4);margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-report__legend span{display:inline-flex;align-items:center;gap:var(--ib-2)}
+.event-report__legend i{width:14px}
+.event-report__map{overflow-x:auto}
+.event-report__map col.event-report__team{width:120px}
+.event-report__map table{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:2px;font-size:var(--ib-fs-12)}
+.event-report__map th{padding:0 var(--ib-1);font-weight:var(--ib-w-regular);white-space:nowrap}
+.event-report__map thead th{color:var(--ib-dim);text-align:center;vertical-align:bottom}
+.event-report__map .event-report__points{padding:0;font-variant-numeric:tabular-nums}
+/* A module's name takes up to two lines over its tasks. */
+.event-report__module{display:-webkit-box;overflow:hidden;overflow-wrap:anywhere;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* The teams stay in place while the tasks scroll under them; the outline closes the gap between the cells. */
+.event-report__map thead tr:first-child>th:first-child,.event-report__map tbody th{position:sticky;left:0;z-index:1;overflow:hidden;background:var(--ib-surface);outline:2px solid var(--ib-surface);text-align:left;text-overflow:ellipsis}
+.event-report__map td{padding:0;min-width:14px}
+.event-report__cell{display:block;height:16px;border-radius:2px;background:var(--ib-soft)}
+.event-report__map .is-roomy .event-report__cell{height:28px}
+.event-report__cell.is-solved{background:var(--ib-s1)}
+.event-report__cell.is-tried{background:var(--ib-surface);border:1.5px solid var(--ib-warn);background-image:radial-gradient(circle,var(--ib-warn) 2px,transparent 2.5px)}
+@media(max-width:900px){.event-report__row.is-wide{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.event-report__facts{grid-template-columns:repeat(2,minmax(0,1fr))}}

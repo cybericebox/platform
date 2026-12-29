@@ -1,45 +1,85 @@
-/* «Зараз»: before the start, the countdown, the running event. */
-.event-now__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:var(--ib-5);align-items:start}
-.event-now__grid.is-single{grid-template-columns:minmax(0,420px)}
-.event-now__keep{display:flex;flex-direction:column;align-items:stretch;margin-bottom:var(--ib-4);width:100%}
+/* «Головна» of the organisers' panel. Every class is described once: a second rule further down is how the page came
+   apart before (event-manage-now.test.ts keeps it so). */
+.event-manage-shell .ib-admin-shell__scroll>.event-now.event-now{max-width:none;margin-inline:0}
+.event-manage-shell .event-now{display:grid;gap:var(--ib-4);align-content:start;min-width:0}
+.event-now__card{min-width:0;padding:var(--ib-4) var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-now__card>header{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);min-height:var(--ib-control-h);margin-bottom:var(--ib-2)}
+.event-now__card h2{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-now__all{display:inline-flex;align-items:center;gap:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-now__aside{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+
+/* What now: the state, the clock and the line of the event, from the left over the whole card. */
+.event-now__status{display:flex;flex-direction:column;align-items:stretch;gap:var(--ib-3)}
+.event-now__state{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-now__state a{color:inherit}
+.event-now__big{color:var(--ib-ink);font-size:40px;line-height:1.1;font-weight:700;overflow-wrap:anywhere}
+.event-now__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-now__keep{width:100%}
 .event-now__keep button{width:100%;white-space:normal;text-align:left}
-.event-now__next{margin:var(--ib-4) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-14)}
-.event-now__blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-5);margin-top:var(--ib-5)}
-.event-now__blocks .event-now__block{align-content:start;gap:0}
-.event-now__blocks .event-now__blockhead{padding-bottom:var(--ib-4)}
-.event-now__blocks .event-now__row:last-child{padding-bottom:0}
-.event-now__blockhead{display:flex;align-items:center;gap:var(--ib-3)}
-.event-now__blockaction{margin-left:auto}
-.event-now__row{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-4);padding:var(--ib-3) 0;border-top:1px solid var(--ib-line)}
-.event-now__row b{display:block;font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
-.event-now__row small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
-.event-now__issue{display:flex;gap:var(--ib-3);align-items:flex-start;padding:var(--ib-3) 0;border-top:1px solid var(--ib-line)}
-.event-now__issue .ib-icon{width:18px;height:18px;flex:none;margin-top:2px;color:var(--ib-warn)}
-.event-now__issue b{display:block;font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
-.event-now__issue small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-now__ok{display:flex;align-items:center;gap:var(--ib-2);margin:0;color:var(--ib-ok)}
-.event-now__side h2{margin:0 0 var(--ib-3);font-size:var(--ib-fs-16)}
-.event-now__side dl{display:grid;grid-template-columns:auto 1fr;gap:var(--ib-2) var(--ib-4);margin:0 0 var(--ib-5)}
-.event-now__side dt{color:var(--ib-dim)}
-.event-now__side dd{margin:0;text-align:right}
-.event-now__schedule{margin:0 0 var(--ib-4)}
-.event-now__start{width:100%;min-height:48px}
-.event-now__countdown{align-items:center;text-align:center;min-height:320px;justify-content:center;gap:var(--ib-4)}
+.event-now__next{display:none;margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-now__line{position:relative;height:40px}
+.event-now__line>i{position:absolute;left:0;top:5px;width:100%;height:4px;border-radius:2px;background:var(--ib-line)}
+.event-now__line>i.is-filled{background:var(--ib-action)}
+.event-now__line ol{margin:0;padding:0;list-style:none}
+.event-now__line li{position:absolute;top:0;left:calc(var(--at) * (100% - 14px));width:14px}
+.event-now__line b{display:block;width:14px;height:14px;box-sizing:border-box;border:3px solid var(--ib-line);border-radius:50%;background:var(--ib-surface)}
+.event-now__line li.is-reached b{border-color:var(--ib-action)}
+.event-now__line span{position:absolute;top:20px;left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-now__line li.is-start span{left:0;transform:none}
+.event-now__line li.is-end span{left:auto;right:0;transform:none}
+
+/* A part that waits for its button while the event runs, and the countdown of a start. */
+.event-now__part{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
+.event-now__part b{margin-left:auto;font-size:var(--ib-fs-24)}
+.event-now__countdown{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-4);min-height:320px;text-align:center}
 .event-now__countdown p{margin:0;color:var(--ib-dim)}
 .event-now__number{font-size:120px;line-height:1;color:var(--ib-ink)}
-.event-now__strip{display:flex;gap:var(--ib-8);padding:var(--ib-4) 0;border-top:1px solid var(--ib-line);border-bottom:1px solid var(--ib-line);margin-bottom:var(--ib-4)}
-.event-now__strip small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-now__strip b{display:block;white-space:nowrap;font-size:var(--ib-fs-32);font-weight:var(--ib-w-medium);color:var(--ib-ink)}
-.event-now__bar{display:flex;gap:var(--ib-3);flex-wrap:wrap}
 .event-now__extend{display:flex;flex-direction:column;gap:var(--ib-4)}
-.event-now__check{display:flex;gap:var(--ib-2);align-items:center}
 .event-now__newend{margin:0;color:var(--ib-ink)}
-@media (max-width:900px){.event-now__grid,.event-now__grid.is-single{grid-template-columns:minmax(0,1fr)}.event-now__side{order:-1}.event-now__blocks{grid-template-columns:minmax(0,1fr)}.event-now__number{font-size:88px}.event-now__strip{gap:var(--ib-5);flex-wrap:wrap}}
-@media (max-width:480px){.event-now__strip b{font-size:var(--ib-fs-24)}}
 
-.event-now__issue a{color:inherit;text-decoration:none}.event-now__issue a:hover b{text-decoration:underline}
-.event-now__rowaction{display:inline-flex;align-items:center;gap:var(--ib-2);flex:none}
-.event-now__more{margin:var(--ib-3) 0 0;font-size:var(--ib-fs-13)}
-.event-now__more a{color:var(--ib-dim)}
-/* The running event above the card of a part that waits for its button. */
-.event-now__bar + .event-now__grid,.event-now__grid + .event-now__blocks{margin-top:var(--ib-4)}
+/* What needs the organiser beside the numbers. */
+.event-now__row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--ib-4);align-items:stretch}
+.event-now__attention{display:flex;flex-direction:column;min-height:252px}
+.event-now__issue{display:flex;gap:var(--ib-3);align-items:center;min-height:56px;padding:var(--ib-3) 0;border-top:1px solid var(--ib-line);color:inherit;text-decoration:none}
+.event-now__rows>.event-now__issue:first-child{border-top:0}
+.event-now__issue:hover{background:var(--ib-soft);color:inherit;text-decoration:none}
+.event-now__sign{display:grid;flex:none;width:28px;height:28px;place-items:center;border-radius:50%;background:var(--ib-warn-bg);color:var(--ib-warn)}
+.event-now__sign.is-quiet{background:var(--ib-soft);color:var(--ib-dim)}
+.event-now__sign .ib-icon{width:18px;height:18px}
+.event-now__what{display:grid;flex:1;min-width:0}
+.event-now__what b{color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-now__what small{display:-webkit-box;overflow:hidden;color:var(--ib-dim);font-size:var(--ib-fs-13);-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.event-now__go{flex:none;color:var(--ib-dim)}
+/* A row that says what to do has its button, and a reason that is read whole. */
+.event-now__action{flex:none}
+.event-now__issue:has(.event-now__action) small{-webkit-line-clamp:none}
+.event-now__calm{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-2);margin:0;color:var(--ib-ok)}
+.event-now__prep{display:flex;flex-direction:column;gap:var(--ib-2);margin:auto 0 0;padding-top:var(--ib-3);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-now__progress{display:block;width:100%;height:4px;overflow:hidden;border-radius:2px;background:var(--ib-soft)}
+.event-now__progress span{display:block;height:100%;background:var(--ib-action)}
+.event-now__attention>.event-now__progress{flex:none;margin-bottom:var(--ib-2)}
+.event-now__tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-4);margin:0}
+.event-now__tiles>div{display:flex;flex-direction:column-reverse;justify-content:center}
+.event-now__tiles>div:last-child:nth-child(odd){grid-column:1/-1}
+.event-now__tiles dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-now__tiles dd{margin:0;color:var(--ib-ink);font-size:26px;font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
+
+/* The two short tables. */
+.event-now__pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--ib-4);align-items:stretch}
+.event-now__pair:empty{display:none}
+.ib-table.event-now__table td{white-space:normal;overflow-wrap:anywhere}
+.ib-table.event-now__table:not(.event-now__table--named) tr>:first-child{width:1%;white-space:nowrap}
+.ib-table.event-now__table--named tr>:first-child{width:55%}
+
+@media(max-width:900px){
+  .event-now__row2{grid-template-columns:minmax(0,1fr)}
+  .event-now__attention{min-height:0}
+  /* A narrower line has room for the names of its two ends only: the next moment stands under it in words. */
+  .event-now__next{display:block}
+  .event-now__line li:not(.is-start):not(.is-end) span{display:none}
+}
+@media(max-width:640px){
+  .event-now__big{font-size:32px}
+  .event-now__issue:has(.event-now__action){display:grid;grid-template-columns:28px minmax(0,1fr)}
+  .event-now__issue>.event-now__action{grid-column:2;justify-self:start}
+}

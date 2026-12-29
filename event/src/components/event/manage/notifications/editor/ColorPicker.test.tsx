@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { ColorPicker } from "./ColorPicker"
+import { ColorPicker } from "@ui/templates/editor/ColorPicker"
 import { eventBrandColors } from "./brandColors"
 
 afterEach(cleanup)

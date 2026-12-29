@@ -8,8 +8,8 @@ vi.mock("@/utils/origins", () => ({adminOrigin: "", exercisesOrigin: "", idOrigi
 const getCurrentUser = vi.fn();
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => getCurrentUser(), profilePictureUrl: () => "", getCatalogAccess: async () => false}));
 // the bar over the screen has its own tests
-vi.mock("@/components/user-menus/InboxButton", () => ({InboxButton: () => null}));
-vi.mock("@/components/user-menus/AccountMenu", () => ({AccountMenu: () => null}));
+vi.mock("@ui/user-menus/InboxButton", () => ({InboxButton: () => null}));
+vi.mock("@ui/user-menus/AccountMenu", () => ({AccountMenu: () => null}));
 const auth = vi.hoisted(() => ({signOut: vi.fn()}));
 vi.mock("@/api/authAPI", () => auth);
 vi.mock("@/utils/signInRedirect", () => ({signInRedirectTarget: () => "#signed-out"}));

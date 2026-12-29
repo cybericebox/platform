@@ -23,7 +23,7 @@ vi.mock("@/api/participantEventInfo", () => ({getParticipantEventInfo: async () 
 vi.mock("@/api/participantChallenges", async importOriginal => { const original = await importOriginal<typeof import("@/api/participantChallenges")>(); return {...original, getOwnBoard: async () => {
     server.asked.push(Date.now());
     const {ParticipantChallengeError} = original;
-    if (!started()) throw new ParticipantChallengeError(403, 71108);
+    if (!started()) throw new ParticipantChallengeError(403, 1108);
     return {
     Challenges: [challengeSchema.parse({ID: "00000000-0000-4000-8000-000000000901", EventChallengeID: "00000000-0000-4000-8000-000000000001", Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, ModuleName: "Група"})],
     Stages: [], ServerNow: new Date().toISOString(), CurrentStage: null, NextOpensAt: null, NextChangeAt: null,
@@ -94,7 +94,7 @@ it("keeps waiting while the server has not started, whatever the browser clock s
     await pass(60_000);
     expect(task()).toBeNull();
     expect(failure()).toBeNull();
-    expect(document.querySelector(".event-waiting")).toBeTruthy();
+    expect(document.querySelector('.event-scene[data-kind="before"]')).toBeTruthy();
     expect(server.asked.length).toBeLessThanOrEqual(8);
 });
 

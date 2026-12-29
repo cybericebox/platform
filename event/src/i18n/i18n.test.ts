@@ -6,12 +6,16 @@
  * (4) t() interpolates vars and falls back to the key.
  */
 import {describe, expect, it} from "vitest"
-import en from "../../messages/en.json"
-import uk from "../../messages/uk.json"
-import errorsEn from "../../messages/errors.en.json"
-import errorsUk from "../../messages/errors.uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import {errorsEn, errorsUk} from "./errorTexts";
 import {t, tPlural} from "./t"
 import {apiErrorMessage} from "./apiError"
+
+const en = { ...common_en, ...own_en }
+const uk = { ...common_uk, ...own_uk }
 
 const placeholders = (value: string) => [...value.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort()
 
@@ -61,7 +65,7 @@ describe("t", () => {
 
 describe("apiErrorMessage", () => {
   it("maps a known code to the uk message", () => {
-    expect(apiErrorMessage(1707, "fallback")).toBe((errorsUk as Record<string, string>)["1707"])
+    expect(apiErrorMessage(1707, "fallback")).toBe(errorsUk["1707"])
   })
 
   it("falls back for unknown or missing codes", () => {

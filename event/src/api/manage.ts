@@ -1,6 +1,8 @@
+import {envelopeData} from "@/api/envelopeData";
 import {attemptLimit} from "@/api/attemptLimit";
 import {confirmable} from "@/api/stepUp";
 import {z} from "zod";
+import {uploadWithProgress} from "@ui/controls/upload-with-progress";
 import {readApiError, readRetryAfter} from "@/api/apiErrors";
 import {EventThemeSchema} from "@/types/eventTheme";
 import {ContentDocumentSchema, ContentValueSchema, ContentRichTextSchema, type ContentDocument} from "@/types/eventContent";
@@ -36,8 +38,11 @@ export const ManageConfigSchema = z.object({
     MaxTeams: optionalLimit,
     // Admin-owned at event creation; read-only for moderators.
     InfrastructureAllowed: z.boolean().nullish().transform(value => value ?? false),
+    // Where the event takes place. Absent from an older server; a PUT without it keeps the saved one.
+    Venue: z.enum(["online", "onsite", "hybrid"]).optional().catch(undefined),
     AllowPseudonyms: z.boolean().nullish().transform(value => value ?? false),
     ShowDifficulty: z.boolean().nullish().transform(value => value ?? true),
+    ShowTags: z.boolean().nullish().transform(value => value ?? false),
     // reward (default): unlocked hints reduce the solve's reward; balance: charged at unlock.
     HintChargeMode: z.enum(["reward", "balance"]).catch("reward"),
     // Wrong flag submissions allowed per team and task; null = unlimited. A task can override it.
@@ -56,25 +61,32 @@ export const ManageConfigSchema = z.object({
     FinishCountdownMode: z.enum(["before_end", "from_start"]).catch("before_end"),
     Theme: themeSchema,
     // How the participant board is drawn: the list of big tasks, or the questions as tiles in groups. Absent: the list.
-    BoardView: z.enum(["list", "tiles"]).catch("list").optional(),
+    BoardView: z.enum(["list", "tiles", "columns"]).catch("list").optional(),
     UpdatedAt: z.string(),
 });
 
 export type ManageConfig = z.infer<typeof ManageConfigSchema>;
 type CountdownKey = "ShowStartCountdown" | "ShowFinishCountdown" | "FinishCountdownMinutes" | "FinishCountdownMode";
 // The countdown fields are optional: a PUT without them keeps the saved values.
-export type ManageConfigInput = Omit<ManageConfig, "EventID" | "Theme" | "UpdatedAt" | "InfrastructureAllowed" | "LabPolicy" | "FooterSignature" | "BoardView" | "ShowPartNamesBeforeOpen" | CountdownKey> & Partial<Pick<ManageConfig, CountdownKey | "BoardView" | "ShowPartNamesBeforeOpen">> & {LabPolicy?: LabPolicy};
+export type ManageConfigInput = Omit<ManageConfig, "EventID" | "Theme" | "UpdatedAt" | "InfrastructureAllowed" | "LabPolicy" | "FooterSignature" | "BoardView" | "ShowPartNamesBeforeOpen" | CountdownKey> & Partial<Pick<ManageConfig, CountdownKey | "BoardView" | "ShowPartNamesBeforeOpen">> & {
+    LabPolicy?: LabPolicy;
+    // Sent with one save: the number of ready teams the organizer agreed to leave outside new size limits.
+    ConfirmedTeamsLosing?: number;
+    // With it: the organiser's text to the captains of those teams.
+    CaptainsMessage?: string;
+};
 
 // Every config PUT sends the full input so no setting is silently reset.
 export function manageConfigInput(config: ManageConfig): ManageConfigInput {
     return {
         ...(config.LabPolicy ? {LabPolicy: config.LabPolicy} : {}),
+        ...(config.Venue ? {Venue: config.Venue} : {}),
         Participation: config.Participation, Registration: config.Registration,
         ScoreboardVisibility: config.ScoreboardVisibility, ParticipantsVisibility: config.ParticipantsVisibility,
         PreviewDescription: config.PreviewDescription, PreviewPicture: config.PreviewPicture,
         MaxTeamSize: config.MaxTeamSize, MinTeamSize: config.MinTeamSize, MaxTeams: config.MaxTeams,
         AllowPseudonyms: config.AllowPseudonyms,
-        ShowDifficulty: config.ShowDifficulty, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, TaskRevealMode: config.TaskRevealMode,
+        ShowDifficulty: config.ShowDifficulty, ShowTags: config.ShowTags, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, TaskRevealMode: config.TaskRevealMode,
     };
 }
 export type ManageThemeInput = Pick<ManageConfig["Theme"], "Brand" | "Accent">;
@@ -90,11 +102,18 @@ export const ManageLifecycleSchema = z.object({
     FinishAt: z.string().nullable(),
     WithdrawAt: z.string().nullable(),
     Status: z.enum(["not_published", "published", "started", "finished", "withdrawn"]).catch("not_published"),
+    // The publication waits: something required is missing (the codes of the server's publication gate).
+    PublishHeld: z.boolean().nullish().transform(value => value ?? false),
+    PublishMissing: z.array(z.string()).nullish().transform(value => value ?? []),
+    // The window the platform gave the event, read only. Absent from an older backend.
+    AccessFrom: z.string().nullish(),
+    AccessUntil: z.string().nullish(),
     UpdatedAt: z.string(),
     Infrastructure: z.object({HasDynamicLabs: z.boolean(), LaboratoriesAvailable: z.boolean(), RequiresVPN: z.boolean(), CanStart: z.boolean(), Reason: z.string().nullable().optional()}),
 });
 export type ManageLifecycle = z.infer<typeof ManageLifecycleSchema>;
-export type ManageLifecycleInput = Pick<ManageLifecycle, "JoinPolicy" | "PublishAt" | "StartAt" | "FinishAt" | "WithdrawAt">;
+// The start and the end of the event are its parts'; they are saved with the schedule (api/manageStages).
+export type ManageLifecycleInput = Pick<ManageLifecycle, "JoinPolicy" | "PublishAt" | "WithdrawAt">;
 
 // The difficulties of the points table, easiest first.
 export const POINTS_LEVELS = ["elementary", "easy", "medium", "hard", "expert"] as const;
@@ -123,7 +142,7 @@ export const ManageContentSchema = z.object({
     Live: z.unknown(),
     Variables: z.record(z.string(), ContentValueSchema),
 });
-export type ManageContent = z.infer<typeof ManageContentSchema>;
+export type ManageContent = z.infer<typeof ManageContentSchema> & {Version?: string};
 const PageVisibilitySchema = z.union([z.literal(0), z.literal(1), z.literal(2)]);
 // The event site has one menu: a page is in the navbar (1) or nowhere (0).
 const PageNavigationSchema = z.union([z.literal(0), z.literal(1)]);
@@ -141,6 +160,8 @@ export const ManagePageSchema = z.object({
     NavigationOrder: z.number().int(),
     Draft: ManagePageDraftSchema.nullable().default(null),
     PublishedAt: z.string().nullable().default(null),
+    // The moment of the last write: the version an editor's text is made against.
+    UpdatedAt: z.string().optional(),
 });
 export type ManagePage = z.infer<typeof ManagePageSchema>;
 export type ManagePageInput = z.infer<typeof ManagePageDraftSchema>;
@@ -167,9 +188,12 @@ export async function manageApiError(response: Response): Promise<ManageApiError
 
 // InfrastructureAllowed is the admin's creation-time decision; it gates “Stands”.
 // CanExport: CSV exports and report downloads (owner, write moderators, platform admins; never a viewer).
+// Inactive: the rights the caller holds that wait for a second factor.
 // Keys: the event keys the caller holds (absent from an older backend: then CanManage decides).
-const accessSchema = z.object({CanManage: z.boolean(), CanExport: z.boolean(), InfrastructureAllowed: z.boolean().nullish().transform(value => value ?? false), Keys: z.array(z.string()).optional()});
+const accessSchema = z.object({CanManage: z.boolean(), CanExport: z.boolean(), InfrastructureAllowed: z.boolean().nullish().transform(value => value ?? false), Keys: z.array(z.string()).optional(), Inactive: z.array(z.string()).nullish().transform(value => value ?? [])});
 const nameSchema = z.object({Name: z.string()});
+
+const ifMatch = (version?: string): Record<string, string> => version ? {"If-Match": version} : {};
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
     const api = requireApiOrigin();
@@ -184,8 +208,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
     const response = await confirmable(() => !scope ? send() : method === "GET" ? versionedRead(eventID, scope, send) : versionedWrite(eventID, scope, send));
     if (!response.ok) throw await manageApiError(response);
     if (response.status === 204) return schema.parse(undefined);
-    const envelope = z.object({Data: schema}).parse(await response.json());
-    return envelope.Data;
+    return envelopeData(schema, await response.json());
 }
 
 // Which versioned object a path reads or writes; the server keeps the schedule and the scoring on the event itself, and the
@@ -219,11 +242,12 @@ export const putManageAppearance = async (eventID: string, input: ManageAppearan
     return result;
 };
 
-export async function uploadManageBrandDraft(eventID: string, kind: "preview" | "logo" | "favicon", file: File): Promise<string> {
+export async function uploadManageBrandDraft(eventID: string, kind: "preview" | "logo" | "favicon", file: File, onProgress?: (percent: number) => void): Promise<string> {
     const api = requireApiOrigin();
     const body = new FormData();
     body.append("file", file);
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/brand-drafts/${kind}`, {
+    const url = `${api}/api/events/${encodeURIComponent(eventID)}/manage/brand-drafts/${kind}`;
+    const response = onProgress ? await uploadWithProgress(url, body, onProgress) : await fetch(url, {
         method: "POST", credentials: "include", cache: "no-store", body,
     });
     if (!response.ok) throw await manageApiError(response);
@@ -287,7 +311,14 @@ export const getManageLifecycle = (eventID: string) => request(eventID, "lifecyc
 export const putManageLifecycle = (eventID: string, input: ManageLifecycleInput) => request(eventID, "lifecycle", ManageLifecycleSchema, "PUT", input);
 export const getManageScoring = (eventID: string) => request(eventID, "scoring", ManageScoringSchema);
 export const putManageScoring = (eventID: string, input: ManageScoringInput) => request(eventID, "scoring", ManageScoringSchema, "PUT", input);
-export const getManageContent = (eventID: string) => request(eventID, "content", ManageContentSchema);
+// The main page has a version of its own (the ETag of the read): a write sends the one the editor started from.
+export const getManageContent = async (eventID: string): Promise<ManageContent> => {
+    const api = requireApiOrigin();
+    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/content`, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
+    if (!response.ok) throw await manageApiError(response);
+    const content = z.object({Data: ManageContentSchema}).parse(await response.json()).Data;
+    return {...content, Version: response.headers?.get("ETag") ?? ""};
+};
 export const getManageContentVariables = (eventID: string) => request(eventID, "content/variables", ContentVariableCatalogSchema);
 export const getManagePage = async (eventID: string, slug: string) => {
     const api = requireApiOrigin();
@@ -302,20 +333,35 @@ export const getManagePages = (eventID: string) => request(eventID, "pages", lis
 // Create and save store a draft; only publish makes the page (with its settings
 // and navbar place) public.
 export const createManagePage = (eventID: string, page: ManagePageInput) => request(eventID, "pages", ManagePageSchema, "POST", page);
-export const saveManagePageDraft = (eventID: string, pageID: string, page: ManagePageInput) => request(eventID, `pages/${encodeURIComponent(pageID)}`, ManagePageSchema, "PUT", page);
+// `base`: the moment of the page the editor's text was started from. A page read again meanwhile never lends its newer
+// version to older text.
+export const saveManagePageDraft = (eventID: string, pageID: string, page: ManagePageInput, base?: string) => {
+    if (base) rememberVersion(eventID, `page:${pageID}`, versionOfTime(base));
+    return request(eventID, `pages/${encodeURIComponent(pageID)}`, ManagePageSchema, "PUT", page);
+};
 export const publishManagePage = (eventID: string, pageID: string) => request(eventID, `pages/${encodeURIComponent(pageID)}/publish`, ManagePageSchema, "POST");
 export const discardManagePageDraft = (eventID: string, pageID: string) => request(eventID, `pages/${encodeURIComponent(pageID)}/draft`, z.undefined(), "DELETE");
 export const deleteManagePage = (eventID: string, pageID: string) => request(eventID, `pages/${encodeURIComponent(pageID)}`, z.undefined(), "DELETE");
-export const publishManageLanding = (eventID: string) => request(eventID, "content/landing/publish", z.undefined(), "POST");
+export async function publishManageLanding(eventID: string, version?: string): Promise<void> {
+    const api = requireApiOrigin();
+    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/content/landing/publish`, {
+        method: "POST", credentials: "include", cache: "no-store", headers: {Accept: "application/json", ...ifMatch(version)},
+    });
+    if (!response.ok) throw await manageApiError(response);
+}
+// Takes the main page off the site: there is none then, and its text stays as the draft.
+export const unpublishManageLanding = (eventID: string) => request(eventID, "content/landing/publish", z.undefined(), "DELETE");
 export const discardManageLandingDraft = (eventID: string) => request(eventID, "content/landing/draft", z.undefined(), "DELETE");
 
 // Saves the landing draft; the site keeps the published landing until publish.
-export async function putManageLanding(eventID: string, document: ContentDocument): Promise<void> {
+/** Writes the draft of the main page; answers with its new version. */
+export async function putManageLanding(eventID: string, document: ContentDocument, version?: string): Promise<string> {
     const api = requireApiOrigin();
     const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/content/landing`, {
         method: "PUT", credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", "Content-Type": "application/json"},
+        headers: {Accept: "application/json", "Content-Type": "application/json", ...ifMatch(version)},
         body: JSON.stringify({Document: document}),
     });
     if (!response.ok) throw await manageApiError(response);
+    return response.headers?.get("ETag") ?? "";
 }

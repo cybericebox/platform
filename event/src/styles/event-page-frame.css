@@ -11,7 +11,6 @@
 .ib-admin-shell__scroll>.ib-error:only-child{min-height:100%}
 .event-page-content{display:flex;flex:1 0 auto;flex-direction:column}
 .event-page-content>:last-child{flex:1 0 auto}
-.event-page-content>.event-private-preview-banner:last-child{flex:none}
 .event-page-content .ib-board__empty,.event-challenges__countdown{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center}
 /* The event footer is the platform credit alone. */
 .ib-footer--event .ib-footer__org>span:first-child{margin:0}
@@ -25,13 +24,26 @@
 .event-forms-page{max-width:none;margin:0}
 .event-results{max-width:none;margin:0;padding:0}
 .event-participation{max-width:none;margin:0}
-.event-private-preview-banner{padding:.75rem max(var(--ib-6),calc((100% - 1280px) / 2 + var(--ib-6)))}
+.event-identity:not([hidden]){display:contents}
+/* The list of the «view as» line opens over the public navbar under it. */
+[data-radix-popper-content-wrapper]:has(>.event-view-as__menu){z-index:var(--ib-z-popover,1000)!important}
+/* Every participant page carries its name, in one place: the column of the organizers' pages. */
+.event-page-title{width:100%;max-width:688px;margin:0 auto;padding-top:var(--ib-8)}
+.event-page-title--phone{display:none}
+/* A page about one team or person has one heading, their name; the page's own name is a quiet line above it. */
+/* The working pages of a participant: the shared head over the whole width; on a phone the bar names the page. */
+.event-participant-shell :is(.event-challenges,.event-participation,.event-results-head)>.ib-page-header{margin-bottom:var(--ib-4)}
+@media(max-width:767px){.event-participant-shell :is(.event-challenges,.event-participation,.event-results-head)>.ib-page-header .ib-page-header__heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .event-participant-shell :is(.event-challenges,.event-participation,.event-results-head)>.ib-page-header:not(:has(.ib-page-header__actions)){margin:0}}
+@media(max-width:600px){
+  .event-page-title{padding-top:var(--ib-2)}
+  .event-page-title--phone{display:block;padding:var(--ib-4) var(--ib-4) 0}
+}
 @media(max-width:760px){
   .event-page-content{padding:var(--ib-6) var(--ib-4) var(--ib-10)}
   .event-page-content:has(.ib-blocks){padding:0}
-  .event-landing,.event-page-content>.ib-blocks{padding:var(--ib-4) 0 var(--ib-8)}
+  .event-landing,.event-page-content>.ib-blocks{padding:0 0 var(--ib-8)}
   .event-landing>.ib-blocks{padding:0}
-  .event-private-preview-banner{padding-inline:var(--ib-4)}
   .ib-footer--event .ib-footer__inner{padding-inline:var(--ib-4)}
 }
 @media(max-width:600px){.event-join-banner{margin:0 0 var(--ib-4)}.event-join-page{padding:0}.event-join-card{padding:var(--ib-5)}}
@@ -49,12 +61,12 @@
   .ib-footer--event .ib-footer__links{row-gap:0;column-gap:var(--ib-4)}
 }
 
-/* A compact site-wide test-mode bar; optional registration choices live in its one menu. */
-.event-private-preview-banner.event-participant-preview{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:var(--ib-3);padding-block:var(--ib-2);min-height:48px}
-.event-participant-preview__title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-view-as__choice{display:inline-flex;align-items:center;gap:var(--ib-1);height:var(--ib-control-h);padding:0 var(--ib-2);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-ink);font:var(--ib-w-semibold) var(--ib-fs-13)/1 var(--ib-font);cursor:pointer;white-space:nowrap}
+.event-view-as__choice:hover{background:var(--ib-hover)}
+/* Shown as it is, takes nothing. */
 .event-participant-preview__trigger{flex:none;color:inherit}
-/* While a dialog carries its own copy of the menu (registration), the bar's copy under it is inert: hide it, not a dead button. */
-body:has(dialog[open] .event-participant-preview__trigger) .event-participant-preview>.event-participant-preview__trigger{visibility:hidden}
+/* While a dialog carries its own copy of the menu (registration), the window's copy under it is inert: hide it, not a dead button. */
+body:has(dialog[open] .event-participant-preview__trigger) .event-tool-window .event-participant-preview__trigger{visibility:hidden}
 .event-participant-preview__menu{min-width:min(240px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:var(--radix-dropdown-menu-content-available-height);overflow:auto;z-index:100}
 .event-participant-preview__option{display:flex;align-items:center;gap:var(--ib-2)}
 .event-participant-preview__option>svg{width:16px;height:16px;flex:none}

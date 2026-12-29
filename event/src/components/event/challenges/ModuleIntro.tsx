@@ -7,7 +7,6 @@ import {previewModuleFileUrl} from "@/api/participantPreview";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {richTextHasContent} from "@/components/event/content/richTextState";
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
-import {ModuleCover} from "@/components/event/ModuleCover";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {labChallenge, type BigTask} from "./bigTaskModel";
 import {descriptionValues} from "./descriptionValues";
@@ -15,14 +14,16 @@ import {ChallengeModal} from "./ChallengeModal";
 
 export type TaskModalProps = Omit<ComponentProps<typeof ChallengeModal>, "challenge" | "stage" | "inline" | "labOnly" | "lead" | "onIntro" | "onClose" | "onOpeningChange">;
 
-// The first screen of a module: its cover, the legend, the files of the whole module and its stand. It is read, not
+// The first screen of a module: the legend (a picture stands inside the author's text), the files of the whole module and its stand. It is read, not
 // solved: it counts for nothing and holds no task back.
-export function ModuleIntro({task, stages, modal, onStart}: {task: BigTask; stages: BoardStage[]; modal: TaskModalProps; onStart: () => void}) {
+export function ModuleIntro({task, stages, modal}: {task: BigTask; stages: BoardStage[]; modal: TaskModalProps}) {
     const t = useT()
     const preview = useParticipantPreview(modal.eventID);
     const isPreview = modal.mode === "preview" || preview.active;
     const lab = labChallenge(task);
-    const fileUrl = (fileID: string) => isPreview ? previewModuleFileUrl(modal.eventID, task.key, fileID) : moduleFileUrl(modal.eventID, task.key, fileID);
+    // «View as participant» has no test selection behind the module: its files are the event's own.
+    const sample = isPreview && !task.challenges[0]?.PreviewSelectionID;
+    const fileUrl = (fileID: string) => isPreview && !sample ? previewModuleFileUrl(modal.eventID, task.key, fileID) : moduleFileUrl(modal.eventID, task.key, fileID);
     const placeholders = task.storyPlaceholders ?? [];
     // The legend and the files of the module; its values come from the stand below, and read «—» until it runs.
     const legend = ({variables, links, openVariables}: Parameters<NonNullable<ComponentProps<typeof ChallengeModal>["lead"]>["render"]>[0]) => <>
@@ -35,15 +36,9 @@ export function ModuleIntro({task, stages, modal, onStart}: {task: BigTask; stag
         </section>}
     </>;
     return <section className="event-intro" aria-labelledby="event-intro-title">
-        <h2 className="ib-cmodal__title" id="event-intro-title" tabIndex={-1}>{t("challenges.intro.title")}</h2>
-        {task.coverURL
-            // A picture of the organizer's: the box gives its size.
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img className="event-intro__cover" src={task.coverURL} alt="" referrerPolicy="no-referrer" />
-            : <span className="event-intro__drawn"><ModuleCover cover={task.cover} title={task.title} /></span>}
+        <h2 className="ib-cmodal__title ib-sr" id="event-intro-title" tabIndex={-1}>{t("challenges.intro.title")}</h2>
         {lab
             ? <ChallengeModal {...modal} inline labOnly lead={{placeholders, render: legend}} challenge={lab} stage={stages.find(item => item.ID === lab.StageID) ?? null} onClose={() => undefined} />
             : legend({...descriptionValues(placeholders, undefined), openVariables: {}})}
-        <button type="button" className="ib-btn ib-btn--primary event-intro__start" onClick={onStart}>{t("challenges.intro.start")}</button>
     </section>;
 }

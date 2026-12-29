@@ -1,0 +1,28 @@
+/* «Add a block»: a wide dialog, the list at the left, the chosen block at the right. */
+.event-dialog.event-dialog--lg:has(.event-block-picker){width:min(1120px,calc(100vw - 2 * var(--ib-4)));max-width:none}
+.event-block-picker{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--ib-5);height:min(640px,calc(100dvh - 200px));min-width:0}
+.event-block-picker__side{display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--ib-3);min-height:0}
+.event-block-picker__side>input{padding-inline:var(--ib-3)}
+.event-block-picker__list{overflow:auto;min-height:0}
+.event-block-picker__list p{margin:var(--ib-3) 0 var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.event-block-picker__list [role="group"]:first-child p{margin-top:0}
+.event-block-picker__list [role="option"]{display:flex;align-items:center;gap:var(--ib-2);width:100%;min-height:var(--ib-control-h);padding:0 var(--ib-2);border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-14);text-align:left;cursor:pointer}
+/* The pointer only marks the row under it; a press or a key chooses. */
+.event-block-picker__list [role="option"]:hover{background:var(--ib-soft)}
+/* One of many: the chosen one has a filled dot in its own column. */
+.event-block-picker__list [role="option"]::before{content:"";flex:none;width:6px;height:6px;border-radius:50%}
+.event-block-picker__list [role="option"][aria-selected="true"]{background:var(--ib-soft)}
+.event-block-picker__list [role="option"][aria-selected="true"]::before{background:var(--ib-action)}
+.event-block-picker__view{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ib-2);min-width:0;min-height:0}
+.event-block-picker__view h3{margin:0;font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-block-picker__view p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-14)}
+.event-block-picker__view ul{list-style:disc;display:flex;flex-wrap:wrap;gap:var(--ib-1) var(--ib-5);margin:0;padding-left:var(--ib-4);font-size:var(--ib-fs-13)}
+.event-block-picker__stage.event-manage-content__preview-window{flex:1;align-self:stretch;min-height:0;max-height:none;overflow:auto}
+.event-block-picker__results{width:100%;min-width:0}
+.event-block-picker .event-block-picker__back{display:none}
+@media(max-width:700px){
+.event-block-picker{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 180px)}
+.event-block-picker.is-opened .event-block-picker__side,.event-block-picker:not(.is-opened) .event-block-picker__view{display:none}
+.event-block-picker .event-block-picker__back{display:inline-flex}
+.event-dialog:has(.event-block-picker:not(.is-opened)) .ib-modal__foot{display:none}
+}

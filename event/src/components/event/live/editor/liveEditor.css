@@ -1,9 +1,6 @@
 /* Live editor (/manage/live): toolbar, palette of widget previews, the scaled
    screen, and the settings panel (screen or selected widget). */
-.event-live-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-4)}
-.event-live-editor__heading{display:flex;justify-content:space-between;align-items:center;gap:var(--ib-3);flex-wrap:wrap}
-.event-live-editor__heading h1{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-24)}
-.event-live-editor__title{display:flex;align-items:center;gap:var(--ib-2)}
+.event-live-editor{display:flex;flex-direction:column;min-width:0}
 .event-live-editor__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--ib-2);flex-wrap:wrap;margin-left:auto}
 .event-live-editor__status{display:inline-flex;align-items:center;gap:var(--ib-2);padding-right:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-live-editor__status.is-problem{color:var(--ib-danger)}
@@ -11,13 +8,8 @@
 .event-live-field__label{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3}
 
 /* Scenes: one tab per event state, its name over its status (“now”, “own”, “as “In progress””). */
-/* The state tabs: a one-line segmented control in the toolbar row, at the height of its fields. */
-.event-live-scenes__tabs{display:flex;flex-wrap:wrap;align-self:flex-end;gap:2px;max-width:100%;padding:3px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-seg-bg,var(--ib-paper));scrollbar-width:none}
-/* The mode select is as wide as its longer option. */
-/* Wide enough for «Один екран для всіх станів». */
-.event-live-editor__tool--mode .event-select{width:auto;min-width:16rem}
-/* Row 1: the screen mode and the state tabs; row 2: templates, copy, grid, undo. */
-.event-live-editor__break{flex-basis:100%;height:0}
+/* The state tabs: a one-line segmented control above the canvas. */
+.event-live-scenes__tabs{display:flex;flex-basis:100%;flex-wrap:wrap;gap:2px;max-width:100%;padding:3px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-seg-bg,var(--ib-paper));scrollbar-width:none}
 .event-live-scene-cell{position:relative;display:inline-flex}
 .event-live-scene{padding:6px var(--ib-3);border:1px solid transparent;border-radius:var(--ib-r);background:transparent;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-14,14px);font-weight:var(--ib-w-semibold,600);line-height:1.2;white-space:nowrap;cursor:pointer}
 .event-live-scene-cell.is-now .event-live-scene{padding-right:calc(var(--ib-3) + 12px)}
@@ -27,11 +19,11 @@
 /* The live state's dot (owner's choice); its hit area is larger than the dot for a tap. */
 .event-live-scene__now{position:absolute;top:50%;right:4px;width:20px;height:20px;transform:translateY(-50%);cursor:help}
 .event-live-scene__now::after{content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;border-radius:50%;background:var(--ib-ok);transform:translate(-50%,-50%)}
-.event-live-editor__toolbar{display:flex;align-items:flex-start;gap:var(--ib-3);flex-wrap:wrap}
-.event-live-editor__tool{display:flex;align-items:center;gap:var(--ib-1);min-width:0}
-.event-live-editor__tool>.event-brand-field__head{flex:none;white-space:nowrap}
-.event-live-editor__tool .event-select{width:170px}
-.event-live-editor__template{align-self:start;white-space:nowrap}
+/* The screen's choices at the top of the settings column: each a label over its control. */
+.event-live-editor__tools{display:grid;gap:var(--ib-3);min-width:0}
+.event-live-editor__tool{display:grid;gap:var(--ib-1);min-width:0}
+.event-live-editor__tool .event-select{width:100%}
+.event-live-editor__template{justify-content:center;white-space:nowrap}
 .event-live-editor__applied{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 /* “Layout template” dialog: a grid of live template cards. */
 .event-dialog:has(.event-live-templates){--ib-modal-w:820px}
@@ -55,8 +47,17 @@
 .event-live-editor__custom-grid input{width:72px}
 .event-live-editor__custom-grid small{color:var(--ib-danger);font-size:var(--ib-fs-12)}
 
-.event-live-editor__workspace{display:grid;grid-template-columns:220px minmax(0,1fr) 360px;gap:var(--ib-3);align-items:start;min-width:0}
-.event-live-editor__palette,.event-live-editor__properties{display:grid;align-content:start;gap:var(--ib-2);min-width:0;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
+/* Three columns without boxes, told apart by lines. */
+/* Palette, screen and settings are white cards with the page's own air around them and between them. */
+.event-live-editor__workspace{display:grid;gap:var(--ib-6);grid-template-columns:200px minmax(0,1fr) 280px;align-items:stretch;min-width:0;padding:0 var(--ib-6) var(--ib-6)}
+.event-live-editor__palette,.event-live-editor__properties{display:grid;align-content:start;gap:var(--ib-2);min-width:0;padding:var(--ib-3) var(--ib-4)}
+/* The blocks and the settings are white cards on the ground of the page. */
+.event-live-editor__palette,.event-live-editor__properties{border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+/* A part of the column is headed as a section of a form, one size with the page editor's. */
+.event-live-settings .event-live-group>h3{font-size:var(--ib-fs-13)}
+/* One size for every label of the settings column, as in any form. */
+.event-live-editor__properties label,.event-live-editor__properties .ib-help-label,.event-live-editor__properties .event-brand-field__head,.event-live-editor__properties .event-manage-field__label{font-size:var(--ib-fs-13)}
+.event-live-editor__palette-head{display:flex;align-items:center;gap:var(--ib-1)}
 
 .event-live-editor__palette h2{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16)}
 .event-live-editor__palette>p{margin:0 0 var(--ib-1,4px);color:var(--ib-dim);font-size:var(--ib-fs-12)}
@@ -65,12 +66,14 @@
 .event-live-palette-item:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
 .event-live-palette-item:active{cursor:grabbing}
 .event-live-palette-item:disabled{opacity:.5;cursor:not-allowed}
-.event-live-palette-item>span:last-child{display:grid;gap:1px;min-width:0}
-.event-live-palette-item b{font-weight:var(--ib-w-medium,500)}
-.event-live-palette-item small{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3}
-.event-live-palette-group{display:grid;gap:6px}
-.event-live-palette-group h3{margin:var(--ib-2) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold,600);letter-spacing:.04em;text-transform:uppercase}
-.event-live-palette-search{width:100%}
+.event-live-palette-item{width:100%}
+.event-live-palette-item b{min-width:0;font-weight:var(--ib-w-medium,500)}
+.event-live-palette-tip{display:grid;min-width:0}
+.event-live-group{display:grid;gap:var(--ib-2);min-width:0}
+.event-live-group>h3{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-live-group__body{display:grid;gap:var(--ib-3);min-width:0}
+.event-live-palette-group .event-live-group__body{gap:6px}
+.event-live-palette-group>h3{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-live-palette-preview{display:grid;justify-items:center;gap:var(--ib-2)}
 .event-live-palette-preview p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-live-palette-preview .event-live-palette-preview__blocked{color:var(--ib-warn)}
@@ -92,8 +95,8 @@
 .live-mini__view--light{background:#F7F7F9}
 .live-mini__native{position:absolute;top:0;left:0;display:block;transform-origin:0 0}
 
-.event-live-editor__stage{display:grid;gap:var(--ib-2);min-width:0;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
-.event-live-editor__stage-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);flex-wrap:wrap}
+.event-live-editor__stage{display:grid;align-content:start;gap:var(--ib-2);min-width:0}
+.event-live-editor__stage-head{display:flex;align-items:center;justify-content:flex-start;gap:var(--ib-2) var(--ib-3);flex-wrap:wrap}
 .event-live-editor__formats{display:flex;align-items:center;gap:var(--ib-2);flex-wrap:wrap}
 /* Shape tabs use the segmented look; the selected tab is raised like a pressed button. */
 .event-live-editor__formats .ib-seg>button[aria-selected="true"]{background:var(--ib-raised);border-color:var(--ib-line);color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
@@ -102,7 +105,6 @@
 .event-live-editor__stage-note{color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums}
 /* “Preview”: the target resolution of the preview (K1). */
 .event-live-editor__preview{display:flex;align-items:center;gap:var(--ib-2)}
-.event-live-editor__preview>span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-live-editor__stage-meta{position:relative;display:flex;align-items:center;justify-content:space-between;gap:var(--ib-2);min-height:24px;flex-wrap:wrap}
 /* Text warnings: a counter by the stage; the list opens on demand, so the canvas does not move. */
 .event-live-editor__warnings-toggle{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid var(--ib-warn);border-radius:999px;background:var(--ib-warn-bg);color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-12);cursor:pointer}
@@ -129,7 +131,7 @@
 .event-live-field .event-brand-field__head>label,.event-live-field .event-brand-field__head>span:first-child{min-width:0;overflow-wrap:anywhere}
 .event-live-field .event-brand-help{flex:none}
 .event-live-field>small{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35}
-.event-live-field .event-select,.event-live-field input,.event-live-field textarea{width:100%}
+.event-live-field .event-select,.event-live-field input:not([type="file"]),.event-live-field textarea{width:100%}
 .event-live-field textarea{min-height:calc(3lh + 14px);max-height:60vh;resize:vertical}
 .event-live-brand-image{display:flex;align-items:center;gap:var(--ib-3)}
 .event-live-brand-image__preview{display:grid;place-items:center;width:96px;height:54px;overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm,6px);background:var(--ib-panel)}
@@ -174,7 +176,7 @@
 .event-live-logo-row__name small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 
 .event-live-themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-2)}
-.event-live-theme{display:grid;gap:6px;justify-items:start;padding:6px;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-12);text-align:left;cursor:pointer}
+.event-live-theme{display:grid;gap:6px;justify-items:center;min-width:0;overflow:hidden;padding:6px;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-ink);font:inherit;font-size:var(--ib-fs-12);text-align:left;cursor:pointer}
 .event-live-theme:hover{border-color:var(--ib-dim)}
 .event-live-theme[aria-checked="true"]{border-color:var(--ib-action);outline:1px solid var(--ib-action)}
 .event-live-theme:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
@@ -212,11 +214,12 @@
   .event-live-editor__workspace{grid-template-columns:220px minmax(0,1fr)}
   .event-live-editor__properties{grid-column:1/-1}
 }
+/* Below the three columns the page scrolls as a whole. */
+@media(max-width:1100px){.event-manage-shell .ib-admin-shell__scroll>.event-page-line~.event-live-editor{flex:none}}
 @media(max-width:760px){
-  .event-live-editor__workspace{grid-template-columns:minmax(0,1fr)}
+  .event-live-editor__workspace{grid-template-columns:minmax(0,1fr);gap:var(--ib-4);padding:0 var(--ib-4) var(--ib-4)}
   /* E8: on a phone the editor previews and publishes; building happens on a wider screen. */
   .event-live-editor__palette,.event-live-editor__note{display:none}
-  .event-live-editor__stage{padding:6px}
   .event-live-editor__actions{margin-left:0}
   .event-live-scene{min-width:0}
 }
@@ -251,8 +254,7 @@
    scrolls. The palette and the settings scroll by themselves; the screen takes
    the room left in the middle column and is always seen whole. */
 @media(min-width:1101px){
-  .event-live-editor{height:calc(var(--ib-shell-h,100dvh) - var(--ib-topbar-h,56px) - var(--ib-6) * 2);grid-template-rows:auto auto minmax(0,1fr);gap:var(--ib-3)}
-  .event-live-editor__workspace{grid-template-columns:240px minmax(0,1fr) 340px;align-items:stretch;min-height:0}
+  .event-live-editor__workspace{flex:1;grid-template-columns:clamp(200px,17vw,260px) minmax(0,1fr) clamp(300px,24vw,360px);grid-template-rows:minmax(0,1fr);min-height:0}
   .event-live-editor__palette,.event-live-editor__properties{min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .event-live-editor__stage{display:flex;flex-direction:column;min-height:0;overflow:hidden}
   .event-live-editor__screen-box{flex:1 1 0;min-height:0;container-type:size;align-content:center}
@@ -260,33 +262,109 @@
 }
 
 /* The settings tabs of a block: one row over the panel. */
-.event-live-settings__tabs{margin-bottom:var(--ib-2)}
+/* Four names do not fit a narrow column in one row: they wrap, none is cut. */
+.event-live-settings__tabs{margin-bottom:var(--ib-2);flex-wrap:wrap}
 .event-live-settings__panel{display:grid;gap:var(--ib-3)}
 
-/* “Screen”: the select of the event's screens and the actions on the open one, in the header. */
-.event-live-screens{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ib-2);min-width:0}
-.event-live-screens__label{color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-live-screens .event-select{width:auto;min-width:12rem;max-width:20rem}
-.event-live-screens>.event-manage-validation{flex-basis:100%}
-
-/* A compact editor (owner, 2026-10-22): one header row (title, screen, status,
-   undo and the icon actions, “Publish”), one toolbar row with the labels
-   beside their fields, the screen at the top of its column. */
-.event-live-editor__heading{flex-wrap:nowrap}
-.event-live-editor__heading>.event-live-screens{margin-right:auto}
+@container ib-admin-shell (max-width:767px){.event-live-editor__status:not(.is-problem){display:none}}
 .event-live-editor__actions{flex-wrap:nowrap}
-.event-live-editor__toolbar{align-items:center;row-gap:var(--ib-2)}
-.event-live-editor__toolbar .event-live-scenes__tabs{align-self:center}
-.event-live-editor__toolbar>.event-live-editor__history{margin-left:auto}
+.event-live-screens__busy{display:inline-flex;align-items:center;gap:6px;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-live-editor__stage-meta{gap:var(--ib-2);justify-content:flex-start}
 .event-live-editor__stage-meta>.event-live-editor__warnings-toggle{margin-left:auto}
-@media(min-width:1101px){.event-live-editor__screen-box{align-content:start}}
 .event-live-palette-item b{overflow-wrap:anywhere}
-.event-live-palette-item small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
 /* The «⋯» menu of the screen: its actions, the delete one in the danger colour. */
-.event-live-screens__menu{min-width:220px}
+.event-live-screens__menu{min-width:220px;max-height:var(--radix-dropdown-menu-content-available-height)}
 .event-live-screens__menu .ib-listbox__opt{display:flex;align-items:center;gap:8px}
 .event-live-screens__danger{color:var(--ib-danger)}
 .event-live-screens__separator{height:1px;margin:4px 0;background:var(--ib-line)}
 .event-live-screens__note{margin:2px 10px 4px;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-live-screens__busy{display:inline-flex;align-items:center;gap:6px;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+
+/* The editor's one row stands in the line of the page: the name is told by the header and the menu. */
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-live-editor)>.event-page-line>.event-page-line__name{position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-live-editor)>.event-page-line>.event-page-line__actions{flex:1 1 0;min-width:0}
+.event-live-editor__actions{flex:1;min-width:0}
+.event-live-editor__lead{display:flex;flex:1;align-items:center;gap:var(--ib-2);min-width:0}
+.event-live-editor__lead>.ib-btn{flex:none}
+.event-live-editor__pick{min-width:0}
+.event-live-editor__pick .event-select{width:100%}
+.event-live-editor__pick--screen{flex:0 1 220px}
+.event-live-editor__format{flex:0 1 170px}
+.event-live-editor__preview{flex:0 1 112px}
+.event-live-editor__lead>.event-live-editor__stage-meta{flex:0 1 auto;flex-wrap:nowrap;min-width:0}
+.event-live-editor__stage-note{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-live-editor__lead .event-live-editor__warnings-toggle{margin-left:0;white-space:nowrap}
+.event-live-editor__lead .event-live-editor__warnings{left:0;right:auto;width:min(560px,80vw)}
+@media(max-width:1365px){.event-live-editor__lead .event-live-editor__stage-note{display:none}}
+.event-live-editor__stage-head:empty{display:none}
+/* The palette is two narrow columns: the picture over the name. */
+.event-live-editor__palette .event-live-palette-group .event-live-group__body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.event-live-editor__palette .event-live-palette-tip,.event-live-editor__palette .event-live-palette-tip>*{min-width:0}
+.event-live-editor__palette .event-live-palette-item{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;width:100%;height:100%;gap:4px;padding:4px 2px;font-size:11px;line-height:1.25;text-align:center}
+.event-live-editor__palette{padding-inline:var(--ib-2)}
+.event-live-editor__properties{--panel-px:var(--ib-3);--panel-pt:var(--ib-3);padding-inline:var(--ib-3)}
+.event-live-editor__palette .event-live-palette-item b{overflow-wrap:break-word}
+.event-live-editor__palette .event-live-palette-item .live-mini{width:100%!important}
+.event-live-editor__stage-head>.event-live-scenes__tabs{flex-basis:100%}
+.event-live-editor__actions .event-live-editor__project{display:none}
+/* A tablet: the choices take a row of their own, the state and the publishing the next one. */
+@container ib-admin-shell (min-width:768px) and (max-width:1023px){
+  .event-live-editor__actions{flex-wrap:wrap;padding-block:var(--ib-2)}
+  .event-live-editor__lead{flex:1 1 100%;flex-wrap:wrap}
+  .event-live-editor__pick--screen{flex:1 1 200px}
+}
+/* A phone only looks at the screen and sends it to a projector: nothing is edited there. */
+@media(max-width:760px){
+  .event-live-editor__properties,.event-live-editor__publish{display:none}
+  .event-live-editor__actions .event-live-editor__project{display:inline-flex}
+  .event-live-editor__screen-box{pointer-events:none}
+}
+@container ib-admin-shell (max-width:767px){
+  .event-manage-shell .ib-admin-shell__scroll:has(>.event-live-editor)>.event-page-line>.event-page-line__actions{flex:none}
+  .event-live-editor__lead{flex-wrap:wrap}
+  .event-live-editor__pick--screen{flex:1 1 calc(100% - var(--ib-control-h) - var(--ib-6))}
+  .event-live-editor__format{flex:1 1 140px}
+}
+
+/* The list of screens: a row per screen, its «⋯» shown on hover and focus (always where there is no hover). */
+.event-live-list__head{display:flex;align-items:center;gap:var(--ib-3)}
+.event-live-list{margin:0;padding:0;list-style:none;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface);overflow:hidden}
+.event-live-list__row{position:relative;display:grid;grid-template-columns:200px minmax(0,1fr) 220px 160px var(--ib-control-h);align-items:center;gap:var(--ib-4);padding:var(--ib-3) var(--ib-4)}
+.event-live-list__row+.event-live-list__row{border-top:1px solid var(--ib-line)}
+.event-live-list__row:hover{background:var(--ib-paper)}
+.event-live-list__thumb{display:grid;place-items:center;width:200px;height:112px;border-radius:var(--ib-r-sm);overflow:hidden}
+.event-live-list__thumb .event-block-state{min-height:0;padding:0}
+.event-live-list__name{display:grid;justify-items:start;gap:4px;min-width:0}
+/* The whole row opens the screen; «⋯» lies above. */
+.event-live-list__open{color:var(--ib-ink);font-weight:600;font-size:var(--ib-fs-16);overflow-wrap:anywhere;text-decoration:none}
+.event-live-list__open::after{content:"";position:absolute;inset:0}
+.event-live-list__link{display:inline-flex;align-items:center;gap:4px;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-list__link.is-expired{color:var(--ib-danger)}
+.event-live-list__state{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-list__kind{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-live-list__mark{display:inline-flex;justify-self:start;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold);white-space:nowrap}
+.event-live-list__seen{display:grid;justify-items:start;gap:4px}
+.event-live-list__own{position:relative;font-size:var(--ib-fs-12)}
+/* A screen of another shape stands whole inside the frame, its edges drawn. */
+.event-live-list__thumb .live-mini{background:var(--ib-soft);outline:0}
+.event-live-list__thumb .live-mini__view{outline:1px solid var(--ib-line);outline-offset:-1px}
+.event-live-list__mark.is-on{background:var(--ib-action);color:var(--ib-on-action)}
+.event-live-list__more{position:relative;opacity:0}
+.event-live-list__row:hover .event-live-list__more,.event-live-list__row:focus-within .event-live-list__more,.event-live-list__more[data-state=open]{opacity:1}
+@media(hover:none){.event-live-list__more{opacity:1}}
+.event-live-list__note{margin:var(--ib-2) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* A tablet: the name keeps its room beside the picture, the state and the mark stand under it. */
+@container ib-admin-shell (min-width:641px) and (max-width:999px){
+  .event-live-list__row{grid-template-columns:200px minmax(0,1fr) var(--ib-control-h)}
+  .event-live-list__thumb{grid-row:span 3}
+  .event-live-list__name,.event-live-list__state,.event-live-list__seen{grid-column:2}
+  .event-live-list__more{grid-column:3;grid-row:1}
+}
+@media(max-width:640px){
+  .event-live-list__row{grid-template-columns:96px minmax(0,1fr) var(--ib-control-h);gap:var(--ib-3);padding:var(--ib-3)}
+  .event-live-list__thumb{width:96px;height:54px;grid-row:span 3}
+  .event-live-list__thumb .live-mini{zoom:.48}
+  .event-live-list__name{grid-column:2}
+  .event-live-list__state,.event-live-list__seen{grid-column:2}
+  .event-live-list__more{grid-column:3;grid-row:1}
+}

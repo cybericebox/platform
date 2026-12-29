@@ -15,6 +15,7 @@ import {settingsAttrs} from "@/utils/settings";
 import {PREVIEW_COOKIE, parsePreviewCookie} from "@/utils/previewCookie";
 import {getPublicEventInfo, PublicEventError} from "@/api/publicEventInfo";
 import {getGrantedEvent} from "@/api/grantedEvent";
+import {getPublicNavigationPages} from "@/api/publicNavigation";
 import {loadFailure} from "@/utils/loadFailure";
 import {ChunkRecovery} from "@/components/ChunkRecovery";
 import {CHUNK_RECOVERY_BOOT_SCRIPT} from "@/lib/chunkRecovery";
@@ -33,6 +34,7 @@ import {PageScrollbar} from "@/components/ui/PageScrollbar";
 import {IdentityConfirmDialog} from "@/components/event/IdentityConfirmDialog";
 import {SecondFactorNeededDialog} from "@/components/event/SecondFactorNeededDialog";
 import {nonceScript} from "@/utils/csp";
+import {themeVars} from "@/utils/themeVars";
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await serverT();
@@ -121,15 +123,12 @@ export default async function RootLayout({
     // has no event to wait for, so it keeps the platform mark.
     const brandUnknown = !known && !unavailable && !failure;
     const logoSource = known ? resolveEventLogoURL(known.LogoURL) : null;
+    // A visitor with no sign of a session reads what a guest reads at once: the links of the bar come with the page.
+    const guestPages = !signedIn && event && !serverPath.startsWith("/manage") && serverPath !== "/live" ? await getPublicNavigationPages(event.EventID) : undefined;
     // The logo is in the HTML from the first byte; the preload starts its fetch before the markup is parsed.
     if (logoSource) preload(logoSource, {as: "image"});
     const theme = known?.Theme;
-    const themeStyle = theme ? {
-        "--ev-brand": theme.Brand,
-        "--ev-accent-light": theme.AccentLight,
-        "--ev-accent-dark": theme.AccentDark,
-        "--ev-accent-live": theme.AccentLive,
-    } as React.CSSProperties : undefined;
+    const themeStyle = theme ? themeVars(theme) as React.CSSProperties : undefined;
     return (
         <html lang={lang} className={`${GeistSans.variable} ${GeistMono.variable}`} style={themeStyle} {...settingsAttrs()} suppressHydrationWarning>
         <head>
@@ -144,10 +143,12 @@ export default async function RootLayout({
         <LanguageProvider lang={lang}>
         <Providers>
             <EventBrandProvider logoURL={brandUnknown ? null : known?.LogoURL ?? ""} faviconURL={known?.FaviconURL} name={known?.Name ?? ""} persist={!event && !!known}>
-            <AppShell signedIn={signedIn} previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
+            <AppShell signedIn={signedIn} guestPages={guestPages} previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
                 {/* One boundary for every page, not one per route (no app/loading.tsx): the crest covers the first load of the
                     site only, and on the way to another page the one on the screen stays until the next is ready. */}
-                <Suspense fallback={<EventLoading full label={t("shell.loadingEvent")} />}>{children}</Suspense>
+                {/* Without a session the page is written in place, not streamed behind the loader: a guest, a search
+                    engine and a slow network get the contents in the first HTML. */}
+                {signedIn ? <Suspense fallback={<EventLoading full label={t("shell.loadingEvent")} />}>{children}</Suspense> : children}
             </AppShell>
             <RouteWait />
             </EventBrandProvider>

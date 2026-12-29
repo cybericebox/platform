@@ -104,7 +104,7 @@ describe("labs client", () => {
     it("maps stand error codes", () => {
         expect(isInfrastructureNotAllowed(new ManageApiError(409, 2001))).toBe(true);
         expect(standErrorMessage(new ManageApiError(409, 2004), "x")).toContain("не розгорнуто");
-        expect(standErrorMessage(new ManageApiError(503), "x")).toContain("недоступна");
+        expect(standErrorMessage(new ManageApiError(503), "x")).toContain("недоступні");
         expect(standErrorMessage(new Error("boom"), "fallback")).toBe("fallback");
     });
 });

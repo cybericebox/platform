@@ -1,0 +1,4 @@
+/* A narrow place (the menu head) puts the words on a second line, whole; only the name is ever cut. */
+.time-label{display:inline-flex;flex-wrap:wrap;column-gap:.25em;min-width:0;max-width:100%;vertical-align:bottom}
+.time-label__name{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.time-label__rest{flex:none;white-space:nowrap}

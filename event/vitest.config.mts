@@ -2,7 +2,7 @@ import {fileURLToPath} from "node:url";
 import {configDefaults, defineConfig} from "vitest/config";
 
 export default defineConfig({
-    resolve: {alias: {"@": fileURLToPath(new URL("./src", import.meta.url))}},
+    resolve: {alias: {"@": fileURLToPath(new URL("./src", import.meta.url)), "@ui": fileURLToPath(new URL("../ui/src", import.meta.url)), "@host": fileURLToPath(new URL("./src/host", import.meta.url))}},
     test: {
         // The tests are fast alone (100-400 ms each) but run on shared machines and CI runners where
         // the CPU is oversubscribed; the default 5 s test budget then expires on no logic fault.

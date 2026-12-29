@@ -1,4 +1,5 @@
 import type {ManageLifecycle} from "@/api/manage";
+import type {ManageStage} from "@/api/manageStages";
 import {t} from "@/i18n/t";
 
 // Mode 0 is static; 1–3 are the dynamic decays (by solves, by solve order, by time).
@@ -11,10 +12,11 @@ export const DEFAULT_PROFILE: DynamicProfile = {Mode: 1, MinPercent: 20, FloorAt
 
 export const decayOptions = () => ([1, 2, 3] as const).map(mode => ({value: String(mode), label: t(`manage.challenges.scoring.decay.${mode}`)}));
 
-// Why a dynamic decay cannot run with the event's lifecycle ("" = it can).
-export function decayProblem(mode: number, lifecycle: Pick<ManageLifecycle, "JoinPolicy" | "FinishAt"> | undefined): string {
+// Why a dynamic decay cannot run with the event's lifecycle and parts ("" = it can). Time decay runs to the end of the
+// last part: the end of the event itself (`FinishAt` may be the day it closes) does not stand in for it.
+export function decayProblem(mode: number, lifecycle: Pick<ManageLifecycle, "JoinPolicy" | "FinishAt"> | undefined, parts: Pick<ManageStage, "ClosesAt">[] = []): string {
     if ((mode === 1 || mode === 2) && lifecycle?.JoinPolicy !== 0) return t("manage.scoring.needsJoinClose");
-    if (mode === 3 && !lifecycle?.FinishAt) return t("manage.scoring.needsFinish");
+    if (mode === 3 && (!lifecycle?.FinishAt || parts.length > 0 && !parts[parts.length - 1].ClosesAt)) return t("manage.scoring.needsPartEnd");
     return "";
 }
 

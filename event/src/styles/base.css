@@ -1,16 +1,18 @@
 /* Base layer: reset, typography, focus, utilities. Depends on tokens.css. */
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--ib-topbar-h) + var(--ib-2))}   /* focus and #anchors are never hidden under a sticky bar */
-body{margin:0;background:var(--ib-paper);color:var(--ib-body);font:var(--ib-w-regular) var(--ib-fs-14)/var(--ib-lh-body) var(--ib-font);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--ib-paper);color:var(--ib-body);}
 [data-theme]{background:var(--ib-paper);color:var(--ib-body)}
 h1,h2,h3,h4{color:var(--ib-ink);margin:0;line-height:var(--ib-lh-tight);font-weight:var(--ib-w-semibold);letter-spacing:-.01em;text-wrap:balance}
 h1{font-size:var(--ib-fs-32)}h2{font-size:var(--ib-fs-24)}h3{font-size:var(--ib-fs-20)}h4{font-size:var(--ib-fs-16)}
 p{margin:0}
-a{color:var(--ib-action);text-decoration:none;font-weight:var(--ib-w-medium)}
+a{color:var(--ib-link);text-decoration:none;font-weight:var(--ib-w-medium)}
 a:hover{text-decoration:underline;text-underline-offset:3px}
 code,kbd,.ib-mono{font-family:var(--ib-mono)}
 code{font-size:.92em;background:var(--ib-soft);padding:1px 5px;border-radius:var(--ib-r-sm);color:var(--ib-ink)}
 .ib-num{font-family:var(--ib-mono);font-variant-numeric:tabular-nums}
+/* A running clock must not move as its digits change. */
+.ib-timer,.event-side-head__clock{font-variant-numeric:tabular-nums}
 .ib-dim{color:var(--ib-dim)}
 /* running text: task descriptions, rich text, help paragraphs, empty-state messages. 15px / 1.6 */
 .ib-text{font-size:var(--ib-fs-15);line-height:var(--ib-lh-text);color:var(--ib-body)}

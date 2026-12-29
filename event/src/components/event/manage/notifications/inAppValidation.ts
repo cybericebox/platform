@@ -1,7 +1,7 @@
 import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
 import {t} from "@/i18n/t";
 import {stripTags} from "@/utils/stripTags";
-import {POP_IN_MAX_SECONDS, POP_IN_MIN_SECONDS} from "./editor/inAppOptions";
+import {POP_IN_MAX_SECONDS, POP_IN_MIN_SECONDS} from "@ui/templates/editor/inAppOptions";
 
 // Only these addresses may open from a button; a variable in it is not allowed.
 export function validActionHref(href: string): boolean {

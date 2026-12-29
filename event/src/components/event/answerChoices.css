@@ -1,0 +1,7 @@
+.answer-radios{display:grid;gap:var(--ib-1)}
+.answer-radios label,.answer-scale label{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h);color:var(--ib-ink);font-size:var(--ib-fs-14);cursor:pointer;overflow-wrap:anywhere}
+.answer-radios input,.answer-scale input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--ib-action)}
+.answer-scale{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ib-2)}
+.answer-scale label{flex-direction:column-reverse;justify-content:center;gap:var(--ib-1);min-width:var(--ib-control-h)}
+.answer-scale__end{align-self:center;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.answer-radios:has(input:disabled) label,.answer-scale:has(input:disabled) label{cursor:default;opacity:.6}

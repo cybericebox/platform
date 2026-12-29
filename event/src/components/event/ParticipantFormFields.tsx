@@ -11,6 +11,9 @@ import {AnswerFileInput} from "@/components/event/AnswerFileInput";
 import {DateAnswerInput} from "@/components/event/DateAnswerInput";
 import {isFileAnswer, uploadSelfAnswerFile} from "@/api/answerFiles";
 import {t} from "@/i18n/t";
+import {AnswerChoices} from "@/components/event/AnswerChoices";
+import {useAnswerErrors} from "@/components/event/answerErrors";
+import {answerError} from "@/components/event/answerCheck";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {FormQuestion, QuestionSelect, questionControlProps} from "@/components/event/FormQuestion";
 
@@ -20,7 +23,7 @@ function present(value: ParticipantAnswers[string] | undefined): boolean {
 
 // Answers to send with the registration form: only visible, filled fields.
 // `send` is false when the form is off or optional and left empty.
-export function collectFormAnswers(form: ParticipantForm | null | undefined, answers: ParticipantAnswers): {send: boolean; answers: ParticipantAnswers; error?: string; errorKey?: string; errors?: Record<string, string>} {
+export function collectFormAnswers(form: ParticipantForm | null | undefined, answers: ParticipantAnswers, stored?: ParticipantAnswers): {send: boolean; answers: ParticipantAnswers; error?: string; errorKey?: string; errors?: Record<string, string>} {
     const send = !!form?.Enabled && (form.Required || Object.values(answers).some(present));
     const sent: ParticipantAnswers = {};
     if (!send || !form) return {send: false, answers: sent};
@@ -29,7 +32,9 @@ export function collectFormAnswers(form: ParticipantForm | null | undefined, ans
     for (const block of form.Document.blocks) {
         if (!isFormField(block) || !shown.has(block.key)) continue;
         const answer = answers[block.key];
+        const failed = answerError(block, answer, stored?.[block.key]);
         if (block.required && !present(answer)) errors[block.key] = t("forms.field.requiredEmpty");
+        else if (failed) errors[block.key] = failed;
         if (present(answer)) sent[block.key] = answer!;
     }
     const first = Object.keys(errors)[0];
@@ -48,30 +53,33 @@ export function lockedFieldKeys(form: ParticipantForm | null | undefined, stored
 
 const GROUP_INPUTS = new Set(["multi_select", "checkbox", "file", "date"]);
 
-// `errors` maps a question key to its inline message (a required answer left empty); the
-// caller moves focus to the first one (focusFirstInvalid).
-export function ParticipantFormFields({form, answers, onChange, idPrefix = "join", locked, errors}: {
+type QuestionsProps = {
     form: ParticipantForm;
     answers: ParticipantAnswers;
     onChange: (answers: ParticipantAnswers) => void;
     idPrefix?: string;
     locked?: ReadonlySet<string>;
     errors?: Readonly<Record<string, string>>;
-}) {
+};
+
+// The questions themselves, the same for a person and for a team; `scope` says whose answer file is uploaded.
+export function FormQuestions({form, answers, onChange, idPrefix = "join", locked, errors, scope = "participant"}: QuestionsProps & {scope?: "participant" | "team"}) {
     const t = useT()
     const preview = useParticipantPreview();
     const shown = visibleFieldKeys(form.Document.blocks, answers);
-    return <div className="event-join-form"><h2>{t("forms.field.title")}</h2><p>{form.Required ? t("forms.field.requiredHint") : t("forms.field.optionalHint")}</p>
+    const checks = useAnswerErrors(answers);
+    return <>
         {form.Document.blocks.map(block => {
             if (isFormField(block)) {
                 if (!shown.has(block.key)) return null;
                 const key = block.key;
                 const id = `${idPrefix}-${block.id}`;
-                const error = errors?.[key];
+                const error = errors?.[key] ?? checks.errorFor(block);
                 const update = (value: ParticipantAnswers[string]) => onChange({...answers, [key]: value});
                 const control = questionControlProps(id, !!block.required, block.help || undefined, error);
-                return <FormQuestion key={block.id} id={id} label={block.label} required={!!block.required} help={block.help || undefined} error={error} group={GROUP_INPUTS.has(block.input)} locked={locked?.has(key)}>
-                    {block.input === "file" ? <AnswerFileInput id={id} field={block} value={isFileAnswer(answers[key]) ? answers[key] : undefined} upload={file => preview.active ? previewAnswerFile(file) : uploadSelfAnswerFile("participant", key, file)} onChange={value => {const next = {...answers}; if (value) next[key] = value; else delete next[key]; onChange(next);}} />
+                return <FormQuestion key={block.id} id={id} label={block.label} required={!!block.required} help={block.help || undefined} error={error} group={GROUP_INPUTS.has(block.input) || !!block.look} locked={locked?.has(key)} onBlur={checks.leave(key)}>
+                    {block.look ? <AnswerChoices field={block} id={id} value={answers[key]} onChange={update} invalid={!!error} describedBy={control["aria-describedby"]} />
+                        : block.input === "file" ? <AnswerFileInput id={id} field={block} value={isFileAnswer(answers[key]) ? answers[key] : undefined} upload={file => preview.active ? previewAnswerFile(file) : uploadSelfAnswerFile(scope, key, file)} onChange={value => {const next = {...answers}; if (value) next[key] = value; else delete next[key]; onChange(next);}} />
                         : block.input === "date" ? <DateAnswerInput id={id} mode={dateModeOf(block)} value={typeof answers[key] === "string" ? answers[key] : ""} onChange={value => update(value)} ariaLabel={block.label} />
                         : block.input === "long_text" ? <textarea {...control} className="ib-input event-form-textarea" rows={4} value={String(answers[key] ?? "")} onChange={e => update(e.target.value)} />
                         : block.input === "number" ? <input {...control} className="ib-input" type="number" value={typeof answers[key] === "number" ? answers[key] as number : ""} onChange={e => update(e.target.value === "" ? "" : Number(e.target.value))} />
@@ -87,5 +95,17 @@ export function ParticipantFormFields({form, answers, onChange, idPrefix = "join
             if (block.type === "divider") return <hr key={block.id} />;
             return null;
         })}
+    </>;
+}
+
+// `errors` maps a question key to its inline message (a required answer left empty); the
+// caller moves focus to the first one (focusFirstInvalid).
+export function ParticipantFormFields(props: QuestionsProps) {
+    const t = useT()
+    // A form that may be skipped still has its starred questions: once anything is filled, they are asked for.
+    const starred = props.form.Document.blocks.some(block => isFormField(block) && block.required && !block.staffOnly);
+    const hint = props.form.Required ? "forms.field.requiredHint" : starred ? "forms.field.skippableHint" : "forms.field.optionalHint";
+    return <div className="event-join-form"><h2>{t("forms.field.title")}</h2><p>{t(hint)}</p>
+        <FormQuestions {...props} />
     </div>;
 }

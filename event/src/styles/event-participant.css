@@ -14,41 +14,41 @@
 .ib-ranking-note{margin:calc(var(--ib-2) - var(--ib-4)) 0 0;font-size:var(--ib-fs-12);color:var(--ib-faint)}
 
 /* The page scrolls, not the board: category headers stick under the 60px navbar. */
-.event-board .ib-board__cat{top:var(--event-navbar-h)}
+.event-board .ib-board__cat{top:var(--event-navbar-h);padding-top:0}
+.event-participant-shell .event-board .ib-board__cat{top:0}
+.ib-board__infra{width:14px;height:14px;flex:none;align-self:center;color:var(--ib-dim)}
 .event-board{flex:1 1 auto}
-.event-board .ib-board__body{display:flex;flex:1 1 auto;flex-direction:column;overflow:visible}
-.event-board .ib-board__sec{flex:none}
-.event-board .ib-board__state{flex:1 1 auto}
-.event-board .ib-board__bar{position:relative;z-index:3}
+.event-participant-shell .event-board.ib-board,.event-participant-shell .event-board .ib-board__cat{background:var(--ib-surface)}
+.event-board .ib-board__body{display:flex;flex:1 1 auto;flex-direction:column;gap:var(--ib-6);overflow:visible}
+/* The page already keeps its distance from the foot: a second one only makes a short board scroll. */
+.event-participant-shell .ib-board__body{padding-bottom:0}
+.event-board .ib-tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+@media(min-width:601px){.event-board .ib-tiles{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+@media(min-width:1101px){
+  .event-board.is-columns .ib-board__body{display:grid;grid-template-columns:repeat(var(--event-board-columns),minmax(0,1fr));align-content:start}
+  .event-board.is-columns .ib-tiles{grid-template-columns:minmax(0,1fr)}
+  /* Side by side a module is narrow: its count and points take their own line, the tiles stand lower. */
+  .event-board.is-columns .ib-board__body{gap:var(--ib-4)}
+  .event-board.is-columns .event-board__facts{flex:0 0 100%;justify-content:space-between;column-gap:var(--ib-2);margin-left:0;font-size:var(--ib-fs-12)}
+  .event-board.is-columns .event-board__facts b{font-size:var(--ib-fs-13)}
+  .event-board.is-columns .ib-tile{min-height:64px;gap:6px}
+  /* Tags take their own line in every column, so the progress lines of neighbours stay level. */
+  .event-board.is-columns .event-module-tags{flex:0 0 100%}
+}
+.event-board .ib-board__sec{min-width:0}
+.event-board .ib-board__state{grid-column:1/-1;min-height:240px}
+
+/* The page line: filters on the left, the time on the right. */
+.event-line{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-4);min-height:48px;margin-bottom:var(--ib-6);border-bottom:1px solid var(--ib-line)}
+.event-line>.event-board-filters{width:auto;flex:0 1 auto;align-self:stretch}
+.event-line__clock{margin-left:auto;color:var(--ib-dim);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.event-line__clock b{color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
 
 /* ── challenge window extras ─────────────────────────────────────────────── */
-.event-cmodal__hints{margin:0;padding:0;list-style:none;border:1px solid var(--ib-line);border-radius:var(--ib-r);overflow:hidden}
-.event-cmodal__hints li{padding:var(--ib-2) 10px}
-.event-cmodal__hints li+li{border-top:1px solid var(--ib-line)}
-.event-cmodal__hints p{margin-top:var(--ib-1);color:var(--ib-body);overflow-wrap:anywhere;white-space:pre-line}
-.event-cmodal__hints .event-rich-text-view p{white-space:normal}
-.event-cmodal__hint-title{min-width:0;overflow-wrap:anywhere;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
-.event-cmodal__hint-title .ib-num{font-weight:var(--ib-w-regular);color:var(--ib-dim)}
-.event-cmodal__hint-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);min-height:28px}
-.event-cmodal__hint-head .ib-btn{flex:none}
-.event-cmodal__hints .ib-cmodal__hint{margin-top:var(--ib-1)}
-.event-cmodal__hint-text{margin-top:var(--ib-1)}
 /* The sticky answer footer stacks the field, its inline feedback and the submit action at every width. */
-.ib-cmodal__flag .ib-cmodal__row{align-items:stretch}
-.ib-cmodal__flag .ib-cmodal__field{width:100%}
-.ib-cmodal__field{display:flex;flex:1 1 auto;flex-direction:column;min-width:0}
-.ib-cmodal__row .ib-cmodal__field .ib-input{flex:none;width:100%}
-@media (max-width:560px){
-  .ib-cmodal__flag .ib-cmodal__row{align-items:stretch}
-  .ib-cmodal__field{flex:none}
-}
+
 /* Running text with an inline number: a block, not the flex row of .ib-cmodal__hint (its gap split “points”). */
-.event-cmodal__hint-mode{display:block;margin:0 0 var(--ib-2)}
 .event-cmodal__note{margin-top:18px}
-.event-cmodal__mods{margin-top:18px;padding:12px 14px;border-radius:var(--ib-r);background:var(--ib-warn-bg);color:var(--ib-ink);font-size:var(--ib-fs-13);line-height:1.5}
-.event-cmodal__mods p{margin:0}
-.event-cmodal__mods p+p{margin-top:4px}
-.event-cmodal__mods .event-cmodal__mods-caption{margin-bottom:6px;color:var(--ib-warn);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
 .event-cmodal__closed{margin-top:18px;padding:var(--ib-3) 14px;border-radius:var(--ib-r-lg);background:var(--ib-soft);color:var(--ib-body)}
 .event-cmodal__closed b{color:var(--ib-ink)}
 
@@ -56,6 +56,8 @@
 dialog.ib-modal{margin:auto;padding:0;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:hidden}
 dialog.ib-modal:not([open]){display:none}
 dialog.ib-modal::backdrop{background:var(--ib-backdrop)}
+/* Opened while a Radix modal stands (the page takes no clicks then), it still answers. */
+dialog.ib-modal[open],dialog.ib-modal::backdrop{pointer-events:auto}
 dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 
 /* ── VPN ─────────────────────────────────────────────────────────────────── */
@@ -133,18 +135,23 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-countdown__hint{color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-countdown__clock{display:flex;flex-wrap:wrap;gap:var(--ib-5)}
 .event-countdown__cell{display:grid;justify-items:center;gap:var(--ib-1);min-width:56px}
-.event-countdown__cell strong{color:var(--ib-ink);font:var(--ib-w-semibold) clamp(30px,5vw,48px)/1 var(--ib-mono);font-variant-numeric:tabular-nums}
+.event-countdown__cell strong{color:var(--ib-ink);font:var(--ib-w-semibold) clamp(30px,5vw,48px)/1 var(--ib-font);font-variant-numeric:tabular-nums}
 .event-countdown__cell span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-countdown--finish .event-countdown__cell strong{color:var(--ib-warn)}
 @media (max-width:640px){
   .event-countdown{flex-direction:column;align-items:stretch;text-align:center;padding:var(--ib-4)}
   .event-countdown__clock{justify-content:center;gap:var(--ib-4)}
 }
-.event-participation__tabs{margin-bottom:var(--ib-5)}
+.event-participation__tabs{align-items:stretch;gap:var(--ib-6)}
+.event-line__tab{display:inline-flex;align-items:center;gap:var(--ib-2);border:0;border-bottom:2px solid transparent;background:none;padding:0;color:var(--ib-body);font:inherit;font-size:var(--ib-fs-14);cursor:pointer}
+.event-line__tab[aria-pressed="true"],.event-line__tab[aria-selected="true"]{color:var(--ib-ink);font-weight:var(--ib-w-semibold);border-bottom-color:var(--ib-mark)}
+.event-line__tab:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
 
 /* Stage timers sit beside the event timer; the board filters stay in one row with the category chips. */
 .event-challenges__timers{display:grid;gap:var(--ib-3);margin-bottom:var(--ib-5)}
 .event-challenges__timers>.event-countdown{margin-bottom:0}
+.event-break{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-break span{color:var(--ib-dim);font-weight:var(--ib-w-regular)}
 .event-board-filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2)}
 .event-board-filters__select{min-width:150px}
 .event-challenges__timers:empty{display:none}
@@ -155,9 +162,6 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-score-chart__zoom{min-width:5ch;color:var(--ib-dim);font-size:var(--ib-fs-12);text-align:center;font-variant-numeric:tabular-nums}
 .event-score-chart:hover .event-score-chart__actions,.event-score-chart:focus-within .event-score-chart__actions{opacity:1;pointer-events:auto}
 @media (hover:none){.event-score-chart__actions{opacity:1;pointer-events:auto}}
-.event-cmodal__solved{align-items:flex-start}
-.event-cmodal__solved-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
-.event-cmodal__solved-main small{flex-basis:100%;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 
 /* VPN keeps readiness distinct from the caller's connection. */
 .event-vpn-connection-state{display:flex;align-items:center;gap:var(--ib-2);color:var(--ib-dim)}
@@ -199,35 +203,28 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-board-stats{display:flex;gap:28px;margin:0}
 .event-board-stats>div{display:flex;flex-direction:column;gap:2px}
 .event-board-stats dt{font-size:12px;color:var(--ib-dim)}
-.event-board-stats dd{margin:0;font:600 20px/1.1 var(--ib-mono);font-variant-numeric:tabular-nums;color:var(--ib-ink);white-space:nowrap}
+.event-board-stats dd{margin:0;font:600 20px/1.1 var(--ib-font);font-variant-numeric:tabular-nums;color:var(--ib-ink);white-space:nowrap}
 .event-board-stats dd small{font-size:13px;font-weight:400;color:var(--ib-faint)}
 .event-board-filters{flex-wrap:nowrap;width:100%;gap:8px}
 .event-board-filters__select{height:36px;min-height:36px;max-width:320px;font-size:var(--ib-fs-13)}
 /* "All groups" is one choice against the checkboxes below it: a filled dot in the same column */
-.event-board .ib-board__sec.is-done .ib-board__cat{color:var(--ib-faint);padding:14px 0}
-.event-board .ib-board__sec.is-done h3{font-weight:var(--ib-w-medium)}
 .event-cmodal__lab-tag svg{height:13px;width:13px}
 .event-cmodal__lab-status{display:flex;align-items:center;gap:6px;font-size:var(--ib-fs-13);color:var(--ib-dim);margin:0}
-.event-cmodal__vpn .ib-banner{--ib-banner-px:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);font-size:var(--ib-fs-13)}
-.event-cmodal__vpn .ib-banner__title{color:var(--ib-warn);font-weight:var(--ib-w-medium)}
 .event-cmodal__lab-status .ib-busy-mark{flex:none}
 .event-cmodal__lab-error.event-block-state{flex:0 0 auto;min-height:44px;padding:8px;gap:6px;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;text-align:left;font-size:13px}
 .event-cmodal__lab-error .ib-empty__icon{height:18px;width:18px;margin:0}
 .event-cmodal__lab-error .ib-empty__icon svg{height:18px;width:18px}
 .event-cmodal__lab-error .ib-empty__text{font-size:13px}
 .event-cmodal__lab-error .ib-empty__action{margin:0}
-.event-cmodal__note,.event-cmodal__mods,.event-cmodal__closed,.event-cmodal__solved{margin-top:0}
-.event-cmodal__hint-open svg{width:16px;height:16px}
-.event-cmodal__hint-open.is-busy{width:auto;padding:0 8px}
+.event-cmodal__note,.event-cmodal__closed{margin-top:0}
 @media(max-width:560px){
  .event-challenges .ib-page-header__top{flex-wrap:wrap;gap:16px}
  .event-board-summary{width:100%;margin:0}
  .event-board-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:10px 14px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised)}
  .event-board-stats dd{font-size:18px}
  .event-board-filters{flex-wrap:wrap}
- .event-board-filters>.ib-seg{width:100%}
- .event-board-filters>.ib-seg>button{flex:1;justify-content:center;padding-inline:7px}
  .event-board-filters__select{width:100%;max-width:none}
+ .event-line>.event-board-filters{width:100%}
 }
 @media(max-width:359px){.event-cmodal__lab-tag>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 
@@ -241,22 +238,8 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 [data-copy-block]>.ib-tip>button>svg{width:14px;height:14px}
 [data-copy-block]>[role="status"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-.event-cmodal__hints-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.event-cmodal__hints-toggle svg{width:16px;height:16px;color:var(--ib-dim);transition:transform var(--ib-dur-fast)}
-.event-cmodal__hints-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
-.event-cmodal__hints-toggle:focus-visible{outline:2px solid var(--ib-action);outline-offset:4px;border-radius:var(--ib-r-sm)}
 
-.event-cmodal__hints-count{display:flex;align-items:center;gap:8px;flex:none;color:var(--ib-dim);font-size:12px;font-weight:var(--ib-w-regular)}
 
-.event-cmodal__hints-count .ib-num{white-space:nowrap}
-.event-cmodal__hint-toggle{display:flex;width:100%;min-width:0;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.event-cmodal__hint-toggle>svg{width:16px;height:16px;flex:none;color:var(--ib-dim);transition:transform var(--ib-dur-fast)}
-.event-cmodal__hint-toggle[aria-expanded="false"]>svg{transform:rotate(-90deg)}
-.event-cmodal__hint-toggle:focus-visible,.event-cmodal__hint-body:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}
-.event-cmodal__hint-body{max-height:min(144px,35dvh);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px}
-.event-cmodal__hint-body[hidden]{display:none}
-[data-theme="dark"] .ib-cmodal__files,[data-theme="dark"] .ib-cmodal__files>li+li,[data-theme="dark"] .event-cmodal__hints,[data-theme="dark"] .event-cmodal__hints li+li{border-color:var(--ib-control)}
-@media(hover:hover){.event-cmodal__hint-toggle:hover .event-cmodal__hint-title{color:var(--ib-action)}}
 
 /* Stable narrow native scrollbars: hover changes contrast only, never width or track fill. */
 :where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu){scrollbar-width:thin;scrollbar-color:var(--ib-control) transparent}
@@ -266,7 +249,16 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 :where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu)::-webkit-scrollbar-thumb{background:var(--ib-control);border:0;border-radius:999px}
 :where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu)::-webkit-scrollbar-thumb:hover{background:var(--ib-dim)}
 @media(forced-colors:active){:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu){scrollbar-color:auto}}
-.event-cmodal__report{margin-left:auto;padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-13);text-decoration:underline;cursor:pointer}
+dialog.ib-cmodal{--ib-modal-w:720px;margin:auto;max-height:calc(100dvh - 2 * var(--ib-6))}
+/* The answer: the field and the button in one line; a long text answer keeps its button under it. */
+.event-cmodal__foot{display:flex;flex-wrap:wrap;gap:var(--ib-2) var(--ib-4)}
+.event-cmodal__foot:empty{display:none}
+/* A phone: the window is a whole screen, the answer at its bottom. */
+@media(max-width:560px){
+  dialog.ib-cmodal{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}
+}
+/* The stand column is narrow: a machine is its name, what to copy and its button, one under another. */
+
 .event-fairplay-reports{margin-top:var(--ib-8);display:flex;flex-direction:column;gap:var(--ib-4)}
 .event-fairplay-reports__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-3)}
 .event-fairplay-reports__head h2{margin:0;font-size:var(--ib-fs-18)}
@@ -278,10 +270,22 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-fairplay-report{display:flex;flex-direction:column;gap:var(--ib-4)}
 .event-fairplay-report textarea.ib-input{width:100%;height:auto;min-height:8.5rem;padding:var(--ib-3);line-height:1.4;resize:vertical}
 /* The tiles under their modules: the legend in two lines, the way to the intro, what keeps a module closed. */
-.event-board__legend{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-1) var(--ib-3);margin:0 0 var(--ib-3)}
-.event-board__story{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:70ch;padding:0;border:0;background:none;color:var(--ib-dim);font:var(--ib-fs-13)/1.45 var(--ib-font);text-align:left;cursor:pointer}
-.event-board__story.is-open{display:block;overflow:visible}
-.event-board__intro{padding:0;border:0;background:none;color:var(--ib-ink);font:var(--ib-fs-13)/1.45 var(--ib-font);text-decoration:underline;cursor:pointer}
+.ib-board__cat .ib-tip:has(.event-board__intro){flex:none;min-width:0;align-self:center}
+.event-board__intro{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:pointer}
+.event-board__intro svg{width:14px;height:14px}
+.event-board__intro:hover{color:var(--ib-ink)}
 .event-board__lock{display:flex;align-items:center;gap:var(--ib-2);margin:0 0 var(--ib-3);color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-board__lock .ib-icon{width:16px;height:16px;flex:none}
 .event-board__note{flex:none;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+
+.event-challenges__total{color:var(--ib-dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* The total stands on the title's baseline, not at the top of the head. */
+.event-challenges .ib-page-header__top:has(.event-challenges__total)>*{align-self:baseline}
+/* A module on the tiles board: its name and legend on the left, how far the reader is on the right, the line under both. */
+.event-board .ib-board__cat{flex-wrap:wrap;align-items:center;row-gap:var(--ib-2)}
+.event-board .ib-board__cat h3{font-size:var(--ib-fs-16,16px)}
+.event-board__facts{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;column-gap:var(--ib-4);margin-left:auto;color:var(--ib-dim);font-size:var(--ib-fs-13);font-weight:var(--ib-w-regular,400)}
+.event-board__facts b{color:var(--ib-ink);font-size:var(--ib-fs-16,16px);font-weight:var(--ib-w-semibold)}
+.event-board__meter{display:block;flex:0 0 100%;height:4px;border-radius:2px;overflow:hidden;background:var(--ib-line)}
+.event-board__meter>span{display:block;height:100%;background:var(--ib-ok)}
+.event-cmodal__place{margin:0 0 var(--ib-1);padding-right:var(--ib-8,40px);color:var(--ib-dim);font-size:var(--ib-fs-13)}

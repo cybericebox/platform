@@ -2,14 +2,10 @@
 
 import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
-import {useState} from "react";
-import {toastFailure} from "@/components/ui/toastApiError";
-import {CircleHelp, Download} from "lucide-react";
-import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
+import {CircleHelp} from "lucide-react";
 import {analyticsTableExportPath, type CommunicationsTable, type ParticipantsTable} from "@/api/manageAnalyticsPeople";
 import type {AnalyticsPeriod} from "@/api/manageAnalytics";
-import {EventButton} from "@/components/ui/EventButton";
-import {useCanExport} from "@/components/event/manage/managerContext";
+import {CsvButton} from "./progress/CsvButton";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import "./analytics.css";
 import "./people.css";
@@ -46,15 +42,5 @@ export function AnalyticsTableExport({eventID, section, table, period, disabled 
     period: AnalyticsPeriod;
     disabled?: boolean;
 }) {
-    const t = useT()
-    const canExport = useCanExport();
-    const [busy, setBusy] = useState(false);
-    async function download() {
-        setBusy(true);
-        try {await downloadManageCSV(eventID, analyticsTableExportPath(section, table, period), csvFileName(`analytics-${section}-${table}`));}
-        catch (failure) {toastFailure(failure, t("manage.analytics.exportFailed"));}
-        finally {setBusy(false);}
-    }
-    if (!canExport) return null;
-    return <EventButton className="ib-btn ib-btn--sm" type="button" disabled={disabled || busy} busy={busy} busyLabel={t("common.busy.downloading")} onClick={() => void download()}><Download size={14} aria-hidden="true" /> {t("manage.analytics.export")}</EventButton>;
+    return <CsvButton eventID={eventID} path={analyticsTableExportPath(section, table, period)} name={`analytics-${section}-${table}`} disabled={disabled} />;
 }

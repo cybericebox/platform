@@ -20,7 +20,7 @@ const question = (n: number, extra: Partial<OwnChallenge> = {}): OwnChallenge =>
     Snapshot: {name: `Question ${n}`, difficulty: "easy", description}, Readiness: 2, SolvedAt: null, Points: n * 50, Order: n, ModuleName: "", ...extra,
 });
 function open(challenges: OwnChallenge[]) {
-    window.history.replaceState(null, "", `/challenges?task=${uuid(701)}`);
+    window.history.replaceState(null, "", "/challenges/00000701");
     return render(<QueryClientProvider client={new QueryClient()}>
         <Board bigTasks={[bigTaskSchema.parse({ID: uuid(701), Name: "Night shift", State: "open"})]} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
     </QueryClientProvider>);
@@ -31,14 +31,14 @@ describe("the page of a big task", () => {
         open([question(1, {SolvedAt: "2026-10-01T10:00:00Z"}), question(2), question(3)]);
         const rows = [...document.querySelectorAll(".event-task__row")];
         expect(rows.map(row => row.querySelector(".event-task__pts")?.textContent)).toEqual(["50", "100", "150"]);
-        expect(rows.map(row => !!row.querySelector(".event-task__ok"))).toEqual([true, false, false]);
+        expect(rows.map(row => row.classList.contains("is-solved"))).toEqual([true, false, false]);
     });
-    it("opens the first open question in the page itself, not in a dialog, with no points of its own", () => {
+    it("opens the first open question in the page itself, not in a dialog, with its points in the list only", () => {
         open([question(1, {SolvedAt: "2026-10-01T10:00:00Z"}), question(2), question(3)]);
         expect(document.querySelector("dialog[open]")).toBeNull();
         expect(screen.getByRole("heading", {level: 2, name: "Question 2"})).toBeTruthy();
         expect(screen.getByText("Which file is it?")).toBeTruthy();
-        expect(document.querySelector(".ib-cmodal__meta")?.textContent).not.toContain("100");
+        expect(document.querySelector(".ib-cmodal__meta .ib-num")).toBeNull();
         expect(document.querySelector(".ib-cmodal__close")).toBeNull();
         expect(screen.getByRole("textbox", {name: "Відповідь"})).toBeTruthy();
     });
@@ -46,7 +46,7 @@ describe("the page of a big task", () => {
         open([question(1), question(2)]);
         fireEvent.click(screen.getAllByRole("button", {name: /Question 2/})[0]);
         expect(screen.getByRole("heading", {level: 2, name: "Question 2"})).toBeTruthy();
-        expect(window.location.search).toContain(`q=${uuid(2)}`);
+        expect(window.location.pathname).toBe("/challenges/night-shift-00000701/question-2-00000002");
         expect(document.querySelector(".event-task")?.getAttribute("data-pane")).toBe("question");
     });
     it("moves focus to the question heading when a question is chosen, and says the state in words", async () => {
@@ -55,7 +55,7 @@ describe("the page of a big task", () => {
         expect(rows[0].textContent).toContain("Розвʼязано");
         expect(rows[1].textContent).not.toContain("Розвʼязано");
         fireEvent.click(rows[0]);
-        await waitFor(() => expect(document.activeElement?.textContent).toBe("Question 1"));
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("1. Question 1"));
     });
     it("returns from the list to the question it came from, with focus on its row", async () => {
         open([question(1), question(2)]);
@@ -66,13 +66,12 @@ describe("the page of a big task", () => {
         expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
         expect(document.activeElement?.textContent).toContain("Question 2");
     });
-    it("says only how many attempts were made, under the answer field", () => {
+    it("says how many attempts are left, under the answer field", () => {
         open([question(1, {MaxAttempts: 10, AttemptsLeft: 2})]);
-        expect(screen.getByText("8 спроб")).toBeTruthy();
-        expect(document.body.textContent).not.toContain("Залишилось");
+        expect(screen.getByText("Залишилось спроб: 2")).toBeTruthy();
     });
     it("shows no attempts line while the number is unknown", () => {
         open([question(1)]);
-        expect(document.querySelector(".event-task__attempts")).toBeNull();
+        expect(document.body.textContent).not.toContain("Залишилось");
     });
 });

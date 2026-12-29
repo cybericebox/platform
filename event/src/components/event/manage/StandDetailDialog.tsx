@@ -1,9 +1,10 @@
 "use client";
 
+import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
-import {useEffect, useLayoutEffect, useRef, useState} from "react";
+import {Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
-import {RotateCcw, TriangleAlert} from "lucide-react";
+import {RotateCcw, TriangleAlert, Wrench} from "lucide-react";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {isOverloadOrRateLimit} from "@/api/apiErrors";
@@ -15,7 +16,9 @@ import type {ManagedGroupView, ManagedLabView} from "@/api/labObservations";
 import {AllocationFacts} from "@/components/event/manage/resources/ResourceObservationFacts";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
+import {Details} from "@ui/page/Details";
+import {PanelBlock} from "@/components/event/manage/people/PanelBlock";
+import "@/components/event/manage/people/panel.css";
 import {agoText, deviceStateLabel, failureReasonLabel, queueLineStaff, sizeText, standReasonText} from "@/components/event/labLive";
 import {hasCurrentLabAllocation, hasCurrentLabObservation, labStatusLabel, labStatusTone, standTeamName} from "@/components/event/manage/standStatus";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -67,7 +70,7 @@ function DeviceRow({eventID, teamID, challengeID, device, canManage, target}: {e
         queue.current = queue.current.then(() => {
             if (isCurrentTarget()) return setStandDeviceRescue(eventID, teamID, challengeID, device.Name, enable);
         }).then(
-            () => {waiting.current -= 1;},
+            () => {waiting.current -= 1; if (isCurrentTarget()) savedToast(t, "saved.rescue");},
             failure => {
                 waiting.current -= 1;
                 if (!isCurrentTarget()) return;
@@ -149,7 +152,7 @@ export function ManagedGroupFacts({group, stale = false}: {group: ManagedGroupVi
     </section>;
 }
 
-function LabBlock({eventID, teamID, lab, canManage, stale}: {eventID: string; teamID: string; lab: StandDetailLab; canManage: boolean; stale: boolean}) {
+function LabBlock({eventID, teamID, lab, canManage}: {eventID: string; teamID: string; lab: StandDetailLab; canManage: boolean}) {
     const t = useT()
     const live = lab.Live;
     const actionsAllowed = canManage && lab.Lab?.ClosedAt == null;
@@ -158,8 +161,8 @@ function LabBlock({eventID, teamID, lab, canManage, stale}: {eventID: string; te
     const warnings = [live?.ImageWarning, live?.GroupImageWarning].filter(Boolean).join(", ");
     return <li className="event-stands__lab-block">
         <div className="event-stands__challenge-head"><strong>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</strong><span className={`event-stands__status is-${labStatusTone[lab.Status]}`}>{labStatusLabel()[lab.Status]}</span></div>
-        {lab.Questions && <ul aria-label={t("manage.labs.lifecycle.questions")}>{lab.Questions.map(question => <li key={question.EventChallengeID}>{question.Name}</li>)}</ul>}
-        {lab.Lab && <ManagedLabFacts lab={lab.Lab} stale={stale} />}
+        {/* The only question of a stand, named as the stand itself, says nothing twice. */}
+        {lab.Questions && lab.Questions.some(question => question.Name !== lab.ChallengeName) && <ul aria-label={t("manage.labs.lifecycle.questions")}>{lab.Questions.map(question => <li key={question.EventChallengeID}>{question.Name}</li>)}</ul>}
         {lab.Reason && <small className="event-stands__error">{standReasonText(lab.Reason)}</small>}
         {lab.LiveUnavailable && <small className="event-participants-table__dim">{t("manage.labs.detail.liveUnavailable")}</small>}
         {queue && <small role="status">{queue}</small>}
@@ -168,22 +171,25 @@ function LabBlock({eventID, teamID, lab, canManage, stale}: {eventID: string; te
     </li>;
 }
 
-export function StandDetailDialog({eventID, teamID, canManage, onClose}: {eventID: string; teamID: string | null; canManage: boolean; onClose: () => void}) {
+/** The stand of one team beside the table; `facts` is the line under its name, `actions` what can be done with it. */
+export function StandDetails({eventID, teamID, canManage, facts, actions, onClose}: {eventID: string; teamID: string; canManage: boolean; facts?: ReactNode; actions?: ReactNode; onClose: () => void}) {
     const t = useT()
     const detail = useQuery<StandDetail>({
-        queryKey: ["event-management-stand-detail", eventID, teamID], queryFn: () => getStandDetail(eventID, teamID!),
-        enabled: teamID !== null, refetchInterval: 10_000, refetchOnWindowFocus: false, retry: (count, error) => !isOverloadOrRateLimit(error) && count < 1, placeholderData: keepPreviousData,
+        queryKey: ["event-management-stand-detail", eventID, teamID], queryFn: () => getStandDetail(eventID, teamID),
+        refetchInterval: 10_000, refetchOnWindowFocus: false, retry: (count, error) => !isOverloadOrRateLimit(error) && count < 1, placeholderData: keepPreviousData,
     });
     const data = detail.data?.TeamID === teamID ? detail.data : undefined;
-    return <ManageDialog open={teamID !== null} onOpenChange={next => {if (!next) onClose();}} size="md"
-        title={data ? t("manage.labs.detail.title", {team: standTeamName(data)}) : t("manage.labs.detail.titleShort")} description={t("manage.labs.detail.description")}
-        footer={<button className="ib-btn" type="button" onClick={onClose}>{t("common.close")}</button>}>
+    return <Details title={!data ? t("manage.labs.detail.titleShort") : data.Moderators ? t("manage.labs.moderatorsStand") : standTeamName(data)} meta={facts} actions={actions} onClose={onClose}>
         <div className="event-stands__detail">
-            {data?.Group && <ManagedGroupFacts group={data.Group} stale={detail.isError} />}
             {detail.isError && !data ? <EventLoadError compact message={standErrorMessage(detail.error, t("manage.labs.detail.loadFailed"))} error={detail.error} onRetry={() => void detail.refetch()} />
                 : !data ? <EventLoading compact />
                 : data.Labs.length === 0 ? <EmptyState compact message={t("manage.labs.detail.empty")} />
-                : <ul className="event-stands__challenges">{data.Labs.map(lab => <LabBlock key={lab.Lab?.ID ?? lab.ChallengeID} eventID={eventID} teamID={data.TeamID} lab={lab} canManage={canManage} stale={detail.isError} />)}</ul>}
+                : <ul className="event-stands__challenges">{data.Labs.map(lab => <LabBlock key={lab.Lab?.ID ?? lab.ChallengeID} eventID={eventID} teamID={data.TeamID} lab={lab} canManage={canManage} />)}</ul>}
+            {/* What the laboratory itself reports, for whoever looks for a fault: folded until asked for. */}
+            {data && (data.Group || data.Labs.some(lab => lab.Lab)) && <PanelBlock id="stand-technical" icon={Wrench} title={t("manage.labs.detail.technical")} closed>
+                {data.Group && <ManagedGroupFacts group={data.Group} stale={detail.isError} />}
+                {data.Labs.map(lab => lab.Lab && <Fragment key={lab.Lab.ID}><h3>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</h3><ManagedLabFacts lab={lab.Lab} stale={detail.isError} /></Fragment>)}
+            </PanelBlock>}
         </div>
-    </ManageDialog>;
+    </Details>;
 }

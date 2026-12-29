@@ -1,7 +1,8 @@
+import {readOnce} from "@/utils/readOnce";
 import {z} from "zod";
 import {requireApiOrigin} from "@/utils/origins";
 import {readApiErrorCode, readRetryAfter} from "./apiErrors";
-import type {InboxResolution} from "@/components/user-menus/inboxModel";
+import type {InboxResolution} from "@ui/user-menus/inboxModel";
 
 // Contract: docs/INBOX-DESIGN.md §8.
 const itemSchema = z.object({
@@ -59,8 +60,10 @@ async function inboxRequest(path: string, method = "GET"): Promise<unknown> {
     return response.json().catch(() => null);
 }
 
+const readInbox = readOnce(async query => listSchema.parse(await inboxRequest(query)).Data);
+
 export async function getInbox(query: string): Promise<InboxPage> {
-    return listSchema.parse(await inboxRequest(query)).Data;
+    return readInbox(query);
 }
 
 /** The news after `since` (the cursor of the pulse or of the previous answer; "" = baseline), oldest first. */

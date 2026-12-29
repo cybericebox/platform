@@ -1,9 +1,9 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {ArrowUpCircle, GitFork, Pencil, RotateCcw, Unlink, type LucideIcon} from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {ArrowUpCircle, GitFork, MoreHorizontal, Pencil, RotateCcw, Trash2, type LucideIcon} from "lucide-react";
 import type {EventExerciseAttachment} from "@/api/manageChallenges";
-import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t} from "@/i18n/t";
 import type {AttachmentKind} from "./attachmentModel";
 
@@ -27,31 +27,26 @@ export function setRowActions({attachment, kind, editURL, broken, onAction}: {
     if (editURL) actions.push({key: "edit", label: t("manage.challenges.set.editTip"), icon: Pencil, href: editURL});
     if (attachment.UpdateAvailable) actions.push({key: "update", label: t("manage.challenges.set.update"), icon: ArrowUpCircle, onSelect: () => onAction("update")});
     if (kind === "fork") actions.push({key: "revert", label: t("manage.exercises.revert"), icon: RotateCcw, onSelect: () => onAction("revert")});
-    actions.push({key: "detach", label: t("manage.exercises.action.detach.confirm"), icon: Unlink, danger: true, onSelect: () => onAction("detach")});
+    actions.push({key: "detach", label: t("manage.exercises.action.detach.confirm"), icon: Trash2, danger: true, onSelect: () => onAction("detach")});
     return actions;
 }
 
-// Icon-only row actions like the constructor's block actions: each has our
-// tooltip with its full name (and why, when disabled) and an aria-label.
-export function RowActions({label, actions, busy = false}: {label: string; actions: RowAction[]; busy?: boolean}) {
-    return <div className="event-row-actions" role="group" aria-label={label}>
-        {actions.map(action => {
-            const className = `event-row-actions__button${action.danger ? " is-danger event-danger-icon" : ""}`;
-            const icon = <action.icon size={16} aria-hidden="true" />;
-            const tip = action.disabledReason ? `${action.label}. ${action.disabledReason}` : action.label;
-            return <EventTooltip key={action.key} content={tip}>{id => action.disabledReason
-                ? <button className={className} type="button" aria-label={action.label} aria-describedby={id} aria-disabled="true">{icon}</button>
-                : action.href
-                    ? <a className={className} href={action.href} aria-label={action.label} aria-describedby={id}>{icon}</a>
-                    : <button className={className} type="button" aria-label={action.label} aria-describedby={id} disabled={busy} onClick={action.onSelect}>{icon}</button>}</EventTooltip>;
-        })}
-    </div>;
-}
-
+// «⋯» of a module, always in view: the actions by their names, removing last. A disabled one says why under itself.
 export function SetActions({attachment, kind, name, editURL, busy, broken = false, onAction}: {
     attachment: EventExerciseAttachment; kind: AttachmentKind; name: string; editURL: string | null; busy: boolean; broken?: boolean;
     onAction: (action: SetActionKind) => void;
 }) {
     const t = useT()
-    return <RowActions label={t("manage.challenges.set.more", {name})} busy={busy} actions={setRowActions({attachment, kind, editURL, broken, onAction})} />;
+    return <DropdownMenu.Root>
+        <DropdownMenu.Trigger className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.challenges.set.more", {name})}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenu.Trigger>
+        <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox event-set-menu" sideOffset={6} align="end" collisionPadding={16}>
+            {setRowActions({attachment, kind, editURL, broken, onAction}).map(action => {
+                const className = `ib-listbox__opt${action.danger ? " is-danger" : ""}`;
+                const body = <><action.icon size={16} aria-hidden="true" /><span>{action.label}{action.disabledReason && <small>{action.disabledReason}</small>}</span></>;
+                return action.href
+                    ? <DropdownMenu.Item key={action.key} className={className} asChild><a href={action.href}>{body}</a></DropdownMenu.Item>
+                    : <DropdownMenu.Item key={action.key} className={className} disabled={busy || !!action.disabledReason} onSelect={action.onSelect}>{body}</DropdownMenu.Item>;
+            })}
+        </DropdownMenu.Content></DropdownMenu.Portal>
+    </DropdownMenu.Root>;
 }

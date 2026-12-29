@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {challengeSchema, type BoardStage, type OwnChallenge} from "@/api/participantChallenges";
 
@@ -34,17 +34,24 @@ function renderBoard(challenges: OwnChallenge[], stages: BoardStage[], nextOpens
     </QueryClientProvider>);
 }
 const names = () => screen.queryAllByRole("button").map(button => button.getAttribute("data-challenge-id") ? button.querySelector(".ib-tile__name")?.textContent : null).filter(Boolean);
-const status = (label: string) => within(screen.getByRole("group", {name: "Статус"})).getByRole("button", {name: label});
+// The status is a select at the head of the board.
+const openStatus = () => fireEvent.pointerDown(screen.getByRole("button", {name: "Статус"}), {button: 0, ctrlKey: false});
+async function status(label: string) {
+    openStatus();
+    fireEvent.click(await screen.findByRole("menuitemradio", {name: label}));
+}
 
 describe("the board filters", () => {
     const tasks = [task(1, 1), task(2, 1, {StageID: open.ID}), task(3, 2, {StageID: closed.ID, Closed: true}), task(4, 2, {StageID: closed.ID, Closed: true, SolvedAt: "2026-10-01T09:00:00Z"})];
 
-    it("defaults to 'All'; 'Open' narrows to open tasks. One row of status segments, no 'Active' toggle", () => {
+    it("defaults to 'All'; 'Open' narrows to open tasks. One status select, no 'Active' toggle", async () => {
         renderBoard(tasks, [closed, open]);
-        expect(status("Усі").getAttribute("aria-pressed")).toBe("true");
+        expect(screen.getByRole("button", {name: "Статус"}).textContent).toContain("Усі");
         expect(names()).toEqual(["Завдання 1", "Завдання 2", "Завдання 3", "Завдання 4"]);
-        fireEvent.click(status("Відкриті"));
-        expect(within(screen.getByRole("group", {name: "Статус"})).getAllByRole("button").map(b => b.textContent)).toEqual(["Відкриті", "Розвʼязані", "Закриті", "Усі"]);
+        await status("Відкриті");
+        openStatus();
+        expect((await screen.findAllByRole("menuitemradio")).map(b => b.textContent)).toEqual(["Усі", "Відкриті", "Розвʼязані", "Закриті"]);
+        fireEvent.keyDown(screen.getByRole("menu"), {key: "Escape"});
         expect(screen.queryByRole("group", {name: "Показати"})).toBeNull();
         expect(names()).toEqual(["Завдання 1", "Завдання 2"]);
         // the module with nothing to show vanishes
@@ -52,16 +59,16 @@ describe("the board filters", () => {
         expect(screen.getByRole("region", {name: "Модуль 1"})).toBeTruthy();
     });
 
-    it("'Closed' shows the closed stage's tasks, 'All' everything, and the choice lives in the URL", () => {
+    it("'Closed' shows the closed stage's tasks, 'All' everything, and the choice lives in the URL", async () => {
         renderBoard(tasks, [closed, open]);
-        fireEvent.click(status("Закриті"));
+        await status("Закриті");
         expect(names()).toEqual(["Завдання 3"]);
         expect(window.location.search).toContain("status=closed");
-        fireEvent.click(status("Усі"));
+        await status("Усі");
         expect(names()).toEqual(["Завдання 1", "Завдання 2", "Завдання 3", "Завдання 4"]);
         expect(document.querySelectorAll(".ib-tile[aria-label*=\"закрито\"]").length).toBe(2);
         expect(window.location.search).not.toContain("status");
-        fireEvent.click(status("Відкриті"));
+        await status("Відкриті");
         expect(window.location.search).toContain("status=open");
     });
 
@@ -74,16 +81,16 @@ describe("the board filters", () => {
     it("hides the stage filter on an event without stages", () => {
         renderBoard([task(1, 1), task(2, 1)], []);
         expect(screen.queryByRole("button", {name: "Частина"})).toBeNull();
-        expect(status("Усі")).toBeTruthy();
+        expect(screen.getByRole("button", {name: "Статус"})).toBeTruthy();
         expect(names()).toEqual(["Завдання 1", "Завдання 2"]);
     });
 
-    it("during a break with nothing active shows the break message in the centered empty state, and 'All' still works", () => {
+    it("during a break with nothing active shows the break message in the centered empty state, and 'All' still works", async () => {
         renderBoard([task(3, 2, {StageID: closed.ID, Closed: true})], [closed], "2026-10-01T10:30:00Z");
-        fireEvent.click(status("Відкриті"));
+        await status("Відкриті");
         expect(screen.getByText(/^Перерва до \d{2}:\d{2}\. Завдання наступної частини зʼявляться після її завершення\.$/)).toBeTruthy();
         expect(document.querySelector("[data-empty-state]")).toBeTruthy();
-        fireEvent.click(status("Усі"));
+        await status("Усі");
         expect(names()).toEqual(["Завдання 3"]);
     });
 
@@ -99,15 +106,15 @@ describe("the board filters", () => {
 });
 
 
-it("keeps ended-stage history in all/closed views and excludes it from open despite an unresolved ready Lab", () => {
+it("keeps ended-stage history in all/closed views and excludes it from open despite an unresolved ready Lab", async () => {
     const ended = task(7, 1, {StageID: closed.ID, Closed: false});
     const solvedHistory = task(8, 1, {StageID: closed.ID, Closed: false, SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 37});
     renderBoard([ended, solvedHistory], [closed]);
     expect(names()).toEqual(["Завдання 7", "Завдання 8"]);
-    fireEvent.click(status("Відкриті")); expect(names()).toEqual([]);
-    fireEvent.click(status("Закриті")); expect(names()).toEqual(["Завдання 7"]);
-    fireEvent.click(status("Розвʼязані")); expect(names()).toEqual(["Завдання 8"]);
-    fireEvent.click(status("Усі")); expect(names()).toEqual(["Завдання 7", "Завдання 8"]);
+    await status("Відкриті"); expect(names()).toEqual([]);
+    await status("Закриті"); expect(names()).toEqual(["Завдання 7"]);
+    await status("Розвʼязані"); expect(names()).toEqual(["Завдання 8"]);
+    await status("Усі"); expect(names()).toEqual(["Завдання 7", "Завдання 8"]);
 });
 
 it("shows Closed only for an actual unsolved closed task and has no task search or view toggle", () => {
@@ -122,10 +129,10 @@ it("opens an old link that names a group as the whole board, without a group con
     expect(names()).toEqual(["Завдання 1", "Завдання 2"]);
     expect(screen.queryByRole("button", {name: "Група"})).toBeNull();
 });
-it("keeps fully solved modules as one quiet line under Open", () => {
+it("keeps a fully solved module's name and count, with no tiles, under Open", async () => {
     renderBoard([task(1, 1, {SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 75}), task(2, 1, {SolvedAt: "2026-10-01T09:30:00Z", AwardedPoints: 50}), task(3, 2)], []);
-    fireEvent.click(status("Відкриті"));
+    await status("Відкриті");
     const done=screen.getByRole("region",{name:"Модуль 1"});
-    expect(done.textContent).toBe("Модуль 1"); expect(done.querySelector(".ib-tiles")).toBeNull();
+    expect(done.textContent).toBe("Модуль 1Розвʼязано 2 з 2125 з 200 балів"); expect(done.querySelector(".ib-tiles")).toBeNull();
     expect(names()).toEqual(["Завдання 3"]);
 });

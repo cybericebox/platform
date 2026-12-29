@@ -1,22 +1,24 @@
 "use client";
 
+import {isVersionConflict} from "@/api/versionConflict";
+import {AutosaveState} from "@ui/page/AutosaveState";
+import {useDraftAutosave} from "@ui/page/useDraftAutosave";
 import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {useState} from "react";
+import {useState, useRef} from "react";
 import {useDraftRouter as useRouter} from "@/components/event/manage/manualDraft";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
-import {failureText, toastFailure} from "@/components/ui/toastApiError";
+import {failureText, toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {
     channelSignals, customizeManageInAppTemplate, getManageInAppTemplates, getManageNotificationSubscriptions,
     getManageNotificationTypes, publishManageInAppTemplate, deleteManageInAppTemplate, resetManageInAppTemplate,
     rollbackManageInAppTemplate, signalLabel, updateManageInAppTemplate, type ManageInAppTemplate, type ManageInAppTemplateInput,
-} from "@/api/manageNotifications";
+    sendManageInAppTemplateTest} from "@/api/manageNotifications";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
-import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {ApiErrorCode, apiErrorMessage} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
@@ -27,12 +29,16 @@ import {NotificationPreview} from "./NotificationPreview";
 import {inAppValidation} from "./inAppValidation";
 import {orderedVersions, sameValue, sampleValues, templateMode, templateReadOnlyHint, toVariableDefs} from "./notificationModel";
 import {TemplateActions} from "./TemplateActions";
-import {TemplateHeader} from "./TemplateHeader";
+import {TemplateFrame} from "./TemplateFrame";
+import {ManageFieldHelp} from "../ManageFieldLabel";
+import {inAppLines, lineDiff} from "@ui/templates/versions/templateDiff";
+import {diffLabels} from "@ui/templates/versions/diffLabels";
 import {TemplateStatusTag} from "./TemplateStatusTag";
+import {TemplateTestDialog} from "./TemplateTestDialog";
 import {TemplateVersions} from "./TemplateVersions";
 import {NotFoundScreen} from "@/components/event/NotFoundScreen";
 
-const BASE = "/manage/notifications";
+const BASE = "/manage/notifications/templates/site";
 
 function inputOf(template: ManageInAppTemplate): ManageInAppTemplateInput {
     return {
@@ -57,10 +63,16 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
     const templates = useQuery({queryKey: ["event-manage-in-app-templates", eventID], queryFn: () => getManageInAppTemplates(eventID), refetchOnWindowFocus: false});
     const types = useQuery({queryKey: ["event-manage-notification-types", eventID], queryFn: () => getManageNotificationTypes(eventID), refetchOnWindowFocus: false});
     const [drafts, setDrafts] = useSessionDraftState<Record<string, ManageInAppTemplateInput>>(`in-app-templates-${signal}`, {});
+    // The moment of the template each typed text was started from, and what this editor wrote last: the server refuses a
+    // write over somebody else's newer text.
+    const [bases, setBases] = useSessionDraftState<Record<string, string>>(`in-app-template-bases-${signal}`, {}, {dirty: () => false});
+    const written = useRef<Record<string, string>>({});
+    const conflict = () => toastConflict(t("manage.content.draft.conflict"), () => {written.current = {}; setDrafts({}); void templates.refetch();});
     const [busy, setBusy] = useState(false);
-    const [saving, setSaving] = useState(false);
     // Which language of the two text fields is shown (and previewed).
     const [textLang, setTextLang] = useState<"uk" | "en">("uk");
+    const [versionsOpen, setVersionsOpen] = useState(false);
+    const [testing, setTesting] = useState(false);
     const href = (id?: string) => `${BASE}/${encodeURIComponent(signal)}${id ? `?id=${id}` : ""}`;
 
     const rows = (subscriptions.data ?? []).filter(row => row.Channel === "in_app");
@@ -90,6 +102,7 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
             toast.success(success);
             return true;
         } catch (error) {
+            if (isVersionConflict(error)) {conflict(); return false;}
             // A refused link or button address has its own message; every other error keeps the generic one.
             const message = error instanceof ManageApiError && error.code === ApiErrorCode.TemplateLinkInvalid ? apiErrorMessage(error.code, failure) : failure;
             if (inline) inline(failureText(error, message)); else toastFailure(error, message);
@@ -108,11 +121,39 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
         }, success, t("manage.notifications.updateError"), refresh);
     }
 
-    async function save() {
-        if (!editable || !dirty || validation || busy || !template || !draft) return;
-        setSaving(true);
-        try {await mutate(() => updateManageInAppTemplate(eventID, template.ID, draft), t("manage.notifications.draftSaved"), false);}
-        finally {setSaving(false);}
+    // The draft saves itself; «Опублікувати» gives it out.
+    async function keepDraft() {
+        if (!template || !draft) return;
+        const sourceID = template.ID, submitted = drafts[sourceID];
+        const result = await updateManageInAppTemplate(eventID, sourceID, draft, written.current[sourceID] ?? bases[sourceID]);
+        written.current[result.ID] = result.UpdatedAt;
+        setBases(current => ({...current, [result.ID]: result.UpdatedAt}));
+        queryClient.setQueryData<ManageInAppTemplate[]>(["event-manage-in-app-templates", eventID], current => current?.some(item => item.ID === result.ID) ? current.map(item => item.ID === result.ID ? result : item) : [...(current ?? []), result]);
+        setDrafts(current => {if (current[sourceID] !== submitted) return current; const next = {...current}; delete next[sourceID]; return next;});
+        if (result.ID !== sourceID) router.replace(href(result.ID));
+    }
+    const autosave = useDraftAutosave({
+        body: JSON.stringify([template?.ID, draft]), dirty, valid: !validation, enabled: editable && !busy, save: keepDraft,
+        onError: error => {
+            if (isVersionConflict(error)) {conflict(); return false;}
+            toastFailure(error, error instanceof ManageApiError && error.code === ApiErrorCode.TemplateLinkInvalid ? apiErrorMessage(error.code, t("manage.notifications.updateError")) : t("manage.notifications.updateError"));
+            return !(error instanceof ManageApiError);
+        },
+    });
+
+    async function publish() {
+        if (!template || !await autosave.flush()) return;
+        const latest = queryClient.getQueryData<ManageInAppTemplate[]>(["event-manage-in-app-templates", eventID])?.find(item => item.ID === template.ID) ?? template;
+        await mutate(() => publishManageInAppTemplate(eventID, latest), t("manage.notifications.published"));
+    }
+
+    function change(input: ManageInAppTemplateInput) {
+        if (!template) return;
+        if (!drafts[template.ID]) {
+            delete written.current[template.ID];
+            setBases(current => ({...current, [template.ID]: template.UpdatedAt}));
+        }
+        setDrafts(current => ({...current, [template.ID]: input}));
     }
 
     const toggleSubscription = useSubscriptionToggle(eventID, canManage, {success: t("manage.notifications.showUpdated"), failure: t("manage.notifications.showError")});
@@ -123,34 +164,37 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
     if (!channelSignals(rows, "in_app").includes(signal)) return <div className="event-manage-settings"><NotFoundScreen block title={t("manage.notifications.templateNotFoundTitle")} body={t("manage.notifications.templateNotFound")} /></div>;
 
     const label = signalLabel(signal);
-    // One orange notice under the header: the untouched platform template, or a read-only copy (published/older version). A draft has none.
+    // One line under the name: the untouched platform template, or a read-only copy (published/older version).
     const readOnlyHint = templateReadOnlyHint(mode, canManage);
-    return <div className="event-manage-settings event-template-page">
-        <TemplateHeader backHref={BASE} backLabel={t("manage.nav.notificationsOnSite")} title={label.title} tag={<TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status} />}
-            actions={<>
-                {subscription && <EventSwitch checked={subscription.Enabled} disabled={!canManage || subscription.Required} ariaLabel={t("manage.notifications.switchHeadLabel")} label={t("manage.notifications.switchShort")} onCheckedChange={toggle} />}
-                {editable && <EventButton saveDirty={dirty} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--primary" type="button" disabled={!!validation || busy} onClick={() => void save()}>{t("manage.notifications.saveDraft")}</EventButton>}
-                {editable && !dirty && <button className="ib-btn" type="button" disabled={!!validation || busy} onClick={() => void mutate(() => publishManageInAppTemplate(eventID, template!), t("manage.notifications.published"))}>{t("manage.notifications.publish")}</button>}
-                <TemplateActions mode={mode} canManage={canManage} busy={busy}
-                    onCustomize={() => void mutate(() => customizeManageInAppTemplate(eventID, template!), t("manage.notifications.customized"))}
-                    onEdit={() => void mutate(() => rollbackManageInAppTemplate(eventID, template!), t("manage.notifications.draftFromPublished"))}
-                    onRestore={() => void mutate(() => rollbackManageInAppTemplate(eventID, template!), t("manage.notifications.draftFromPrevious"))}
-                    onDeleteDraft={async () => { let failed = ""; const id = template!.ID; const done = await run(() => deleteManageInAppTemplate(eventID, id), t("manage.notifications.draftDeleted"), t("manage.notifications.deleteDraftError"), true, text => {failed = text;}); if (done) {setDrafts(current => {const next = {...current}; delete next[id]; return next;}); router.replace(href());} return done || failed; }}
-                    onReset={async () => { let failed = ""; const done = await run(() => resetManageInAppTemplate(eventID, signal), t("manage.notifications.platformTemplateRestored"), t("manage.notifications.restoreError"), true, text => {failed = text;}); if (done) router.replace(href()); return done || failed; }} />
-            </>} />
-        {readOnlyHint && <p className="event-template-page__hint" role="note" data-testid="template-notice">{readOnlyHint}</p>}
-        {ownVersions.length > 0 && template && <TemplateVersions versions={ownVersions.map(item => ({ID: item.ID, Status: item.Status, UpdatedAt: item.UpdatedAt, PublishedAt: item.PublishedAt, Heading: item.Title}))} currentId={template.ID} hrefFor={href}
-            canManage={canManage} dirty={dirty} busy={busy} onRestore={id => mutate(() => rollbackManageInAppTemplate(eventID, ownVersions.find(item => item.ID === id)!), t("manage.notifications.draftFromPrevious"))} />}
-        {label.description && <p className="event-template-page__intro">{label.description}</p>}
-        {template && draft ? <div className="event-template-grid">
-            <div className="event-template-grid__fields">
-                <InAppEditor draft={draft} textLang={textLang} onTextLang={setTextLang} disabled={!editable} variables={toVariableDefs(type?.Variables ?? [])} onChange={next => setDrafts(current => ({...current, [template.ID]: next}))} />
-            </div>
-            <div className="event-template-grid__preview">
-                <h2>{t("manage.notifications.preview")}</h2>
-                <NotificationPreview inApp={{template: textLang === "en" ? {...draft, Title: draft.TitleEn || draft.Title, Body: draft.BodyEn || draft.Body} : draft, values: sampleValues(type, event.Name)}} />
-                <small>{t("manage.notifications.previewHint")}</small>
-            </div>
-        </div> : <EmptyState picture="list" message={t("manage.notifications.noTemplate")} />}
-    </div>;
+    const editor = <>
+        <div className="event-template-editor__title"><h1>{label.title}</h1><TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status}/>{label.description && <ManageFieldHelp title={label.title} help={label.description}/>}</div>
+        {readOnlyHint && <p className="event-template-editor__hint" role="note" data-testid="template-notice">{readOnlyHint}</p>}
+        {subscription && <EventSwitch checked={subscription.Enabled} disabled={!canManage || subscription.Required} ariaLabel={t("manage.notifications.switchHeadLabel")} label={t("manage.notifications.switchShort")} onCheckedChange={toggle} />}
+        {template && draft ? <InAppEditor draft={draft} textLang={textLang} onTextLang={setTextLang} disabled={!editable} variables={toVariableDefs(type?.Variables ?? [])} onChange={change} />
+            : <EmptyState picture="list" message={t("manage.notifications.noTemplate")} />}
+    </>;
+    return <>
+        <TemplateFrame back={BASE} backLabel={t("manage.nav.notificationsOnSite")} editor={editor}
+            languages={template && draft && <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.notifications.textLanguage")}>
+                {(["uk", "en"] as const).map(lang => <button key={lang} type="button" aria-pressed={textLang === lang} onClick={() => setTextLang(lang)}>{lang.toUpperCase()}</button>)}
+            </div>}
+            preview={template && draft && <>
+                <div className="event-template-editor__title"><h2 className="event-template-editor__hint">{t("manage.notifications.preview")}</h2><ManageFieldHelp title={t("manage.notifications.preview")} help={t("manage.notifications.previewHint")}/></div>
+                <NotificationPreview inApp={{template: textLang === "en" ? {...draft, Title: draft.TitleEn || draft.Title, Body: draft.BodyEn || draft.Body} : draft, values: sampleValues(type, event.Name)}} />            </>}
+            actions={<TemplateActions mode={mode} canManage={canManage} busy={busy}
+                save={editable && <AutosaveState status={autosave.status} className="event-draft-bar__state" />}
+                publish={editable && <button className="ib-btn ib-btn--primary" type="button" disabled={!!validation || busy} onClick={() => void publish()}>{t("manage.notifications.publish")}</button>}
+                onTest={template ? () => setTesting(true) : undefined}
+                onVersions={ownVersions.length > 0 ? () => setVersionsOpen(true) : undefined}
+                onCustomize={() => void mutate(() => customizeManageInAppTemplate(eventID, template!), t("manage.notifications.customized"))}
+                onEdit={() => void mutate(() => rollbackManageInAppTemplate(eventID, template!), t("manage.notifications.draftFromPublished"))}
+                onRestore={() => void mutate(() => rollbackManageInAppTemplate(eventID, template!), t("manage.notifications.draftFromPrevious"))}
+                onDeleteDraft={async () => { let failed = ""; const id = template!.ID; const done = await run(() => autosave.run(() => deleteManageInAppTemplate(eventID, id)), t("manage.notifications.draftDeleted"), t("manage.notifications.deleteDraftError"), true, text => {failed = text;}); if (done) {setDrafts(current => {const next = {...current}; delete next[id]; return next;}); router.replace(href());} return done || failed; }}
+                onReset={async () => { let failed = ""; const done = await run(() => resetManageInAppTemplate(eventID, signal), t("manage.notifications.platformTemplateRestored"), t("manage.notifications.restoreError"), true, text => {failed = text;}); if (done) router.replace(href()); return done || failed; }} />} />
+        {template && testing && <TemplateTestDialog inbox title={t("manage.email.sendTest")} note={dirty ? t("manage.email.testSavedOnly") : undefined} variables={type?.Variables ?? []}
+            send={async values => {await autosave.flush(); return sendManageInAppTemplateTest(eventID, template.ID, values);}} onClose={() => setTesting(false)} />}
+        {template && <TemplateVersions open={versionsOpen} onOpenChange={setVersionsOpen} currentId={template.ID} hrefFor={href} canManage={canManage} dirty={dirty} busy={busy}
+            versions={ownVersions.map(item => ({ID: item.ID, Status: item.Status, UpdatedAt: item.UpdatedAt, PublishedAt: item.PublishedAt, Heading: item.Title, lines: inAppLines(item, diffLabels(t).inApp)}))}
+            compare={lineDiff} onRestore={id => mutate(() => rollbackManageInAppTemplate(eventID, ownVersions.find(item => item.ID === id)!), t("manage.notifications.draftFromPrevious"))} />}
+    </>;
 }

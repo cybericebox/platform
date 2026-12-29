@@ -1,3 +1,4 @@
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {z} from "zod";
 import {readApiErrorCode} from "@/api/apiErrors";
 import {requireApiOrigin} from "@/utils/origins";
@@ -27,9 +28,9 @@ export const participationStatsSchema = z.object({
     // 0: the results are not shown to the caller or the team is not ranked.
     Rank: z.number().int(), Points: z.number().int(), Solved: z.number().int(), Frozen: z.boolean().nullish().transform(value => value ?? false),
     Team: z.object({
-        TeamID: z.string(), TeamName: z.string(), Attempts: z.number().int(), CorrectAttempts: z.number().int(),
+        Moderators: moderatorsFlag, TeamID: z.string(), TeamName: z.string(), Attempts: z.number().int(), CorrectAttempts: z.number().int(),
         Hints: z.number().int(), FirstBloods: z.number().int(), Solves: list(solveSchema), Members: list(memberSchema),
-    }),
+    }).transform(organisersNamed("TeamName")),
     Me: memberSchema,
     Timeline: list(timelineSchema),
 });

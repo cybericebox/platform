@@ -6,7 +6,6 @@ import * as participants from "@/api/manageParticipants";
 import * as teams from "@/api/manageTeams";
 import * as journal from "@/api/manageJournal";
 import * as fair from "@/api/manageFairplay";
-import * as integrity from "@/api/manageAnalyticsIntegrity";
 import * as forms from "@/api/manageFormResponses";
 import * as deliveries from "@/api/manageRequirements";
 
@@ -27,18 +26,18 @@ export function lists() {
 
         it("reads the filtered and paged lists", async () => {
             as("org");
-            await mail.getEventMailJournal(E, mail.emptyMailJournalFilters, null);
-            await mail.getEventMailJournal(E, {...mail.emptyMailJournalFilters, channel: "in_app"}, null, 1);
+            await mail.getEventMailJournal(E, new URLSearchParams({page: "1", pageSize: "50", sortBy: "created", sortDir: "desc"}));
+            await mail.getEventMailJournal(E, new URLSearchParams({page: "1", pageSize: "1", sortBy: "recipient", sortDir: "asc", channel: "in_app"}));
+            await mail.getEventMailJournalFacets(E, new URLSearchParams({field: "result"}));
             const people = await participants.getManageParticipants(E, {}, null, 1);
             expect(people.Items).toHaveLength(1);
             const page = await teams.getManageTeams(E, null, {}, 1);
             expect(page.Items).toHaveLength(1);
             await teams.getManageTeamProfile(E, page.Items[0].ID);
             await teams.getManageTeamsTable(E, {}, 1, 10);
-            await journal.getEventJournal(E, {...journal.emptyJournalFilters, group: "teams"}, null);
-            await fair.getCases(E, {status: "open"});
-            await fair.getReports(E, {kind: "problem"});
-            await integrity.getAnalyticsIntegrity(E);
+            await journal.getEventJournal(E, {...journal.emptyJournalFilters, groups: ["team"], search: "a", oldestFirst: true}, null);
+            await fair.getCasesPage(E, {page: 1, pageSize: 50, status: ["open"]});
+            await fair.getReportsPage(E, {page: 1, pageSize: 50, kind: ["problem"]});
             for (const form of await forms.getManageGenericForms(E)) {
                 await forms.getManageGenericFormAnswers(E, form.ID);
                 await deliveries.getFormDeliveriesPage(E, form.ID);

@@ -16,8 +16,22 @@ export const showingOf = (source: Source): Showing => ({
 
 export const untilOf = (showing: Showing): Until => showing.CloseAt ? "at" : showing.CloseAfterSeconds ? "after" : "end";
 
+const shortMoment = (iso: string) => new Date(iso).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 const moment = (iso: string) => new Date(iso).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
 const minutes = (seconds: number) => Math.round(seconds / 60);
+
+/** The column of the list: when it shows and, when not to the end, until when, in a few words. */
+export function showingShort(showing: Showing): string {
+    const from = showing.OpenMode === SHOWING.atStart ? t("manage.showing.short.atStart")
+        : showing.OpenMode === SHOWING.byButton ? t("manage.showing.short.byButton")
+        : showing.OpenMode === SHOWING.atTime && showing.OpenAt ? shortMoment(showing.OpenAt)
+        : showing.OpenMode === SHOWING.afterStart && showing.OpenAfterSeconds ? t("manage.showing.short.after", {minutes: minutes(showing.OpenAfterSeconds)})
+        : null;
+    if (from === null) return t("manage.showing.short.notChosen");
+    const until = showing.CloseAt ? shortMoment(showing.CloseAt)
+        : showing.CloseAfterSeconds ? t("manage.showing.short.untilAfter", {minutes: minutes(showing.CloseAfterSeconds)}) : "";
+    return until ? t("manage.showing.short.until", {from, until}) : from;
+}
 
 /** The setting in one line: when it shows and, when not to the end, until when. */
 export function showingText(showing: Showing, inPart: boolean): string {

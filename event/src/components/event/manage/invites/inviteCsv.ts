@@ -8,7 +8,7 @@ import type {ParticipantAnswers} from "@/api/participantForm";
 import {emptySchema, missingRequired, parseFieldCells, type CsvSchema, type FieldIssue} from "./csvFields";
 
 export type CsvIssueCode = "empty" | "missingColumn" | "exampleRow" | "missingEmail" | "invalidEmail" | "duplicateEmail" | "missingTeam" | "captainMark" | "noCaptain" | "manyCaptains" | "teamFieldConflict" | FieldIssue["code"];
-export type CsvIssue = {row: number; code: CsvIssueCode; column?: string; value?: string};
+export type CsvIssue = {row: number; code: CsvIssueCode; column?: string; value?: string; reason?: string};
 
 // fields are the person's prefilled answers; missing the labels of required
 // questions still blank (the person fills them in on first login).

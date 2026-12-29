@@ -17,6 +17,17 @@ describe("EventRichTextEditor", () => {
         }
         expect(screen.getByRole("textbox")).toBeTruthy();
     });
+    it("offers no lists where a field has none, and keeps a list that is already saved", async () => {
+        const onChange = vi.fn();
+        const item = {type: "listitem", version: 1, value: 1, children: [{type: "text", version: 1, text: "Пункт списку"}]};
+        const value = {root: {type: "root" as const, version: 1, children: [{type: "list", version: 1, listType: "bullet", tag: "ul", start: 1, children: [item]}]}};
+        render(<EventRichTextEditor value={value} onChange={onChange} variables={[]} values={{}} minimal lists={false} />);
+        expect((await screen.findByText("Пункт списку")).closest("ul")).toBeTruthy();
+        expect(screen.queryByRole("button", {name: "Маркований список"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Нумерований список"})).toBeNull();
+        expect(screen.getByRole("button", {name: "Жирний"})).toBeTruthy();
+        await waitFor(() => expect(onChange).not.toHaveBeenCalled());
+    });
     it("does not overwrite saved content with an empty initial editor state", async () => {
         const onChange = vi.fn();
         const value = {root: {type: "root" as const, version: 1, children: [{type: "paragraph", version: 1, children: [{type: "text", version: 1, text: "Збережений текст"}]}]}};

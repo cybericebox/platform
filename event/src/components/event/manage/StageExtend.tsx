@@ -8,13 +8,13 @@ import {extendStage, type ManageStage} from "@/api/manageStages";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {formatDateTime} from "@/utils/dateTime";
+import {partLabel} from "@/utils/partLabel";
 
 export const MAX_EXTEND_MINUTES = 720;
 
 // “Extend”: moves the end of an open stage later for every team (1..720 minutes).
-export function StageExtend({eventID, stage, onDone}: {eventID: string; stage: ManageStage; onDone: () => void}) {
+export function StageExtendDialog({eventID, stage, parts = [stage], onClose, onDone}: {eventID: string; stage: ManageStage; parts?: ManageStage[]; onClose: () => void; onDone: () => void}) {
     const t = useT()
-    const [open, setOpen] = useState(false);
     const [minutes, setMinutes] = useState("15");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -30,18 +30,16 @@ export function StageExtend({eventID, stage, onDone}: {eventID: string; stage: M
         setError("");
         try {
             await extendStage(eventID, stage.ID, value);
-            toast.success(t("manage.stages.extend.done", {name: stage.Name}));
-            setOpen(false);
+            toast.success(t("manage.stages.extend.done", {name: partLabel(stage, parts)}));
+            onClose();
             onDone();
         } catch (failure) {setError(apiErrorText(failure, t("manage.stages.extend.failed")));}
         finally {setSaving(false);}
     }
 
-    return <>
-        <button type="button" className="ib-btn" onClick={() => {setError(""); setTouched(false); setOpen(true);}}>{t("manage.stages.extend")}</button>
-        {open && <ManageDialog open onOpenChange={next => {if (!next && !saving) setOpen(false);}} title={t("manage.stages.extend.title", {name: stage.Name})} description={t("manage.stages.extend.description")} onSubmit={event => void submit(event)}
+    return <ManageDialog open onOpenChange={next => {if (!next && !saving) onClose();}} title={t("manage.stages.extend.title")} subject={partLabel(stage, parts)} description={t("manage.stages.extend.description")} onSubmit={event => void submit(event)}
             footer={<>
-                <button type="button" className="ib-btn" onClick={() => setOpen(false)} disabled={saving}>{t("common.cancel")}</button>
+                <button type="button" className="ib-btn" onClick={onClose} disabled={saving}>{t("common.cancel")}</button>
                 <EventButton type="submit" className="ib-btn ib-btn--primary" busy={saving} busyLabel={t("manage.stages.extend.busy")}>{t("manage.stages.extend")}</EventButton>
             </>}>
             <div className="event-manage-field">
@@ -52,6 +50,5 @@ export function StageExtend({eventID, stage, onDone}: {eventID: string; stage: M
             </div>
             {valid && Number.isFinite(Date.parse(stage.ClosesAt)) && <p className="event-stage__lead" role="status">{t("manage.stages.extend.newEnd", {time: formatDateTime(Date.parse(stage.ClosesAt) + value * 60_000)})}</p>}
             {error && <p className="event-manage-validation" role="alert">{error}</p>}
-        </ManageDialog>}
-    </>;
+        </ManageDialog>;
 }

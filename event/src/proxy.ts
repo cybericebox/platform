@@ -22,6 +22,10 @@ const SIGNED_IN_HINT_COOKIE = "cib_signed_in";
 export const liveCacheControl = "private, no-store, max-age=0";
 
 export async function proxy(request: NextRequest) {
+    // A form the browser sent itself (the page was not ready): the same page again, without what was typed.
+    if (request.method === "POST" && !request.headers.has("next-action")) {
+        return new NextResponse(null, {status: 303, headers: {Location: `${request.nextUrl.pathname}${request.nextUrl.search}`}});
+    }
     const nonce = generateNonce();
     const csp = buildCsp(nonce, {
         NEXT_PUBLIC_DOMAIN: process.env.NEXT_PUBLIC_DOMAIN,

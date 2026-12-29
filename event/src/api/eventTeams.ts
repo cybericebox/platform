@@ -2,11 +2,11 @@ import {z} from "zod";
 import {t} from "@/i18n/t";
 import {participantFormSchema, type ParticipantForm} from "@/api/manageParticipantForm";
 import type {ParticipantAnswers} from "@/api/participantForm";
-import {readApiErrorCode, readRetryAfter} from "@/api/apiErrors";
+import {readApiError, readApiErrorCode, readRetryAfter} from "@/api/apiErrors";
 import {requireApiOrigin} from "@/utils/origins";
 
 export class EventTeamError extends Error {
-    constructor(readonly status: number, readonly code?: number, readonly retryAfter?: number) {
+    constructor(readonly status: number, readonly code?: number, readonly retryAfter?: number, readonly context?: Record<string, unknown>) {
         super(`Event team request failed: ${status}`);
     }
 }
@@ -20,7 +20,10 @@ async function send(eventID: string, path: string, body: Record<string, unknown>
         headers: {Accept: "application/json", "Content-Type": "application/json"},
         body: JSON.stringify(body),
     });
-    if (!response.ok) throw new EventTeamError(response.status, await readApiErrorCode(response), readRetryAfter(response));
+    if (!response.ok) {
+        const {code, context} = await readApiError(response);
+        throw new EventTeamError(response.status, code, readRetryAfter(response), context);
+    }
     return response;
 }
 
@@ -82,5 +85,6 @@ export async function getSelfTeamFields(): Promise<ParticipantForm | null> {
     const response = await fetch(`${api}/api/events/self/team-fields`, {credentials: "include", cache: "no-store"});
     if (response.status === 404) return null;
     if (!response.ok) throw new EventTeamError(response.status, await readApiErrorCode(response), readRetryAfter(response));
-    return z.object({Data: participantFormSchema}).parse(await response.json()).Data;
+    // An event that asks its teams nothing answers with no data.
+    return z.object({Data: participantFormSchema.nullish()}).parse(await response.json()).Data ?? null;
 }

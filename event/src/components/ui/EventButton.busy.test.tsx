@@ -19,14 +19,14 @@ describe("busy button", () => {
         expect(busy.className).toContain("is-busy");
         expect(busy.querySelector("img.ib-busy-mark")).not.toBeNull();
         // The idle face (icon + label) stays in place, hidden, so the button keeps its width.
-        expect(screen.getByTestId("icon").closest(".event-btn__face")?.getAttribute("aria-hidden")).toBe("true");
-        expect(busy.querySelectorAll(".event-btn__face")).toHaveLength(2);
+        expect(screen.getByTestId("icon").closest(".ib-btn__face")?.getAttribute("aria-hidden")).toBe("true");
+        expect(busy.querySelectorAll(".ib-btn__face")).toHaveLength(2);
     });
 
     it("never loses its label: the busy label is in the button before the work starts", () => {
         render(<EventButton className="ib-btn" busy={false} busyLabel="Публікуємо…">Опублікувати</EventButton>);
         const button = screen.getByRole("button", {name: "Опублікувати"});
         expect(button.textContent).toContain("Публікуємо…");
-        expect(button.querySelector(".event-btn__face--busy")?.getAttribute("aria-hidden")).toBe("true");
+        expect(button.querySelector(".ib-btn__face--busy")?.getAttribute("aria-hidden")).toBe("true");
     });
 });

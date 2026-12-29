@@ -6,17 +6,18 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {t} from "@/i18n/t";
 
 vi.mock("@/utils/origins", () => ({showIntegrity: true, idOrigin: "https://id.example.test", mainOrigin: "https://example.test", adminOrigin: "", exercisesOrigin: "", apiOrigin: "", eventOrigin: () => ""}));
-vi.mock("next/navigation", () => ({usePathname: () => "/manage/teams", useRouter: () => ({push: vi.fn(), refresh: vi.fn()})}));
+vi.mock("next/navigation", () => ({usePathname: () => "/manage/participants", useRouter: () => ({push: vi.fn(), refresh: vi.fn()})}));
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: vi.fn(async () => ({ID: "u1", Email: "mod@b.test", Role: "user", FirstName: "", LastName: "", Picture: ""})), getCatalogAccess: vi.fn(async () => false), profilePictureUrl: () => ""}));
 vi.mock("@/api/authAPI", () => ({signOut: vi.fn()}));
 vi.mock("@/components/event/InboxButton", () => ({InboxButton: () => <button type="button">Вхідні</button>}));
-vi.mock("./setup/SetupChip", () => ({SetupChip: () => null}));
+vi.mock("./setup/SetupChip", () => ({SetupCount: () => null}));
 vi.mock("./analytics/useAnalyticsAccess", () => ({useAnalyticsAccess: () => ({data: null})}));
 vi.mock("../SiteBanners", () => ({SiteBannerBar: () => null}));
 vi.mock("@/api/manage", async original => ({
     ...await original<typeof import("@/api/manage")>(),
     getManageAccess: vi.fn(async () => ({CanManage: true, InfrastructureAllowed: false})),
     getManagePages: vi.fn(async () => []),
+    getManageLifecycle: vi.fn(async () => null),
 }));
 
 import {ManagerShell} from "./ManagerShell";
@@ -24,7 +25,13 @@ import {ManagerShell} from "./ManagerShell";
 const event = {EventID: "e1", Name: "Захід", Tag: "ev", LogoURL: "", Registration: 1} as unknown as PublicEventInfo;
 afterEach(cleanup);
 
-async function shell() {
+// A phone: the top bar holds the bell and the account.
+function phone() {
+    window.matchMedia = ((query: string) => ({matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {}})) as unknown as typeof window.matchMedia;
+}
+
+async function shell(narrow = true) {
+    if (narrow) phone();
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     render(<QueryClientProvider client={client}><ManagerShell event={event}><p>Сторінка</p></ManagerShell></QueryClientProvider>);
     return screen.findByRole("button", {name: t("manage.shell.openMenu")});
@@ -64,6 +71,13 @@ describe("panel phone menu", () => {
         fireEvent.click(toggle);
         fireEvent.pointerDown(document.querySelector(".ib-admin-side")!);
         expect(frame().classList.contains("is-drawer-open")).toBe(true);
+
+        // A menu opened from the drawer is drawn outside it: a tap in it must reach its row.
+        const popper = document.body.appendChild(document.createElement("div"));
+        popper.setAttribute("data-radix-popper-content-wrapper", "");
+        fireEvent.pointerDown(popper);
+        expect(frame().classList.contains("is-drawer-open")).toBe(true);
+        popper.remove();
     });
 
     it("closes and frees the page when the window widens to the desktop layout", async () => {
@@ -72,7 +86,7 @@ describe("panel phone menu", () => {
         const original = window.matchMedia;
         window.matchMedia = (() => query) as unknown as typeof window.matchMedia;
         try {
-            const toggle = await shell();
+            const toggle = await shell(false);
             fireEvent.click(toggle);
             expect(document.getElementById("main")!.hasAttribute("inert")).toBe(true);
             query.matches = true;

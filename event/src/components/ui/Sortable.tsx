@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import {useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {closestCenter, defaultDropAnimationSideEffects, DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors, type Announcements, type CollisionDetection, type DropAnimation, type DragEndEvent, type DragStartEvent, type Modifier, type PointerSensorOptions, type PointerSensorProps, type UniqueIdentifier} from "@dnd-kit/core";
-import {SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy} from "@dnd-kit/sortable";
+import {rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy} from "@dnd-kit/sortable";
 import {CSS} from "@dnd-kit/utilities";
 import {dropMove} from "./sortableOrder";
 import "./sortable.css";
@@ -86,11 +86,13 @@ const dropAnimation: DropAnimation = {
  * so a list can collapse its items meanwhile: the collapse renders in the
  * same pass as the drag start and the list is measured after it.
  */
-export function Sortable({ids, itemName, onMove, onDragStateChange, children}: {
+export function Sortable({ids, itemName, onMove, onDragStateChange, grid = false, children}: {
     ids: string[];
     itemName: (id: string) => string;
     onMove: (from: number, to: number) => void;
     onDragStateChange?: (dragging: boolean) => void;
+    /** The items stand side by side as well as one under another. */
+    grid?: boolean;
     children: ReactNode;
 }) {
     const t = useT()
@@ -128,11 +130,11 @@ export function Sortable({ids, itemName, onMove, onDragStateChange, children}: {
         finish();
     }
 
-    return <DndContext sensors={sensors} collisionDetection={pointerRow} modifiers={[verticalOnly]}
+    return <DndContext sensors={sensors} collisionDetection={grid ? closestCenter : pointerRow} modifiers={grid ? [] : [verticalOnly]}
         measuring={{droppable: {strategy: MeasuringStrategy.Always}}}
         accessibility={{announcements, screenReaderInstructions: {draggable: t("ui.sortable.instructions")}}}
         onDragStart={start} onDragEnd={end} onDragCancel={finish}>
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+        <SortableContext items={ids} strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}>{children}</SortableContext>
         {/* In a portal: a transformed ancestor (a popover) would offset a fixed overlay. */}
         {mounted && createPortal(<DragOverlay className="ib-sortable-overlay" style={{height: "auto"}} dropAnimation={reducedMotion ? null : dropAnimation}>{activeID ? <ActiveClone /> : null}</DragOverlay>, document.body)}
     </DndContext>;

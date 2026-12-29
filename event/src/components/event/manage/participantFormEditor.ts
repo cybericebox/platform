@@ -1,6 +1,8 @@
 import type {ConditionOperator, FileKind, FormBlock, FormDocument, FormField} from "@/api/manageParticipantForm";
 import {richTextHasContent} from "../content/richTextState";
 import {t} from "@/i18n/t";
+import {moveItem} from "@/components/ui/sortableOrder";
+import {maxPatternBytes, type AnswerCheck} from "../answerCheck";
 
 export function isFormField(block: FormBlock): block is FormField { return block.type === "field"; }
 
@@ -14,8 +16,9 @@ export const defaultFileMB = 10;
 export const maxFileMB = 25;
 
 // Fields a question of this answer type carries besides the common ones.
-type InputSettings = Pick<FormField, "options" | "fileTypes" | "maxSizeMB" | "dateMode" | "minDate" | "maxDate">;
-const noSettings: InputSettings = {options: undefined, fileTypes: undefined, maxSizeMB: undefined, dateMode: undefined, minDate: undefined, maxDate: undefined};
+type InputSettings = Pick<FormField, "options" | "fileTypes" | "maxSizeMB" | "dateMode" | "minDate" | "maxDate" | "check" | "look" | "scaleMax" | "lowLabel" | "highLabel">;
+const noSettings: InputSettings = {options: undefined, fileTypes: undefined, maxSizeMB: undefined, dateMode: undefined, minDate: undefined, maxDate: undefined,
+    check: undefined, look: undefined, scaleMax: undefined, lowLabel: undefined, highLabel: undefined};
 
 function inputSettings(input: FormField["input"], field?: FormField): InputSettings {
     if (isChoiceInput(input)) return {...noSettings, options: field?.options?.length ? field.options : [""]};
@@ -187,6 +190,73 @@ export function duplicateBlock(blocks: FormBlock[], index: number): {blocks: For
     return {blocks: [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)], copy};
 }
 
+export type CheckType = AnswerCheck["type"] | "range";
+
+// The checks of each answer type and their rules, in the order the editor offers them.
+export function checkRules(field: FormField): {type: AnswerCheck["type"]; ops: string[]}[] {
+    const length = {type: "length" as const, ops: ["min", "max"]};
+    const pattern = {type: "pattern" as const, ops: ["matches", "not_matches"]};
+    if (field.input === "text") return [
+        {type: "text", ops: ["email", "phone", "url", "contains", "not_contains"]},
+        {type: "number", ops: ["integer", "gt", "lt", "between"]},
+        length, pattern,
+    ];
+    if (field.input === "long_text") return [length, pattern];
+    if (field.input === "number" && field.look !== "scale") return [{type: "number", ops: ["range"]}];
+    if (field.input === "multi_select") return [{type: "count", ops: ["at_least", "at_most", "exactly"]}];
+    return [];
+}
+
+export function createCheck(type: AnswerCheck["type"], op: string): AnswerCheck {
+    return {type, op, ...(type === "count" ? {min: 1} : {}), ...(type === "length" ? (op === "max" ? {max: 100} : {min: 1}) : {})};
+}
+
+// Which of the settings a rule needs.
+export function checkNeeds(check: AnswerCheck): {value?: boolean; min?: boolean; max?: boolean} {
+    if (check.type === "text") return {value: check.op === "contains" || check.op === "not_contains"};
+    if (check.type === "pattern") return {value: true};
+    if (check.type === "count") return {min: true};
+    if (check.type === "length") return check.op === "min" ? {min: true} : {max: true};
+    if (check.op === "gt") return {min: true};
+    if (check.op === "lt") return {max: true};
+    return check.op === "integer" ? {} : {min: true, max: true};
+}
+
+// The same refusals as the server's (eventFormModel.validateCheck), by the key of their message.
+function checkProblem(field: FormField): "incomplete" | "order" | "badPattern" | null {
+    const check = field.check;
+    if (!check) return null;
+    const needs = checkNeeds(check);
+    const set = (n: number | undefined) => n !== undefined && Number.isFinite(n);
+    if (needs.value && !check.value) return "incomplete";
+    if (check.type === "number" && check.op === "range") {
+        if (!set(check.min) && !set(check.max) && !check.integer) return "incomplete";
+    } else if (needs.min && !set(check.min) || needs.max && !set(check.max)) return "incomplete";
+    if (set(check.min) && set(check.max) && check.min! > check.max!) return "order";
+    if ((check.type === "length" || check.type === "count") && [check.min, check.max].some(n => n !== undefined && (!Number.isInteger(n) || n < 0))) return "incomplete";
+    if (check.type === "count" && (check.min! < 1 || check.min! > (field.options?.length ?? 0))) return "incomplete";
+    // RE2 has no lookaround and no backreferences; the rest of the syntax is left to the server.
+    if (check.type === "pattern" && (new TextEncoder().encode(check.value).length > maxPatternBytes || /\(\?<?[=!]|\\[1-9k]/.test(check.value!))) return "badPattern";
+    return null;
+}
+
+// Several lines pasted into an option become several options: the first replaces the option, the rest follow it.
+export function pasteOptions(blocks: FormBlock[], index: number, optionIndex: number, lines: string[]): FormBlock[] {
+    const options = optionsOf(blocks, index);
+    const [first = "", ...rest] = lines;
+    const next = [...options.slice(0, optionIndex), first, ...rest, ...options.slice(optionIndex + 1)];
+    return setOptions(blocks, index, next, options[optionIndex] ? {from: options[optionIndex], to: first} : undefined);
+}
+
+export function addOptionAfter(blocks: FormBlock[], index: number, optionIndex: number): FormBlock[] {
+    const options = optionsOf(blocks, index);
+    return setOptions(blocks, index, [...options.slice(0, optionIndex + 1), "", ...options.slice(optionIndex + 1)]);
+}
+
+export function reorderOptions(blocks: FormBlock[], index: number, from: number, to: number): FormBlock[] {
+    return setOptions(blocks, index, moveItem(optionsOf(blocks, index), from, to));
+}
+
 // The first problem of the form and the position of the block it is about.
 export type ParticipantFormProblem = {message: string; index: number; field: string};
 
@@ -227,6 +297,8 @@ export function participantFormProblems(document: FormDocument): ParticipantForm
             if (max === null) problems.push({index, field: "maxDate", message: t("manage.fields.validation.dateLimit", {n: index + 1})});
             if (min != null && max != null && max < min) problems.push({index, field: "maxDate", message: t("manage.fields.validation.dateRange", {n: index + 1})});
         }
+        const check = checkProblem(block);
+        if (check) problems.push({index, field: "check", message: t(`manage.fields.check.${check}`, {n: index + 1})});
         if (block.condition) {
             const source = previous.get(block.condition.fieldKey);
             if (!source) problems.push({index, field: "condition", message: t("manage.fields.validation.conditionSource", {n: index + 1})});

@@ -22,8 +22,8 @@ const pendingFormSchema = z.object({
 });
 export type PendingEventForm = z.infer<typeof pendingFormSchema>;
 export type EventFormAnswers = Record<string, string | number | boolean | string[] | AnswerFile>;
-// Submitting while the answer waits or is settled (71331): refetch the list and say so.
-export const FORM_STATE_CONFLICT = 71331;
+// Submitting while the answer waits or is settled (71331 on the wire): refetch the list and say so.
+export const FORM_STATE_CONFLICT = 1331;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>): Promise<T> {
     const api = requireApiOrigin();

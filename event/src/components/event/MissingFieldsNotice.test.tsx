@@ -31,20 +31,20 @@ describe("MissingFieldsNotice", () => {
         renderNotice(null);
         expect(await screen.findByText("Заповніть нові поля")).toBeTruthy();
         expect(screen.getByText("Організатори додали обовʼязкові поля до вашого профілю: Школа.")).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Перейти до профілю"}).getAttribute("href")).toBe("/participation");
+        expect(screen.getByRole("link", {name: "Перейти до профілю"}).getAttribute("href")).toBe("/profile");
     });
 
     it("says that submitting is blocked when the organizer chose it", async () => {
         answers = ownAnswers(["school"], true);
         renderNotice(null);
-        expect(await screen.findByText(/Поки їх не заповнено, надсилати відповіді на завдання не можна\./)).toBeTruthy();
+        expect(await screen.findByText(/Поки їх не заповнено, завдання закриті\./)).toBeTruthy();
     });
 
     it("asks about the team fields too and links to the team page", async () => {
         answers = ownAnswers([]);
         renderNotice(team(["motto"], true));
         expect(await screen.findByText(/Організатори додали обовʼязкові поля команди: Девіз\./)).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Перейти до команди"}).getAttribute("href")).toBe("/participation?tab=team");
+        expect(screen.getByRole("link", {name: "Перейти до команди"}).getAttribute("href")).toBe("/team");
         expect(screen.getByText(/Заповнити їх може капітан\. Поки їх не заповнено/)).toBeTruthy();
     });
 
@@ -56,7 +56,7 @@ describe("MissingFieldsNotice", () => {
 
     it("stays silent on the pages that carry the marks themselves", async () => {
         answers = ownAnswers(["school"]);
-        pathname = "/participation";
+        pathname = "/team";
         renderNotice(team(["motto"]));
         await new Promise(resolve => setTimeout(resolve, 20));
         expect(document.querySelector(".ib-banner")).toBeNull();

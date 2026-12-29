@@ -12,7 +12,7 @@ afterEach(cleanup);
 const catalog: ContentVariableDefinition[] = [{name: "event.count", label: "Кількість", format: "number", audience: 0}];
 function show(block: ContentBlock) {
     const problems = landingProblems({blocks: [block]}, catalog);
-    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><PageBlockEditor eventID="e" coverImage="" block={block} index={0} count={1} values={{}} catalog={catalog} canEdit open error={problems[0]?.message} errors={Object.fromEntries(problems.filter(p => p.field).map(p => [p.field!, p.message]))} onSelect={() => {}} onUpdate={() => {}} onMove={() => {}} onDelete={() => {}} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><PageBlockEditor eventID="e" coverImage="" block={block} values={{}} catalog={catalog} canEdit error={problems[0]?.message} errors={Object.fromEntries(problems.filter(p => p.field).map(p => [p.field!, p.message]))} onUpdate={() => {}} /></QueryClientProvider>);
     return problems;
 }
 function described(control: HTMLElement) {

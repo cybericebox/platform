@@ -1,7 +1,7 @@
 "use client";
 
 import {keepPreviousData, useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
-import {getEventBoardChallenges, getEventExerciseAttachments, type EventExerciseAttachment} from "@/api/manageChallenges";
+import {getEventExerciseAttachments, getEventTaskBoards, type EventExerciseAttachment} from "@/api/manageChallenges";
 import type {BoardSet} from "./challengeOrder";
 import {hintsSwitchKey, moduleShowingKey} from "./taskFlagKeys";
 
@@ -45,9 +45,11 @@ export function useBoardSets(eventID: string, {enabled = true}: {enabled?: boole
     const active = activeOf(attachments.data);
     const sets = useQuery({
         queryKey: boardsOfKey(eventID, active),
-        queryFn: async (): Promise<BoardSet[]> => Promise.all(active.map(async attachment => ({
-            attachment, challenges: (await getEventBoardChallenges(eventID, attachment.ID)).sort((a, b) => a.Order - b.Order),
-        }))),
+        queryFn: async (): Promise<BoardSet[]> => {
+            if (!active.length) return [];
+            const boards = new Map((await getEventTaskBoards(eventID)).map(board => [board.EventExerciseID, board.Challenges]));
+            return active.map(attachment => ({attachment, challenges: [...boards.get(attachment.ID) ?? []].sort((a, b) => a.Order - b.Order)}));
+        },
         enabled: enabled && attachments.isSuccess, refetchOnWindowFocus: false,
         // The key follows the sets' revisions: keep the shown board while the new key loads.
         placeholderData: keepPreviousData,
@@ -62,7 +64,8 @@ export function useBoardSets(eventID: string, {enabled = true}: {enabled?: boole
     ]);
     return {
         attachments, sets,
-        pending: attachments.isPending || sets.isPending,
+        // The boards are not asked for while the list failed: that is the error, not something still to wait for.
+        pending: attachments.isPending || !attachments.isError && sets.isPending,
         failed: attachments.isError || sets.isError,
         error: attachments.error ?? sets.error,
         retry: () => void Promise.all([attachments.refetch(), sets.refetch()]),

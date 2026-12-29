@@ -18,10 +18,12 @@ function setup(mode: TemplateMode, onReset = vi.fn().mockResolvedValue(true)) {
     return handlers;
 }
 
+const choose = async (name: RegExp) => {fireEvent.keyDown(screen.getByRole("button", {name: "Інші дії"}), {key: "ArrowDown"}); fireEvent.click(await screen.findByRole("menuitem", {name}));};
+
 describe("TemplateActions", () => {
     it("keeps the confirmation open and shows a failed reset inside it", async () => {
         setup("edit", vi.fn().mockResolvedValue("Не вдалося відновити шаблон."));
-        fireEvent.click(screen.getByRole("button", {name: /Відновити шаблон за замовчуванням/}));
+        await choose(/Відновити шаблон за замовчуванням/);
         fireEvent.click(screen.getAllByRole("button", {name: "Відновити шаблон за замовчуванням", hidden: true}).at(-1)!);
         const dialog = screen.getByRole("alertdialog", {name: "Відновити шаблон за замовчуванням?", hidden: true});
         await waitFor(() => expect(dialog.textContent).toContain("Не вдалося відновити шаблон."));
@@ -30,7 +32,7 @@ describe("TemplateActions", () => {
 
     it("deletes the open draft only after the confirmation", async () => {
         const handlers = setup("edit");
-        fireEvent.click(screen.getByRole("button", {name: /Видалити чернетку/}));
+        await choose(/Видалити чернетку/);
         expect(handlers.onDeleteDraft).not.toHaveBeenCalled();
         fireEvent.click(screen.getAllByRole("button", {name: "Видалити", hidden: true}).at(-1)!);
         await waitFor(() => expect(handlers.onDeleteDraft).toHaveBeenCalled());
@@ -38,12 +40,13 @@ describe("TemplateActions", () => {
 
     it("has no draft deletion on a published copy", () => {
         setup("view");
-        expect(screen.queryByRole("button", {name: /Видалити чернетку/})).toBeNull();
+        fireEvent.keyDown(screen.getByRole("button", {name: "Інші дії"}), {key: "ArrowDown"});
+        expect(screen.queryByRole("menuitem", {name: /Видалити чернетку/})).toBeNull();
     });
 
     it("offers only 'Customize for this event' on the platform template", () => {
         const handlers = setup("platform");
-        expect(screen.queryByRole("button", {name: /Відновити шаблон за замовчуванням/})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Інші дії"})).toBeNull();
         fireEvent.click(screen.getByRole("button", {name: "Налаштувати для заходу"}));
         expect(handlers.onCustomize).toHaveBeenCalled();
     });
@@ -67,7 +70,7 @@ describe("TemplateActions", () => {
 
     it("returns to the standard template only after a confirmation", async () => {
         const handlers = setup("edit");
-        fireEvent.click(screen.getByRole("button", {name: /Відновити шаблон за замовчуванням/}));
+        await choose(/Відновити шаблон за замовчуванням/);
         expect(handlers.onReset).not.toHaveBeenCalled();
         const dialog = screen.getByRole("alertdialog", {name: "Відновити шаблон за замовчуванням?", hidden: true});
         expect(dialog.textContent).toContain("Відновити шаблон за замовчуванням?");
@@ -75,9 +78,9 @@ describe("TemplateActions", () => {
         await waitFor(() => expect(handlers.onReset).toHaveBeenCalledTimes(1));
     });
 
-    it("keeps the template when the confirmation is cancelled", () => {
+    it("keeps the template when the confirmation is cancelled", async () => {
         const handlers = setup("edit");
-        fireEvent.click(screen.getByRole("button", {name: /Відновити шаблон за замовчуванням/}));
+        await choose(/Відновити шаблон за замовчуванням/);
         fireEvent.click(screen.getByRole("button", {name: "Скасувати", hidden: true}));
         expect(handlers.onReset).not.toHaveBeenCalled();
     });
