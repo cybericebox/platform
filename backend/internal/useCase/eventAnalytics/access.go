@@ -23,6 +23,7 @@ func (u *EventAnalyticsUseCase) EventAnalyticsAccess(ctx context.Context, eventI
 	}{
 		{rights.EventStatsView, event, &access.Sections},
 		{rights.EventStatsSensitive, event, &access.Sensitive},
+		{rights.EventAnswersView, event, &access.Answers},
 		{rights.EventExport, event, &access.Export},
 		{rights.EventStatsPeople, event, &access.People},
 		// Traffic is a figure of the platform: its analytics, on everything.

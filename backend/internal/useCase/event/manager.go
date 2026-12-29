@@ -267,8 +267,10 @@ func (u *EventUseCase) dropLabClients(ctx context.Context, wanted func(postgres.
 
 // dropLabClient does one drop; nil means there is nothing left to do for it.
 func (u *EventUseCase) dropLabClient(ctx context.Context, r postgres.EventLabClientDrop) error {
-	// A person made a moderator again meanwhile keeps the client (an observer has none).
-	if m, err := u.managers.Get(ctx, r.EventID, r.UserID); err == nil && m.Role != eventManagerModel.RoleViewer {
+	// A person who is a member of the hidden team again meanwhile keeps the client.
+	if member, err := u.repo.IsHiddenTeamMember(ctx, postgres.IsHiddenTeamMemberParams{EventID: r.EventID, UserID: r.UserID}); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the hidden team of the organisers").Err()
+	} else if member {
 		return nil
 	}
 	team, err := u.stands.GetModeratorsTeam(ctx, r.EventID)
@@ -321,7 +323,7 @@ func (u *EventUseCase) rejectApprovedParticipant(ctx context.Context, eventID, u
 func (u *EventUseCase) RemoveEventManager(ctx context.Context, eventID, userID uuid.UUID) error {
 	membership, err := u.managers.Get(ctx, eventID, userID)
 	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
+		if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) || repositoryTools.IsObjectNotFoundError(err) {
 			return eventManagerModel.ErrEventManagerNotFound.Err()
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event manager").Err()
@@ -360,7 +362,7 @@ func (u *EventUseCase) RemoveEventManagerIn(ctx context.Context, txRepo IReposit
 	txCtx := context.WithValue(ctx, unitRepoKey{}, txRepo)
 	membership, err := tx.managers.Get(txCtx, eventID, userID)
 	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
+		if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) || repositoryTools.IsObjectNotFoundError(err) {
 			return nil, eventManagerModel.ErrEventManagerNotFound.Err()
 		}
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event manager").Err()

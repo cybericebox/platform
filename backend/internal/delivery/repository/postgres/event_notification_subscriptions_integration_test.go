@@ -34,8 +34,9 @@ func TestNotificationDefaultsAfterMailMigration(t *testing.T) {
 	// (M4), invitation revoked/expired, start reminder, finished; results
 	// published in-app only (0092); the jury messages and the requirement
 	// reminders, on in both channels (0300).
-	if total != 34 || enabled != 25 {
-		t.Fatalf("expected 34 participant defaults (17 signals x 2 channels), 25 enabled, got total=%d enabled=%d", total, enabled)
+	// The message about a new team size, on in both channels (0345).
+	if total != 36 || enabled != 28 {
+		t.Fatalf("expected 36 participant defaults (18 signals x 2 channels), 28 enabled, got total=%d enabled=%d", total, enabled)
 	}
 	var enrolled int
 	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM platform_signal_notification_defaults

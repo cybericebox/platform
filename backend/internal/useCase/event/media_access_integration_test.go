@@ -79,6 +79,9 @@ func TestNarrowMediaCheckAnswersAsTheBoard(t *testing.T) {
 	part := func(opens, closes string) func(*testing.T, *mediaFixture) {
 		return func(t *testing.T, f *mediaFixture) {
 			id := uuid.Must(uuid.NewV7())
+			if !strings.HasPrefix(opens, "-") {
+				f.openingPart(t)
+			}
 			f.exec(t, fmt.Sprintf(`INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at)
 				VALUES ('%s', '%s', 'Final', now() + interval '%s', now() + interval '%s', now(), now())`, id, f.eventID, opens, closes))
 			f.exec(t, fmt.Sprintf("UPDATE event_exercises SET stage_id = '%s' WHERE id = %s", id, f.set()))
@@ -126,10 +129,9 @@ func TestNarrowMediaCheckAnswersAsTheBoard(t *testing.T) {
 		}, shown: true},
 		"a withdrawn question": {change: sql(`INSERT INTO event_question_corrections (id, event_id, event_challenge_id, kind, withdraw_mode, reason, created_by, created_at)
 			VALUES (gen_random_uuid(), '%s', '%s', 2, 1, 'broken', '%s', now())`, func(f *mediaFixture) []any { return []any{f.eventID, f.staticChallenge, f.ownerID} }), shown: true},
-		"a page that blocks the tasks":   {change: gate("challenge.view")},
-		"a page that blocks the answers": {change: gate("challenge.submit"), shown: true},
-		"a suspended team":               {change: sql("UPDATE event_teams SET suspended_at = now() WHERE id = '%s'", func(f *mediaFixture) []any { return []any{f.blueID} }), shown: true},
-		"an excluded team":               {change: sql("UPDATE event_teams SET excluded_at = now() WHERE id = '%s'", func(f *mediaFixture) []any { return []any{f.blueID} }), shown: true},
+		"a page that blocks the tasks": {change: gate("challenge.view")},
+		"a suspended team":             {change: sql("UPDATE event_teams SET suspended_at = now() WHERE id = '%s'", func(f *mediaFixture) []any { return []any{f.blueID} }), shown: true},
+		"an excluded team":             {change: sql("UPDATE event_teams SET excluded_at = now() WHERE id = '%s'", func(f *mediaFixture) []any { return []any{f.blueID} }), shown: true},
 		"a team not formed": {change: func(t *testing.T, f *mediaFixture) {
 			f.exec(t, fmt.Sprintf("UPDATE events SET join_policy = 1 WHERE id = '%s'", f.eventID))
 			f.exec(t, fmt.Sprintf("UPDATE event_teams SET formed_at = NULL WHERE id = '%s'", f.blueID))

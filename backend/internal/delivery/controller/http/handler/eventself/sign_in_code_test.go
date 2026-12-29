@@ -44,12 +44,12 @@ func TestSignInByCodeRoutes(t *testing.T) {
 	signIn := &fakeSignIn{}
 	var opened []string
 	tenant := gin.HandlerFunc(func(ctx *gin.Context) {
-		ctx.Request = ctx.Request.WithContext(middleware.ContextWithEventTenant(ctx.Request.Context(), middleware.EventTenant{EventID: eventID}))
+		ctx.Request = ctx.Request.WithContext(middleware.ContextWithEventTenant(ctx.Request.Context(), middleware.EventTenant{EventID: eventID, Public: true, Open: true}))
 	})
 	router := gin.New()
 	router.Use(response.WithErrorHandler)
 	NewEventSelfAPIHandler(fakeUseCase{}, allowAllProtection{}).
-		WithSignInByCode(signIn, func(_ *gin.Context, value string) { opened = append(opened, value) }).
+		WithSignInByCode(signIn, func(_ *gin.Context, value string) { opened = append(opened, value) }, tenant).
 		initSignInCode(router.Group("api"), tenant)
 	post := func(body string, cookie *http.Cookie) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/events/self/sign-in-code", strings.NewReader(body))
@@ -88,5 +88,34 @@ func TestSignInByCodeRoutes(t *testing.T) {
 	}
 	if w = post(`{}`, nil); w.Code != http.StatusBadRequest || len(signIn.got) != 2 {
 		t.Errorf("no code %d", w.Code)
+	}
+}
+
+// A closed event and a tag without an event say and do the same: codes are offered, a try is counted against the
+// event or a stand-in of the tag.
+func TestSignInByCodeOfAHiddenSite(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	closed := uuid.Must(uuid.NewV7())
+	signIn := &fakeSignIn{err: authModel.ErrAuthEntryCodeInvalid.Err()}
+	answers := []string{}
+	for _, tenant := range []middleware.EventTenant{{EventID: closed, Tag: "closed", Open: true}, {Tag: "nothing"}} {
+		site := gin.HandlerFunc(func(ctx *gin.Context) {
+			ctx.Request = ctx.Request.WithContext(middleware.ContextWithEventTenant(ctx.Request.Context(), tenant))
+		})
+		router := gin.New()
+		router.Use(response.WithErrorHandler)
+		NewEventSelfAPIHandler(fakeUseCase{}, allowAllProtection{}).WithSignInByCode(signIn, func(*gin.Context, string) {}, site).initSignInCode(router.Group("api"), site)
+		status := httptest.NewRecorder()
+		router.ServeHTTP(status, httptest.NewRequest(http.MethodGet, "/api/events/self/sign-in-code", nil))
+		tried := httptest.NewRecorder()
+		router.ServeHTTP(tried, httptest.NewRequest(http.MethodPost, "/api/events/self/sign-in-code", strings.NewReader(`{"Code":"AAAA-AAAA"}`)))
+		answers = append(answers, status.Body.String()+tried.Body.String())
+	}
+	if answers[0] != answers[1] {
+		t.Errorf("answers differ: %v", answers)
+	}
+	first, second := signIn.got[0], signIn.got[1]
+	if first.EventID != closed || !first.Hidden || second.EventID == uuid.Nil || second.EventID == closed || !second.Hidden {
+		t.Errorf("tries %+v %+v", first, second)
 	}
 }

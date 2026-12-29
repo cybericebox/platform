@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 )
 
 // ParticipationSolveView is one solved task of the caller's team. It carries no
@@ -78,12 +80,18 @@ type ParticipationStatsView struct {
 func (u *EventUseCase) GetParticipationStats(ctx context.Context, eventID, userID uuid.UUID) (ParticipationStatsView, error) {
 	p, err := u.participants.Get(ctx, eventID, userID)
 	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return ParticipationStatsView{}, participantModel.ErrParticipantNotApproved.Err()
+		}
 		return ParticipationStatsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
 	}
 	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
 		return ParticipationStatsView{}, participantModel.ErrParticipantNotApproved.Err()
 	}
 	teamID := *p.TeamID
+	if hiddenTeam, ok := participantModel.HiddenTeamOf(ctx, eventID, userID); ok {
+		return u.organisersParticipationStats(ctx, eventID, userID, hiddenTeam)
+	}
 	own, err := u.GetOwnResults(ctx, eventID, userID)
 	if err != nil {
 		return ParticipationStatsView{}, err
@@ -102,6 +110,17 @@ func (u *EventUseCase) GetParticipationStats(ctx context.Context, eventID, userI
 	})
 	if err != nil {
 		return ParticipationStatsView{}, err
+	}
+	// What a module's setting hides changes with time, so it is taken off the cached team's page at every read.
+	hidden, err := u.hiddenTasks(ctx, eventID)
+	if err != nil {
+		return ParticipationStatsView{}, err
+	}
+	team.Solves = slices.Clone(team.Solves)
+	for i := range team.Solves {
+		if hidden[team.Solves[i].EventChallengeID] {
+			team.Solves[i].EventChallengeID, team.Solves[i].ChallengeName, team.Solves[i].Category = uuid.Nil, "", ""
+		}
 	}
 	view := ParticipationStatsView{Points: own.Entry.Points, Solved: own.Entry.Solved, Team: team, Timeline: own.Timeline, Freeze: cutoff != nil, Generated: time.Now().UTC()}
 	if shown {
@@ -126,8 +145,7 @@ func (u *EventUseCase) GetParticipationStats(ctx context.Context, eventID, userI
 }
 
 // applyParticipationVisibility cuts the own team's page to the visibility settings: no first-blood facts (they tell
-// about other teams) unless solves are shown with names, and no points shares when the own total is hidden. It copies
-// what the per-team cache shares.
+// about other teams) unless solves are shown with names. It copies what the per-team cache shares.
 func applyParticipationVisibility(view ParticipationStatsView, vis participantVisibility, userID uuid.UUID) ParticipationStatsView {
 	if vis == everything {
 		return view
@@ -136,13 +154,10 @@ func applyParticipationVisibility(view ParticipationStatsView, vis participantVi
 	copy(members, view.Team.Members)
 	solves := make([]ParticipationSolveView, len(view.Team.Solves))
 	copy(solves, view.Team.Solves)
-	hideFirst, hidePoints := !vis.solves.ShowsNames(), !vis.ownPoints
+	hideFirst := !vis.solves.ShowsNames()
 	for i := range members {
 		if hideFirst {
 			members[i].FirstBloods = 0
-		}
-		if hidePoints {
-			members[i].Points = 0
 		}
 	}
 	for i := range solves {
@@ -159,9 +174,6 @@ func applyParticipationVisibility(view ParticipationStatsView, vis participantVi
 		if member.UserID == userID {
 			view.Me = member
 		}
-	}
-	if hidePoints {
-		view.Points, view.Rank = 0, 0
 	}
 	return view
 }
@@ -202,6 +214,11 @@ func (u *EventUseCase) GetModeratorsParticipationStats(ctx context.Context, even
 	if err != nil {
 		return ParticipationStatsView{}, err
 	}
+	return u.organisersParticipationStats(ctx, eventID, userID, teamID)
+}
+
+// organisersParticipationStats is the page of the hidden team of the organisers as its member userID sees it.
+func (u *EventUseCase) organisersParticipationStats(ctx context.Context, eventID, userID, teamID uuid.UUID) (ParticipationStatsView, error) {
 	solves, err := u.scoreboard.ParticipationSolves(ctx, eventID, teamID)
 	if err != nil {
 		return ParticipationStatsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list team solves").Err()
@@ -218,7 +235,7 @@ func (u *EventUseCase) GetModeratorsParticipationStats(ctx context.Context, even
 	if err != nil {
 		return ParticipationStatsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list team score timeline").Err()
 	}
-	view := ParticipationStatsView{Team: buildParticipationTeam(teamID, "", solves, members, totals, nil), Generated: time.Now().UTC(),
+	view := ParticipationStatsView{Team: buildParticipationTeam(teamID, usertext.ModeratorsTeamName, solves, members, totals, nil), Generated: time.Now().UTC(),
 		Timeline: make([]OwnScoreTimelineEntryView, 0, len(entries))}
 	for _, entry := range entries {
 		view.Timeline = append(view.Timeline, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt})
@@ -230,12 +247,13 @@ func (u *EventUseCase) GetModeratorsParticipationStats(ctx context.Context, even
 			view.Me = member
 		}
 	}
-	// The organizers' preview follows the participant visibility settings.
-	config, err := u.configs.Get(ctx, eventID)
+	// The visibility settings bind participants, not the organisers; the freeze holds, and they are told of it too.
+	_, cutoff, err := u.boardResultsCutoff(ctx, eventID, userID)
 	if err != nil {
-		return ParticipationStatsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+		return ParticipationStatsView{}, err
 	}
-	return applyParticipationVisibility(view, visibilityOf(config.Results), userID), nil
+	view.Freeze = cutoff != nil
+	return view, nil
 }
 
 func revisionKey(revision int64, cutoff *time.Time) string {

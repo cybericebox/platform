@@ -12,25 +12,46 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-const countEventLiveScreens = `-- name: CountEventLiveScreens :one
-SELECT count(*)
-FROM event_live_screens
-WHERE event_id = $1
+const copyEventLiveScreen = `-- name: CopyEventLiveScreen :exec
+INSERT INTO event_live_screens (id, event_id, position, name, layout, layout_draft, format, standard, published,
+                                shown_to_participants, created_at, updated_at)
+SELECT $1, $2, src.position, src.name,
+       replace(src.layout::text, '/api/events/' || src.event_id::text || '/', '/api/events/' || $2::uuid::text || '/')::jsonb,
+       replace(src.layout_draft::text, '/api/events/' || src.event_id::text || '/', '/api/events/' || $2::uuid::text || '/')::jsonb,
+       src.format,
+       src.standard, src.published, src.shown_to_participants, $3, $3
+FROM event_live_screens AS src
+WHERE src.id = $4
+  AND src.event_id = $5
 `
 
-func (q *Queries) CountEventLiveScreens(ctx context.Context, eventID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countEventLiveScreens, eventID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type CopyEventLiveScreenParams struct {
+	NewID         uuid.UUID `json:"new_id"`
+	NewEventID    uuid.UUID `json:"new_event_id"`
+	Now           time.Time `json:"now"`
+	SourceID      uuid.UUID `json:"source_id"`
+	SourceEventID uuid.UUID `json:"source_event_id"`
+}
+
+// The screen as it is, under a new id; its links are not copied. Its uploaded images follow the new event, which holds
+// its own reference to the same files.
+func (q *Queries) CopyEventLiveScreen(ctx context.Context, arg CopyEventLiveScreenParams) error {
+	_, err := q.db.Exec(ctx, copyEventLiveScreen,
+		arg.NewID,
+		arg.NewEventID,
+		arg.Now,
+		arg.SourceID,
+		arg.SourceEventID,
+	)
+	return err
 }
 
 const createEventLiveScreen = `-- name: CreateEventLiveScreen :one
-INSERT INTO event_live_screens (id, event_id, position, name, layout, layout_draft, created_at, updated_at)
+INSERT INTO event_live_screens (id, event_id, position, name, layout, layout_draft, format, created_at, updated_at)
 VALUES ($1, $2,
         (SELECT coalesce(max(s.position) + 1, 0) FROM event_live_screens AS s WHERE s.event_id = $2),
-        $3, $4, $5, $6, $6)
-RETURNING id, event_id, position, name, layout, layout_draft, created_at, updated_at
+        $3, $4, $5, $6, $7, $7)
+RETURNING id, event_id, position, name, layout, layout_draft, created_at, updated_at, format, standard, published, shown_to_participants
 `
 
 type CreateEventLiveScreenParams struct {
@@ -39,6 +60,7 @@ type CreateEventLiveScreenParams struct {
 	Name        string    `json:"name"`
 	Layout      []byte    `json:"layout"`
 	LayoutDraft []byte    `json:"layout_draft"`
+	Format      string    `json:"format"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
@@ -50,6 +72,7 @@ func (q *Queries) CreateEventLiveScreen(ctx context.Context, arg CreateEventLive
 		arg.Name,
 		arg.Layout,
 		arg.LayoutDraft,
+		arg.Format,
 		arg.CreatedAt,
 	)
 	var i EventLiveScreen
@@ -62,8 +85,24 @@ func (q *Queries) CreateEventLiveScreen(ctx context.Context, arg CreateEventLive
 		&i.LayoutDraft,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Format,
+		&i.Standard,
+		&i.Published,
+		&i.ShownToParticipants,
 	)
 	return i, err
+}
+
+const deleteCopyTargetLiveScreens = `-- name: DeleteCopyTargetLiveScreens :exec
+DELETE
+FROM event_live_screens
+WHERE event_id = $1
+`
+
+// A copy takes the screens of its source instead of the ones it was created with.
+func (q *Queries) DeleteCopyTargetLiveScreens(ctx context.Context, eventID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCopyTargetLiveScreens, eventID)
+	return err
 }
 
 const deleteEventLiveScreen = `-- name: DeleteEventLiveScreen :execrows
@@ -88,7 +127,7 @@ func (q *Queries) DeleteEventLiveScreen(ctx context.Context, arg DeleteEventLive
 }
 
 const getEventLiveScreen = `-- name: GetEventLiveScreen :one
-SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at
+SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at, format, standard, published, shown_to_participants
 FROM event_live_screens
 WHERE id = $1
   AND event_id = $2
@@ -111,18 +150,23 @@ func (q *Queries) GetEventLiveScreen(ctx context.Context, arg GetEventLiveScreen
 		&i.LayoutDraft,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Format,
+		&i.Standard,
+		&i.Published,
+		&i.ShownToParticipants,
 	)
 	return i, err
 }
 
 const getFirstEventLiveScreen = `-- name: GetFirstEventLiveScreen :one
-SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at
+SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at, format, standard, published, shown_to_participants
 FROM event_live_screens
 WHERE event_id = $1
-ORDER BY position, id
+ORDER BY standard, position, id
 LIMIT 1
 `
 
+// The standard results screen is never the first one of the single-screen routes.
 func (q *Queries) GetFirstEventLiveScreen(ctx context.Context, eventID uuid.UUID) (EventLiveScreen, error) {
 	row := q.db.QueryRow(ctx, getFirstEventLiveScreen, eventID)
 	var i EventLiveScreen
@@ -135,12 +179,62 @@ func (q *Queries) GetFirstEventLiveScreen(ctx context.Context, eventID uuid.UUID
 		&i.LayoutDraft,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Format,
+		&i.Standard,
+		&i.Published,
+		&i.ShownToParticipants,
 	)
 	return i, err
 }
 
+const getShownEventLiveScreen = `-- name: GetShownEventLiveScreen :one
+SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at, format, standard, published, shown_to_participants
+FROM event_live_screens
+WHERE event_id = $1
+  AND shown_to_participants
+`
+
+// The screen participants see.
+func (q *Queries) GetShownEventLiveScreen(ctx context.Context, eventID uuid.UUID) (EventLiveScreen, error) {
+	row := q.db.QueryRow(ctx, getShownEventLiveScreen, eventID)
+	var i EventLiveScreen
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.Position,
+		&i.Name,
+		&i.Layout,
+		&i.LayoutDraft,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Format,
+		&i.Standard,
+		&i.Published,
+		&i.ShownToParticipants,
+	)
+	return i, err
+}
+
+const hideShownEventLiveScreen = `-- name: HideShownEventLiveScreen :exec
+UPDATE event_live_screens
+SET shown_to_participants = false,
+    updated_at            = $1
+WHERE event_id = $2
+  AND shown_to_participants
+`
+
+type HideShownEventLiveScreenParams struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	EventID   uuid.UUID `json:"event_id"`
+}
+
+func (q *Queries) HideShownEventLiveScreen(ctx context.Context, arg HideShownEventLiveScreenParams) error {
+	_, err := q.db.Exec(ctx, hideShownEventLiveScreen, arg.UpdatedAt, arg.EventID)
+	return err
+}
+
 const listEventLiveScreens = `-- name: ListEventLiveScreens :many
-SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at
+SELECT id, event_id, position, name, layout, layout_draft, created_at, updated_at, format, standard, published, shown_to_participants
 FROM event_live_screens
 WHERE event_id = $1
 ORDER BY position, id
@@ -166,6 +260,10 @@ func (q *Queries) ListEventLiveScreens(ctx context.Context, eventID uuid.UUID) (
 			&i.LayoutDraft,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Format,
+			&i.Standard,
+			&i.Published,
+			&i.ShownToParticipants,
 		); err != nil {
 			return nil, err
 		}
@@ -197,6 +295,7 @@ const publishEventLiveScreen = `-- name: PublishEventLiveScreen :one
 UPDATE event_live_screens
 SET layout       = jsonb_set(layout_draft, '{version}', to_jsonb(((layout ->> 'version')::bigint + 1))),
     layout_draft = NULL,
+    published    = true,
     updated_at   = $1
 WHERE id = $2
   AND event_id = $3
@@ -225,7 +324,7 @@ SET name       = $1,
     updated_at = $2
 WHERE id = $3
   AND event_id = $4
-RETURNING id, event_id, position, name, layout, layout_draft, created_at, updated_at
+RETURNING id, event_id, position, name, layout, layout_draft, created_at, updated_at, format, standard, published, shown_to_participants
 `
 
 type RenameEventLiveScreenParams struct {
@@ -252,8 +351,31 @@ func (q *Queries) RenameEventLiveScreen(ctx context.Context, arg RenameEventLive
 		&i.LayoutDraft,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Format,
+		&i.Standard,
+		&i.Published,
+		&i.ShownToParticipants,
 	)
 	return i, err
+}
+
+const repointCopiedPageScreen = `-- name: RepointCopiedPageScreen :exec
+UPDATE event_pages
+SET document = replace(document::text, $1::text, $2::text)::jsonb,
+    draft    = replace(draft::text, $1::text, $2::text)::jsonb
+WHERE event_id = $3
+`
+
+type RepointCopiedPageScreenParams struct {
+	OldID   string    `json:"old_id"`
+	NewID   string    `json:"new_id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// The results blocks of the copied pages show the copy of the screen they showed.
+func (q *Queries) RepointCopiedPageScreen(ctx context.Context, arg RepointCopiedPageScreenParams) error {
+	_, err := q.db.Exec(ctx, repointCopiedPageScreen, arg.OldID, arg.NewID, arg.EventID)
+	return err
 }
 
 const saveEventLiveScreenDraft = `-- name: SaveEventLiveScreenDraft :execrows
@@ -299,6 +421,29 @@ type SetEventLiveScreenPositionParams struct {
 
 func (q *Queries) SetEventLiveScreenPosition(ctx context.Context, arg SetEventLiveScreenPositionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setEventLiveScreenPosition, arg.Position, arg.ID, arg.EventID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const showEventLiveScreen = `-- name: ShowEventLiveScreen :execrows
+UPDATE event_live_screens
+SET shown_to_participants = true,
+    updated_at            = $1
+WHERE id = $2
+  AND event_id = $3
+  AND published
+`
+
+type ShowEventLiveScreenParams struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	ID        uuid.UUID `json:"id"`
+	EventID   uuid.UUID `json:"event_id"`
+}
+
+func (q *Queries) ShowEventLiveScreen(ctx context.Context, arg ShowEventLiveScreenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, showEventLiveScreen, arg.UpdatedAt, arg.ID, arg.EventID)
 	if err != nil {
 		return 0, err
 	}

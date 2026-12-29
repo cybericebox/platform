@@ -138,6 +138,20 @@ WHERE id = sqlc.arg(id)
 -- name: GetEventMinTeamSize :one
 SELECT COALESCE(event_min_team_size(sqlc.arg(event_id)::uuid), 1)::integer AS min_team_size;
 
+-- name: ListEventTeamsLosingAdmission :many
+-- The teams that are ready by their size now and would not be with the new limits. A manual admission and a team that
+-- already competed are not touched by the limits. Read before the new limits are written.
+SELECT name, member_count, captain_id
+FROM event_teams
+WHERE event_id = sqlc.arg(event_id)
+  AND NOT moderators
+  AND NOT individual
+  AND NOT admitted_manually
+  AND NOT admission_locked
+  AND event_team_admitted(event_id, individual, admitted_manually, admission_locked, member_count)
+  AND (member_count < sqlc.arg(min_team_size)::integer OR member_count > sqlc.arg(max_team_size)::integer)
+ORDER BY name, id;
+
 -- name: GetEventTeamByName :one
 -- Team names are unique per event; a batch re-run finds its own team.
 SELECT *
@@ -157,7 +171,7 @@ FROM event_teams
          CROSS JOIN LATERAL (SELECT event_teams.extra_fields || jsonb_build_object(
                                         '@name', event_teams.name,
                                         -- An observer (hide_emails) filters and sorts by the address masked, as it is shown.
-                                        '@captain', (SELECT btrim(captain.first_name || ' ' || captain.last_name || ' ' ||
+                                        '@captain', (SELECT btrim(concat_ws(' ', event_shown_name(event_teams.event_id, captain.id, captain.first_name), event_shown_name(event_teams.event_id, captain.id, captain.last_name)) || ' ' ||
                                                                   CASE WHEN sqlc.arg(hide_emails)::boolean
                                                                            THEN event_mask_email(captain.email)
                                                                        ELSE captain.email END)
@@ -178,6 +192,11 @@ FROM event_teams
                                                        ELSE 'notAdmitted' END,
                                         '@created', event_teams.created_at,
                                         '@missing', event_teams.fields_missing > 0,
+                                        -- «With a problem»: not let in by hand, and short of people or not admitted.
+                                        '@attention', NOT event_teams.admitted_manually
+                                            AND (event_teams.member_count < COALESCE(event_min_team_size(event_teams.event_id), 1)
+                                                OR NOT event_team_admitted(event_teams.event_id, event_teams.individual, event_teams.admitted_manually,
+                                                                           event_teams.admission_locked, event_teams.member_count)),
                                         '@pending', EXISTS (SELECT 1
                                                             FROM event_participants invitee
                                                             WHERE invitee.event_id = event_teams.event_id
@@ -186,7 +205,16 @@ FROM event_teams
                                                               AND invitee.invited_team_id = event_teams.id)) AS doc) listed
 WHERE event_teams.event_id = sqlc.arg(event_id)
   AND NOT event_teams.moderators
-  AND (sqlc.arg(search)::text = '' OR event_teams.name ILIKE '%' || sqlc.arg(search)::text || '%')
+  -- A team is found by its name and by its people, invited ones by their address only.
+  AND (sqlc.arg(search)::text = '' OR event_teams.name ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR EXISTS (SELECT 1
+               FROM event_participants member
+                        JOIN users person ON person.id = member.user_id
+               WHERE member.event_id = event_teams.event_id
+                 AND CASE WHEN member.invited AND member.status = 1 THEN member.invited_team_id ELSE member.team_id END = event_teams.id
+                 AND ((NOT sqlc.arg(hide_emails)::boolean AND person.email ILIKE '%' || sqlc.arg(search)::text || '%')
+                   OR (NOT (member.invited AND member.status = 1)
+                       AND concat_ws(' ', event_shown_name(member.event_id, member.user_id, person.first_name), event_shown_name(member.event_id, member.user_id, person.last_name)) ILIKE '%' || sqlc.arg(search)::text || '%'))))
   AND event_answers_match_all(listed.doc, sqlc.arg(filters)::jsonb)
 ORDER BY CASE WHEN sqlc.arg(sort_dir)::text = 'asc' THEN event_list_sort_value(listed.doc, sqlc.arg(sort_key)::text) END ASC NULLS LAST,
          CASE WHEN sqlc.arg(sort_dir)::text = 'desc' THEN event_list_sort_value(listed.doc, sqlc.arg(sort_key)::text) END DESC NULLS LAST,
@@ -200,7 +228,7 @@ FROM event_teams
          CROSS JOIN LATERAL (SELECT event_teams.extra_fields || jsonb_build_object(
                                         '@name', event_teams.name,
                                         -- An observer (hide_emails) filters and sorts by the address masked, as it is shown.
-                                        '@captain', (SELECT btrim(captain.first_name || ' ' || captain.last_name || ' ' ||
+                                        '@captain', (SELECT btrim(concat_ws(' ', event_shown_name(event_teams.event_id, captain.id, captain.first_name), event_shown_name(event_teams.event_id, captain.id, captain.last_name)) || ' ' ||
                                                                   CASE WHEN sqlc.arg(hide_emails)::boolean
                                                                            THEN event_mask_email(captain.email)
                                                                        ELSE captain.email END)
@@ -221,6 +249,11 @@ FROM event_teams
                                                        ELSE 'notAdmitted' END,
                                         '@created', event_teams.created_at,
                                         '@missing', event_teams.fields_missing > 0,
+                                        -- «With a problem»: not let in by hand, and short of people or not admitted.
+                                        '@attention', NOT event_teams.admitted_manually
+                                            AND (event_teams.member_count < COALESCE(event_min_team_size(event_teams.event_id), 1)
+                                                OR NOT event_team_admitted(event_teams.event_id, event_teams.individual, event_teams.admitted_manually,
+                                                                           event_teams.admission_locked, event_teams.member_count)),
                                         '@pending', EXISTS (SELECT 1
                                                             FROM event_participants invitee
                                                             WHERE invitee.event_id = event_teams.event_id
@@ -229,7 +262,16 @@ FROM event_teams
                                                               AND invitee.invited_team_id = event_teams.id)) AS doc) listed
 WHERE event_teams.event_id = sqlc.arg(event_id)
   AND NOT event_teams.moderators
-  AND (sqlc.arg(search)::text = '' OR event_teams.name ILIKE '%' || sqlc.arg(search)::text || '%')
+  -- A team is found by its name and by its people, invited ones by their address only.
+  AND (sqlc.arg(search)::text = '' OR event_teams.name ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR EXISTS (SELECT 1
+               FROM event_participants member
+                        JOIN users person ON person.id = member.user_id
+               WHERE member.event_id = event_teams.event_id
+                 AND CASE WHEN member.invited AND member.status = 1 THEN member.invited_team_id ELSE member.team_id END = event_teams.id
+                 AND ((NOT sqlc.arg(hide_emails)::boolean AND person.email ILIKE '%' || sqlc.arg(search)::text || '%')
+                   OR (NOT (member.invited AND member.status = 1)
+                       AND concat_ws(' ', event_shown_name(member.event_id, member.user_id, person.first_name), event_shown_name(member.event_id, member.user_id, person.last_name)) ILIKE '%' || sqlc.arg(search)::text || '%'))))
   AND event_answers_match_all(listed.doc, sqlc.arg(filters)::jsonb);
 
 -- name: GetEventTeamFormed :one
@@ -251,15 +293,13 @@ WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id)
   AND formed_at IS NULL;
 
--- name: FormAllEventTeams :many
--- The organizers fix every regular team of the event at once. Individual,
--- moderators and already formed teams are left alone, so a repeat is a no-op.
-UPDATE event_teams
-SET formed_at  = sqlc.arg(formed_at),
-    formed_by  = sqlc.narg(formed_by),
-    updated_at = sqlc.arg(formed_at)
+-- name: ListUnformedEventTeams :many
+-- The regular teams whose roster is still open: what «fix the roster» asks about.
+SELECT id, name, member_count, admitted_manually, admission_locked
+FROM event_teams
 WHERE event_id = sqlc.arg(event_id)
   AND formed_at IS NULL
   AND NOT moderators
   AND NOT individual
-RETURNING id;
+ORDER BY name, id;
+

@@ -9,6 +9,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/model"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
@@ -173,6 +174,92 @@ func (u *EventUseCase) requireReservedForChange(ctx context.Context, eventID uui
 		return nil
 	}
 	return u.resourceGate.HoldsForAllTeams(ctx, eventID, perTeam, plan.Teams, device)
+}
+
+// requireRoomForTeamSize refuses a larger maximum that the lab groups already created (they are never resized) or
+// the event's reservation cannot hold. The refusal carries what to do: FitsMax, the largest maximum that still fits,
+// and Book, set when only the reservation is short, so booking more resources lets the wanted size through.
+func (u *EventUseCase) requireRoomForTeamSize(ctx context.Context, eventID uuid.UUID, cfg eventConfigModel.EventConfig, previousMax int32) error {
+	// check tells what a maximum runs into: the groups, then the reservation. Any other failure is returned as it is.
+	check := func(size int32) (groups, reserved bool, err error) {
+		trial := cfg
+		trial.MaxTeamSize = size
+		if u.lifecycleControls {
+			if err = u.validateExistingGroupSizing(ctx, eventID, trial); err != nil {
+				if !errors.Is(err, calModel.ErrNotEnoughReserved.Err()) {
+					return false, false, err
+				}
+				groups = true
+			}
+		}
+		if err = u.requireReservedForTeamSize(ctx, eventID, size); err != nil {
+			if !errors.Is(err, calModel.ErrNotEnoughReserved.Err()) {
+				return false, false, err
+			}
+			reserved = true
+		}
+		return groups, reserved, nil
+	}
+	groups, reserved, err := check(cfg.MaxTeamSize)
+	if err != nil || !groups && !reserved {
+		return err
+	}
+	// The room needed only grows with the size, and the size there is now stays: search between the two.
+	fits, above := previousMax, cfg.MaxTeamSize
+	for above-fits > 1 {
+		size := fits + (above-fits)/2
+		g, r, checkErr := check(size)
+		if checkErr != nil {
+			return checkErr
+		}
+		if g || r {
+			above = size
+		} else {
+			fits = size
+		}
+	}
+	return calModel.ErrNotEnoughReserved.WithPublicContext("FitsMax", fits).WithPublicContext("Book", !groups).Err()
+}
+
+// requireReservedForTeamSize refuses a larger team size that the event's reservation cannot hold: the VPN of a
+// team's lab group is sized by the maximum. A size that asks for no more than now is not checked.
+func (u *EventUseCase) requireReservedForTeamSize(ctx context.Context, eventID uuid.UUID, maxTeamSize int32) error {
+	if u.resourceGate == nil {
+		return nil
+	}
+	e, err := u.events.GetByID(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event for the resource check").Err()
+	}
+	planner, ok := u.infra.(resourcePlanner)
+	if !e.InfrastructureAllowed || !ok {
+		return nil
+	}
+	in, err := u.resourcePlanInputs(ctx, eventID)
+	if err != nil {
+		return err
+	}
+	perTeam := func(in planInputs) resourcesModel.Amount {
+		var total resourcesModel.Amount
+		for _, t := range in.tasks {
+			total = total.Add(t.Reserved.Amount)
+		}
+		if sizes, known := planner.GroupSizes(in.placementNeed().Plan); known {
+			total = total.Add(sizes.VPN).Add(sizes.Gateway)
+		}
+		return total
+	}
+	before := perTeam(in)
+	in.maxUsers, in.allowedRelations = int(maxTeamSize), int(maxTeamSize)*in.activeLabs
+	after := perTeam(in)
+	if after.Within(before) {
+		return nil
+	}
+	var device resourcesModel.Amount
+	for _, t := range in.tasks {
+		device = device.Max(t.deviceMax)
+	}
+	return u.resourceGate.HoldsForAllTeams(ctx, eventID, after, in.teams, device)
 }
 
 // taskDevice is the largest device of an attached task in the plan; zero when it is not in it.

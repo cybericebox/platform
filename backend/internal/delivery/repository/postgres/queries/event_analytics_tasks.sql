@@ -130,11 +130,11 @@ ORDER BY b.bucket_at;
 
 -- name: ListEventAnalyticsTaskFailedTeams :many
 -- Teams with attempts on the challenge in the period and no solve of it at
--- all, the most persistent first.
+-- all, the most persistent first. Hidden teams are listed too, marked.
 WITH teams AS (
-    SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
+    SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name, t.hidden
     FROM event_teams t
-    WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+    WHERE t.event_id = sqlc.arg(event_id) AND (t.hidden OR event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count))
 ), tried AS (
     SELECT a.event_team_id AS team_id, count(*) AS attempts, max(a.received_at) AS last_attempt_at
     FROM effective_challenge_attempts a
@@ -147,6 +147,7 @@ WITH teams AS (
 )
 SELECT teams.id                                       AS team_id,
        teams.name                                     AS team_name,
+       teams.hidden                                   AS hidden,
        tried.attempts::bigint                         AS attempts,
        tried.last_attempt_at::timestamptz             AS last_attempt_at,
        (SELECT count(*) FROM team_challenge_hint_unlocks h
@@ -250,7 +251,8 @@ ORDER BY 2 ASC, 1 ASC;
 -- The team × task cells that were touched in the period: attempts, and the
 -- solve time when solved. Untouched cells are not returned.
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+    -- Hidden teams have cells too: the table lists them, marked.
+    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND (t.hidden OR event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count))
 ), tried AS (
     SELECT a.event_team_id AS team_id, tc.event_challenge_id AS challenge_id, count(*) AS attempts
     FROM effective_challenge_attempts a

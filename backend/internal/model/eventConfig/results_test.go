@@ -12,9 +12,8 @@ import (
 
 func TestResultsSettingsDefaults(t *testing.T) {
 	c := eventConfigModel.NewEventConfig(uuid.Must(uuid.NewV7()), cfgNow)
-	want := eventConfigModel.ResultsSettings{FreezeMinutes: 60, LiveFreeze: true, ChartEnabled: true, ChartTeams: 10}
-	if c.Results.FreezeEnabled || c.Results.FreezeMinutes != want.FreezeMinutes || !c.Results.LiveFreeze || !c.Results.ChartEnabled ||
-		c.Results.ChartTeams != want.ChartTeams || c.Results.RowsLimit != nil || c.Results.OpenedAt != nil {
+	if c.Results.FreezeEnabled || c.Results.FreezeMinutes != 60 || !c.Results.LiveFreeze || c.Results.OpenedAt != nil ||
+		c.Results.FreezeStartMode != eventConfigModel.FreezeStartBeforeFinish || c.Results.FreezeAt != nil {
 		t.Fatalf("results defaults: %+v", c.Results)
 	}
 }
@@ -56,14 +55,13 @@ func TestSetResultsSettings(t *testing.T) {
 	c := eventConfigModel.NewEventConfig(uuid.Must(uuid.NewV7()), cfgNow)
 	opened := cfgNow.Add(-time.Hour)
 	c.Results.OpenedAt = &opened
-	rows := int32(20)
 	later := cfgNow.Add(time.Minute)
-	in := eventConfigModel.ResultsSettings{FreezeEnabled: true, FreezeMinutes: 30, ChartEnabled: false, ChartTeams: 5, RowsLimit: &rows}
+	in := eventConfigModel.ResultsSettings{FreezeEnabled: true, FreezeMinutes: 30}
 	if err := c.SetResultsSettings(eventConfigModel.VisibilityPublic, in, later, by); err != nil {
 		t.Fatalf("SetResultsSettings: %v", err)
 	}
 	if c.ScoreboardVisibility != eventConfigModel.VisibilityPublic || !c.Results.FreezeEnabled || c.Results.FreezeMinutes != 30 ||
-		c.Results.ChartTeams != 5 || *c.Results.RowsLimit != 20 || c.Results.LiveFreeze {
+		c.Results.LiveFreeze {
 		t.Fatalf("settings not applied: %+v", c.Results)
 	}
 	if c.Results.OpenedAt == nil || !c.Results.OpenedAt.Equal(opened) {
@@ -72,11 +70,7 @@ func TestSetResultsSettings(t *testing.T) {
 	if !c.UpdatedAt.Equal(later) || c.UpdatedBy.UUID != by {
 		t.Fatal("settings must touch the config")
 	}
-	zero, big := int32(0), int32(1001)
-	for _, bad := range []eventConfigModel.ResultsSettings{
-		{FreezeMinutes: 0, ChartTeams: 5}, {FreezeMinutes: 1441, ChartTeams: 5}, {FreezeMinutes: 30, ChartTeams: 0},
-		{FreezeMinutes: 30, ChartTeams: 11}, {FreezeMinutes: 30, ChartTeams: 5, RowsLimit: &zero}, {FreezeMinutes: 30, ChartTeams: 5, RowsLimit: &big},
-	} {
+	for _, bad := range []eventConfigModel.ResultsSettings{{FreezeMinutes: 0}, {FreezeMinutes: 527041}, {FreezeMinutes: 30, FreezeStartMode: "sometime"}} {
 		if err := c.SetResultsSettings(eventConfigModel.VisibilityPublic, bad, later, by); !errors.Is(err, eventConfigModel.ErrResultsSettingsInvalid.Err()) {
 			t.Fatalf("%+v: got %v", bad, err)
 		}

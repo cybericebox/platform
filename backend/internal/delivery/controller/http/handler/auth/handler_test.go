@@ -51,6 +51,9 @@ type fakeUC struct {
 	loginRedirect     string
 	linkSetupReturnTo string
 	linkSetupErr      error
+	setupAccepted     []string
+	documentsErr      error
+	resent            string
 	avatarBody        string
 	avatarType        string
 	capturedMeta      authModel.SessionMetadata
@@ -173,8 +176,20 @@ func (f *fakeUC) SessionEmail(context.Context, string) (string, error) {
 }
 func (f *fakeUC) CancelGoogleLink(context.Context, string) error { return nil }
 
-func (f *fakeUC) LinkGoogleToSetupFromOAuth(_ context.Context, _, _, _ string) (string, error) {
-	return f.linkSetupReturnTo, f.linkSetupErr
+func (f *fakeUC) FinishSetupWithGoogle(_ context.Context, _, _, _ string, accepted []string, _ authModel.SessionMetadata) (string, string, string, error) {
+	f.setupAccepted = accepted
+	landing := f.linkSetupReturnTo
+	if landing == "" {
+		landing = "https://id.example.test/profile/"
+	}
+	return "session", landing, f.linkSetupReturnTo, f.linkSetupErr
+}
+
+func (f *fakeUC) DocumentsAccepted([]string) error { return f.documentsErr }
+
+func (f *fakeUC) ResendSetupLink(_ context.Context, token, _ string) error {
+	f.resent = token
+	return nil
 }
 
 // slice 4a fakeUC method stubs — account self-management
@@ -983,8 +998,9 @@ func TestGoogleCallback_Setup_Success(t *testing.T) {
 		t.Fatalf("setup success: want 307, got %d body=%s", w.Code, w.Body.String())
 	}
 	loc := w.Header().Get("Location")
-	if loc != "https://id.example.test/setup/?token=existing-setup-tok" {
-		t.Fatalf("setup success: want absolute id Location, got %q", loc)
+	// The registration is finished on the return: to the landing address, signed in.
+	if loc != "https://id.example.test/profile/" {
+		t.Fatalf("setup success: want the landing address, got %q", loc)
 	}
 }
 

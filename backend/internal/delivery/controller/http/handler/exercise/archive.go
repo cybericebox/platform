@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
 	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
 	mediaUseCase "github.com/cybericebox/platform/backend/internal/useCase/media"
@@ -353,7 +354,7 @@ func (h *Handler) importExample(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	contents, err := exerciseUseCase.ExampleArchive()
+	contents, err := exerciseUseCase.ExampleArchive(usertext.Language(ctx))
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -376,8 +377,8 @@ type formatExampleResponse struct {
 	Text    string `json:"Text"`
 }
 
-func formatExamples() []formatExampleResponse {
-	examples := exerciseformat.Examples()
+func formatExamples(language string) []formatExampleResponse {
+	examples := exerciseformat.ExamplesIn(language)
 	out := make([]formatExampleResponse, len(examples))
 	for i, e := range examples {
 		out[i] = formatExampleResponse{Name: e.Name, TitleUK: e.TitleUK, TitleEN: e.TitleEN, Text: e.Text}
@@ -401,13 +402,13 @@ func (h *Handler) importExampleDocument(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	yamlText, jsonText, err := exerciseUseCase.ExampleDocuments()
+	yamlText, jsonText, err := exerciseUseCase.ExampleDocuments(usertext.Language(ctx))
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	ctx.Header("Cache-Control", "private, no-store")
-	response.AbortWithData(ctx, exampleDocumentResponse{Yaml: yamlText, Json: jsonText, Examples: formatExamples()})
+	response.AbortWithData(ctx, exampleDocumentResponse{Yaml: yamlText, Json: jsonText, Examples: formatExamples(usertext.Language(ctx))})
 }
 
 // serveArchive answers with a small zip held in memory as one attachment.

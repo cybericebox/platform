@@ -29,7 +29,7 @@ func TestSubmitChallenge_EventSessionAfterFinish(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil).AnyTimes()
 	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(finished, nil).AnyTimes()
-	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{EventID: eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{ShownBeforeOpen: true, KeptAfterClose: true, EventID: eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().CreateEventActivity(gomock.Any(), gomock.Any()).Return(nil)
 
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: userID, Role: rbac.RoleUser, EventID: eventID})

@@ -127,7 +127,8 @@ func (u *EventUseCase) SendFairPlayReport(ctx context.Context, eventID, userID u
 	if in.ChallengeID != uuid.Nil {
 		// Only a task the team sees now: the answer must not tell a task that is hidden from them. "No such task" and "not for you" are one error.
 		access, accessErr := u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
-		if accessErr != nil {
+		// A report itself is always possible; while the tasks are closed it names none.
+		if accessErr != nil || access.Gates.View {
 			return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportInvalid.Err()
 		}
 		decision, _, taskErr := access.task(txCtx, in.ChallengeID)
@@ -190,13 +191,15 @@ func (u *EventUseCase) ListOwnFairPlayReports(ctx context.Context, eventID, user
 type FairPlayReportFilter struct {
 	Kind, Status string
 	TeamID       uuid.UUID
+	// OpenedCaseID: only the reports this case was opened from.
+	OpenedCaseID uuid.UUID
 	// JuryView: a juror who is no organiser reads the appeals and the reports a case is tied to, and no other problem.
 	JuryView bool
 }
 
 // ListFairPlayReports lists the reports of an event, the open and the newest first.
 func (u *EventUseCase) ListFairPlayReports(ctx context.Context, eventID uuid.UUID, f FairPlayReportFilter, limit int) ([]FairPlayReportView, error) {
-	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, TiedOnly: f.JuryView, RowLimit: fairPlayRowLimit(limit)})
+	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, TiedOnly: f.JuryView, OpenedCaseID: f.OpenedCaseID, RowLimit: fairPlayRowLimit(limit)})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the reports").Err()
 	}
@@ -350,10 +353,10 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 		Teams: []fairPlayCaseModel.CaseTeam{{TeamID: r.TeamID, Role: fairPlayCaseModel.RoleSubject}},
 		Facts: []fairPlayCaseModel.Fact{{Key: "report:" + reportID.String(), Kind: fairPlayCaseModel.FactReportFiled, ChallengeID: r.ChallengeID.UUID, At: r.CreatedAt,
 			Payload: map[string]any{"report_id": reportID.String(), "kind": r.Kind}}}}
-	if _, err = tx.storeFairPlayCase(txCtx, eventID, c, now); err != nil {
+	if err = tx.storeFairPlayCase(txCtx, eventID, c, now); err != nil {
 		return FairPlayCaseDetailView{}, err
 	}
-	latest, err := txRepo.GetLatestFairPlayCaseByKey(txCtx, postgres.GetLatestFairPlayCaseByKeyParams{EventID: eventID, Rule: string(c.Rule), CaseKey: c.Key})
+	latest, err := txRepo.GetFairPlayCaseByKey(txCtx, postgres.GetFairPlayCaseByKeyParams{EventID: eventID, Rule: string(c.Rule), CaseKey: c.Key})
 	if err != nil {
 		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the case").Err()
 	}

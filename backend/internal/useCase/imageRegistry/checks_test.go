@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
@@ -176,7 +174,7 @@ func TestCheckPlatformRefusedTokenBreaksOnceAndNamesNoToken(t *testing.T) {
 		t.Fatalf("alerts %+v", n)
 	}
 	a := n.broken[0]
-	if a.Key != "platform_push" || a.Kind != "platform_push" || a.EventID != uuid.Nil || a.Reason != "unauthorized" || a.Label != "docker.io/acme/platform" {
+	if a.Key != "platform_push" || a.Kind != "platform_push" || a.Reason != "unauthorized" || a.Label != "docker.io/acme/platform" {
 		t.Fatalf("alert %+v", a)
 	}
 	raw, _ := json.Marshal(a)
@@ -305,231 +303,31 @@ func TestCheckPlatformNotConfigured(t *testing.T) {
 	}
 }
 
-// ---- organizer secrets ----
-
-func (f *fixture) secretRow(t *testing.T, check imageRegistryModel.Check) postgres.EventRegistrySecret {
-	row := f.row(t, secID, "registry.example.org", "acme", secretToken)
-	row.CredentialCheck = mustCheck(t, check)
-	return row
-}
-
-func (f *fixture) expectEventLabel() {
-	f.q.EXPECT().GetEventByID(gomock.Any(), eventA).Return(postgres.Event{ID: eventA, Tag: "ctf-2026", Name: "Spring CTF"}, nil).AnyTimes()
-}
-
-func TestCheckEventSecretRefusedBreaksAndTellsTheEventsManagers(t *testing.T) {
-	f, n := newCheckFixture(t)
-	revoked := newStatusRegistry(t, http.StatusUnauthorized)
-	var asked struct{ host, repo, user, token string }
-	f.uc.external = func(host, repository, username, password string) *ociregistry.Client {
-		asked.host, asked.repo, asked.user, asked.token = host, repository, username, password
-		return revoked.client(repository, username, password)
-	}
-	f.q.EXPECT().GetEventRegistrySecret(gomock.Any(), postgres.GetEventRegistrySecretParams{ID: secID, EventID: eventA}).
-		Return(f.secretRow(t, okAt0), nil)
-	f.expectEventLabel()
-	var saved postgres.UpdateEventRegistrySecretCheckParams
-	f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-			saved = p
-			return 1, nil
-		})
-
-	view, err := f.uc.CheckEventRegistrySecret(context.Background(), eventA, secID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if asked.host != "registry.example.org" || asked.user != "bob" || asked.token != secretToken {
-		t.Fatalf("asked %+v", asked)
-	}
-	got := parseCheck(t, saved.CredentialCheck)
-	if got.State != imageRegistryModel.CheckBroken || got.Reason != imageRegistryModel.ReasonUnauthorized || !got.CheckedAt.Equal(t0) {
-		t.Fatalf("saved %+v", got)
-	}
-	if saved.ID != secID || !saved.UpdatedAt.Equal(t0) {
-		t.Fatalf("guard %+v", saved)
-	}
-	if view.Check.State != "broken" || view.Check.Reason != "unauthorized" {
-		t.Fatalf("view %+v", view.Check)
-	}
-	if len(n.broken) != 1 {
-		t.Fatalf("alerts %+v", n)
-	}
-	a := n.broken[0]
-	if a.Key != "event_secret:"+secID.String() || a.Kind != "event_secret" || a.EventID != eventA || a.EventTag != "ctf-2026" ||
-		a.EventName != "Spring CTF" || a.Label != "registry.example.org/acme" {
-		t.Fatalf("alert %+v", a)
-	}
-	raw, _ := json.Marshal(view)
-	if strings.Contains(string(raw), secretToken) {
-		t.Fatalf("view carries the token: %s", raw)
-	}
-}
-
-func TestCheckEventSecretRestoredAndTrouble(t *testing.T) {
-	t.Run("restored", func(t *testing.T) {
-		f, n := newCheckFixture(t)
-		ok := newStatusRegistry(t, http.StatusOK)
-		f.uc.external = func(_, repository, username, password string) *ociregistry.Client {
-			return ok.client(repository, username, password)
-		}
-		f.q.EXPECT().GetEventRegistrySecret(gomock.Any(), gomock.Any()).Return(f.secretRow(t, brokenAt0), nil)
-		f.expectEventLabel()
-		f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).Return(int64(1), nil)
-		if _, err := f.uc.CheckEventRegistrySecret(context.Background(), eventA, secID); err != nil {
-			t.Fatal(err)
-		}
-		if len(n.restored) != 1 || n.restored[0].Key != "event_secret:"+secID.String() {
-			t.Fatalf("alerts %+v", n)
-		}
-	})
-	t.Run("provider trouble keeps broken and says nothing", func(t *testing.T) {
-		f, n := newCheckFixture(t)
-		down := newStatusRegistry(t, http.StatusServiceUnavailable)
-		f.uc.external = func(_, repository, username, password string) *ociregistry.Client {
-			return down.client(repository, username, password)
-		}
-		f.q.EXPECT().GetEventRegistrySecret(gomock.Any(), gomock.Any()).Return(f.secretRow(t, brokenAt0), nil)
-		f.expectEventLabel()
-		var saved postgres.UpdateEventRegistrySecretCheckParams
-		f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, p postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-				saved = p
-				return 1, nil
-			})
-		view, err := f.uc.CheckEventRegistrySecret(context.Background(), eventA, secID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got := parseCheck(t, saved.CredentialCheck)
-		if got.State != imageRegistryModel.CheckBroken || got.Failure != imageRegistryModel.ReasonUnreachable || view.Check.Failure != "unreachable" {
-			t.Fatalf("saved %+v view %+v", got, view.Check)
-		}
-		if len(n.broken)+len(n.restored) != 0 {
-			t.Fatalf("alerts %+v", n)
-		}
-	})
-}
-
-func TestCheckEventSecretOfAnotherEventIsNotFound(t *testing.T) {
-	f, _ := newCheckFixture(t)
-	f.q.EXPECT().GetEventRegistrySecret(gomock.Any(), postgres.GetEventRegistrySecretParams{ID: secID, EventID: eventB}).
-		Return(postgres.EventRegistrySecret{}, pgx.ErrNoRows)
-	_, err := f.uc.CheckEventRegistrySecret(context.Background(), eventB, secID)
-	if !errors.Is(err, imageRegistryModel.ErrEventSecretNotFound.Err()) {
-		t.Fatalf("err %v", err)
-	}
-}
-
-func TestCheckEventSecretWithUnreadableTokenIsAFailedAttempt(t *testing.T) {
-	f, n := newCheckFixture(t)
-	row := f.secretRow(t, okAt0)
-	row.TokenCiphertext = "not-a-ciphertext"
-	f.q.EXPECT().GetEventRegistrySecret(gomock.Any(), gomock.Any()).Return(row, nil)
-	f.expectEventLabel()
-	var saved postgres.UpdateEventRegistrySecretCheckParams
-	f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-			saved = p
-			return 1, nil
-		})
-	if _, err := f.uc.CheckEventRegistrySecret(context.Background(), eventA, secID); err != nil {
-		t.Fatal(err)
-	}
-	if got := parseCheck(t, saved.CredentialCheck); got.State != imageRegistryModel.CheckOK || got.Failure != imageRegistryModel.ReasonNotConfigured {
-		t.Fatalf("saved %+v", got)
-	}
-	if len(n.broken) != 0 {
-		t.Fatal("an unreadable token is not an auth refusal")
-	}
-}
-
 // ---- the periodic pass ----
 
-func TestRunRegistryChecksCoversThePlatformAndEverySecretOfLiveEvents(t *testing.T) {
+func TestRunRegistryChecksChecksThePlatformTokens(t *testing.T) {
 	f, n := newCheckFixture(t)
 	f.reg.allow[pullToken] = false
 	f.stored(f.platformRow(t, okAt0, okAt0))
 	f.expectChecksSaved(1)
 
-	bad := f.secretRow(t, okAt0)
-	other := uuid.Must(uuid.FromString("0199a000-0000-7000-8000-0000000000e2"))
-	good := f.row(t, other, "ghcr.io", "", secretToken)
-	good.EventID = eventB
-	good.CredentialCheck = mustCheck(t, okAt0)
-	f.q.EXPECT().ListEndedBrokenEventRegistrySecrets(gomock.Any(), t0).Return(nil, nil)
-	f.q.EXPECT().ListEventRegistrySecretsToCheck(gomock.Any(), t0).Return([]postgres.ListEventRegistrySecretsToCheckRow{
-		{ID: bad.ID, EventID: eventA, Host: bad.Host, RepositoryPrefix: bad.RepositoryPrefix, Username: bad.Username, TokenCiphertext: bad.TokenCiphertext,
-			CreatedAt: bad.CreatedAt, UpdatedAt: bad.UpdatedAt, CredentialCheck: bad.CredentialCheck, EventTag: "ctf-a", EventName: "A"},
-		{ID: good.ID, EventID: eventB, Host: good.Host, RepositoryPrefix: good.RepositoryPrefix, Username: good.Username, TokenCiphertext: good.TokenCiphertext,
-			CreatedAt: good.CreatedAt, UpdatedAt: good.UpdatedAt, CredentialCheck: good.CredentialCheck, EventTag: "ctf-b", EventName: "B"},
-	}, nil)
-	f.uc.external = func(host, repository, username, password string) *ociregistry.Client {
-		status := http.StatusOK
-		if host == "registry.example.org" {
-			status = http.StatusUnauthorized
-		}
-		return newStatusRegistry(t, status).client(repository, username, password)
-	}
-	var saves []postgres.UpdateEventRegistrySecretCheckParams
-	f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-			saves = append(saves, p)
-			return 1, nil
-		}).Times(2)
-
 	if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	keys := map[string]string{}
-	for _, a := range n.broken {
-		keys[a.Key] = a.EventTag
-	}
-	if len(n.broken) != 2 || keys["platform_pull"] != "" || keys["event_secret:"+bad.ID.String()] != "ctf-a" || len(saves) != 2 {
-		t.Fatalf("alerts %+v saves %d", n.broken, len(saves))
-	}
-}
-
-func TestRunRegistryChecksOneFailingSecretDoesNotStopTheRest(t *testing.T) {
-	f, _ := newCheckFixture(t)
-	f.empty() // no platform registry configured: skipped
-	a, b := f.secretRow(t, okAt0), f.secretRow(t, okAt0)
-	b.ID = uuid.Must(uuid.FromString("0199a000-0000-7000-8000-0000000000e3"))
-	b.TokenCiphertext = f.sealSecret(t, b.ID, secretToken)
-	toRow := func(r postgres.EventRegistrySecret) postgres.ListEventRegistrySecretsToCheckRow {
-		return postgres.ListEventRegistrySecretsToCheckRow{ID: r.ID, EventID: r.EventID, Host: r.Host, Username: r.Username,
-			TokenCiphertext: r.TokenCiphertext, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, CredentialCheck: r.CredentialCheck}
-	}
-	f.q.EXPECT().ListEndedBrokenEventRegistrySecrets(gomock.Any(), t0).Return(nil, nil)
-	f.q.EXPECT().ListEventRegistrySecretsToCheck(gomock.Any(), t0).Return([]postgres.ListEventRegistrySecretsToCheckRow{toRow(a), toRow(b)}, nil)
-	ok := newStatusRegistry(t, http.StatusOK)
-	f.uc.external = func(_, repository, username, password string) *ociregistry.Client {
-		return ok.client(repository, username, password)
-	}
-	calls := 0
-	f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(context.Context, postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-			calls++
-			if calls == 1 {
-				return 0, errors.New("db down")
-			}
-			return 1, nil
-		}).Times(2)
-	if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
-		t.Fatalf("a failing item is logged, not raised: %v", err)
+	if len(n.broken) != 1 || n.broken[0].Key != "platform_pull" {
+		t.Fatalf("alerts %+v", n.broken)
 	}
 }
 
 func TestRunRegistryChecksWithoutCipherDoesNothing(t *testing.T) {
 	f := newFixture(t, false)
 	f.empty()
-	f.q.EXPECT().ListEventRegistrySecretsToCheck(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// ---- saving verifies, deleting closes ----
+// ---- saving verifies, clearing closes ----
 
 func TestSaveSettingsRecordsTheVerifiedTokensAndRestoresABrokenOne(t *testing.T) {
 	f, n := newCheckFixture(t)
@@ -560,63 +358,5 @@ func TestClearingTheSettingsClosesTheOpenAlerts(t *testing.T) {
 	}
 	if strings.Join(n.closed, ",") != "platform_push,platform_pull" {
 		t.Fatalf("closed %v", n.closed)
-	}
-}
-
-func TestDeletingASecretClosesItsAlert(t *testing.T) {
-	f, n := newCheckFixture(t)
-	f.q.EXPECT().DeleteEventRegistrySecret(gomock.Any(), gomock.Any()).Return(int64(1), nil)
-	if err := f.uc.DeleteEventRegistrySecret(context.Background(), eventA, secID); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(n.closed, ",") != "event_secret:"+secID.String() {
-		t.Fatalf("closed %v", n.closed)
-	}
-}
-
-func TestMissingRepositoryIsBrokenWithItsOwnReason(t *testing.T) {
-	f, n := newCheckFixture(t)
-	gone := newStatusRegistry(t, http.StatusNotFound)
-	f.uc.external = func(_, repository, username, password string) *ociregistry.Client {
-		return gone.client(repository, username, password)
-	}
-	f.q.EXPECT().GetEventRegistrySecret(gomock.Any(), gomock.Any()).Return(f.secretRow(t, okAt0), nil)
-	f.expectEventLabel()
-	var saved postgres.UpdateEventRegistrySecretCheckParams
-	f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-			saved = p
-			return 1, nil
-		})
-	if _, err := f.uc.CheckEventRegistrySecret(context.Background(), eventA, secID); err != nil {
-		t.Fatal(err)
-	}
-	if got := parseCheck(t, saved.CredentialCheck); got.State != imageRegistryModel.CheckBroken || got.Reason != imageRegistryModel.ReasonNotFound {
-		t.Fatalf("saved %+v", got)
-	}
-	if len(n.broken) != 1 || n.broken[0].Reason != "not_found" {
-		t.Fatalf("alerts %+v", n.broken)
-	}
-}
-
-func TestEndedEventsBrokenSecretsAreClosedSilentlyOnce(t *testing.T) {
-	f, n := newCheckFixture(t)
-	f.empty()
-	f.q.EXPECT().ListEndedBrokenEventRegistrySecrets(gomock.Any(), t0).Return([]postgres.EventRegistrySecret{f.secretRow(t, brokenAt0)}, nil)
-	f.q.EXPECT().ListEventRegistrySecretsToCheck(gomock.Any(), t0).Return(nil, nil)
-	var saved postgres.UpdateEventRegistrySecretCheckParams
-	f.q.EXPECT().UpdateEventRegistrySecretCheck(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpdateEventRegistrySecretCheckParams) (int64, error) {
-			saved = p
-			return 1, nil
-		})
-	if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if got := parseCheck(t, saved.CredentialCheck); got != (imageRegistryModel.Check{}) {
-		t.Fatalf("state not forgotten: %+v", got)
-	}
-	if strings.Join(n.closed, ",") != "event_secret:"+secID.String() || len(n.broken)+len(n.restored) != 0 {
-		t.Fatalf("closed %v alerts %+v", n.closed, n)
 	}
 }

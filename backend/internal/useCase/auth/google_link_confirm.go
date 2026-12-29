@@ -220,7 +220,7 @@ func (u *AuthUseCase) ConfirmGoogleLink(
 	ctx context.Context,
 	rawTicket, plainPassword, code string,
 	meta authModel.SessionMetadata,
-) (string, string, error) {
+) (cookie, redirect string, err error) {
 	if (plainPassword == "") == (code == "") {
 		return "", "", authModel.ErrAuthGoogleLinkCodeInvalid.WithError(errors.New("google-link: exactly one of password and code is required")).Err()
 	}
@@ -228,6 +228,9 @@ func (u *AuthUseCase) ConfirmGoogleLink(
 	if err != nil {
 		return "", "", err
 	}
+	setAttemptUser, attemptDone := u.trackSignIn(attemptMethodGoogle, meta)
+	setAttemptUser(account.ID)
+	defer func() { attemptDone(err) }()
 	method := "code"
 	if plainPassword != "" {
 		method = "password"
@@ -244,11 +247,15 @@ func (u *AuthUseCase) ConfirmGoogleLink(
 	if !claimed {
 		return "", "", authModel.ErrAuthGoogleLinkTicketInvalid.Err()
 	}
-	if err = u.linkGoogleProvider(ctx, account.ID, ticket.GoogleID); err != nil {
+	added, err := u.linkGoogleProvider(ctx, account.ID, ticket.GoogleID)
+	if err != nil {
 		if errors.Is(err, userModel.ErrUserExists.Err()) {
 			return "", "", authModel.ErrAuthGoogleLinkTicketInvalid.WithError(err).Err()
 		}
 		return "", "", err
+	}
+	if added {
+		u.noticeGoogleAdded(ctx, account.ID, account.FirstName, ticket.GoogleEmail)
 	}
 	log.Info().Str("event", "google_link_confirmed").Str("user_id", account.ID.String()).Str("method", method).Msg("A Google account was linked after the owner's confirmation")
 	sessionCookie, err := u.firstStepPassed(ctx, account.ID, firstStepGoogle, u.resolveRedirect(ticket.ReturnTo), meta)
@@ -261,19 +268,20 @@ func (u *AuthUseCase) ConfirmGoogleLink(
 // checkGoogleLinkPassword is the password sign-in check (the same per-account lockout) for the owner of the ticket.
 func (u *AuthUseCase) checkGoogleLinkPassword(account userModel.User, plain string) error {
 	key := normalizeEmail(account.Email)
-	if wait := u.limits.signInAccount.Locked(key); wait > 0 {
-		return tooManyRequests(wait)
-	}
 	if !account.HasPassword() {
 		// Passkey-only and Google-only accounts confirm with the mailed code.
 		return authModel.ErrAuthPasswordRequired.Err()
 	}
+	wait, refund := u.limits.signInAccount.Take(key)
+	if wait > 0 {
+		return tooManyRequests(wait)
+	}
 	matches, err := u.password.Matches(plain, account.HashedPassword)
 	if err != nil {
+		refund()
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to check password").Err()
 	}
 	if !matches {
-		u.limits.signInAccount.Fail(key)
 		return authModel.ErrAuthInvalidUserCredentials.Err()
 	}
 	u.limits.signInAccount.Reset(key)

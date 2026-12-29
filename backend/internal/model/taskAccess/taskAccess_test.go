@@ -38,8 +38,6 @@ func TestDecide(t *testing.T) {
 		}, StateOver, ReasonTime, CauseStageClosed, false, false, false, false},
 		{"question withdrawn: the text stays, nothing is accepted", func(f *Facts) { f.Withdrawn = true }, StateOver, ReasonWithdrawn, CauseQuestionWithdrawn, true, false, false, false},
 		{"view gate", func(f *Facts) { f.Gates.View = true }, StateClosed, ReasonConfirmation, CauseConfirmation, false, false, false, false},
-		{"submit gate keeps reading", func(f *Facts) { f.Gates.Submit = true }, StateOpen, ReasonNone, CauseNone, true, false, false, true},
-		{"lab gate keeps the rest", func(f *Facts) { f.Gates.Lab = true }, StateOpen, ReasonNone, CauseNone, true, true, true, false},
 		{"big task not open yet at a time", func(f *Facts) { f.Placement = Placement{NotOpen: true} }, StateClosed, ReasonTime, CauseNotOpen, false, false, false, false},
 		{"big task waits for the button", func(f *Facts) { f.Placement = Placement{NotOpen: true, ByButton: true} }, StateClosed, ReasonButton, CauseNotOpen, false, false, false, false},
 		{"big task comes after another", func(f *Facts) { f.Placement = Placement{WaitsForAfter: true} }, StateClosed, ReasonDependency, CauseAfter, false, false, false, false},
@@ -124,14 +122,6 @@ func TestWindows(t *testing.T) {
 		}
 	}
 }
-
-func TestGatesBlocked(t *testing.T) {
-	g := Gates{View: true}
-	if !g.Blocked(CapabilityView) || g.Blocked(CapabilitySubmit) || g.Blocked(CapabilityLab) || g.Blocked("other") {
-		t.Fatalf("%+v", g)
-	}
-}
-
 func TestQuestionsListed(t *testing.T) {
 	for name, tc := range map[string]struct {
 		mutate func(*Facts)

@@ -25,7 +25,7 @@ func TestEventPreviewValues_UseTheEventsOwnData(t *testing.T) {
 	require.Equal(t, id.String(), values["scope_event_id"])
 	require.Equal(t, "https://khctf.cybericebox.com/", values["event_url"])
 	require.Equal(t, "https://khctf.cybericebox.com/invite", values["invite_url"])
-	require.Equal(t, "https://khctf.cybericebox.com/participation?tab=team", values["team_url"])
+	require.Equal(t, "https://khctf.cybericebox.com/team", values["team_url"])
 	require.Equal(t, "20.10.2026 10:00", values["start_at"])
 	require.Equal(t, "20.10.2026 18:00", values["finish_at"])
 	require.Equal(t, "Імʼя учасника", values["user_name"])

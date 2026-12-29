@@ -72,7 +72,7 @@ func TestEventLiveLayoutDraftPublishRoundTrip(t *testing.T) {
 
 	// Each screen keeps its own layout, draft and version.
 	second, err := screens.CreateDisplay(ctx, eventContentModel.LiveDisplay{ID: uuid.Must(uuid.NewV7()), EventID: event.ID, Name: "Lobby", Layout: eventContentModel.DefaultLiveLayout(), CreatedAt: now})
-	if err != nil || second.Position != 1 || second.Layout.Version != 1 {
+	if err != nil || second.Position != 2 || second.Layout.Version != 1 {
 		t.Fatalf("second screen = %+v, %v", second, err)
 	}
 	if _, err = screens.SaveDisplayDraft(ctx, event.ID, second.ID, draft, now); err != nil {
@@ -111,6 +111,8 @@ func TestEventLiveScreensMigrationKeepsLayoutDraftAndLink(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
 	// Back to the schema before screens existed.
+	runMigrationScript(t, db, "0351_live_screen_always_shown.down.sql")
+	runMigrationScript(t, db, "0350_live_screen_participants.down.sql")
 	runMigrationScript(t, db, "0193_event_live_screens.down.sql")
 
 	published := eventContentModel.DefaultLiveLayout()
@@ -136,10 +138,15 @@ func TestEventLiveScreensMigrationKeepsLayoutDraftAndLink(t *testing.T) {
 	}
 
 	for run := 1; run <= 2; run++ {
+		if run > 1 {
+			runMigrationScript(t, db, "0350_live_screen_participants.down.sql")
+		}
 		runMigrationScript(t, db, "0193_event_live_screens.up.sql")
+		runMigrationScript(t, db, "0350_live_screen_participants.up.sql")
 		screens := liveScreenRepo.New(db.Queries)
 		displays, err := screens.ListDisplays(ctx, event.ID)
-		if err != nil || len(displays) != 1 {
+		// the screen of the layout and the standard results screen
+		if err != nil || len(displays) != 2 || !displays[1].Standard {
 			t.Fatalf("run %d: screens = %+v, %v", run, displays, err)
 		}
 		first := displays[0]
@@ -209,6 +216,8 @@ func TestEventLiveScreensMigrationDownKeepsTheFirstScreen(t *testing.T) {
 	if err = screens.Issue(ctx, b); err != nil {
 		t.Fatal(err)
 	}
+	runMigrationScript(t, db, "0351_live_screen_always_shown.down.sql")
+	runMigrationScript(t, db, "0350_live_screen_participants.down.sql")
 	runMigrationScript(t, db, "0193_event_live_screens.down.sql")
 	var theme string
 	var links int
@@ -219,6 +228,7 @@ func TestEventLiveScreensMigrationDownKeepsTheFirstScreen(t *testing.T) {
 		t.Fatalf("the first screen's link must stay: %d, %v", links, err)
 	}
 	runMigrationScript(t, db, "0193_event_live_screens.up.sql")
+	runMigrationScript(t, db, "0350_live_screen_participants.up.sql")
 	if active, err := screens.Active(ctx, event.ID, mustFirstScreen(t, db, event.ID), now); err != nil || active.ID != a.ID {
 		t.Fatalf("link after down/up = %+v, %v", active, err)
 	}

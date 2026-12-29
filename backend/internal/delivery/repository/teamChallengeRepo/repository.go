@@ -40,6 +40,7 @@ type Queries interface {
 	CreateHintUnlock(context.Context, postgres.CreateHintUnlockParams) (postgres.CreateHintUnlockRow, error)
 	ListTeamHintUnlocks(context.Context, uuid.UUID) ([]postgres.ListTeamHintUnlocksRow, error)
 	ListEventHintUnlocks(context.Context, uuid.UUID) ([]postgres.ListEventHintUnlocksRow, error)
+	ListEventHintUnlocksPage(context.Context, postgres.ListEventHintUnlocksPageParams) ([]postgres.ListEventHintUnlocksPageRow, error)
 	LockEventExerciseVariantPick(context.Context, uuid.UUID) error
 	CountEventExerciseVariantTeams(context.Context, uuid.UUID) ([]postgres.CountEventExerciseVariantTeamsRow, error)
 	GetTeamEventExerciseVariant(context.Context, postgres.GetTeamEventExerciseVariantParams) (int32, error)
@@ -55,6 +56,8 @@ type Place struct {
 	CloseAt   *time.Time
 	OpenedAt  *time.Time
 	AfterDone bool
+	// HiddenBeforeOpen and HiddenAfterClose: the settings of the module that take it from the board.
+	HiddenBeforeOpen, HiddenAfterClose bool
 }
 
 // knownTime reads a moment a query answers with the epoch when it is not known.
@@ -120,7 +123,8 @@ func (r *Repository) BigTasks(ctx context.Context, eventID, teamID uuid.UUID, at
 		out = append(out, BigTaskOfTeam{ID: row.ID, Name: row.Name, SortOrder: row.SortOrder, Stage: eventModel.StagePhase(row.StagePhase), Narrative: narrative,
 			ModuleID: row.ModuleID, Tags: row.Tags, Description: row.Description,
 			Total: row.Total, Solved: row.Solved, After: after[row.ID],
-			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}})
+			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone,
+				HiddenBeforeOpen: !row.ShownBeforeOpen, HiddenAfterClose: !row.KeptAfterClose}})
 	}
 	return out, nil
 }
@@ -150,7 +154,8 @@ func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.U
 	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
 		Published: row.Published, Detached: row.Detached, Withdrawn: row.Withdrawn, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
 		EventExerciseID: row.EventExerciseID, Snapshot: row.Snapshot,
-		Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
+		Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone,
+			HiddenBeforeOpen: !row.ShownBeforeOpen, HiddenAfterClose: !row.KeptAfterClose}}, nil
 }
 
 type Availability struct {

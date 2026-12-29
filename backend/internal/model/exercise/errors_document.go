@@ -50,7 +50,7 @@ var (
 	// ErrRuntimeNotSupported: the lab would start without something the document asks for (files, script, command,
 	// terminal, a state check); features lists it.
 	ErrRuntimeNotSupported = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
-				WithMessage("The laboratory cannot apply everything this module asks for yet").
+				WithMessage("The laboratory cannot apply everything this exercise asks for yet").
 				WithDetailCode(9)
 	// ErrRuntimeDeviceUnresolved: a resolved bootstrap names a device the topology does not have.
 	ErrRuntimeDeviceUnresolved = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
@@ -92,7 +92,7 @@ var (
 	// ErrLabOptionUnavailable: the target laboratory lacks an option the task needs (checks, terminal, a bootstrap limit);
 	// options names it and limit the value when it is a limit.
 	ErrLabOptionUnavailable = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
-				WithMessage("The laboratory does not offer an option this module needs").
+				WithMessage("The laboratory does not offer an option this exercise needs").
 				WithDetailCode(12)
 	// ErrStateTaskNotForEvent: a task with check.state belongs to the Academy and cannot be part of an event.
 	ErrStateTaskNotForEvent = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
@@ -156,7 +156,7 @@ var (
 	// ErrNarrativeInvalid: the story of a version is not a rich-text document of the allowed size, or
 	// holds a substitution, or the cover is not a stored raster picture; field names the part (story, cover).
 	ErrNarrativeInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
-				WithMessage("The story or the cover of the module is invalid").
+				WithMessage("The story or the cover of the exercise is invalid").
 				WithDetailCode(40)
 	// ErrRichTextInvalid: a description, a hint, a text block of the theory or a story is not a document of the editor
 	// ({"root":{"type":"root","children":[...]}}); field names it.

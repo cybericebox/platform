@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -68,9 +69,15 @@ type Options struct {
 	RevealMode eventConfigModel.TaskRevealMode
 	// EventTag is the event subdomain; it must start with TagPrefix.
 	EventTag string
+	// EventName is the name shown after the marker; empty: «Live Check».
+	EventName string
+	// Exercises limits the event to these catalog keys; empty: the whole catalog.
+	Exercises []string
 	// Infrastructure allows dynamic labs on the event (and attaches the lab exercises).
 	Infrastructure  bool
 	CredentialsPath string
+	// KeepPasswords leaves the passwords of the accounts that exist as they are and writes no credentials file.
+	KeepPasswords bool
 	// DryRun only lists what Cleanup would remove.
 	DryRun bool
 	// Out receives the progress lines; never a password.
@@ -115,6 +122,8 @@ type Seeder struct {
 	exercises    *exerciseUseCase.ExerciseUseCase
 	eventUC      *eventUseCase.EventUseCase
 	out          io.Writer
+	// keepPasswords: see Options.KeepPasswords.
+	keepPasswords bool
 }
 
 // labsAssumed stands in for a connected laboratory: the seeder writes data only, so an event may
@@ -139,6 +148,7 @@ func New(deps Deps) *Seeder {
 		UoW:                      postgres.NewUnitOfWorker[eventUseCase.IRepository](postgres.NewUoWFactory(deps.Pool)),
 		InfrastructureCapability: labsAssumed{},
 		Topologies:               exercises,
+		NoPublicationGate:        true,
 	})
 	return &Seeder{
 		deps:         deps,
@@ -195,6 +205,7 @@ func (s *Seeder) Seed(ctx context.Context, opts Options) (Report, error) {
 	if opts.CredentialsPath == "" {
 		opts.CredentialsPath = DefaultCredentialsPath
 	}
+	s.keepPasswords = opts.KeepPasswords
 
 	plain := readPassword(opts.CredentialsPath)
 	if plain == "" || s.deps.Password.CheckPasswordComplexity(plain) != nil {
@@ -244,17 +255,31 @@ func (s *Seeder) Seed(ctx context.Context, opts Options) (Report, error) {
 			}
 		}
 	}
-	header := fmt.Sprintf("profile: %s, event: %s, written: %s", opts.Profile.Name, opts.EventTag, time.Now().Format(time.RFC3339))
-	if err = writeCredentials(opts.CredentialsPath, header, plain, lines); err != nil {
-		return report, err
+	// One account that takes part in no event: the path of a new participant is walked with it.
+	newcomer, created, ensureErr := s.ensureUser(ctx, userSpec{Email: newcomerEmail(), FirstName: "Newcomer", LastName: "No1", Role: rbac.RoleUser}, plain, hash)
+	if ensureErr != nil {
+		return report, ensureErr
 	}
-	report.CredentialsPath = opts.CredentialsPath
-	s.logf("accounts: %d (%d new), credentials in %s", report.Users, report.UsersCreated, opts.CredentialsPath)
+	lines = append(lines, credentialLine{Email: newcomer.Email, Role: "newcomer (in no event)"})
+	report.Users++
+	if created {
+		report.UsersCreated++
+	}
+	header := fmt.Sprintf("profile: %s, event: %s, written: %s", opts.Profile.Name, opts.EventTag, time.Now().Format(time.RFC3339))
+	if opts.KeepPasswords {
+		s.logf("accounts: %d (%d new), passwords of the existing ones kept", report.Users, report.UsersCreated)
+	} else {
+		if err = writeCredentials(opts.CredentialsPath, header, plain, lines); err != nil {
+			return report, err
+		}
+		report.CredentialsPath = opts.CredentialsPath
+		s.logf("accounts: %d (%d new), credentials in %s", report.Users, report.UsersCreated, opts.CredentialsPath)
+	}
 
 	// Catalog.
 	var ready []publishedExercise
 	for _, spec := range catalog() {
-		if hasLab(spec) && !opts.Infrastructure {
+		if (hasLab(spec) && !opts.Infrastructure) || (len(opts.Exercises) > 0 && !slices.Contains(opts.Exercises, spec.Key)) {
 			continue
 		}
 		item, action, ensureErr := s.ensureExercise(ctx, spec, organizers[0].ID)

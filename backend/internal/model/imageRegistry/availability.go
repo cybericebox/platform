@@ -17,12 +17,8 @@ const (
 	ReasonUnauthorized     Reason = "unauthorized"
 	ReasonUnreachable      Reason = "unreachable"
 	ReasonRateLimited      Reason = "rate_limited"
-	ReasonNeedsEventSecret Reason = "needs_event_secret"
+	ReasonNeedsKey         Reason = "needs_key"
 	ReasonInvalidReference Reason = "invalid_reference"
-	// ReasonCredentialConflict: the lab would need two different credentials for
-	// one registry host, or credentials for more hosts than the agent takes
-	// (MaxDeployCredentials); the deploy is refused before it starts.
-	ReasonCredentialConflict Reason = "credential_conflict"
 	// ReasonDigestMismatch: an uploaded blob's bytes do not hash to its digest (image upload).
 	ReasonDigestMismatch Reason = "digest_mismatch"
 	// ReasonUploadMissing: the chunked upload a blob push reads is gone (expired or dropped); upload it again.
@@ -49,10 +45,6 @@ type Availability struct {
 	Status Status
 	Reason Reason
 }
-
-// MaxDeployCredentials is the most pull credentials (distinct registry hosts)
-// the laboratory agent accepts with one lab deploy.
-const MaxDeployCredentials = 8
 
 // CredentialHost is the key a pull credential is sent under: the lowercased
 // host, with every Docker Hub spelling as index.docker.io (the agent takes one

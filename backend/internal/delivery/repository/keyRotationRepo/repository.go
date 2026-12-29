@@ -37,16 +37,15 @@ const (
 // Contexts build the authenticated context each sealed value was bound to. They are the same builders the code uses
 // when it seals, handed in so this package does not depend on the use cases.
 type Contexts struct {
-	SMTP          func(id uuid.UUID) []byte
-	AgentKey      func(id uuid.UUID) []byte
-	AgentAccess   func(id uuid.UUID) []byte
-	RegistryPush  []byte
-	RegistryPull  []byte
-	EventRegistry func(id uuid.UUID) []byte
-	VPN           func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID) []byte
-	ExerciseEnv   func(variantID uuid.UUID, device, env string) []byte
-	FileKey       func(contentHash string) []byte
-	UploadKey     func(id uuid.UUID) []byte
+	SMTP         func(id uuid.UUID) []byte
+	AgentKey     func(id uuid.UUID) []byte
+	AgentAccess  func(id uuid.UUID) []byte
+	RegistryPush []byte
+	RegistryPull []byte
+	VPN          func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID) []byte
+	ExerciseEnv  func(variantID uuid.UUID, device, env string) []byte
+	FileKey      func(contentHash string) []byte
+	UploadKey    func(id uuid.UUID) []byte
 }
 
 type Repository struct {
@@ -126,10 +125,6 @@ func (r *Repository) allSources() []secret.Source {
 			`SELECT pull_token_ciphertext FROM image_registry_settings WHERE pull_token_ciphertext <> '' AND $1::text = '' LIMIT $2`,
 			`UPDATE image_registry_settings SET pull_token_ciphertext = $3 WHERE $1::text = 'settings' AND pull_token_ciphertext = $2`,
 			singleton(c.RegistryPull)),
-		single(FamilyPlatform, "event_registry_secrets.token_ciphertext",
-			`SELECT id, token_ciphertext FROM event_registry_secrets WHERE token_ciphertext <> '' AND id > `+afterID+` ORDER BY id LIMIT $2`,
-			`UPDATE event_registry_secrets SET token_ciphertext = $3 WHERE id = $1::uuid AND token_ciphertext = $2`,
-			idCt(c.EventRegistry)),
 		single(FamilyVPN, "user_vpn_configs.config",
 			`SELECT id, user_id, scope, scope_ref, config FROM user_vpn_configs WHERE config <> '' AND id > `+afterID+` ORDER BY id LIMIT $2`,
 			`UPDATE user_vpn_configs SET config = $3 WHERE id = $1::uuid AND config = $2`,

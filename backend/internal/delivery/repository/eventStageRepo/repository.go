@@ -38,7 +38,7 @@ func New(q Queries) *Repository { return &Repository{q: q} }
 
 func (r *Repository) Create(ctx context.Context, s eventModel.Stage) (eventModel.Stage, error) {
 	row, err := r.q.CreateEventStage(ctx, postgres.CreateEventStageParams{LabRetentionMinutes: minutes(s.LabRetentionMinutes), ID: s.ID, EventID: s.EventID, Name: s.Name, OpensAt: s.OpensAt,
-		ClosesAt: s.ClosesAt, OpensWithEvent: s.OpensWithEvent, ClosesWithEvent: s.ClosesWithEvent, Kind: int16(s.Kind), StartMode: int16(s.StartMode),
+		ClosesAt: ts(s.ClosesAt), Kind: int16(s.Kind), StartMode: int16(s.StartMode),
 		CountdownSeconds: int32(s.CountdownSeconds), KeepReadable: s.KeepReadable, RatingWeight: int16(s.RatingWeight), CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt})
 	if err != nil {
 		return eventModel.Stage{}, err
@@ -98,7 +98,7 @@ func (r *Repository) UpdateGuarded(ctx context.Context, s eventModel.Stage, g St
 
 func (r *Repository) update(ctx context.Context, s eventModel.Stage, g StageGuard) (eventModel.Stage, error) {
 	row, err := r.q.UpdateEventStage(ctx, postgres.UpdateEventStageParams{LabRetentionMinutes: minutes(s.LabRetentionMinutes), ID: s.ID, EventID: s.EventID, Name: s.Name, OpensAt: s.OpensAt,
-		ClosesAt: s.ClosesAt, OpensWithEvent: s.OpensWithEvent, ClosesWithEvent: s.ClosesWithEvent, Kind: int16(s.Kind), StartMode: int16(s.StartMode),
+		ClosesAt: ts(s.ClosesAt), Kind: int16(s.Kind), StartMode: int16(s.StartMode),
 		StartedAt: ts(s.StartedAt), PlannedOpensAt: ts(s.PlannedOpensAt), PlannedClosesAt: ts(s.PlannedClosesAt), ClosedEarlyFrom: ts(s.ClosedEarlyFrom), CountdownSeconds: int32(s.CountdownSeconds),
 		KeepReadable: s.KeepReadable, RatingWeight: int16(s.RatingWeight), ParticipantsMode: int16(s.ParticipantsMode), SolvesVisibility: text(s.SolvesVisibility), ShowOwnPoints: flag(s.ShowOwnPoints),
 		TeamDetail: text(s.TeamDetail), Cancel: g.Cancel, ExpectedUpdatedAt: ts(g.ExpectedUpdatedAt), RequireUnpressed: g.RequireUnpressed, RequireOpen: g.RequireOpen, UpdatedAt: s.UpdatedAt})
@@ -124,12 +124,12 @@ func ToDomain(row postgres.EventStage) eventModel.Stage {
 		n := row.LabRetentionMinutes.Int32
 		retention = &n
 	}
-	return eventModel.Stage{LabRetentionMinutes: retention, ID: row.ID, EventID: row.EventID, Name: row.Name, OpensAt: row.OpensAt, ClosesAt: row.ClosesAt,
+	return eventModel.Stage{LabRetentionMinutes: retention, ID: row.ID, EventID: row.EventID, Name: row.Name, OpensAt: row.OpensAt, ClosesAt: tp(row.ClosesAt),
 		Kind: eventModel.StageKind(row.Kind), StartMode: eventModel.StartMode(row.StartMode), StartedAt: tp(row.StartedAt),
 		PlannedOpensAt: tp(row.PlannedOpensAt), PlannedClosesAt: tp(row.PlannedClosesAt), ClosedEarlyFrom: tp(row.ClosedEarlyFrom), CountdownSeconds: int(row.CountdownSeconds),
 		ParticipantsMode: eventModel.ParticipantsMode(row.ParticipantsMode), KeepReadable: row.KeepReadable, RatingWeight: int(row.RatingWeight),
 		SolvesVisibility: sp(row.SolvesVisibility), ShowOwnPoints: bp(row.ShowOwnPoints), TeamDetail: sp(row.TeamDetail),
-		OpensWithEvent: row.OpensWithEvent, ClosesWithEvent: row.ClosesWithEvent, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
 func ts(v *time.Time) pgtype.Timestamptz {

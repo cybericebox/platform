@@ -30,7 +30,11 @@ func TestFairPlayTasks_ATaskATeamHasTriedIsNamed(t *testing.T) {
 	require.NoError(t, err)
 	var found bool
 	for _, task := range tasks {
-		found = found || task.ID == f.staticChallenge
+		if task.ID == f.staticChallenge {
+			found = true
+			require.NotEmpty(t, task.ModuleName, "the module of a task is named")
+			require.False(t, task.ModuleID.IsNil())
+		}
 	}
 	require.True(t, found, "a task with an attempt is not named")
 }

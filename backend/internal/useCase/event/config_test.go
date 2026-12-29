@@ -78,7 +78,8 @@ func TestUpdateEventConfig_HappyPath_WritesRow(t *testing.T) {
 	}
 
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(row, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, CreatedAt: t0, AvailableFrom: t0}, nil)
+	// Read for the team limits, and again because the event stops being closed.
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, CreatedAt: t0, AvailableFrom: t0}, nil).Times(2)
 	q.EXPECT().UpdateEventConfig(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.UpdateEventConfigParams) (int64, error) {
 			if !arg.ExpectedUpdatedAt.Time.Equal(t0) || !arg.ExpectedUpdatedAt.Valid {
@@ -143,9 +144,11 @@ func TestParticipantEventInfoRequiresApprovalAndExposesVPNIntent(t *testing.T) {
 			uc := newUC(q)
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
-				Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(tc.status)}, nil)
+				Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(tc.status)}, nil).AnyTimes()
+			q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
+			q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
 			if tc.allowed {
-				q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ScoreboardVisibility: int16(eventConfigModel.VisibilityPrivate), ParticipantsVisibility: int16(eventConfigModel.VisibilityHidden)}, nil)
+				q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ScoreboardVisibility: int16(eventConfigModel.VisibilityPrivate), ParticipantsVisibility: int16(eventConfigModel.VisibilityHidden)}, nil).Times(2)
 				started := startedEvent(eventID, time.Now())
 				started.InfrastructureAllowed = true
 				q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil)
@@ -290,7 +293,7 @@ func TestUpdateEventConfig_Participation_ChangesBeforePublication(t *testing.T) 
 	}
 }
 
-func TestUpdateEventConfig_TeamSizeLockedAfterPublication(t *testing.T) {
+func TestUpdateEventConfig_TeamSizeLockedAfterStart(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
 	uc := newUC(q)
@@ -310,7 +313,7 @@ func TestUpdateEventConfig_TeamSizeLockedAfterPublication(t *testing.T) {
 		MaxTeamSize:   4, MinTeamSize: int32Ptr(2),
 	}, uuid.Must(uuid.NewV7()))
 	if !errors.Is(err, eventConfigModel.ErrTeamSizeLocked.Err()) {
-		t.Fatalf("changing team size after publication must be rejected, got %v", err)
+		t.Fatalf("changing team size after the start must be rejected, got %v", err)
 	}
 }
 
@@ -380,9 +383,9 @@ func TestGetEventConfig_MissingRow_LazilyCreatesDefault(t *testing.T) {
 			if arg.Registration != int16(eventConfigModel.RegistrationClose) {
 				t.Fatalf("want default RegistrationClose, got %d", arg.Registration)
 			}
-			if arg.ScoreboardVisibility != int16(eventConfigModel.VisibilityHidden) ||
+			if arg.ScoreboardVisibility != int16(eventConfigModel.VisibilityPrivate) ||
 				arg.ParticipantsVisibility != int16(eventConfigModel.VisibilityHidden) {
-				t.Fatalf("want default hidden visibilities, got %+v", arg)
+				t.Fatalf("want results for participants and hidden participants, got %+v", arg)
 			}
 			return postgres.EventConfig{
 				EventID: arg.EventID, Registration: arg.Registration,
@@ -551,9 +554,9 @@ func TestCreateEvent_AlsoCreatesConfig(t *testing.T) {
 			if arg.Registration != int16(eventConfigModel.RegistrationClose) {
 				t.Fatalf("want default RegistrationClose, got %d", arg.Registration)
 			}
-			if arg.ScoreboardVisibility != int16(eventConfigModel.VisibilityHidden) ||
+			if arg.ScoreboardVisibility != int16(eventConfigModel.VisibilityPrivate) ||
 				arg.ParticipantsVisibility != int16(eventConfigModel.VisibilityHidden) {
-				t.Fatalf("want default hidden visibilities, got %+v", arg)
+				t.Fatalf("want results for participants and hidden participants, got %+v", arg)
 			}
 			if arg.EventID == uuid.Nil {
 				t.Fatal("want EventID to match the created event")
@@ -598,8 +601,10 @@ func TestParticipantEventInfoExposesBoardPresentationAndInfrastructure(t *testin
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, Media: newTemplateMediaFake(), Topologies: dynamicTopologyResolver{}})
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).
-				Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved)}, nil)
-			q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ShowDifficulty: false}, nil)
+				Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved)}, nil).AnyTimes()
+			q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
+			q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
+			q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ShowDifficulty: false}, nil).Times(2)
 			started := startedEvent(eventID, time.Now())
 			started.InfrastructureAllowed = tc.allowed
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil)

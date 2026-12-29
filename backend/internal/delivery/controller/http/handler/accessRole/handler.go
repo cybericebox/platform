@@ -645,6 +645,7 @@ type journalResponse struct {
 // @Param    moduleID  query  []string  false  "modules; with eventID one filter, any of them"  collectionFormat(multi)
 // @Param    personID  query  []string  false  "people, any of them"  collectionFormat(multi)
 // @Param    before    query  int     false  "the last entry of the page before"
+// @Param    pageSize  query  int     false  "1-100, default 50"
 // @Param    role      query  []string  false  "role keys, any of them"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=journalResponse}
 // @Failure  403  {object}  response.Response
@@ -666,6 +667,14 @@ func (h *Handler) journal(c *gin.Context) {
 			return
 		}
 		f.Before = before
+	}
+	if raw := c.Query("pageSize"); raw != "" {
+		size, err := strconv.Atoi(raw)
+		if err != nil || size < 1 || size > 100 {
+			response.AbortWithBadRequest(c, err)
+			return
+		}
+		f.PageSize = size
 	}
 	page, err := h.useCase.AccessJournal(c.Request.Context(), f)
 	if err != nil {

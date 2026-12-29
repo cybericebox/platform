@@ -28,7 +28,7 @@ func (f *fakeChecker) Check(_ context.Context, open bool) (secretkeys.Report, er
 
 func lostKey() secretkeys.Report {
 	return secretkeys.Report{Columns: []secretkeys.Column{{
-		Name: "event_registry_secrets.token_ciphertext", Total: 1, Problems: 1,
+		Name: "mail_smtp_configs.password_ciphertext", Total: 1, Problems: 1,
 		ProblemRefs: []secretkeys.Problem{{Kind: secretkeys.KeyNotLoaded, KeyID: "k0", Ref: "row"}},
 	}}}
 }

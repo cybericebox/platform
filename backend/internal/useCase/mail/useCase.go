@@ -14,6 +14,7 @@ import (
 
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/dispatchRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventJournalRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/mailRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
@@ -36,6 +37,7 @@ type (
 		eventRepo.Queries
 		userRepo.Queries
 		dispatchRepo.Queries
+		eventJournalRepo.Queries
 	}
 
 	// sender is one SMTP client; the factory lets tests replace the network.
@@ -68,6 +70,8 @@ type (
 		events     *eventRepo.Repository
 		users      *userRepo.Repository
 		dispatches *dispatchRepo.Repository
+		journal    *eventJournalRepo.Repository
+		resender   Resender
 		cipher     *secret.Cipher
 		env        config.SMTPConfig
 		siteURL    string
@@ -93,6 +97,7 @@ func NewMailUseCase(deps Dependencies) *MailUseCase {
 		events:     eventRepo.New(deps.Repo),
 		users:      userRepo.New(deps.Repo),
 		dispatches: dispatchRepo.New(deps.Repo),
+		journal:    eventJournalRepo.New(deps.Repo),
 		cipher:     deps.Cipher,
 		env:        deps.Env,
 		siteURL:    deps.SiteURL,

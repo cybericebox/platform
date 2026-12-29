@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/labBindingRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
@@ -25,6 +26,7 @@ import (
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
@@ -36,6 +38,10 @@ import (
 
 type ParticipantInvitationInput struct {
 	Email string
+	// UserID names a person found by the people search instead of an address; the address stays with the server.
+	UserID uuid.UUID
+	// DryRun checks the entry and writes and sends nothing.
+	DryRun bool
 	// FirstName and LastName are optional: they prefill the pending account
 	// when the invitation creates one; an existing account keeps its profile.
 	FirstName string
@@ -43,12 +49,15 @@ type ParticipantInvitationInput struct {
 	// Fields prefill the person's participant form answers (a CSV import);
 	// required fields may be missing, the person completes them on accepting.
 	Fields map[string]any
+	// AcceptNow adds without a letter. Every added person takes part at once; the field stays for the front.
+	AcceptNow bool
 }
 
 // Invitation outcome codes: the client shows its own text for each.
 const (
 	InvitationCodeEmailInvalid       = "email_invalid"
 	InvitationCodeAlreadyParticipant = "already_participant"
+	InvitationCodeExcluded           = "excluded_by_jury"
 	InvitationCodeAccountUnavailable = "account_unavailable"
 	InvitationCodeStaff              = "staff_cannot_participate"
 	InvitationCodeFieldsInvalid      = "fields_invalid"
@@ -61,15 +70,22 @@ type ParticipantInvitationResult struct {
 	Error  string
 	// Code is empty on success, else one of the InvitationCode* values.
 	Code string `json:"Code,omitempty"`
+	// Field is the question whose answer check refused the entry (with the code fields_invalid).
+	Field string `json:"Field,omitempty"`
+	// Skipped: the invitation stands, but its letter is not sent: the address cannot take mail.
+	Skipped bool `json:"Skipped,omitempty"`
+	// Returning: the person was in the event before and was removed, refused or left; adding brings them back.
+	Returning bool `json:"Returning,omitempty"`
+	// Pending: the person has no account set up yet, so they still have to answer the letter. Never set by a check.
+	Pending bool `json:"Pending,omitempty"`
 	// SentAt is set by a resend: the recorded delivery time.
 	SentAt *time.Time `json:"InvitationSentAt,omitempty"`
 }
 
-// InviteParticipants handles every address independently, so a bad CSV row
-// cannot roll back invitations that were accepted by the server.
+// InviteParticipants adds people: each takes part at once, with nothing to accept. Every address is handled
+// independently, so a bad CSV row cannot roll back the others.
 //
-// noEmail creates the very same invitations but sends no email: the person
-// finds the invitation on the event site and accepts it there.
+// noEmail adds them without a letter; a notice inside the site goes anyway.
 func (u *EventUseCase) InviteParticipants(ctx context.Context, eventID, by uuid.UUID, entries []ParticipantInvitationInput, noEmail bool) ([]ParticipantInvitationResult, error) {
 	return u.inviteParticipants(ctx, eventID, uuid.NullUUID{}, "", by, entries, noEmail)
 }
@@ -111,25 +127,39 @@ func (u *EventUseCase) inviteParticipants(ctx context.Context, eventID uuid.UUID
 	results := make([]ParticipantInvitationResult, 0, len(entries))
 	seen := make(map[string]struct{}, len(entries))
 	for _, entry := range entries {
-		email := userModel.NormalizeEmail(entry.Email)
-		if _, exists := seen[email]; exists {
+		byID := !entry.UserID.IsNil()
+		email, key := userModel.NormalizeEmail(entry.Email), ""
+		if byID {
+			email, key = "", entry.UserID.String()
+		} else {
+			key = email
+		}
+		if _, exists := seen[key]; exists {
 			continue
 		}
-		seen[email] = struct{}{}
-		result := ParticipantInvitationResult{Email: email}
+		seen[key] = struct{}{}
+		result := ParticipantInvitationResult{Email: email, UserID: entry.UserID}
 		var err error
-		if !validatePrefill(form, entry.Fields) {
-			result.Error, result.Code = usertext.InvitationFieldsInvalid, InvitationCodeFieldsInvalid
+		if field, ok := validatePrefill(form, entry.Fields); !ok {
+			result.Error, result.Code, result.Field = usertext.InvitationFieldsInvalid, InvitationCodeFieldsInvalid, field
 			results = append(results, result)
 			continue
 		}
-		result.UserID, err = u.inviteParticipant(ctx, eventID, targetTeamID, targetTeamName, by, email, strings.TrimSpace(entry.FirstName), strings.TrimSpace(entry.LastName), form, entry.Fields, noEmail)
+		unmailed := noEmail || entry.AcceptNow
+		added, err := u.inviteParticipant(ctx, eventID, targetTeamID, targetTeamName, by, email, strings.TrimSpace(entry.FirstName), strings.TrimSpace(entry.LastName), form, entry.Fields, unmailed, entry.UserID, entry.DryRun)
+		if !byID {
+			result.UserID = added.id
+		}
+		result.Pending = added.pending && !entry.DryRun
+		result.Returning = err == nil && added.returning
 		if err != nil {
 			switch {
 			case errors.Is(err, participantModel.ErrInvitationEmailInvalid.Err()):
 				result.Error, result.Code = usertext.InvitationEmailInvalid, InvitationCodeEmailInvalid
 			case errors.Is(err, participantModel.ErrAlreadyParticipant.Err()):
 				result.Error, result.Code = usertext.InvitationAlreadyParticipant, InvitationCodeAlreadyParticipant
+			case errors.Is(err, errExcludedByJury):
+				result.Error, result.Code = usertext.InvitationExcluded, InvitationCodeExcluded
 			case errors.Is(err, participantModel.ErrStaffCannotParticipate.Err()):
 				result.Error, result.Code = usertext.InvitationStaff, InvitationCodeStaff
 			default:
@@ -139,111 +169,191 @@ func (u *EventUseCase) inviteParticipants(ctx context.Context, eventID uuid.UUID
 				result.Error, result.Code = usertext.InvitationFailed, InvitationCodeFailed
 			}
 		}
+		result.Skipped = err == nil && !entry.DryRun && !unmailed && mailModel.ReservedAddress(added.email)
 		results = append(results, result)
 	}
 	return results, nil
 }
 
-func (u *EventUseCase) inviteParticipant(ctx context.Context, eventID uuid.UUID, targetTeamID uuid.NullUUID, targetTeamName string, by uuid.UUID, email, firstName, lastName string, form *eventFormRepo.Version, fields map[string]any, noEmail bool) (uuid.UUID, error) {
-	address, err := mail.ParseAddress(email)
-	if err != nil || address.Address != email || len(email) > 254 {
-		return uuid.Nil, participantModel.ErrInvitationEmailInvalid.Err()
+// addedPerson is what an addition knows about the account; the address never leaves the server for a person named by id.
+type addedPerson struct {
+	id      uuid.UUID
+	email   string
+	pending bool
+	// returning: they were in the event before and are brought back.
+	returning bool
+}
+
+// errExcludedByJury: only a revision of the decision of the jury brings the person back.
+var errExcludedByJury = errors.New("excluded by the jury")
+
+func (u *EventUseCase) inviteParticipant(ctx context.Context, eventID uuid.UUID, targetTeamID uuid.NullUUID, targetTeamName string, by uuid.UUID, email, firstName, lastName string, form *eventFormRepo.Version, fields map[string]any, noEmail bool, userID uuid.UUID, dryRun bool) (addedPerson, error) {
+	var none addedPerson
+	var err error
+	if userID.IsNil() {
+		address, parseErr := mail.ParseAddress(email)
+		if parseErr != nil || address.Address != email || len(email) > 254 {
+			return none, participantModel.ErrInvitationEmailInvalid.Err()
+		}
 	}
 	if err = userModel.ValidName(firstName, lastName); err != nil {
-		return uuid.Nil, err
+		return none, err
 	}
-	if u.uow == nil || (!noEmail && (u.invitationNotifier == nil || u.setupTokens == nil || u.eventDomain == "" || u.idHost == "")) {
-		return uuid.Nil, model.ErrPlatform.WithMessage("Event invitation dependencies are not configured").Err()
+	if u.uow == nil || (!noEmail && !dryRun && (u.invitationNotifier == nil || u.setupTokens == nil || u.eventDomain == "" || u.idHost == "")) {
+		return none, model.ErrPlatform.WithMessage("Event invitation dependencies are not configured").Err()
 	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
-		return uuid.Nil, err
+		return none, err
 	}
 	defer unit.Restore()
+	// The person is seated here: two additions cannot both take the last seat of a team.
+	if err = lockTeamRoster(txCtx, txRepo, eventID); err != nil {
+		return none, err
+	}
 	if targetTeamID.Valid {
-		// The seats are counted under the event's roster lock, in the transaction that takes one: two
-		// invitations cannot both pass a check made earlier and over-invite the team.
-		if err = lockTeamRoster(txCtx, txRepo, eventID); err != nil {
-			return uuid.Nil, err
-		}
 		if err = u.requireTeamSeat(txCtx, txRepo, eventID, targetTeamID.UUID); err != nil {
-			return uuid.Nil, err
+			return none, err
 		}
 	}
 	e, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
 	if err != nil {
-		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+		return none, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
 	users := userRepo.New(txRepo)
-	user, err := users.GetByEmail(txCtx, email)
-	if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+	var user userModel.User
+	if userID.IsNil() {
+		user, err = users.GetByEmail(txCtx, email)
+	} else {
+		user, err = users.GetByID(txCtx, userID)
+	}
+	if userID.IsNil() && (repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows)) {
 		pending := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), email, time.Now().UTC())
 		pending.FirstName, pending.LastName = firstName, lastName
 		user, err = users.Create(txCtx, pending)
 	}
 	if err != nil {
-		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to prepare invited account").Err()
+		return none, model.ErrPlatform.WithError(err).WithMessage("Failed to prepare invited account").Err()
 	}
 	if user.Status != userModel.UserStatusActive && user.Status != userModel.UserStatusIncomplete {
-		return uuid.Nil, participantModel.ErrInvitationRequired.WithMessage("This account cannot be invited").Err()
+		return none, participantModel.ErrInvitationRequired.WithMessage("This account cannot be invited").Err()
 	}
 	if staff, staffErr := lockedIsStaff(txCtx, txRepo, eventID, user.ID); staffErr != nil {
-		return uuid.Nil, staffErr
+		return none, staffErr
 	} else if staff {
-		return uuid.Nil, registerError(ReasonStaff)
+		return none, registerError(ReasonStaff)
 	}
+	added := addedPerson{id: user.ID, email: user.Email, pending: user.Status == userModel.UserStatusIncomplete}
 	participants := participantRepo.New(txRepo)
-	_, ok, err := participants.Invite(txCtx, eventID, user.ID, by, targetTeamID, time.Now().UTC())
+	invited, ok, err := participants.Invite(txCtx, eventID, user.ID, by, targetTeamID, time.Now().UTC())
 	if err != nil {
-		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to create participant invitation").Err()
+		return none, model.ErrPlatform.WithError(err).WithMessage("Failed to add the participant").Err()
 	}
 	if !ok {
 		existing, lookupErr := participants.Get(txCtx, eventID, user.ID)
-		if lookupErr != nil || existing.Status != participantModel.StatusPending || !existing.Invited ||
-			existing.InvitedToTeam != targetTeamID.Valid || (targetTeamID.Valid && (existing.InvitedTeamID == nil || *existing.InvitedTeamID != targetTeamID.UUID)) {
-			return uuid.Nil, participantModel.ErrAlreadyParticipant.Err()
+		invited = existing
+		switch {
+		case lookupErr == nil && existing.Status == participantModel.StatusRejected:
+			back, readded, readdErr := participants.Readd(txCtx, eventID, user.ID, by, targetTeamID)
+			if readdErr != nil {
+				return none, model.ErrPlatform.WithError(readdErr).WithMessage("Failed to add the participant again").Err()
+			}
+			if !readded {
+				return none, errExcludedByJury
+			}
+			invited, added.returning = back, true
+		case lookupErr != nil || existing.Status != participantModel.StatusPending || !existing.Invited ||
+			existing.InvitedToTeam != targetTeamID.Valid || (targetTeamID.Valid && (existing.InvitedTeamID == nil || *existing.InvitedTeamID != targetTeamID.UUID)):
+			return none, participantModel.ErrAlreadyParticipant.Err()
 		}
 	}
 	if len(fields) > 0 && form != nil {
 		if err = savePrefilledAnswers(txCtx, eventFormRepo.New(txRepo), eventID, user.ID, *form, fields, time.Now().UTC()); err != nil {
-			return uuid.Nil, err
+			return none, err
 		}
+	}
+	if err = u.seatAdded(txCtx, txRepo, e, invited, by); err != nil {
+		return none, err
 	}
 	if noEmail {
 		// No email restarts nothing by itself: the invitation time starts the
 		// 30-day clock of an unconfirmed account here instead.
 		if _, err = users.MarkInvitationSent(txCtx, user.ID, time.Now().UTC()); err != nil {
-			return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to record invitation").Err()
+			return none, model.ErrPlatform.WithError(err).WithMessage("Failed to record invitation").Err()
 		}
 	}
 	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionInvitationSent,
 		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: user.ID,
 		After: eventJournalModel.Facts{"to_team": targetTeamID.Valid, "unmailed": noEmail}}); err != nil {
-		return uuid.Nil, err
+		return none, err
+	}
+	if dryRun {
+		// The unit is not saved: nothing of the check stays, not even the account made for a new address.
+		return addedPerson{email: user.Email, returning: added.returning}, nil
 	}
 	if err = unit.Save(); err != nil {
-		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to save invitation").Err()
+		return none, model.ErrPlatform.WithError(err).WithMessage("Failed to save invitation").Err()
 	}
-	if noEmail {
-		return user.ID, nil
+	if _, err = u.sendParticipantInvitation(ctx, e, user, targetTeamID.Valid, targetTeamName, by, !noEmail); err != nil {
+		if !noEmail {
+			return added, err
+		}
+		log.Warn().Err(err).Str("event_id", eventID.String()).Msg("Failed to tell an added participant inside the site")
 	}
-	if _, err = u.sendParticipantInvitation(ctx, e, user, targetTeamID.Valid, targetTeamName, by); err != nil {
-		return user.ID, err
-	}
-	return user.ID, nil
+	return added, nil
 }
 
-// sendParticipantInvitation queues the invitation email (a setup link first
-// for accounts that were created by the invitation) and records the delivery
-// time, so a failed send stays visible and can be resent (M7).
-func (u *EventUseCase) sendParticipantInvitation(ctx context.Context, e eventModel.Event, user userModel.User, toTeam bool, teamName string, by uuid.UUID) (time.Time, error) {
-	inviteURL := fmt.Sprintf("https://%s.%s/invite", e.Tag, u.eventDomain)
-	if user.Status == userModel.UserStatusIncomplete {
-		token, tokenErr := u.setupTokens.GenerateSetupToken(ctx, user.ID, 0)
-		if tokenErr != nil {
-			return time.Time{}, model.ErrPlatform.WithError(tokenErr).WithMessage("Failed to issue invitation setup link").Err()
+// seatAdded makes a person the organizer added a participant at once: approved, with their team (or their own team of
+// one). They still have to agree with the rules before the tasks open, and may give the place up until then.
+func (u *EventUseCase) seatAdded(ctx context.Context, repo IRepository, e eventModel.Event, p participantModel.Participant, by uuid.UUID) error {
+	if err := p.Approve(time.Now().UTC(), by); err != nil {
+		return err
+	}
+	if affected, err := participantRepo.New(repo).Update(ctx, p); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to approve the added participant").Err()
+	} else if affected != 1 {
+		return participantModel.ErrAlreadyParticipant.Err()
+	}
+	return u.seatAcceptedInvitee(ctx, repo, e, p, by, signalModel.TypeParticipantEnrolled)
+}
+
+// sendParticipantInvitation tells an added person about it: a notice inside the site and, with email, a letter with
+// the link to the event (a setup link first for an account that does not exist yet). The delivery time of the letter
+// is recorded, so a failed send stays visible and can be resent (M7).
+func (u *EventUseCase) sendParticipantInvitation(ctx context.Context, e eventModel.Event, user userModel.User, toTeam bool, teamName string, by uuid.UUID, email bool) (time.Time, error) {
+	if u.invitationNotifier == nil {
+		if email {
+			return time.Time{}, model.ErrPlatform.WithMessage("Event invitation dependencies are not configured").Err()
 		}
-		inviteURL = fmt.Sprintf("https://%s/setup/?token=%s&return_to=%s", u.idHost, url.QueryEscape(token), url.QueryEscape(inviteURL))
+		return time.Time{}, nil
+	}
+	eventURL := fmt.Sprintf("https://%s.%s/", e.Tag, u.eventDomain)
+	inviteURL, openLabel := eventURL, usertext.AddedOpenEvent
+	rules := false
+	if u.pageGates != nil {
+		pages, err := u.pageGates.Pending(ctx, e.ID, user.ID)
+		if err != nil {
+			return time.Time{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check pages to confirm").Err()
+		}
+		rules = len(pages) > 0
+	}
+	nextStep, bellRules := usertext.AddedSignIn, ""
+	if rules {
+		nextStep, bellRules = usertext.AddedSignInAndAgree, usertext.AddedBellRules
+	}
+	channels := []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelInApp}
+	if email {
+		channels = append(channels, notificationTypes.NotificationChannelEmail)
+	}
+	if user.Status == userModel.UserStatusIncomplete {
+		nextStep, openLabel = usertext.AddedCreateAccount, usertext.AddedCreateAccountButton
+		if email {
+			token, tokenErr := u.setupTokens.GenerateSetupToken(ctx, user.ID, 0)
+			if tokenErr != nil {
+				return time.Time{}, model.ErrPlatform.WithError(tokenErr).WithMessage("Failed to issue invitation setup link").Err()
+			}
+			inviteURL = fmt.Sprintf("https://%s/setup/?token=%s&return_to=%s", u.idHost, url.QueryEscape(token), url.QueryEscape(eventURL))
+		}
 	}
 	invitationType := signalModel.TypeParticipantInvitationSent
 	if toTeam {
@@ -251,7 +361,7 @@ func (u *EventUseCase) sendParticipantInvitation(ctx context.Context, e eventMod
 	}
 	payload := notificationPayloads.DefaultPayload{
 		Type:     notificationTypes.NotificationType(invitationType),
-		Channels: []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelEmail},
+		Channels: channels,
 		Variables: map[string]interface{}{
 			"scope_event_id": e.ID.String(), "actor_user_id": by.String(), "subject_user_id": user.ID.String(),
 			"event_name": e.Name, "event_tag": e.Tag, "registration": string(signalModel.RegistrationInvitation),
@@ -259,12 +369,18 @@ func (u *EventUseCase) sendParticipantInvitation(ctx context.Context, e eventMod
 			"user_last_name": user.LastName, "user_name": user.FullName(), "user_picture": user.Picture,
 			"invite_url": inviteURL,
 			"team_name":  teamName,
-			"team_url":   fmt.Sprintf("https://%s.%s/participation?tab=team", e.Tag, u.eventDomain),
-			"event_url":  fmt.Sprintf("https://%s.%s/", e.Tag, u.eventDomain),
+			"team_url":   eventURL + "team",
+			"event_url":  eventURL,
+			"next_step":  nextStep,
+			"open_label": openLabel,
+			"bell_rules": bellRules,
 		},
 	}
-	if err := u.invitationNotifier.Notify(ctx, user.ID, payload, dispatchModel.WithEventScope(e.ID), dispatchModel.WithOverrideChannels(notificationTypes.NotificationChannelEmail)); err != nil {
+	if err := u.invitationNotifier.Notify(ctx, user.ID, payload, dispatchModel.WithEventScope(e.ID), dispatchModel.WithOverrideChannels(channels...)); err != nil {
 		return time.Time{}, model.ErrPlatform.WithError(err).WithMessage("Failed to queue invitation email").Err()
+	}
+	if !email {
+		return time.Time{}, nil
 	}
 	sentAt := time.Now().UTC()
 	if _, err := u.participants.MarkInvitationSent(ctx, e.ID, user.ID, sentAt); err != nil {
@@ -294,8 +410,8 @@ func invitationExpired(e eventModel.Event, p participantModel.Participant, now t
 // teamClosedToInvitees: a formed team takes no more members from invitations. A team forms when its captain confirms
 // it or, in an event that does not accept late joiners, at the start; from then on only an organizer changes the
 // roster.
-func teamClosedToInvitees(team eventTeamModel.EventTeam, e eventModel.Event, now time.Time) bool {
-	return team.Formed(e.Lifecycle.FormsTeamsAtStart(now))
+func teamClosedToInvitees(ctx context.Context, repo IRepository, team eventTeamModel.EventTeam, e eventModel.Event, now time.Time) (bool, error) {
+	return teamClosed(ctx, repo, e.ID, team, e.Lifecycle, now)
 }
 
 // invitationAwaitingPublication: the event is not published yet, and its join
@@ -316,7 +432,7 @@ func (u *EventUseCase) ResendParticipantInvitation(ctx context.Context, eventID,
 		return ParticipantInvitationResult{}, model.ErrPlatform.WithMessage("Event invitation dependencies are not configured").Err()
 	}
 	p, err := u.participants.Get(ctx, eventID, userID)
-	if err != nil || !p.Invited || p.Status != participantModel.StatusPending {
+	if err != nil || !p.Unanswered() {
 		if err != nil && !repositoryTools.IsObjectNotFoundError(err) {
 			return ParticipantInvitationResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
 		}
@@ -326,7 +442,7 @@ func (u *EventUseCase) ResendParticipantInvitation(ctx context.Context, eventID,
 	if err != nil {
 		return ParticipantInvitationResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	if invitationExpired(e, p, time.Now()) {
+	if p.Status == participantModel.StatusPending && invitationExpired(e, p, time.Now()) {
 		return ParticipantInvitationResult{}, participantModel.ErrInvitationExpired.Err()
 	}
 	user, err := u.users.GetByID(ctx, userID)
@@ -347,11 +463,11 @@ func (u *EventUseCase) ResendParticipantInvitation(ctx context.Context, eventID,
 		}
 		teamName = team.Name
 	}
-	sentAt, err := u.sendParticipantInvitation(ctx, e, user, p.InvitedToTeam, teamName, by)
+	sentAt, err := u.sendParticipantInvitation(ctx, e, user, p.InvitedToTeam, teamName, by, true)
 	if err != nil {
 		return ParticipantInvitationResult{}, err
 	}
-	return ParticipantInvitationResult{Email: user.Email, UserID: user.ID, SentAt: &sentAt}, nil
+	return ParticipantInvitationResult{Email: user.Email, UserID: user.ID, SentAt: &sentAt, Skipped: mailModel.ReservedAddress(user.Email)}, nil
 }
 
 // ChangeParticipantInvitationEmail corrects the address of a pending invitation: the invitation moves to the account
@@ -420,11 +536,13 @@ func (u *EventUseCase) ChangeParticipantInvitationEmail(
 		move.target.Valid,
 		move.teamName,
 		by,
+		true,
 	)
 	if err != nil {
 		return result, err
 	}
 	result.SentAt = &sentAt
+	result.Skipped = mailModel.ReservedAddress(move.user.Email)
 	return result, nil
 }
 
@@ -455,7 +573,7 @@ func (u *EventUseCase) planInvitationMove(
 	move := invitationMove{userID: userID, newEmail: email}
 	participants, users := participantRepo.New(repo), userRepo.New(repo)
 	old, err := participants.Get(ctx, eventID, userID)
-	if err != nil || !old.Invited || old.Status != participantModel.StatusPending {
+	if err != nil || !old.Unanswered() {
 		if err != nil && !repositoryTools.IsObjectNotFoundError(err) {
 			return move, model.ErrPlatform.WithError(err).
 				WithMessage("Failed to get participant").
@@ -551,23 +669,29 @@ func (u *EventUseCase) moveInvitation(
 	if err != nil {
 		return err
 	}
-	if affected, delErr := participants.DeleteInvitation(ctx, eventID, userID); delErr != nil {
-		return model.ErrPlatform.WithError(delErr).WithMessage("Failed to remove invitation").Err()
-	} else if affected == 0 {
-		return participantModel.ErrInvitationRequired.Err()
+	wasCaptain := move.target.Valid && move.team.IsCaptain(userID)
+	// The captaincy goes to the new account, not to whoever is next in the team.
+	if err = u.removeAdded(ctx, repo, eventID, move.old, false); err != nil {
+		return err
 	}
-	if _, ok, inviteErr := participants.Invite(
-		ctx,
-		eventID,
-		move.user.ID,
-		by,
-		move.target,
-		time.Now().UTC(),
-	); inviteErr != nil {
-		return model.ErrPlatform.WithError(inviteErr).
-			WithMessage("Failed to create participant invitation").
-			Err()
-	} else if !ok {
+	if wasCaptain {
+		// The seat was just freed: read the team again before it changes hands.
+		team, teamErr := eventTeamRepo.New(repo).GetByID(ctx, eventID, move.team.ID)
+		if teamErr != nil {
+			return model.ErrPlatform.WithError(teamErr).WithMessage("Failed to get invited team").Err()
+		}
+		if err = moveCaptaincy(ctx, repo, team, userID, move.user.ID); err != nil {
+			return err
+		}
+	}
+	added, ok, inviteErr := participants.Invite(ctx, eventID, move.user.ID, by, move.target, time.Now().UTC())
+	if inviteErr == nil && !ok {
+		added, ok, inviteErr = participants.Readd(ctx, eventID, move.user.ID, by, move.target)
+	}
+	if inviteErr != nil {
+		return model.ErrPlatform.WithError(inviteErr).WithMessage("Failed to add the participant").Err()
+	}
+	if !ok {
 		return participantModel.ErrAlreadyParticipant.Err()
 	}
 	if answers := prefill[userID]; len(answers) > 0 && form != nil {
@@ -583,10 +707,8 @@ func (u *EventUseCase) moveInvitation(
 			return err
 		}
 	}
-	if move.target.Valid && move.team.IsCaptain(userID) {
-		if err = moveCaptaincy(ctx, repo, move.team, userID, move.user.ID); err != nil {
-			return err
-		}
+	if err = u.seatAdded(ctx, repo, move.event, added, by); err != nil {
+		return err
 	}
 	if noEmail {
 		if _, err = userRepo.New(repo).
@@ -675,17 +797,11 @@ func (u *EventUseCase) removeInvitation(ctx context.Context, eventID, userID, by
 	if err != nil && !repositoryTools.IsObjectNotFoundError(err) {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
 	}
-	affected, err := participants.DeleteInvitation(txCtx, eventID, userID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove invitation").Err()
-	}
-	if affected == 0 {
+	if !invitation.Unanswered() {
 		return participantModel.ErrInvitationRequired.Err()
 	}
-	if invitation.InvitedToTeam && invitation.InvitedTeamID != nil {
-		if err = handOverPendingCaptaincy(txCtx, txRepo, eventID, *invitation.InvitedTeamID, userID); err != nil {
-			return err
-		}
+	if err = u.removeAdded(txCtx, txRepo, eventID, invitation, true); err != nil {
+		return err
 	}
 	e, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
 	if err != nil {
@@ -704,6 +820,60 @@ func (u *EventUseCase) removeInvitation(ctx context.Context, eventID, userID, by
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove invitation").Err()
+	}
+	if invitation.TeamID != nil {
+		u.wakeLabCleanup(ctx)
+	}
+	return nil
+}
+
+// removeAdded takes away the place of a person who was added and has not answered: the seat in the team (their own
+// team of one goes with them) and the row. With handOver a captaincy passes to somebody else in the team.
+func (u *EventUseCase) removeAdded(ctx context.Context, repo IRepository, eventID uuid.UUID, p participantModel.Participant, handOver bool) error {
+	teams, participants := eventTeamRepo.New(repo), participantRepo.New(repo)
+	teamID := p.InvitedTeamID
+	if p.TeamID != nil {
+		teamID = p.TeamID
+		team, err := teams.GetByID(ctx, eventID, *p.TeamID)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
+		}
+		if team.Individual {
+			if _, err = labBindingRepo.New(repo).QueueTeamCleanup(ctx, team.ID, time.Now()); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to queue laboratory group cleanup").Err()
+			}
+			if _, err = teams.Delete(ctx, eventID, team.ID); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to delete individual team").Err()
+			}
+		} else {
+			// A captain leaves as a member does: the team's captaincy is moved separately (handOver, or by the caller).
+			if p.TeamRole != nil && *p.TeamRole == participantModel.TeamRoleCaptain {
+				if _, err = participants.SetTeamRole(ctx, eventID, p.UserID, team.ID, participantModel.TeamRoleMember); err != nil {
+					return model.ErrPlatform.WithError(err).WithMessage("Failed to free the captain's seat").Err()
+				}
+			}
+			if affected, removeErr := teams.TryRemoveMember(ctx, eventID, team.ID, time.Now()); removeErr != nil {
+				return model.ErrPlatform.WithError(removeErr).WithMessage("Failed to update event team size").Err()
+			} else if affected == 0 {
+				return participantModel.ErrParticipantTeamInvalid.Err()
+			}
+			if affected, clearErr := participants.ClearTeam(ctx, eventID, p.UserID, team.ID); clearErr != nil {
+				return model.ErrPlatform.WithError(clearErr).WithMessage("Failed to remove event team member").Err()
+			} else if affected == 0 {
+				return participantModel.ErrParticipantTeamInvalid.Err()
+			}
+			if err = u.requestLabAccessSyncInTransaction(ctx, repo, team.ID, time.Now()); err != nil {
+				return err
+			}
+		}
+	}
+	if affected, err := participants.DeleteInvitation(ctx, eventID, p.UserID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove invitation").Err()
+	} else if affected == 0 {
+		return participantModel.ErrInvitationRequired.Err()
+	}
+	if handOver && teamID != nil {
+		return handOverPendingCaptaincy(ctx, repo, eventID, *teamID, p.UserID)
 	}
 	return nil
 }
@@ -751,6 +921,10 @@ func (u *EventUseCase) acceptParticipantInvitation(
 	}
 	participants := participantRepo.New(txRepo)
 	p, invitedEvent, err := u.pendingInvitationOf(txCtx, txRepo, eventID, userID)
+	// A person added by an organiser has nothing to accept; the old link and button still answer with success.
+	if err != nil && p.Invited && p.Status == participantModel.StatusApproved {
+		return JoinInfoView{Status: participantModel.StatusApproved, Invited: true}, nil
+	}
 	if err != nil {
 		return JoinInfoView{}, err
 	}
@@ -767,7 +941,7 @@ func (u *EventUseCase) acceptParticipantInvitation(
 	} else if affected != 1 {
 		return JoinInfoView{}, participantModel.ErrInvitationRequired.Err()
 	}
-	if err = u.seatAcceptedInvitee(txCtx, txRepo, invitedEvent, p, by); err != nil {
+	if err = u.seatAcceptedInvitee(txCtx, txRepo, invitedEvent, p, by, signalModel.TypeParticipantInvitationAccepted, signalModel.TypeParticipantEnrolled); err != nil {
 		return JoinInfoView{}, err
 	}
 	if onBehalf {
@@ -792,6 +966,7 @@ func (u *EventUseCase) seatAcceptedInvitee(
 	e eventModel.Event,
 	p participantModel.Participant,
 	by uuid.UUID,
+	signals ...signalModel.Type,
 ) error {
 	cfg, err := eventConfigRepo.New(repo).Get(ctx, e.ID)
 	if err != nil {
@@ -817,8 +992,11 @@ func (u *EventUseCase) seatAcceptedInvitee(
 		EventName:     e.Name,
 		Registration:  signalModel.RegistrationInvitation,
 	}
+	if u.signalPublishers == nil {
+		return nil
+	}
 	publisher := u.signalPublishers(repo)
-	for _, typ := range []signalModel.Type{signalModel.TypeParticipantInvitationAccepted, signalModel.TypeParticipantEnrolled} {
+	for _, typ := range signals {
 		if err = publisher.Publish(ctx, typ, &payload); err != nil {
 			return model.ErrPlatform.WithError(err).
 				WithMessage("Failed to publish invitation acceptance").
@@ -881,10 +1059,16 @@ func (u *EventUseCase) joinInvitedTeam(
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get invited team").Err()
 	}
-	if !onBehalf && teamClosedToInvitees(invitedTeam, e, time.Now()) {
-		// The captain marked the team formed (or the event formed it at the start): its unaccepted invitations
-		// are expired; only an organizer changes the roster now.
-		return participantModel.ErrInvitationExpired.Err()
+	if !onBehalf {
+		closed, closedErr := teamClosedToInvitees(ctx, repo, invitedTeam, e, time.Now())
+		if closedErr != nil {
+			return closedErr
+		}
+		if closed {
+			// The captain marked the team formed (or the event formed it at the start): its unaccepted invitations
+			// are expired; only an organizer changes the roster now.
+			return participantModel.ErrInvitationExpired.Err()
+		}
 	}
 	if affected, addErr := teams.TryAddMember(
 		ctx,

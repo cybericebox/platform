@@ -95,10 +95,10 @@ type liveScreenVersionResponse struct {
 
 type liveScreenStageResponse struct {
 	// Number is the place of the part in time order; Name is empty until the part opens, unless the organizer shows it.
-	Number   int       `json:"Number"`
-	Name     string    `json:"Name"`
-	OpensAt  time.Time `json:"OpensAt"`
-	ClosesAt time.Time `json:"ClosesAt"`
+	Number   int        `json:"Number"`
+	Name     string     `json:"Name"`
+	OpensAt  time.Time  `json:"OpensAt"`
+	ClosesAt *time.Time `json:"ClosesAt" extensions:"x-nullable"`
 }
 
 // liveScreen godoc

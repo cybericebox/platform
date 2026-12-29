@@ -61,6 +61,17 @@ func (q *Queries) ArchiveEvent(ctx context.Context, arg ArchiveEventParams) (int
 	return result.RowsAffected(), nil
 }
 
+const confirmCopiedEventSchedule = `-- name: ConfirmCopiedEventSchedule :exec
+UPDATE events
+SET publish_unchecked = false
+WHERE id = $1
+`
+
+func (q *Queries) ConfirmCopiedEventSchedule(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, confirmCopiedEventSchedule, id)
+	return err
+}
+
 const countEvents = `-- name: CountEvents :one
 SELECT count(*)
 FROM events
@@ -89,7 +100,7 @@ CROSS JOIN LATERAL (
     SELECT unnest(CASE $1::text
         WHEN 'status' THEN ARRAY[CASE WHEN archive_at IS NOT NULL AND archive_at <= $2::timestamptz THEN 'archived'
          WHEN available_from > $2::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
+         WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz OR publish_held_at IS NOT NULL THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $2::timestamptz THEN 'withdrawn'
          WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
@@ -103,7 +114,7 @@ WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
   AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $2::timestamptz THEN 'archived'
          WHEN available_from > $2::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
+         WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz OR publish_held_at IS NOT NULL THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $2::timestamptz THEN 'withdrawn'
          WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
@@ -180,7 +191,7 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
   AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
          WHEN available_from > $5::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz OR publish_held_at IS NOT NULL THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
          WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
@@ -268,7 +279,7 @@ VALUES ($1, $2, $3, $4,
         false,
         $7, $8, $9, $10,
         $5::timestamptz, $5::timestamptz,
-        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty, publish_held_at, publish_unchecked
 `
 
 type CreateEventParams struct {
@@ -339,6 +350,8 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.FirstSolveBonus2,
 		&i.FirstSolveBonus3,
 		&i.PointsByDifficulty,
+		&i.PublishHeldAt,
+		&i.PublishUnchecked,
 	)
 	return i, err
 }
@@ -357,21 +370,8 @@ func (q *Queries) DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
-const eventTagExists = `-- name: EventTagExists :one
-SELECT EXISTS (SELECT 1 FROM events WHERE tag = $1)
-`
-
-// Whether any event (archived included) carries the tag. Deleted events are gone
-// from the table, so this is "the tag belongs to an event that still exists".
-func (q *Queries) EventTagExists(ctx context.Context, tag string) (bool, error) {
-	row := q.db.QueryRow(ctx, eventTagExists, tag)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const getEventByID = `-- name: GetEventByID :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty, publish_held_at, publish_unchecked
 FROM events
 WHERE id = $1
 `
@@ -415,6 +415,8 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.FirstSolveBonus2,
 		&i.FirstSolveBonus3,
 		&i.PointsByDifficulty,
+		&i.PublishHeldAt,
+		&i.PublishUnchecked,
 	)
 	return i, err
 }
@@ -439,7 +441,7 @@ SELECT clock_timestamp()::timestamptz AS now,
        -- A big task opened by the button (event_exercises.opened_at) and its place (mode, opens, closes): the participants learn
        -- of it through the same stream.
        COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
-       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, '') || ':' || x.shown_before_open::text || ':' || COALESCE(x.kept_after_close::text, ''), ',' ORDER BY x.id)
                      FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
 FROM events e
 WHERE e.id = $1
@@ -472,14 +474,14 @@ func (q *Queries) GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEve
 
 const getEventRunRevisionForParticipants = `-- name: GetEventRunRevisionForParticipants :one
 SELECT clock_timestamp()::timestamptz AS now,
-       md5(concat_ws('|', e.lifecycle_configured, e.publish_at, e.start_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.archive_at,
+       md5(concat_ws('|', e.lifecycle_configured, e.publish_at, e.publish_held_at, e.start_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.archive_at,
                      e.start_mode, e.started_at, e.planned_start_at, e.planned_finish_at, e.countdown_seconds))::text AS lifecycle,
        md5(COALESCE((SELECT string_agg(concat_ws('|', s.id, s.name, s.opens_at, s.closes_at, s.kind, s.start_mode, s.started_at, s.countdown_seconds,
                                                  s.keep_readable, s.participants_mode), ',' ORDER BY s.id)
                      FROM event_stages s WHERE s.event_id = e.id), ''))::text AS stages,
        (SELECT count(*)::text || ':' || COALESCE(max(t.added_at)::text, '') FROM event_stage_teams t WHERE t.event_id = e.id)::text AS stage_teams,
        COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
-       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, '') || ':' || x.shown_before_open::text || ':' || COALESCE(x.kept_after_close::text, ''), ',' ORDER BY x.id)
                      FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
 FROM events e
 WHERE e.id = $1
@@ -525,7 +527,7 @@ func (q *Queries) GetEventScoringPopulation(ctx context.Context, eventID uuid.UU
 }
 
 const getLiveEventByTag = `-- name: GetLiveEventByTag :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty, publish_held_at, publish_unchecked
 FROM events
 WHERE tag = $1
   AND available_from <= $2::timestamptz
@@ -580,8 +582,89 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.FirstSolveBonus2,
 		&i.FirstSolveBonus3,
 		&i.PointsByDifficulty,
+		&i.PublishHeldAt,
+		&i.PublishUnchecked,
 	)
 	return i, err
+}
+
+const getPendingEventByTag = `-- name: GetPendingEventByTag :one
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty, publish_held_at, publish_unchecked
+FROM events
+WHERE tag = $1
+  AND available_from > $2::timestamptz
+  AND (archive_at IS NULL OR archive_at > $2::timestamptz)
+ORDER BY available_from, created_at
+LIMIT 1
+`
+
+type GetPendingEventByTagParams struct {
+	Tag string    `json:"tag"`
+	Now time.Time `json:"now"`
+}
+
+// The event of a tag whose platform availability window has not started yet: the nearest one, when several are planned.
+func (q *Queries) GetPendingEventByTag(ctx context.Context, arg GetPendingEventByTagParams) (Event, error) {
+	row := q.db.QueryRow(ctx, getPendingEventByTag, arg.Tag, arg.Now)
+	var i Event
+	err := row.Scan(
+		&i.ID,
+		&i.Tag,
+		&i.Name,
+		&i.AvailableFrom,
+		&i.ArchiveAt,
+		&i.UpdatedAt,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.JoinPolicy,
+		&i.PublishAt,
+		&i.StartAt,
+		&i.FinishAt,
+		&i.WithdrawAt,
+		&i.ManualFinishedAt,
+		&i.ScoringMode,
+		&i.DynamicAlgorithm,
+		&i.DynamicMinPercent,
+		&i.DynamicFloorAtPercent,
+		&i.ForceEventScoring,
+		&i.LandingDocument,
+		&i.InternalName,
+		&i.LifecycleConfigured,
+		&i.InfrastructureAllowed,
+		&i.LandingDraft,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
+		&i.FirstSolveBonus1,
+		&i.FirstSolveBonus2,
+		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
+		&i.PublishHeldAt,
+		&i.PublishUnchecked,
+	)
+	return i, err
+}
+
+const holdCopiedEventPublication = `-- name: HoldCopiedEventPublication :exec
+UPDATE events
+SET publish_unchecked = true,
+    publish_held_at   = $1::timestamptz
+WHERE id = $2
+`
+
+type HoldCopiedEventPublicationParams struct {
+	Now time.Time `json:"now"`
+	ID  uuid.UUID `json:"id"`
+}
+
+// The schedule of a copy waits for the organiser: held until they save it.
+func (q *Queries) HoldCopiedEventPublication(ctx context.Context, arg HoldCopiedEventPublicationParams) error {
+	_, err := q.db.Exec(ctx, holdCopiedEventPublication, arg.Now, arg.ID)
+	return err
 }
 
 const insertEventScoringPopulation = `-- name: InsertEventScoringPopulation :one
@@ -764,7 +847,7 @@ func (q *Queries) ListEventScheduleChanges(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventsCursor = `-- name: ListEventsCursor :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty, publish_held_at, publish_unchecked
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -835,6 +918,8 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.FirstSolveBonus2,
 			&i.FirstSolveBonus3,
 			&i.PointsByDifficulty,
+			&i.PublishHeldAt,
+			&i.PublishUnchecked,
 		); err != nil {
 			return nil, err
 		}
@@ -885,7 +970,7 @@ func (q *Queries) ListEventsDueForScoringPopulation(ctx context.Context, now tim
 }
 
 const listEventsPage = `-- name: ListEventsPage :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty, publish_held_at, publish_unchecked
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -893,7 +978,7 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
   AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
          WHEN available_from > $5::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz OR publish_held_at IS NOT NULL THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
          WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
@@ -916,7 +1001,7 @@ ORDER BY
   CASE WHEN $11::text = 'status' AND $12::text = 'asc' THEN
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 6
          WHEN available_from > $5::timestamptz THEN 0
-         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 1
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz OR publish_held_at IS NOT NULL THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 5
          WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
@@ -925,7 +1010,7 @@ ORDER BY
   CASE WHEN $11::text = 'status' AND $12::text = 'desc' THEN
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 6
          WHEN available_from > $5::timestamptz THEN 0
-         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 1
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz OR publish_held_at IS NOT NULL THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 5
          WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
@@ -1026,10 +1111,47 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.FirstSolveBonus2,
 			&i.FirstSolveBonus3,
 			&i.PointsByDifficulty,
+			&i.PublishHeldAt,
+			&i.PublishUnchecked,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublicationGateCandidates = `-- name: ListPublicationGateCandidates :many
+SELECT id
+FROM events
+WHERE lifecycle_configured
+  AND archive_at IS NULL
+  AND (publish_held_at IS NOT NULL
+    OR (publish_at > $1::timestamptz AND publish_at <= $2::timestamptz))
+`
+
+type ListPublicationGateCandidatesParams struct {
+	Now   time.Time `json:"now"`
+	Until time.Time `json:"until"`
+}
+
+// The events whose publication is about to happen, and those that wait for something that was missing.
+func (q *Queries) ListPublicationGateCandidates(ctx context.Context, arg ListPublicationGateCandidatesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPublicationGateCandidates, arg.Now, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1059,6 +1181,55 @@ func (q *Queries) LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uui
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const resolveEventSite = `-- name: ResolveEventSite :one
+SELECT e.id,
+       e.tag,
+       e.available_from,
+       e.archive_at,
+       (e.lifecycle_configured
+           AND e.publish_at <= $1::timestamptz
+           AND e.publish_held_at IS NULL
+           AND (e.withdraw_at IS NULL OR e.withdraw_at > $1::timestamptz))::boolean AS open,
+       (COALESCE(c.registration, 0) = 0)::boolean AS closed
+FROM events e
+         LEFT JOIN event_configs c ON c.event_id = e.id
+WHERE e.tag = $2
+  AND e.available_from <= $1::timestamptz
+  AND (e.archive_at IS NULL OR e.archive_at > $1::timestamptz)
+ORDER BY e.available_from DESC, e.created_at DESC
+LIMIT 1
+`
+
+type ResolveEventSiteParams struct {
+	Now time.Time `json:"now"`
+	Tag string    `json:"tag"`
+}
+
+type ResolveEventSiteRow struct {
+	ID            uuid.UUID          `json:"id"`
+	Tag           string             `json:"tag"`
+	AvailableFrom time.Time          `json:"available_from"`
+	ArchiveAt     pgtype.Timestamptz `json:"archive_at"`
+	Open          bool               `json:"open"`
+	Closed        bool               `json:"closed"`
+}
+
+// What a request of an event site is judged by, in one read whether or not the event lets the visitor in. open: the
+// participants' access has started and not ended. closed: nobody registers by themselves, so a visitor learns nothing.
+func (q *Queries) ResolveEventSite(ctx context.Context, arg ResolveEventSiteParams) (ResolveEventSiteRow, error) {
+	row := q.db.QueryRow(ctx, resolveEventSite, arg.Now, arg.Tag)
+	var i ResolveEventSiteRow
+	err := row.Scan(
+		&i.ID,
+		&i.Tag,
+		&i.AvailableFrom,
+		&i.ArchiveAt,
+		&i.Open,
+		&i.Closed,
+	)
+	return i, err
 }
 
 const restoreEvent = `-- name: RestoreEvent :execrows
@@ -1109,6 +1280,29 @@ func (q *Queries) RestoreEvent(ctx context.Context, arg RestoreEventParams) (int
 		arg.ID,
 		arg.ExpectedUpdatedAt,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setEventPublicationHold = `-- name: SetEventPublicationHold :execrows
+UPDATE events
+SET publish_held_at = CASE WHEN $1::boolean THEN $2::timestamptz END
+WHERE id = $3
+  AND (publish_held_at IS NULL) = $1::boolean
+`
+
+type SetEventPublicationHoldParams struct {
+	Held bool      `json:"held"`
+	Now  time.Time `json:"now"`
+	ID   uuid.UUID `json:"id"`
+}
+
+// Changes the hold only when it differs, so the row count says that it flipped. It leaves updated_at alone: the
+// organiser's open forms stay valid.
+func (q *Queries) SetEventPublicationHold(ctx context.Context, arg SetEventPublicationHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEventPublicationHold, arg.Held, arg.Now, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -1303,64 +1497,6 @@ func (q *Queries) UpdateEventPublicName(ctx context.Context, arg UpdateEventPubl
 		arg.UpdatedBy,
 		arg.ID,
 		arg.ExpectedUpdatedAt,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const updateEventRun = `-- name: UpdateEventRun :execrows
-UPDATE events
-SET start_at          = $1,
-    finish_at         = $2,
-    withdraw_at       = $3,
-    started_at        = $4,
-    planned_start_at  = $5,
-    planned_finish_at = $6,
-    updated_at        = $7,
-    updated_by        = $8
-WHERE id = $9
-  AND updated_at IS NOT DISTINCT FROM $10
-  AND (NOT $11::boolean
-       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
-  -- An extension of what is over writes nothing: the end must be ahead by the same clock.
-  AND (NOT $12::boolean
-       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp() AND manual_finished_at IS NULL))
-`
-
-type UpdateEventRunParams struct {
-	StartAt           time.Time          `json:"start_at"`
-	FinishAt          pgtype.Timestamptz `json:"finish_at"`
-	WithdrawAt        pgtype.Timestamptz `json:"withdraw_at"`
-	StartedAt         pgtype.Timestamptz `json:"started_at"`
-	PlannedStartAt    pgtype.Timestamptz `json:"planned_start_at"`
-	PlannedFinishAt   pgtype.Timestamptz `json:"planned_finish_at"`
-	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
-	UpdatedBy         uuid.NullUUID      `json:"updated_by"`
-	ID                uuid.UUID          `json:"id"`
-	ExpectedUpdatedAt pgtype.Timestamptz `json:"expected_updated_at"`
-	Cancel            bool               `json:"cancel"`
-	RequireOpen       bool               `json:"require_open"`
-}
-
-// The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
-// (cancel) is a part of the statement: it writes only while more than a second is left before T0 by the clock of the
-// database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
-func (q *Queries) UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateEventRun,
-		arg.StartAt,
-		arg.FinishAt,
-		arg.WithdrawAt,
-		arg.StartedAt,
-		arg.PlannedStartAt,
-		arg.PlannedFinishAt,
-		arg.UpdatedAt,
-		arg.UpdatedBy,
-		arg.ID,
-		arg.ExpectedUpdatedAt,
-		arg.Cancel,
-		arg.RequireOpen,
 	)
 	if err != nil {
 		return 0, err

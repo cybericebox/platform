@@ -79,31 +79,10 @@ const (
 	StandingExcluded Standing = "excluded"
 )
 
-// Capability is a thing a page or a form may block until it is confirmed.
-type Capability string
-
-const (
-	CapabilityView   Capability = "challenge.view"
-	CapabilitySubmit Capability = "challenge.submit"
-	CapabilityLab    Capability = "lab.access"
-)
-
-// Gates are the capabilities the person is blocked from by something they have not confirmed yet.
+// Gates are what the person is held from by something they have not done yet. View: a page or a form to confirm, or
+// required fields to fill, close the tasks with everything in them.
 type Gates struct {
-	View, Submit, Lab bool
-}
-
-// Blocked says whether the capability is blocked.
-func (g Gates) Blocked(c Capability) bool {
-	switch c {
-	case CapabilityView:
-		return g.View
-	case CapabilitySubmit:
-		return g.Submit
-	case CapabilityLab:
-		return g.Lab
-	}
-	return false
+	View bool
 }
 
 // Placement is what the place of the big task in the event says about one moment. Its zero value says nothing
@@ -118,6 +97,14 @@ type Placement struct {
 	WaitsForAfter bool
 	// Closed: the closing time of the big task has passed.
 	Closed bool
+	// HiddenBeforeOpen: it appears only at its opening. HiddenAfterClose: after its end (or its part's) it disappears.
+	HiddenBeforeOpen, HiddenAfterClose bool
+}
+
+// HiddenBySetting says that the organiser's setting takes the module from the board now: the participants are told
+// nothing of it, not its name, not its count.
+func (p Placement) HiddenBySetting(stage eventModel.StagePhase) bool {
+	return p.NotOpen && p.HiddenBeforeOpen || (p.Closed || stage == eventModel.StagePhaseClosed) && p.HiddenAfterClose
 }
 
 // Facts is everything the rule needs about one task of one team at one moment.
@@ -189,6 +176,8 @@ func decide(f Facts) Decision {
 		return d.with(StateHidden, ReasonNone, CauseNotPublished)
 	case f.Stage.Hidden():
 		return d.with(StateHidden, ReasonTime, CauseStageUpcoming)
+	case f.Placement.HiddenBySetting(f.Stage):
+		return d.with(StateHidden, ReasonNone, CauseNotPublished)
 	}
 	// A big task that never opened (a spare one the organizer kept shut) is never shown once its time or the event is over: there
 	// is nothing the team ever had to read.
@@ -314,21 +303,21 @@ func (d Decision) ReadsFiles() bool { return d.ReadsText() }
 
 // CanSubmit says an answer is checked: the task is open, nothing it waits for, nothing to confirm first.
 func (d Decision) CanSubmit() bool {
-	return d.working() && !d.Gates.Submit && d.Standing == ""
+	return d.working() && d.Standing == ""
 }
 
 // CanHint says a hint may be opened. After the event a hint is free and only reading is left (the event is over);
 // a part that closed for good refuses hints.
 func (d Decision) CanHint() bool {
 	if d.State == StateOver && d.Cause == CauseEventFinished {
-		return !d.Locked && !d.Gates.View && !d.Gates.Submit
+		return !d.Locked && !d.Gates.View
 	}
-	return d.working() && !d.Gates.Submit && d.Standing == ""
+	return d.working() && d.Standing == ""
 }
 
 // CanUseMachine says the machines of the task are reachable: the task works, the event runs, nothing to confirm first.
 func (d Decision) CanUseMachine() bool {
-	return d.working() && !d.Gates.Lab
+	return d.working()
 }
 
 // Rated says a solve counts for the rating.

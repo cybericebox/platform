@@ -30,13 +30,14 @@ func expectBatchEvent(q *postgresMocks.MockQuerier, eventID uuid.UUID, maxTeamSi
 		EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true},
 		MaxTeamSize: maxTeamSize, MaxTeams: maxTeams,
 	}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 }
 
 func TestCreateManagedTeams_ReportsInputIssuesWithoutWriting(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	unit := &testUoW{}
 	uc := batchUC(q, unit, &invitationNotifier{})
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), []event.BatchTeamInput{
 		{Name: "Blue", CaptainEmail: "a@example.test", Members: []event.BatchTeamMemberInput{{Email: "A@example.test"}, {Email: "not-an-email"}}},
 		{Name: "Red", CaptainEmail: "nobody@example.test", Members: []event.BatchTeamMemberInput{{Email: "a@example.test"}}},
@@ -95,13 +96,22 @@ func TestCreateManagedTeams_AssignsApprovedAndInvitesTheRest(t *testing.T) {
 	q.EXPECT().TryAddEventTeamMember(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.TryAddEventTeamMemberParams) (int64, error) {
 		require.Equal(t, int32(3), p.MaxTeamSize)
 		return 1, nil
-	})
+	}).Times(2)
+	// Both take their seat at once: the added captain and the approved member.
+	seated := map[uuid.UUID]participantModel.TeamRole{}
 	q.EXPECT().AssignEventParticipantTeam(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.AssignEventParticipantTeamParams) (int64, error) {
-		require.Equal(t, memberID, p.UserID)
-		require.Equal(t, int16(participantModel.TeamRoleMember), p.TeamRole.Int16)
+		seated[p.UserID] = participantModel.TeamRole(p.TeamRole.Int16)
 		return 1, nil
-	})
+	}).Times(2)
 
+	// The added captain takes a seat in the team just made.
+	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{
+		EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true}, MaxTeamSize: 3,
+	}, nil).AnyTimes()
+	q.EXPECT().GetEventTeamByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.GetEventTeamByIDParams) (postgres.EventTeam, error) {
+		return postgres.EventTeam{ID: p.ID, EventID: p.EventID, Name: "Blue Team", CaptainID: captainID}, nil
+	}).AnyTimes()
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, managerID, []event.BatchTeamInput{{
 		Name: " Blue Team ", CaptainEmail: "Cap@example.test",
 		Members: []event.BatchTeamMemberInput{{Email: "cap@example.test", FirstName: "Olena", LastName: "Koval"}, {Email: "member@example.test"}},
@@ -111,6 +121,7 @@ func TestCreateManagedTeams_AssignsApprovedAndInvitesTheRest(t *testing.T) {
 	require.True(t, unit.saved)
 	require.Equal(t, 1, result.Assigned)
 	require.Equal(t, 1, result.Invited)
+	require.Equal(t, map[uuid.UUID]participantModel.TeamRole{captainID: participantModel.TeamRoleCaptain, memberID: participantModel.TeamRoleMember}, seated)
 	require.Empty(t, result.NotSent)
 	require.Equal(t, []event.BatchTeamOutcome{{ID: teamID, Name: "Blue Team", Created: true}}, result.Teams)
 	require.Equal(t, captainID, notifier.userID)
@@ -128,6 +139,7 @@ func TestCreateManagedTeams_RejectsSizeAndTeamLimits(t *testing.T) {
 	q.EXPECT().CountEventTeams(gomock.Any(), eventID).Return(int64(1), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), gomock.Any()).Return(postgres.User{ID: uuid.Must(uuid.NewV7()), Status: "active"}, nil).AnyTimes()
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, uuid.Must(uuid.NewV7()), []event.BatchTeamInput{{
 		Name: "Blue Team", CaptainEmail: "a@example.test",
 		Members: []event.BatchTeamMemberInput{{Email: "a@example.test"}, {Email: "b@example.test"}, {Email: "c@example.test"}},
@@ -151,6 +163,7 @@ func TestCreateManagedTeams_IsIdempotentPerAddress(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{
 		EventID: eventID, UserID: captainID, Status: 1, Invited: true, InvitedTeamID: uuid.NullUUID{UUID: teamID, Valid: true}, InvitedToTeam: true,
 	}, nil)
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, uuid.Must(uuid.NewV7()), []event.BatchTeamInput{{
 		Name: "Blue Team", CaptainEmail: "cap@example.test", Members: []event.BatchTeamMemberInput{{Email: "cap@example.test"}},
 	}}, false, false)
@@ -174,6 +187,7 @@ func TestCreateManagedTeams_RejectsMemberOfAnotherTeam(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{
 		EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true},
 	}, nil)
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, uuid.Must(uuid.NewV7()), []event.BatchTeamInput{{
 		Name: "Blue Team", CaptainEmail: "busy@example.test", Members: []event.BatchTeamMemberInput{{Email: "busy@example.test"}},
 	}}, false, false)
@@ -256,6 +270,7 @@ func TestCreateManagedTeams_DryRunCountsWithoutWriting(t *testing.T) {
 		return postgres.EventTeam{ID: arg.ID, EventID: eventID, Name: arg.Name, CaptainID: arg.CaptainID}, nil
 	})
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{Status: 1, Invited: true}, nil).Times(2)
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, uuid.Must(uuid.NewV7()), []event.BatchTeamInput{{
 		Name: "Blue Team", CaptainEmail: "new@example.test", Members: []event.BatchTeamMemberInput{{Email: "new@example.test"}, {Email: "second@example.test"}},
 	}}, true, false)
@@ -297,6 +312,14 @@ func TestCreateManagedTeams_WithoutEmailInvitesButMailsNobody(t *testing.T) {
 		require.Equal(t, teamID, p.InvitedTeamID.UUID)
 		return postgres.EventParticipant{EventID: eventID, UserID: p.UserID, Status: 1, Invited: true, InvitedTeamID: p.InvitedTeamID, InvitedToTeam: true}, nil
 	}).Times(2)
+	// The added captain takes a seat in the team just made.
+	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{
+		EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true}, MaxTeamSize: 3,
+	}, nil).AnyTimes()
+	q.EXPECT().GetEventTeamByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.GetEventTeamByIDParams) (postgres.EventTeam, error) {
+		return postgres.EventTeam{ID: p.ID, EventID: p.EventID, Name: "Blue Team", CaptainID: captainID}, nil
+	}).AnyTimes()
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, managerID, []event.BatchTeamInput{{
 		Name: "Blue Team", CaptainEmail: "cap@example.test", Members: []event.BatchTeamMemberInput{{Email: "cap@example.test"}, {Email: "m@example.test"}},
 	}}, false, true)

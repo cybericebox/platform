@@ -25,6 +25,9 @@ func readMigration(t *testing.T, name string) string {
 // equals the code-owned default; the down migration restores the previous
 // rows (and the two dead ones), and running up again replaces only untouched
 // rows: an admin-edited type keeps its content.
+// rewrittenLater are types whose text a later migration changes: running the old pair again brings its own text back.
+var rewrittenLater = map[string]bool{"participant.invitation.sent": true, "participant.team_invitation.sent": true}
+
 func TestEmailTemplatesRedesignMigration(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
@@ -48,7 +51,7 @@ func TestEmailTemplatesRedesignMigration(t *testing.T) {
 	}
 	requireDefaults := func(skip string) {
 		for _, tpl := range emaildefaults.All(emaildefaults.UK) {
-			if tpl.Type == skip || emaildefaults.StartupSeeded[tpl.Type] {
+			if tpl.Type == skip || (skip != "" && rewrittenLater[tpl.Type]) || emaildefaults.StartupSeeded[tpl.Type] {
 				continue
 			}
 			got, ok := load(tpl.Type)
@@ -109,7 +112,7 @@ func TestInAppTemplatesRedesignMigration(t *testing.T) {
 	}
 	requireDefaults := func(skip string) {
 		for _, tpl := range inappdefaults.All(inappdefaults.UK) {
-			if tpl.Type == skip || emaildefaults.StartupSeeded[tpl.Type] || inappdefaults.StartupSeeded[tpl.Type] {
+			if tpl.Type == skip || (skip != "" && rewrittenLater[tpl.Type]) || emaildefaults.StartupSeeded[tpl.Type] || inappdefaults.StartupSeeded[tpl.Type] {
 				continue
 			}
 			title, body, link, icon := load(tpl.Type)
@@ -138,7 +141,7 @@ func TestInAppTemplatesRedesignMigration(t *testing.T) {
 	_, err = db.Pool.Exec(ctx, up)
 	require.NoError(t, err)
 	// Re-running 0128 empties the links again; the later migrations that fill links run again too.
-	for _, later := range []string{"0188_manager_assigned_link.up.sql"} {
+	for _, later := range []string{"0188_manager_assigned_link.up.sql", "0313_inbox_english.up.sql", "0334_added_person_notice.up.sql", "0336_added_person_text.up.sql"} {
 		_, err = db.Pool.Exec(ctx, readMigration(t, later))
 		require.NoError(t, err)
 	}

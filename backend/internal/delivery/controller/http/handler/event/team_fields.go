@@ -1,9 +1,12 @@
 package event
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 )
 
 // @Summary Get event team fields
@@ -18,6 +21,11 @@ func (h *Handler) getTeamFields(ctx *gin.Context) {
 		return
 	}
 	fields, err := h.useCase.GetTeamFields(ctx, eventID)
+	// An event without team fields is the ordinary case, not an error.
+	if errors.Is(err, eventTeamModel.ErrEventTeamNotFound.Err()) {
+		response.AbortWithData(ctx, nil)
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

@@ -167,7 +167,12 @@ func TestCountedTeams_ScoreboardAndAnalyticsAgree(t *testing.T) {
 		var attempts, solved int64
 		for _, c := range cells {
 			if !competing[c.TeamID] {
-				t.Fatalf("matrix lists a team that is not on the scoreboard: %s", c.TeamID)
+				// The table lists hidden teams too, marked; they are outside the totals.
+				var hidden bool
+				if scanErr := db.Pool.QueryRow(ctx, `SELECT hidden FROM event_teams WHERE id = $1`, c.TeamID).Scan(&hidden); scanErr != nil || !hidden {
+					t.Fatalf("matrix lists a team that is not on the scoreboard: %s", c.TeamID)
+				}
+				continue
 			}
 			attempts += c.Attempts
 			if c.SolvedAt.Valid {

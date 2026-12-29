@@ -17,7 +17,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantPreviewRepo"
-	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformSettingsRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
 	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
@@ -26,8 +25,6 @@ import (
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 	preview "github.com/cybericebox/platform/backend/internal/model/participantPreview"
-	settingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
-	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 	"github.com/cybericebox/platform/backend/pkg/labaccess"
 	"github.com/gofrs/uuid"
@@ -55,16 +52,26 @@ type PreviewSelection struct {
 	// Reason is set when the task stays listed but cannot run in this event: a dynamic task on an event
 	// without infrastructure (no_infrastructure). Capacity never hides a task: it is taken at launch.
 	Reason string `json:"Reason,omitempty"`
+	// The rest is what the list of the demonstration shows; a choice sent back does not need it.
+	ExerciseID     uuid.UUID               `json:"ExerciseID"`
+	Infrastructure bool                    `json:"Infrastructure"`
+	Own            bool                    `json:"Own"`
+	InEvent        bool                    `json:"InEvent"`
+	Variants       []PreviewCatalogVariant `json:"Variants"`
+	Tasks          []PreviewSelectionTask  `json:"Tasks"`
+}
+
+// PreviewSelectionTask is one task of a chosen module, as its list names it: no text, answer or check.
+type PreviewSelectionTask struct {
+	Name       string `json:"Name"`
+	Difficulty string `json:"Difficulty"`
+	HintCount  int    `json:"HintCount"`
 }
 type PreviewSettings struct {
-	DefaultSelections   []PreviewSelection `json:"DefaultSelections"`
-	DynamicAllocated    bool               `json:"DynamicAllocated"`
-	Inherit             bool               `json:"Inherit"`
-	Selections          []PreviewSelection `json:"Selections"`
-	EffectiveSelections []PreviewSelection `json:"EffectiveSelections"`
+	DynamicAllocated bool               `json:"DynamicAllocated"`
+	Selections       []PreviewSelection `json:"Selections"`
 }
 type PreviewSettingsInput struct {
-	Inherit    bool               `json:"Inherit"`
 	Selections []PreviewSelection `json:"Selections"`
 }
 type PreviewCatalogVariant struct {
@@ -91,6 +98,8 @@ type PreviewChallenge struct {
 	PreviewAttempts        int        `json:"PreviewAttempts"`
 	PreviewCorrectAttempts int        `json:"PreviewCorrectAttempts"`
 	PreviewCanStart        bool       `json:"PreviewCanStart"`
+	// PreviewFirstBlood: the solve would be the first of the task among the teams of the results (the icebreaker).
+	PreviewFirstBlood bool `json:"PreviewFirstBlood"`
 }
 
 // PreviewBigTask is the big task of a selection as the participants read it: its name, story and cover (a download path
@@ -105,6 +114,8 @@ type PreviewBigTask struct {
 	CoverURL          *string                     `json:"CoverURL"`
 	// Cover is the generated cover of the module, as the board gives it.
 	Cover *coverModel.Cover `json:"Cover,omitempty"`
+	// Tags are the tags of the module, only when the event shows them.
+	Tags []string `json:"Tags,omitempty"`
 	// Files are the files of the whole module.
 	Files []ChallengeFileView `json:"Files"`
 }
@@ -148,10 +159,9 @@ func (u *EventUseCase) previewVersion(ctx context.Context, event, versionID, var
 }
 
 // previewInfrastructureReason says why a dynamic variant cannot run in the event at all: no_infrastructure. Capacity
-// is never asked here: a preview lab takes the starting staff member's test lease at launch. Static variants and the
-// platform defaults (no event) always can.
+// is never asked here: a preview lab takes the starting staff member's test lease at launch. Static variants always can.
 func (u *EventUseCase) previewInfrastructureReason(ctx context.Context, event uuid.UUID, variant exerciseModel.Variant) (string, error) {
-	if event == uuid.Nil || !variant.Topology.HasLab() {
+	if !variant.Topology.HasLab() {
 		return "", nil
 	}
 	ev, err := u.events.GetByID(ctx, event)
@@ -177,27 +187,17 @@ func (u *EventUseCase) previewCatalogVersion(ctx context.Context, event, version
 	if version.Status != exerciseModel.VersionStatusPublished || version.PublishedAt == nil || entry.ArchivedAt != nil {
 		return version, entry, exerciseModel.Variant{}, previewUnavailable()
 	}
-	if event == uuid.Nil {
-		// The platform sample: a platform admin may put any catalog module into it, closed ones too.
-		if entry.Scope != exerciseModel.ScopeCatalog {
-			return version, entry, exerciseModel.Variant{}, previewUnavailable()
-		}
-	} else {
-		// The event shows exactly what it pins; anything else is for who may use the module, or comes from the platform
-		// sample. A module of another event is not there.
-		available, e := u.pinnedOrUsable(ctx, event, entry, version.ID)
-		if e == nil && !available && entry.Scope == exerciseModel.ScopeCatalog {
-			available, e = u.inPreviewSample(ctx, version.ID)
-			if e == nil && !available {
-				available, e = u.savedForPreview(ctx, event, version.ID, variantID)
-			}
-		}
-		if e != nil {
-			return version, entry, exerciseModel.Variant{}, e
-		}
-		if !available {
-			return version, entry, exerciseModel.Variant{}, previewUnavailable()
-		}
+	// The event shows exactly what it pins and what its list already holds; anything else is for who may use the
+	// module. A module of another event is not there.
+	available, e := u.pinnedOrUsable(ctx, event, entry, version.ID)
+	if e == nil && !available && entry.Scope == exerciseModel.ScopeCatalog {
+		available, e = u.savedForPreview(ctx, event, version.ID, variantID)
+	}
+	if e != nil {
+		return version, entry, exerciseModel.Variant{}, e
+	}
+	if !available {
+		return version, entry, exerciseModel.Variant{}, previewUnavailable()
 	}
 	for _, variant := range version.Variants {
 		// The selected variant determines infrastructure; a dynamic sibling never blocks a static task.
@@ -245,74 +245,24 @@ func (u *EventUseCase) validatePreviewSelections(ctx context.Context, event uuid
 // chose it, and it stays shown when that access is taken away. Another version or variant of the module is another
 // choice and needs the access.
 func (u *EventUseCase) savedForPreview(ctx context.Context, event, versionID, variantID uuid.UUID) (bool, error) {
-	config, err := participantPreviewRepo.New(u.repo).Configuration(ctx, event)
+	saved, err := participantPreviewRepo.New(u.repo).Settings(ctx, event)
 	if repositoryTools.IsObjectNotFoundError(err) {
 		return false, nil
 	}
 	if err != nil {
 		return false, previewFailure(err)
 	}
-	return !config.Inherit && slices.ContainsFunc(config.Selections, func(s preview.Selection) bool {
+	return slices.ContainsFunc(saved, func(s preview.Selection) bool {
 		return s.ExerciseVersionID == versionID && s.VariantID == variantID
 	}), nil
 }
 
-// inPreviewSample reports whether the platform sample holds this version.
-func (u *EventUseCase) inPreviewSample(ctx context.Context, versionID uuid.UUID) (bool, error) {
-	sample, err := u.storedPreviewDefaults(ctx)
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(sample.Selections, func(s preview.Selection) bool { return s.ExerciseVersionID == versionID }), nil
-}
-
-// storedPreviewDefaults is the platform sample as saved, entries that left the catalog included.
-func (u *EventUseCase) storedPreviewDefaults(ctx context.Context) (preview.Defaults, error) {
-	setting, err := platformSettingsRepo.New(u.repo).GetByKey(ctx, preview.SettingKey)
+func (u *EventUseCase) previewSelections(ctx context.Context, event uuid.UUID) ([]preview.Selection, error) {
+	items, err := participantPreviewRepo.New(u.repo).Settings(ctx, event)
 	if repositoryTools.IsObjectNotFoundError(err) {
-		return preview.Defaults{Selections: []preview.Selection{}}, nil
+		return []preview.Selection{}, nil
 	}
-	if err != nil {
-		return preview.Defaults{}, previewFailure(err)
-	}
-	var out preview.Defaults
-	// Existing installations stored a bare array before the logical group was named.
-	if len(setting.Value) > 0 && strings.HasPrefix(strings.TrimSpace(string(setting.Value)), "[") {
-		err = json.Unmarshal(setting.Value, &out.Selections)
-	} else {
-		err = json.Unmarshal(setting.Value, &out)
-	}
-	if err != nil {
-		return out, previewFailure(err)
-	}
-	return out, nil
-}
-
-func (u *EventUseCase) previewDefaults(ctx context.Context) (preview.Defaults, error) {
-	out, err := u.storedPreviewDefaults(ctx)
-	if err != nil {
-		return out, err
-	}
-	safe := make([]preview.Selection, 0, len(out.Selections))
-	for _, item := range out.Selections {
-		if _, _, _, e := u.previewVersion(ctx, uuid.Nil, item.ExerciseVersionID, item.VariantID); e == nil {
-			safe = append(safe, item)
-		}
-	}
-	out.Selections = safe
-	return out, nil
-}
-func (u *EventUseCase) previewDefaultSelections(ctx context.Context) ([]preview.Selection, error) {
-	config, err := u.previewDefaults(ctx)
-	return config.Selections, err
-}
-func (u *EventUseCase) previewSelections(ctx context.Context, event uuid.UUID) ([]preview.Selection, bool, error) {
-	config, err := participantPreviewRepo.New(u.repo).Configuration(ctx, event)
-	if repositoryTools.IsObjectNotFoundError(err) || err == nil && config.Inherit {
-		items, e := u.previewDefaultSelections(ctx)
-		return items, true, e
-	}
-	return config.Selections, false, err
+	return items, err
 }
 
 // previewSelectionViews lists the chosen tasks. One that left the catalog is dropped; a dynamic one that cannot
@@ -328,7 +278,27 @@ func (u *EventUseCase) previewSelectionViews(ctx context.Context, event uuid.UUI
 		if err != nil {
 			continue
 		}
-		out = append(out, PreviewSelection{ID: selectionIdentity(item.ExerciseVersionID, item.VariantID), ExerciseVersionID: item.ExerciseVersionID, VariantID: item.VariantID, Name: entry.Name, VariantIndex: variant.Index, VariantPosition: previewVariantPosition(version, variant.ID), Reason: reason})
+		// A module the event also has as its task: showing it shows that task before the start.
+		inEvent, err := u.eventExercises.HasActiveFamily(ctx, event, entry.ID)
+		if err != nil {
+			log.Warn().Err(err).Stringer("event_id", event).Msg("preview settings: could not tell whether the module is a task of the event")
+		}
+		view := PreviewSelection{ID: selectionIdentity(item.ExerciseVersionID, item.VariantID), ExerciseVersionID: item.ExerciseVersionID, VariantID: item.VariantID, Name: entry.Name, VariantIndex: variant.Index, VariantPosition: previewVariantPosition(version, variant.ID), Reason: reason,
+			ExerciseID: entry.ID, Infrastructure: variant.Topology.HasLab(), Own: entry.IsEventScoped(), InEvent: inEvent,
+			Variants: make([]PreviewCatalogVariant, 0, len(version.Variants)), Tasks: make([]PreviewSelectionTask, 0, len(variant.Tasks))}
+		for position, other := range version.Variants {
+			// A variant the event cannot run is not offered.
+			if other.ID != variant.ID {
+				if why, err := u.previewInfrastructureReason(ctx, event, other); err != nil || why != "" {
+					continue
+				}
+			}
+			view.Variants = append(view.Variants, PreviewCatalogVariant{ID: other.ID, Index: other.Index, Position: position, Infrastructure: other.Topology.HasLab()})
+		}
+		for _, task := range variant.Tasks {
+			view.Tasks = append(view.Tasks, PreviewSelectionTask{Name: task.Name, Difficulty: string(task.Difficulty), HintCount: len(task.Hints)})
+		}
+		out = append(out, view)
 	}
 	return out
 }
@@ -336,25 +306,11 @@ func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return PreviewSettings{}, err
 	}
-	config, err := participantPreviewRepo.New(u.repo).Configuration(ctx, event)
-	if repositoryTools.IsObjectNotFoundError(err) {
-		config = preview.Settings{Inherit: true}
-	} else if err != nil {
+	items, err := u.previewSelections(ctx, event)
+	if err != nil {
 		return PreviewSettings{}, previewFailure(err)
 	}
-	defaults, err := u.previewDefaults(ctx)
-	if err != nil {
-		return PreviewSettings{}, err
-	}
-	items := config.Selections
-	if config.Inherit {
-		items = defaults.Selections
-	}
-	effective := u.previewSelectionViews(ctx, event, items)
-	selected := effective
-	if config.Inherit {
-		selected = []PreviewSelection{}
-	}
+	selected := u.previewSelectionViews(ctx, event, items)
 	// A dynamic preview takes the starting staff member's test lease, so only the event's infrastructure switch matters.
 	allocated := false
 	if u.previewLabs != nil {
@@ -364,7 +320,7 @@ func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.
 		}
 		allocated = ev.InfrastructureAllowed
 	}
-	return PreviewSettings{Inherit: config.Inherit, Selections: selected, EffectiveSelections: effective, DefaultSelections: u.previewSelectionViews(ctx, event, defaults.Selections), DynamicAllocated: allocated}, nil
+	return PreviewSettings{Selections: selected, DynamicAllocated: allocated}, nil
 }
 func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.UUID, in PreviewSettingsInput) (PreviewSettings, error) {
 	// The list is a setting of the event: walking through the preview does not let anybody change it.
@@ -376,50 +332,22 @@ func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.
 	if err := u.RequireEventWritable(ctx, event); err != nil {
 		return PreviewSettings{}, err
 	}
-	var err error
-	items := []preview.Selection{}
-	if !in.Inherit {
-		current, _, e := u.previewSelections(ctx, event)
-		if e != nil && !repositoryTools.IsObjectNotFoundError(e) {
-			return PreviewSettings{}, previewFailure(e)
-		}
-		kept := make(map[uuid.UUID]bool, len(current))
-		for _, item := range current {
-			kept[selectionIdentity(item.ExerciseVersionID, item.VariantID)] = true
-		}
-		items, _, err = u.validatePreviewSelections(ctx, event, in.Selections, kept)
-		if err != nil {
-			return PreviewSettings{}, err
-		}
+	current, err := u.previewSelections(ctx, event)
+	if err != nil {
+		return PreviewSettings{}, previewFailure(err)
 	}
-	if err = participantPreviewRepo.New(u.repo).SaveConfiguration(ctx, event, items, in.Inherit, time.Now()); err != nil {
+	kept := make(map[uuid.UUID]bool, len(current))
+	for _, item := range current {
+		kept[selectionIdentity(item.ExerciseVersionID, item.VariantID)] = true
+	}
+	items, _, err := u.validatePreviewSelections(ctx, event, in.Selections, kept)
+	if err != nil {
+		return PreviewSettings{}, err
+	}
+	if err = participantPreviewRepo.New(u.repo).SaveSettings(ctx, event, items, time.Now()); err != nil {
 		return PreviewSettings{}, previewFailure(err)
 	}
 	return u.GetPreviewSettings(ctx, event, user)
-}
-func (u *EventUseCase) GetPreviewDefaults(ctx context.Context) (PreviewSettings, error) {
-	defaults, err := u.previewDefaults(ctx)
-	if err != nil {
-		return PreviewSettings{}, err
-	}
-	views := u.previewSelectionViews(ctx, uuid.Nil, defaults.Selections)
-	return PreviewSettings{Selections: views, EffectiveSelections: views, DefaultSelections: views, DynamicAllocated: true}, nil
-}
-func (u *EventUseCase) PutPreviewDefaults(ctx context.Context, in PreviewSettingsInput) (PreviewSettings, error) {
-	items, views, err := u.validatePreviewSelections(ctx, uuid.Nil, in.Selections, nil)
-	if err != nil {
-		return PreviewSettings{}, err
-	}
-	defaults := preview.Defaults{Selections: items}
-	data, err := json.Marshal(defaults)
-	if err != nil {
-		return PreviewSettings{}, previewFailure(err)
-	}
-	_, err = platformSettingsRepo.New(u.repo).Upsert(ctx, settingsModel.NewPlatformSetting(preview.SettingKey, data, string(rbac.PermPlatformSettingsRead), time.Now()))
-	if err != nil {
-		return PreviewSettings{}, previewFailure(err)
-	}
-	return PreviewSettings{Selections: views, EffectiveSelections: views, DefaultSelections: views, DynamicAllocated: true}, nil
 }
 
 // Reasons a catalog task cannot be chosen for a preview.
@@ -474,32 +402,18 @@ func (u *EventUseCase) listPreviewCatalogRows(ctx context.Context, user uuid.UUI
 // with the reason they cannot be chosen.
 func (u *EventUseCase) ListPreviewCatalog(ctx context.Context, event, user uuid.UUID, search string) ([]PreviewCatalogItem, error) {
 	search = strings.TrimSpace(search)
-	if event != uuid.Nil {
-		if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
-			return nil, err
-		}
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
+		return nil, err
 	}
 	var eligible, blocked []previewCandidate
 	seen := map[uuid.UUID]bool{}
-	if event != uuid.Nil {
-		rows, err := u.eventExercises.Catalog(ctx, event, eventExerciseRepo.CatalogFilter{Search: search})
-		if err != nil {
-			return nil, previewFailure(err)
-		}
-		for _, row := range rows {
-			seen[row.ID] = true
-			eligible = append(eligible, previewCandidate{exerciseID: row.ID, name: row.Name, versionID: row.PublishedVersionID})
-		}
+	rows, err := u.eventExercises.Catalog(ctx, event, eventExerciseRepo.CatalogFilter{Search: search, ViewerID: user})
+	if err != nil {
+		return nil, previewFailure(err)
 	}
-	sample := map[uuid.UUID]bool{}
-	if event != uuid.Nil {
-		stored, err := u.storedPreviewDefaults(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, s := range stored.Selections {
-			sample[s.ExerciseVersionID] = true
-		}
+	for _, row := range rows {
+		seen[row.ID] = true
+		eligible = append(eligible, previewCandidate{exerciseID: row.ID, name: row.Name, versionID: row.PublishedVersionID})
 	}
 	passes := []string{"exclude"}
 	if u.seesCatalog(ctx, user) {
@@ -521,13 +435,9 @@ func (u *EventUseCase) ListPreviewCatalog(ctx context.Context, event, user uuid.
 				c.reason = PreviewReasonArchived
 			case !row.PublishedVersionID.Valid:
 				c.reason = PreviewReasonNotPublished
-			case event != uuid.Nil && !sample[row.PublishedVersionID.UUID]:
+			default:
 				// Published catalog tasks the event catalog did not offer are not available to the event.
 				c.reason = PreviewReasonRestrictedAccess
-			default:
-				c.versionID = row.PublishedVersionID.UUID
-				eligible = append(eligible, c)
-				continue
 			}
 			blocked = append(blocked, c)
 		}
@@ -564,7 +474,7 @@ func (u *EventUseCase) previewCatalogItem(ctx context.Context, event uuid.UUID, 
 		if e != nil {
 			continue
 		}
-		if event != uuid.Nil && variant.Topology.HasLab() {
+		if variant.Topology.HasLab() {
 			if u.previewLabs == nil {
 				noCapacity = true
 				continue
@@ -594,7 +504,7 @@ func (u *EventUseCase) selectedPreview(ctx context.Context, event, user, selecti
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return PreviewSelection{}, exerciseModel.Variant{}, err
 	}
-	items, _, err := u.previewSelections(ctx, event)
+	items, err := u.previewSelections(ctx, event)
 	if err != nil {
 		return PreviewSelection{}, exerciseModel.Variant{}, previewFailure(err)
 	}
@@ -864,14 +774,27 @@ func (u *EventUseCase) deployClaimedRun(ctx context.Context, run preview.Run, it
 func (u *EventUseCase) StartPreviewRun(ctx context.Context, event, user, selection uuid.UUID, length time.Duration) (PreviewRunView, error) {
 	return u.withPreviewRun(ctx, event, user, selection, true, length, nil)
 }
-func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (SubmitChallengeResult, error) {
+func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (PreviewSubmitResult, error) {
 	if choice.TooLong() {
-		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+		return PreviewSubmitResult{}, challengeAttempt.ErrAnswerInvalid.Err()
 	}
-	var result SubmitChallengeResult
+	var result PreviewSubmitResult
+	item, _, err := u.selectedPreview(ctx, event, user, selection)
+	if err != nil {
+		return PreviewSubmitResult{}, err
+	}
+	_, entry, _, err := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
+	if err != nil {
+		return PreviewSubmitResult{}, err
+	}
+	rules, err := u.previewRulesOf(ctx, event, entry)
+	if err != nil {
+		return PreviewSubmitResult{}, err
+	}
+	solver := previewSolver(user)
 	checked, labCorrect, err := u.checkPreviewFlagInLab(ctx, event, user, selection, taskID, flag)
 	if err != nil {
-		return SubmitChallengeResult{}, err
+		return PreviewSubmitResult{}, err
 	}
 	_, err = u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
 		task, e := previewTask(variant, taskID)
@@ -881,6 +804,23 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 		answer := eventChallengeModel.SnapshotAnswerFor(task)
 		if task.IsTheory() || !choice.Empty() && !eventChallengeModel.IsChoice(answer.Type) {
 			return challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		now, given := time.Now(), strings.TrimSpace(flag)
+		if eventChallengeModel.IsChoice(answer.Type) {
+			if given, e = answer.CanonicalChoice(choice); e != nil {
+				return e
+			}
+		} else if e = challengeAttempt.CheckAnswerLength(given, answer.Type == exerciseModel.AnswerTypeText); e != nil {
+			return e
+		}
+		// The same refusals as for a team, in the same order: the limit of wrong answers, then the pause.
+		if _, solved := run.Solved[taskID.String()]; !solved {
+			if e = challengeAttempt.CheckAttemptsLeft(rules.attemptLimit(task), run.Wrong(taskID)); e != nil {
+				return e
+			}
+		}
+		if e = run.Allow(taskID, now); e != nil {
+			return e
 		}
 		key, e := eventChallengeModel.AnswerKeyFor(task)
 		if e != nil {
@@ -915,10 +855,21 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				return answer.Matches(expected, strings.TrimSpace(flag), flag)
 			})
 		}
-		run.RecordAttempt(taskID, result.Correct)
+		run.Remember(taskID, given, result.Correct, now)
+		visible := rules.visibility()
+		result.FirstSolve = result.FirstSolve && visible.solves.ShowsNames()
+		if visible.team.ShowsLastAnswer() {
+			result.LastAnswer = &LastAnswerView{Answer: given, Correct: result.Correct, At: now, ByName: solver.Name}
+		}
 		return nil
 	})
 	return result, err
+}
+
+// PreviewSubmitResult is the answer to a submission in the demonstration, in the shape of the participant's.
+type PreviewSubmitResult struct {
+	SubmitChallengeResult
+	LastAnswer *LastAnswerView `json:"LastAnswer"`
 }
 
 // checkPreviewFlagInLab asks the laboratory of the running preview about an answer that only it knows. checked names
@@ -950,25 +901,22 @@ func (u *EventUseCase) checkPreviewFlagInLab(ctx context.Context, event, user, s
 	return run.DeployID, correct, err
 }
 
-func previewHints(task exerciseModel.Task, run *preview.Run) []OwnHintView {
-	out := make([]OwnHintView, 0, len(task.Hints))
-	for _, hint := range task.Hints {
-		view := OwnHintView{ID: hint.ID}
-		if run != nil {
-			if at, ok := run.Hints[task.ID.String()][hint.ID.String()]; ok {
-				text := hint.Text
-				view.Unlocked = true
-				view.Content = &text
-				view.UnlockedAt = &at
-			}
-		}
-		out = append(out, view)
-	}
-	return out
-}
-func (u *EventUseCase) UnlockPreviewHint(ctx context.Context, event, user, selection, taskID, hintID uuid.UUID) (OwnHintView, error) {
+func (u *EventUseCase) UnlockPreviewHint(ctx context.Context, event, user, selection, taskID, hintID uuid.UUID, seenCost *int32) (OwnHintView, error) {
 	var result OwnHintView
-	_, err := u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
+	item, _, err := u.selectedPreview(ctx, event, user, selection)
+	if err != nil {
+		return result, err
+	}
+	_, entry, _, err := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
+	if err != nil {
+		return result, err
+	}
+	rules, err := u.previewRulesOf(ctx, event, entry)
+	if err != nil {
+		return result, err
+	}
+	finished := u.previewFinished(ctx, event)
+	_, err = u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
 		task, e := previewTask(variant, taskID)
 		if e != nil {
 			return e
@@ -982,14 +930,35 @@ func (u *EventUseCase) UnlockPreviewHint(ctx context.Context, event, user, selec
 		if !found {
 			return previewUnavailable()
 		}
+		if !rules.hintsEnabled(task) {
+			return eventChallengeModel.ErrEventChallengeHintsDisabled.Err()
+		}
+		cost := rules.hintCost(task, hintID)
+		if _, solved := run.Solved[taskID.String()]; solved || finished {
+			cost = 0
+		}
+		// The price the person saw changed: it is told again and nothing is opened.
+		if _, open := run.Hints[taskID.String()][hintID.String()]; !open && seenCost != nil && *seenCost != cost {
+			for _, hint := range rules.hints(task, run) {
+				if hint.ID == hintID {
+					result = hint
+					result.Cost = cost
+				}
+			}
+			return nil
+		}
+		run.PayHint(taskID, hintID, cost)
 		run.UnlockHint(taskID, hintID, time.Now())
-		for _, hint := range previewHints(task, run) {
+		for _, hint := range rules.hints(task, run) {
 			if hint.ID == hintID {
 				result = hint
 			}
 		}
 		return nil
 	})
+	if result.Unlocked {
+		result.UnlockedByName = previewSolver(user).Name
+	}
 	return result, err
 }
 func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) (PreviewBoard, error) {
@@ -1000,9 +969,15 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 	if err != nil {
 		return PreviewBoard{}, err
 	}
-	items := settings.EffectiveSelections
+	items := settings.Selections
 	out := PreviewBoard{BigTasks: []PreviewBigTask{}, Challenges: []PreviewChallenge{}, Stages: []BoardStageView{}, ServerNow: time.Now()}
+	// Without its settings an event shows no tags.
+	config, err := u.configs.Get(ctx, event)
+	if err != nil && !repositoryTools.IsObjectNotFoundError(err) {
+		return PreviewBoard{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+	}
 	store := participantPreviewRepo.New(u.repo)
+	solver := previewSolver(user)
 	for _, item := range items {
 		// A task that cannot run now is listed on the settings page only, never on the board.
 		if item.Reason != "" {
@@ -1016,8 +991,16 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			continue
 		}
 		selection := selectionIdentity(item.ExerciseVersionID, item.VariantID)
-		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story, StoryPlaceholders: version.Narrative.Placeholders, Files: narrativeFiles(version.Narrative)}
-		bigTask.Cover = coverModel.Make(coverModel.Module(entry.ID, entry.IsEventScoped(), entry.ForkedFromExerciseID), entry.Name, version.Tags, version.Description)
+		// The name of the connected version, as the participants' board gives it; the entry's where a version has none.
+		name := version.Name
+		if name == "" {
+			name = entry.Name
+		}
+		bigTask := PreviewBigTask{ID: selection, Name: name, Story: version.Narrative.Story, StoryPlaceholders: version.Narrative.Placeholders, Files: narrativeFiles(version.Narrative)}
+		bigTask.Cover = coverModel.Make(coverModel.Module(entry.ID, entry.IsEventScoped(), entry.ForkedFromExerciseID), name, version.Tags, version.Description)
+		if config.ShowTags {
+			bigTask.Tags = version.Tags
+		}
 		if e = u.fillModuleFileSizes(ctx, bigTask.Files); e != nil {
 			return PreviewBoard{}, e
 		}
@@ -1036,10 +1019,14 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		} else if e != nil && !repositoryTools.IsObjectNotFoundError(e) {
 			return PreviewBoard{}, previewFailure(e)
 		}
+		rules, e := u.previewRulesOf(ctx, event, entry)
+		if e != nil {
+			return PreviewBoard{}, e
+		}
 		for _, task := range variant.Tasks {
 			// Explicit projection: never serialize the catalog Task, variant topology, flags or hint texts.
 			var answerShape *eventChallengeModel.SnapshotAnswer
-			if task.Check.Answer != nil && !task.Check.Answer.Pinned() {
+			if task.Check.Answer != nil {
 				// How the question is answered (never a value): a text box with its hint, or the items to choose from.
 				shape := eventChallengeModel.SnapshotAnswerFor(task)
 				answerShape = &shape
@@ -1061,12 +1048,11 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			if !canStart && u.previewLabs != nil {
 				canStart, _ = u.previewLabs.CanStartEventPreview(ctx, event, item.ExerciseVersionID, item.VariantID)
 			}
-			challenge := PreviewChallenge{OwnChallengeView: OwnChallengeView{ID: task.ID, EventChallengeID: task.ID, EventExerciseID: selection, ModuleName: entry.Name, Snapshot: snapshot, Readiness: teamChallengeModel.ReadinessPublished, Points: 100, Order: int32(len(out.Challenges)), Infrastructure: variant.Topology.HasLab(), HintsEnabled: true, Files: []ChallengeFileView{}, Hints: previewHints(task, active), Prerequisites: []ChallengePrerequisiteView{}, BoardPublished: true}, PreviewSelectionID: selection, PreviewDynamic: variant.Topology.HasLab(), PreviewCanStart: canStart}
+			challenge := PreviewChallenge{OwnChallengeView: OwnChallengeView{ID: task.ID, EventChallengeID: task.ID, EventExerciseID: selection, ModuleName: entry.Name, Snapshot: snapshot, Readiness: teamChallengeModel.ReadinessPublished, Order: int32(len(out.Challenges)), Infrastructure: variant.Topology.HasLab(), Files: []ChallengeFileView{}, Prerequisites: []ChallengePrerequisiteView{}, BoardPublished: true}, PreviewSelectionID: selection, PreviewDynamic: variant.Topology.HasLab(), PreviewCanStart: canStart}
 			for _, file := range task.Attachments {
 				challenge.Files = append(challenge.Files, ChallengeFileView{FileID: file.FileID, Name: file.Name})
 			}
 			if task.IsTheory() {
-				challenge.Points = 0
 				for _, block := range task.Content {
 					if block.Type == exerciseModel.ContentFile && !block.FileID.IsNil() {
 						challenge.ContentFiles = append(challenge.ContentFiles, ChallengeFileView{FileID: block.FileID, Name: block.Name})
@@ -1080,11 +1066,15 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 				challenge.PreviewExpiresAt = &active.ExpiresAt
 				if at, ok := active.Solved[task.ID.String()]; ok {
 					challenge.SolvedAt = &at
-					points := int32(100)
-					zero := int32(0)
-					challenge.AwardedPoints = &points
-					challenge.HintPenalty = &zero
 				}
+			}
+			rules.dress(&challenge.OwnChallengeView, task, active, solver)
+			if challenge.AwardedPoints != nil {
+				awarded, bonus, first, e := u.previewAward(ctx, event, rules, task, active.Solved[task.ID.String()], *challenge.HintPenalty)
+				if e != nil {
+					return PreviewBoard{}, e
+				}
+				challenge.AwardedPoints, challenge.FirstSolveBonus, challenge.PreviewFirstBlood = &awarded, bonus, first
 			}
 			out.Challenges = append(out.Challenges, challenge)
 			out.Availability.Total++
@@ -1215,7 +1205,8 @@ func (u *EventUseCase) PreviewSolves(ctx context.Context, event, user, selection
 	if err != nil {
 		return ChallengeSolvesPage{}, err
 	}
-	if _, err = previewTask(variant, taskID); err != nil {
+	solvedTask, err := previewTask(variant, taskID)
+	if err != nil {
 		return ChallengeSolvesPage{}, err
 	}
 	out := ChallengeSolvesPage{Items: []ChallengeSolveView{}}
@@ -1226,9 +1217,29 @@ func (u *EventUseCase) PreviewSolves(ctx context.Context, event, user, selection
 	if err != nil {
 		return out, previewFailure(err)
 	}
-	if at, ok := run.Solved[taskID.String()]; ok && run.ExpiresAt.After(time.Now()) {
-		out.Items = append(out.Items, ChallengeSolveView{SolvedAt: at, Own: true})
+	item, _, err := u.selectedPreview(ctx, event, user, selection)
+	if err != nil {
+		return out, err
+	}
+	_, entry, _, err := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
+	if err != nil {
+		return out, err
+	}
+	rules, err := u.previewRulesOf(ctx, event, entry)
+	if err != nil {
+		return out, err
+	}
+	visible := rules.visibility().solves
+	out.Visibility = visible.OrDefault()
+	if at, ok := run.Solved[taskID.String()]; ok && run.ExpiresAt.After(time.Now()) && visible.ShowsCount() {
 		out.Total = 1
+		if visible.ShowsNames() {
+			_, _, first, awardErr := u.previewAward(ctx, event, rules, solvedTask, at, 0)
+			if awardErr != nil {
+				return out, awardErr
+			}
+			out.Items = append(out.Items, ChallengeSolveView{TeamName: previewSolver(user).Name, SolvedAt: at, Own: true, FirstBlood: first})
+		}
 	}
 	return out, nil
 }
@@ -1278,7 +1289,7 @@ func (u *EventUseCase) StreamPreviewModuleFile(ctx context.Context, event, user,
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return nil, mediaModel.File{}, err
 	}
-	items, _, err := u.previewSelections(ctx, event)
+	items, err := u.previewSelections(ctx, event)
 	if err != nil {
 		return nil, mediaModel.File{}, previewFailure(err)
 	}
@@ -1303,7 +1314,7 @@ func (u *EventUseCase) StreamPreviewCover(ctx context.Context, event, user, sele
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return nil, mediaModel.File{}, err
 	}
-	items, _, err := u.previewSelections(ctx, event)
+	items, err := u.previewSelections(ctx, event)
 	if err != nil {
 		return nil, mediaModel.File{}, previewFailure(err)
 	}

@@ -16,9 +16,10 @@ import (
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 )
 
-// The notices about the modules go this long before the planned start, and once right after it.
+// The notices about the modules go this long before the planned opening of a part, and once right after it.
 const (
 	moduleNoticeDay   = 24 * time.Hour
 	moduleNoticeHour  = time.Hour
@@ -35,6 +36,8 @@ type ModuleShowingView struct {
 	Visible        int
 	NextShowAt     *time.Time
 	AwaitingButton bool
+	// Empty is the opening of a part (started, or within a day) with nothing to solve; nil when there is none.
+	Empty *EmptyOpening
 }
 
 // HintsSwitchView is the state of the one switch of hints: Enabled of the WithHints tasks show them.
@@ -84,7 +87,14 @@ func (u *EventUseCase) GetModuleShowing(ctx context.Context, eventID uuid.UUID) 
 	if err != nil {
 		return ModuleShowingView{}, err
 	}
-	return moduleShowing(modules, e.Lifecycle, time.Now()), nil
+	stages, err := u.stages.List(ctx, eventID)
+	if err != nil {
+		return ModuleShowingView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	}
+	now := time.Now()
+	view := moduleShowing(modules, e.Lifecycle, now)
+	view.Empty = emptyNow(modules, e.Lifecycle, stages, now)
+	return view, nil
 }
 
 // SetModulesShowing gives one or many active modules the same "show" setting in one operation; order, part and the
@@ -138,6 +148,12 @@ func showingFacts(s eventExerciseModel.Showing) eventJournalModel.Facts {
 	if s.CloseAfterSeconds != nil {
 		facts["close_after_minutes"] = int(*s.CloseAfterSeconds / 60)
 	}
+	if s.ShownBeforeOpen != nil {
+		facts["shown_before_open"] = *s.ShownBeforeOpen
+	}
+	if s.KeptAfterClose.Set && s.KeptAfterClose.Value != nil {
+		facts["kept_after_close"] = *s.KeptAfterClose.Value
+	}
 	return facts
 }
 
@@ -170,15 +186,16 @@ func (u *EventUseCase) SetEventHints(ctx context.Context, eventID uuid.UUID, ena
 	return u.GetEventHints(ctx, eventID)
 }
 
-// emitModuleNotices tells the owner and the managers of an event about modules without a showing time a day and an
-// hour before the planned start, and right after the start about an event nobody sees a module of and nothing is
-// planned to show. One pass tells the closest moment only.
+// emitModuleNotices tells the owner and the managers of an event, for every part: a day and an hour before its planned
+// opening and right after it, that participants will see (or see) no task and why; a day and an hour before, about
+// modules without a showing time. One pass tells the closest moment only. A notice about an empty board closes itself
+// once a task is on the board.
 func (u *EventUseCase) emitModuleNotices(ctx context.Context, now time.Time) error {
+	errs := []error{u.closeModuleNotices(ctx, now)}
 	ids, err := u.eventChallenges.EventsNearStart(ctx, now)
 	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list events near their start").Err()
+		return errors.Join(append(errs, model.ErrPlatform.WithError(err).WithMessage("Failed to list events near their start").Err())...)
 	}
-	var errs []error
 	for _, id := range ids {
 		errs = append(errs, u.noticeModules(ctx, id, now))
 	}
@@ -190,54 +207,82 @@ func (u *EventUseCase) noticeModules(ctx context.Context, eventID uuid.UUID, now
 	if err != nil {
 		return err
 	}
-	start := e.Lifecycle.StartAt
-	var notice eventChallengeRepo.ModuleNotice
-	switch {
-	case e.Lifecycle.HasStarted(now):
-		if now.Sub(start) > moduleNoticeAfter {
-			return nil
-		}
-		notice.Start = &start
-	case !now.Before(start):
-		return nil // a start by the button that is late: nothing begins until it is pressed
-	case start.Sub(now) <= moduleNoticeHour:
-		notice.Hour = &start
-	case start.Sub(now) <= moduleNoticeDay:
-		notice.Day = &start
-	default:
+	if e.Lifecycle.Status(now) >= eventModel.LifecycleFinished {
 		return nil
 	}
-	view := moduleShowing(modules, e.Lifecycle, now)
-	manageURL := u.eventURL(e.Tag) + "manage/exercises"
-	var signalType signalModel.Type
-	var payload func(manager uuid.UUID) signalModel.Payload
-	switch {
-	case notice.Start != nil:
-		if view.Visible > 0 || view.NextShowAt != nil || view.AwaitingButton {
-			return nil
-		}
-		signalType = signalModel.TypeEventModulesNoneVisible
-		payload = func(manager uuid.UUID) signalModel.Payload {
-			return &signalModel.EventModulesNoneVisiblePayload{ScopeEventID: e.ID, SubjectUserID: manager, EventTag: e.Tag, EventName: e.Name,
-				ManageURL: manageURL, StartAt: kyivTime(start)}
-		}
-	default:
-		if len(view.Unscheduled) == 0 {
-			return nil
-		}
-		signalType = signalModel.TypeEventModulesUnscheduled
-		payload = func(manager uuid.UUID) signalModel.Payload {
-			return &signalModel.EventModulesUnscheduledPayload{ScopeEventID: e.ID, SubjectUserID: manager, EventTag: e.Tag, EventName: e.Name,
-				ManageURL: manageURL, Count: len(view.Unscheduled), StartAt: kyivTime(start)}
-		}
+	stages, err := u.stages.List(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
+	openings := moduleOpenings(e.Lifecycle, stages)
+	var errs []error
+	for i, o := range openings {
+		if o.over(now) {
+			continue
+		}
+		var notice eventChallengeRepo.ModuleNotice
+		at := o.at
+		switch {
+		case !at.After(now):
+			// A start by the button that is late: nothing begins until it is pressed.
+			if o.waiting || now.Sub(at) > moduleNoticeAfter {
+				continue
+			}
+			notice.Start = &at
+		case at.Sub(now) <= moduleNoticeHour:
+			notice.Hour = &at
+		case at.Sub(now) <= moduleNoticeDay:
+			notice.Day = &at
+		default:
+			continue
+		}
+		manageURL := u.eventURL(e.Tag) + "manage/modules"
+		if empty := emptyOpening(modules, openings, o, now); empty != nil {
+			// A later opening was planned on purpose: only the note a day before.
+			if empty.Reason == EmptyLater && notice.Day == nil {
+				continue
+			}
+			texts := usertext.EmptyBoard(usertext.EmptyBoardFacts{PartName: o.name, PartNumber: o.number, Parts: len(openings),
+				Started: notice.Start != nil, Reason: empty.Reason, StartAt: kyivTime(at), OpensAt: kyivTimeOf(empty.OpensAt)})
+			errs = append(errs, u.publishModuleNotice(ctx, eventID, o.key(), notice, signalModel.TypeEventModulesNoneVisible,
+				func(manager uuid.UUID) signalModel.Payload {
+					return &signalModel.EventModulesNoneVisiblePayload{ScopeEventID: e.ID, SubjectUserID: manager, EventTag: e.Tag, EventName: e.Name,
+						ManageURL: manageURL, StartAt: kyivTime(at), PartID: o.key(), PartName: texts.Part, Reason: texts.Reason,
+						Headline: texts.Headline, Sentence: texts.Sentence, HeadlineEn: texts.HeadlineEn, SentenceEn: texts.SentenceEn}
+				}))
+			continue
+		}
+		if notice.Start != nil {
+			continue
+		}
+		// Modules of the whole event are told about once, with the first part.
+		unscheduled := 0
+		for _, m := range modules {
+			own := m.StageID == nil && i == 0 || m.StageID != nil && o.partID != nil && *m.StageID == *o.partID
+			if own && m.OpenMode == eventExerciseModel.OpenNotChosen {
+				unscheduled++
+			}
+		}
+		if unscheduled == 0 {
+			continue
+		}
+		errs = append(errs, u.publishModuleNotice(ctx, eventID, o.key(), notice, signalModel.TypeEventModulesUnscheduled,
+			func(manager uuid.UUID) signalModel.Payload {
+				return &signalModel.EventModulesUnscheduledPayload{ScopeEventID: e.ID, SubjectUserID: manager, EventTag: e.Tag, EventName: e.Name,
+					ManageURL: manageURL, Count: unscheduled, StartAt: kyivTime(at)}
+			}))
+	}
+	return errors.Join(errs...)
+}
 
+func (u *EventUseCase) publishModuleNotice(ctx context.Context, eventID, partID uuid.UUID, notice eventChallengeRepo.ModuleNotice,
+	signalType signalModel.Type, payload func(manager uuid.UUID) signalModel.Payload) error {
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return err
 	}
 	defer unit.Restore()
-	claimed, err := eventChallengeRepo.New(txRepo).MarkModuleNotice(txCtx, eventID, notice)
+	claimed, err := eventChallengeRepo.New(txRepo).MarkModuleNotice(txCtx, eventID, partID, notice)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to record the modules notice").Err()
 	}
@@ -260,4 +305,66 @@ func (u *EventUseCase) noticeModules(ctx context.Context, eventID uuid.UUID, now
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the modules notice").Err()
 	}
 	return nil
+}
+
+// closeModuleNotices closes the open notices about an empty board whose reason is gone: a task is on the board for that
+// opening, or the opening itself is no longer ahead or running.
+func (u *EventUseCase) closeModuleNotices(ctx context.Context, now time.Time) error {
+	refs, err := u.eventChallenges.OpenModuleNoticeRefs(ctx)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list the open modules notices").Err()
+	}
+	var errs []error
+	for _, ref := range refs {
+		errs = append(errs, u.closeModuleNotice(ctx, ref, now))
+	}
+	return errors.Join(errs...)
+}
+
+func (u *EventUseCase) closeModuleNotice(ctx context.Context, ref string, now time.Time) error {
+	eventID, partID, ok := inboxModel.ModulesRefParts(ref)
+	if !ok {
+		return nil
+	}
+	resolution := inboxModel.ResolutionExpired
+	e, modules, err := u.eventModules(ctx, eventID)
+	switch {
+	case errors.Is(err, eventModel.ErrEventNotFound.Err()):
+	case err != nil:
+		return err
+	case e.Lifecycle.Status(now) < eventModel.LifecycleFinished:
+		stages, listErr := u.stages.List(ctx, eventID)
+		if listErr != nil {
+			return model.ErrPlatform.WithError(listErr).WithMessage("Failed to list event stages").Err()
+		}
+		openings := moduleOpenings(e.Lifecycle, stages)
+		for _, o := range openings {
+			if o.key() != partID || o.over(now) {
+				continue
+			}
+			if emptyOpening(modules, openings, o, now) != nil {
+				return nil
+			}
+			resolution = inboxModel.ResolutionFixed
+		}
+	}
+	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer unit.Restore()
+	if _, err = txRepo.ResolveInboxBySubjectRef(txCtx, postgres.ResolveInboxBySubjectRefParams{SubjectRef: ref, Resolution: string(resolution)}); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to close the modules notice").Err()
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the closed modules notice").Err()
+	}
+	return nil
+}
+
+func kyivTimeOf(at *time.Time) string {
+	if at == nil {
+		return ""
+	}
+	return kyivTime(*at)
 }

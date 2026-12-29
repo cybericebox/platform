@@ -121,6 +121,11 @@ func (u *EventUseCase) GetTeamStandDetail(ctx context.Context, eventID, teamID u
 		}
 		view.Labs = append(view.Labs, item)
 	}
+	readiness := make([]labBindingModel.Readiness, len(view.Labs))
+	for i := range view.Labs {
+		readiness[i] = view.Labs[i].Readiness
+	}
+	view.Status, view.Reason = standStatusAfterRemoval(view.Status, view.Reason, readiness)
 	for i := range view.Labs {
 		row := &view.Labs[i]
 		sort.Slice(row.Questions, func(a, b int) bool {

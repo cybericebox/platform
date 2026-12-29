@@ -7,6 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/model"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 )
 
 // The name of a part that has not opened is the organizer's surprise: participants, guests and hall screens get its
@@ -20,6 +21,8 @@ func (u *EventUseCase) screenParts(ctx context.Context, eventID uuid.UUID, staff
 	if err != nil {
 		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
+	// An event with one part without a name is an ordinary event: no screen draws a part.
+	stages = eventModel.ParticipantParts(stages)
 	if staff || len(stages) == 0 {
 		return toLiveScreenStages(stages), nil, nil
 	}

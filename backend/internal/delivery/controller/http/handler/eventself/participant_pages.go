@@ -1,12 +1,14 @@
 package eventself
 
 import (
+	"errors"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/platform/backend/internal/delivery/controller/http/utils"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 	"github.com/cybericebox/platform/backend/pkg/pagination"
@@ -48,42 +50,6 @@ func (h *Handler) challengeSolves(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, solvesPageResponse(page))
-}
-
-// challengeAttempts godoc
-// @Summary The caller's team answers to one task of its board, newest first (full team detail)
-// @Description Only the caller's own team. Empty unless the event's team detail is full; at most 100 answers (Truncated marks more).
-// @Tags events-self
-// @Produce json
-// @Param id path string true "event ID"
-// @Param challengeID path string true "event challenge ID"
-// @Success 200 {object} response.Response{data=teamAttemptsResponse}
-// @Router /events/{id}/teams/challenges/{challengeID}/attempts [get]
-func (h *Handler) challengeAttempts(ctx *gin.Context) {
-	eventID, ok := eventIDFromPath(ctx)
-	if !ok {
-		return
-	}
-	challengeID, err := uuid.FromString(ctx.Param("challengeID"))
-	if err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	claims, ok := claimsFromContext(ctx)
-	if !ok {
-		return
-	}
-	page, err := h.useCase.ListOwnChallengeAttempts(ctx, eventID, claims.UserID, challengeID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	out := teamAttemptsResponse{Items: make([]teamAttemptResponse, 0, len(page.Items)), Detail: string(page.Detail), Truncated: page.Truncated}
-	for _, item := range page.Items {
-		out.Items = append(out.Items, teamAttemptResponse{Answer: item.Answer, Correct: item.Correct, At: item.At, ByName: item.ByName})
-	}
-	ctx.Header("Cache-Control", "private, no-store")
-	response.AbortWithData(ctx, out)
 }
 
 // ownTeamMembers godoc
@@ -137,6 +103,12 @@ func (h *Handler) participantAnswers(ctx *gin.Context) {
 		return
 	}
 	v, err := h.useCase.GetOwnParticipantAnswers(ctx, tenant.EventID, claims.UserID)
+	// An event that asks nothing has no answers: that is an empty answer, not a missing address.
+	if errors.Is(err, eventModel.ErrParticipantFormNotFound.Err()) {
+		ctx.Header("Cache-Control", "private, no-store")
+		response.AbortWithData(ctx, nil)
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -184,7 +156,7 @@ func (h *Handler) updateParticipantAnswers(ctx *gin.Context) {
 func solvesPageResponse(page eventUseCase.ChallengeSolvesPage) challengeSolvesPageResponse {
 	items := make([]challengeSolveResponse, 0, len(page.Items))
 	for _, item := range page.Items {
-		items = append(items, challengeSolveResponse{TeamName: item.TeamName, NameHidden: item.NameHidden, SolvedAt: item.SolvedAt, Own: item.Own, FirstBlood: item.FirstBlood})
+		items = append(items, challengeSolveResponse{TeamName: item.TeamName, NameHidden: item.NameHidden, SolvedAt: item.SolvedAt, Own: item.Own, Hidden: item.Hidden, FirstBlood: item.FirstBlood})
 	}
-	return challengeSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen, Visibility: string(page.Visibility.OrDefault())}
+	return challengeSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen, Visibility: string(page.Visibility.OrDefault()), HiddenFromParticipants: page.HiddenFromParticipants}
 }

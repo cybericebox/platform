@@ -555,7 +555,10 @@ type (
 	// PlatformConfig seals platform-level settings secrets (SMTP/mail passwords and
 	// the like). Empty key disables them; an invalid one is fatal.
 	PlatformConfig struct {
-		SecretsKey string `env:"SECRETS_KEY"` // 64 hex chars → AES-256
+		// ReservedNames (PLATFORM_RESERVED_NAMES, comma separated, empty by default) are names nobody may take for a team or
+		// as a public name, on top of the built-in list: it only adds.
+		ReservedNames []string `env:"RESERVED_NAMES"`
+		SecretsKey    string   `env:"SECRETS_KEY"` // 64 hex chars → AES-256
 		// SecretsKeyDir (PLATFORM_SECRETS_KEY_DIR) is the keyring read from a directory instead; it wins over the key above.
 		SecretsKeyDir string `env:"SECRETS_KEY_DIR"`
 		// SecretsSeal (…_SECRETS_SEAL) is "derived" (default with a master key) or "explicit": see SessionEncryptionSeal.
@@ -677,7 +680,6 @@ type LimitsConfig struct {
 	StreamsPerUser           int `env:"STREAMS_PER_USER"            envDefault:"8"`
 	StreamsPerScreen         int `env:"STREAMS_PER_SCREEN"          envDefault:"10"`
 	StreamsAnonymousPerEvent int `env:"STREAMS_ANONYMOUS_PER_EVENT" envDefault:"500"`
-	AttemptStreamsPerUser    int `env:"ATTEMPT_STREAMS_PER_USER"    envDefault:"6"`
 	ErrorStreamsPerUser      int `env:"ERROR_STREAMS_PER_USER"      envDefault:"3"`
 	// LiveScreenPerMinute requests per minute of one screen link, shared by
 	// every screen opened with it (about 10 screens at the fastest refresh).
@@ -695,7 +697,7 @@ func (c LimitsConfig) Validate() error {
 		"LIMIT_EMAIL_CHANGES_PER_HOUR": c.EmailChangesPerHour, "LIMIT_ACCOUNT_ACTIONS": c.AccountActions,
 		"LIMIT_STREAMS_PER_USER":   c.StreamsPerUser,
 		"LIMIT_STREAMS_PER_SCREEN": c.StreamsPerScreen, "LIMIT_STREAMS_ANONYMOUS_PER_EVENT": c.StreamsAnonymousPerEvent,
-		"LIMIT_ATTEMPT_STREAMS_PER_USER": c.AttemptStreamsPerUser, "LIMIT_ERROR_STREAMS_PER_USER": c.ErrorStreamsPerUser,
+		"LIMIT_ERROR_STREAMS_PER_USER": c.ErrorStreamsPerUser,
 		"LIMIT_LIVE_SCREEN_PER_MINUTE": c.LiveScreenPerMinute,
 		"LIMIT_EVENT_CODE_PER_BROWSER": c.EventCodePerBrowser, "LIMIT_EVENT_CODE_PER_ADDRESS": c.EventCodePerAddress,
 		"LIMIT_EVENT_CODE_PER_EVENT": c.EventCodePerEvent,
@@ -750,7 +752,7 @@ func (c RateLimitConfig) Validate() error {
 type InflightConfig struct {
 	Max          int           `env:"MAX"           envDefault:"64"`
 	Wait         time.Duration `env:"WAIT"          envDefault:"50ms"`
-	StreamsMax   int           `env:"STREAMS_MAX"   envDefault:"200"`
+	StreamsMax   int           `env:"STREAMS_MAX"   envDefault:"4000"`
 	TransfersMax int           `env:"TRANSFERS_MAX" envDefault:"32"`
 	MediaMax     int           `env:"MEDIA_MAX"     envDefault:"64"`
 	AnonShare    int           `env:"ANON_SHARE"    envDefault:"25"`

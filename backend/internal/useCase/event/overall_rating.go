@@ -12,7 +12,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/platform/backend/internal/model"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 // RatingPartView is the standing of one team in one part: the points, the rating 0..100 against the best counted team of
@@ -122,6 +121,10 @@ func (s *LiveResultsStream) readsRating(ctx context.Context, revision int64) (bo
 // when none does. It is part of the cache key of the rating and a change of it makes a stream reload its snapshot: a part that
 // begins by its schedule without a solve moves neither the revision nor any other thing the results are cached by.
 func countingParts(stages []eventModel.Stage, at time.Time) string {
+	// An event with one part has no overall rating over parts: its table of results is the rating.
+	if len(stages) < 2 {
+		return ""
+	}
 	var out strings.Builder
 	for _, stage := range stages {
 		if countsInRating(stage, at) {
@@ -141,10 +144,8 @@ func movesScore(kind eventResultRepo.ChangeKind) bool {
 }
 
 // ratingSnapshot is the overall rating a snapshot carries: the shared read of the revision, the names and the whole-event points
-// of the scoreboard, cut to what the reader may see (the page rows limit, the own-points setting of the event and of each
-// part, the detail level). nil when no part counts.
-func (u *EventUseCase) ratingSnapshot(ctx context.Context, scores revisionScores, eventID uuid.UUID, cutoff *time.Time, board []ScoreboardEntryView,
-	settings eventConfigModel.ResultsSettings, vis participantVisibility, own *uuid.UUID, limited bool) (*ResultsRatingView, error) {
+// of the scoreboard. nil when no part counts.
+func (u *EventUseCase) ratingSnapshot(ctx context.Context, scores revisionScores, eventID uuid.UUID, cutoff *time.Time, board []ScoreboardEntryView) (*ResultsRatingView, error) {
 	stages, err := scores.stagesAt(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
@@ -162,12 +163,11 @@ func (u *EventUseCase) ratingSnapshot(ctx context.Context, scores revisionScores
 	if err != nil {
 		return nil, err
 	}
-	return buildRating(entries, stages, board, settings, vis, own, limited), nil
+	return buildRating(entries, stages, board), nil
 }
 
 // buildRating is the pure part of ratingSnapshot.
-func buildRating(entries []RatingEntryView, stages []eventModel.Stage, board []ScoreboardEntryView, settings eventConfigModel.ResultsSettings,
-	vis participantVisibility, own *uuid.UUID, limited bool) *ResultsRatingView {
+func buildRating(entries []RatingEntryView, stages []eventModel.Stage, board []ScoreboardEntryView) *ResultsRatingView {
 	counted := map[uuid.UUID]eventModel.Stage{}
 	for _, entry := range entries {
 		for _, part := range entry.Parts {
@@ -188,42 +188,14 @@ func buildRating(entries []RatingEntryView, stages []eventModel.Stage, board []S
 	for _, row := range board {
 		named[row.TeamID] = row
 	}
-	// a part may take back the own points of the team in its own setting; the event's setting is the default
-	ownPartPoints := func(partID uuid.UUID) bool {
-		if stage := counted[partID]; stage.ShowOwnPoints != nil {
-			return *stage.ShowOwnPoints
-		}
-		return vis.ownPoints
-	}
 	rows := make([]RatingRowView, 0, len(entries))
 	for _, entry := range entries {
-		isOwn := own != nil && *own == entry.TeamID
 		row := RatingRowView{Place: entry.Place, TeamID: entry.TeamID, Rating: entry.Rating, Parts: make([]RatingPartView, 0, len(entry.Parts))}
 		if team, found := named[entry.TeamID]; found {
 			row.TeamName, row.NameIsReal, row.NameHidden, row.Points = team.TeamName, team.NameIsReal, team.NameHidden, team.Points
 		}
-		for _, part := range entry.Parts {
-			if vis.detail.Totals() {
-				part.Points = 0
-			}
-			if isOwn && !ownPartPoints(part.PartID) {
-				continue
-			}
-			row.Parts = append(row.Parts, part)
-		}
-		if isOwn && !vis.ownPoints {
-			row.Place, row.Rating, row.Points, row.Parts = 0, 0, 0, []RatingPartView{}
-		}
+		row.Parts = append(row.Parts, entry.Parts...)
 		rows = append(rows, row)
-	}
-	if settings.RowsLimit != nil && len(rows) > int(*settings.RowsLimit) && limited {
-		kept := append(make([]RatingRowView, 0, *settings.RowsLimit+1), rows[:*settings.RowsLimit]...)
-		for _, row := range rows[*settings.RowsLimit:] {
-			if own != nil && *own == row.TeamID {
-				kept = append(kept, row)
-			}
-		}
-		rows = kept
 	}
 	return &ResultsRatingView{Scopes: scopes, Entries: rows}
 }

@@ -11,24 +11,26 @@ import (
 )
 
 type batchTeamMemberRequest struct {
-	Email     string `json:"Email"`
-	FirstName string `json:"FirstName"`
-	LastName  string `json:"LastName"`
+	Email string `json:"Email"`
+	// UserID names a person found by the people search, instead of an address.
+	UserID    uuid.UUID `json:"UserID"`
+	FirstName string    `json:"FirstName"`
+	LastName  string    `json:"LastName"`
 	// Fields prefill the participant form answers (CSV import).
 	Fields map[string]any `json:"Fields"`
 }
 
 type batchTeamRequest struct {
-	Name         string                   `json:"Name"`
-	CaptainEmail string                   `json:"CaptainEmail"`
-	Members      []batchTeamMemberRequest `json:"Members"`
-	Fields       map[string]any           `json:"Fields"`
+	Name          string                   `json:"Name"`
+	CaptainEmail  string                   `json:"CaptainEmail"`
+	CaptainUserID uuid.UUID                `json:"CaptainUserID"`
+	Members       []batchTeamMemberRequest `json:"Members"`
+	Fields        map[string]any           `json:"Fields"`
 }
 
 type createManagedTeamsRequest struct {
 	Teams []batchTeamRequest `json:"Teams" binding:"required"`
-	// DryRun validates and counts without writing or sending anything.
-	DryRun bool `json:"DryRun"`
+	refusedDryRun
 	// Import marks a CSV import: team and member fields are checked by type
 	// only, required ones may stay empty.
 	Import bool `json:"Import"`
@@ -39,9 +41,12 @@ type createManagedTeamsRequest struct {
 
 type batchTeamIssueResponse struct {
 	// Team is the index in the request; -1 is about the whole batch.
-	Team  int    `json:"Team"`
-	Email string `json:"Email,omitempty"`
-	Code  string `json:"Code"`
+	Team   int        `json:"Team"`
+	Email  string     `json:"Email,omitempty"`
+	UserID *uuid.UUID `json:"UserID,omitempty"`
+	Code   string     `json:"Code"`
+	// Field is the question whose answer was refused, when one question is to blame.
+	Field string `json:"Field,omitempty"`
 }
 
 type batchTeamOutcomeResponse struct {
@@ -57,6 +62,10 @@ type createManagedTeamsResponse struct {
 	Invited   int                        `json:"Invited"`
 	Unchanged int                        `json:"Unchanged"`
 	NotSent   []string                   `json:"NotSent"`
+	// NotSentUserIDs, PendingEmails and PendingUserIDs name people as the request did.
+	NotSentUserIDs []uuid.UUID `json:"NotSentUserIDs,omitempty"`
+	PendingEmails  []string    `json:"PendingEmails,omitempty"`
+	PendingUserIDs []uuid.UUID `json:"PendingUserIDs,omitempty"`
 }
 
 // @Summary Create event teams with members and invitations (moderator)
@@ -67,7 +76,18 @@ type createManagedTeamsResponse struct {
 // @Param body body createManagedTeamsRequest true "teams"
 // @Success 200 {object} response.Response{data=createManagedTeamsResponse}
 // @Router /events/{id}/manage/teams/batch [post]
-func (h *Handler) createManagedTeams(ctx *gin.Context) {
+func (h *Handler) createManagedTeams(ctx *gin.Context) { h.addTeams(ctx, false) }
+
+// @Summary Check a batch of teams: the issues and counts, with nothing written or sent
+// @Tags events
+// @Accept json
+// @Param id path string true "event ID"
+// @Param body body createManagedTeamsRequest true "teams"
+// @Success 200 {object} response.Response{data=createManagedTeamsResponse}
+// @Router /events/{id}/manage/teams/batch/check [post]
+func (h *Handler) checkManagedTeams(ctx *gin.Context) { h.addTeams(ctx, true) }
+
+func (h *Handler) addTeams(ctx *gin.Context, dryRun bool) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
@@ -82,15 +102,19 @@ func (h *Handler) createManagedTeams(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if req.DryRun {
+		response.AbortWithBadRequest(ctx, errDryRunHere)
+		return
+	}
 	in := make([]eventUseCase.BatchTeamInput, 0, len(req.Teams))
 	for _, team := range req.Teams {
 		members := make([]eventUseCase.BatchTeamMemberInput, 0, len(team.Members))
 		for _, member := range team.Members {
-			members = append(members, eventUseCase.BatchTeamMemberInput{Email: member.Email, FirstName: member.FirstName, LastName: member.LastName, Fields: member.Fields})
+			members = append(members, eventUseCase.BatchTeamMemberInput{Email: member.Email, UserID: member.UserID, FirstName: member.FirstName, LastName: member.LastName, Fields: member.Fields})
 		}
-		in = append(in, eventUseCase.BatchTeamInput{Name: team.Name, CaptainEmail: team.CaptainEmail, Members: members, Fields: team.Fields, Partial: req.Import})
+		in = append(in, eventUseCase.BatchTeamInput{Name: team.Name, CaptainEmail: team.CaptainEmail, CaptainUserID: team.CaptainUserID, Members: members, Fields: team.Fields, Partial: req.Import})
 	}
-	result, err := h.useCase.CreateManagedTeams(ctx, eventID, claims.UserID, in, req.DryRun, req.SendEmails != nil && !*req.SendEmails)
+	result, err := h.useCase.CreateManagedTeams(ctx, eventID, claims.UserID, in, dryRun, req.SendEmails != nil && !*req.SendEmails)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -98,21 +122,26 @@ func (h *Handler) createManagedTeams(ctx *gin.Context) {
 	out := createManagedTeamsResponse{
 		Issues: make([]batchTeamIssueResponse, 0, len(result.Issues)), Teams: make([]batchTeamOutcomeResponse, 0, len(result.Teams)),
 		Assigned: result.Assigned, Invited: result.Invited, Unchanged: result.Unchanged, NotSent: result.NotSent,
+		NotSentUserIDs: result.NotSentUserIDs, PendingEmails: result.PendingEmails, PendingUserIDs: result.PendingUserIDs,
 	}
 	if out.NotSent == nil {
 		out.NotSent = []string{}
 	}
 	for _, issue := range result.Issues {
-		out.Issues = append(out.Issues, batchTeamIssueResponse{Team: issue.Team, Email: issue.Email, Code: issue.Code})
+		item := batchTeamIssueResponse{Team: issue.Team, Email: issue.Email, Code: issue.Code, Field: issue.Field}
+		if !issue.UserID.IsNil() {
+			item.UserID = &issue.UserID
+		}
+		out.Issues = append(out.Issues, item)
 	}
 	for _, team := range result.Teams {
 		out.Teams = append(out.Teams, batchTeamOutcomeResponse{ID: team.ID, Name: team.Name, Created: team.Created})
 	}
-	if req.DryRun {
+	if dryRun {
 		audit.Skip(ctx)
 	}
 	for _, team := range result.Teams {
-		if team.Created && !req.DryRun {
+		if team.Created && !dryRun {
 			audit.AddCreated(ctx, "team", team.ID.String())
 		}
 	}

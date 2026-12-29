@@ -125,7 +125,7 @@ func declarationViolations(golden string, exceptions, relationExceptions map[str
 		if isBareSelf(decl) {
 			for _, prefix := range bareSelfForbidden {
 				if route == prefix || strings.HasPrefix(route, prefix+"/") {
-					out = append(out, fmt.Sprintf("%s: bare self under %s: declare the key, relation or object scope of Appendix A.3", id, prefix))
+					out = append(out, fmt.Sprintf("%s: bare self under %s: declare the key, relation or object scope", id, prefix))
 				}
 			}
 		}
@@ -138,7 +138,7 @@ func declarationViolations(golden string, exceptions, relationExceptions map[str
 			missing := decl.Relation == "" && kind != "public" && kind != "service" && kind != "bearer"
 			switch {
 			case missing && !listed:
-				out = append(out, fmt.Sprintf("%s: a participant route declares no relation (%s); a route A.3 gives self goes on routes.relation-exceptions with its row", id, decl))
+				out = append(out, fmt.Sprintf("%s: a participant route declares no relation (%s); a route that is rightly self goes on routes.relation-exceptions with its reason", id, decl))
 			case listed && !isBareSelf(decl):
 				out = append(out, fmt.Sprintf("%s: on routes.relation-exceptions, which admits only a bare self, but declares %s", id, decl))
 			}
@@ -157,7 +157,7 @@ func declarationViolations(golden string, exceptions, relationExceptions map[str
 		}
 		switch {
 		case broken != "" && !excepted:
-			out = append(out, broken+"; a reset, undo, own-data, relation or public route goes on routes.delete-exceptions with its A.3 row")
+			out = append(out, broken+"; a reset, undo, own-data, relation or public route goes on routes.delete-exceptions with its reason")
 		case broken == "" && excepted:
 			out = append(out, fmt.Sprintf("%s: on routes.delete-exceptions but follows the delete rule: drop the entry", id))
 		}

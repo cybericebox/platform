@@ -2,6 +2,7 @@ package seed
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -76,10 +77,14 @@ type (
 		Difficulty exerciseModel.Difficulty
 		Flag       string
 		// Answer makes the task a text question: a typed text compared with Flag (kind "text"), or any
-		// text that is not blank ("any"). Empty: a flag.
-		Answer string
-		Text   []string
-		Hints  []hintSpec
+		// text that is not blank ("any"). Empty: a flag. "one" and "many" pick from Options, "match" pairs the
+		// two columns of Pairs.
+		Answer  string
+		Options []string
+		Right   []int // the correct options
+		Pairs   [][2]string
+		Text    []string
+		Hints   []hintSpec
 		// Device and FlagVar hand the flag to a lab device through an env var.
 		Device  string
 		FlagVar string
@@ -125,7 +130,7 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 				Description: mustJSON(lexical(task.Text...)),
 				Difficulty:  task.Difficulty,
 				Key:         task.Key,
-				Check:       task.check(),
+				Check:       task.check(e.Key),
 			}
 			if task.Device != "" {
 				// The flag reaches the device through its bootstrap env, like any task value.
@@ -156,8 +161,21 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 }
 
 // check is the answer check of the task: a flag by default, a text compared with a value, or any non-blank text.
-func (t taskSpec) check() exerciseModel.Check {
+func (t taskSpec) check(exerciseKey string) exerciseModel.Check {
+	id := func(part string, index int) uuid.UUID { return seedID(exerciseKey, part, t.Key, itoa(index)) }
 	switch t.Answer {
+	case "one", "many":
+		options := make([]exerciseModel.AnswerOption, len(t.Options))
+		for i, text := range t.Options {
+			options[i] = exerciseModel.AnswerOption{ID: id("option", i), Text: text, Correct: slices.Contains(t.Right, i)}
+		}
+		return exerciseModel.Check{Answer: &exerciseModel.AnswerCheck{Type: exerciseModel.AnswerType(t.Answer), Options: options}}
+	case "match":
+		pairs := make([]exerciseModel.AnswerPair, len(t.Pairs))
+		for i, pair := range t.Pairs {
+			pairs[i] = exerciseModel.AnswerPair{LeftID: id("left", i), Left: pair[0], RightID: id("right", i), Right: pair[1]}
+		}
+		return exerciseModel.Check{Answer: &exerciseModel.AnswerCheck{Type: exerciseModel.AnswerTypeMatch, Pairs: pairs}}
 	case "text":
 		return exerciseModel.TextCheck(t.Flag)
 	case "any":
@@ -245,6 +263,16 @@ func hint(level exerciseModel.HintLevel, text string) hintSpec {
 	return hintSpec{Level: level, Text: text}
 }
 
+// The stand event is the small one for looking at the infrastructure screens: a lab of one machine, a lab of several
+// machines on a network, and a module without machines. The moderators' stand of an infrastructure event comes by itself.
+const (
+	StandEventTag  = "seedlab"
+	StandEventName = "Labs"
+)
+
+// StandExercises are the catalog keys of the stand event.
+func StandExercises() []string { return []string{"web-basics", "net-recon", "crypto-warmup"} }
+
 // catalog is the set of exercises the seeder keeps in the platform catalog: ten exercises, six
 // of them with a lab (one to three devices, a switch, state persistence, DHCP, two variants),
 // four static. Flags are fixed, so a live check can solve them: ICE{seed_<key>}.
@@ -290,6 +318,15 @@ func catalog() []exerciseSpec {
 					Text: []string{"In which city was the photo taken? Type the name."}},
 				{Key: "write_up", Name: "Write what you found", Difficulty: exerciseModel.DifficultyEasy, Answer: "any",
 					Text: []string{"Describe in a few sentences how you found the place. Any answer is accepted."}},
+				{Key: "source", Name: "First source", Difficulty: exerciseModel.DifficultyElementary, Answer: "one",
+					Options: []string{"Reverse image search", "Port scan", "Brute force"}, Right: []int{0},
+					Text: []string{"What do you try first to find where a photo was taken?"}},
+				{Key: "clues", Name: "Clues in a photo", Difficulty: exerciseModel.DifficultyEasy, Answer: "many",
+					Options: []string{"Street signs", "Camera metadata", "The file name of your own screenshot", "Shadows"}, Right: []int{0, 1, 3},
+					Text: []string{"Mark everything that can tell where or when a photo was taken."}},
+				{Key: "tools", Name: "Tool for the job", Difficulty: exerciseModel.DifficultyMedium, Answer: "match",
+					Pairs: [][2]string{{"exiftool", "Metadata of a file"}, {"whois", "Owner of a domain"}, {"Wayback Machine", "Old copy of a page"}},
+					Text:  []string{"Match each tool with what it gives."}},
 			}}},
 		},
 		{

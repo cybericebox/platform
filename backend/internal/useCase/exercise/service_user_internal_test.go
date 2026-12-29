@@ -17,14 +17,9 @@ type serviceImages struct {
 	IImageAccess
 	known  map[string]bool
 	reason map[string]string
-	scope  *imageRegistryUseCase.Scope
 }
 
-func (s serviceImages) ExerciseImageScope(context.Context, uuid.UUID) (imageRegistryUseCase.Scope, error) {
-	return *s.scope, nil
-}
-
-func (s serviceImages) ResolveImageServices(_ context.Context, _ imageRegistryUseCase.Scope, images []string) []imageRegistryUseCase.ImageServiceInfo {
+func (s serviceImages) ResolveImageServices(_ context.Context, images []string) []imageRegistryUseCase.ImageServiceInfo {
 	out := make([]imageRegistryUseCase.ImageServiceInfo, 0, len(images))
 	for _, image := range images {
 		out = append(out, imageRegistryUseCase.ImageServiceInfo{Image: image, Known: s.known[image], Reason: s.reason[image]})
@@ -55,7 +50,6 @@ func TestRequireServiceUsersKnown(t *testing.T) {
 	u := &ExerciseUseCase{images: serviceImages{
 		known:  map[string]bool{platform: true, "docker.io/acme/read:1": true},
 		reason: map[string]string{external: imageRegistryUseCase.ServiceUnreachable, "private.example/x:1": imageRegistryUseCase.ServiceUnauthorized},
-		scope:  &imageRegistryUseCase.Scope{},
 	}}
 
 	require.NoError(t, u.requireServiceUsersKnown(ctx, exerciseID, []exerciseModel.Variant{

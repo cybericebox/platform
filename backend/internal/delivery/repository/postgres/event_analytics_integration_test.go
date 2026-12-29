@@ -37,7 +37,7 @@ func anSeed(t *testing.T, db *testhelpers.TestDB, tag string) anFixture {
 	user := mustSeedUser(t, db, tag+"-member@test.test")
 	moderator := mustSeedUser(t, db, tag+"-moderator@test.test")
 	team := eaTeam(t, db, event.ID, user, "Blue")
-	moderators := eaTeam(t, db, event.ID, moderator, "Moderators")
+	moderators := eaTeam(t, db, event.ID, moderator, "Crew of the organisers")
 	rtExec(t, db, `UPDATE event_teams SET moderators = true, hidden = true WHERE id = $1`, moderators)
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role) VALUES ($1, $2, 2, $3, $4, 0)`, event.ID, user, anStart, team)
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)

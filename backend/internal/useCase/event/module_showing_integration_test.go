@@ -133,27 +133,23 @@ func TestModuleNoticesGoToOwnerAndManagers(t *testing.T) {
 
 	f.shiftLifecycle(t, 30*time.Hour, 40*time.Hour)
 	f.pass(t)
-	require.Zero(t, f.notices(t, "event.modules.unscheduled"), "too early")
-	for i, start := range []time.Duration{20 * time.Hour, 30 * time.Minute} {
+	require.Zero(t, f.notices(t, "event.modules.none_visible"), "too early")
+	// An empty board is told a day and an hour before the start and at it: owner and manager, once per moment.
+	for i, start := range []time.Duration{20 * time.Hour, 30 * time.Minute, -time.Minute} {
 		f.shiftLifecycle(t, start, 40*time.Hour)
 		f.pass(t)
 		f.pass(t)
-		require.Equal(t, 2*(i+1), f.notices(t, "event.modules.unscheduled"), "owner and manager, once per moment")
+		require.Equal(t, 2*(i+1), f.notices(t, "event.modules.none_visible"))
 	}
-	require.Zero(t, f.notices(t, "event.modules.none_visible"))
-	f.shiftLifecycle(t, -time.Minute, 40*time.Hour)
-	f.pass(t)
-	f.pass(t)
-	require.Equal(t, 2, f.notices(t, "event.modules.none_visible"), "started without a module")
-	require.Equal(t, 4, f.notices(t, "event.modules.unscheduled"))
+	require.Zero(t, f.notices(t, "event.modules.unscheduled"), "the empty board is the one notice")
 
-	// A planned first show: quiet.
+	// A planned first show: quiet at the start.
 	after := int32(3600)
 	_, err = f.uc.SetModulesShowing(ctx, f.eventID, ids, eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenAfterStart, OpenAfterSeconds: &after})
 	require.NoError(t, err)
 	f.shiftLifecycle(t, -2*time.Minute, 40*time.Hour)
 	f.pass(t)
-	require.Equal(t, 2, f.notices(t, "event.modules.none_visible"))
+	require.Equal(t, 6, f.notices(t, "event.modules.none_visible"))
 
 	// The signals have somewhere to go: both channels are subscribed by default.
 	for _, signalType := range []string{"event.modules.unscheduled", "event.modules.none_visible"} {

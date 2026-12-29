@@ -7,8 +7,8 @@ import "testing"
 func TestReasonTransient(t *testing.T) {
 	for reason, want := range map[Reason]bool{
 		ReasonUnreachable: true, ReasonRateLimited: true, ReasonNotConfigured: true,
-		ReasonNotFound: false, ReasonUnauthorized: false, ReasonNeedsEventSecret: false,
-		ReasonInvalidReference: false, ReasonCredentialConflict: false,
+		ReasonNotFound: false, ReasonUnauthorized: false, ReasonNeedsKey: false,
+		ReasonInvalidReference: false,
 	} {
 		if got := reason.Transient(); got != want {
 			t.Errorf("%s transient = %v, want %v", reason, got, want)

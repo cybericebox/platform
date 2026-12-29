@@ -30,21 +30,55 @@ func (q *Queries) AddFairPlayCaseTeam(ctx context.Context, arg AddFairPlayCaseTe
 	return err
 }
 
+const countFairPlayCasesPage = `-- name: CountFairPlayCasesPage :one
+SELECT count(*)::bigint
+FROM fair_play_cases c
+WHERE c.event_id = $1
+  -- No status asked: every case but the withdrawn ones.
+  AND CASE WHEN COALESCE(cardinality($2::text[]), 0) = 0 THEN c.status <> 'withdrawn' ELSE c.status = ANY ($2::text[]) END
+  AND (COALESCE(cardinality($3::text[]), 0) = 0 OR c.rule = ANY ($3::text[]))
+  AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid
+    OR EXISTS (SELECT 1 FROM fair_play_case_teams x WHERE x.case_id = c.id AND x.team_id = $4::uuid))
+  AND ($5::text = ''
+    OR EXISTS (SELECT 1 FROM fair_play_case_teams s JOIN event_teams st ON st.id = s.team_id
+               WHERE s.case_id = c.id AND event_team_public_name(st.individual, st.event_id, st.captain_id, st.name) ILIKE '%' || $5::text || '%')
+    OR EXISTS (SELECT 1 FROM fair_play_case_facts sf JOIN event_challenges sc ON sc.id = sf.challenge_id
+               WHERE sf.case_id = c.id AND sc.snapshot ->> 'name' ILIKE '%' || $5::text || '%'))
+`
+
+type CountFairPlayCasesPageParams struct {
+	EventID  uuid.UUID `json:"event_id"`
+	Statuses []string  `json:"statuses"`
+	Rules    []string  `json:"rules"`
+	TeamID   uuid.UUID `json:"team_id"`
+	Search   string    `json:"search"`
+}
+
+func (q *Queries) CountFairPlayCasesPage(ctx context.Context, arg CountFairPlayCasesPageParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countFairPlayCasesPage,
+		arg.EventID,
+		arg.Statuses,
+		arg.Rules,
+		arg.TeamID,
+		arg.Search,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createFairPlayCase = `-- name: CreateFairPlayCase :exec
-INSERT INTO fair_play_cases (id, event_id, rule, level, case_key, sequence, previous_case_id, opened_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $8)
+INSERT INTO fair_play_cases (id, event_id, rule, level, case_key, opened_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
 `
 
 type CreateFairPlayCaseParams struct {
-	ID             uuid.UUID     `json:"id"`
-	EventID        uuid.UUID     `json:"event_id"`
-	Rule           string        `json:"rule"`
-	Level          string        `json:"level"`
-	CaseKey        string        `json:"case_key"`
-	Sequence       int32         `json:"sequence"`
-	PreviousCaseID uuid.NullUUID `json:"previous_case_id"`
-	Now            time.Time     `json:"now"`
+	ID      uuid.UUID `json:"id"`
+	EventID uuid.UUID `json:"event_id"`
+	Rule    string    `json:"rule"`
+	Level   string    `json:"level"`
+	CaseKey string    `json:"case_key"`
+	Now     time.Time `json:"now"`
 }
 
 func (q *Queries) CreateFairPlayCase(ctx context.Context, arg CreateFairPlayCaseParams) error {
@@ -54,8 +88,6 @@ func (q *Queries) CreateFairPlayCase(ctx context.Context, arg CreateFairPlayCase
 		arg.Rule,
 		arg.Level,
 		arg.CaseKey,
-		arg.Sequence,
-		arg.PreviousCaseID,
 		arg.Now,
 	)
 	return err
@@ -262,43 +294,97 @@ func (q *Queries) GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams
 	return i, err
 }
 
-const getLatestFairPlayCaseByKey = `-- name: GetLatestFairPlayCaseByKey :one
-SELECT c.id, c.status, c.sequence,
-       COALESCE((SELECT array_agg(DISTINCT f.fact_key)
-                 FROM fair_play_cases d
-                          JOIN fair_play_case_facts f ON f.case_id = d.id
-                 WHERE d.event_id = c.event_id AND d.rule = c.rule AND d.case_key = c.case_key AND d.status = 'decided'),
-                '{}'::text[])::text[] AS decided_fact_keys
+const getFairPlayCaseByKey = `-- name: GetFairPlayCaseByKey :one
+SELECT c.id, c.status
 FROM fair_play_cases c
 WHERE c.event_id = $1 AND c.rule = $2 AND c.case_key = $3
 ORDER BY c.sequence DESC
 LIMIT 1
 `
 
-type GetLatestFairPlayCaseByKeyParams struct {
+type GetFairPlayCaseByKeyParams struct {
 	EventID uuid.UUID `json:"event_id"`
 	Rule    string    `json:"rule"`
 	CaseKey string    `json:"case_key"`
 }
 
-type GetLatestFairPlayCaseByKeyRow struct {
-	ID              uuid.UUID `json:"id"`
-	Status          string    `json:"status"`
-	Sequence        int32     `json:"sequence"`
-	DecidedFactKeys []string  `json:"decided_fact_keys"`
+type GetFairPlayCaseByKeyRow struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
 }
 
-// The latest case of one key and the facts every decided case of that key already covers.
-func (q *Queries) GetLatestFairPlayCaseByKey(ctx context.Context, arg GetLatestFairPlayCaseByKeyParams) (GetLatestFairPlayCaseByKeyRow, error) {
-	row := q.db.QueryRow(ctx, getLatestFairPlayCaseByKey, arg.EventID, arg.Rule, arg.CaseKey)
-	var i GetLatestFairPlayCaseByKeyRow
-	err := row.Scan(
-		&i.ID,
-		&i.Status,
-		&i.Sequence,
-		&i.DecidedFactKeys,
-	)
+// The case of one key: the engine opens a key once, so a decided one stays as it is.
+func (q *Queries) GetFairPlayCaseByKey(ctx context.Context, arg GetFairPlayCaseByKeyParams) (GetFairPlayCaseByKeyRow, error) {
+	row := q.db.QueryRow(ctx, getFairPlayCaseByKey, arg.EventID, arg.Rule, arg.CaseKey)
+	var i GetFairPlayCaseByKeyRow
+	err := row.Scan(&i.ID, &i.Status)
 	return i, err
+}
+
+const listFairPlayCaseEvents = `-- name: ListFairPlayCaseEvents :many
+WITH tasks AS (
+    SELECT DISTINCT f.challenge_id
+    FROM fair_play_case_facts f
+    JOIN fair_play_cases c ON c.id = f.case_id AND c.event_id = $1
+    WHERE f.case_id = $2 AND f.challenge_id IS NOT NULL
+    UNION
+    SELECT DISTINCT (f.payload ->> 'owner_challenge_id')::uuid
+    FROM fair_play_case_facts f
+    JOIN fair_play_cases c ON c.id = f.case_id AND c.event_id = $1
+    WHERE f.case_id = $2 AND f.payload ? 'owner_challenge_id'
+)
+SELECT 'solved'::text AS kind, ct.team_id, tc.event_challenge_id AS challenge_id, s.solved_at::timestamptz AS at
+FROM fair_play_case_teams ct
+JOIN team_challenges tc ON tc.event_team_id = ct.team_id AND tc.event_challenge_id IN (SELECT challenge_id FROM tasks)
+JOIN team_challenge_solves s ON s.team_challenge_id = tc.id
+WHERE ct.case_id = $2
+UNION ALL
+SELECT 'first_open'::text, ct.team_id, o.subject_id::uuid, min(o.at)::timestamptz
+FROM fair_play_case_teams ct
+JOIN event_activity o ON o.event_id = $1 AND o.kind = 'task_opened' AND o.team_id = ct.team_id
+    AND o.subject_id IN (SELECT challenge_id FROM tasks)
+WHERE ct.case_id = $2 AND ct.role = 'subject'
+GROUP BY ct.team_id, o.subject_id
+ORDER BY at, team_id
+`
+
+type ListFairPlayCaseEventsParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	CaseID  uuid.UUID `json:"case_id"`
+}
+
+type ListFairPlayCaseEventsRow struct {
+	Kind        string    `json:"kind"`
+	TeamID      uuid.UUID `json:"team_id"`
+	ChallengeID uuid.UUID `json:"challenge_id"`
+	At          time.Time `json:"at"`
+}
+
+// What stands around the facts of a case: when each of its teams solved a task the facts name (its own, or for another
+// team's flag the task of the owner) and when the subject first opened it.
+func (q *Queries) ListFairPlayCaseEvents(ctx context.Context, arg ListFairPlayCaseEventsParams) ([]ListFairPlayCaseEventsRow, error) {
+	rows, err := q.db.Query(ctx, listFairPlayCaseEvents, arg.EventID, arg.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFairPlayCaseEventsRow{}
+	for rows.Next() {
+		var i ListFairPlayCaseEventsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.TeamID,
+			&i.ChallengeID,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listFairPlayCaseEventsToScan = `-- name: ListFairPlayCaseEventsToScan :many
@@ -314,7 +400,7 @@ WHERE e.lifecycle_configured
     (LEAST(e.manual_finished_at, e.finish_at) IS NULL OR LEAST(e.manual_finished_at, e.finish_at) > $1::timestamptz)
         AND (s.event_id IS NULL OR EXISTS (SELECT 1
                                            FROM challenge_attempts a
-                                           WHERE a.event_id = e.id AND a.received_at >= s.scanned_at - interval '1 minute'))
+                                           WHERE a.event_id = e.id AND a.received_at >= s.scanned_at - interval '15 minutes'))
     OR (LEAST(e.manual_finished_at, e.finish_at) <= $1::timestamptz
         AND LEAST(e.manual_finished_at, e.finish_at) > $2::timestamptz
         AND NOT COALESCE(s.finished_scanned, false))
@@ -336,7 +422,7 @@ type ListFairPlayCaseEventsToScanRow struct {
 
 // Fair play cases (migration 0276). The raw facts the two rules read; hidden teams and the moderators team are never
 // counted (event_team_visible). A value the rules compare never leaves SQL as an address; answers are cut to 200 characters.
-// A running event whose attempts changed since its last scan, and a finished event once more after its end (until not_before).
+// A running event whose attempts changed since shortly before its last scan (a solve is judged by the lab ten minutes later), and a finished event once more after its end (until not_before).
 func (q *Queries) ListFairPlayCaseEventsToScan(ctx context.Context, arg ListFairPlayCaseEventsToScanParams) ([]ListFairPlayCaseEventsToScanRow, error) {
 	rows, err := q.db.Query(ctx, listFairPlayCaseEventsToScan, arg.Now, arg.NotBefore, arg.RowLimit)
 	if err != nil {
@@ -347,6 +433,53 @@ func (q *Queries) ListFairPlayCaseEventsToScan(ctx context.Context, arg ListFair
 	for rows.Next() {
 		var i ListFairPlayCaseEventsToScanRow
 		if err := rows.Scan(&i.ID, &i.Finished); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFairPlayCasePeople = `-- name: ListFairPlayCasePeople :many
+SELECT a.id::text AS ref, trim(concat_ws(' ', u.first_name, u.last_name))::text AS name
+FROM fair_play_case_facts f
+JOIN fair_play_cases c ON c.id = f.case_id AND c.event_id = $1
+JOIN challenge_attempts a ON a.id::text = f.payload ->> 'attempt_id' AND a.event_id = c.event_id
+JOIN users u ON u.id = a.user_id
+WHERE f.case_id = $2
+UNION
+SELECT u.id::text, trim(concat_ws(' ', u.first_name, u.last_name))::text
+FROM fair_play_case_facts f
+JOIN fair_play_cases c ON c.id = f.case_id AND c.event_id = $1
+JOIN users u ON u.id::text = f.payload ->> 'author_id'
+WHERE f.case_id = $2
+`
+
+type ListFairPlayCasePeopleParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	CaseID  uuid.UUID `json:"case_id"`
+}
+
+type ListFairPlayCasePeopleRow struct {
+	Ref  string `json:"ref"`
+	Name string `json:"name"`
+}
+
+// The names the facts of a case need: who sent each submission they name (for readers of the attempts only) and who opened
+// a case by hand.
+func (q *Queries) ListFairPlayCasePeople(ctx context.Context, arg ListFairPlayCasePeopleParams) ([]ListFairPlayCasePeopleRow, error) {
+	rows, err := q.db.Query(ctx, listFairPlayCasePeople, arg.EventID, arg.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFairPlayCasePeopleRow{}
+	for rows.Next() {
+		var i ListFairPlayCasePeopleRow
+		if err := rows.Scan(&i.Ref, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -467,6 +600,134 @@ func (q *Queries) ListFairPlayCases(ctx context.Context, arg ListFairPlayCasesPa
 	return items, nil
 }
 
+const listFairPlayCasesPage = `-- name: ListFairPlayCasesPage :many
+SELECT c.id, c.rule, c.level, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.decided_at,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
+                                                     'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
+                                 ORDER BY ct.role DESC, ct.team_id)
+                 FROM fair_play_case_teams ct
+                          JOIN event_teams t ON t.id = ct.team_id
+                 WHERE ct.case_id = c.id), '[]'::jsonb)::jsonb AS teams,
+       (SELECT count(*) FROM fair_play_case_facts f WHERE f.case_id = c.id)::int AS fact_count,
+       -- The first fact of a case is what its row says: the task, when it happened and the few words about it.
+       COALESCE(first.challenge_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS challenge_id,
+       COALESCE(task.snapshot ->> 'name', '')::text AS challenge_name,
+       COALESCE(first.at, c.opened_at)::timestamptz AS happened_at,
+       COALESCE(first.payload, '{}'::jsonb)::jsonb AS first_payload,
+       trim(concat_ws(' ', author.first_name, author.last_name))::text AS author_name
+FROM fair_play_cases c
+LEFT JOIN LATERAL (SELECT ff.challenge_id, ff.at, ff.payload FROM fair_play_case_facts ff WHERE ff.case_id = c.id ORDER BY ff.at, ff.id LIMIT 1) first ON true
+LEFT JOIN event_challenges task ON task.id = first.challenge_id
+LEFT JOIN users author ON author.id::text = first.payload ->> 'author_id'
+WHERE c.event_id = $1
+  -- No status asked: every case but the withdrawn ones.
+  AND CASE WHEN COALESCE(cardinality($2::text[]), 0) = 0 THEN c.status <> 'withdrawn' ELSE c.status = ANY ($2::text[]) END
+  AND (COALESCE(cardinality($3::text[]), 0) = 0 OR c.rule = ANY ($3::text[]))
+  AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid
+    OR EXISTS (SELECT 1 FROM fair_play_case_teams x WHERE x.case_id = c.id AND x.team_id = $4::uuid))
+  AND ($5::text = ''
+    OR EXISTS (SELECT 1 FROM fair_play_case_teams s JOIN event_teams st ON st.id = s.team_id
+               WHERE s.case_id = c.id AND event_team_public_name(st.individual, st.event_id, st.captain_id, st.name) ILIKE '%' || $5::text || '%')
+    OR EXISTS (SELECT 1 FROM fair_play_case_facts sf JOIN event_challenges sc ON sc.id = sf.challenge_id
+               WHERE sf.case_id = c.id AND sc.snapshot ->> 'name' ILIKE '%' || $5::text || '%'))
+ORDER BY
+    CASE WHEN $6::text = 'teams' AND NOT $7::boolean THEN
+        (SELECT string_agg(lower(event_team_public_name(o.individual, o.event_id, o.captain_id, o.name)), ' ' ORDER BY ot.role DESC, ot.team_id)
+         FROM fair_play_case_teams ot JOIN event_teams o ON o.id = ot.team_id WHERE ot.case_id = c.id) END,
+    CASE WHEN $6::text = 'teams' AND $7::boolean THEN
+        (SELECT string_agg(lower(event_team_public_name(o.individual, o.event_id, o.captain_id, o.name)), ' ' ORDER BY ot.role DESC, ot.team_id)
+         FROM fair_play_case_teams ot JOIN event_teams o ON o.id = ot.team_id WHERE ot.case_id = c.id) END DESC,
+    CASE WHEN $6::text = 'facts' AND NOT $7::boolean THEN (SELECT count(*) FROM fair_play_case_facts f WHERE f.case_id = c.id) END,
+    CASE WHEN $6::text = 'facts' AND $7::boolean THEN (SELECT count(*) FROM fair_play_case_facts f WHERE f.case_id = c.id) END DESC,
+    CASE WHEN $6::text = 'opened' AND NOT $7::boolean THEN COALESCE(first.at, c.opened_at) END,
+    CASE WHEN $6::text = 'opened' AND $7::boolean THEN COALESCE(first.at, c.opened_at) END DESC,
+    CASE WHEN $6::text = '' THEN c.status = 'open' END DESC,
+    CASE WHEN $6::text = '' THEN c.level = 'strong' END DESC,
+    c.updated_at DESC, c.id
+LIMIT $9 OFFSET $8
+`
+
+type ListFairPlayCasesPageParams struct {
+	EventID   uuid.UUID `json:"event_id"`
+	Statuses  []string  `json:"statuses"`
+	Rules     []string  `json:"rules"`
+	TeamID    uuid.UUID `json:"team_id"`
+	Search    string    `json:"search"`
+	SortKey   string    `json:"sort_key"`
+	SortDesc  bool      `json:"sort_desc"`
+	RowOffset int32     `json:"row_offset"`
+	RowLimit  int32     `json:"row_limit"`
+}
+
+type ListFairPlayCasesPageRow struct {
+	ID             uuid.UUID          `json:"id"`
+	Rule           string             `json:"rule"`
+	Level          string             `json:"level"`
+	Status         string             `json:"status"`
+	Sequence       int32              `json:"sequence"`
+	PreviousCaseID uuid.NullUUID      `json:"previous_case_id"`
+	OpenedAt       time.Time          `json:"opened_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+	Outcome        pgtype.Int2        `json:"outcome"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	Teams          []byte             `json:"teams"`
+	FactCount      int32              `json:"fact_count"`
+	ChallengeID    uuid.UUID          `json:"challenge_id"`
+	ChallengeName  string             `json:"challenge_name"`
+	HappenedAt     time.Time          `json:"happened_at"`
+	FirstPayload   []byte             `json:"first_payload"`
+	AuthorName     string             `json:"author_name"`
+}
+
+// One page of the organiser's table. sort_key ” is the list's own order: the open and the stronger first.
+func (q *Queries) ListFairPlayCasesPage(ctx context.Context, arg ListFairPlayCasesPageParams) ([]ListFairPlayCasesPageRow, error) {
+	rows, err := q.db.Query(ctx, listFairPlayCasesPage,
+		arg.EventID,
+		arg.Statuses,
+		arg.Rules,
+		arg.TeamID,
+		arg.Search,
+		arg.SortKey,
+		arg.SortDesc,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFairPlayCasesPageRow{}
+	for rows.Next() {
+		var i ListFairPlayCasesPageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Rule,
+			&i.Level,
+			&i.Status,
+			&i.Sequence,
+			&i.PreviousCaseID,
+			&i.OpenedAt,
+			&i.UpdatedAt,
+			&i.Outcome,
+			&i.DecidedAt,
+			&i.Teams,
+			&i.FactCount,
+			&i.ChallengeID,
+			&i.ChallengeName,
+			&i.HappenedAt,
+			&i.FirstPayload,
+			&i.AuthorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFairPlayForeignFlagHits = `-- name: ListFairPlayForeignFlagHits :many
 SELECT a.id                       AS attempt_id,
        a.event_team_id            AS team_id,
@@ -545,110 +806,29 @@ func (q *Queries) ListFairPlayForeignFlagHits(ctx context.Context, eventID uuid.
 	return items, nil
 }
 
-const listFairPlaySharedWrongAnswers = `-- name: ListFairPlaySharedWrongAnswers :many
-WITH wrong AS (SELECT a.event_team_id                      AS team_id,
-                      tc.event_challenge_id                AS challenge_id,
-                      left(lower(btrim(a.answer)), 200)    AS value,
-                      min(a.received_at)                   AS first_at
-               FROM effective_challenge_attempts a
-               JOIN event_teams t ON t.id = a.event_team_id
-                   AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
-               JOIN team_challenges tc ON tc.id = a.team_challenge_id
-               JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.task_type NOT IN (3, 4, 5)
-               WHERE a.event_id = $1
-                 AND a.judged_wrong AND NOT a.automatic_correct
-                 AND btrim(a.answer) <> ''
-               GROUP BY a.event_team_id, tc.event_challenge_id, left(lower(btrim(a.answer)), 200)),
-     shared AS (SELECT challenge_id, value
-                FROM wrong
-                GROUP BY challenge_id, value
-                HAVING count(*) BETWEEN 2 AND 3)
-SELECT w.team_id::uuid AS team_id, w.challenge_id::uuid AS challenge_id, w.value::text AS value, w.first_at::timestamptz AS first_at
-FROM wrong w
-JOIN shared s ON s.challenge_id = w.challenge_id AND s.value = w.value
-ORDER BY w.challenge_id, w.value, w.first_at
+const listFairPlayTeams = `-- name: ListFairPlayTeams :many
+SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
+FROM event_teams t
+WHERE t.event_id = $1 AND NOT t.moderators
+ORDER BY 2, 1
 `
 
-type ListFairPlaySharedWrongAnswersRow struct {
-	TeamID      uuid.UUID `json:"team_id"`
-	ChallengeID uuid.UUID `json:"challenge_id"`
-	Value       string    `json:"value"`
-	FirstAt     time.Time `json:"first_at"`
+type ListFairPlayTeamsRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
-// Wrong values (normalised: trimmed, lower case, 200 characters) that exactly two or three teams sent to one task. A value
-// many teams sent is a common mistake and is not returned at all.
-func (q *Queries) ListFairPlaySharedWrongAnswers(ctx context.Context, eventID uuid.UUID) ([]ListFairPlaySharedWrongAnswersRow, error) {
-	rows, err := q.db.Query(ctx, listFairPlaySharedWrongAnswers, eventID)
+// The teams a case can be written about, by name.
+func (q *Queries) ListFairPlayTeams(ctx context.Context, eventID uuid.UUID) ([]ListFairPlayTeamsRow, error) {
+	rows, err := q.db.Query(ctx, listFairPlayTeams, eventID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListFairPlaySharedWrongAnswersRow{}
+	items := []ListFairPlayTeamsRow{}
 	for rows.Next() {
-		var i ListFairPlaySharedWrongAnswersRow
-		if err := rows.Scan(
-			&i.TeamID,
-			&i.ChallengeID,
-			&i.Value,
-			&i.FirstAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listFairPlayTimeline = `-- name: ListFairPlayTimeline :many
-SELECT tc.event_team_id::uuid                                        AS team_id,
-       tc.event_challenge_id::uuid                                   AS challenge_id,
-       COALESCE(c.snapshot ->> 'name', '')::text                     AS challenge_name,
-       s.solved_at::timestamptz                                      AS solved_at,
-       (SELECT count(*) FROM effective_challenge_attempts a
-        WHERE a.team_challenge_id = tc.id AND a.judged_wrong)::int AS wrong_attempts
-FROM team_challenges tc
-JOIN team_challenge_solves s ON s.team_challenge_id = tc.id
-LEFT JOIN event_challenges c ON c.id = tc.event_challenge_id
-WHERE tc.event_id = $1
-  AND tc.event_team_id = ANY ($2::uuid[])
-ORDER BY tc.event_challenge_id, s.solved_at
-`
-
-type ListFairPlayTimelineParams struct {
-	EventID uuid.UUID   `json:"event_id"`
-	TeamIds []uuid.UUID `json:"team_ids"`
-}
-
-type ListFairPlayTimelineRow struct {
-	TeamID        uuid.UUID `json:"team_id"`
-	ChallengeID   uuid.UUID `json:"challenge_id"`
-	ChallengeName string    `json:"challenge_name"`
-	SolvedAt      time.Time `json:"solved_at"`
-	WrongAttempts int32     `json:"wrong_attempts"`
-}
-
-// The solves and wrong-answer counts of two teams side by side, per task: what the page of a case (or any two teams a person
-// chose) shows. Computed on the open of the page; nothing is kept.
-func (q *Queries) ListFairPlayTimeline(ctx context.Context, arg ListFairPlayTimelineParams) ([]ListFairPlayTimelineRow, error) {
-	rows, err := q.db.Query(ctx, listFairPlayTimeline, arg.EventID, arg.TeamIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListFairPlayTimelineRow{}
-	for rows.Next() {
-		var i ListFairPlayTimelineRow
-		if err := rows.Scan(
-			&i.TeamID,
-			&i.ChallengeID,
-			&i.ChallengeName,
-			&i.SolvedAt,
-			&i.WrongAttempts,
-		); err != nil {
+		var i ListFairPlayTeamsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -418,7 +418,7 @@ func TestUpdateEventLifecycle_PersistsFinishWithoutWithdrawal(t *testing.T) {
 	if live, err := repo.GetLiveByTag(ctx, created.Tag, finish.Add(365*24*time.Hour)); err != nil || live.ID != created.ID {
 		t.Fatalf("finished event must stay publicly resolvable: %+v err=%v", live, err)
 	}
-	for _, bounds := range [][2]*time.Time{{nil, &finish}, {&start, nil}, {&finish, &finish}} {
+	for _, bounds := range [][2]*time.Time{{nil, &finish}, {&start, nil}, {&finish, &start}} {
 		_, err := db.Pool.Exec(ctx, `UPDATE events SET finish_at=$2, withdraw_at=$3 WHERE id=$1`, created.ID, bounds[0], bounds[1])
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != pgerrcode.CheckViolation {

@@ -1197,24 +1197,25 @@ func TestFormManagedTeams_FormsEveryTeamAtOnce(t *testing.T) {
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	eventID, moderatorID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	formed := []uuid.UUID{uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())}
+	open := []postgres.ListUnformedEventTeamsRow{{ID: uuid.Must(uuid.NewV7()), Name: "A", MemberCount: 2}, {ID: uuid.Must(uuid.NewV7()), Name: "B", MemberCount: 3}}
 	now := time.Now()
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(rollingEventRow(eventID, now), nil).AnyTimes()
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{
 		EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true},
 		MaxTeamSize: 5, CreatedAt: now, UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 	}, nil).AnyTimes()
-	q.EXPECT().FormAllEventTeams(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.FormAllEventTeamsParams) ([]uuid.UUID, error) {
+	q.EXPECT().ListUnformedEventTeams(gomock.Any(), eventID).Return(open, nil)
+	q.EXPECT().FormEventTeam(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.FormEventTeamParams) (int64, error) {
 		if arg.EventID != eventID || !arg.FormedAt.Valid || !arg.FormedBy.Valid || arg.FormedBy.UUID != moderatorID {
 			t.Fatalf("unexpected formation %+v", arg)
 		}
-		return formed, nil
-	})
+		return 1, nil
+	}).Times(len(open))
 	q.EXPECT().GetEventStandRollout(gomock.Any(), eventID).Return(postgres.EventStandRollout{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().PublishAvailableTeamChallenges(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-	got, err := uc.FormManagedTeams(context.Background(), eventID, moderatorID)
-	if err != nil || got != len(formed) {
-		t.Fatalf("FormManagedTeams = %d, %v; want %d, nil", got, err, len(formed))
+	got, err := uc.FormManagedTeams(context.Background(), eventID, moderatorID, event.FormTeamsInput{Teams: len(open)})
+	if err != nil || got != (event.FormTeamsResult{Fixed: len(open)}) {
+		t.Fatalf("FormManagedTeams = %+v, %v; want %d fixed", got, err, len(open))
 	}
 	if !unit.saved {
 		t.Fatal("the formation must commit")
@@ -1241,17 +1242,15 @@ func TestJoinTeam_FormedTeamIsClosedToLinkJoins(t *testing.T) {
 	}
 }
 
-func TestFormTeam_CaptainNeedsMinimumModeratorMayForce(t *testing.T) {
-	captainID, moderatorID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+func TestFormTeam_CaptainNeedsMinimum(t *testing.T) {
+	captainID := uuid.Must(uuid.NewV7())
 	cases := []struct {
 		name    string
 		members int32
-		force   bool
 		wantErr func(error) bool
 	}{
 		{name: "captain reaches the minimum", members: 2},
 		{name: "captain below the minimum", members: 0, wantErr: func(err error) bool { return eventTeamModel.ErrEventTeamBelowMinimum.Err().Is(err) }},
-		{name: "moderator forces below it", members: 0, force: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1283,12 +1282,7 @@ func TestFormTeam_CaptainNeedsMinimumModeratorMayForce(t *testing.T) {
 				q.EXPECT().GetEventStandRollout(gomock.Any(), eventID).Return(postgres.EventStandRollout{}, pgx.ErrNoRows).AnyTimes()
 				q.EXPECT().PublishAvailableTeamChallenges(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			}
-			var err error
-			if tc.force {
-				err = uc.FormManagedTeam(context.Background(), eventID, teamID, moderatorID)
-			} else {
-				err = uc.FormOwnTeam(context.Background(), eventID, captainID)
-			}
+			err := uc.FormOwnTeam(context.Background(), eventID, captainID)
 			if tc.wantErr != nil {
 				if !tc.wantErr(err) {
 					t.Fatalf("unexpected error %v", err)

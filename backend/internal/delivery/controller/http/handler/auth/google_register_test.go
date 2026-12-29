@@ -126,15 +126,19 @@ func TestGoogleCallback_FailureIsLogged(t *testing.T) {
 func TestGoogleRedirectsSetHostPrefixedCookies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for path, wantCookies := range map[string][]string{
-		"/api/auth/google":                     {"__Host-cib_oauth_state"},
-		"/api/auth/google/register":            {"__Host-cib_oauth_state", "__Host-cib_oauth_intent"},
-		"/api/auth/google/setup?token=setup-x": {"__Host-cib_oauth_state", "__Host-cib_oauth_intent", "__Host-cib_oauth_setup_token"},
+		"/api/auth/google":          {"__Host-cib_oauth_state"},
+		"/api/auth/google/register": {"__Host-cib_oauth_state", "__Host-cib_oauth_intent"},
+		"/api/auth/setup/google":    {"__Host-cib_oauth_state", "__Host-cib_oauth_intent", "__Host-cib_oauth_setup_token", "__Host-cib_oauth_setup_accept"},
 	} {
 		r := gin.New()
 		h := authHandler.NewAuthAPIHandler(&fakeUC{}, &fakeProt{}, testAuthConfig)
 		h.Init(r.Group("api"), r.Group("api"))
 		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if strings.HasSuffix(path, "/setup/google") {
+			req = setupGoogleReq(`{"Token":"setup-x"}`)
+		}
+		r.ServeHTTP(w, req)
 		got := map[string]*http.Cookie{}
 		for _, c := range w.Result().Cookies() {
 			got[c.Name] = c

@@ -173,7 +173,7 @@ func validateHints(task, canonical Task) error {
 type Variant struct {
 	ID    uuid.UUID `json:"id"`
 	Index int32     `json:"index"` // decorative admin-facing number; not an identity
-	Note  string    `json:"note"`  // per-variant admin note (never shown to participants)
+	Note  string    `json:"note"`  // per-variant internal note (never shown to participants)
 	// LinkedTo is the base variant (same version) this one inherits its content from;
 	// only the answer values and Attachments of each task, Note, Index, Weight and ImageOverrides stay its own. Zero = independent.
 	LinkedTo uuid.NullUUID `json:"linked_to,omitzero"`
@@ -542,7 +542,9 @@ func requireSingleValueWithoutDelivery(task Task, delivered map[string]struct{})
 		return nil
 	}
 	if len(answer.Values) == 0 {
-		return forTask(ErrFlagSourceInvalid, task).WithPublicContext("field", "check.answer.values").Err()
+		// Not a matter of the flag's form: an empty value means a random one, which nobody would learn.
+		return forTask(ErrFlagSourceInvalid, task).WithPublicContext("field", "check.answer.values").
+			WithPublicContext("reason", "random_not_delivered").Err()
 	}
 	if len(answer.Values) != 1 || strings.HasPrefix(answer.Values[0], flagpattern.TemplatePrefix) {
 		return forTask(ErrFlagMultiNeedsDevice, task).WithPublicContext("field", "check.answer.values").Err()

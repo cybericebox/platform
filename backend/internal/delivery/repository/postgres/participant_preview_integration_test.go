@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-func TestParticipantPreviewPersistenceScopeAndNullableOverride(t *testing.T) {
+func TestParticipantPreviewPersistenceAndScope(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	event := mustSeedEventForParticipants(t, db, "pvstore")
@@ -23,7 +23,7 @@ func TestParticipantPreviewPersistenceScopeAndNullableOverride(t *testing.T) {
 	other := mustSeedUser(t, db, "preview-storage-other@test.test")
 	r := participantPreviewRepo.New(db.Queries)
 	if _, err := r.Settings(ctx, event.ID); !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("default inherit %v", err)
+		t.Fatalf("no list yet %v", err)
 	}
 	if err := r.SaveSettings(ctx, event.ID, []preview.Selection{}, time.Now()); err != nil {
 		t.Fatal(err)
@@ -31,19 +31,6 @@ func TestParticipantPreviewPersistenceScopeAndNullableOverride(t *testing.T) {
 	items, err := r.Settings(ctx, event.ID)
 	if err != nil || items == nil || len(items) != 0 {
 		t.Fatalf("explicit empty %+v %v", items, err)
-	}
-	if err = r.SaveConfiguration(ctx, event.ID, nil, true, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	config, err := r.Configuration(ctx, event.ID)
-	if err != nil || !config.Inherit {
-		t.Fatalf("saved inheritance %+v %v", config, err)
-	}
-	if err = r.Inherit(ctx, event.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = r.Settings(ctx, event.ID); !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("reset inherit %v", err)
 	}
 	selection := uuid.Must(uuid.NewV7())
 	run := preview.NewRun(event.ID, user, selection, time.Now())

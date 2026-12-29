@@ -158,15 +158,11 @@ const (
 	EventLabsUpdate              Key = "event.labs.update"
 	EventLabsModeratorTeamUse    Key = "event.labs.moderator-team.use"
 	EventRegistryImagesRead      Key = "event.registry.images.read"
-	EventRegistryRead            Key = "event.registry.read"
-	EventRegistryUpdate          Key = "event.registry.update"
-	EventRegistryDelete          Key = "event.registry.delete"
 	EventCommsRead               Key = "event.comms.read"
 	EventCommsUpdate             Key = "event.comms.update"
 	EventCommsDelete             Key = "event.comms.delete"
 	EventStatsRead               Key = "event.stats.read"
 	EventStatsSensitiveRead      Key = "event.stats.sensitive.read"
-	EventStatsSensitiveUpdate    Key = "event.stats.sensitive.update"
 	EventStatsPeopleRead         Key = "event.stats.people.read"
 	EventExport                  Key = "event.export"
 	EventStaffRead               Key = "event.staff.read"
@@ -301,17 +297,13 @@ var catalogue = []KeySpec{
 	{EventScoreboardUpdate, "Results settings, opening results, the public visibility of the scoreboard and of the results", event, false, false, false},
 	{EventLabsRead, "Stands, stand detail, resource plan and calendar", event, true, false, false},
 	{EventLabsUpdate, "Stand settings, recreate, reset, rescue, change requests", event, false, false, false},
-	{EventLabsModeratorTeamUse, "The moderators' team: board, labs, VPN, submit, files", event, false, false, false},
+	{EventLabsModeratorTeamUse, "The organizers' team: board, labs, VPN, submit, files", event, false, false, false},
 	{EventRegistryImagesRead, "Image availability of the event's tasks", event, true, false, false},
-	{EventRegistryRead, "Registry secret names and status, never values", event, false, false, false},
-	{EventRegistryUpdate, "Create, change and check registry secrets", event, false, false, false},
-	{EventRegistryDelete, "Delete registry secrets", event, false, false, false},
 	{EventCommsRead, "Banners, broadcasts, deliveries, templates, subscriptions, event mail and journal", event, true, false, false},
 	{EventCommsUpdate, "Change and send them; SMTP; resets to the default", event, false, false, false},
 	{EventCommsDelete, "Delete banners and templates", event, false, false, false},
 	{EventStatsRead, "Analytics sections (counts)", event, true, true, false},
 	{EventStatsSensitiveRead, "Wrong-answer texts, integrity signals", event, true, false, false},
-	{EventStatsSensitiveUpdate, "Review solves, dismiss integrity patterns", event, true, false, false},
 	{EventStatsPeopleRead, "Per-person analytics rows and emails", event, true, false, false},
 	{EventExport, "CSV exports and report download", event, true, true, false},
 	{EventStaffRead, "Staff of the event", event, false, true, false},

@@ -101,6 +101,43 @@ func (q *Queries) CountFairPlayDecisionsInForce(ctx context.Context, arg CountFa
 	return n, err
 }
 
+const countFairPlayReportsPage = `-- name: CountFairPlayReportsPage :one
+SELECT count(*)::bigint
+FROM fair_play_reports r
+         JOIN event_teams t ON t.id = r.team_id
+WHERE r.event_id = $1
+  AND (COALESCE(cardinality($2::text[]), 0) = 0 OR r.kind = ANY ($2::text[]))
+  AND (COALESCE(cardinality($3::text[]), 0) = 0 OR r.status = ANY ($3::text[]))
+  AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = $4::uuid)
+  AND (NOT $5::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
+  AND ($6::text = ''
+    OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || $6::text || '%'
+    OR r.body ILIKE '%' || $6::text || '%')
+`
+
+type CountFairPlayReportsPageParams struct {
+	EventID  uuid.UUID `json:"event_id"`
+	Kinds    []string  `json:"kinds"`
+	Statuses []string  `json:"statuses"`
+	TeamID   uuid.UUID `json:"team_id"`
+	TiedOnly bool      `json:"tied_only"`
+	Search   string    `json:"search"`
+}
+
+func (q *Queries) CountFairPlayReportsPage(ctx context.Context, arg CountFairPlayReportsPageParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countFairPlayReportsPage,
+		arg.EventID,
+		arg.Kinds,
+		arg.Statuses,
+		arg.TeamID,
+		arg.TiedOnly,
+		arg.Search,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countOpenFairPlayReportsOfTeam = `-- name: CountOpenFairPlayReportsOfTeam :one
 SELECT count(*)::int FROM fair_play_reports WHERE team_id = $1 AND status = 'open'
 `
@@ -417,17 +454,20 @@ WHERE r.event_id = $1
   AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = $4::uuid)
   -- What a juror who is no organiser may read: an appeal, or a report that a case is tied to. A problem is the organisers'.
   AND (NOT $5::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
+  -- The reports a case was opened from.
+  AND ($6::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.opened_case_id = $6::uuid)
 ORDER BY (r.status = 'open') DESC, r.created_at DESC, r.id
-LIMIT $6
+LIMIT $7
 `
 
 type ListFairPlayReportsParams struct {
-	EventID  uuid.UUID `json:"event_id"`
-	Kind     string    `json:"kind"`
-	Status   string    `json:"status"`
-	TeamID   uuid.UUID `json:"team_id"`
-	TiedOnly bool      `json:"tied_only"`
-	RowLimit int32     `json:"row_limit"`
+	EventID      uuid.UUID `json:"event_id"`
+	Kind         string    `json:"kind"`
+	Status       string    `json:"status"`
+	TeamID       uuid.UUID `json:"team_id"`
+	TiedOnly     bool      `json:"tied_only"`
+	OpenedCaseID uuid.UUID `json:"opened_case_id"`
+	RowLimit     int32     `json:"row_limit"`
 }
 
 type ListFairPlayReportsRow struct {
@@ -454,6 +494,7 @@ func (q *Queries) ListFairPlayReports(ctx context.Context, arg ListFairPlayRepor
 		arg.Status,
 		arg.TeamID,
 		arg.TiedOnly,
+		arg.OpenedCaseID,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -463,6 +504,105 @@ func (q *Queries) ListFairPlayReports(ctx context.Context, arg ListFairPlayRepor
 	items := []ListFairPlayReportsRow{}
 	for rows.Next() {
 		var i ListFairPlayReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TeamID,
+			&i.TeamName,
+			&i.Kind,
+			&i.ChallengeID,
+			&i.CaseID,
+			&i.Body,
+			&i.Context,
+			&i.Status,
+			&i.Answer,
+			&i.AnsweredBy,
+			&i.AnsweredAt,
+			&i.OpenedCaseID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFairPlayReportsPage = `-- name: ListFairPlayReportsPage :many
+SELECT r.id, r.team_id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS team_name, r.kind, r.challenge_id,
+       r.case_id, r.body, r.context, r.status, r.answer, r.answered_by, r.answered_at, r.opened_case_id, r.created_at
+FROM fair_play_reports r
+         JOIN event_teams t ON t.id = r.team_id
+WHERE r.event_id = $1
+  AND (COALESCE(cardinality($2::text[]), 0) = 0 OR r.kind = ANY ($2::text[]))
+  AND (COALESCE(cardinality($3::text[]), 0) = 0 OR r.status = ANY ($3::text[]))
+  AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = $4::uuid)
+  AND (NOT $5::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
+  AND ($6::text = ''
+    OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || $6::text || '%'
+    OR r.body ILIKE '%' || $6::text || '%')
+ORDER BY
+    CASE WHEN $7::text = 'team' AND NOT $8::boolean THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END,
+    CASE WHEN $7::text = 'team' AND $8::boolean THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END DESC,
+    CASE WHEN $7::text = 'created' AND NOT $8::boolean THEN r.created_at END,
+    CASE WHEN $7::text = '' THEN r.status = 'open' END DESC,
+    r.created_at DESC, r.id
+LIMIT $10 OFFSET $9
+`
+
+type ListFairPlayReportsPageParams struct {
+	EventID   uuid.UUID `json:"event_id"`
+	Kinds     []string  `json:"kinds"`
+	Statuses  []string  `json:"statuses"`
+	TeamID    uuid.UUID `json:"team_id"`
+	TiedOnly  bool      `json:"tied_only"`
+	Search    string    `json:"search"`
+	SortKey   string    `json:"sort_key"`
+	SortDesc  bool      `json:"sort_desc"`
+	RowOffset int32     `json:"row_offset"`
+	RowLimit  int32     `json:"row_limit"`
+}
+
+type ListFairPlayReportsPageRow struct {
+	ID           uuid.UUID          `json:"id"`
+	TeamID       uuid.UUID          `json:"team_id"`
+	TeamName     string             `json:"team_name"`
+	Kind         string             `json:"kind"`
+	ChallengeID  uuid.NullUUID      `json:"challenge_id"`
+	CaseID       uuid.NullUUID      `json:"case_id"`
+	Body         string             `json:"body"`
+	Context      []byte             `json:"context"`
+	Status       string             `json:"status"`
+	Answer       string             `json:"answer"`
+	AnsweredBy   uuid.NullUUID      `json:"answered_by"`
+	AnsweredAt   pgtype.Timestamptz `json:"answered_at"`
+	OpenedCaseID uuid.NullUUID      `json:"opened_case_id"`
+	CreatedAt    time.Time          `json:"created_at"`
+}
+
+// One page of the organiser's table. sort_key ” is the list's own order: the waiting and the newest first.
+func (q *Queries) ListFairPlayReportsPage(ctx context.Context, arg ListFairPlayReportsPageParams) ([]ListFairPlayReportsPageRow, error) {
+	rows, err := q.db.Query(ctx, listFairPlayReportsPage,
+		arg.EventID,
+		arg.Kinds,
+		arg.Statuses,
+		arg.TeamID,
+		arg.TiedOnly,
+		arg.Search,
+		arg.SortKey,
+		arg.SortDesc,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFairPlayReportsPageRow{}
+	for rows.Next() {
+		var i ListFairPlayReportsPageRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.TeamID,

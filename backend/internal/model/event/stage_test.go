@@ -18,7 +18,7 @@ var (
 func at(h int) time.Time { return stT0.Add(time.Duration(h) * time.Hour) }
 
 func stage(name string, open, close int) eventModel.Stage {
-	s, err := eventModel.NewStage(stEventID, name, eventModel.StageDates{OpensAt: at(open), ClosesAt: at(close)}, at(0), nil, stT0)
+	s, err := eventModel.NewStage(stEventID, name, at(open), partEnd(at(close)), stT0)
 	if err != nil {
 		panic(err)
 	}
@@ -51,7 +51,7 @@ func TestPhaseOfAtEachBoundary(t *testing.T) {
 		{"button pressed, at the end", eventModel.StartByButton, &started, closes, eventModel.StagePhaseClosed},
 	}
 	for _, c := range cases {
-		if got := eventModel.PhaseOf(opens, closes, c.mode, c.started, c.now); got != c.want {
+		if got := eventModel.PhaseOf(opens, &closes, c.mode, c.started, c.now); got != c.want {
 			t.Errorf("%s: phase = %d, want %d", c.name, got, c.want)
 		}
 	}
@@ -124,19 +124,19 @@ func TestValidateStagesOverlapAdjacentAndWindow(t *testing.T) {
 
 func TestPlanCreateStageKeepsEveryExplicitWindowWithoutChangingNeighbors(t *testing.T) {
 	finish, now := at(10), at(-1)
-	candidate, _ := eventModel.NewStage(stEventID, "One", eventModel.StageDates{OpensAt: at(5), ClosesAt: at(6)}, at(0), nil, now)
+	candidate, _ := eventModel.NewStage(stEventID, "One", at(5), partEnd(at(6)), now)
 	plan, err := eventModel.PlanCreateStage(nil, candidate, at(0), &finish, time.Time{}, now)
 	if err != nil || !plan.Created.OpensAt.Equal(at(5)) || !plan.Created.ClosesAt.Equal(at(6)) {
 		t.Fatalf("first explicit window: %+v err=%v", plan, err)
 	}
 	for _, times := range [][2]int{{7, 8}, {1, 2}, {3, 4}} {
-		next, _ := eventModel.NewStage(stEventID, "Next", eventModel.StageDates{OpensAt: at(times[0]), ClosesAt: at(times[1])}, at(0), nil, now)
+		next, _ := eventModel.NewStage(stEventID, "Next", at(times[0]), partEnd(at(times[1])), now)
 		got, err := eventModel.PlanCreateStage([]eventModel.Stage{plan.Created}, next, at(0), nil, time.Time{}, now)
-		if err != nil || !got.Created.OpensAt.Equal(next.OpensAt) || !got.Created.ClosesAt.Equal(next.ClosesAt) {
+		if err != nil || !got.Created.OpensAt.Equal(next.OpensAt) || !got.Created.ClosesAt.Equal(*next.ClosesAt) {
 			t.Fatalf("independent stage: %+v err=%v", got, err)
 		}
 	}
-	clash, _ := eventModel.NewStage(stEventID, "Clash", eventModel.StageDates{OpensAt: at(4), ClosesAt: at(7)}, at(0), nil, now)
+	clash, _ := eventModel.NewStage(stEventID, "Clash", at(4), partEnd(at(7)), now)
 	if _, err := eventModel.PlanCreateStage([]eventModel.Stage{plan.Created}, clash, at(0), &finish, time.Time{}, now); !is(err, eventModel.ErrEventStageOverlap.Err()) {
 		t.Fatalf("overlap must be refused, never repaired by trimming: %v", err)
 	}
@@ -151,54 +151,54 @@ func TestStageApplyMatrix(t *testing.T) {
 
 	t.Run("upcoming allows everything", func(t *testing.T) {
 		s := mid(5, 8)
-		got, err := s.Apply(eventModel.StageEdit{Name: str("New"), OpensAt: tm(6), ClosesAt: tm(9), KeepReadable: yes(false)}, at(1), at(2), stageFinish())
+		got, err := s.Apply(eventModel.StageEdit{Name: str("New"), OpensAt: tm(6), ClosesAt: tm(9), KeepReadable: yes(false)}, at(1))
 		if err != nil || got.Name != "New" || !got.OpensAt.Equal(at(6)) || !got.ClosesAt.Equal(at(9)) || got.KeepReadable {
 			t.Fatalf("got %+v err=%v", got, err)
 		}
 	})
 	t.Run("upcoming opening cannot be silently backdated", func(t *testing.T) {
 		s := mid(5, 8)
-		got, err := s.Apply(eventModel.StageEdit{OpensAt: tm(0)}, at(2), at(2), stageFinish())
+		got, err := s.Apply(eventModel.StageEdit{OpensAt: tm(0)}, at(2))
 		if !is(err, eventModel.ErrEventStageInvalid.Err()) {
 			t.Fatalf("past opening must be refused: %+v err=%v", got, err)
 		}
-		got, err = s.Apply(eventModel.StageEdit{OpensAt: tm(2)}, at(2), at(2), stageFinish())
+		got, err = s.Apply(eventModel.StageEdit{OpensAt: tm(2)}, at(2))
 		if err != nil || !got.OpensAt.Equal(at(2)) {
 			t.Fatalf("explicit now must be allowed: %+v err=%v", got, err)
 		}
 	})
 	t.Run("upcoming cannot be closed now", func(t *testing.T) {
-		if _, err := mid(5, 8).Apply(eventModel.StageEdit{CloseNow: true}, at(1), at(2), stageFinish()); !is(err, eventModel.ErrEventStageNotOpen.Err()) {
+		if _, err := mid(5, 8).Apply(eventModel.StageEdit{CloseNow: true}, at(1)); !is(err, eventModel.ErrEventStageNotOpen.Err()) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 	t.Run("first and last stage dates remain independent", func(t *testing.T) {
 		first := stage("F", 0, 5)
-		if got, err := first.Apply(eventModel.StageEdit{OpensAt: tm(1)}, at(-1), at(2), stageFinish()); err != nil || !got.OpensAt.Equal(at(1)) {
+		if got, err := first.Apply(eventModel.StageEdit{OpensAt: tm(1)}, at(-1)); err != nil || !got.OpensAt.Equal(at(1)) {
 			t.Fatalf("first opens_at: %v", err)
 		}
 		last := stage("L", 15, 20)
-		if got, err := last.Apply(eventModel.StageEdit{ClosesAt: tm(19)}, at(1), at(2), stageFinish()); err != nil || !got.ClosesAt.Equal(at(19)) {
+		if got, err := last.Apply(eventModel.StageEdit{ClosesAt: tm(19)}, at(1)); err != nil || !got.ClosesAt.Equal(at(19)) {
 			t.Fatalf("last closes_at: %v", err)
 		}
 	})
 	t.Run("open: opens_at locked, rest editable", func(t *testing.T) {
 		s := mid(5, 8)
 		now := at(6)
-		if _, err := s.Apply(eventModel.StageEdit{OpensAt: tm(4)}, now, at(2), stageFinish()); !is(err, eventModel.ErrEventStageOpenedLocked.Err()) {
+		if _, err := s.Apply(eventModel.StageEdit{OpensAt: tm(4)}, now); !is(err, eventModel.ErrEventStageOpenedLocked.Err()) {
 			t.Fatalf("opens_at: %v", err)
 		}
-		got, err := s.Apply(eventModel.StageEdit{Name: str("X"), ClosesAt: tm(9), KeepReadable: yes(false)}, now, at(2), stageFinish())
+		got, err := s.Apply(eventModel.StageEdit{Name: str("X"), ClosesAt: tm(9), KeepReadable: yes(false)}, now)
 		if err != nil || got.Name != "X" || !got.ClosesAt.Equal(at(9)) || got.KeepReadable {
 			t.Fatalf("got %+v err=%v", got, err)
 		}
-		if _, err = s.Apply(eventModel.StageEdit{ClosesAt: tm(6)}, now, at(2), stageFinish()); !is(err, eventModel.ErrEventStageInvalid.Err()) {
+		if _, err = s.Apply(eventModel.StageEdit{ClosesAt: tm(6)}, now); !is(err, eventModel.ErrEventStageInvalid.Err()) {
 			t.Fatalf("closes_at must stay in the future: %v", err)
 		}
 	})
 	t.Run("open: close now", func(t *testing.T) {
 		s := mid(5, 8)
-		got, err := s.Apply(eventModel.StageEdit{CloseNow: true}, at(6), at(2), stageFinish())
+		got, err := s.Apply(eventModel.StageEdit{CloseNow: true}, at(6))
 		// The planned end stays for time-decay scoring.
 		if err != nil || !got.ClosesAt.Equal(at(6)) || got.State(at(6)) != eventModel.StageClosed || got.ClosedEarlyFrom == nil || !got.ClosedEarlyFrom.Equal(at(8)) {
 			t.Fatalf("got %+v err=%v", got, err)
@@ -208,19 +208,19 @@ func TestStageApplyMatrix(t *testing.T) {
 		button := eventModel.StartByButton
 		s := mid(5, 8)
 		now := at(9)
-		got, err := s.Apply(eventModel.StageEdit{Name: str("Renamed")}, now, at(2), stageFinish())
+		got, err := s.Apply(eventModel.StageEdit{Name: str("Renamed")}, now)
 		if err != nil || got.Name != "Renamed" {
 			t.Fatalf("name: %+v err=%v", got, err)
 		}
 		for name, edit := range map[string]eventModel.StageEdit{
 			"opens_at": {OpensAt: tm(4)}, "closes_at": {ClosesAt: tm(12)}, "start mode": {StartMode: &button}, "close now": {CloseNow: true},
 		} {
-			if _, err = s.Apply(edit, now, at(2), stageFinish()); !is(err, eventModel.ErrEventStageClosedLocked.Err()) {
+			if _, err = s.Apply(edit, now); !is(err, eventModel.ErrEventStageClosedLocked.Err()) {
 				t.Errorf("%s of a closed stage: %v", name, err)
 			}
 		}
 		// an unchanged value is not a change
-		if _, err = s.Apply(eventModel.StageEdit{OpensAt: tm(5), KeepReadable: yes(true)}, now, at(2), stageFinish()); err != nil {
+		if _, err = s.Apply(eventModel.StageEdit{OpensAt: tm(5), KeepReadable: yes(true)}, now); err != nil {
 			t.Errorf("unchanged values refused: %v", err)
 		}
 	})
@@ -276,81 +276,91 @@ func TestSetMoveAndChangeRulesPerStageState(t *testing.T) {
 
 func TestStageDeleteRequiresUpcomingAndEmpty(t *testing.T) {
 	now := at(1)
-	if err := eventModel.CheckStageDelete(stage("U", 5, 6), 0, now); err != nil {
+	del := func(s eventModel.Stage, sets int) error {
+		return eventModel.CheckStageDelete(s, []eventModel.Stage{s, stage("Other", 7, 8)}, sets, now)
+	}
+	if err := del(stage("U", 5, 6), 0); err != nil {
 		t.Fatalf("empty upcoming: %v", err)
 	}
-	if err := eventModel.CheckStageDelete(stage("U", 5, 6), 1, now); !is(err, eventModel.ErrEventStageNotDeletable.Err()) {
+	if err := del(stage("U", 5, 6), 1); !is(err, eventModel.ErrEventStageNotDeletable.Err()) {
 		t.Fatalf("with sets: %v", err)
 	}
-	if err := eventModel.CheckStageDelete(stage("O", 0, 6), 0, now); !is(err, eventModel.ErrEventStageNotDeletable.Err()) {
+	if err := del(stage("O", 0, 6), 0); !is(err, eventModel.ErrEventStageNotDeletable.Err()) {
 		t.Fatalf("an opened stage is never deletable: %v", err)
 	}
 }
 
-func TestNewStageRequiresBothExplicitDatesAndPositiveWindow(t *testing.T) {
-	for _, bounds := range [][2]time.Time{{{}, at(2)}, {at(1), {}}, {at(2), at(2)}, {at(3), at(2)}} {
-		if _, err := eventModel.NewStage(stEventID, "Stage", eventModel.StageDates{OpensAt: bounds[0], ClosesAt: bounds[1]}, at(0), nil, at(0)); !is(err, eventModel.ErrEventStageInvalid.Err()) {
-			t.Fatalf("invalid explicit bounds %v accepted: %v", bounds, err)
+func TestAnEventAlwaysHasAPartOpenToEverybodyWhenAlone(t *testing.T) {
+	only, chosen := stage("U", 5, 6), stage("F", 7, 8)
+	if err := eventModel.CheckStageDelete(only, []eventModel.Stage{only}, 0, at(1)); !is(err, eventModel.ErrEventStageLast.Err()) {
+		t.Fatalf("the only part: %v", err)
+	}
+	chosen.ParticipantsMode = eventModel.ParticipantsChosen
+	if err := eventModel.CheckStageDelete(only, []eventModel.Stage{only, chosen}, 0, at(1)); !is(err, eventModel.ErrEventStageChosenTeamsSingle.Err()) {
+		t.Fatalf("a part for chosen teams would stay alone: %v", err)
+	}
+}
+
+func TestParticipantPartsHideTheOnlyUnnamedPart(t *testing.T) {
+	if got := eventModel.ParticipantParts([]eventModel.Stage{stage("", 1, 2)}); len(got) != 0 {
+		t.Fatalf("one part without a name is told: %+v", got)
+	}
+	for _, parts := range [][]eventModel.Stage{{stage("Final", 1, 2)}, {stage("", 1, 2), stage("", 3, 4)}} {
+		if got := eventModel.ParticipantParts(parts); len(got) != len(parts) {
+			t.Fatalf("parts withheld: %+v", got)
 		}
 	}
 }
 
-func TestStageSourceChangesRespectActualBoundaryLocks(t *testing.T) {
-	yes, no := true, false
-	upcoming := stage("Upcoming", 5, 8)
-	got, err := upcoming.Apply(eventModel.StageEdit{OpensWithEvent: &yes, ClosesWithEvent: &yes}, at(1), at(2), stageFinish())
-	if err != nil || !got.OpensWithEvent || !got.ClosesWithEvent {
-		t.Fatalf("source selections were not persisted: %+v err=%v", got, err)
+func TestNewStageRequiresAStartAndAPositiveWindow(t *testing.T) {
+	for _, bounds := range [][2]time.Time{{{}, at(2)}, {at(2), at(2)}, {at(3), at(2)}} {
+		if _, err := eventModel.NewStage(stEventID, "Stage", bounds[0], partEnd(bounds[1]), at(0)); !is(err, eventModel.ErrEventStageInvalid.Err()) {
+			t.Fatalf("invalid bounds %v accepted: %v", bounds, err)
+		}
 	}
-	opened := upcoming
-	opened.OpensWithEvent = true
-	if _, err = opened.Apply(eventModel.StageEdit{OpensWithEvent: &no}, at(6), at(2), stageFinish()); !is(err, eventModel.ErrEventStageOpenedLocked.Err()) {
-		t.Fatalf("opening source must lock with actual opening: %v", err)
-	}
-	closed := upcoming
-	closed.ClosesWithEvent = true
-	if _, err = closed.Apply(eventModel.StageEdit{ClosesWithEvent: &no}, at(9), at(2), stageFinish()); !is(err, eventModel.ErrEventStageClosedLocked.Err()) {
-		t.Fatalf("closing source must lock with actual closing: %v", err)
-	}
-	open := upcoming
-	open.ClosesWithEvent = true
-	got, err = open.Apply(eventModel.StageEdit{CloseNow: true}, at(6), at(2), stageFinish())
-	if err != nil || got.ClosesWithEvent || !got.ClosesAt.Equal(at(6)) {
-		t.Fatalf("close-now must record an independent actual closing: %+v err=%v", got, err)
+	got, err := eventModel.NewStage(stEventID, "  ", at(1), nil, at(0))
+	if err != nil || got.Name != "" || got.ClosesAt != nil || got.State(at(40)) != eventModel.StageOpen || got.NextChangeAt(at(2)) != nil {
+		t.Fatalf("a part without a name and an end: %+v err=%v", got, err)
 	}
 }
 
-func TestPlanStageLifecycleMovesOnlyChosenFutureSources(t *testing.T) {
-	bound := stage("Bound", 5, 8)
-	bound.OpensWithEvent, bound.ClosesWithEvent = true, true
-	finish := at(20)
-	changed, err := eventModel.PlanStageLifecycle([]eventModel.Stage{bound}, at(6), &finish, time.Time{}, at(1))
-	if err != nil || len(changed) != 1 || !changed[0].OpensAt.Equal(at(6)) || !changed[0].ClosesAt.Equal(finish) {
-		t.Fatalf("chosen future sources: %+v err=%v", changed, err)
+func TestOnlyTheLastPartMayHaveNoEnd(t *testing.T) {
+	open, err := eventModel.NewStage(stEventID, "", at(5), nil, stT0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err = eventModel.PlanStageLifecycle([]eventModel.Stage{bound}, at(6), nil, time.Time{}, at(1)); !is(err, eventModel.ErrEventStageBoundFinishMissing.Err()) {
-		t.Fatalf("missing bound finish must be explicit: %v", err)
+	first := stage("", 1, 4)
+	if err = eventModel.ValidateStages([]eventModel.Stage{open, first}, at(0), nil, time.Time{}); err != nil {
+		t.Fatalf("an open last part and unnamed parts: %v", err)
 	}
-	closed := stage("Actual", 0, 5)
-	closed.OpensWithEvent, closed.ClosesWithEvent = true, true
-	if changed, err = eventModel.PlanStageLifecycle([]eventModel.Stage{closed}, at(-1), &finish, time.Time{}, at(6)); err != nil || len(changed) != 0 {
-		t.Fatalf("historical actual dates changed: %+v err=%v", changed, err)
+	if err = eventModel.ValidateStages([]eventModel.Stage{open, stage("", 7, 8)}, at(0), nil, time.Time{}); !is(err, eventModel.ErrEventStageEndRequired.Err()) {
+		t.Fatalf("a part after the open one: %v", err)
 	}
-	custom := stage("Custom", 0, 8)
-	if changed, err = eventModel.PlanStageLifecycle([]eventModel.Stage{custom}, at(-1), &finish, time.Time{}, at(-2)); err != nil || len(changed) != 0 {
-		t.Fatalf("matching timestamps must not invent a source: %+v err=%v", changed, err)
-	}
-	no := false
-	if _, err = closed.Apply(eventModel.StageEdit{ClosesWithEvent: &no}, at(6), at(0), nil); !is(err, eventModel.ErrEventStageClosedLocked.Err()) {
-		t.Fatalf("closed lock must dominate source validation: %v", err)
-	}
-	yes := true
-	if got, err := closed.Apply(eventModel.StageEdit{ClosesWithEvent: &yes}, at(6), at(0), nil); err != nil || !got.ClosesAt.Equal(closed.ClosesAt) {
-		t.Fatalf("unchanged historical source should remain readable: %+v err=%v", got, err)
+	closing := at(5)
+	if err = eventModel.ValidateStages([]eventModel.Stage{open}, at(0), &closing, time.Time{}); !is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
+		t.Fatalf("an open part that begins at closing: %v", err)
 	}
 }
 
-func TestStagePlatformAvailabilityBoundIsIndependentOfFinishSource(t *testing.T) {
+func TestLifecycleStartsAndEndsWithItsParts(t *testing.T) {
+	closing := at(30)
+	l := eventModel.Lifecycle{PublishAt: at(0), JoinPolicy: eventModel.JoinPolicyRolling, WithdrawAt: &closing}
+	first, last := stage("", 2, 4), stage("", 6, 9)
+	got, err := l.WithParts([]eventModel.Stage{last, first})
+	if err != nil || !got.StartAt.Equal(at(2)) || got.FinishAt == nil || !got.FinishAt.Equal(at(9)) {
+		t.Fatalf("window = %v..%v err=%v", got.StartAt, got.FinishAt, err)
+	}
+	last.ClosesAt = nil
+	if got, err = l.WithParts([]eventModel.Stage{first, last}); err != nil || !got.FinishAt.Equal(closing) {
+		t.Fatalf("an open last part ends at closing: %v err=%v", got.FinishAt, err)
+	}
+	l.WithdrawAt = nil
+	if got, err = l.WithParts([]eventModel.Stage{first, last}); err != nil || got.FinishAt != nil {
+		t.Fatalf("never closes: %v err=%v", got.FinishAt, err)
+	}
+}
+
+func TestStagePlatformAvailabilityBound(t *testing.T) {
 	archive := at(10)
 	inside, beyond := stage("Inside", 2, 10), stage("Beyond", 2, 11)
 	if err := eventModel.ValidateStages([]eventModel.Stage{inside}, at(0), nil, archive); err != nil {
@@ -360,10 +370,6 @@ func TestStagePlatformAvailabilityBoundIsIndependentOfFinishSource(t *testing.T)
 		t.Fatalf("custom closing after archive must fail: %v", err)
 	}
 	if err := eventModel.ValidateStages([]eventModel.Stage{beyond}, at(0), nil, time.Time{}); err != nil {
-		t.Fatalf("without either finish or archive a custom stage remains valid: %v", err)
-	}
-	candidate, err := eventModel.NewStage(stEventID, "Bound finish", eventModel.StageDates{OpensAt: at(2), ClosesWithEvent: true}, at(0), nil, at(0))
-	if !is(err, eventModel.ErrEventStageBoundFinishMissing.Err()) {
-		t.Fatalf("archive must not substitute for source event finish: %+v err=%v", candidate, err)
+		t.Fatalf("without either closing or archive a part remains valid: %v", err)
 	}
 }

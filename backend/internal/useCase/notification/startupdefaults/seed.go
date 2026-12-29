@@ -40,7 +40,9 @@ var inAppLook = map[string][2]string{
 	"exercise.elevation.rejected":    {"warning", "warning"},
 	"event.modules.unscheduled":      {"warning", "warning"},
 	"event.modules.none_visible":     {"warning", "warning"},
+	"event.publication.held":         {"warning", "warning"},
 	"participant.fair_play.decision": {"info", "info"},
+	"participant.team.size_changed":  {"warning", "warning"},
 	"participant.fair_play.answer":   {"mail", "info"},
 }
 

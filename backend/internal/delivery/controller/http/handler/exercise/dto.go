@@ -68,10 +68,11 @@ type exerciseScopeResponse struct {
 	OriginEventID  *uuid.UUID               `json:"OriginEventID"`
 	ForkedFrom     *forkSourceResponse      `json:"ForkedFrom"`
 	Infrastructure bool                     `json:"Infrastructure"`
-	// Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
-	// mixed one that are not answered by a flag.
-	Fit         string `json:"Suitability" enums:"competition,mixed,not_for_events"`
-	WithoutFlag int    `json:"WithoutFlag"`
+	// The mark of the published version, of the draft for a never published module: competition | not_for_events, ""
+	// otherwise (and without the right to see that draft).
+	Fit string `json:"Suitability" enums:"competition,not_for_events"`
+	// StateTask: the first task checked by the state of the lab, "" without one.
+	StateTask string `json:"StateTask"`
 	// UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console
 	// is not meant for events; the event side shows it.
 	UsesConsole bool `json:"UsesConsole"`
@@ -126,7 +127,7 @@ func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse 
 	out := exerciseScopeResponse{
 		Scope: v.Scope, OwnerEventID: v.OwnerEventID, OwnerEventName: v.OwnerEventName, AccessLevel: v.AccessLevel,
 		Sources:        sourcesToResponse(v.Sources),
-		AccessEventIDs: v.AccessEventIDs, OriginEventID: v.OriginEventID, Infrastructure: v.Infrastructure, Fit: v.Fit, WithoutFlag: v.WithoutFlag, UsesConsole: v.UsesConsole, HasMissingSecrets: v.HasMissingSecrets,
+		AccessEventIDs: v.AccessEventIDs, OriginEventID: v.OriginEventID, Infrastructure: v.Infrastructure, Fit: v.Fit, StateTask: v.StateTask, UsesConsole: v.UsesConsole, HasMissingSecrets: v.HasMissingSecrets,
 		Resources: rangeToResponse(v.Resources), ResourceHeavy: v.ResourceHeavy,
 		PendingProposalID: v.PendingProposalID, Permissions: exercisePermissionsResponse(v.Permissions),
 	}

@@ -100,7 +100,7 @@ func (u *EventUseCase) resultsScope(ctx context.Context, eventID uuid.UUID, acce
 	var display eventContentModel.LiveDisplay
 	var err error
 	if access.Block == nil {
-		display, err = u.builtinDisplay(ctx, eventID, policy)
+		display, err = u.shownDisplay(ctx, eventID)
 	} else {
 		display, err = u.blockDisplay(ctx, eventID, *access.Block, policy)
 	}
@@ -169,7 +169,11 @@ func (u *EventUseCase) screenView(ctx context.Context, eventID uuid.UUID, displa
 // attachTaskFacts adds the task count and points to a snapshot for a screen
 // whose facts show them; a failed count only drops those facts.
 func (u *EventUseCase) attachTaskFacts(ctx context.Context, eventID uuid.UUID, view *ResultsSnapshotView) {
-	statistics, err := u.eventChallenges.ContentStatistics(ctx, eventID, nil)
+	without, err := u.hiddenTaskIDs(ctx, eventID)
+	var statistics eventContentModel.Statistics
+	if err == nil {
+		statistics, err = u.eventChallenges.ContentStatistics(ctx, eventID, nil, without...)
+	}
 	if err != nil {
 		log.Warn().Err(err).Stringer("event_id", eventID).Msg("results block: task count failed")
 		return

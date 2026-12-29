@@ -33,7 +33,10 @@ type Queries interface {
 	DeleteEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error
 	UpdateEventInfrastructure(ctx context.Context, arg postgres.UpdateEventInfrastructureParams) (int64, error)
 	UpdateEventLifecycle(ctx context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error)
-	UpdateEventRun(ctx context.Context, arg postgres.UpdateEventRunParams) (int64, error)
+	ListPublicationGateCandidates(ctx context.Context, arg postgres.ListPublicationGateCandidatesParams) ([]uuid.UUID, error)
+	SetEventPublicationHold(ctx context.Context, arg postgres.SetEventPublicationHoldParams) (int64, error)
+	HoldCopiedEventPublication(ctx context.Context, arg postgres.HoldCopiedEventPublicationParams) error
+	ConfirmCopiedEventSchedule(ctx context.Context, id uuid.UUID) error
 	GetEventClock(ctx context.Context) (time.Time, error)
 	TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error)
 	LockEventFinish(ctx context.Context, eventID uuid.UUID) error
@@ -43,7 +46,8 @@ type Queries interface {
 	UpdateEventScoringProfile(ctx context.Context, arg postgres.UpdateEventScoringProfileParams) (int64, error)
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
 	GetLiveEventByTag(ctx context.Context, arg postgres.GetLiveEventByTagParams) (postgres.Event, error)
-	EventTagExists(ctx context.Context, tag string) (bool, error)
+	GetPendingEventByTag(ctx context.Context, arg postgres.GetPendingEventByTagParams) (postgres.Event, error)
+	ResolveEventSite(ctx context.Context, arg postgres.ResolveEventSiteParams) (postgres.ResolveEventSiteRow, error)
 	ListEventsDueForScoringPopulation(ctx context.Context, now time.Time) ([]postgres.ListEventsDueForScoringPopulationRow, error)
 	InsertEventScoringPopulation(ctx context.Context, arg postgres.InsertEventScoringPopulationParams) (postgres.EventScoringPopulation, error)
 	CountLiveEventsWithTag(ctx context.Context, arg postgres.CountLiveEventsWithTagParams) (int64, error)
@@ -318,6 +322,27 @@ func (r *Repository) GetArchiveSnapshot(ctx context.Context, eventID uuid.UUID) 
 	}, nil
 }
 
+// PublicationCandidates lists the events the publication gate looks at: held ones and those publishing until then.
+func (r *Repository) PublicationCandidates(ctx context.Context, now, until time.Time) ([]uuid.UUID, error) {
+	return r.q.ListPublicationGateCandidates(ctx, postgres.ListPublicationGateCandidatesParams{Now: now, Until: until})
+}
+
+// SetPublicationHold holds or releases the publication; true says that the hold flipped.
+func (r *Repository) SetPublicationHold(ctx context.Context, id uuid.UUID, held bool, now time.Time) (bool, error) {
+	n, err := r.q.SetEventPublicationHold(ctx, postgres.SetEventPublicationHoldParams{ID: id, Held: held, Now: now})
+	return n > 0, err
+}
+
+// HoldCopiedPublication holds the publication of a copy until the organiser saves its schedule.
+func (r *Repository) HoldCopiedPublication(ctx context.Context, id uuid.UUID, now time.Time) error {
+	return r.q.HoldCopiedEventPublication(ctx, postgres.HoldCopiedEventPublicationParams{ID: id, Now: now})
+}
+
+// ConfirmCopiedSchedule records that the organiser has saved the schedule of a copy.
+func (r *Repository) ConfirmCopiedSchedule(ctx context.Context, id uuid.UUID) error {
+	return r.q.ConfirmCopiedEventSchedule(ctx, id)
+}
+
 // DeleteArchiveSnapshot drops the snapshot after a restore.
 func (r *Repository) DeleteArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error {
 	return r.q.DeleteEventArchiveSnapshot(ctx, eventID)
@@ -366,19 +391,6 @@ func (r *Repository) UpdateLifecycle(ctx context.Context, e eventModel.Event, ex
 		UpdatedAt:         pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
 		UpdatedBy:         e.UpdatedBy,
 		ID:                e.ID,
-		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
-	})
-}
-
-// UpdateRun writes the start, the end and the plan kept by the button (a press, a cancel or an extension) under the
-// optimistic lock. A cancel is refused by the statement itself (zero rows) once less than a second is left before T0.
-// requireOpen: the write also demands, by the database clock, that the end is still ahead (an extension).
-func (r *Repository) UpdateRun(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time, cancel, requireOpen bool) (int64, error) {
-	l := e.Lifecycle
-	return r.q.UpdateEventRun(ctx, postgres.UpdateEventRunParams{
-		StartAt: l.StartAt, FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt),
-		StartedAt: nullablePGTime(l.StartedAt), PlannedStartAt: nullablePGTime(l.PlannedStartAt), PlannedFinishAt: nullablePGTime(l.PlannedFinishAt),
-		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy, ID: e.ID, Cancel: cancel, RequireOpen: requireOpen,
 		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
 }
@@ -445,9 +457,18 @@ func (r *Repository) GetLiveByTag(ctx context.Context, tag string, now time.Time
 	return ToDomain(row), nil
 }
 
-// TagExists reports whether any event (archived included) carries the tag.
-func (r *Repository) TagExists(ctx context.Context, tag string) (bool, error) {
-	return r.q.EventTagExists(ctx, tag)
+// ResolveSite reads, in one statement, what a request of the event site of the tag is judged by.
+func (r *Repository) ResolveSite(ctx context.Context, tag string, now time.Time) (postgres.ResolveEventSiteRow, error) {
+	return r.q.ResolveEventSite(ctx, postgres.ResolveEventSiteParams{Tag: tag, Now: now})
+}
+
+// GetPendingByTag reads the nearest event of the tag that is not available yet.
+func (r *Repository) GetPendingByTag(ctx context.Context, tag string, now time.Time) (eventModel.Event, error) {
+	row, err := r.q.GetPendingEventByTag(ctx, postgres.GetPendingEventByTagParams{Tag: tag, Now: now})
+	if err != nil {
+		return eventModel.Event{}, err
+	}
+	return ToDomain(row), nil
 }
 
 // ToDomain maps a sqlc row to the domain entity. updated_at is nullable at
@@ -503,6 +524,8 @@ func ToDomain(row postgres.Event) eventModel.Event {
 			publishAt, row.AvailableFrom, &finishAt, &withdrawAt, nil)
 	}
 	lifecycle.Configured = row.LifecycleConfigured
+	lifecycle.PublishHeld = row.PublishHeldAt.Valid
+	lifecycle.PublishUnchecked = row.PublishUnchecked
 	lifecycle.StartMode = eventModel.StartMode(row.StartMode)
 	lifecycle.StartedAt, lifecycle.PlannedStartAt, lifecycle.PlannedFinishAt = nullableTime(row.StartedAt), nullableTime(row.PlannedStartAt), nullableTime(row.PlannedFinishAt)
 	lifecycle.CountdownSeconds, lifecycle.ReadyBy = int(row.CountdownSeconds), nullableTime(row.ReadyBy)

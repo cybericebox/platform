@@ -191,6 +191,24 @@ WHERE id = sqlc.arg(id)
 -- Whether any notification (open or closed) was ever delivered for the subject: an alert raised once per subject.
 SELECT EXISTS (SELECT 1 FROM in_app_notifications WHERE subject_ref = sqlc.arg(subject_ref)::text) AS found;
 
+-- name: ListInboxStamps :many
+-- One read for everybody who holds a signal stream now: a stamp per user that moves when the pulse of any of their
+-- scopes may have moved (a new item, a read one, a personal banner). It only says "ask for the pulse again".
+SELECT u.user_id::uuid AS user_id,
+       concat_ws('|',
+                 (SELECT n.id
+                  FROM in_app_notifications n
+                  WHERE n.user_id = u.user_id AND n.surface = 'inbox'
+                  ORDER BY n.created_at DESC, n.id DESC
+                  LIMIT 1),
+                 (SELECT count(*)
+                  FROM in_app_notifications r
+                  WHERE r.user_id = u.user_id AND r.surface = 'inbox' AND r.read_at IS NULL),
+                 (SELECT concat_ws(':', count(*), max(b.created_at))
+                  FROM in_app_notifications b
+                  WHERE b.user_id = u.user_id AND b.surface = 'banner' AND b.dismissed_at IS NULL))::text AS stamp
+FROM unnest(sqlc.arg(user_ids)::uuid[]) AS u (user_id);
+
 -- name: GetInboxPulse :one
 -- One indexed read for the pulse of a scope: the newest inbox item (the nil
 -- uuid and the epoch when there is none), the unread count and the stamp of

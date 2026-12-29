@@ -4,8 +4,8 @@
 -- (attempts submitted, distinct tasks solved). A participant of the moderators
 -- team is a member like any other here.
 SELECT participant.*,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        event_participant_public_name(participant.event_id, participant.user_id)::text AS display_name,
        COALESCE(team.hidden, false)::boolean                                            AS team_hidden,

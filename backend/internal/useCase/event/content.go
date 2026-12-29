@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/participantRepo"
+	"slices"
 	"sort"
 	"time"
 
@@ -45,6 +46,14 @@ type PublicEventPageView struct {
 	// AwaitsConfirmation: the page blocks something and this person has not confirmed it yet. Personal: false for a guest
 	// and for staff, so the answer must never come from a shared cache.
 	AwaitsConfirmation bool
+	// AgreeText is the organiser's text of the button of agreement, set while the page awaits one; empty: the default.
+	AgreeText string
+	// AgreeAlign is where the button stands, set with AgreeText or AgreedAt: left, center or right.
+	AgreeAlign string
+	// AgreedAt is when the reader agreed to the current version of the page; the button then stays, inactive, with
+	// AgreedText (empty: the default of the site).
+	AgreedAt   *time.Time
+	AgreedText string
 }
 
 type NavigationPageView struct {
@@ -151,7 +160,11 @@ func (u *EventUseCase) GetEventContent(ctx context.Context, eventID uuid.UUID) (
 	if freeze := freezeView(config.Results, event.Lifecycle.EffectiveFinishAt(), time.Now()); freeze.Active {
 		cutoff = freeze.FrozenAt
 	}
-	statistics, err := u.eventChallenges.ContentStatistics(ctx, eventID, cutoff)
+	without, err := u.hiddenTaskIDs(ctx, eventID)
+	if err != nil {
+		return EventContentView{}, err
+	}
+	statistics, err := u.eventChallenges.ContentStatistics(ctx, eventID, cutoff, without...)
 	if err != nil {
 		return EventContentView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event content statistics").Err()
 	}
@@ -199,6 +212,9 @@ func (u *EventUseCase) SaveLandingDraft(ctx context.Context, eventID uuid.UUID, 
 	if err := u.validateLandingDocument(ctx, eventID, document); err != nil {
 		return err
 	}
+	if err := u.checkLandingVersion(ctx, eventID); err != nil {
+		return err
+	}
 	affected, err := u.content.SaveLandingDraft(ctx, eventID, document)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save event landing draft").Err()
@@ -207,6 +223,22 @@ func (u *EventUseCase) SaveLandingDraft(ctx context.Context, eventID uuid.UUID, 
 		return eventModel.ErrEventNotFound.Err()
 	}
 	return nil
+}
+
+// checkLandingVersion is ErrEventModified when the client sent the version of the main page it edits and somebody else
+// has changed the text since. It reads only when a version was sent.
+func (u *EventUseCase) checkLandingVersion(ctx context.Context, eventID uuid.UUID) error {
+	if _, sent := eventModel.ExpectedVersion(ctx); !sent {
+		return nil
+	}
+	settings, err := u.content.GetSettings(ctx, eventID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return eventModel.ErrEventNotFound.Err()
+		}
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event landing draft").Err()
+	}
+	return eventModel.CheckExpectedVersion(ctx, eventContentModel.DocumentVersion(eventContentModel.EditorDocument(settings.Landing, settings.LandingDraft)))
 }
 
 // PublishLanding makes the saved draft the public landing. The draft is
@@ -223,6 +255,9 @@ func (u *EventUseCase) PublishLanding(ctx context.Context, eventID uuid.UUID) er
 	if settings.LandingDraft == nil {
 		return eventContentModel.ErrLandingDraftNotFound.Err()
 	}
+	if err = eventModel.CheckExpectedVersion(ctx, eventContentModel.DocumentVersion(*settings.LandingDraft)); err != nil {
+		return err
+	}
 	if err = u.validateLandingDocument(ctx, eventID, *settings.LandingDraft); err != nil {
 		return err
 	}
@@ -237,6 +272,25 @@ func (u *EventUseCase) PublishLanding(ctx context.Context, eventID uuid.UUID) er
 		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPublishedLanding,
 			ObjectType: eventJournalModel.ObjectPage, ObjectID: eventID, ObjectLabel: "landing", After: eventJournalModel.Facts{"published": true}})
+	})
+}
+
+// UnpublishLanding stops showing the landing to guests: the published document becomes the draft, unless there is a
+// draft already. Nothing published is not an error.
+func (u *EventUseCase) UnpublishLanding(ctx context.Context, eventID uuid.UUID) error {
+	return u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if keepErr := tx.keepMainPage(txCtx, eventID); keepErr != nil {
+			return keepErr
+		}
+		affected, err := tx.content.UnpublishLanding(txCtx, eventID, time.Now().UTC())
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to unpublish event landing").Err()
+		}
+		if affected == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionUnpublishedLanding,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: eventID, ObjectLabel: "landing", After: eventJournalModel.Facts{"published": false}})
 	})
 }
 
@@ -324,6 +378,18 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 	} else if page.Visibility == eventContentModel.PageVisibilityParticipant {
 		content.Variables["event.availableChallengeCount"] = int64(0)
 	}
+	// Nothing is told of the tasks to a person who has not confirmed what closes them, the numbers on a page neither.
+	if access.UserID != nil && slices.ContainsFunc(taskVariables, func(name string) bool { return documentUsesVariable(page.Document, name) }) {
+		closed, closedErr := u.TasksClosed(ctx, eventID, *access.UserID)
+		if closedErr != nil {
+			return PublicEventPageView{}, closedErr
+		}
+		if closed {
+			for _, name := range taskVariables {
+				delete(content.Variables, name)
+			}
+		}
+	}
 	now := time.Now().UTC()
 	// A block whose time has not come is not sent; who may read the event as staff gets the page whole (the preview).
 	var nextChangeAt *time.Time
@@ -340,6 +406,17 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 		for _, waiting := range pending {
 			if waiting.PageID == page.ID {
 				view.AwaitsConfirmation = true
+				view.AgreeText = waiting.AgreeText
+				view.AgreeAlign = waiting.AgreeAlign
+			}
+		}
+		agreed, agreedErr := u.pageGates.Agreed(ctx, eventID, *access.UserID)
+		if agreedErr != nil {
+			return PublicEventPageView{}, model.ErrPlatform.WithError(agreedErr).WithMessage("Failed to read the pages agreed to").Err()
+		}
+		for _, done := range agreed {
+			if done.PageID == page.ID {
+				view.AgreedAt, view.AgreedText, view.AgreeAlign = &done.AgreedAt, done.AgreedText, done.AgreeAlign
 			}
 		}
 	}

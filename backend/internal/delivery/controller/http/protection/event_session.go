@@ -49,6 +49,7 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"POST /api/events/self/join/invitation/accept": eventSessionTenant,
 	"POST /api/events/self/invitation/accept":      eventSessionTenant,
 	"POST /api/events/self/invitation/decline":     eventSessionTenant,
+	"POST /api/events/self/participation/withdraw": eventSessionTenant,
 	"PUT /api/events/self/pseudonym":               eventSessionTenant,
 	"GET /api/events/self/participant-form":        eventSessionTenant,
 	"POST /api/events/self/participant-form":       eventSessionTenant,
@@ -84,7 +85,6 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"POST /api/events/:id/teams/challenges/:challengeID/open":                 eventSessionPath,
 	"POST /api/events/:id/teams/challenges/:challengeID/run-checks":           eventSessionPath,
 	"GET /api/events/:id/teams/challenges/:challengeID/solves":                eventSessionPath,
-	"GET /api/events/:id/teams/challenges/:challengeID/attempts":              eventSessionPath,
 	"GET /api/events/:id/teams/challenges/:challengeID/lab":                   eventSessionPath,
 	"POST /api/events/:id/teams/challenges/:challengeID/lab/link":             eventSessionPath,
 	"GET /api/events/:id/teams/labs/:labID":                                   eventSessionPath,
@@ -104,7 +104,6 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"GET /api/events/:id/content/pages/:slug":                  eventSessionPath,
 	"GET /api/events/:id/content/pages/:slug/results/:blockID": eventSessionPath,
 	"GET /api/events/:id/content-images/:fileID":               eventSessionPath,
-	"GET /api/events/:id/run/live":                             eventSessionPath,
 	"POST /api/events/:id/pages/:slug/confirm":                 eventSessionPath,
 	"GET /api/events/:id/forms/pending":                        eventSessionPath,
 	"GET /api/events/:id/forms/:formID":                        eventSessionPath,
@@ -116,6 +115,8 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"GET /api/notifications/inbox":                 eventSessionSite,
 	"PATCH /api/notifications/inbox/read-all":      eventSessionSite,
 	"PATCH /api/notifications/inbox/:id/read":      eventSessionSite,
+	// The signals of the event site: what to read again.
+	"GET /api/signals/live": eventSessionSite,
 	// Who is signed in (without the account's address), and signing out.
 	// The step of an unfinished account: its name and the documents.
 	"GET /api/events/self/profile-step":  eventSessionTenant,
@@ -168,8 +169,8 @@ func (p *Protection) onEventSite(origin string, claims authModel.AuthClaims) boo
 // An open stream passes the gate only once, so an event-only session is checked again while it lasts: revoked, over,
 // switched off or removed from the event, the stream ends and the reconnect is refused.
 var eventSessionStreams = map[string]bool{
-	"GET /api/events/:id/run/live":     true,
 	"GET /api/events/:id/results/live": true,
+	"GET /api/signals/live":            true,
 }
 
 const defaultStreamRecheck = 15 * time.Second

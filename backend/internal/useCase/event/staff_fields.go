@@ -91,6 +91,9 @@ func (u *EventUseCase) UpdateParticipantStaffFields(ctx context.Context, eventID
 	if err != nil && !repositoryTools.IsObjectNotFoundError(err) && err != pgx.ErrNoRows {
 		return StaffFieldsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant answers").Err()
 	}
+	if err = latest.Form.CheckValues(values, row.Values); err != nil {
+		return StaffFieldsView{}, participantAnswersError(err)
+	}
 	merged, changed := mergeStaffValues(row.Values, values)
 	if len(changed) > 0 {
 		now := time.Now().UTC()
@@ -150,6 +153,9 @@ func (u *EventUseCase) UpdateTeamStaffFields(ctx context.Context, eventID, teamI
 	current, err := teams.GetExtraFields(txCtx, eventID, teamID)
 	if err != nil {
 		return StaffFieldsView{}, teamLookupError(err)
+	}
+	if err = form.CheckValues(values, current); err != nil {
+		return StaffFieldsView{}, teamAnswersError(err)
 	}
 	merged, changed := mergeStaffValues(current, values)
 	forms := eventFormRepo.New(txRepo)

@@ -19,7 +19,7 @@ type (
 
 	// imageAvailabilityResponse is the check result for one image: Status "available" or "unavailable";
 	// Reason (unavailable only): not_configured, not_found, unauthorized, unreachable,
-	// needs_event_secret, invalid_reference or credential_conflict.
+	// needs_key or invalid_reference.
 	imageAvailabilityResponse struct {
 		Image  string `json:"Image"`
 		Status string `json:"Status"`
@@ -37,7 +37,7 @@ func toImageAvailability(av []imageRegistryModel.Availability) []imageAvailabili
 
 // checkImages godoc
 // @Summary  Check that the device images of the exercise can be pulled
-// @Description  Same access as saving the draft. Platform images (platform:<name>@sha256:…) are checked in the platform registry, other images anonymously; an event-owned exercise also uses its event's registry credentials. One result per distinct image, in the order sent. Positive results are cached for 60 s.
+// @Description  Same access as saving the draft. Platform images (platform:<name>@sha256:…) are checked in the platform registry, other images anonymously. One result per distinct image, in the order sent. Positive results are cached for 60 s.
 // @Tags     exercises
 // @Accept   json
 // @Produce  json
@@ -48,8 +48,7 @@ func toImageAvailability(av []imageRegistryModel.Availability) []imageAvailabili
 // @Failure  403  {object}  response.Response
 // @Router   /exercises/{id}/images/check [post]
 func (h *Handler) checkImages(ctx *gin.Context) {
-	id, ok := parseExerciseID(ctx)
-	if !ok {
+	if _, ok := parseExerciseID(ctx); !ok {
 		return
 	}
 	var req checkImagesRequest
@@ -57,12 +56,7 @@ func (h *Handler) checkImages(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	scope, err := h.useCase.ExerciseImageScope(ctx, id)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	av, err := h.useCase.CheckImageAvailability(ctx, scope, req.Images)
+	av, err := h.useCase.CheckImageAvailability(ctx, req.Images)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

@@ -22,6 +22,7 @@ type Queries interface {
 	SaveEventLandingDraft(context.Context, postgres.SaveEventLandingDraftParams) (int64, error)
 	PublishEventLandingDraft(context.Context, postgres.PublishEventLandingDraftParams) (int64, error)
 	DiscardEventLandingDraft(context.Context, uuid.UUID) (int64, error)
+	UnpublishEventLanding(context.Context, postgres.UnpublishEventLandingParams) (int64, error)
 	CreateEventPage(context.Context, postgres.CreateEventPageParams) (postgres.EventPage, error)
 	GetEventPageBySlug(context.Context, postgres.GetEventPageBySlugParams) (postgres.EventPage, error)
 	ListEventPages(context.Context, uuid.UUID) ([]postgres.EventPage, error)
@@ -83,6 +84,11 @@ func (r *Repository) PublishLanding(ctx context.Context, eventID uuid.UUID, docu
 		return 0, err
 	}
 	return r.q.PublishEventLandingDraft(ctx, postgres.PublishEventLandingDraftParams{EventID: eventID, LandingDocument: encoded, PublishedAt: now})
+}
+
+// UnpublishLanding takes the published landing off the site; 0 rows: nothing was published.
+func (r *Repository) UnpublishLanding(ctx context.Context, eventID uuid.UUID, now time.Time) (int64, error) {
+	return r.q.UnpublishEventLanding(ctx, postgres.UnpublishEventLandingParams{EventID: eventID, UnpublishedAt: now})
 }
 
 func (r *Repository) DiscardLandingDraft(ctx context.Context, eventID uuid.UUID) (int64, error) {

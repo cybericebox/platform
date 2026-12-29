@@ -51,7 +51,7 @@ func TestStandsStartForFormedTeamsAndNeverWaitForUnformedOnes(t *testing.T) {
 		"the unformed team did not hold the others back",
 	)
 
-	require.NoError(t, f.uc.FormManagedTeam(ctx, f.eventID, unformed, f.ownerID))
+	require.NoError(t, formByOrganizer(ctx, f.uc, f.eventID, unformed, f.ownerID))
 	f.pass(t)
 	require.NotZero(
 		t,

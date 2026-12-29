@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +31,7 @@ func (f *flagAttemptFixture) taskAccessPage(t *testing.T, slug string) uuid.UUID
 
 func (f *flagAttemptFixture) gate(t *testing.T, page uuid.UUID, reconfirm bool, blocks ...string) {
 	t.Helper()
-	if _, err := f.uc.SetEventPageGate(context.Background(), f.eventID, page, blocks, reconfirm, f.ownerID); err != nil {
+	if _, err := f.uc.SetEventPageGate(context.Background(), f.eventID, page, blocks, reconfirm, nil, nil, nil, f.ownerID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -46,7 +47,7 @@ func (f *flagAttemptFixture) board(t *testing.T) event.OwnBoardView {
 
 func (f *flagAttemptFixture) hint(t *testing.T) error {
 	t.Helper()
-	_, err := f.uc.UnlockHint(context.Background(), f.eventID, f.captainID, f.staticChallenge, uuid.Must(uuid.NewV7()))
+	_, err := f.uc.UnlockHint(context.Background(), f.eventID, f.captainID, f.staticChallenge, uuid.Must(uuid.NewV7()), nil)
 	return err
 }
 
@@ -105,32 +106,6 @@ func TestPageGateBlocksTasksUntilConfirmed(t *testing.T) {
 	require.Empty(t, f.board(t).Blocking)
 }
 
-func TestPageGateForAnswersKeepsReadingOpen(t *testing.T) {
-	f := newFlagAttemptFixture(t)
-	page := f.taskAccessPage(t, "briefing")
-	f.gate(t, page, false, "challenge.submit")
-	board := f.board(t)
-	require.Len(t, board.Challenges, 1, "the text is readable while only the answers wait")
-	require.Len(t, board.Blocking, 1)
-	_, err := f.submit("ICE{x}")
-	require.True(t, errors.Is(err, participantModel.ErrEventFormRequired.Err()), "%v", err)
-	require.True(t, errors.Is(f.hint(t), participantModel.ErrEventFormRequired.Err()), "hints are answers' business")
-	require.NoError(t, f.uc.ConfirmEventPage(context.Background(), f.eventID, f.captainID, "briefing"))
-	_, err = f.submit("ICE{x}")
-	require.NoError(t, err)
-}
-
-func TestPageGateForMachinesLeavesTasksAndAnswersOpen(t *testing.T) {
-	f := newFlagAttemptFixture(t)
-	page := f.taskAccessPage(t, "safety")
-	f.gate(t, page, false, "lab.access")
-	require.Len(t, f.board(t).Challenges, 1)
-	_, err := f.submit("ICE{x}")
-	require.NoError(t, err)
-	_, err = f.uc.GetOwnChallengeLabStatus(context.Background(), f.eventID, f.captainID, f.staticChallenge)
-	require.True(t, errors.Is(err, participantModel.ErrEventFormRequired.Err()), "lab.access is enforced now: %v", err)
-}
-
 // An unpublished page never blocks, and only the person's own confirmation counts: a stranger cannot confirm.
 func TestPageGateIgnoresAnUnpublishedPageAndAStranger(t *testing.T) {
 	f := newFlagAttemptFixture(t)
@@ -144,9 +119,11 @@ func TestPageGateIgnoresAnUnpublishedPageAndAStranger(t *testing.T) {
 	require.Len(t, f.board(t).Challenges, 1, "a page the organizer unpublished blocks nothing")
 	require.Error(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "draft-rules"), "an unpublished page cannot be confirmed")
 	require.Error(t, f.uc.ConfirmEventPage(ctx, f.eventID, uuid.Must(uuid.NewV7()), "draft-rules"))
-	_, err := f.uc.SetEventPageGate(ctx, f.eventID, page, []string{"nonsense"}, false, f.ownerID)
-	require.True(t, errors.Is(err, eventContentModel.ErrPageInvalid.Err()), "%v", err)
-	_, err = f.uc.SetEventPageGate(ctx, f.eventID, uuid.Must(uuid.NewV7()), []string{"challenge.view"}, false, f.ownerID)
+	for _, refused := range []string{"nonsense", "challenge.submit", "lab.access"} {
+		_, err := f.uc.SetEventPageGate(ctx, f.eventID, page, []string{refused}, false, nil, nil, nil, f.ownerID)
+		require.True(t, errors.Is(err, eventContentModel.ErrPageInvalid.Err()), "%s: %v", refused, err)
+	}
+	_, err := f.uc.SetEventPageGate(ctx, f.eventID, uuid.Must(uuid.NewV7()), []string{"challenge.view"}, false, nil, nil, nil, f.ownerID)
 	require.True(t, errors.Is(err, eventContentModel.ErrPageNotFound.Err()), "%v", err)
 }
 
@@ -214,14 +191,14 @@ func TestPublicPageSaysWhetherItAwaitsConfirmation(t *testing.T) {
 		return view.AwaitsConfirmation
 	}
 	require.False(t, read(&f.captainID), "a page that blocks nothing waits for nobody")
-	f.gate(t, page, false, "challenge.submit")
+	f.gate(t, page, false, "challenge.view")
 	require.True(t, read(&f.captainID))
 	require.False(t, read(nil), "a guest has nothing to confirm")
 	require.False(t, read(&f.ownerID), "staff have nothing to confirm")
 	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"))
 	require.False(t, read(&f.captainID))
 	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"), "a repeat is harmless")
-	f.gate(t, page, true, "challenge.submit")
+	f.gate(t, page, true, "challenge.view")
 	require.True(t, read(&f.captainID), "a new version asks again")
 }
 
@@ -230,7 +207,7 @@ func TestPageGateChangesAreJournaled(t *testing.T) {
 	f := newFlagAttemptFixture(t)
 	ctx := context.Background()
 	page := f.taskAccessPage(t, "rules")
-	f.gate(t, page, false, "challenge.submit")
+	f.gate(t, page, false, "challenge.view")
 	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"))
 	require.NoError(t, f.uc.WaiveEventPage(ctx, f.eventID, page, f.captainID, f.ownerID, "read it aloud"))
 	journal, err := f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{ObjectID: page}, uuid.Nil, 50)
@@ -256,8 +233,165 @@ func TestBoardViewChangeIsJournaled(t *testing.T) {
 	}, f.ownerID)
 	require.NoError(t, err)
 	require.Equal(t, tiles, view.BoardView)
-	journal, err := f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{Action: "settings.updated"}, uuid.Nil, 50)
+	journal, err := f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{Actions: []string{"settings.updated"}}, uuid.Nil, 50)
 	require.NoError(t, err)
 	require.NotEmpty(t, journal.Items)
 	require.Contains(t, string(journal.Items[0].After), "board_view")
+}
+
+// The text of the button is the organiser's own: cleaned, journalled, shown to the person who is asked, and changing it
+// asks nobody again.
+func TestPageGateAgreeText(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	page := f.taskAccessPage(t, "rules")
+	set := func(text *string) (event.PageGateView, error) {
+		return f.uc.SetEventPageGate(ctx, f.eventID, page, []string{"challenge.view"}, false, text, nil, nil, f.ownerID)
+	}
+	seen := func() event.PublicEventPageView {
+		view, err := f.uc.GetPublicEventPage(ctx, f.eventID, "rules", event.ContentAccess{UserID: &f.captainID})
+		require.NoError(t, err)
+		return view
+	}
+
+	view, err := set(nil)
+	require.NoError(t, err)
+	require.Empty(t, view.AgreeText, "empty: the site's default")
+
+	text := "  Приймаю правила  "
+	view, err = set(&text)
+	require.NoError(t, err)
+	require.Equal(t, "Приймаю правила", view.AgreeText)
+	require.Equal(t, "Приймаю правила", seen().AgreeText)
+
+	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"))
+	other := "Погоджуюся"
+	view, err = set(&other)
+	require.NoError(t, err)
+	require.Equal(t, int32(1), view.Version)
+	require.False(t, seen().AwaitsConfirmation, "a new text asks nobody again")
+
+	view, err = set(nil)
+	require.NoError(t, err)
+	require.Equal(t, other, view.AgreeText, "not sent: unchanged")
+
+	for _, bad := range []string{strings.Repeat("я", 41), "one\ntwo", "a\u202eb"} {
+		_, err = set(&bad)
+		require.True(t, errors.Is(err, eventContentModel.ErrPageButtonTextInvalid.Err()), "%q: %v", bad, err)
+	}
+	var after string
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT after ->> 'agree_text' FROM event_journal WHERE event_id = $1 AND action = 'pages.gate_updated' ORDER BY at DESC, id DESC LIMIT 1`, f.eventID).Scan(&after))
+	require.Equal(t, other, after)
+
+	empty := ""
+	view, err = set(&empty)
+	require.NoError(t, err)
+	require.Empty(t, view.AgreeText)
+}
+
+func TestPageGateAgreeAlign(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	page := f.taskAccessPage(t, "rules")
+	set := func(align *string) (event.PageGateView, error) {
+		return f.uc.SetEventPageGate(ctx, f.eventID, page, []string{"challenge.view"}, false, nil, align, nil, f.ownerID)
+	}
+	view, err := set(nil)
+	require.NoError(t, err)
+	require.Equal(t, "left", view.AgreeAlign)
+
+	center := "center"
+	view, err = set(&center)
+	require.NoError(t, err)
+	require.Equal(t, "center", view.AgreeAlign)
+	seen, err := f.uc.GetPublicEventPage(ctx, f.eventID, "rules", event.ContentAccess{UserID: &f.captainID})
+	require.NoError(t, err)
+	require.Equal(t, "center", seen.AgreeAlign)
+	view, err = set(nil)
+	require.NoError(t, err)
+	require.Equal(t, "center", view.AgreeAlign, "not sent: unchanged")
+
+	bad := "middle"
+	_, err = set(&bad)
+	require.Error(t, err)
+	var after string
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT after ->> 'agree_align' FROM event_journal WHERE event_id = $1 AND action = 'pages.gate_updated' ORDER BY at DESC, id DESC LIMIT 1`, f.eventID).Scan(&after))
+	require.Equal(t, "center", after)
+
+	empty := ""
+	view, err = set(&empty)
+	require.NoError(t, err)
+	require.Equal(t, "left", view.AgreeAlign)
+}
+
+// Once agreed the button stays with its own text, the page says when, and the page is listed; asking again takes it away.
+func TestAgreedPageKeepsItsButton(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	page := f.taskAccessPage(t, "rules")
+	text := "Правила прийнято"
+	view, err := f.uc.SetEventPageGate(ctx, f.eventID, page, []string{"challenge.view"}, false, nil, nil, &text, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, text, view.AgreedText)
+
+	read := func() event.PublicEventPageView {
+		got, err := f.uc.GetPublicEventPage(ctx, f.eventID, "rules", event.ContentAccess{UserID: &f.captainID})
+		require.NoError(t, err)
+		return got
+	}
+	require.True(t, read().AwaitsConfirmation)
+	require.Nil(t, read().AgreedAt)
+
+	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"))
+	require.False(t, read().AwaitsConfirmation)
+	require.NotNil(t, read().AgreedAt)
+	require.Equal(t, text, read().AgreedText)
+	info, err := f.uc.GetApprovedParticipantInfo(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Len(t, info.AgreedPages, 1)
+	require.Equal(t, "rules", info.AgreedPages[0].Slug)
+
+	_, err = f.uc.SetEventPageGate(ctx, f.eventID, page, []string{"challenge.view"}, true, nil, nil, nil, f.ownerID)
+	require.NoError(t, err)
+	require.Nil(t, read().AgreedAt)
+	require.True(t, read().AwaitsConfirmation)
+
+	long := strings.Repeat("a", 41)
+	_, err = f.uc.SetEventPageGate(ctx, f.eventID, page, []string{"challenge.view"}, false, nil, nil, &long, f.ownerID)
+	require.ErrorIs(t, err, eventContentModel.ErrPageButtonTextInvalid.Err())
+}
+
+// A member of the organisers' hidden team agrees to a page like a participant: the time is kept and shown to them, the
+// page blocks nothing for them and they are never counted among those asked.
+func TestOrganisersAgreeToAPageWithoutBeingCounted(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	page := f.taskAccessPage(t, "rules")
+	f.gate(t, page, false, "challenge.view")
+	org := f.organiser(t)
+	read := func() event.PublicEventPageView {
+		got, err := f.uc.GetPublicEventPage(org, f.eventID, "rules", event.ContentAccess{UserID: &f.ownerID})
+		require.NoError(t, err)
+		return got
+	}
+	counts := func() (int64, int64) {
+		view, err := f.uc.SetEventPageGate(context.Background(), f.eventID, page, []string{"challenge.view"}, false, nil, nil, nil, f.ownerID)
+		require.NoError(t, err)
+		return view.Total, view.Confirmed
+	}
+	total, confirmed := counts()
+
+	require.True(t, read().AwaitsConfirmation)
+	_, err := f.submitAsOrganiser(org, "ICE{wrong}")
+	require.NoError(t, err, "the page blocks nothing for them")
+
+	require.NoError(t, f.uc.ConfirmEventPage(org, f.eventID, f.ownerID, "rules"))
+	require.False(t, read().AwaitsConfirmation)
+	require.NotNil(t, read().AgreedAt)
+	info, err := f.uc.GetApprovedParticipantInfo(org, f.eventID, f.ownerID)
+	require.NoError(t, err)
+	require.Len(t, info.AgreedPages, 1)
+
+	nowTotal, nowConfirmed := counts()
+	require.Equal(t, total, nowTotal)
+	require.Equal(t, confirmed, nowConfirmed)
 }

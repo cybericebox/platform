@@ -13,7 +13,7 @@ import (
 // search and hyphenation and looks wrong next to the rest of the text.
 var wrongApostrophe = regexp.MustCompile(`(?i)[а-яіїєґ]['’][а-яіїєґ]`)
 
-// Every Ukrainian user-visible text of the daemon (mail and in-app templates, CSV headers, the error catalog) spells
+// Every Ukrainian user-visible text of the daemon (mail and in-app templates, CSV headers; the error texts of ui/errors are checked by tools/errorcatalog) spells
 // the apostrophe as U+02BC. Migrations are history and tests are fixtures, so neither is read.
 func TestUkrainianTextsUseTheModifierApostrophe(t *testing.T) {
 	root := "../../.."
@@ -32,7 +32,7 @@ func TestUkrainianTextsUseTheModifierApostrophe(t *testing.T) {
 			return nil
 		}
 		isSource := strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
-		if !isSource && name != "errors.uk.json" {
+		if !isSource {
 			return nil
 		}
 		data, err := os.ReadFile(path)

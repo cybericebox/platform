@@ -31,9 +31,11 @@ import (
 // carried through the request context. There are deliberately no per-field
 // producers/getters (mirrors rbac.Claims).
 type EventTenant struct {
-	EventID       uuid.UUID
-	Tag           string
-	Public        bool
+	EventID uuid.UUID
+	Tag     string
+	Public  bool
+	// Open: the participants' access has started and not ended, whatever the type of the event.
+	Open          bool
 	AvailableFrom time.Time
 	ArchiveAt     time.Time
 }
@@ -72,60 +74,43 @@ func EventTenantFromContext(ctx context.Context) (EventTenant, bool) {
 // below adapts the event use case to this interface.
 type EventResolver interface {
 	ResolveEventByTag(ctx context.Context, tag string, now time.Time) (EventTenant, error)
-	RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+	// RequireViewEvent lets a signed-in person into an event that lets no visitor in: its staff, and, while the
+	// participants' access is open, the people of it. Everybody else gets ErrEventManagementForbidden.
+	RequireViewEvent(ctx context.Context, eventID, userID uuid.UUID, open bool) error
 }
 
 // ResolveEventTenant returns a gin middleware that resolves the tenant event
 // from the request's Origin header (its label under EVENT_DOMAIN is the
-// event tag) and stores it in the request context as EventTenant. Requests
-// with no/invalid Origin, a reserved or apex subdomain, or an unknown tag are
-// rejected with a bare 404 — participant routes never reveal which case
-// applied (mirrors the anti-enumeration category-A error convention).
+// event tag) and stores it in the request context as EventTenant.
+//
+// A closed event, one that is not open yet, an archived one and one that does not exist answer alike: the same bare
+// 404, after the same work (for a visitor one read; for a signed-in stranger the same checks against no event).
 func ResolveEventTenant(resolver EventResolver, hosts config.HostsConfig) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		origin := ctx.GetHeader("Origin")
-		if origin == "" {
-			response.AbortWithNotFound(ctx)
-			return
-		}
-
-		parsed, err := url.Parse(origin)
-		if err != nil || parsed.Host == "" {
-			response.AbortWithNotFound(ctx)
-			return
-		}
-		host := strings.ToLower(parsed.Hostname())
-
-		tag, ok := hosts.EventTag(host)
+		tenant, found, ok := tenantOfOrigin(ctx, resolver, hosts)
 		if !ok {
-			response.AbortWithNotFound(ctx)
-			return
-		}
-
-		tenant, err := resolver.ResolveEventByTag(ctx.Request.Context(), tag, time.Now())
-		if err != nil {
-			if errors.Is(err, eventModel.ErrEventNotFound.Err()) {
-				response.AbortWithNotFound(ctx)
-				return
-			}
-			response.AbortWithError(ctx, err)
 			return
 		}
 		gate, gated := ctx.Request.Context().Value(privateEventGateKey{}).(PrivateEventGate)
 		if !tenant.Public && !(gated && gate(ctx.Request.Context(), tenant.EventID)) {
-			claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-			if !ok {
+			claims, signedIn := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+			if !signedIn {
 				response.AbortWithNotFound(ctx)
 				return
 			}
-			if err := resolver.RequireReadEvent(ctx.Request.Context(), tenant.EventID, claims.UserID); err != nil {
-				if errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
-					response.AbortWithNotFound(ctx)
-				} else {
-					response.AbortWithError(ctx, err)
-				}
+			err := resolver.RequireViewEvent(ctx.Request.Context(), tenant.EventID, claims.UserID, tenant.Open)
+			if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
+				response.AbortWithError(ctx, err)
 				return
 			}
+			if err != nil {
+				response.AbortWithNotFound(ctx)
+				return
+			}
+		}
+		if !found {
+			response.AbortWithNotFound(ctx)
+			return
 		}
 
 		ctx.Request = ctx.Request.WithContext(ContextWithEventTenant(ctx.Request.Context(), tenant))
@@ -133,11 +118,49 @@ func ResolveEventTenant(resolver EventResolver, hosts config.HostsConfig) gin.Ha
 	}
 }
 
+// ResolveEventSiteUngated resolves the site of the request without asking who may see it, for the one flow whose
+// credential is its own (the entry code). The handler must answer a tag without an event (nil EventID) and a closed
+// one the same way.
+func ResolveEventSiteUngated(resolver EventResolver, hosts config.HostsConfig) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		tenant, _, ok := tenantOfOrigin(ctx, resolver, hosts)
+		if !ok {
+			return
+		}
+		ctx.Request = ctx.Request.WithContext(ContextWithEventTenant(ctx.Request.Context(), tenant))
+		ctx.Next()
+	}
+}
+
+// tenantOfOrigin reads the event of the request's Origin. A tag without an event is a tenant with no EventID and
+// found false; ok false means the request is answered already.
+func tenantOfOrigin(ctx *gin.Context, resolver EventResolver, hosts config.HostsConfig) (tenant EventTenant, found, ok bool) {
+	parsed, err := url.Parse(ctx.GetHeader("Origin"))
+	if err != nil || parsed.Host == "" {
+		response.AbortWithNotFound(ctx)
+		return EventTenant{}, false, false
+	}
+	tag, isEventSite := hosts.EventTag(strings.ToLower(parsed.Hostname()))
+	if !isEventSite {
+		response.AbortWithNotFound(ctx)
+		return EventTenant{}, false, false
+	}
+	tenant, err = resolver.ResolveEventByTag(ctx.Request.Context(), tag, time.Now())
+	if errors.Is(err, eventModel.ErrEventNotFound.Err()) {
+		return EventTenant{Tag: tag}, false, true
+	}
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return EventTenant{}, false, false
+	}
+	return tenant, true, true
+}
+
 // eventUseCase is the narrow port NewEventTenantResolver needs from the event
 // application layer. *event.EventUseCase satisfies it structurally.
 type eventUseCase interface {
 	ResolveEventByTag(ctx context.Context, tag string, now time.Time) (event.EventTenantView, error)
-	RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+	RequireViewEvent(ctx context.Context, eventID, userID uuid.UUID, open bool) error
 }
 
 // eventUseCaseResolver adapts eventUseCase to EventResolver. It is the "thin
@@ -164,11 +187,12 @@ func (r eventUseCaseResolver) ResolveEventByTag(ctx context.Context, tag string,
 		EventID:       v.EventID,
 		Tag:           v.Tag,
 		Public:        v.Public,
+		Open:          v.Open,
 		AvailableFrom: v.AvailableFrom,
 		ArchiveAt:     v.ArchiveAt,
 	}, nil
 }
 
-func (r eventUseCaseResolver) RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error {
-	return r.uc.RequireReadEvent(ctx, eventID, userID)
+func (r eventUseCaseResolver) RequireViewEvent(ctx context.Context, eventID, userID uuid.UUID, open bool) error {
+	return r.uc.RequireViewEvent(ctx, eventID, userID, open)
 }

@@ -1,7 +1,7 @@
 // Package imageRegistryRepo is the repository of the platform image registry
 // settings (platform_images.go: the record of each image pushed to the platform registry; blob_pushes.go: the state of
 // the background image blob pushes (credential check results: the narrow SaveChecks / SaveCheck writes, apart from the
-// whole-row writes, so a periodic check never rewrites tokens); event_secrets.go: the organizer secrets of events; event_images.go: the read-side list of the images
+// whole-row writes, so a periodic check never rewrites tokens); event_images.go: the read-side list of the images
 // an event's exercises use): one row (id is always true) written whole in one statement. Tokens
 // arrive and leave sealed; this package never sees a plaintext token.
 package imageRegistryRepo
@@ -24,14 +24,6 @@ type Queries interface {
 	UpdateImageRegistryChecks(ctx context.Context, arg postgres.UpdateImageRegistryChecksParams) (int64, error)
 	DeleteImageRegistrySettings(ctx context.Context) error
 
-	ListEventRegistrySecrets(ctx context.Context, eventID uuid.UUID) ([]postgres.EventRegistrySecret, error)
-	GetEventRegistrySecret(ctx context.Context, arg postgres.GetEventRegistrySecretParams) (postgres.EventRegistrySecret, error)
-	InsertEventRegistrySecret(ctx context.Context, arg postgres.InsertEventRegistrySecretParams) error
-	UpdateEventRegistrySecret(ctx context.Context, arg postgres.UpdateEventRegistrySecretParams) (int64, error)
-	DeleteEventRegistrySecret(ctx context.Context, arg postgres.DeleteEventRegistrySecretParams) (int64, error)
-	UpdateEventRegistrySecretCheck(ctx context.Context, arg postgres.UpdateEventRegistrySecretCheckParams) (int64, error)
-	ListEventRegistrySecretsToCheck(ctx context.Context, now time.Time) ([]postgres.ListEventRegistrySecretsToCheckRow, error)
-	ListEndedBrokenEventRegistrySecrets(ctx context.Context, now time.Time) ([]postgres.EventRegistrySecret, error)
 	GetEventByID(ctx context.Context, id uuid.UUID) (postgres.Event, error)
 
 	UpsertPlatformImage(ctx context.Context, arg postgres.UpsertPlatformImageParams) error

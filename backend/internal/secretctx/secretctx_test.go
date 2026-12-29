@@ -29,7 +29,6 @@ func TestBuildersGiveTheStringsTheStoredDataWasSealedWith(t *testing.T) {
 		"agent access":    {secretctx.AgentSecret(id, "access"), "infra.agent:00000000-0000-4000-8000-000000000001:access"},
 		"registry push":   {[]byte(secretctx.RegistryPush), "image-registry:push"},
 		"registry pull":   {[]byte(secretctx.RegistryPull), "image-registry:pull"},
-		"event registry":  {secretctx.EventRegistry(id), "event-registry:00000000-0000-4000-8000-000000000001"},
 		"vpn event":       {secretctx.VPNConfig(user, "event", uuid.NullUUID{UUID: ref, Valid: true}), "vpn-config:00000000-0000-4000-8000-000000000004:event:00000000-0000-4000-8000-000000000005"},
 		"vpn test":        {secretctx.VPNConfig(user, "test", uuid.NullUUID{}), "vpn-config:00000000-0000-4000-8000-000000000004:test:"},
 		"exercise env":    {secretctx.ExerciseEnv(id, "web", "DB_PASS"), "exercise-env:00000000-0000-4000-8000-000000000001:web:DB_PASS"},
@@ -71,8 +70,6 @@ func contextOf(t *testing.T, name string, in map[string]string) []byte {
 		return []byte(secretctx.RegistryPush)
 	case "registry-pull":
 		return []byte(secretctx.RegistryPull)
-	case "event-registry":
-		return secretctx.EventRegistry(id("id"))
 	case "vpn-event":
 		return secretctx.VPNConfig(id("user"), in["scope"], uuid.NullUUID{UUID: id("ref"), Valid: true})
 	case "vpn-test":
@@ -102,7 +99,7 @@ func TestCiphertextsSealedBeforeTheMoveOpenWithTheBuilders(t *testing.T) {
 	var file fixtureFile
 	require.NoError(t, json.Unmarshal(raw, &file))
 	require.Equal(t, "485211d9", file.GeneratedFrom)
-	require.GreaterOrEqual(t, len(file.Fixtures), 14)
+	require.GreaterOrEqual(t, len(file.Fixtures), 13)
 	cipher, err := secret.New(file.Key)
 	require.NoError(t, err)
 
@@ -114,7 +111,7 @@ func TestCiphertextsSealedBeforeTheMoveOpenWithTheBuilders(t *testing.T) {
 		require.Equal(t, f.Plaintext, string(plain), f.Name)
 	}
 	// every builder of the package is covered by a fixture
-	for _, name := range []string{"smtp", "agent-key", "agent-access", "registry-push", "registry-pull", "event-registry", "vpn-event",
+	for _, name := range []string{"smtp", "agent-key", "agent-access", "registry-push", "registry-pull", "vpn-event",
 		"vpn-test", "exercise-env", "notify-payload", "auth-delivery", "archive-import-password", "archive-export-password", "session-ticket"} {
 		require.True(t, seen[name], "no fixture for %s", name)
 	}
@@ -125,7 +122,6 @@ func TestContextsOfDifferentPurposesDiffer(t *testing.T) {
 	id := uid("000000000001")
 	all := map[string][]byte{
 		"smtp": secretctx.SMTPPassword(id), "agent key": secretctx.AgentSecret(id, "key"), "agent access": secretctx.AgentSecret(id, "access"),
-		"registry push": []byte(secretctx.RegistryPush), "registry pull": []byte(secretctx.RegistryPull), "event registry": secretctx.EventRegistry(id),
 		"vpn": secretctx.VPNConfig(id, "event", uuid.NullUUID{UUID: id, Valid: true}), "env": secretctx.ExerciseEnv(id, "web", "A"),
 		"notify": secretctx.NotifyPayload(id), "auth": secretctx.AuthDelivery(id), "import": secretctx.ArchiveImportPassword(id),
 		"export": secretctx.ArchiveExportPassword(id), "ticket": secretctx.SessionTicket(), "totp": secretctx.TOTPSecret(id),

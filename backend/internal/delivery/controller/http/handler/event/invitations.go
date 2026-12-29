@@ -1,26 +1,46 @@
 package event
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 type inviteParticipantsRequest struct {
 	Entries []struct {
-		Email     string `json:"Email"`
-		FirstName string `json:"FirstName"`
-		LastName  string `json:"LastName"`
+		Email string `json:"Email"`
+		// UserID names a person found by the people search, instead of an address.
+		UserID    uuid.UUID `json:"UserID"`
+		FirstName string    `json:"FirstName"`
+		LastName  string    `json:"LastName"`
 		// Fields prefill the participant form answers (CSV import).
 		Fields map[string]any `json:"Fields"`
 	} `json:"Entries" binding:"required"`
 	// SendEmails false creates the same invitations without sending any email
 	// (people accept on the event site). Omitted means send (the default).
 	SendEmails *bool `json:"SendEmails"`
+	// AcceptNow adds the people at once: the invitation is accepted for them and no email is sent. It is the only way
+	// to add somebody after the registration closed.
+	AcceptNow bool `json:"AcceptNow"`
+	refusedDryRun
 }
+
+// refusedDryRun: the flag an earlier page sent to the adding address to only check. It must never add people and mail
+// them, so it is refused instead of ignored; checking has its own address.
+type refusedDryRun struct {
+	DryRun bool `json:"DryRun" swaggerignore:"true"`
+}
+
+var errDryRunHere = errors.New("DryRun is not accepted here: post to the address ending in /check")
 
 // inviteParticipants godoc
 // @Summary Invite event participants by email
@@ -30,7 +50,19 @@ type inviteParticipantsRequest struct {
 // @Param body body inviteParticipantsRequest true "email addresses"
 // @Success 200 {object} response.Response{data=[]eventUseCase.ParticipantInvitationResult}
 // @Router /events/{id}/manage/participants/invitations [post]
-func (h *Handler) inviteParticipants(ctx *gin.Context) {
+func (h *Handler) inviteParticipants(ctx *gin.Context) { h.addInvitations(ctx, false) }
+
+// checkInvitations godoc
+// @Summary Check an addition: what each entry would answer, with nothing written or sent
+// @Tags events
+// @Accept json
+// @Param id path string true "event ID"
+// @Param body body inviteParticipantsRequest true "entries"
+// @Success 200 {object} response.Response{data=[]eventUseCase.ParticipantInvitationResult}
+// @Router /events/{id}/manage/participants/invitations/check [post]
+func (h *Handler) checkInvitations(ctx *gin.Context) { h.addInvitations(ctx, true) }
+
+func (h *Handler) addInvitations(ctx *gin.Context, dryRun bool) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
@@ -45,9 +77,13 @@ func (h *Handler) inviteParticipants(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if req.DryRun {
+		response.AbortWithBadRequest(ctx, errDryRunHere)
+		return
+	}
 	entries := make([]eventUseCase.ParticipantInvitationInput, 0, len(req.Entries))
 	for _, entry := range req.Entries {
-		entries = append(entries, eventUseCase.ParticipantInvitationInput{Email: entry.Email, FirstName: entry.FirstName, LastName: entry.LastName, Fields: entry.Fields})
+		entries = append(entries, eventUseCase.ParticipantInvitationInput{Email: entry.Email, UserID: entry.UserID, DryRun: dryRun, FirstName: entry.FirstName, LastName: entry.LastName, Fields: entry.Fields, AcceptNow: req.AcceptNow})
 	}
 	noEmail := req.SendEmails != nil && !*req.SendEmails
 	var results []eventUseCase.ParticipantInvitationResult
@@ -58,6 +94,18 @@ func (h *Handler) inviteParticipants(ctx *gin.Context) {
 			response.AbortWithBadRequest(ctx, parseErr)
 			return
 		}
+		// Accepting for a person is a right over participants, not only over teams.
+		if req.AcceptNow {
+			may, rightErr := rights.Can(ctx.Request.Context(), claims.UserID, rights.EventParticipantsEdit, rights.Event(eventID))
+			if rightErr != nil {
+				response.AbortWithError(ctx, rightErr)
+				return
+			}
+			if !may {
+				response.AbortWithError(ctx, participantModel.ErrParticipantAccessForbidden.Err())
+				return
+			}
+		}
 		results, err = h.useCase.InviteTeamMembers(ctx, eventID, teamID, claims.UserID, entries, noEmail)
 	} else {
 		results, err = h.useCase.InviteParticipants(ctx, eventID, claims.UserID, entries, noEmail)
@@ -65,6 +113,9 @@ func (h *Handler) inviteParticipants(ctx *gin.Context) {
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
+	}
+	if dryRun {
+		audit.Skip(ctx)
 	}
 	response.AbortWithData(ctx, results)
 }
@@ -103,6 +154,14 @@ func (h *Handler) resendInvitation(ctx *gin.Context) {
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
+	}
+	// The address is the person's, not something the caller typed: masked as everywhere without the personal-data key.
+	private, ok := h.seesPersonalData(ctx, eventID)
+	if !ok {
+		return
+	}
+	if !private {
+		result.Email = dispatchModel.MaskEmail(result.Email)
 	}
 	response.AbortWithData(ctx, invitationResendResponse{UserID: result.UserID, Email: result.Email, InvitationSentAt: result.SentAt})
 }

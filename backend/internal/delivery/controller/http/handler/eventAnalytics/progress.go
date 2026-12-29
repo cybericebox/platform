@@ -88,6 +88,9 @@ type (
 		Name   string    `json:"Name"`
 		Points int64     `json:"Points"`
 		Solved int64     `json:"Solved"`
+		// Hidden: a hidden team, listed and marked; Moderators: it is the organisers' one.
+		Hidden     bool `json:"Hidden"`
+		Moderators bool `json:"Moderators"`
 	}
 
 	matrixCellResponse struct {
@@ -253,7 +256,7 @@ func toMatrixResponse(v eventAnalyticsUseCase.MatrixView) matrixResponse {
 func toMatrixTeams(teams []eventAnalyticsUseCase.MatrixTeamView) []matrixTeamResponse {
 	out := make([]matrixTeamResponse, 0, len(teams))
 	for _, t := range teams {
-		out = append(out, matrixTeamResponse{TeamID: t.TeamID, Name: t.Name, Points: t.Points, Solved: t.Solved})
+		out = append(out, matrixTeamResponse{TeamID: t.TeamID, Name: t.Name, Points: t.Points, Solved: t.Solved, Hidden: t.Hidden, Moderators: usertext.IsOrganisersTeam(t.Name)})
 	}
 	return out
 }
@@ -294,6 +297,10 @@ func (h *Handler) exportProgressMatrix(ctx *gin.Context) {
 	}
 	_ = w.Write(header)
 	for _, team := range v.Teams {
+		// A file is the results for others: hidden teams stay out of it.
+		if team.Hidden {
+			continue
+		}
 		row := []string{csvCellText(team.Name), strconv.FormatInt(team.Points, 10), strconv.FormatInt(team.Solved, 10)}
 		for _, t := range v.Tasks {
 			c, touched := cells[key{team.TeamID, t.ChallengeID}]

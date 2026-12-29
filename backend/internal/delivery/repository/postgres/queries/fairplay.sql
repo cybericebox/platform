@@ -30,7 +30,7 @@ ON CONFLICT (event_id) DO UPDATE
 
 -- name: RefreshFairplaySubmissionFootprints :one
 -- The networks (IPv4 /24, IPv6 /48) the people of the event submitted flags from, for the submissions created after the cursor and
--- up to until. The moderators team is never counted. The cursor moves in this statement, so a retry never counts a submission twice.
+-- up to until. A hidden team (the organisers' one too) is never counted: it makes no violations. The cursor moves in this statement, so a retry never counts a submission twice.
 WITH st AS (SELECT COALESCE(max(attempts_cursor), 'epoch'::timestamptz) AS after
             FROM fairplay_scan_state s0
             WHERE s0.event_id = sqlc.arg(event_id)),
@@ -39,7 +39,7 @@ WITH st AS (SELECT COALESCE(max(attempts_cursor), 'epoch'::timestamptz) AS after
                     network(set_masklen(a.ip::inet, CASE family(a.ip::inet) WHEN 4 THEN 24 ELSE 48 END))::text AS network,
                     a.created_at
              FROM challenge_attempts a
-                      JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+                      JOIN event_teams t ON t.id = a.event_team_id AND NOT t.hidden
                       CROSS JOIN st
              WHERE a.event_id = sqlc.arg(event_id)
                AND a.ip IS NOT NULL
@@ -86,7 +86,7 @@ WITH st AS (SELECT COALESCE(max(labs_cursor), 'epoch'::timestamptz) AS after
                         l.first_seen_at,
                         l.last_seen_at
                  FROM lab_client_addresses l
-                          JOIN event_teams t ON t.id = l.event_team_id AND NOT t.moderators
+                          JOIN event_teams t ON t.id = l.event_team_id AND NOT t.hidden
                  WHERE l.event_id = sqlc.arg(event_id)),
      changed AS (SELECT DISTINCT r.user_id, r.surface, r.network
                  FROM labrows r
@@ -140,7 +140,7 @@ WITH l AS (SELECT a.user_id,
                   a.first_seen_at,
                   a.last_seen_at
            FROM lab_client_addresses a
-                    JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+                    JOIN event_teams t ON t.id = a.event_team_id AND NOT t.hidden
            WHERE a.event_id = sqlc.arg(event_id))
 SELECT x.user_id,
        x.team_id,
@@ -167,7 +167,9 @@ GROUP BY x.user_id, x.team_id, x.surface, x.network, y.network;
  FROM effective_challenge_attempts a
           JOIN team_challenges ta ON ta.id = a.team_challenge_id
           JOIN event_challenges ec ON ec.id = ta.event_challenge_id AND ec.task_type NOT IN (3, 4, 5)
+          JOIN event_teams xa ON xa.id = a.event_team_id AND NOT xa.hidden
           JOIN effective_challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND b.judged_wrong AND NOT b.automatic_correct
+          JOIN event_teams xb ON xb.id = b.event_team_id AND NOT xb.hidden
           JOIN team_challenges tb ON tb.id = b.team_challenge_id AND tb.event_challenge_id = ta.event_challenge_id
  WHERE a.event_id = sqlc.arg(event_id)
    AND a.created_at >= sqlc.arg(since)::timestamptz
@@ -186,6 +188,8 @@ UNION
           JOIN team_challenges tb ON tb.event_id = ta.event_id AND tb.event_challenge_id = ta.event_challenge_id
      AND tb.event_team_id > ta.event_team_id
           JOIN team_challenge_solves sb ON sb.team_challenge_id = tb.id
+          JOIN event_teams va ON va.id = ta.event_team_id AND NOT va.hidden
+          JOIN event_teams vb ON vb.id = tb.event_team_id AND NOT vb.hidden
  WHERE ta.event_id = sqlc.arg(event_id)
    AND sa.solved_at >= sqlc.arg(since)::timestamptz
    AND abs(extract(epoch FROM (sa.solved_at - sb.solved_at))) <= 60

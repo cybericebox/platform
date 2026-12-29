@@ -52,7 +52,7 @@ func (f fakeUseCase) GetLiveScreen(ctx context.Context, eventID uuid.UUID, token
 	}
 	opens := time.Date(2026, 10, 19, 10, 0, 0, 0, time.UTC)
 	return eventUseCase.LiveScreenView{Event: eventUseCase.EventInfoView{EventID: eventID, Name: "Screen"}, ScreenID: fakeScreenID, ScreenName: "Foyer", Layout: eventContentModel.DefaultLiveLayout(),
-		Stages: []eventUseCase.LiveScreenStageView{{Number: 1, Name: "Stage 1", OpensAt: opens, ClosesAt: opens.Add(2 * time.Hour)}}}, nil
+		Stages: []eventUseCase.LiveScreenStageView{{Number: 1, Name: "Stage 1", OpensAt: opens, ClosesAt: partEnd(opens.Add(2 * time.Hour))}}}, nil
 }
 
 func (f fakeUseCase) GetLiveScreenVersion(ctx context.Context, eventID uuid.UUID, token string) (eventUseCase.LiveScreenVersionView, error) {
@@ -325,7 +325,7 @@ func (r unpublishedResolver) ResolveEventByTag(context.Context, string, time.Tim
 	return middleware.EventTenant{EventID: r.eventID, Tag: "khctf", Public: false}, nil
 }
 
-func (unpublishedResolver) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error {
+func (unpublishedResolver) RequireViewEvent(context.Context, uuid.UUID, uuid.UUID, bool) error {
 	return errors.New("no session expected")
 }
 

@@ -172,6 +172,10 @@ func (u *EventUseCase) UpdateEventEmailTemplate(ctx context.Context, eventID uui
 	if err != nil {
 		return emailModel.EmailTemplate{}, err
 	}
+	// Somebody else wrote the template since the client read it: nothing of theirs is overwritten or given out unseen.
+	if err := eventModel.CheckExpectedVersion(ctx, template.UpdatedAt); err != nil {
+		return emailModel.EmailTemplate{}, err
+	}
 	if err := validateEventEmailTemplate(notificationTypes.NotificationType(template.NotificationType), in.Subject, in.Preheader, in.Body, in.Styling); err != nil {
 		return emailModel.EmailTemplate{}, err
 	}
@@ -229,6 +233,10 @@ func (u *EventUseCase) ResetEventEmailTemplateType(ctx context.Context, eventID 
 func (u *EventUseCase) PublishEventEmailTemplate(ctx context.Context, eventID, templateID, updatedBy uuid.UUID) (emailModel.EmailTemplate, error) {
 	template, err := u.ownedEventEmailTemplate(ctx, eventID, templateID)
 	if err != nil {
+		return emailModel.EmailTemplate{}, err
+	}
+	// Somebody else wrote the template since the client read it: nothing of theirs is overwritten or given out unseen.
+	if err := eventModel.CheckExpectedVersion(ctx, template.UpdatedAt); err != nil {
 		return emailModel.EmailTemplate{}, err
 	}
 	if err := validateEventEmailTemplate(notificationTypes.NotificationType(template.NotificationType), template.Subject, template.Preheader, template.Body, template.Styling); err != nil {
@@ -438,6 +446,10 @@ func (u *EventUseCase) UpdateEventInAppTemplate(ctx context.Context, eventID uui
 	if err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
+	// Somebody else wrote the template since the client read it: nothing of theirs is overwritten or given out unseen.
+	if err := eventModel.CheckExpectedVersion(ctx, template.UpdatedAt); err != nil {
+		return inAppModel.InAppTemplate{}, err
+	}
 	if err := validateEventInAppTemplate(notificationTypes.NotificationType(template.NotificationType), in.Title, in.Body, in.Link, in.Actions, in.TitleEn, in.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
@@ -480,6 +492,10 @@ func (u *EventUseCase) ResetEventInAppTemplateType(ctx context.Context, eventID 
 func (u *EventUseCase) PublishEventInAppTemplate(ctx context.Context, eventID, templateID, updatedBy uuid.UUID) (inAppModel.InAppTemplate, error) {
 	template, err := u.ownedEventInAppTemplate(ctx, eventID, templateID)
 	if err != nil {
+		return inAppModel.InAppTemplate{}, err
+	}
+	// Somebody else wrote the template since the client read it: nothing of theirs is overwritten or given out unseen.
+	if err := eventModel.CheckExpectedVersion(ctx, template.UpdatedAt); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	if err := validateEventInAppTemplate(notificationTypes.NotificationType(template.NotificationType), template.Title, template.Body, template.Link, template.Actions, template.TitleEn, template.BodyEn); err != nil {
@@ -637,14 +653,32 @@ func validateEventInAppTemplate(typ notificationTypes.NotificationType, title, b
 }
 
 // SendEventEmailTemplateTest queues one email of templateID (an Event row or
-// the inherited platform row) to the caller with sample variables and the
-// real Event name, tag and link (M8). It goes through the normal dispatcher,
-// so the Event sender, Event SMTP and journal apply as for participants.
-func (u *EventUseCase) SendEventEmailTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID) (string, error) {
+// the inherited platform row) to the caller with sample variables, overlaid by
+// values, and the real Event name, tag and link (M8). It goes through the
+// normal dispatcher, so the Event sender, Event SMTP and journal apply as for
+// participants.
+func (u *EventUseCase) SendEventEmailTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID, values map[string]string) (string, error) {
 	view, err := u.GetEventEmailTemplate(ctx, eventID, templateID)
 	if err != nil {
 		return "", err
 	}
+	return u.sendEventTemplateTest(ctx, eventID, templateID, userID, view.NotificationType, notificationTypes.NotificationChannelEmail, values)
+}
+
+// SendEventInAppTemplateTest puts the notification of templateID into the
+// caller's own inbox of the Event, with the same variables as the email test.
+func (u *EventUseCase) SendEventInAppTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID, values map[string]string) (string, error) {
+	view, err := u.GetEventInAppTemplate(ctx, eventID, templateID)
+	if err != nil {
+		return "", err
+	}
+	return u.sendEventTemplateTest(ctx, eventID, templateID, userID, view.NotificationType, notificationTypes.NotificationChannelInApp, values)
+}
+
+// sendEventTemplateTest sends to the caller only: the recipient is userID, and
+// values change just the variables of the type, never who the person or the
+// Event is.
+func (u *EventUseCase) sendEventTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID, notificationType string, channel notificationTypes.NotificationChannel, values map[string]string) (string, error) {
 	if u.invitationNotifier == nil {
 		return "", model.ErrPlatform.WithMessage("Notification dispatcher is not configured").Err()
 	}
@@ -656,10 +690,13 @@ func (u *EventUseCase) SendEventEmailTemplateTest(ctx context.Context, eventID, 
 	if err != nil {
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to get current user").Err()
 	}
-	typ := notificationTypes.NotificationType(view.NotificationType)
+	typ := notificationTypes.NotificationType(notificationType)
 	vars := map[string]any{}
 	for _, d := range notificationTypes.Descriptors(typ) {
 		vars[d.Name] = d.Default
+		if value, ok := values[d.Name]; ok {
+			vars[d.Name] = value
+		}
 	}
 	for key, value := range map[string]any{
 		"scope_event_id": e.ID.String(), "event_name": e.Name, "event_tag": e.Tag,
@@ -671,12 +708,12 @@ func (u *EventUseCase) SendEventEmailTemplateTest(ctx context.Context, eventID, 
 	}
 	payload := notificationPayloads.DefaultPayload{
 		Type: typ, Variables: vars,
-		Channels: []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelEmail},
+		Channels: []notificationTypes.NotificationChannel{channel},
 	}
 	if err = u.invitationNotifier.Notify(ctx, userID, payload,
 		dispatchModel.WithEventScope(eventID), dispatchModel.WithTemplateID(templateID),
-		dispatchModel.WithOverrideChannels(notificationTypes.NotificationChannelEmail)); err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to queue test email").Err()
+		dispatchModel.WithOverrideChannels(channel)); err != nil {
+		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to queue the test notification").Err()
 	}
 	return user.Email, nil
 }

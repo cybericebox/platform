@@ -40,6 +40,20 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 	if err != nil {
 		return nil, err
 	}
+	if c.v2.speaks(u.now()) {
+		// Removing or replacing the connection ends the call, an open event stream included.
+		ctx, cancel := context.WithCancel(ctx)
+		unhook := context.AfterFunc(c.life, cancel)
+		release := func() { unhook(); cancel() }
+		resp, v2Err := u.proxyV2(ctx, c.v2, user, subject, call)
+		if v2Err != nil {
+			release()
+			return nil, v2Err
+		}
+		go u.follow(ctx, c)
+		resp.Body = &releasingBody{ReadCloser: resp.Body, release: release}
+		return resp, nil
+	}
 	client, err := u.clientFor(ctx, c, user, call.Path)
 	if err != nil {
 		return nil, err

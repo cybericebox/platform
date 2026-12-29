@@ -83,7 +83,7 @@ func TestEventLiveScreenLinkIsOnePerScreen(t *testing.T) {
 
 	// Another screen of the event has a link of its own beside the first one's.
 	other, err := repo.CreateDisplay(ctx, eventContentModel.LiveDisplay{ID: uuid.Must(uuid.NewV7()), EventID: event.ID, Name: "Lobby", Layout: eventContentModel.DefaultLiveLayout(), CreatedAt: now})
-	if err != nil || other.Position != 1 {
+	if err != nil || other.Position != 2 {
 		t.Fatalf("second screen = %+v, %v", other, err)
 	}
 	if err = repo.Issue(ctx, a); err != nil {

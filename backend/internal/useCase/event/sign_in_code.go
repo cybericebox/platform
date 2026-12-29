@@ -11,6 +11,7 @@ import (
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
@@ -51,10 +52,14 @@ func (u *EventUseCase) SignInCodeEnabled(ctx context.Context, eventID uuid.UUID)
 // they opened.
 func (u *EventUseCase) SetSignInCodeEnabled(ctx context.Context, eventID uuid.UUID, enabled bool) error {
 	// The switch lives in the settings row, which an event may not have yet.
-	if _, err := u.GetEventConfig(ctx, eventID); err != nil {
+	config, err := u.GetEventConfig(ctx, eventID)
+	if err != nil {
 		return err
 	}
-	err := u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+	if enabled && config.Venue == eventConfigModel.VenueOnline {
+		return eventConfigModel.ErrSignInCodeOnline.Err()
+	}
+	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
 		codes := eventSignInRepo.New(tx.repo)
 		was, err := codes.Enabled(ctx, eventID)
 		if err != nil {
@@ -79,6 +84,17 @@ func (u *EventUseCase) SetSignInCodeEnabled(ctx context.Context, eventID uuid.UU
 		return err
 	}
 	return u.eventSessions.RevokeAllEventSessions(ctx, eventID)
+}
+
+// closeSignInCodes forgets the live codes and records that the sign-in by code went off with the event going online; the
+// switch itself is turned off by the write of the settings.
+func (u *EventUseCase) closeSignInCodes(ctx context.Context, eventID uuid.UUID) error {
+	if err := eventSignInRepo.New(u.repo).DeleteCodes(ctx, eventID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete the entry codes").Err()
+	}
+	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionSignInCodeSwitched,
+		ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID,
+		Before: eventJournalModel.Facts{"enabled": true}, After: eventJournalModel.Facts{"enabled": false}})
 }
 
 // IssueSignInCode gives a participant or invited person a new entry code. It replaces the one before and ends the

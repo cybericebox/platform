@@ -91,6 +91,8 @@ type (
 	dispatchDetailResponse struct {
 		dispatchResponse
 		Targets []targetResponse `json:"Targets"`
+		// Resendable: set in an Event journal when the failed delivery may be sent again from there.
+		Resendable bool `json:"Resendable,omitempty"`
 	}
 	keyCountResponse struct {
 		Key   string `json:"Key"`
@@ -334,15 +336,6 @@ func WriteJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, tot
 	response.AbortWithData(ctx, pagination.NewCursorPage(items, hasMore, next, total))
 }
 
-// WriteSortedJournalPage writes a page of a sorted journal; next is "" on the last one.
-func WriteSortedJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, total int64, next string) {
-	items := make([]dispatchDetailResponse, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, toDetailResponse(r))
-	}
-	response.AbortWithData(ctx, pagination.NewSortedPage(items, next, total))
-}
-
 // getDispatch godoc
 // @Summary  Get a dispatch with its targets
 // @Tags     notification-stats
@@ -379,29 +372,51 @@ func parseInt(s string, def int) int {
 
 // listDispatchesPage answers the log in the page-number mode: page, pageSize and a sort, with the total.
 func (h *Handler) listDispatchesPage(ctx *gin.Context) {
-	f, ok := parseJournalPageFilter(ctx)
+	f, page, ok := ParseJournalPage(ctx)
 	if !ok {
 		return
 	}
-	var page pagination.OffsetParams
-	if err := ctx.ShouldBindQuery(&page); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	if err := page.Validate(); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	f.Limit, f.Offset = int32(
-		page.PageSize,
-	), int32(
-		page.Offset(),
-	) //nolint:gosec // bounded by Validate
 	rows, total, err := h.useCase.ListDispatches(ctx.Request.Context(), f)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	WriteJournalOffsetPage(ctx, rows, total, page)
+}
+
+// ParseJournalPage reads the query of the page-number mode: filters, sort, page and pageSize, with the offset set.
+// It aborts with 400 and returns ok=false on invalid input. The Event journal reuses it and then forces the event.
+func ParseJournalPage(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, pagination.OffsetParams, bool) {
+	var page pagination.OffsetParams
+	f, ok := parseJournalPageFilter(ctx)
+	if !ok {
+		return f, page, false
+	}
+	if err := ctx.ShouldBindQuery(&page); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return f, page, false
+	}
+	if err := page.Validate(); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return f, page, false
+	}
+	f.Limit, f.Offset = int32(page.PageSize), int32(page.Offset()) //nolint:gosec // bounded by Validate
+	return f, page, true
+}
+
+// WriteEventJournalPage writes a page of an Event's journal: each row says whether its failed delivery may be sent again.
+func WriteEventJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, total int64, page pagination.OffsetParams) {
+	items := make([]dispatchDetailResponse, 0, len(rows))
+	for _, r := range rows {
+		item := toDetailResponse(r)
+		item.Resendable = r.EventResendable()
+		items = append(items, item)
+	}
+	response.AbortWithData(ctx, pagination.NewOffsetPage(items, total, page.Page, page.PageSize))
+}
+
+// WriteJournalOffsetPage writes a page of the page-number mode.
+func WriteJournalOffsetPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, total int64, page pagination.OffsetParams) {
 	items := make([]dispatchDetailResponse, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, toDetailResponse(r))

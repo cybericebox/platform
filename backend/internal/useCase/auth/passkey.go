@@ -492,11 +492,13 @@ func (u *AuthUseCase) PasskeySignIn(
 	ceremonyID, redirect string,
 	assertion []byte,
 	meta authModel.SessionMetadata,
-) (string, string, error) {
-	if err := u.requirePasskeys(); err != nil {
+) (sessionCookie, safeRedirect string, err error) {
+	if err = u.requirePasskeys(); err != nil {
 		return "", "", err
 	}
-	safeRedirect := u.resolveRedirect(redirect)
+	safeRedirect = u.resolveRedirect(redirect)
+	setAttemptUser, attemptDone := u.trackSignIn(attemptMethodPasskey, meta)
+	defer func() { attemptDone(err) }()
 
 	var ceremony passkeyLoginCeremony
 	if err := u.consumePasskeyCeremony(
@@ -528,6 +530,7 @@ func (u *AuthUseCase) PasskeySignIn(
 	}
 
 	// Only after the signature checked out: revealing "blocked" earlier would let anyone probe account status.
+	setAttemptUser(found.owner.ID)
 	if err = refuseBlocked(&found.owner); err != nil {
 		return "", "", err
 	}

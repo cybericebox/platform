@@ -13,7 +13,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/challengeAttemptRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
-	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
@@ -21,12 +20,12 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 	challengeAttempt "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 	"github.com/cybericebox/platform/backend/internal/model/clientip"
-	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/platform/backend/internal/model/taskAccess"
 	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 )
 
@@ -41,41 +40,19 @@ type storedChallengeSubmissionResult struct {
 // SubmitChallenge checks an answer; a refused submission (rate limit,
 // closed runtime, locked task, ...) is logged for analytics.
 func (u *EventUseCase) SubmitChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in SubmitChallengeInput) (SubmitChallengeResult, error) {
-	result, err := u.submitChallenge(ctx, eventID, userID, challengeID, in, false)
+	result, err := u.submitChallenge(ctx, eventID, userID, challengeID, in)
 	if err != nil {
-		u.recordRejectedSubmission(ctx, eventID, userID, challengeID, in.ReceivedAt, err)
+		logged := err
+		if result.taskHidden {
+			// The caller is told the task does not exist; the analytics keep that an answer came for one not shown.
+			logged = teamChallengeModel.ErrTeamChallengeTransition.Err()
+		}
+		u.recordRejectedSubmission(ctx, eventID, userID, challengeID, in.ReceivedAt, logged)
 	}
 	return result, err
 }
 
-// SubmitModeratorsChallenge submits an answer as the event's moderators team.
-// It is a normal submission of a normal (hidden) team: the attempt, solve,
-// points and hints are recorded like any team's. The moderators may test
-// tasks before the start and outside the competition window, but not once
-// the event is withdrawn or archived. The board they see is not gated by
-// prerequisites or publication.
-func (u *EventUseCase) SubmitModeratorsChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in SubmitChallengeInput) (SubmitChallengeResult, error) {
-	return u.submitChallenge(ctx, eventID, userID, challengeID, in, true)
-}
-
-// moderatorsSubmitTeam returns the moderators team for a submission and checks
-// that the event still runs: the moderators may answer before the start and
-// outside the window, but not after it is withdrawn.
-func (u *EventUseCase) moderatorsSubmitTeam(ctx context.Context, txRepo IRepository, eventID uuid.UUID, at time.Time) (uuid.UUID, error) {
-	event, err := eventRepo.New(txRepo).GetByID(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return uuid.Nil, eventModel.ErrEventNotFound.Err()
-		}
-		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
-	}
-	if event.Lifecycle.Status(at) == eventModel.LifecycleWithdrawn || event.Status(at) == eventModel.EventArchivedStatus {
-		return uuid.Nil, eventModel.ErrEventRuntimeNotOpen.Err()
-	}
-	return u.resolveModeratorsTeamInTransaction(ctx, txRepo, event)
-}
-
-func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in SubmitChallengeInput, moderators bool) (SubmitChallengeResult, error) {
+func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in SubmitChallengeInput) (SubmitChallengeResult, error) {
 	if u.uow == nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -130,23 +107,34 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		}
 		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Lab: stored.Lab}, nil
 	}
-	var teamID uuid.UUID
-	var submitAccess teamAccess
-	if moderators {
-		if teamID, err = u.moderatorsSubmitTeam(txCtx, txRepo, eventID, in.ReceivedAt); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-	} else {
-		var accessErr error
-		if submitAccess, accessErr = u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, in.ReceivedAt, participantModel.ErrParticipantAccessForbidden.Err()); accessErr != nil {
-			return SubmitChallengeResult{}, accessErr
-		}
-		teamID = submitAccess.TeamID
-		// One rule for every path, judged at the request time: a submission received before a part closes is rated
-		// even when it is processed after, and one received after the event finished is refused before any lock.
-		// ReceivedAt is stamped when the request arrived on this process while the board shows the part by the clock of the
-		// database: the two hosts keep time by NTP, so a part opens for the answer and for the display within a second of
-		// each other (not enforced here).
+	submitAccess, err := u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, in.ReceivedAt, participantModel.ErrParticipantAccessForbidden.Err())
+	if err != nil {
+		return SubmitChallengeResult{}, err
+	}
+	teamID := submitAccess.TeamID
+	// One rule for every path, judged at the request time: a submission received before a part closes is rated
+	// even when it is processed after, and one received after the event finished is refused before any lock.
+	// ReceivedAt is stamped when the request arrived on this process while the board shows the part by the clock of the
+	// database: the two hosts keep time by NTP, so a part opens for the answer and for the display within a second of
+	// each other (not enforced here).
+	decision, _, decideErr := submitAccess.task(txCtx, challengeID)
+	if decideErr != nil {
+		return SubmitChallengeResult{}, decideErr
+	}
+	if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
+		// A part not opened yet was always told as missing and is not logged.
+		return SubmitChallengeResult{taskHidden: decision.State == taskAccessModel.StateHidden && decision.Cause != taskAccessModel.CauseStageUpcoming}, refuseErr
+	}
+	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
+		return SubmitChallengeResult{}, err
+	}
+	// The row of the team is locked now, so a decision of the jury is either committed (and read here) or waits for this answer:
+	// the answer and the decision happen one after the other, and an answer taken after a decision does not count.
+	standing := submitAccess.Standing
+	if standingErr := submitAccess.refreshStanding(txCtx); standingErr != nil {
+		return SubmitChallengeResult{}, standingErr
+	}
+	if submitAccess.Standing != standing {
 		decision, _, decideErr := submitAccess.task(txCtx, challengeID)
 		if decideErr != nil {
 			return SubmitChallengeResult{}, decideErr
@@ -155,37 +143,12 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			return SubmitChallengeResult{}, refuseErr
 		}
 	}
-	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
-		return SubmitChallengeResult{}, err
-	}
-	// The row of the team is locked now, so a decision of the jury is either committed (and read here) or waits for this answer:
-	// the answer and the decision happen one after the other, and an answer taken after a decision does not count.
-	if !moderators {
-		before := submitAccess.Standing
-		if standingErr := submitAccess.refreshStanding(txCtx); standingErr != nil {
-			return SubmitChallengeResult{}, standingErr
-		}
-		if submitAccess.Standing != before {
-			decision, _, decideErr := submitAccess.task(txCtx, challengeID)
-			if decideErr != nil {
-				return SubmitChallengeResult{}, decideErr
-			}
-			if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
-				return SubmitChallengeResult{}, refuseErr
-			}
-		}
-	}
 	tc, err := teamChallengeRepo.New(txRepo).Get(txCtx, teamID, challengeID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return SubmitChallengeResult{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
 		}
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team challenge").Err()
-	}
-	if moderators {
-		if tc.EventID != eventID || !onModeratorsBoard(tc.Readiness) {
-			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-		}
 	}
 	answerKind := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot)
 	// A theory task is only read.
@@ -209,7 +172,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			return SubmitChallengeResult{}, err
 		}
 	}
-	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators); err != nil {
+	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt); err != nil {
 		return SubmitChallengeResult{}, err
 	}
 	correct, err := answerKind.Judge(tc.AnswerKey, tc.ExpectedFlag, canonicalAnswer, in.Answer)
@@ -338,22 +301,19 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 // stored. Locking the team challenge serializes concurrent submissions of one
 // challenge, so a burst cannot pass the count before any of it is recorded;
 // the earlier team admission lock also serializes the team-wide count.
-// With enforceAttemptLimit the task's flag attempt limit is checked first, on the locked row, so parallel wrong
+// The task's flag attempt limit is checked first, on the locked row, so parallel wrong
 // answers cannot pass it together; a submission refused by the rate limit is not stored and so never counts.
-// Moderators testing on their board are not limited.
-func throttleSubmission(ctx context.Context, attempts *challengeAttemptRepo.Repository, eventID, teamID, challengeID, teamChallengeID uuid.UUID, now time.Time, enforceAttemptLimit bool) error {
+func throttleSubmission(ctx context.Context, attempts *challengeAttemptRepo.Repository, eventID, teamID, challengeID, teamChallengeID uuid.UUID, now time.Time) error {
 	if _, err := attempts.LockTeamChallenge(ctx, eventID, teamID, challengeID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock team challenge").Err()
 	}
-	if enforceAttemptLimit {
-		state, err := attempts.AttemptLimit(ctx, teamChallengeID)
-		if err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to count wrong challenge attempts").Err()
-		}
-		if !state.Solved {
-			if err = challengeAttempt.CheckAttemptsLeft(state.Max, state.Wrong); err != nil {
-				return err
-			}
+	state, err := attempts.AttemptLimit(ctx, teamChallengeID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to count wrong challenge attempts").Err()
+	}
+	if !state.Solved {
+		if err = challengeAttempt.CheckAttemptsLeft(state.Max, state.Wrong); err != nil {
+			return err
 		}
 	}
 	window, err := attempts.ChallengeWindow(ctx, teamChallengeID, challengeAttempt.ChallengeRateLimit, now)

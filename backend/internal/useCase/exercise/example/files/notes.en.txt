@@ -1,0 +1,2 @@
+Notes on the example.
+The site on the server serves pages over HTTP on port 80.

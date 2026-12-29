@@ -12,6 +12,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	siteModel "github.com/cybericebox/platform/backend/internal/model/site"
 	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
@@ -36,6 +37,10 @@ type fakeInbox struct {
 	banners  []inboxModel.InAppNotification
 	scopes   []*uuid.UUID
 	pulseHit int
+}
+
+func (f *fakeInbox) InboxStamps(context.Context, []uuid.UUID) (map[uuid.UUID]string, error) {
+	return nil, nil
 }
 
 func (f *fakeInbox) InboxPulse(_ context.Context, _ uuid.UUID, scope *uuid.UUID) (inboxModel.Pulse, error) {
@@ -145,6 +150,13 @@ func TestFreezeBannerIsSynthesizedOnlyWhereItApplies(t *testing.T) {
 	r.freeze.view.BannerText = "Other text."
 	if edited := version(t, r, site, guest); edited == started {
 		t.Fatal("a changed freeze text must change the version")
+	}
+
+	// No text of the organiser: the standard one, in both languages.
+	r.freeze.view.BannerText = ""
+	list, _ = r.uc.Banners(context.Background(), site, guest)
+	if len(list.Items) != 1 || list.Items[0].Text != usertext.FreezeBanner || list.Items[0].TextEn != usertext.FreezeBannerEn {
+		t.Fatalf("standard freeze banner = %+v", list.Items)
 	}
 
 	// Staff do not get it: the use case says so through Applied.

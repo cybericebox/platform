@@ -73,7 +73,7 @@ func TestRenderAdmissionBoundsForgedCookieConcurrencyAndReleasesCancellation(t *
 			return ctx.Err()
 		}
 	}
-	policy := middleware.OriginPolicy{Hosts: cfg.Hosts, Tags: &renderTagProbe{}}
+	policy := middleware.OriginPolicy{Hosts: cfg.Hosts}
 	router := gin.New()
 	router.Use(response.WithErrorHandler, prot.RequireAPIHost, middleware.HandleCORS(policy), middleware.OriginGuardWith(policy), limiter.Anonymous)
 	h.Init(router.Group("api"))

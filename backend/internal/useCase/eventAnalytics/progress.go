@@ -163,6 +163,25 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsProgressMatrix(ctx context.Cont
 		for _, t := range view.Teams {
 			shown[t.TeamID] = true
 		}
+		// Hidden teams are in this table too, marked: the ones with something in the period, after the ranked ones.
+		unranked := map[uuid.UUID]bool{}
+		for _, c := range cells {
+			if !shown[c.TeamID] && known[c.ChallengeID] {
+				unranked[c.TeamID] = true
+			}
+		}
+		if len(unranked) > 0 {
+			listed, listErr := u.store.Teams(ctx, eventID, nil)
+			if listErr != nil {
+				return MatrixView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to read the team statistics").Err()
+			}
+			for _, t := range listed {
+				if t.Hidden && unranked[t.TeamID] {
+					view.Teams = append(view.Teams, MatrixTeamView{TeamID: t.TeamID, Name: t.Name, Solved: t.Solved, Hidden: true})
+					shown[t.TeamID] = true
+				}
+			}
+		}
 		for _, c := range cells {
 			if shown[c.TeamID] && known[c.ChallengeID] {
 				view.Cells = append(view.Cells, MatrixCellView{TeamID: c.TeamID, ChallengeID: c.ChallengeID, Attempts: c.Attempts, SolvedAt: c.SolvedAt})

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,15 +28,6 @@ var oldWords = []*regexp.Regexp{
 // «Модуль» is a word of the catalog site only; everywhere else the same thing is a «завдання» (task).
 var moduleWord = regexp.MustCompile(`(?i)модул|\bmodules?\b`)
 
-// The errors about the catalog's own objects, shown on the catalog site. The other sites carry their own texts for
-// these codes and say «завдання». Nothing else may say «модуль».
-var catalogCodes = strings.Fields(`
-	20908 20909 20910 20923 20953 20980 20981 22902 22904 23540
-	23618 30901 30902 30954 33620 40903 60957 63619 70904 70905
-	70906 70922 70948 70949 70952 70955 70956 70970 72906 73509
-	73512 73601 73609 73610 73621 73624 74301
-`)
-
 // The names of the archive format and of template variables are not words.
 var notWords = regexp.MustCompile(`exercise\.(json|yaml)|cib-exercise/[0-9.]+|\{\{[^}]*\}\}`)
 
@@ -52,8 +42,8 @@ func oldWordIn(text string) string {
 }
 
 func TestCatalogHasNoOldWords(t *testing.T) {
-	for _, name := range []string{"errors.en.json", "errors.uk.json"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "error-catalog", name))
+	for _, name := range []string{"en.json", "uk.json"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "ui", "errors", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,9 +104,10 @@ func TestTemplatesHaveNoOldWords(t *testing.T) {
 	}
 }
 
-func TestCatalogSaysModuleOnlyForCatalogObjects(t *testing.T) {
-	for _, name := range []string{"errors.en.json", "errors.uk.json"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "error-catalog", name))
+// The shared set says «module» nowhere: the sites that use the word keep their own texts over it (ui/errors/module.*).
+func TestCatalogNeverSaysModule(t *testing.T) {
+	for _, name := range []string{"en.json", "uk.json"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "ui", "errors", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +116,7 @@ func TestCatalogSaysModuleOnlyForCatalogObjects(t *testing.T) {
 			t.Fatal(err)
 		}
 		for code, text := range texts {
-			if moduleWord.MatchString(notWords.ReplaceAllString(text, " ")) && !slices.Contains(catalogCodes, code) {
+			if moduleWord.MatchString(notWords.ReplaceAllString(text, " ")) {
 				t.Errorf("%s: code %s says «module»: %s", name, code, text)
 			}
 		}
@@ -139,7 +130,7 @@ var wholeCodes = strings.Fields(`
 `)
 
 func TestCatalogSaysExerciseForTheWhole(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "error-catalog", "errors.en.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "ui", "errors", "en.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

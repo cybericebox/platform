@@ -3,8 +3,10 @@ package event
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -225,6 +227,7 @@ func (h *Handler) getEventEmailTemplate(ctx *gin.Context) {
 // @Param templateID path string true "template ID"
 // @Param body body eventEmailTemplateRequest true "template fields"
 // @Success 200 {object} response.Response{data=eventEmailTemplateResponse}
+// @Param If-Match header string false "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/notification-templates/email/{templateID} [put]
 func (h *Handler) updateEventEmailTemplate(ctx *gin.Context) {
 	actor, ok := eventTemplateActor(ctx)
@@ -292,6 +295,7 @@ func (h *Handler) resetEventEmailTemplateType(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param templateID path string true "template ID"
 // @Success 200 {object} response.Response{data=eventEmailTemplateResponse}
+// @Param If-Match header string false "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/notification-templates/email/{templateID}/publish [post]
 func (h *Handler) publishEventEmailTemplate(ctx *gin.Context) {
 	actor, ok := eventTemplateActor(ctx)
@@ -364,12 +368,40 @@ type templateTestResponse struct {
 	Recipient string `json:"Recipient"`
 }
 
+type templateTestRequest struct {
+	// Variables are sample variable values; the missing ones use the type's defaults. The recipient and the Event
+	// cannot be replaced.
+	Variables map[string]string `json:"Variables"`
+}
+
+const maxTestVariableLength = 2000
+
+var errTestVariableTooLong = errors.New("a variable is too long")
+
+// templateTestVariables reads the optional body of a template test.
+func templateTestVariables(ctx *gin.Context) (map[string]string, bool) {
+	var req templateTestRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		response.AbortWithBadRequest(ctx, err)
+		return nil, false
+	}
+	for _, value := range req.Variables {
+		if utf8.RuneCountInString(value) > maxTestVariableLength {
+			response.AbortWithBadRequest(ctx, errTestVariableTooLong)
+			return nil, false
+		}
+	}
+	return req.Variables, true
+}
+
 // @Summary Send an Event email template to yourself (sample data, real Event)
 // @Description Queues the template (Event row or inherited platform row) to the current user through the normal dispatcher: Event sender, Event SMTP with platform fallback, delivery journal.
 // @Tags events
 // @Param id path string true "event ID"
 // @Param templateID path string true "template ID"
+// @Param body body templateTestRequest false "sample variable values"
 // @Success 200 {object} response.Response{data=templateTestResponse}
+// @Failure 429 {object} response.Response "more than 10 tests of one user per minute"
 // @Router /events/{id}/manage/notification-templates/email/{templateID}/test [post]
 func (h *Handler) testEventEmailTemplate(ctx *gin.Context) {
 	actor, ok := eventTemplateActor(ctx)
@@ -380,7 +412,42 @@ func (h *Handler) testEventEmailTemplate(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	recipient, err := h.useCase.SendEventEmailTemplateTest(ctx, eventID, templateID, actor)
+	values, ok := templateTestVariables(ctx)
+	if !ok {
+		return
+	}
+	recipient, err := h.useCase.SendEventEmailTemplateTest(ctx, eventID, templateID, actor, values)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, templateTestResponse{Recipient: recipient})
+}
+
+// @Summary Put an Event in-app template into your own inbox (sample data, real Event)
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param templateID path string true "template ID"
+// @Param body body templateTestRequest false "sample variable values"
+// @Success 200 {object} response.Response{data=templateTestResponse}
+// @Failure 429 {object} response.Response "more than 10 tests of one user per minute"
+// @Router /events/{id}/manage/notification-templates/in-app/{templateID}/test [post]
+func (h *Handler) testEventInAppTemplate(ctx *gin.Context) {
+	actor, ok := eventTemplateActor(ctx)
+	if !ok {
+		return
+	}
+	eventID, templateID, ok := eventTemplateIDs(ctx)
+	if !ok {
+		return
+	}
+	values, ok := templateTestVariables(ctx)
+	if !ok {
+		return
+	}
+	recipient, err := h.useCase.SendEventInAppTemplateTest(ctx, eventID, templateID, actor, values)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -468,6 +535,7 @@ func (h *Handler) getEventInAppTemplate(ctx *gin.Context) {
 // @Param templateID path string true "template ID"
 // @Param body body eventInAppTemplateRequest true "template fields"
 // @Success 200 {object} response.Response{data=eventInAppTemplateResponse}
+// @Param If-Match header string false "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/notification-templates/in-app/{templateID} [put]
 func (h *Handler) updateEventInAppTemplate(ctx *gin.Context) {
 	actor, ok := eventTemplateActor(ctx)
@@ -535,6 +603,7 @@ func (h *Handler) resetEventInAppTemplateType(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param templateID path string true "template ID"
 // @Success 200 {object} response.Response{data=eventInAppTemplateResponse}
+// @Param If-Match header string false "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/notification-templates/in-app/{templateID}/publish [post]
 func (h *Handler) publishEventInAppTemplate(ctx *gin.Context) {
 	actor, ok := eventTemplateActor(ctx)
@@ -796,3 +865,6 @@ func (h *Handler) listEventEmailPresets(ctx *gin.Context) {
 // emailPreviewsPerMinute bounds the email previews of one user: the editors ask for one about every second while
 // someone types, never more.
 const emailPreviewsPerMinute = 120
+
+// templateTestsPerMinute bounds the test sends of one user.
+const templateTestsPerMinute = 10

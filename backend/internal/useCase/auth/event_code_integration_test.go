@@ -90,6 +90,8 @@ func (e *codeEnv) event(tag string, on bool) uuid.UUID {
 	require.NoError(e.t, err)
 	_, err = eventConfigRepo.New(e.db.Queries).Create(ctx, eventConfigModel.NewEventConfig(created.ID, now))
 	require.NoError(e.t, err)
+	// The sign-in by code is for people in the room.
+	e.exec(`UPDATE event_configs SET venue = 'onsite' WHERE event_id = $1`, created.ID)
 	if on {
 		require.NoError(e.t, e.events.SetSignInCodeEnabled(e.actor(), created.ID, true))
 	}
@@ -179,6 +181,51 @@ func TestEventCodeSignIn(t *testing.T) {
 	e.exec(`UPDATE event_participants SET status = 3 WHERE event_id = $1 AND user_id = $2`, eventID, person)
 	_, err = signInWith(e.auth, eventID, fourth, "b5", "203.0.113.1")
 	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+}
+
+// An online event has no sign-in by code: it can not be switched on, and going online ends what was open.
+func TestSignInCode_OnlineEvent(t *testing.T) {
+	e := newCodeEnv(t)
+	eventID := e.event("room", true)
+	person := e.participant(eventID)
+	cookie, err := signInWith(e.auth, eventID, e.issue(eventID, person), "b1", "203.0.113.1")
+	require.NoError(t, err)
+	unused := e.issue(eventID, e.participant(eventID))
+
+	config, err := e.events.GetEventConfig(context.Background(), eventID)
+	require.NoError(t, err)
+	save := func(venue eventConfigModel.Venue) {
+		t.Helper()
+		saved, saveErr := e.events.UpdateEventConfig(e.actor(), eventID, event.UpdateConfigInput{
+			Registration: config.Registration, ScoreboardVisibility: config.ScoreboardVisibility,
+			ParticipantsVisibility: config.ParticipantsVisibility, MaxTeamSize: config.MaxTeamSize, Venue: &venue,
+		}, e.organizer)
+		require.NoError(t, saveErr)
+		require.Equal(t, venue, saved.Venue)
+	}
+	save(eventConfigModel.VenueHybrid)
+	_, err = e.auth.OpenSession(cookie)
+	require.NoError(t, err, "a hybrid event keeps the codes")
+
+	save(eventConfigModel.VenueOnline)
+	_, err = e.auth.OpenSession(cookie)
+	require.ErrorIs(t, err, authModel.ErrAuthInvalidSession.Err())
+	enabled, err := e.events.SignInCodeEnabled(context.Background(), eventID)
+	require.NoError(t, err)
+	require.False(t, enabled)
+	require.Zero(t, e.count(`SELECT count(*) FROM event_sign_in_codes WHERE event_id = $1`, eventID))
+	_, err = signInWith(e.auth, eventID, unused, "b2", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEventSessionDisabled.Err())
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'settings.sign_in_code_updated' AND after @> '{"enabled":false}'`, eventID))
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_journal WHERE event_id = $1 AND after @> '{"venue":"online"}'`, eventID))
+
+	require.ErrorIs(t, e.events.SetSignInCodeEnabled(e.actor(), eventID, true), eventConfigModel.ErrSignInCodeOnline.Err())
+	// back in the room the switch stays off until the organizer turns it on
+	save(eventConfigModel.VenueOnSite)
+	enabled, err = e.events.SignInCodeEnabled(context.Background(), eventID)
+	require.NoError(t, err)
+	require.False(t, enabled)
+	require.NoError(t, e.events.SetSignInCodeEnabled(e.actor(), eventID, true))
 }
 
 func lower(code string) string {

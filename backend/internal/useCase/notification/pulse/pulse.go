@@ -22,6 +22,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	siteModel "github.com/cybericebox/platform/backend/internal/model/site"
 	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
@@ -51,6 +52,7 @@ type (
 	Inbox interface {
 		InboxPulse(ctx context.Context, userID uuid.UUID, scope *uuid.UUID) (inboxModel.Pulse, error)
 		ListBanners(ctx context.Context, userID uuid.UUID, scope *uuid.UUID) ([]inboxModel.InAppNotification, error)
+		InboxStamps(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]string, error)
 	}
 
 	Dependencies struct {
@@ -64,6 +66,7 @@ type (
 		freeze  Freeze
 		inbox   Inbox
 		now     func() time.Time
+		watch   *inboxWatch
 	}
 
 	// Viewer is who asks; UserID is nil for a guest.
@@ -112,7 +115,7 @@ type (
 )
 
 func New(deps Dependencies) *PulseUseCase {
-	return &PulseUseCase{banners: deps.Banners, freeze: deps.Freeze, inbox: deps.Inbox, now: time.Now}
+	return &PulseUseCase{banners: deps.Banners, freeze: deps.Freeze, inbox: deps.Inbox, now: time.Now, watch: newInboxWatch(deps.Inbox.InboxStamps)}
 }
 
 // Pulse is the cheap call: a banner version computed from the in-memory snapshot and the freeze state,
@@ -203,8 +206,13 @@ func (p *PulseUseCase) freezeBanner(ctx context.Context, eventID uuid.UUID, view
 	if err != nil {
 		return Banner{}, false, err
 	}
-	if !view.Applied || strings.TrimSpace(view.BannerText) == "" {
+	if !view.Applied {
 		return Banner{}, false, nil
+	}
+	// No text of the organiser: the standard one, as the settings preview shows it.
+	textEn := ""
+	if strings.TrimSpace(view.BannerText) == "" {
+		view.BannerText, textEn = usertext.FreezeBanner, usertext.FreezeBannerEn
 	}
 	level := eventConfigModel.FreezeBannerLevelOrDefault(view.BannerLevel)
 	var frozenAt time.Time
@@ -214,7 +222,7 @@ func (p *PulseUseCase) freezeBanner(ctx context.Context, eventID uuid.UUID, view
 	h := fnv.New64a()
 	_, _ = fmt.Fprintf(h, "%s|%s|%d", view.BannerText, level, frozenAt.UnixMilli())
 	return Banner{
-		ID: FreezeBannerIDPrefix + eventID.String(), Kind: KindSystem, Text: view.BannerText, Level: level,
+		ID: FreezeBannerIDPrefix + eventID.String(), Kind: KindSystem, Text: view.BannerText, TextEn: textEn, Level: level,
 		Version: int64(h.Sum64() & math.MaxInt64), eventScoped: true, createdAt: frozenAt,
 	}, true, nil
 }

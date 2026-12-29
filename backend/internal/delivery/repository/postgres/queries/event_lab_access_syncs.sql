@@ -21,6 +21,22 @@ SET desired_revision = event_lab_access_syncs.desired_revision + 1,
     operation_id=NULL, policy_fingerprint='', expected_group_uid='',
     updated_at = EXCLUDED.updated_at;
 
+-- name: RequestLabAccessForPassedFormDeadlines :exec
+-- A form that starts to hold the tasks at its deadline writes nothing at that moment: the teams whose access was
+-- requested last before it are asked again.
+UPDATE event_lab_access_syncs sync
+SET desired_revision = sync.desired_revision + 1,
+    operation_id = NULL, policy_fingerprint = '', expected_group_uid = '',
+    updated_at = sqlc.arg(now)
+FROM event_teams team
+         JOIN event_form_assignments assignment ON assignment.event_id = team.event_id
+WHERE sync.event_team_id = team.id
+  AND assignment.deleted_at IS NULL
+  AND assignment.blocks_enabled
+  AND assignment.after_deadline = 'block'
+  AND assignment.deadline_at <= sqlc.arg(now)
+  AND assignment.deadline_at > sync.updated_at;
+
 -- name: ListDirtyEventLabAccessSyncs :many
 WITH access_state AS (
     SELECT sync.event_team_id,
@@ -128,32 +144,28 @@ WHERE sync.event_team_id = sqlc.arg(event_team_id)
 
 -- name: ListEventLabAccessClients :many
 -- The hidden moderators team has no participant rows: its VPN clients are the
--- event owner and moderators (observers are read-only and get no client).
+-- members of it by their roles at the event (hidden_team_member).
 SELECT participant.user_id
 FROM event_participants participant
 WHERE participant.team_id = sqlc.arg(event_team_id)::uuid
   AND participant.status = 2
 UNION
-SELECT manager.subject_id
-FROM event_access_grants manager
-JOIN event_teams team ON team.event_id = manager.event_id
+SELECT member.user_id::uuid AS user_id
+FROM event_teams team
+         CROSS JOIN LATERAL hidden_team_members(team.event_id) AS member(user_id)
 WHERE team.id = sqlc.arg(event_team_id)::uuid
   AND team.moderators
-  AND manager.subject_type = 'user'
-  AND manager.role_key IN ('event_owner', 'event_moderator')
-  AND (manager.expires_at IS NULL OR manager.expires_at > now())
 ORDER BY user_id;
 
 -- name: ListEventLabAccessLabs :many
 -- A lab is open to a team's members only when the same locks as the lab link hold: the task is published, its
--- set is not detached and every prerequisite is solved by the team. The hidden moderators team tests tasks
--- before they are shown, so it keeps the readiness rule alone.
+-- set is not detached and every prerequisite is solved by the team. The hidden team of the organisers follows the same
+-- rule as every team.
 SELECT lb.lab_group_name,
        lb.lab_name,
        CASE WHEN lb.readiness = 1 AND tc.readiness = 2
  AND (lb.lab_id IS NULL OR (canonical.desired_state='Running' AND canonical.logical_closed_at IS NULL AND canonical.actual_state='Running' AND canonical.runtime_ready AND canonical.observed_revision=canonical.desired_revision))
-                AND (team.moderators
-                    OR (ec.published
+                AND (ec.published
                         AND ee.status <> 2
                         AND ee.open_mode <> 4
                         -- A staged set is reachable only while its stage is open.
@@ -166,7 +178,7 @@ SELECT lb.lab_group_name,
                                                           FROM team_challenges own
                                                           JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
                                                           WHERE own.event_team_id = tc.event_team_id
-                                                            AND own.event_challenge_id = prerequisite.prerequisite_challenge_id))))
+                                                            AND own.event_challenge_id = prerequisite.prerequisite_challenge_id)))
            THEN true ELSE false END AS available
 FROM lab_bindings lb
 LEFT JOIN event_team_labs canonical ON canonical.id=lb.lab_id
@@ -221,3 +233,23 @@ SELECT id, event_id, user_id, created_at FROM event_lab_client_drops WHERE id > 
 
 -- name: DeleteLabClientDrop :exec
 DELETE FROM event_lab_client_drops WHERE id = $1;
+
+-- name: IsHiddenTeamMember :one
+SELECT hidden_team_member(sqlc.arg(event_id)::uuid, sqlc.arg(user_id)::uuid)::boolean;
+
+-- name: ApplyExpiredHiddenTeamAccess :exec
+-- A grant that ran out writes nothing: the pass of the lab access finds the events where that happened since the clients
+-- of the hidden team were last asked for, or where a person who is no member any more still has a stored config.
+SELECT hidden_team_access_changed(team.event_id)
+FROM event_teams team
+         JOIN events e ON e.id = team.event_id AND e.infrastructure_allowed
+         LEFT JOIN event_lab_access_syncs sync ON sync.event_team_id = team.id
+WHERE team.moderators
+  AND (EXISTS (SELECT 1 FROM event_access_grants g
+               WHERE g.event_id = team.event_id AND g.expires_at <= now()
+                 AND g.expires_at > COALESCE(sync.updated_at, '-infinity'::timestamptz))
+    OR EXISTS (SELECT 1 FROM user_vpn_configs c
+               WHERE c.scope = 'event' AND c.scope_ref = team.event_id
+                 AND NOT hidden_team_member(team.event_id, c.user_id)
+                 AND NOT EXISTS (SELECT 1 FROM event_participants p
+                                 WHERE p.event_id = team.event_id AND p.user_id = c.user_id AND p.status = 2)));

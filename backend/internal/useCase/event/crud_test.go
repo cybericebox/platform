@@ -435,11 +435,12 @@ func TestUpdateEventLifecycle_WritesCanonicalRuntime(t *testing.T) {
 		AvailableFrom: publishAt, ArchiveAt: pgtype.Timestamptz{Time: startAt.AddDate(1, 0, 0), Valid: true},
 		CreatedAt: updatedAt, UpdatedAt: pgtype.Timestamptz{Time: updatedAt, Valid: true},
 	}
-	q.EXPECT().GetEventByID(gomock.Any(), id).Return(row, nil)
+	// The publication gate reads the event again after a save that publishes at once.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(row, nil).MinTimes(1)
 	q.EXPECT().GetEventConfig(gomock.Any(), id).Return(postgres.EventConfig{
 		EventID: id, Participation: pgtype.Int2{Int16: 1, Valid: true},
 	}, nil)
-	q.EXPECT().ListEventStages(gomock.Any(), id).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), id).Return([]postgres.EventStage{{ID: uuid.Must(uuid.NewV7()), EventID: id, OpensAt: startAt}}, nil).AnyTimes()
 	q.EXPECT().UpdateEventLifecycle(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error) {
 			if arg.ID != id || arg.JoinPolicy != int16(eventModel.JoinPolicyRolling) {
@@ -455,7 +456,7 @@ func TestUpdateEventLifecycle_WritesCanonicalRuntime(t *testing.T) {
 		})
 
 	view, err := uc.UpdateEventLifecycle(context.Background(), id, event.UpdateLifecycleInput{
-		JoinPolicy: eventModel.JoinPolicyRolling, PublishAt: publishAt, StartAt: startAt,
+		JoinPolicy: eventModel.JoinPolicyRolling, PublishAt: publishAt,
 	}, updatedBy)
 	if err != nil {
 		t.Fatalf("UpdateEventLifecycle: %v", err)
@@ -474,9 +475,10 @@ func TestUpdateEventLifecycle_RequiresParticipation(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), id).Return(postgres.Event{
 		ID: id, CreatedAt: time.Now(), AvailableFrom: time.Now(),
 	}, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), id).Return(nil, nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), id).Return(postgres.EventConfig{EventID: id}, nil)
 	_, err := uc.UpdateEventLifecycle(context.Background(), id, event.UpdateLifecycleInput{
-		PublishAt: publish, StartAt: publish.Add(time.Hour),
+		PublishAt: publish, FirstPart: &event.FirstPartInput{OpensAt: publish.Add(time.Hour)},
 	}, uuid.Must(uuid.NewV7()))
 	if !errors.Is(err, eventConfigModel.ErrParticipationRequired.Err()) {
 		t.Fatalf("publication without participation should be rejected, got %v", err)
@@ -493,8 +495,9 @@ func TestUpdateEventLifecycle_CannotMovePublicationAfterItHappened(t *testing.T)
 		ID: id, Tag: "summer", Name: "Summer", CreatedAt: created, AvailableFrom: created,
 		LifecycleConfigured: true, PublishAt: created, StartAt: created.Add(time.Hour),
 	}, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), id).Return(nil, nil)
 	_, err := uc.UpdateEventLifecycle(context.Background(), id, event.UpdateLifecycleInput{
-		PublishAt: time.Now().Add(time.Hour), StartAt: time.Now().Add(2 * time.Hour),
+		PublishAt: time.Now().Add(time.Hour), FirstPart: &event.FirstPartInput{OpensAt: time.Now().Add(2 * time.Hour)},
 	}, uuid.Must(uuid.NewV7()))
 	if !errors.Is(err, eventModel.ErrEventLifecycleInvalid.Err()) {
 		t.Fatalf("publication time must remain fixed after publication, got %v", err)

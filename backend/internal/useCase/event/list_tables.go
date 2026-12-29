@@ -17,8 +17,8 @@ import (
 // key must be a form field key (no "@" prefix). Sorting "@team" orders by
 // the team name.
 var (
-	participantTableColumns = map[string]bool{"@name": true, "@email": true, "@pseudonym": true, "@status": true, "@invitation": true, "@team": true, "@date": true, "@missing": true, "@lastSeen": true, "@lastLab": true}
-	teamTableColumns        = map[string]bool{"@name": true, "@captain": true, "@captainPending": true, "@members": true, "@status": true, "@created": true, "@pending": true, "@missing": true}
+	participantTableColumns = map[string]bool{"@name": true, "@email": true, "@pseudonym": true, "@status": true, "@invitation": true, "@team": true, "@date": true, "@missing": true, "@lastSeen": true, "@lastLab": true, "@state": true, "@inTeam": true, "@attention": true}
+	teamTableColumns        = map[string]bool{"@name": true, "@captain": true, "@captainPending": true, "@members": true, "@status": true, "@created": true, "@pending": true, "@missing": true, "@attention": true}
 	participantSortAliases  = map[string]string{"@team": "@teamName"}
 )
 

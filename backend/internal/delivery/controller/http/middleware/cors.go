@@ -38,7 +38,7 @@ func HandleCORSMiddleWare(hosts config.HostsConfig) gin.HandlerFunc {
 	return HandleCORS(OriginPolicy{Hosts: hosts})
 }
 
-// HandleCORS is HandleCORSMiddleWare over an explicit policy (with the event tag check).
+// HandleCORS is HandleCORSMiddleWare over an explicit policy.
 func HandleCORS(policy OriginPolicy) gin.HandlerFunc {
 	hosts := policy.Hosts
 	return func(ctx *gin.Context) {
@@ -71,21 +71,6 @@ func HandleCORS(policy OriginPolicy) gin.HandlerFunc {
 				Str("method", ctx.Request.Method).
 				Str("path", ctx.Request.URL.Path).
 				Msg("CORS: origin rejected (403) — not on the platform domain allowlist")
-			if !render && policy.UnknownEventSite(ctx.Request.Context(), origin) {
-				// The event of this site is gone: a missing tenant is 404 everywhere, never a 403 that
-				// tells it apart from an unpublished event. The site is a well-formed subdomain of our own
-				// event domain (served by us), so its origin is echoed: the browser must be able to READ the
-				// 404, or the frontend sees a network error and never learns the event does not exist. The
-				// origin gets nothing beyond that: every request but the preflight ends in this 404.
-				setCORSHeaders(ctx, origin)
-				if ctx.Request.Method == http.MethodOptions {
-					setPreflightHeaders(ctx)
-					response.AbortWithNoContent(ctx)
-					return
-				}
-				response.AbortWithNotFound(ctx)
-				return
-			}
 			response.AbortWithForbidden(ctx)
 			return
 		}

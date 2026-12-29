@@ -32,6 +32,7 @@ import (
 	platformAnalyticsHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/platformAnalytics"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/platformSettings"
 	resourceCalendarHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/resourceCalendar"
+	signalsHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/signals"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/user"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
@@ -70,6 +71,7 @@ type (
 		fairplayHandler.IUseCase
 		dashboardHandler.IUseCase
 		errorJournalHandler.IUseCase
+		signalsHandler.IUseCase
 		mailHandler.IUseCase
 		imageRegistryHandler.IUseCase
 		assistantHandler.IUseCase
@@ -83,13 +85,7 @@ type (
 		// middleware.ResolveEventTenant from this and h.domain, rather than
 		// threading the middleware in from controller.go.
 		ResolveEventByTag(ctx context.Context, tag string, now time.Time) (eventUseCase.EventTenantView, error)
-
-		// EventTagExists and SetTagListener back the browser origin allow-list:
-		// an event site is allowed while its event exists (archived included),
-		// and the listener drops cached answers when an event is created,
-		// deleted or retagged.
-		EventTagExists(ctx context.Context, tag string) (bool, error)
-		SetTagListener(l eventUseCase.TagListener)
+		RequireViewEvent(ctx context.Context, eventID, userID uuid.UUID, open bool) error
 	}
 
 	// Protector is the subset of the protection middleware the handler aggregator needs.
@@ -103,6 +99,10 @@ type (
 		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 		// RequireStepUp asks a recent confirmation for a grant, role, group or owner change (spec §6.6).
 		RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
+		// StreamSession is the check an open stream repeats on its session.
+		StreamSession(ctx *gin.Context) func(context.Context) bool
+		// Allows says whether the rights of a user open a read now; a stream asks it for each name it grants.
+		Allows(ctx context.Context, userID uuid.UUID, path string, decl authz.Decl, param func(string) string) (bool, error)
 	}
 )
 
@@ -128,11 +128,14 @@ func (h *Handler) Init(router *gin.Engine) {
 		user.NewUserAPIHandler(h.useCase, h.prot).Init(baseAPI)
 
 		// The site of a request (pulse, banners, inbox): the site query parameter, else the Origin.
-		site := middleware.NewSiteResolver(h.cfg.Hosts, func(ctx context.Context, tag string) (uuid.UUID, error) {
+		site := middleware.NewSiteResolver(h.cfg.Hosts, func(ctx context.Context, tag string) (middleware.SiteEvent, error) {
 			tenant, err := h.useCase.ResolveEventByTag(ctx, tag, time.Now())
-			return tenant.EventID, err
+			return middleware.SiteEvent{ID: tenant.EventID, Public: tenant.Public, Open: tenant.Open}, err
+		}, func(ctx context.Context, eventID, userID uuid.UUID, open bool) error {
+			return h.useCase.RequireViewEvent(ctx, eventID, userID, open)
 		}).ResolveSite()
 		notification.NewNotificationsAPIHandler(h.useCase, h.prot, site).Init(baseAPI)
+		signalsHandler.New(h.useCase, h.prot, site).Init(baseAPI)
 		messagingHandler.NewMessagingAPIHandler(h.useCase, h.prot).Init(baseAPI)
 
 		exerciseHandler.NewExerciseAPIHandler(h.useCase, h.prot).Init(baseAPI)
@@ -156,7 +159,8 @@ func (h *Handler) Init(router *gin.Engine) {
 		// built here (not threaded from controller.go) since the aggregator
 		// already holds both the use case and the apex domain.
 		resolveTenant := middleware.ResolveEventTenant(middleware.NewEventTenantResolver(h.useCase), h.cfg.Hosts)
-		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).WithSignInByCode(h.useCase, h.prot.AuthenticateEventSession).Init(baseAPI, resolveTenant)
+		resolveSite := middleware.ResolveEventSiteUngated(middleware.NewEventTenantResolver(h.useCase), h.cfg.Hosts)
+		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).WithSignInByCode(h.useCase, h.prot.AuthenticateEventSession, resolveSite).WithOpening(h.cfg.Hosts).Init(baseAPI, resolveTenant)
 		eventselfHandler.NewEventRenderAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI)
 
 		authHandler.NewAuthAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI, baseAPI)

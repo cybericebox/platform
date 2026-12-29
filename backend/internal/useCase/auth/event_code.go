@@ -25,6 +25,8 @@ type EventCodeSignIn struct {
 	// Browser names the browser (its own random cookie) and Address is the client's address; both only count tries.
 	Browser, Address string
 	Meta             authModel.SessionMetadata
+	// Hidden: the event lets no visitor in (or there is none), so "codes are off" is answered as a wrong code.
+	Hidden bool
 }
 
 // EventCodeSignInEnabled reports whether the event takes entry codes.
@@ -47,7 +49,10 @@ func (u *AuthUseCase) SignInWithEventCode(ctx context.Context, in EventCodeSignI
 		return "", err
 	}
 	if !enabled {
-		return "", authModel.ErrAuthEventSessionDisabled.Err()
+		if !in.Hidden {
+			return "", authModel.ErrAuthEventSessionDisabled.Err()
+		}
+		in.Code = "" // no code can match; the try is counted as a wrong one
 	}
 	if len(u.entryKeys) == 0 {
 		return "", model.ErrPlatform.WithMessage("Sign-in by code has no key").Err()

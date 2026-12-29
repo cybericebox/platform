@@ -98,6 +98,7 @@ func toRatingPreviewTeams(items []eventUseCase.RatingPreviewTeamView) []ratingPr
 // @Param from query string false "event (default) or the ID of a part"
 // @Param top query int false "the first N places"
 // @Param min_rating query number false "every team with this rating or more (0..100)"
+// @Param took_part query bool false "the teams that sent an answer in the part from (no top or min_rating)"
 // @Success 200 {object} response.Response{data=ratingPreviewResponse}
 // @Router /events/{id}/manage/stages/{stageID}/teams/preview [get]
 func (h *Handler) previewStageTeams(ctx *gin.Context) {
@@ -130,6 +131,7 @@ func (h *Handler) previewStageTeams(ctx *gin.Context) {
 		}
 		in.MinRating = &value
 	}
+	in.TookPart = ctx.Query("took_part") == "true"
 	v, err := h.useCase.PreviewStageTeamsFromRating(ctx, eventID, stageID, in)
 	if err != nil {
 		response.AbortWithError(ctx, err)

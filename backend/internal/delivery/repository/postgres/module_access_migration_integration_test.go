@@ -26,6 +26,9 @@ func TestModuleAccessMigrationKeepsWhatEventsHad(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _, _ = m.Close() }()
 	require.NoError(t, m.Migrate(314))
+	// The event is written by today's queries, which name the column of a later migration.
+	rtExec(t, db, `ALTER TABLE events ADD COLUMN publish_held_at timestamptz`)
+	rtExec(t, db, `ALTER TABLE events ADD COLUMN publish_unchecked boolean NOT NULL DEFAULT false`)
 
 	author, organiser := mustSeedUser(t, db, "module-author@test.test"), mustSeedUser(t, db, "module-organiser@test.test")
 	event := mustSeedEventForParticipants(t, db, "modmig")

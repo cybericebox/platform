@@ -34,6 +34,9 @@ type CreateEventInput struct {
 	// CopyFromEventID, when set, copies the settings, theme, pages, organizers and task sets of that event (never
 	// participants, teams, invitations, results, stands, the reservation or analytics).
 	CopyFromEventID uuid.UUID
+	// Registration is the type of the event: closed (the default of a new one), or public with approval or open. Nil on
+	// a copy keeps the source's.
+	Registration *eventConfigModel.Registration
 }
 
 type UpdateEventInput struct {
@@ -43,18 +46,26 @@ type UpdateEventInput struct {
 	ArchiveAt     time.Time
 }
 
-// UpdateLifecycleInput is the event-local runtime configuration. Its timing
-// rules are validated by eventModel.NewLifecycle before persistence.
+// UpdateLifecycleInput is the event-local runtime configuration: publication, closing (nil: never) and, on the first
+// save, the first part. The start and the end of the event are those of its parts.
 type UpdateLifecycleInput struct {
 	JoinPolicy eventModel.JoinPolicy
 	PublishAt  time.Time
-	StartAt    time.Time
-	FinishAt   *time.Time
 	WithdrawAt *time.Time
-	// StartMode, CountdownSeconds and ReadyBy are the start by the button: left out they keep their value.
-	StartMode        *eventModel.StartMode
+	// ReadyBy left out keeps its value.
+	ReadyBy OptionalTime
+	// FirstPart is required while the event has no part and refused afterwards.
+	FirstPart *FirstPartInput
+}
+
+// FirstPartInput is the first part of an event.
+type FirstPartInput struct {
+	Name     string
+	OpensAt  time.Time
+	ClosesAt *time.Time
+	// StartMode and CountdownSeconds are the start by the button; a nil countdown is the default.
+	StartMode        eventModel.StartMode
 	CountdownSeconds *int
-	ReadyBy          OptionalTime
 }
 
 type ConfigureParticipantFormInput struct {
@@ -153,12 +164,21 @@ type UpdateConfigInput struct {
 	MaxTeamSize            int32
 	MinTeamSize            *int32
 	MaxTeams               *int32
+	// ConfirmedTeamsLosing is the number of ready teams the caller agreed to leave outside new size limits.
+	ConfirmedTeamsLosing *int32
+	// CaptainsMessage, when set, is the organiser's text sent to the captains of the teams this change leaves outside
+	// the limits.
+	CaptainsMessage *string
 	// AllowPseudonyms nil keeps the current value (older clients omit it).
 	AllowPseudonyms *bool
 	// BoardView nil keeps the current value: how the participant board is drawn (list or tiles).
 	BoardView *eventConfigModel.BoardView
+	// Venue nil keeps the current value: online, onsite or hybrid.
+	Venue *eventConfigModel.Venue
 	// ShowDifficulty nil keeps the current value.
 	ShowDifficulty *bool
+	// ShowTags nil keeps the current value.
+	ShowTags *bool
 	// ShowPartNamesBeforeOpen nil keeps the current value.
 	ShowPartNamesBeforeOpen *bool
 	// HintChargeMode nil keeps the current value.
@@ -184,6 +204,10 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 	showDifficulty := current.ShowDifficulty
 	if in.ShowDifficulty != nil {
 		showDifficulty = *in.ShowDifficulty
+	}
+	showTags := current.ShowTags
+	if in.ShowTags != nil {
+		showTags = *in.ShowTags
 	}
 	hintChargeMode := current.HintChargeMode
 	if in.HintChargeMode != nil {
@@ -214,6 +238,7 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 		MaxTeams:               in.MaxTeams,
 		AllowPseudonyms:        allowPseudonyms,
 		ShowDifficulty:         showDifficulty,
+		ShowTags:               showTags,
 		HintChargeMode:         hintChargeMode,
 		MaxFlagAttempts:        maxFlagAttempts,
 		Countdown:              countdown,
@@ -260,6 +285,8 @@ type UpdateManagedTeamInput struct {
 	Hidden bool
 	// Fields nil keeps the team's extra field answers unchanged.
 	Fields map[string]any
+	// Unseen are the questions the organizer does not see: their stored answers stay.
+	Unseen map[string]bool
 }
 
 type ListSolutionAttemptsFilter struct {
@@ -269,6 +296,9 @@ type ListSolutionAttemptsFilter struct {
 	ChallengeID   *uuid.UUID
 	Correct       *bool
 	FromAt, ToAt  *time.Time
+	// Search is a part of a name (team, person, task) or, with SearchAnswers, of the answer.
+	Search        string
+	SearchAnswers bool
 	Cursor        uuid.UUID
 	PageSize      int
 	// SortBy "" keeps the newest-first list with its id cursor; a column sorts the list and pages it with SortCursor.

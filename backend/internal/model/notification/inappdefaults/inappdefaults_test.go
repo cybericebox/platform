@@ -45,7 +45,10 @@ func TestDefaults_TitlesMatchEmailHeadings(t *testing.T) {
 	// emaildefaults holds the heading as the first heading node of the body.
 	for _, tpl := range emaildefaults.All(emaildefaults.UK) {
 		for _, in := range inappdefaults.All(inappdefaults.UK) {
-			if in.Type == tpl.Type {
+			// The inbox copy of an accepted invitation goes only to who an organiser added; the letter, off unless
+			// switched on, is the one of accepting.
+			// The notice about an empty board has its heading in a variable: two wordings, before and after the start.
+			if in.Type == tpl.Type && in.Type != "participant.invitation.accepted" && in.Type != "event.modules.none_visible" {
 				require.Contains(t, string(tpl.Body), `"`+in.Title+`"`, tpl.Type)
 			}
 		}

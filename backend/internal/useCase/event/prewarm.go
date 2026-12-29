@@ -289,7 +289,7 @@ func (u *EventUseCase) eventPrewarmPlan(ctx context.Context, eventID uuid.UUID, 
 func (u *EventUseCase) planTopologyPrewarm(ctx context.Context, eventID uuid.UUID, topology exerciseModel.Topology, b *prewarmPlanBuilder) error {
 	topology.Devices = slices.DeleteFunc(slices.Clone(topology.Devices), func(d exerciseModel.Device) bool { return d.Image == "" })
 	for attempt := 0; attempt < 2 && topology.HasLab(); attempt++ {
-		prepared, err := u.prepareEventLabImages(ctx, eventID, topology)
+		prepared, err := u.prepareEventLabImages(ctx, topology)
 		if err == nil {
 			b.add(topology, prepared.Topology, prepared.Credentials)
 			return nil

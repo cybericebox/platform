@@ -76,12 +76,31 @@ func (p ScoringProfile) ValidateFor(lifecycle Lifecycle) error {
 		return invalid
 	}
 	if (p.Mode == ScoringPopularityCurve || p.Mode == ScoringFirstSolvesLadder) && lifecycle.JoinPolicy != JoinPolicyLockedAtStart {
-		return invalid
+		return ErrEventScoringNeedsLockedJoin.Err()
 	}
 	if p.Mode == ScoringTimeDecay && lifecycle.FinishAt == nil {
-		return invalid
+		return ErrEventScoringNeedsPartEnd.Err()
 	}
 	return nil
+}
+
+// ValidateParts checks what the profile needs from the parts: time decay runs to an end, so the last part must have one
+// (the closing of the event is not an end of the game to measure against).
+func (p ScoringProfile) ValidateParts(stages []Stage) error {
+	if p.Mode != ScoringTimeDecay {
+		return nil
+	}
+	ordered := sortedStages(stages)
+	if len(ordered) > 0 && ordered[len(ordered)-1].ClosesAt == nil {
+		return ErrEventScoringNeedsPartEnd.Err()
+	}
+	return nil
+}
+
+// LastPartOpen reports whether the last part has no end.
+func LastPartOpen(stages []Stage) bool {
+	ordered := sortedStages(stages)
+	return len(ordered) > 0 && ordered[len(ordered)-1].ClosesAt == nil
 }
 
 func (p ScoringProfile) AwardPopularity(max, solves, population int32) int32 {

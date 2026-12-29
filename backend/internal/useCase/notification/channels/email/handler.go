@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model/notification"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
+	"github.com/cybericebox/platform/backend/internal/model/notification/owntext"
 	"github.com/cybericebox/platform/backend/internal/model/notification/types"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
@@ -87,6 +88,12 @@ func (h *Handler) Handle(
 		}
 		if templateID != nil && tmpl.NotificationType != string(t) {
 			return notificationModel.ErrTemplateNotFound.Err()
+		}
+	}
+	// The author's own words for this one sending take the place of the ready text.
+	if text, _ := vars[owntext.Variable].(string); text != "" {
+		if tmpl.Body, err = owntext.Email(tmpl.Body, text, notificationTypes.KeptVariables(t)...); err != nil {
+			return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 		}
 	}
 	presetList, err := h.templates.ListPresets(ctx)

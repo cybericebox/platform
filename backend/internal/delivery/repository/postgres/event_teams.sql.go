@@ -81,7 +81,7 @@ FROM event_teams
          CROSS JOIN LATERAL (SELECT event_teams.extra_fields || jsonb_build_object(
                                         '@name', event_teams.name,
                                         -- An observer (hide_emails) filters and sorts by the address masked, as it is shown.
-                                        '@captain', (SELECT btrim(captain.first_name || ' ' || captain.last_name || ' ' ||
+                                        '@captain', (SELECT btrim(concat_ws(' ', event_shown_name(event_teams.event_id, captain.id, captain.first_name), event_shown_name(event_teams.event_id, captain.id, captain.last_name)) || ' ' ||
                                                                   CASE WHEN $1::boolean
                                                                            THEN event_mask_email(captain.email)
                                                                        ELSE captain.email END)
@@ -102,6 +102,11 @@ FROM event_teams
                                                        ELSE 'notAdmitted' END,
                                         '@created', event_teams.created_at,
                                         '@missing', event_teams.fields_missing > 0,
+                                        -- «With a problem»: not let in by hand, and short of people or not admitted.
+                                        '@attention', NOT event_teams.admitted_manually
+                                            AND (event_teams.member_count < COALESCE(event_min_team_size(event_teams.event_id), 1)
+                                                OR NOT event_team_admitted(event_teams.event_id, event_teams.individual, event_teams.admitted_manually,
+                                                                           event_teams.admission_locked, event_teams.member_count)),
                                         '@pending', EXISTS (SELECT 1
                                                             FROM event_participants invitee
                                                             WHERE invitee.event_id = event_teams.event_id
@@ -110,7 +115,16 @@ FROM event_teams
                                                               AND invitee.invited_team_id = event_teams.id)) AS doc) listed
 WHERE event_teams.event_id = $2
   AND NOT event_teams.moderators
-  AND ($3::text = '' OR event_teams.name ILIKE '%' || $3::text || '%')
+  -- A team is found by its name and by its people, invited ones by their address only.
+  AND ($3::text = '' OR event_teams.name ILIKE '%' || $3::text || '%'
+    OR EXISTS (SELECT 1
+               FROM event_participants member
+                        JOIN users person ON person.id = member.user_id
+               WHERE member.event_id = event_teams.event_id
+                 AND CASE WHEN member.invited AND member.status = 1 THEN member.invited_team_id ELSE member.team_id END = event_teams.id
+                 AND ((NOT $1::boolean AND person.email ILIKE '%' || $3::text || '%')
+                   OR (NOT (member.invited AND member.status = 1)
+                       AND concat_ws(' ', event_shown_name(member.event_id, member.user_id, person.first_name), event_shown_name(member.event_id, member.user_id, person.last_name)) ILIKE '%' || $3::text || '%'))))
   AND event_answers_match_all(listed.doc, $4::jsonb)
 `
 
@@ -224,46 +238,6 @@ func (q *Queries) DeleteEventTeam(ctx context.Context, arg DeleteEventTeamParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const formAllEventTeams = `-- name: FormAllEventTeams :many
-UPDATE event_teams
-SET formed_at  = $1,
-    formed_by  = $2,
-    updated_at = $1
-WHERE event_id = $3
-  AND formed_at IS NULL
-  AND NOT moderators
-  AND NOT individual
-RETURNING id
-`
-
-type FormAllEventTeamsParams struct {
-	FormedAt pgtype.Timestamptz `json:"formed_at"`
-	FormedBy uuid.NullUUID      `json:"formed_by"`
-	EventID  uuid.UUID          `json:"event_id"`
-}
-
-// The organizers fix every regular team of the event at once. Individual,
-// moderators and already formed teams are left alone, so a repeat is a no-op.
-func (q *Queries) FormAllEventTeams(ctx context.Context, arg FormAllEventTeamsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, formAllEventTeams, arg.FormedAt, arg.FormedBy, arg.EventID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const formEventTeam = `-- name: FormEventTeam :execrows
@@ -639,6 +613,53 @@ func (q *Queries) ListEventTeams(ctx context.Context, arg ListEventTeamsParams) 
 	return items, nil
 }
 
+const listEventTeamsLosingAdmission = `-- name: ListEventTeamsLosingAdmission :many
+SELECT name, member_count, captain_id
+FROM event_teams
+WHERE event_id = $1
+  AND NOT moderators
+  AND NOT individual
+  AND NOT admitted_manually
+  AND NOT admission_locked
+  AND event_team_admitted(event_id, individual, admitted_manually, admission_locked, member_count)
+  AND (member_count < $2::integer OR member_count > $3::integer)
+ORDER BY name, id
+`
+
+type ListEventTeamsLosingAdmissionParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	MinTeamSize int32     `json:"min_team_size"`
+	MaxTeamSize int32     `json:"max_team_size"`
+}
+
+type ListEventTeamsLosingAdmissionRow struct {
+	Name        string    `json:"name"`
+	MemberCount int32     `json:"member_count"`
+	CaptainID   uuid.UUID `json:"captain_id"`
+}
+
+// The teams that are ready by their size now and would not be with the new limits. A manual admission and a team that
+// already competed are not touched by the limits. Read before the new limits are written.
+func (q *Queries) ListEventTeamsLosingAdmission(ctx context.Context, arg ListEventTeamsLosingAdmissionParams) ([]ListEventTeamsLosingAdmissionRow, error) {
+	rows, err := q.db.Query(ctx, listEventTeamsLosingAdmission, arg.EventID, arg.MinTeamSize, arg.MaxTeamSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventTeamsLosingAdmissionRow{}
+	for rows.Next() {
+		var i ListEventTeamsLosingAdmissionRow
+		if err := rows.Scan(&i.Name, &i.MemberCount, &i.CaptainID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventTeamsTable = `-- name: ListEventTeamsTable :many
 SELECT event_teams.id, event_teams.event_id, event_teams.name, event_teams.join_code, event_teams.captain_id, event_teams.hidden, event_teams.member_count, event_teams.created_at, event_teams.updated_at, event_teams.extra_fields, event_teams.individual, event_teams.admitted_manually, event_teams.admission_locked, event_teams.moderators, event_teams.join_code_expires_at, event_teams.fields_missing, event_teams.formed_at, event_teams.formed_by, event_teams.suspended_at, event_teams.excluded_at, event_teams.hidden_before_exclusion, event_teams.admitted_at, event_teams.sensitive_changed_at, event_teams.erased_keys,
        event_team_admitted(event_teams.event_id, event_teams.individual, event_teams.admitted_manually,
@@ -647,7 +668,7 @@ FROM event_teams
          CROSS JOIN LATERAL (SELECT event_teams.extra_fields || jsonb_build_object(
                                         '@name', event_teams.name,
                                         -- An observer (hide_emails) filters and sorts by the address masked, as it is shown.
-                                        '@captain', (SELECT btrim(captain.first_name || ' ' || captain.last_name || ' ' ||
+                                        '@captain', (SELECT btrim(concat_ws(' ', event_shown_name(event_teams.event_id, captain.id, captain.first_name), event_shown_name(event_teams.event_id, captain.id, captain.last_name)) || ' ' ||
                                                                   CASE WHEN $1::boolean
                                                                            THEN event_mask_email(captain.email)
                                                                        ELSE captain.email END)
@@ -668,6 +689,11 @@ FROM event_teams
                                                        ELSE 'notAdmitted' END,
                                         '@created', event_teams.created_at,
                                         '@missing', event_teams.fields_missing > 0,
+                                        -- «With a problem»: not let in by hand, and short of people or not admitted.
+                                        '@attention', NOT event_teams.admitted_manually
+                                            AND (event_teams.member_count < COALESCE(event_min_team_size(event_teams.event_id), 1)
+                                                OR NOT event_team_admitted(event_teams.event_id, event_teams.individual, event_teams.admitted_manually,
+                                                                           event_teams.admission_locked, event_teams.member_count)),
                                         '@pending', EXISTS (SELECT 1
                                                             FROM event_participants invitee
                                                             WHERE invitee.event_id = event_teams.event_id
@@ -676,7 +702,16 @@ FROM event_teams
                                                               AND invitee.invited_team_id = event_teams.id)) AS doc) listed
 WHERE event_teams.event_id = $2
   AND NOT event_teams.moderators
-  AND ($3::text = '' OR event_teams.name ILIKE '%' || $3::text || '%')
+  -- A team is found by its name and by its people, invited ones by their address only.
+  AND ($3::text = '' OR event_teams.name ILIKE '%' || $3::text || '%'
+    OR EXISTS (SELECT 1
+               FROM event_participants member
+                        JOIN users person ON person.id = member.user_id
+               WHERE member.event_id = event_teams.event_id
+                 AND CASE WHEN member.invited AND member.status = 1 THEN member.invited_team_id ELSE member.team_id END = event_teams.id
+                 AND ((NOT $1::boolean AND person.email ILIKE '%' || $3::text || '%')
+                   OR (NOT (member.invited AND member.status = 1)
+                       AND concat_ws(' ', event_shown_name(member.event_id, member.user_id, person.first_name), event_shown_name(member.event_id, member.user_id, person.last_name)) ILIKE '%' || $3::text || '%'))))
   AND event_answers_match_all(listed.doc, $4::jsonb)
 ORDER BY CASE WHEN $5::text = 'asc' THEN event_list_sort_value(listed.doc, $6::text) END ASC NULLS LAST,
          CASE WHEN $5::text = 'desc' THEN event_list_sort_value(listed.doc, $6::text) END DESC NULLS LAST,
@@ -747,6 +782,51 @@ func (q *Queries) ListEventTeamsTable(ctx context.Context, arg ListEventTeamsTab
 			&i.EventTeam.SensitiveChangedAt,
 			&i.EventTeam.ErasedKeys,
 			&i.Admitted,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnformedEventTeams = `-- name: ListUnformedEventTeams :many
+SELECT id, name, member_count, admitted_manually, admission_locked
+FROM event_teams
+WHERE event_id = $1
+  AND formed_at IS NULL
+  AND NOT moderators
+  AND NOT individual
+ORDER BY name, id
+`
+
+type ListUnformedEventTeamsRow struct {
+	ID               uuid.UUID `json:"id"`
+	Name             string    `json:"name"`
+	MemberCount      int32     `json:"member_count"`
+	AdmittedManually bool      `json:"admitted_manually"`
+	AdmissionLocked  bool      `json:"admission_locked"`
+}
+
+// The regular teams whose roster is still open: what «fix the roster» asks about.
+func (q *Queries) ListUnformedEventTeams(ctx context.Context, eventID uuid.UUID) ([]ListUnformedEventTeamsRow, error) {
+	rows, err := q.db.Query(ctx, listUnformedEventTeams, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnformedEventTeamsRow{}
+	for rows.Next() {
+		var i ListUnformedEventTeamsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.MemberCount,
+			&i.AdmittedManually,
+			&i.AdmissionLocked,
 		); err != nil {
 			return nil, err
 		}

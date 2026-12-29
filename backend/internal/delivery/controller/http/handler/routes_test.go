@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/authz"
 	"github.com/cybericebox/platform/backend/internal/config"
@@ -19,6 +21,12 @@ func (noopProtector) AuthenticateEventSession(*gin.Context, string)     {}
 func (noopProtector) RequireCaptcha(string) gin.HandlerFunc             { return func(*gin.Context) {} }
 func (noopProtector) RequirePermission(rbac.Permission) gin.HandlerFunc { return func(*gin.Context) {} }
 func (noopProtector) Route(authz.Decl, gin.HandlerFunc) gin.HandlerFunc { return func(*gin.Context) {} }
+func (noopProtector) Allows(context.Context, uuid.UUID, string, authz.Decl, func(string) string) (bool, error) {
+	return false, nil
+}
+func (noopProtector) StreamSession(*gin.Context) func(context.Context) bool {
+	return func(context.Context) bool { return true }
+}
 func (noopProtector) RequireStepUp(time.Duration, bool) gin.HandlerFunc {
 	return func(*gin.Context) {}
 }

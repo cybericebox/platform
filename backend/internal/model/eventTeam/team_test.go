@@ -53,27 +53,46 @@ func TestCanAcceptMemberHonoursConfiguredLimit(t *testing.T) {
 func TestAdmission(t *testing.T) {
 	now := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
 	team := EventTeam{MemberCount: 1}
-	if team.Admitted(2) {
+	if team.Admitted(2, 5) {
 		t.Fatal("a team below the minimum must not be admitted")
 	}
 	team.SetAdmittedManually(true, now)
-	if !team.Admitted(2) {
+	if !team.Admitted(2, 5) {
 		t.Fatal("manual admission must admit the team")
 	}
 	solo := EventTeam{Individual: true, MemberCount: 1}
-	if !solo.Admitted(5) {
+	if !solo.Admitted(5, 5) {
 		t.Fatal("an individual team is always admitted")
 	}
 	full := EventTeam{MemberCount: 2}
-	if full.LockAdmissionBeforeShrink(2, false, now) {
+	if full.LockAdmissionBeforeShrink(2, 5, false, now) {
 		t.Fatal("admission must not lock before start")
 	}
-	if !full.LockAdmissionBeforeShrink(2, true, now) || !full.AdmissionLocked {
+	if !full.LockAdmissionBeforeShrink(2, 5, true, now) || !full.AdmissionLocked {
 		t.Fatal("an admitted team must keep admission when shrunk after start")
 	}
 	full.MemberCount = 1
-	if !full.Admitted(2) {
+	if !full.Admitted(2, 5) {
 		t.Fatal("locked admission must survive a smaller roster")
+	}
+}
+
+func TestSizeLimitsBothWays(t *testing.T) {
+	now := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
+	team := EventTeam{MemberCount: 5}
+	if team.Admitted(2, 4) {
+		t.Fatal("a team above the maximum must not be admitted")
+	}
+	if !team.Admitted(2, 0) || !team.Admitted(2, 5) {
+		t.Fatal("a team within the limits is admitted; a zero maximum means unbounded")
+	}
+	if err := team.Form(uuid.Must(uuid.NewV7()), true, 2, 4, false, now); err != nil {
+		t.Fatalf("an organizer's force forms any team: %v", err)
+	}
+	captain := uuid.Must(uuid.NewV7())
+	large := EventTeam{CaptainID: captain, MemberCount: 5}
+	if err := large.Form(captain, false, 2, 4, false, now); !errors.Is(err, ErrEventTeamAboveMaximum.Err()) {
+		t.Fatalf("want above maximum, got %v", err)
 	}
 }
 
@@ -87,7 +106,7 @@ func TestNewManagedStartsWithEmptyRoster(t *testing.T) {
 	if team.MemberCount != 0 || team.CaptainID != captainID || team.Name != "Red" {
 		t.Fatalf("unexpected team: %+v", team)
 	}
-	if team.Admitted(2) {
+	if team.Admitted(2, 5) {
 		t.Fatal("an empty roster must not be admitted")
 	}
 	if _, err := NewManaged(uuid.Must(uuid.NewV7()), captainID, "x", "secure-join-code", now); !errors.Is(err, ErrEventTeamNameInvalid.Err()) {
@@ -166,5 +185,13 @@ func TestATeamNameWithBidiOrInvisibleCharactersIsRefused(t *testing.T) {
 	}
 	if _, err := New(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), "Team Alpha", "secure-join-code", time.Now()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestATeamNameOfTheOrganisersIsTaken(t *testing.T) {
+	for _, bad := range []string{"moderators:0199", "Команда  Організаторів", "Organisers’ team"} {
+		if _, err := New(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), bad, "secure-join-code", time.Now()); !errors.Is(err, ErrEventTeamExists.Err()) {
+			t.Errorf("%q: %v", bad, err)
+		}
 	}
 }

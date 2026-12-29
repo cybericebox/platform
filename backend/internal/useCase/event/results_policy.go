@@ -21,12 +21,24 @@ type resultsPolicy struct {
 	event       eventModel.Event
 	manager     bool
 	participant *participantModel.Participant
+	// organiser: the reader is here for the organisers' hidden team. What the visibility settings keep from participants
+	// they read all the same (the page marks it); the freeze holds for them as for every participant.
+	organiser bool
+	// tasksClosed: see resultsViewer.
+	tasksClosed bool
 }
+
+// seesHidden: the visibility settings do not bind this reader.
+func (p resultsPolicy) seesHidden() bool { return p.manager || p.organiser }
 
 // resultsViewer is the reader's own part of a results policy.
 type resultsViewer struct {
 	manager     bool
 	participant *participantModel.Participant
+	organiser   bool
+	// tasksClosed: a page, a form or required fields still close the tasks for this participant: the results are read as
+	// usual, without what tells of single tasks.
+	tasksClosed bool
 }
 
 func (u *EventUseCase) loadResultsViewer(ctx context.Context, eventID uuid.UUID, access ResultsAccess) resultsViewer {
@@ -36,6 +48,9 @@ func (u *EventUseCase) loadResultsViewer(ctx context.Context, eventID uuid.UUID,
 	}
 	var viewer resultsViewer
 	if access.UserID != nil {
+		_, viewer.organiser = participantModel.HiddenTeamOf(ctx, eventID, *access.UserID)
+	}
+	if access.UserID != nil && !viewer.organiser {
 		// Who may view the results sees them as staff: hidden results and names.
 		staff, err := rights.Can(ctx, *access.UserID, rights.EventResultsView, rights.Event(eventID))
 		viewer.manager = err == nil && staff
@@ -44,6 +59,9 @@ func (u *EventUseCase) loadResultsViewer(ctx context.Context, eventID uuid.UUID,
 		// A missing participant is simply a guest with a session.
 		if p, participantErr := u.participants.Get(ctx, eventID, *access.UserID); participantErr == nil {
 			viewer.participant = &p
+			// Fail closed: what cannot be checked is not told.
+			waiting, waitingErr := u.waitingOf(ctx, p)
+			viewer.tasksClosed = len(waiting) > 0 || waitingErr != nil
 		}
 	}
 	return viewer
@@ -55,7 +73,7 @@ func (u *EventUseCase) loadResultsPolicy(ctx context.Context, eventID uuid.UUID,
 		return resultsPolicy{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 	}
 	viewer := u.loadResultsViewer(ctx, eventID, access)
-	policy := resultsPolicy{cfg: cfg, manager: viewer.manager, participant: viewer.participant}
+	policy := resultsPolicy{cfg: cfg, manager: viewer.manager, participant: viewer.participant, organiser: viewer.organiser, tasksClosed: viewer.tasksClosed}
 	policy.event, err = u.events.GetByID(ctx, eventID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -76,7 +94,7 @@ func (p resultsPolicy) approved() bool {
 // participants, Private shows it to approved participants only.
 func (p resultsPolicy) mayShowRealNames() bool {
 	switch {
-	case p.manager:
+	case p.seesHidden():
 		return true
 	case p.cfg.ParticipantsVisibility == eventConfigModel.VisibilityPublic:
 		return true
@@ -105,17 +123,22 @@ func (p resultsPolicy) ownTeam() *uuid.UUID {
 }
 
 func (p resultsPolicy) availability(now time.Time) ResultsAvailability {
-	return decideResultsAvailability(p.cfg.ScoreboardVisibility, p.event.Lifecycle.HasStarted(now), p.manager, p.approved())
+	return decideResultsAvailability(p.cfg.ScoreboardVisibility, p.event.Lifecycle.HasStarted(now), p.seesHidden(), p.approved())
+}
+
+// hiddenFromParticipants: an organiser is reading a table participants are not shown.
+func (p resultsPolicy) hiddenFromParticipants() bool {
+	return p.organiser && decideResultsAvailability(p.cfg.ScoreboardVisibility, true, false, true) != ResultsAvailable
 }
 
 // readErr is the read gate of the results and their stream. The live screen
 // is opened by a moderator for the projector, never by the public (L1).
 func (p resultsPolicy) readErr(now time.Time, liveScreen bool) error {
-	if liveScreen && !p.manager {
+	if liveScreen && !p.seesHidden() {
 		return eventConfigModel.ErrResultsLiveScreenManagersOnly.Err()
 	}
 	// Hidden events do not exist for anyone but their staff, whatever the results settings say.
-	if !p.manager {
+	if !p.seesHidden() {
 		switch p.event.Lifecycle.Status(now) {
 		case eventModel.LifecycleNotPublished, eventModel.LifecycleWithdrawn:
 			return eventModel.ErrEventNotFound.Err()

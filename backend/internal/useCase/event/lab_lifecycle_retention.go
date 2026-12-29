@@ -87,7 +87,7 @@ func (u *EventUseCase) SelectRetainedLabsForStage(ctx context.Context, eventID, 
 	if err != nil {
 		return err
 	}
-	if !now.Before(stage.ClosesAt) {
+	if stage.Ended(now) {
 		return fmt.Errorf("retained runtime selection is outside its stage")
 	}
 	repo := eventLabRetentionRepo.New(q)
@@ -343,7 +343,7 @@ func (u *EventUseCase) prepareRetainedStageSelections(ctx context.Context, event
 			if err != nil {
 				return err
 			}
-			if !now.Before(stage.ClosesAt) || l.Generation != snapshot.Lab.Generation || l.CloseReason == "solved" || l.DesiredState == "Deleted" {
+			if stage.Ended(now) || l.Generation != snapshot.Lab.Generation || l.CloseReason == "solved" || l.DesiredState == "Deleted" {
 				return nil
 			}
 			if l.Revision != snapshot.Revision && !(l.DesiredState == "Stopped" && l.CloseReason == "stage" && l.Revision == snapshot.Revision+1) {

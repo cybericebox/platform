@@ -57,6 +57,33 @@ func (h *Handler) signUp(ctx *gin.Context) {
 	response.AbortWithSuccess(ctx)
 }
 
+type resendSetupRequest struct {
+	Token    string `json:"Token" binding:"required"`
+	Redirect string `json:"Redirect"`
+}
+
+// resendSetup godoc
+// @Summary  Mail a new setup link to the account an old one was issued for
+// @Tags     auth
+// @Accept   json
+// @Produce  json
+// @Param    body  body  resendSetupRequest  true  "the old link's token"
+// @Success  200
+// @Failure  400  {object}  response.Response
+// @Router   /auth/setup/resend [post]
+func (h *Handler) resendSetup(ctx *gin.Context) {
+	var req resendSetupRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err := h.useCase.ResendSetupLink(ctx, req.Token, req.Redirect); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithSuccess(ctx)
+}
+
 // getSetup godoc
 // @Summary  Resolve a setup token to the registration-completion screen
 // @Tags     auth

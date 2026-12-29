@@ -158,10 +158,14 @@ var exemptFromRateLimit = map[string]bool{
 	"/api/health":              true,
 	"/api/admin/errors/stream": true,
 	// the authoring assistant's event stream: one long GET per session, bounded per user by the stream limiter
-	"/api/assistant/sessions/:id/events":            true,
-	"/api/events/:id/manage/solution-attempts/live": true,
-	"/api/events/:id/results/live":                  true,
-	"/api/events/self/live-screen/results/live":     true,
+	"/api/assistant/sessions/:id/events":        true,
+	"/api/events/:id/results/live":              true,
+	"/api/events/self/live-screen/results/live": true,
+	// the signals: held for minutes, they must take stream slots, never general ones
+	"/api/signals/live": true,
+	// the events of a grader's or an opponent's run: open for as long as the run goes
+	"/api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/events":              true,
+	"/api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/events": true,
 }
 
 // RateLimitExemptRoutes are the route templates the general limiter skips (a test compares them with the router).
@@ -191,6 +195,8 @@ func UngatedPublicRoutes() []string {
 		"DELETE /api/auth/last-email",
 		"GET /api/auth/setup",
 		"POST /api/auth/setup",
+		"POST /api/auth/setup/google",
+		"POST /api/auth/setup/resend",
 		"POST /api/auth/password/reset-request",
 		"POST /api/auth/password/reset",
 		"GET /api/auth/password/policy",
@@ -198,7 +204,6 @@ func UngatedPublicRoutes() []string {
 		"GET /api/auth/avatar/:id",
 		"GET /api/auth/google",
 		"GET /api/auth/google/register",
-		"GET /api/auth/google/setup",
 		"GET /api/auth/google/callback",
 		"GET /api/auth/google/pending",
 		"POST /api/auth/google/pending/code",

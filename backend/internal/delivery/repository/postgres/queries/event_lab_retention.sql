@@ -18,11 +18,13 @@ DELETE FROM event_stage_lab_runtime_memberships WHERE stage_id=sqlc.arg(stage_id
 WITH future AS (
  SELECT membership.lab_id,membership.generation,s.id AS stage_id,
   s.opens_at-sqlc.arg(preparation_seconds)::bigint*interval '1 second' AS needed_from,
-  s.closes_at+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute' AS needed_until
+  -- A part with no end lasts as long as the event; the pin of an endless event is simply far ahead.
+  COALESCE(s.closes_at,ev.finish_at,s.opens_at+interval '100 years')+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute' AS needed_until
  FROM event_stage_lab_runtime_memberships membership
  JOIN event_stages s ON s.id=membership.stage_id AND s.event_id=sqlc.arg(event_id)
  JOIN event_team_labs l ON l.id=membership.lab_id AND l.generation=membership.generation AND l.desired_state<>'Deleted'
- WHERE s.closes_at+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute'>sqlc.arg(now)
+ JOIN events ev ON ev.id=s.event_id
+ WHERE COALESCE(s.closes_at,ev.finish_at,s.opens_at+interval '100 years')+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute'>sqlc.arg(now)::timestamptz
 ), removed AS (
  DELETE FROM event_lab_retention_pins p USING event_team_labs l
  WHERE p.lab_id=l.id AND l.event_id=sqlc.arg(event_id)
@@ -56,7 +58,7 @@ FROM event_stage_lab_runtime_memberships m
 JOIN event_stages s ON s.id=m.stage_id AND s.event_id=sqlc.arg(event_id)
 JOIN event_team_labs l ON l.id=m.lab_id AND l.generation=m.generation
 JOIN event_lab_retention_pins pin ON pin.lab_id=l.id AND pin.generation=l.generation AND pin.stage_id=s.id
-WHERE pin.needed_from<=sqlc.arg(now) AND s.closes_at>sqlc.arg(now)
+WHERE pin.needed_from<=sqlc.arg(now) AND (s.closes_at IS NULL OR s.closes_at>sqlc.arg(now)::timestamptz)
  AND m.consumed_at IS NULL AND m.selected_revision>0
  AND ((l.desired_state='Running' AND l.desired_revision=m.selected_revision)
  OR (l.desired_state='Stopped' AND (l.desired_revision=m.selected_revision OR (l.close_reason='stage' AND l.desired_revision=m.selected_revision+1))))
@@ -71,7 +73,7 @@ JOIN event_lab_retention_pins p ON p.lab_id=m.lab_id AND p.stage_id=m.stage_id A
 WHERE m.stage_id=sqlc.arg(stage_id) AND m.lab_id=sqlc.arg(lab_id) AND m.generation=sqlc.arg(generation)
  AND s.event_id=sqlc.arg(event_id) AND l.event_id=s.event_id
  AND m.consumed_at IS NULL AND m.selected_revision=sqlc.arg(selected_revision) AND m.selected_revision>0
- AND p.needed_from<=sqlc.arg(now) AND s.closes_at>sqlc.arg(now)
+ AND p.needed_from<=sqlc.arg(now) AND (s.closes_at IS NULL OR s.closes_at>sqlc.arg(now)::timestamptz)
 FOR UPDATE OF m;
 
 -- name: ConsumeEventStageRuntimeSelection :execrows
@@ -93,7 +95,7 @@ SELECT EXISTS(SELECT 1 FROM event_team_group_allocations g WHERE g.lab_group_nam
 -- name: HasActiveEventLabRuntimeSelection :one
 SELECT EXISTS(SELECT 1 FROM event_stage_lab_runtime_memberships m JOIN event_stages s ON s.id=m.stage_id
  JOIN event_lab_retention_pins p ON p.lab_id=m.lab_id AND p.stage_id=m.stage_id AND p.generation=m.generation
- WHERE m.lab_id=sqlc.arg(lab_id) AND m.generation=sqlc.arg(generation) AND m.consumed_revision=sqlc.arg(revision) AND p.needed_from<=sqlc.arg(now) AND s.closes_at>sqlc.arg(now)) AS selected;
+ WHERE m.lab_id=sqlc.arg(lab_id) AND m.generation=sqlc.arg(generation) AND m.consumed_revision=sqlc.arg(revision) AND p.needed_from<=sqlc.arg(now) AND (s.closes_at IS NULL OR s.closes_at>sqlc.arg(now)::timestamptz)) AS selected;
 -- name: SetEventStageRetentionPreparationDue :exec
 UPDATE event_lab_retention_pins SET needed_from=sqlc.arg(needed_from)
 WHERE stage_id=sqlc.arg(stage_id);

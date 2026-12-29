@@ -185,12 +185,12 @@ func TestList_TableFilters(t *testing.T) {
 		t.Fatalf("filter %+v", f)
 	}
 	many := httptest.NewRecorder()
-	engineAs(uc, rbac.RoleUser).ServeHTTP(many, httptest.NewRequest(http.MethodGet, "/api/exercises?page=1&difficulty=2&difficulty=5,3&suitability=competition&suitability=mixed&infrastructure=yes", nil))
-	if f = uc.listFilter; many.Code != http.StatusOK || !slices.Equal(f.Difficulties, []int{2, 5, 3}) || !slices.Equal(f.Fits, []string{"competition", "mixed"}) || f.Infrastructure != "yes" {
+	engineAs(uc, rbac.RoleUser).ServeHTTP(many, httptest.NewRequest(http.MethodGet, "/api/exercises?page=1&difficulty=2&difficulty=5,3&suitability=competition&suitability=not_for_events&infrastructure=yes", nil))
+	if f = uc.listFilter; many.Code != http.StatusOK || !slices.Equal(f.Difficulties, []int{2, 5, 3}) || !slices.Equal(f.Fits, []string{"competition", "not_for_events"}) || f.Infrastructure != "yes" {
 		t.Fatalf("several values: %d %+v", many.Code, f)
 	}
 	for _, query := range []string{"difficultyMin=0", "difficultyMax=6", "difficultyMin=5&difficultyMax=2", "author=nope",
-		"difficulty=0", "difficulty=3&difficulty=6", "difficulty=easy", "suitability=other", "suitability=mixed&suitability=other"} {
+		"difficulty=0", "difficulty=3&difficulty=6", "difficulty=easy", "suitability=other", "suitability=not_for_events&suitability=other"} {
 		bad := httptest.NewRecorder()
 		engineAs(&fakeUC{}, rbac.RoleUser).ServeHTTP(bad, httptest.NewRequest(http.MethodGet, "/api/exercises?page=1&"+query, nil))
 		if bad.Code != http.StatusBadRequest {

@@ -74,6 +74,10 @@ func (u *EventUseCase) requestLabAccessSyncInTransaction(ctx context.Context, re
 func (u *EventUseCase) ReconcilePendingLabAccess(ctx context.Context) error {
 	// The VPN clients of people who left the moderators are dropped here, so a change that was committed and then lost its
 	// follow-up (the process died) is still done.
+	// A grant that ran out is not a write anything follows: it is noticed here.
+	if err := u.repo.ApplyExpiredHiddenTeamAccess(ctx); err != nil {
+		log.Warn().Err(err).Msg("The access of the hidden team was not brought up to the grants that ran out, the next pass retries")
+	}
 	if err := u.DropPendingLabClients(ctx); err != nil {
 		log.Warn().Err(err).Msg("The lab clients of former moderators were not all dropped, the next pass retries")
 	}
@@ -84,6 +88,9 @@ func (u *EventUseCase) ReconcilePendingLabAccess(ctx context.Context) error {
 		if err := u.infrastructureCapability.RequireLaboratories(ctx); err != nil {
 			return err
 		}
+	}
+	if err := u.labAccessSyncs.RequestPassedDeadlines(ctx, time.Now()); err != nil {
+		log.Warn().Err(err).Msg("The laboratory access was not asked again at the deadlines of forms, the next pass retries")
 	}
 	dirty, err := u.labAccessSyncs.ListDirty(ctx, labAccessSyncBatchSize)
 	if err != nil {
@@ -233,7 +240,17 @@ func (u *EventUseCase) reconcileLabAccess(ctx context.Context, sync labAccessSyn
 		}
 		policy := make([]LabClientAccess, 0, len(clients))
 		for _, userID := range clients {
-			policy = append(policy, LabClientAccess{Name: participantLabClientName(userID), AllowedLabs: append([]string(nil), allowed...)})
+			// A person a page, a form or required fields still hold back reaches no lab, by the web proxy or the VPN: a link
+			// or a tunnel opened before stops with the policy.
+			closed, closedErr := u.TasksClosed(ctx, sync.EventID, userID)
+			if closedErr != nil {
+				return closedErr
+			}
+			reach := []string(nil)
+			if !closed {
+				reach = append(reach, allowed...)
+			}
+			policy = append(policy, LabClientAccess{Name: participantLabClientName(userID), AllowedLabs: reach})
 		}
 		if revisionSupported {
 			observation, readErr := u.labAccessSyncs.ObserveAccessFence(ctx, sync.TeamID)

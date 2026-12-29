@@ -15,7 +15,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
-	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 	appErr "github.com/cybericebox/platform/backend/pkg/err"
 )
 
@@ -65,24 +64,17 @@ func (u *ExerciseUseCase) pinImages(ctx context.Context, exerciseID uuid.UUID, v
 	if len(images) == 0 {
 		return changed, nil
 	}
-	scope := imageRegistryUseCase.Scope{}
-	if u.images != nil {
-		var err error
-		if scope, err = u.images.ExerciseImageScope(ctx, exerciseID); err != nil {
-			return changed, err
-		}
-	}
 	ctx, cancel := context.WithTimeout(ctx, draftPinBudget)
 	defer cancel()
 	pins := map[string]string{}
 	if strict {
 		var err error
-		if pins, err = pinner.PinImages(ctx, scope, images); err != nil {
+		if pins, err = pinner.PinImages(ctx, images); err != nil {
 			return changed, withImageField(err, variants)
 		}
 	} else {
 		for _, image := range images {
-			if one, err := pinner.PinImages(ctx, scope, []string{image}); err == nil {
+			if one, err := pinner.PinImages(ctx, []string{image}); err == nil {
 				maps.Copy(pins, one)
 			}
 		}

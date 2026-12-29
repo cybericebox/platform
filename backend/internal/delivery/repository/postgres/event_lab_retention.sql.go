@@ -91,7 +91,7 @@ func (q *Queries) FinalizeRetiredLabGroupPlacement(ctx context.Context, arg Fina
 const hasActiveEventLabRuntimeSelection = `-- name: HasActiveEventLabRuntimeSelection :one
 SELECT EXISTS(SELECT 1 FROM event_stage_lab_runtime_memberships m JOIN event_stages s ON s.id=m.stage_id
  JOIN event_lab_retention_pins p ON p.lab_id=m.lab_id AND p.stage_id=m.stage_id AND p.generation=m.generation
- WHERE m.lab_id=$1 AND m.generation=$2 AND m.consumed_revision=$3 AND p.needed_from<=$4 AND s.closes_at>$4) AS selected
+ WHERE m.lab_id=$1 AND m.generation=$2 AND m.consumed_revision=$3 AND p.needed_from<=$4 AND (s.closes_at IS NULL OR s.closes_at>$4::timestamptz)) AS selected
 `
 
 type HasActiveEventLabRuntimeSelectionParams struct {
@@ -165,7 +165,7 @@ FROM event_stage_lab_runtime_memberships m
 JOIN event_stages s ON s.id=m.stage_id AND s.event_id=$1
 JOIN event_team_labs l ON l.id=m.lab_id AND l.generation=m.generation
 JOIN event_lab_retention_pins pin ON pin.lab_id=l.id AND pin.generation=l.generation AND pin.stage_id=s.id
-WHERE pin.needed_from<=$2 AND s.closes_at>$2
+WHERE pin.needed_from<=$2 AND (s.closes_at IS NULL OR s.closes_at>$2::timestamptz)
  AND m.consumed_at IS NULL AND m.selected_revision>0
  AND ((l.desired_state='Running' AND l.desired_revision=m.selected_revision)
  OR (l.desired_state='Stopped' AND (l.desired_revision=m.selected_revision OR (l.close_reason='stage' AND l.desired_revision=m.selected_revision+1))))
@@ -397,7 +397,7 @@ JOIN event_lab_retention_pins p ON p.lab_id=m.lab_id AND p.stage_id=m.stage_id A
 WHERE m.stage_id=$1 AND m.lab_id=$2 AND m.generation=$3
  AND s.event_id=$4 AND l.event_id=s.event_id
  AND m.consumed_at IS NULL AND m.selected_revision=$5 AND m.selected_revision>0
- AND p.needed_from<=$6 AND s.closes_at>$6
+ AND p.needed_from<=$6 AND (s.closes_at IS NULL OR s.closes_at>$6::timestamptz)
 FOR UPDATE OF m
 `
 
@@ -456,11 +456,13 @@ const recomputeEventLabRetentionPins = `-- name: RecomputeEventLabRetentionPins 
 WITH future AS (
  SELECT membership.lab_id,membership.generation,s.id AS stage_id,
   s.opens_at-$1::bigint*interval '1 second' AS needed_from,
-  s.closes_at+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute' AS needed_until
+  -- A part with no end lasts as long as the event; the pin of an endless event is simply far ahead.
+  COALESCE(s.closes_at,ev.finish_at,s.opens_at+interval '100 years')+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute' AS needed_until
  FROM event_stage_lab_runtime_memberships membership
  JOIN event_stages s ON s.id=membership.stage_id AND s.event_id=$2
  JOIN event_team_labs l ON l.id=membership.lab_id AND l.generation=membership.generation AND l.desired_state<>'Deleted'
- WHERE s.closes_at+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute'>$3
+ JOIN events ev ON ev.id=s.event_id
+ WHERE COALESCE(s.closes_at,ev.finish_at,s.opens_at+interval '100 years')+COALESCE(s.lab_retention_minutes,l.retention_minutes)*interval '1 minute'>$3::timestamptz
 ), removed AS (
  DELETE FROM event_lab_retention_pins p USING event_team_labs l
  WHERE p.lab_id=l.id AND l.event_id=$2

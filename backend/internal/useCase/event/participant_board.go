@@ -107,8 +107,11 @@ func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UU
 	if err != nil {
 		return OwnBoardView{}, err
 	}
-	view := buildOwnBoard(challenges, stages, config.Countdown, now, excluded)
+	view := buildOwnBoard(challenges, eventModel.ParticipantParts(stages), config.Countdown, now, excluded)
 	view.Blocking, view.BigTasks = board.Blocking, board.BigTasks
+	if config.ShowTags {
+		showTags(view.BigTasks)
+	}
 	return view, nil
 }
 
@@ -172,13 +175,17 @@ func buildOwnBoard(challenges []OwnChallengeView, stages []eventModel.Stage, cou
 		}
 		last := i == len(stages)-1
 		current := &CurrentStageView{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, Last: last}
-		if countdown.ShowFinish && stageCountdownVisible(countdown, stage, now) {
-			ends := stage.ClosesAt
-			current.EndsAt = &ends
+		if countdown.ShowFinish && stage.ClosesAt != nil && stageCountdownVisible(countdown, stage, now) {
+			current.EndsAt = stage.ClosesAt
 		}
 		view.CurrentStage = current
 	}
 	if view.CurrentStage == nil && opened > 0 {
+		for _, stage := range stages {
+			if !stage.Opened(now) && !excluded[stage.ID] {
+				view.NextPartPending = true
+			}
+		}
 		for _, stage := range stages {
 			if stage.StartMode == eventModel.StartByButton && stage.StartedAt == nil {
 				continue // the plan of a part started by the button is not a promise
@@ -199,7 +206,7 @@ func stageCountdownVisible(countdown eventConfigModel.CountdownSettings, stage e
 	if countdown.Mode() == eventConfigModel.FinishFromStart {
 		return true
 	}
-	return !now.Before(stage.ClosesAt.Add(-time.Duration(countdown.FinishMinutes) * time.Minute))
+	return stage.ClosesAt != nil && !now.Before(stage.ClosesAt.Add(-time.Duration(countdown.FinishMinutes)*time.Minute))
 }
 
 // fillAttemptsLeft sets the flag attempts the team has left on each limited, unsolved task of its board.
@@ -265,29 +272,15 @@ func (u *EventUseCase) ListChallengeSolves(ctx context.Context, eventID, userID,
 	if _, found := boardChallenge(views, challengeID); !found {
 		return ChallengeSolvesPage{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
 	}
-	return u.challengeSolvesPage(ctx, eventID, teamID, challengeID, policy.freeze(now, false).cutoff(), cursor, pageSize, !policy.mayShowRealNames(), policy.visibility().solves)
-}
-
-// ListModeratorsChallengeSolves is the solvers list on the moderators board:
-// live (no freeze), the visible teams plus the moderators team's own solves.
-func (u *EventUseCase) ListModeratorsChallengeSolves(ctx context.Context, eventID, challengeID uuid.UUID, cursor uuid.UUID, pageSize int) (ChallengeSolvesPage, error) {
-	teamID, err := u.moderatorsBoardTeam(ctx, eventID)
-	if err != nil {
-		return ChallengeSolvesPage{}, err
+	page, err := u.challengeSolvesPage(ctx, eventID, teamID, challengeID, policy.freeze(now, false).cutoff(), cursor, pageSize, !policy.mayShowRealNames(), policy.visibility().solves)
+	page.HiddenFromParticipants = policy.organiser && !visibilityOf(policy.cfg.Results).solves.ShowsNames()
+	// The organisers' team is hidden from everybody else: its own members are told so in their row.
+	if _, organiser := participantModel.HiddenTeamOf(ctx, eventID, userID); organiser {
+		for i := range page.Items {
+			page.Items[i].Hidden = page.Items[i].Own
+		}
 	}
-	views, err := u.moderatorsBoard(ctx, teamID)
-	if err != nil {
-		return ChallengeSolvesPage{}, err
-	}
-	if _, found := boardChallenge(views, challengeID); !found {
-		return ChallengeSolvesPage{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
-	}
-	config, err := u.configs.Get(ctx, eventID)
-	if err != nil {
-		return ChallengeSolvesPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
-	}
-	// The moderators board is the organizers' preview of the participants' board: it follows the same settings.
-	return u.challengeSolvesPage(ctx, eventID, teamID, challengeID, nil, cursor, pageSize, false, config.Results.SolvesVisibility.OrDefault())
+	return page, err
 }
 
 func (u *EventUseCase) challengeSolvesPage(ctx context.Context, eventID, ownTeamID, challengeID uuid.UUID, cutoff *time.Time, cursor uuid.UUID, pageSize int, maskRealNames bool, solves eventConfigModel.SolvesVisibility) (ChallengeSolvesPage, error) {
@@ -419,6 +412,9 @@ func (u *EventUseCase) ownTaskMedia(ctx context.Context, eventID, userID, challe
 // ListOwnTeamMembers is the caller's team roster: captain first, then by
 // public name.
 func (u *EventUseCase) ListOwnTeamMembers(ctx context.Context, eventID, userID uuid.UUID) ([]TeamRosterMemberView, error) {
+	if teamID, ok := participantModel.HiddenTeamOf(ctx, eventID, userID); ok {
+		return u.organisersRoster(ctx, eventID, userID, teamID)
+	}
 	p, err := u.participants.Get(ctx, eventID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -455,58 +451,6 @@ func (u *EventUseCase) ListOwnTeamMembers(ctx context.Context, eventID, userID u
 	return out, nil
 }
 
-// ListModeratorsBoard shows every Ready or Published assignment of the
-// moderators team, regardless of board publication and event start. Nothing
-// is locked: moderators see full snapshots and files.
-func (u *EventUseCase) ListModeratorsBoard(ctx context.Context, eventID uuid.UUID) ([]OwnChallengeView, error) {
-	teamID, err := u.moderatorsBoardTeam(ctx, eventID)
-	if err != nil {
-		return nil, err
-	}
-	views, err := u.moderatorsBoard(ctx, teamID)
-	if err != nil {
-		return nil, err
-	}
-	if err = u.fillFileSizes(ctx, views); err != nil {
-		return nil, err
-	}
-	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
-		return nil, err
-	}
-	config, err := u.configs.Get(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
-	}
-	// The preview follows the participant visibility settings (live: no freeze for the moderators team).
-	vis := visibilityOf(config.Results)
-	if vis.team.ShowsLastAnswer() {
-		if err = u.fillLastAnswers(ctx, eventID, teamID, views); err != nil {
-			return nil, err
-		}
-	}
-	vis.applyTeamDetail(views)
-	if vis.solves.ShowsCount() {
-		if err = u.fillSolveCounts(ctx, eventID, teamID, nil, views); err != nil {
-			return nil, err
-		}
-	}
-	return applyBoardPresentation(views, config.ShowDifficulty), nil
-}
-
-// applyBoardPresentation makes the moderators board show what the participants' board shows: "show difficulty"
-// off hides the difficulty of every task.
-func applyBoardPresentation(
-	views []OwnChallengeView,
-	showDifficulty bool,
-) []OwnChallengeView {
-	for i := range views {
-		if !showDifficulty {
-			views[i].Snapshot = withoutDifficulty(views[i].Snapshot)
-		}
-	}
-	return views
-}
-
 func withoutDifficulty(snapshot json.RawMessage) json.RawMessage {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(snapshot, &fields) != nil {
@@ -521,24 +465,6 @@ func withoutDifficulty(snapshot json.RawMessage) json.RawMessage {
 		return snapshot
 	}
 	return out
-}
-
-// StreamModeratorsChallengeAttachment opens a file of a moderators board
-// challenge.
-func (u *EventUseCase) StreamModeratorsChallengeAttachment(ctx context.Context, eventID, challengeID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
-	teamID, err := u.moderatorsBoardTeam(ctx, eventID)
-	if err != nil {
-		return nil, mediaModel.File{}, err
-	}
-	views, err := u.moderatorsBoard(ctx, teamID)
-	if err != nil {
-		return nil, mediaModel.File{}, err
-	}
-	// The pictures and films of a theory task are shown inside the page; the board lists none for a locked task.
-	if view, found := boardChallenge(views, challengeID); found && slices.Contains(view.Media, fileID) {
-		return u.openShown(ctx, fileID)
-	}
-	return u.streamBoardFile(ctx, views, challengeID, fileID)
 }
 
 // openShown opens a file to be shown inside a page.

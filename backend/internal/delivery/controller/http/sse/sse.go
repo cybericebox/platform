@@ -49,6 +49,8 @@ func Heartbeat(w io.Writer, flusher http.Flusher) {
 	flusher.Flush()
 }
 
+const openComment = ": open\n\n"
+
 // WriteHeaders starts the event-stream response.
 func WriteHeaders(ctx *gin.Context) {
 	ctx.Header("Content-Type", "text/event-stream")
@@ -58,8 +60,12 @@ func WriteHeaders(ctx *gin.Context) {
 	}
 	ctx.Header("Connection", "keep-alive")
 	ctx.Status(http.StatusOK)
-	// Send the headers now: EventSource only fires "open" once it sees them, so a
-	// quiet stream would otherwise look like it is still connecting.
+	// EventSource fires "open" once it sees the headers, so a quiet stream must
+	// deliver them at once. Proxies in front of the server (a tunnel, an edge) hold
+	// them until the body has bytes: an SSE comment, which readers skip, is sent
+	// with them. X-Accel-Buffering keeps nginx from buffering the answer.
+	ctx.Header("X-Accel-Buffering", "no")
+	_, _ = ctx.Writer.WriteString(openComment)
 	ctx.Writer.Flush()
 }
 

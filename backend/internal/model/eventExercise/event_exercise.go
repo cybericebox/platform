@@ -57,6 +57,9 @@ type EventExercise struct {
 	OpenAfterSeconds  *int32
 	CloseAfterSeconds *int32
 	ShownAt           *time.Time
+	// ShownBeforeOpen and KeptAfterClose: see Showing.
+	ShownBeforeOpen bool
+	KeptAfterClose  *bool
 	// OpenedAt is when the organizer pressed the button (OpenByButton only); nil = not pressed. The press is written by
 	// the part of the event that owns the button; a copy of an event never carries it.
 	OpenedAt *time.Time

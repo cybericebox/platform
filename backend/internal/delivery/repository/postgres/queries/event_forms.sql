@@ -32,7 +32,11 @@ RETURNING *;
 
 -- name: ListEventForms :many
 SELECT form.*, version.id AS current_version_id, version.version AS current_version,
-       version.document AS current_document, version.created_at AS version_created_at
+       version.document AS current_document, version.created_at AS version_created_at,
+       EXISTS (SELECT 1
+               FROM event_form_answers answer
+                        JOIN event_form_versions answered ON answered.id = answer.form_version_id
+               WHERE answered.form_id = form.id) AS has_answers
 FROM event_forms form
 JOIN LATERAL (
     SELECT *
@@ -47,7 +51,11 @@ ORDER BY form.created_at ASC, form.id ASC;
 
 -- name: GetEventForm :one
 SELECT form.*, version.id AS current_version_id, version.version AS current_version,
-       version.document AS current_document, version.created_at AS version_created_at
+       version.document AS current_document, version.created_at AS version_created_at,
+       EXISTS (SELECT 1
+               FROM event_form_answers answer
+                        JOIN event_form_versions answered ON answered.id = answer.form_version_id
+               WHERE answered.form_id = form.id) AS has_answers
 FROM event_forms form
 JOIN LATERAL (
     SELECT *
@@ -117,7 +125,7 @@ RETURNING *;
 
 -- name: ListEventFormAnswers :many
 SELECT answer.*, version.version, version.form_id, version.document,
-       TRIM(CONCAT_WS(' ', person.first_name, person.last_name)) AS name,
+       TRIM(concat_ws(' ', event_shown_name(answer.event_id, answer.user_id, person.first_name), event_shown_name(answer.event_id, answer.user_id, person.last_name))) AS name,
        person.email
 FROM event_form_answers answer
 JOIN event_form_versions version ON version.id = answer.form_version_id
@@ -714,3 +722,26 @@ FROM event_participants
 WHERE event_id = sqlc.arg(event_id)
   AND status = ANY (sqlc.arg(statuses)::int[])
 ORDER BY user_id;
+
+-- name: LockEventFormDeliveries :many
+-- Takes every delivery of the form in the order the writers of an answer take them: an answer under way is finished first
+-- and seen, a later one waits and finds the form gone.
+SELECT delivery.user_id
+FROM event_form_deliveries delivery
+         JOIN event_form_versions version ON version.id = delivery.form_version_id
+WHERE version.event_id = sqlc.arg(event_id)
+  AND version.form_id = sqlc.arg(form_id)
+ORDER BY delivery.assignment_id, delivery.user_id
+FOR UPDATE OF delivery;
+
+-- name: DeleteEventForm :execrows
+-- A form goes only while nobody has answered it; its versions, rules, deliveries and unsent files go with it.
+DELETE
+FROM event_forms form
+WHERE form.id = sqlc.arg(form_id)
+  AND form.event_id = sqlc.arg(event_id)
+  AND form.purpose = 'other'
+  AND NOT EXISTS (SELECT 1
+                  FROM event_form_answers answer
+                           JOIN event_form_versions version ON version.id = answer.form_version_id
+                  WHERE version.form_id = form.id);

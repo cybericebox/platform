@@ -78,9 +78,20 @@ func TestInitialProvisioningHoldsBeforeRPCAndNodeQueueIsNotReady(t *testing.T) {
 }
 
 func (a *standAgent) GroupSizes(plan infraModel.GroupPlan) (infraModel.GroupSizes, bool) {
+	if a.noGateway {
+		// As the fleet sizes a plan without internet labs: there is no gateway pod.
+		return infraModel.GroupSizes{VPN: calModel.Amount{CPUMillicores: 250, MemoryBytes: 256 << 20}}, true
+	}
 	return infraModel.GroupSizes{VPN: calModel.Amount{CPUMillicores: 250, MemoryBytes: 256 << 20}, Gateway: calModel.Amount{CPUMillicores: 125, MemoryBytes: 128 << 20}}, true
 }
 func (a *standAgent) NeedFit(infraModel.PlacementNeed) *infraModel.FitViolation { return nil }
+
+// A plan without internet labs has no gateway pod, so its size is none: that must not refuse the admission.
+func TestAdmissionOfAPlanWithoutAnInternetGateway(t *testing.T) {
+	f, ids := allocationFixture(t, 1<<30)
+	f.agent.noGateway = true
+	require.NoError(t, f.uc.AdmitEventLabStart(context.Background(), f.eventID, f.blueID, ids[0], eventLabModel.Compute{CPUMillicores: 500, MemoryBytes: 256 << 20}, 1<<30))
+}
 
 func allocationFixture(t *testing.T, quota int64) (*standFixture, []uuid.UUID) {
 	t.Helper()

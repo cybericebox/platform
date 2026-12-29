@@ -135,7 +135,8 @@ func (q *Queries) ListEventAnalyticsHeatmap(ctx context.Context, arg ListEventAn
 
 const listEventAnalyticsMatrix = `-- name: ListEventAnalyticsMatrix :many
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+    -- Hidden teams have cells too: the table lists them, marked.
+    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND (t.hidden OR event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count))
 ), tried AS (
     SELECT a.event_team_id AS team_id, tc.event_challenge_id AS challenge_id, count(*) AS attempts
     FROM effective_challenge_attempts a
@@ -298,9 +299,9 @@ func (q *Queries) ListEventAnalyticsTaskChoices(ctx context.Context, arg ListEve
 
 const listEventAnalyticsTaskFailedTeams = `-- name: ListEventAnalyticsTaskFailedTeams :many
 WITH teams AS (
-    SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
+    SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name, t.hidden
     FROM event_teams t
-    WHERE t.event_id = $2 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+    WHERE t.event_id = $2 AND (t.hidden OR event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count))
 ), tried AS (
     SELECT a.event_team_id AS team_id, count(*) AS attempts, max(a.received_at) AS last_attempt_at
     FROM effective_challenge_attempts a
@@ -313,6 +314,7 @@ WITH teams AS (
 )
 SELECT teams.id                                       AS team_id,
        teams.name                                     AS team_name,
+       teams.hidden                                   AS hidden,
        tried.attempts::bigint                         AS attempts,
        tried.last_attempt_at::timestamptz             AS last_attempt_at,
        (SELECT count(*) FROM team_challenge_hint_unlocks h
@@ -336,13 +338,14 @@ type ListEventAnalyticsTaskFailedTeamsParams struct {
 type ListEventAnalyticsTaskFailedTeamsRow struct {
 	TeamID        uuid.UUID `json:"team_id"`
 	TeamName      string    `json:"team_name"`
+	Hidden        bool      `json:"hidden"`
 	Attempts      int64     `json:"attempts"`
 	LastAttemptAt time.Time `json:"last_attempt_at"`
 	HintsOpened   int64     `json:"hints_opened"`
 }
 
 // Teams with attempts on the challenge in the period and no solve of it at
-// all, the most persistent first.
+// all, the most persistent first. Hidden teams are listed too, marked.
 func (q *Queries) ListEventAnalyticsTaskFailedTeams(ctx context.Context, arg ListEventAnalyticsTaskFailedTeamsParams) ([]ListEventAnalyticsTaskFailedTeamsRow, error) {
 	rows, err := q.db.Query(ctx, listEventAnalyticsTaskFailedTeams,
 		arg.ChallengeID,
@@ -360,6 +363,7 @@ func (q *Queries) ListEventAnalyticsTaskFailedTeams(ctx context.Context, arg Lis
 		if err := rows.Scan(
 			&i.TeamID,
 			&i.TeamName,
+			&i.Hidden,
 			&i.Attempts,
 			&i.LastAttemptAt,
 			&i.HintsOpened,

@@ -56,6 +56,10 @@ func (b boardRoute) ListOwnBoard(ctx context.Context, eventID, userID uuid.UUID)
 	return b.events.ListOwnBoard(ctx, eventID, userID)
 }
 
+func (b boardRoute) RequireTasksOpen(ctx context.Context, eventID, userID uuid.UUID) error {
+	return b.events.RequireTasksOpen(ctx, eventID, userID)
+}
+
 // boardBody is the answer of the participant board route, through its real gate and its real mapping.
 func (f *flagAttemptFixture) boardBody(t *testing.T) (string, []map[string]any) {
 	t.Helper()

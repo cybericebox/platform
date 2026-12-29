@@ -38,6 +38,8 @@ type Queries interface {
 	CompleteEventFormDelivery(context.Context, postgres.CompleteEventFormDeliveryParams) (int64, error)
 	SubmitEventFormDelivery(context.Context, postgres.SubmitEventFormDeliveryParams) (int64, error)
 	LockEventForm(context.Context, postgres.LockEventFormParams) error
+	LockEventFormDeliveries(context.Context, postgres.LockEventFormDeliveriesParams) ([]uuid.UUID, error)
+	DeleteEventForm(context.Context, postgres.DeleteEventFormParams) (int64, error)
 	ListEventByAnswerAudiences(context.Context, uuid.UUID) ([]postgres.ListEventByAnswerAudiencesRow, error)
 	LockEventFormDeliveryGroup(context.Context, postgres.LockEventFormDeliveryGroupParams) error
 	LockEventFormAssignmentDeliveries(context.Context, uuid.UUID) error
@@ -94,6 +96,8 @@ type Form struct {
 	Enabled, Required    bool
 	Current              Version
 	CreatedAt, UpdatedAt time.Time
+	// HasAnswers: somebody has answered the form, so it can only be switched off; read with the form, never written.
+	HasAnswers bool
 }
 
 type PendingDelivery struct {
@@ -195,6 +199,7 @@ func (r *Repository) ListForms(ctx context.Context, eventID uuid.UUID) ([]Form, 
 		if err != nil {
 			return nil, err
 		}
+		value.HasAnswers = row.HasAnswers
 		out = append(out, value)
 	}
 	return out, nil
@@ -205,7 +210,18 @@ func (r *Repository) GetForm(ctx context.Context, eventID, formID uuid.UUID) (Fo
 	if err != nil {
 		return Form{}, err
 	}
-	return formFromRow(row.ID, row.EventID, row.Title, row.Enabled, row.Required, row.CreatedAt, row.UpdatedAt, row.CurrentVersionID, row.CurrentVersion, row.CurrentDocument, row.VersionCreatedAt)
+	value, err := formFromRow(row.ID, row.EventID, row.Title, row.Enabled, row.Required, row.CreatedAt, row.UpdatedAt, row.CurrentVersionID, row.CurrentVersion, row.CurrentDocument, row.VersionCreatedAt)
+	value.HasAnswers = row.HasAnswers
+	return value, err
+}
+
+// DeleteForm removes a form nobody has answered; false: it has answers. The caller holds the form (LockForm).
+func (r *Repository) DeleteForm(ctx context.Context, eventID, formID uuid.UUID) (bool, error) {
+	if _, err := r.q.LockEventFormDeliveries(ctx, postgres.LockEventFormDeliveriesParams{EventID: eventID, FormID: formID}); err != nil {
+		return false, err
+	}
+	rows, err := r.q.DeleteEventForm(ctx, postgres.DeleteEventFormParams{FormID: formID, EventID: eventID})
+	return rows == 1, err
 }
 
 func (r *Repository) UpdateFormTitle(ctx context.Context, eventID, formID uuid.UUID, title string, at time.Time) error {

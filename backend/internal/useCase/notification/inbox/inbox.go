@@ -199,6 +199,11 @@ func (u *NotificationInboxUseCase) ResolveRequest(ctx context.Context, userID, i
 	return nil
 }
 
+// InboxStamps is one read for many users: what moves when the pulse of a user may have moved.
+func (u *NotificationInboxUseCase) InboxStamps(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return u.inbox.Stamps(ctx, userIDs)
+}
+
 // InboxPulse is the cheap inbox part of the pulse: the newest item's cursor (nil when the scope has none),
 // the unread count and the stamp of the user's open personal banners, from one indexed query.
 func (u *NotificationInboxUseCase) InboxPulse(ctx context.Context, userID uuid.UUID, scope *uuid.UUID) (inboxModel.Pulse, error) {

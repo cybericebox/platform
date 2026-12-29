@@ -14,11 +14,13 @@ import (
 	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 // fairPlayReportUseCase is what the organisers and the jury do with the reports of participants.
 type fairPlayReportUseCase interface {
 	ListFairPlayReports(ctx context.Context, eventID uuid.UUID, f eventUseCase.FairPlayReportFilter, limit int) ([]eventUseCase.FairPlayReportView, error)
+	ListFairPlayReportsPage(ctx context.Context, eventID uuid.UUID, q eventUseCase.FairPlayTableQuery) ([]eventUseCase.FairPlayReportView, int64, error)
 	GetFairPlayReport(ctx context.Context, eventID, reportID uuid.UUID) (eventUseCase.FairPlayReportView, error)
 	AnswerFairPlayReport(ctx context.Context, eventID, reportID uuid.UUID, answer string, by uuid.UUID, mayAnswerProblem, mayDecide bool) (eventUseCase.FairPlayReportView, error)
 	OpenFairPlayCaseFromReport(ctx context.Context, eventID, reportID, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
@@ -68,13 +70,22 @@ func toFairPlayReportResponse(v eventUseCase.FairPlayReportView) fairPlayReportR
 // @Param kind query string false "problem or appeal"
 // @Param status query string false "open or answered"
 // @Param teamId query string false "reports of this team"
-// @Param pageSize query int false "1-200, default 200"
+// @Param pageSize query int false "1-200, default 200; in the offset mode the size of a page"
+// @Param openedCaseId query string false "the reports this case was opened from"
+// @Param page query int false "offset mode: page number; the answer is then an offset page {Items, Total, Page, PageSize}, status and kind may repeat"
+// @Param search query string false "offset mode: team name or text"
+// @Param sortBy query string false "offset mode: team | created; without it the waiting and the newest first"
+// @Param sortDir query string false "offset mode: asc | desc"
 // @Success 200 {object} response.Response{data=[]fairPlayReportResponse}
 // @Failure 400 {object} response.Response
 // @Router /events/{id}/manage/fairplay/reports [get]
 func (h *Handler) listFairPlayReports(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
+		return
+	}
+	if ctx.Query("page") != "" {
+		h.listFairPlayReportsPage(ctx, eventID)
 		return
 	}
 	f := eventUseCase.FairPlayReportFilter{Kind: ctx.Query("kind"), Status: ctx.Query("status")}
@@ -85,6 +96,12 @@ func (h *Handler) listFairPlayReports(ctx *gin.Context) {
 	var err error
 	if raw := ctx.Query("teamId"); raw != "" {
 		if f.TeamID, err = uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+	}
+	if raw := ctx.Query("openedCaseId"); raw != "" {
+		if f.OpenedCaseID, err = uuid.FromString(raw); err != nil {
 			response.AbortWithBadRequest(ctx, err)
 			return
 		}
@@ -107,6 +124,27 @@ func (h *Handler) listFairPlayReports(ctx *gin.Context) {
 		out = append(out, toFairPlayReportResponse(v))
 	}
 	response.AbortWithData(ctx, out)
+}
+
+func (h *Handler) listFairPlayReportsPage(ctx *gin.Context, eventID uuid.UUID) {
+	q, ok := fairPlayTableQuery(ctx, map[string][]string{
+		"status": {"open", "answered"},
+		"kind":   {fairPlayCaseModel.ReportProblem, fairPlayCaseModel.ReportAppeal},
+	})
+	if !ok {
+		return
+	}
+	q.JuryView = h.juryView(ctx, eventID)
+	items, total, err := h.useCase.ListFairPlayReportsPage(ctx, eventID, q)
+	if err != nil {
+		tableQueryError(ctx, err)
+		return
+	}
+	out := make([]fairPlayReportResponse, 0, len(items))
+	for _, v := range items {
+		out = append(out, toFairPlayReportResponse(v))
+	}
+	response.AbortWithData(ctx, pagination.NewOffsetPage(out, total, q.Page, q.PageSize))
 }
 
 // getFairPlayReport godoc

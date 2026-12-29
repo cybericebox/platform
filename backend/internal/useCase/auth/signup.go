@@ -73,6 +73,8 @@ func (u *AuthUseCase) registerOrNotify(ctx context.Context, emailAddr, returnTo 
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to send account-exists email").Err()
 		}
 		return nil
+	case user.Status == userModel.UserStatusBlocked:
+		return nil // answered like every address; a blocked account gets no letter
 	default:
 		// Incomplete account already exists — reuse it, re-issue the setup link.
 	}
@@ -124,6 +126,10 @@ func (u *AuthUseCase) sendContinueRegistration(ctx context.Context, userID uuid.
 func (u *AuthUseCase) GetSetupContext(ctx context.Context, setupToken string) (*SetupContext, error) {
 	userID, err := u.setupTokens.Verify(ctx, setupToken)
 	if err != nil {
+		// The letter opened again after the registration was finished: say so, not that the link is broken.
+		if u.finishedBy(ctx, setupToken) {
+			return nil, authModel.ErrSetupAlreadyComplete.Err()
+		}
 		return nil, err
 	}
 	user, err := u.users.GetByID(ctx, userID)
@@ -146,6 +152,36 @@ func (u *AuthUseCase) GetSetupContext(ctx context.Context, setupToken string) (*
 		LastName:    user.LastName,
 		HasProvider: hasProvider,
 	}, nil
+}
+
+// finishedBy says whether a link of ours, whatever its state, belongs to an account that is already registered.
+func (u *AuthUseCase) finishedBy(ctx context.Context, setupToken string) bool {
+	userID, ok := u.setupTokens.IssuedFor(setupToken)
+	if !ok {
+		return false
+	}
+	user, err := u.users.GetByID(ctx, userID)
+	return err == nil && !user.IsIncomplete() && !user.IsDeleted()
+}
+
+// ResendSetupLink mails a new link to the account an old one was issued for. The answer is the same whatever the link
+// was, and the letter goes to the address of the account only.
+func (u *AuthUseCase) ResendSetupLink(ctx context.Context, setupToken, redirect string) error {
+	userID, ok := u.setupTokens.IssuedFor(setupToken)
+	if !ok {
+		return nil
+	}
+	user, err := u.users.GetByID(ctx, userID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return nil
+		}
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user for a new setup link").Err()
+	}
+	if !user.IsIncomplete() {
+		return nil
+	}
+	return u.BeginEmailRegistration(ctx, user.Email, redirect)
 }
 
 // CompleteRegistration finalizes an incomplete account: the entity enforces

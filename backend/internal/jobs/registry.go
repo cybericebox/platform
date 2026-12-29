@@ -182,7 +182,7 @@ func (wr *workerRegistry) PeriodicJobs() []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return jobsModel.ImageRegistryGCArgs{}, standPassInsertOpts()
 		}, &river.PeriodicJobOpts{RunOnStart: true}),
-		// Registry credentials (platform push/pull tokens, organizer secrets of live events): authentication only,
+		// Registry credentials (platform push/pull tokens): authentication only,
 		// every 6 hours, one pass at a time, no retries (the next tick checks again).
 		river.NewPeriodicJob(river.PeriodicInterval(RegistryCheckInterval), func() (river.JobArgs, *river.InsertOpts) {
 			return jobsModel.RegistryCheckArgs{}, standPassInsertOpts()

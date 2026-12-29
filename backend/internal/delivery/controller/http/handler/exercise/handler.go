@@ -52,7 +52,7 @@ type (
 		ConsoleCablesAvailable() bool
 		KernelLogAvailable() bool
 		LabCapabilities(ctx context.Context) exerciseUseCase.LabCapabilitiesView
-		DraftDocument(ctx context.Context, exerciseID uuid.UUID, withFlags bool) ([]byte, error)
+		DraftDocument(ctx context.Context, exerciseID uuid.UUID, withFlags, withStand bool) ([]byte, error)
 		// Policy is the platform's device resources settings (presets, frame, ceiling).
 		Policy() resourcesModel.Policy
 		FlagPolicy() exerciseUseCase.FlagPolicy
@@ -148,7 +148,7 @@ type (
 		AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, file mediaModel.File) error
 		OpenExerciseFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
 		AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) error
-		GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error)
+		GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor, asked ...uuid.UUID) (exerciseUseCase.AccessSummary, error)
 		CreateExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error)
 		DuplicateExercise(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, name string) (exerciseUseCase.ExerciseView, error)
 		GetExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID) (exerciseUseCase.ExerciseView, error)
@@ -171,8 +171,7 @@ type (
 		ApproveProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID, in exerciseUseCase.ApproveProposalInput) (exerciseUseCase.ProposalView, error)
 		RejectProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID, note string) (exerciseUseCase.ProposalView, error)
 		// image availability (the editor's check); scope is the owner event of an event-owned exercise
-		ExerciseImageScope(ctx context.Context, exerciseID uuid.UUID) (imageRegistryUseCase.Scope, error)
-		CheckImageAvailability(ctx context.Context, scope imageRegistryUseCase.Scope, images []string) ([]imageRegistryModel.Availability, error)
+		CheckImageAvailability(ctx context.Context, images []string) ([]imageRegistryModel.Availability, error)
 		ImageServices(ctx context.Context, images []string) []imageRegistryUseCase.ImageServiceInfo
 		// image upload through the site (the platform registry)
 		RequireImageUploads(ctx context.Context) error
@@ -319,6 +318,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 
 		ex.GET(":id/versions", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.listVersions)
 		ex.GET(":id/versions/:versionID", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead, authz.EventTasksRead).Or(authz.RelAuthor).WithData(authz.ExercisesFlagsRead, authz.EventFlagsRead), self), h.authorize(exerciseUseCase.ActionReadPublished), h.getVersion)
+		// the tasks as a participant reads them: the same access as the version itself
+		ex.GET(":id/versions/:versionID/reading", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead, authz.EventTasksRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionReadPublished), h.readVersion)
 		ex.POST(":id/versions/:versionID/rollback", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesPublish, authz.EventExercisesPublish), self), h.authorize(exerciseUseCase.ActionPublish), h.rollback)
 		ex.POST(":id/versions/:versionID/restore", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.restore)
 		ex.POST(":id/checkpoints", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.checkpoint)
@@ -476,7 +477,7 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    scope     query  string    false  "catalog, event, or empty for both"
 // @Param    event     query  []string  false  "event ids, repeated or comma-separated (max 100): relevant to ANY of them"  collectionFormat(multi)
 // @Param    infrastructure  query  string  false  "yes or no"
-// @Param    suitability     query  []string  false  "competition, mixed or not_for_events (by the published version), repeated or comma-separated: any of them"  collectionFormat(multi)
+// @Param    suitability     query  []string  false  "competition or not_for_events (by the published version, by the draft while never published), repeated or comma-separated: any of them"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[exerciseListItemResponse]}
 // @Failure  400  {object}  response.Response
 // @Router   /exercises [get]
@@ -826,31 +827,43 @@ func (h *Handler) listVersions(ctx *gin.Context) {
 // @Failure  400  {object}  response.Response
 // @Router   /exercises/{id}/versions/{versionID} [get]
 func (h *Handler) getVersion(ctx *gin.Context) {
-	id, ok := parseExerciseID(ctx)
+	v, ok := h.readableVersion(ctx)
 	if !ok {
-		return
-	}
-	versionID, err := uuid.FromString(ctx.Param("versionID"))
-	if err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	v, err := h.useCase.GetVersion(ctx, id, versionID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	// A reader of a catalog exercise (not its admin) sees only the
-	// published version; other versions are indistinguishable from absent.
-	if !accessFrom(ctx).Full && v.Status != string(exerciseModel.VersionStatusPublished) {
-		response.AbortWithError(ctx, exerciseModel.ErrExerciseVersionNotFound.Err())
 		return
 	}
 	// Without the right to see flags there are no answers, no conditions and no internal notes.
 	if !accessFrom(ctx).Flags {
 		v = exerciseUseCase.WithoutNotes(exerciseUseCase.WithoutFlags(v))
 	}
+	if !accessFrom(ctx).Stand {
+		v = exerciseUseCase.WithoutStand(v)
+	}
 	response.AbortWithData(ctx, versionToResponse(v))
+}
+
+// readableVersion is the version of the path as the caller may read it.
+func (h *Handler) readableVersion(ctx *gin.Context) (exerciseUseCase.VersionView, bool) {
+	id, ok := parseExerciseID(ctx)
+	if !ok {
+		return exerciseUseCase.VersionView{}, false
+	}
+	versionID, err := uuid.FromString(ctx.Param("versionID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return exerciseUseCase.VersionView{}, false
+	}
+	v, err := h.useCase.GetVersion(ctx, id, versionID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return exerciseUseCase.VersionView{}, false
+	}
+	// A reader of a catalog exercise (not its admin) sees only the
+	// published version; other versions are indistinguishable from absent.
+	if !accessFrom(ctx).Full && v.Status != string(exerciseModel.VersionStatusPublished) {
+		response.AbortWithError(ctx, exerciseModel.ErrExerciseVersionNotFound.Err())
+		return exerciseUseCase.VersionView{}, false
+	}
+	return v, true
 }
 
 // getDraftDocument godoc
@@ -869,7 +882,7 @@ func (h *Handler) getDraftDocument(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	document, err := h.useCase.DraftDocument(ctx, id, accessFrom(ctx).Flags)
+	document, err := h.useCase.DraftDocument(ctx, id, accessFrom(ctx).Flags, accessFrom(ctx).Stand)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -901,6 +914,9 @@ func (h *Handler) getDraft(ctx *gin.Context) {
 	// An event viewer reads the working copy without the flags and the internal notes.
 	if !accessFrom(ctx).Flags {
 		v = exerciseUseCase.WithoutNotes(exerciseUseCase.WithoutFlags(v))
+	}
+	if !accessFrom(ctx).Stand {
+		v = exerciseUseCase.WithoutStand(v)
 	}
 	response.AbortWithData(ctx, versionToResponse(v))
 }

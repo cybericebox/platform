@@ -24,6 +24,7 @@ import (
 // ReportUseCase is the Event report part of IUseCase.
 type ReportUseCase interface {
 	GetEventAnalyticsReport(ctx context.Context, eventID uuid.UUID) (eventAnalyticsUseCase.ReportView, error)
+	GetEventAnalyticsStory(ctx context.Context, eventID uuid.UUID) (eventAnalyticsUseCase.StoryView, error)
 }
 
 // initReport registers the report routes. The report has no answer texts, so
@@ -34,81 +35,16 @@ func (h *Handler) initReport(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
 	analytics.GET("report", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.report)
 	analytics.GET("report/export.zip", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportReport)
+	analytics.POST("report/files", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.reportFile)
 }
 
-type (
-	// reportResponse: before the finish Available is false and only the
-	// event name and dates are set.
-	reportResponse struct {
-		Available   bool       `json:"Available"`
-		EventName   string     `json:"EventName"`
-		StartAt     time.Time  `json:"StartAt"`
-		FinishAt    *time.Time `json:"FinishAt"`
-		GeneratedAt time.Time  `json:"GeneratedAt"`
-
-		Participants participantCountsResponse `json:"Participants"`
-		Teams        teamCountsResponse        `json:"Teams"`
-		Tasks        int64                     `json:"Tasks"`
-		Attempts     int64                     `json:"Attempts"`
-		// Correct counts effectively correct attempts (after decisions).
-		Correct     int64 `json:"Correct"`
-		Solves      int64 `json:"Solves"`
-		HintsOpened int64 `json:"HintsOpened"`
-		HintPoints  int64 `json:"HintPoints"`
-
-		Ranking  []reportRankResponse `json:"Ranking"`
-		TaskRows []reportTaskResponse `json:"TaskRows"`
-		// The funnels' Key values: registered, approved, opened, attempted
-		// (participants); teams, admitted, tried, solved (teams).
-		ParticipantFunnel []funnelStepResponse  `json:"ParticipantFunnel"`
-		TeamFunnel        []funnelStepResponse  `json:"TeamFunnel"`
-		Series            []seriesPointResponse `json:"Series"`
-		// Stands is set for an event with infrastructure.
-		Stands *standsSummaryResponse `json:"Stands"`
-	}
-
-	// reportRankResponse: equal scores share a Rank.
-	reportRankResponse struct {
-		Rank        int        `json:"Rank"`
-		TeamID      uuid.UUID  `json:"TeamID"`
-		Name        string     `json:"Name"`
-		Individual  bool       `json:"Individual"`
-		Members     int64      `json:"Members"`
-		Points      int64      `json:"Points"`
-		Solved      int64      `json:"Solved"`
-		Attempts    int64      `json:"Attempts"`
-		LastSolveAt *time.Time `json:"LastSolveAt"`
-	}
-
-	// reportTaskResponse: SolveRate is solves over the teams that tried (0..1).
-	reportTaskResponse struct {
-		ChallengeID     uuid.UUID  `json:"ChallengeID"`
-		Name            string     `json:"Name"`
-		Points          int64      `json:"Points"`
-		TeamsOpened     int64      `json:"TeamsOpened"`
-		TeamsAttempted  int64      `json:"TeamsAttempted"`
-		Attempts        int64      `json:"Attempts"`
-		CorrectAttempts int64      `json:"CorrectAttempts"`
-		Solves          int64      `json:"Solves"`
-		SolveRate       float64    `json:"SolveRate"`
-		HintsUnlocked   int64      `json:"HintsUnlocked"`
-		FirstSolveAt    *time.Time `json:"FirstSolveAt"`
-		FirstSolveTeam  string     `json:"FirstSolveTeam"`
-	}
-
-	funnelStepResponse struct {
-		Key   string `json:"Key"`
-		Count int64  `json:"Count"`
-	}
-)
-
 // report godoc
-// @Summary The event report (after the finish)
-// @Description §6.8: key numbers, the final ranking, per-task statistics, the participation funnels, the activity series and (with infrastructure) the stands summary. Before the finish Available is false.
+// @Summary The story of the event, while it runs too
+// @Description §6.8: totals, solves over time, the moments, tasks, teams × tasks, best participants, hints and stands. The participants' names are left out for a viewer who may not see people. No answer texts.
 // @Tags event-analytics
 // @Produce json
 // @Param id path string true "event ID"
-// @Success 200 {object} response.Response{data=reportResponse}
+// @Success 200 {object} response.Response{data=storyResponse}
 // @Router /events/{id}/manage/analytics/report [get]
 func (h *Handler) report(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
@@ -119,62 +55,12 @@ func (h *Handler) report(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	v, err := h.useCase.GetEventAnalyticsReport(ctx, eventID)
+	v, err := h.useCase.GetEventAnalyticsStory(ctx, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	out := toReportResponse(v)
-	if !access.Traffic && out.Stands != nil {
-		out.Stands.withoutTraffic()
-	}
-	response.AbortWithData(ctx, out)
-}
-
-func toReportResponse(v eventAnalyticsUseCase.ReportView) reportResponse {
-	out := reportResponse{
-		Available: v.Available, EventName: v.EventName, StartAt: v.StartAt, FinishAt: v.FinishAt, GeneratedAt: v.GeneratedAt,
-		Participants: participantCountsResponse{
-			Registered: v.Participants.Registered, Approved: v.Participants.Approved, Pending: v.Participants.Pending,
-			Invited: v.Participants.Invited, Active: v.Participants.Active,
-		},
-		Teams: teamCountsResponse{Total: v.Teams.Total, Admitted: v.Teams.Admitted, Incomplete: v.Teams.Incomplete},
-		Tasks: v.Tasks, Attempts: v.Attempts, Correct: v.Correct, Solves: v.Solves, HintsOpened: v.HintsOpened, HintPoints: v.HintPoints,
-		Ranking:           make([]reportRankResponse, 0, len(v.Ranking)),
-		TaskRows:          make([]reportTaskResponse, 0, len(v.TaskRows)),
-		ParticipantFunnel: funnelResponse(v.ParticipantFunnel),
-		TeamFunnel:        funnelResponse(v.TeamFunnel),
-		Series:            make([]seriesPointResponse, 0, len(v.Series)),
-	}
-	for _, r := range v.Ranking {
-		out.Ranking = append(out.Ranking, reportRankResponse{
-			Rank: r.Rank, TeamID: r.TeamID, Name: r.Name, Individual: r.Individual, Members: r.Members,
-			Points: r.Points, Solved: r.Solved, Attempts: r.Attempts, LastSolveAt: r.LastSolveAt,
-		})
-	}
-	for _, t := range v.TaskRows {
-		out.TaskRows = append(out.TaskRows, reportTaskResponse{
-			ChallengeID: t.ChallengeID, Name: t.Name, Points: t.Points, TeamsOpened: t.TeamsOpened, TeamsAttempted: t.TeamsAttempted,
-			Attempts: t.Attempts, CorrectAttempts: t.CorrectAttempts, Solves: t.Solves, SolveRate: t.SolveRate,
-			HintsUnlocked: t.HintsUnlocked, FirstSolveAt: t.FirstSolveAt, FirstSolveTeam: t.FirstSolveTeam,
-		})
-	}
-	for _, p := range v.Series {
-		out.Series = append(out.Series, seriesPointResponse{At: p.At, Attempts: p.Attempts, Correct: p.Correct, Solves: p.Solves, Opens: p.Opens})
-	}
-	if v.Stands != nil {
-		stands := toStandsResponse(eventAnalyticsUseCase.StandsView{Summary: *v.Stands}).Summary
-		out.Stands = &stands
-	}
-	return out
-}
-
-func funnelResponse(steps []eventAnalyticsUseCase.FunnelStepView) []funnelStepResponse {
-	out := make([]funnelStepResponse, 0, len(steps))
-	for _, s := range steps {
-		out = append(out, funnelStepResponse{Key: s.Key, Count: s.Count})
-	}
-	return out
+	response.AbortWithData(ctx, toStoryResponse(v, access.People))
 }
 
 // exportReport godoc

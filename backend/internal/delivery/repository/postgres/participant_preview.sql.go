@@ -27,15 +27,6 @@ func (q *Queries) DeleteEventPreviewRun(ctx context.Context, arg DeleteEventPrev
 	return err
 }
 
-const deleteEventPreviewSettings = `-- name: DeleteEventPreviewSettings :exec
-DELETE FROM event_preview_settings WHERE event_id=$1
-`
-
-func (q *Queries) DeleteEventPreviewSettings(ctx context.Context, eventID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteEventPreviewSettings, eventID)
-	return err
-}
-
 const getEventPreviewRun = `-- name: GetEventPreviewRun :one
 SELECT id, event_id, user_id, selection_id, deploy_id, state, created_at, expires_at FROM event_preview_runs WHERE event_id=$1 AND user_id=$2 AND selection_id=$3
 `
@@ -71,6 +62,36 @@ func (q *Queries) GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID
 	var selections []byte
 	err := row.Scan(&selections)
 	return selections, err
+}
+
+const getPreviewDecayWindow = `-- name: GetPreviewDecayWindow :one
+SELECT COALESCE(stage.opens_at, e.start_at)::timestamptz AS decay_from,
+       COALESCE(stage.closed_early_from, stage.closes_at, archived.finish_at, e.finish_at, stage.opens_at, e.start_at)::timestamptz AS decay_to
+FROM event_challenges ec
+JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+JOIN events e ON e.id = ee.event_id
+LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+LEFT JOIN event_archive_snapshots archived ON archived.event_id = e.id
+WHERE e.id = $1 AND ec.id = $2
+`
+
+type GetPreviewDecayWindowParams struct {
+	EventID          uuid.UUID `json:"event_id"`
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+}
+
+type GetPreviewDecayWindowRow struct {
+	DecayFrom time.Time `json:"decay_from"`
+	DecayTo   time.Time `json:"decay_to"`
+}
+
+// The window time decay runs over for a task, as event_solved_scores_at takes it: the stage of its set, else the event.
+// Nothing of any team is read: the demonstration is a world of its own.
+func (q *Queries) GetPreviewDecayWindow(ctx context.Context, arg GetPreviewDecayWindowParams) (GetPreviewDecayWindowRow, error) {
+	row := q.db.QueryRow(ctx, getPreviewDecayWindow, arg.EventID, arg.EventChallengeID)
+	var i GetPreviewDecayWindowRow
+	err := row.Scan(&i.DecayFrom, &i.DecayTo)
+	return i, err
 }
 
 const listEventPreviewRuns = `-- name: ListEventPreviewRuns :many

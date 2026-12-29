@@ -16,7 +16,7 @@ type Example struct {
 	Text    string
 }
 
-//go:embed examples/*.yaml
+//go:embed examples/*.yaml examples/en/*.yaml
 var exampleFiles embed.FS
 
 // exampleNames are the examples in the order the guide shows them.
@@ -44,7 +44,11 @@ var moduleName = regexp.MustCompile(`(?m)^exercise:\n  name: "?([^"\n]+)`)
 const titleMark = "# Title: "
 
 // Examples are the example modules in the order of the guide.
-func Examples() []Example {
+func Examples() []Example { return ExamplesIn("uk") }
+
+// ExamplesIn are the examples with the module text in the language: "en", else Ukrainian. The titles of both languages
+// come with either.
+func ExamplesIn(language string) []Example {
 	out := make([]Example, 0, len(exampleNames))
 	for _, name := range exampleNames {
 		body, err := exampleFiles.ReadFile("examples/" + name + ".yaml")
@@ -56,6 +60,13 @@ func Examples() []Example {
 		example := Example{Name: name, TitleEN: strings.TrimPrefix(title, titleMark), Text: text}
 		if match := moduleName.FindStringSubmatch(text); match != nil {
 			example.TitleUK = match[1]
+		}
+		if language == "en" {
+			english, err := exampleFiles.ReadFile("examples/en/" + name + ".yaml")
+			if err != nil {
+				continue // the same test counts them
+			}
+			example.Text = string(english)
 		}
 		out = append(out, example)
 	}

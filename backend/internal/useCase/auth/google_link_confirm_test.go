@@ -50,6 +50,7 @@ type linkFixture struct {
 func newLinkFixture(t *testing.T, gu *oauth.GoogleUser) *linkFixture {
 	t.Helper()
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	recordSignIns(t, repo)
 	allowSetupLinkIssue(repo)
 	pw := password.New(password.Config{HashCost: 4})
 	notifier := &fakeNotifier{}
@@ -138,10 +139,17 @@ func TestGoogleAuth_OnlyGmailLinksAtOnce(t *testing.T) {
 			if err != nil || cookie == "" {
 				t.Fatalf("GoogleAuth: %q %v", cookie, err)
 			}
-			if f.notifier.calls != 0 {
-				t.Fatal("no mail announces the link")
-			}
+			toldOfGoogle(t, f.notifier, strings.ToLower(address))
 		})
+	}
+}
+
+// toldOfGoogle: one letter says that sign-in with Google was added, and to which Google account.
+func toldOfGoogle(t *testing.T, n *fakeNotifier, email string) {
+	t.Helper()
+	payload, ok := n.lastPayload.(notificationPayloads.SignInMethodAddedPayload)
+	if n.calls != 1 || !ok || email != "" && payload.GoogleEmail != email {
+		t.Fatalf("want the notice of the new way to sign in, got %d calls and %#v", n.calls, n.lastPayload)
 	}
 }
 
@@ -190,9 +198,7 @@ func TestGoogleLinkConfirm_PasswordLinksAndSignsIn(t *testing.T) {
 	if err != nil || cookie == "" || redirect != "https://id.test/profile/" {
 		t.Fatalf("ConfirmGoogleLink: %q %q %v", cookie, redirect, err)
 	}
-	if f.notifier.calls != 0 {
-		t.Fatal("no mail announces the link")
-	}
+	toldOfGoogle(t, f.notifier, "")
 }
 
 func TestGoogleLinkConfirm_WrongPasswordLinksNothing(t *testing.T) {
@@ -236,6 +242,7 @@ func TestGoogleLinkConfirm_MailedCodeLinksAndSignsIn(t *testing.T) {
 	if err != nil || cookie == "" {
 		t.Fatalf("ConfirmGoogleLink: %q %v", cookie, err)
 	}
+	toldOfGoogle(t, f2.notifier, "")
 }
 
 func TestGoogleLinkConfirm_WrongCodeAndExhaustedAttempts(t *testing.T) {

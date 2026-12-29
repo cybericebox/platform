@@ -2,12 +2,10 @@
 # P2: each use case must check that the object belongs to the event. METHOD path | scope | objects
 GET    /api/events/:id/forms/:formID | event(:id) | :formID
 POST   /api/events/:id/forms/:formID/response | event(:id) | :formID
-DELETE /api/events/:id/manage/analytics/integrity/dismissals/:dismissalID | event(:id) | :dismissalID
-DELETE /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | event(:id) | :teamChallengeID
-PUT    /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | event(:id) | :teamChallengeID
 GET    /api/events/:id/manage/analytics/tasks/:challengeID | event(:id) | :challengeID
 GET    /api/events/:id/manage/analytics/tasks/:challengeID/choices | event(:id) | :challengeID
 GET    /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | event(:id) | :challengeID
+GET    /api/events/:id/manage/analytics/teams/:teamID | event(:id) | :teamID
 GET    /api/events/:id/manage/answer-files/:fileID | event(:id) | :fileID
 DELETE /api/events/:id/manage/banners/:bannerID | event(:id) | :bannerID
 PUT    /api/events/:id/manage/banners/:bannerID | event(:id) | :bannerID
@@ -25,6 +23,7 @@ DELETE /api/events/:id/manage/content/live/screens/:screenID/link | event(:id) |
 GET    /api/events/:id/manage/content/live/screens/:screenID/link | event(:id) | :screenID
 POST   /api/events/:id/manage/content/live/screens/:screenID/link | event(:id) | :screenID
 POST   /api/events/:id/manage/content/live/screens/:screenID/link/regenerate | event(:id) | :screenID
+PUT    /api/events/:id/manage/content/live/screens/:screenID/participants | event(:id) | :screenID
 POST   /api/events/:id/manage/content/live/screens/:screenID/publish | event(:id) | :screenID
 GET    /api/events/:id/manage/content/live/screens/:screenID/version | event(:id) | :screenID
 GET    /api/events/:id/manage/exercise-catalog/:versionID | event(:id) | :versionID
@@ -33,6 +32,8 @@ GET    /api/events/:id/manage/exercises/:exerciseID/challenges | event(:id) | :e
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID | event(:id) | :exerciseID,:challengeID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | event(:id) | :exerciseID,:challengeID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | event(:id) | :exerciseID,:challengeID
+DELETE /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/wrong-mark | event(:id) | :exerciseID,:challengeID
+PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/wrong-mark | event(:id) | :exerciseID,:challengeID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/open | event(:id) | :exerciseID
@@ -50,6 +51,7 @@ POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | event(:id) | :ca
 GET    /api/events/:id/manage/fairplay/reports/:reportId | event(:id) | :reportId
 POST   /api/events/:id/manage/fairplay/reports/:reportId/answer | event(:id) | :reportId
 POST   /api/events/:id/manage/fairplay/reports/:reportId/case | event(:id) | :reportId
+DELETE /api/events/:id/manage/forms/:formID | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 PUT    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID/answers | event(:id) | :formID
@@ -96,9 +98,11 @@ PUT    /api/events/:id/manage/notification-templates/in-app/:templateID | event(
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/customize | event(:id) | :templateID
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/publish | event(:id) | :templateID
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback | event(:id) | :templateID
+POST   /api/events/:id/manage/notification-templates/in-app/:templateID/test | event(:id) | :templateID
 DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | event(:id) | :notificationType
 GET    /api/events/:id/manage/page-gates/:pageID | event(:id) | :pageID
 PUT    /api/events/:id/manage/page-gates/:pageID | event(:id) | :pageID
+GET    /api/events/:id/manage/page-gates/:pageID/people | event(:id) | :pageID
 POST   /api/events/:id/manage/page-gates/:pageID/waive | event(:id) | :pageID
 DELETE /api/events/:id/manage/pages/:pageID | event(:id) | :pageID
 PUT    /api/events/:id/manage/pages/:pageID | event(:id) | :pageID
@@ -114,10 +118,12 @@ DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | 
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/start | event(:id) | :selectionID
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/files/:fileID | event(:id) | :selectionID,:taskID,:fileID
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/hints/:hintID/unlock | event(:id) | :selectionID,:taskID,:hintID
+POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/read | event(:id) | :selectionID,:taskID
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/solves | event(:id) | :selectionID,:taskID
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit | event(:id) | :selectionID,:taskID
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/vpn | event(:id) | :selectionID
 GET    /api/events/:id/manage/participants/:userID | event(:id) | :userID
+PUT    /api/events/:id/manage/participants/:userID/answers | event(:id) | :userID
 POST   /api/events/:id/manage/participants/:userID/approve | event(:id) | :userID
 DELETE /api/events/:id/manage/participants/:userID/invitation | event(:id) | :userID
 POST   /api/events/:id/manage/participants/:userID/invitation/accept | event(:id) | :userID
@@ -129,12 +135,11 @@ GET    /api/events/:id/manage/participants/:userID/staff-fields | event(:id) | :
 PUT    /api/events/:id/manage/participants/:userID/staff-fields | event(:id) | :userID
 PUT    /api/events/:id/manage/participants/:userID/team/:teamID | event(:id) | :userID,:teamID
 PUT    /api/events/:id/manage/participants/:userID/visibility | event(:id) | :userID
-DELETE /api/events/:id/manage/registry-secrets/:secretId | event(:id) | :secretId
-PUT    /api/events/:id/manage/registry-secrets/:secretId | event(:id) | :secretId
-POST   /api/events/:id/manage/registry-secrets/:secretId/check | event(:id) | :secretId
 DELETE /api/events/:id/manage/roles/:key | event(:id) | :key
 PATCH  /api/events/:id/manage/roles/:key | event(:id) | :key
+GET    /api/events/:id/manage/solution-attempts/:attemptID/answer | event(:id) | :attemptID
 PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | event(:id) | :attemptID
+GET    /api/events/:id/manage/solution-attempts/:attemptID/right-answer | event(:id) | :attemptID
 DELETE /api/events/:id/manage/staff/:staffID | event(:id) | :staffID
 PATCH  /api/events/:id/manage/staff/:staffID | event(:id) | :staffID
 DELETE /api/events/:id/manage/stages/:stageID | event(:id) | :stageID
@@ -148,12 +153,13 @@ GET    /api/events/:id/manage/teams/:teamID | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID/admission | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID/captain/:userID | event(:id) | :teamID,:userID
-POST   /api/events/:id/manage/teams/:teamID/form | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID/hidden | event(:id) | :teamID
 POST   /api/events/:id/manage/teams/:teamID/invitations | event(:id) | :teamID
+POST   /api/events/:id/manage/teams/:teamID/invitations/check | event(:id) | :teamID
 DELETE /api/events/:id/manage/teams/:teamID/members/:userID | event(:id) | :teamID,:userID
 POST   /api/events/:id/manage/teams/:teamID/members/:userID | event(:id) | :teamID,:userID
 PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | event(:id) | :teamID,:userID
+POST   /api/events/:id/manage/teams/:teamID/roster | event(:id) | :teamID
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | event(:id) | :teamID
 POST   /api/events/:id/pages/:slug/confirm | event(:id) | :slug
@@ -163,7 +169,6 @@ POST   /api/events/:id/teams/:teamID/captain | object(team) | :teamID,object(tea
 PUT    /api/events/:id/teams/:teamID/fields | object(team) | :teamID,object(team)
 POST   /api/events/:id/teams/:teamID/join-code | object(team) | :teamID,object(team)
 POST   /api/events/:id/teams/:teamID/members/:userID/kick | object(team) | :teamID,:userID,object(team)
-GET    /api/events/:id/teams/challenges/:challengeID/attempts | event(:id) | :challengeID
 GET    /api/events/:id/teams/challenges/:challengeID/files/:fileID | event(:id) | :challengeID,:fileID
 POST   /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | event(:id) | :challengeID,:hintID
 GET    /api/events/:id/teams/challenges/:challengeID/lab | event(:id) | :challengeID

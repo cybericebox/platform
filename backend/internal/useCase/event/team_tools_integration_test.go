@@ -84,6 +84,17 @@ func (f *toolsFixture) user(t *testing.T, email string) uuid.UUID {
 }
 
 // approved makes an approved participant without a team.
+// legacyInvite makes a pending invitation as they were made before an added person took part at once.
+func (f *toolsFixture) legacyInvite(t *testing.T, teamID uuid.UUID, email string) uuid.UUID {
+	t.Helper()
+	id := f.user(t, email)
+	_, ok, err := participantRepo.New(f.db.Queries).
+		Invite(context.Background(), f.eventID, id, f.ownerID, uuid.NullUUID{UUID: teamID, Valid: true}, time.Now())
+	require.NoError(t, err)
+	require.True(t, ok)
+	return id
+}
+
 func (f *toolsFixture) approved(t *testing.T, email string) uuid.UUID {
 	t.Helper()
 	id := f.user(t, email)
@@ -280,18 +291,15 @@ func TestOrganizerChangesTheCaptainToAMemberOrAPendingInvitee(t *testing.T) {
 		eventTeamModel.ErrEventTeamCaptainInvalid.Err(),
 	)
 
-	// a pending invitee of the team takes the seat on accepting
-	results, err := f.uc.InviteTeamMembers(
-		ctx,
-		f.eventID,
-		teamID,
-		f.ownerID,
-		[]event.ParticipantInvitationInput{{Email: "invitee@tools.test"}},
-		true,
-	)
+	// an organizer adds a late person at once, after the start too
+	added, err := f.uc.InviteTeamMembers(ctx, f.eventID, teamID, f.ownerID, []event.ParticipantInvitationInput{{Email: "late@tools.test"}}, true)
 	require.NoError(t, err)
-	require.Empty(t, results[0].Code)
-	invitee := results[0].UserID
+	require.Empty(t, added[0].Code)
+	require.NoError(t, f.uc.TransferManagedTeamCaptaincy(ctx, f.eventID, teamID, added[0].UserID), "added at once, a member already")
+
+	// a pending invitee of the team (made before adding took effect at once) takes the seat on accepting
+	f.shiftLifecycle(t, time.Hour, 2*time.Hour)
+	invitee := f.legacyInvite(t, teamID, "invitee@tools.test")
 	require.NoError(t, f.uc.TransferManagedTeamCaptaincy(ctx, f.eventID, teamID, invitee))
 	_, role, _ = f.placement(t, member)
 	require.EqualValues(
@@ -345,20 +353,11 @@ func TestOrganizerAcceptsAnInvitationForTheInvitedPersonWhateverTheWindow(t *tes
 	f := newToolsFixture(t)
 	ctx := context.Background()
 	teamID, _ := f.newTeam(t, "Alpha")
-	results, err := f.uc.InviteTeamMembers(
-		ctx,
-		f.eventID,
-		teamID,
-		f.ownerID,
-		[]event.ParticipantInvitationInput{{Email: "late@tools.test"}},
-		true,
-	)
-	require.NoError(t, err)
-	invitee := results[0].UserID
+	invitee := f.legacyInvite(t, teamID, "late@tools.test")
 	// the event is over: registration is closed and the team is formed
 	f.shiftLifecycle(t, -3*time.Hour, -time.Hour)
 
-	_, err = f.uc.AcceptParticipantInvitation(ctx, f.eventID, invitee)
+	_, err := f.uc.AcceptParticipantInvitation(ctx, f.eventID, invitee)
 	require.ErrorIs(
 		t,
 		err,
@@ -375,13 +374,10 @@ func TestOrganizerAcceptsAnInvitationForTheInvitedPersonWhateverTheWindow(t *tes
 	require.EqualValues(t, participantModel.StatusApproved, status)
 	require.Equal(t, 2, f.memberCount(t, teamID))
 
-	_, err = f.uc.AcceptParticipantInvitationFor(ctx, f.eventID, invitee, f.ownerID)
-	require.ErrorIs(
-		t,
-		err,
-		participantModel.ErrInvitationRequired.Err(),
-		"nothing is pending any more",
-	)
+	view, err = f.uc.AcceptParticipantInvitationFor(ctx, f.eventID, invitee, f.ownerID)
+	require.NoError(t, err, "nothing is pending any more: the answer stays the same")
+	require.Equal(t, participantModel.StatusApproved, view.Status)
+	require.Equal(t, 2, f.memberCount(t, teamID))
 }
 
 func TestAcceptingForSomeoneStillRespectsTheTeamSize(t *testing.T) {
@@ -493,8 +489,9 @@ func TestChangingTheEmailOfAPendingInvitationMovesItAndKillsTheOldLink(t *testin
 		"the wrong address holds no invitation",
 	)
 	team, _, status := f.placement(t, result.UserID)
-	require.Nil(t, team)
-	require.EqualValues(t, participantModel.StatusPending, status)
+	require.Equal(t, teamID, *team)
+	require.EqualValues(t, participantModel.StatusApproved, status)
+	require.Equal(t, 2, f.memberCount(t, teamID), "one place, moved")
 	var invitedTeam uuid.UUID
 	var invitedToTeam bool
 	require.NoError(
@@ -639,15 +636,7 @@ func TestTeamInvitationsSayWhetherTheyAwaitPublicationOrExpired(t *testing.T) {
 	f := newToolsFixture(t)
 	ctx := context.Background()
 	teamID, _ := f.newTeam(t, "Alpha")
-	_, err := f.uc.InviteTeamMembers(
-		ctx,
-		f.eventID,
-		teamID,
-		f.ownerID,
-		[]event.ParticipantInvitationInput{{Email: "wait@tools.test"}},
-		true,
-	)
-	require.NoError(t, err)
+	f.legacyInvite(t, teamID, "wait@tools.test")
 	invitation := func() event.TeamInvitationView {
 		res, listErr := f.uc.ListTeams(ctx, event.ListTeamsFilter{EventID: f.eventID, PageSize: 50})
 		require.NoError(t, listErr)
@@ -666,7 +655,7 @@ func TestTeamInvitationsSayWhetherTheyAwaitPublicationOrExpired(t *testing.T) {
 	require.False(t, got.InvitationAwaitingPublication, "a published event with an open roster")
 
 	// not published yet: the invitation waits for the publication, it is not «expired»
-	_, err = f.db.Pool.Exec(
+	_, err := f.db.Pool.Exec(
 		ctx,
 		`UPDATE events SET publish_at = $2, start_at = $3, finish_at = $4, withdraw_at = $5 WHERE id = $1`,
 		f.eventID,

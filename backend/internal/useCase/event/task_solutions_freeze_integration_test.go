@@ -69,12 +69,12 @@ func TestParticipantTaskSolutionsFreezeIncludesOwnTeam(t *testing.T) {
 		t.Errorf("empty frozen task solutions: %+v", page)
 	}
 	assertTaskSolutionsFrozen(t, page, true)
-	// The moderators list stays live, and reopening results removes the cutoff.
-	moderatorPage, err := uc.ListModeratorsChallengeSolves(ctx, f.eventID, f.staticChallenge, uuid.Nil, 30)
-	if err != nil || moderatorPage.Total != 2 || len(moderatorPage.Items) != 2 {
-		t.Fatalf("moderators must stay live: %+v, %v", moderatorPage, err)
+	// The hidden team of the organisers sees the list as frozen as any team, and reopening results removes the cutoff.
+	moderatorPage, err := uc.ListModeratorsChallengeSolves(f.signedInFrom(ctx, f.ownerID), f.eventID, f.staticChallenge, uuid.Nil, 30)
+	if err != nil || moderatorPage.Total != 0 || len(moderatorPage.Items) != 0 {
+		t.Fatalf("the organisers see the freeze as participants do: %+v, %v", moderatorPage, err)
 	}
-	assertTaskSolutionsFrozen(t, moderatorPage, false)
+	assertTaskSolutionsFrozen(t, moderatorPage, true)
 	exec(`UPDATE event_configs SET results_opened_at = $2 WHERE event_id = $1`, f.eventID, now)
 	page, err = uc.ListChallengeSolves(ctx, f.eventID, captainID, f.staticChallenge, uuid.Nil, 30)
 	if err != nil || page.Total != 2 || len(page.Items) != 2 || !page.Items[1].Own && !page.Items[0].Own {

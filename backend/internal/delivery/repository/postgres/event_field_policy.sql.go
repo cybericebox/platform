@@ -291,6 +291,37 @@ func (q *Queries) ListEventTeamExtraFields(ctx context.Context, eventID uuid.UUI
 	return items, nil
 }
 
+const lockLatestEventRegistrationAnswerRow = `-- name: LockLatestEventRegistrationAnswerRow :one
+SELECT answer.form_version_id, answer.answers
+FROM event_form_answers answer
+         JOIN event_form_versions version ON version.id = answer.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
+WHERE answer.event_id = $1
+  AND answer.user_id = $2
+  AND form.purpose = 'registration'
+ORDER BY answer.submitted_at DESC
+LIMIT 1
+FOR UPDATE OF answer
+`
+
+type LockLatestEventRegistrationAnswerRowParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+type LockLatestEventRegistrationAnswerRowRow struct {
+	FormVersionID uuid.UUID `json:"form_version_id"`
+	Answers       []byte    `json:"answers"`
+}
+
+// The same row held until the transaction ends: two edits of one person take turns.
+func (q *Queries) LockLatestEventRegistrationAnswerRow(ctx context.Context, arg LockLatestEventRegistrationAnswerRowParams) (LockLatestEventRegistrationAnswerRowRow, error) {
+	row := q.db.QueryRow(ctx, lockLatestEventRegistrationAnswerRow, arg.EventID, arg.UserID)
+	var i LockLatestEventRegistrationAnswerRowRow
+	err := row.Scan(&i.FormVersionID, &i.Answers)
+	return i, err
+}
+
 const setEventParticipantsFieldsMissing = `-- name: SetEventParticipantsFieldsMissing :exec
 UPDATE event_participants participant
 SET fields_missing = counted.missing

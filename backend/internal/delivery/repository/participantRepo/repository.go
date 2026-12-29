@@ -24,6 +24,7 @@ type Queries interface {
 	UpsertEventParticipant(ctx context.Context, arg postgres.UpsertEventParticipantParams) (postgres.EventParticipant, error)
 	GetEventParticipant(ctx context.Context, arg postgres.GetEventParticipantParams) (postgres.EventParticipant, error)
 	InviteEventParticipant(ctx context.Context, arg postgres.InviteEventParticipantParams) (postgres.EventParticipant, error)
+	ReaddEventParticipant(ctx context.Context, arg postgres.ReaddEventParticipantParams) (postgres.EventParticipant, error)
 	RemoveEventParticipantFromEvent(ctx context.Context, arg postgres.RemoveEventParticipantFromEventParams) (int64, error)
 	ReinstateEventParticipant(ctx context.Context, arg postgres.ReinstateEventParticipantParams) (int64, error)
 	UpdateEventParticipant(ctx context.Context, arg postgres.UpdateEventParticipantParams) (int64, error)
@@ -40,6 +41,7 @@ type Queries interface {
 	CountEventParticipantKinds(ctx context.Context, eventID uuid.UUID) (postgres.CountEventParticipantKindsRow, error)
 	SetEventParticipantPseudonym(ctx context.Context, arg postgres.SetEventParticipantPseudonymParams) (int64, error)
 	DeleteEventParticipantInvitation(ctx context.Context, arg postgres.DeleteEventParticipantInvitationParams) (int64, error)
+	MarkEventParticipantConfirmed(ctx context.Context, arg postgres.MarkEventParticipantConfirmedParams) (int64, error)
 	MarkEventParticipantInvitationSent(ctx context.Context, arg postgres.MarkEventParticipantInvitationSentParams) (int64, error)
 	CountPendingTeamInvitations(ctx context.Context, arg postgres.CountPendingTeamInvitationsParams) (int64, error)
 	ListEventTeamMembers(ctx context.Context, arg postgres.ListEventTeamMembersParams) ([]postgres.ListEventTeamMembersRow, error)
@@ -83,6 +85,8 @@ type Listed struct {
 	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown
 	// ("" for a row that is not a pending invitation).
 	InvitationMail string
+	// Captain: a member who is the captain of the team; read by the numbered table only.
+	Captain bool
 	// LastSeenAt is the last request on the event (nil: never online);
 	// LastLabAt the last laboratory access over the VPN or the proxy (nil: never).
 	LastSeenAt *time.Time
@@ -191,7 +195,18 @@ func (r *Repository) Upsert(ctx context.Context, p participantModel.Participant)
 	return ToDomain(row), true, nil
 }
 
+// MarkConfirmed records the first agreement (or first entry) of an approved participant; a repeat changes nothing.
+func (r *Repository) MarkConfirmed(ctx context.Context, eventID, userID uuid.UUID, at time.Time) error {
+	_, err := r.q.MarkEventParticipantConfirmed(ctx, postgres.MarkEventParticipantConfirmedParams{
+		EventID: eventID, UserID: userID, ConfirmedAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	return err
+}
+
 func (r *Repository) Get(ctx context.Context, eventID, userID uuid.UUID) (participantModel.Participant, error) {
+	if teamID, ok := participantModel.HiddenTeamOf(ctx, eventID, userID); ok {
+		return participantModel.HiddenTeamMember(eventID, userID, teamID, time.Now()), nil
+	}
 	row, err := r.q.GetEventParticipant(ctx, postgres.GetEventParticipantParams{
 		EventID: eventID,
 		UserID:  userID,
@@ -205,6 +220,21 @@ func (r *Repository) Get(ctx context.Context, eventID, userID uuid.UUID) (partic
 func (r *Repository) Invite(ctx context.Context, eventID, userID, invitedBy uuid.UUID, targetTeamID uuid.NullUUID, now time.Time) (participantModel.Participant, bool, error) {
 	row, err := r.q.InviteEventParticipant(ctx, postgres.InviteEventParticipantParams{
 		EventID: eventID, UserID: userID, InvitedBy: uuid.NullUUID{UUID: invitedBy, Valid: true}, InvitedTeamID: targetTeamID, CreatedAt: now,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return participantModel.Participant{}, false, nil
+	}
+	if err != nil {
+		return participantModel.Participant{}, false, err
+	}
+	return ToDomain(row), true, nil
+}
+
+// Readd turns the row of a removed, refused or gone person back into a pending addition; false when there is no such row or the
+// jury excluded the person.
+func (r *Repository) Readd(ctx context.Context, eventID, userID, invitedBy uuid.UUID, targetTeamID uuid.NullUUID) (participantModel.Participant, bool, error) {
+	row, err := r.q.ReaddEventParticipant(ctx, postgres.ReaddEventParticipantParams{
+		EventID: eventID, UserID: userID, InvitedBy: uuid.NullUUID{UUID: invitedBy, Valid: true}, InvitedTeamID: targetTeamID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return participantModel.Participant{}, false, nil
@@ -288,7 +318,7 @@ func listedFromRow(row postgres.ListEventParticipantsDetailedRow) Listed {
 		}),
 		FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, DisplayName: row.DisplayName,
 		TeamName: row.TeamName, TeamHidden: row.TeamHidden, InvitedTeamName: row.InvitedTeamName,
-		FieldsMissing: row.FieldsMissing, InvitationMail: row.InvitationMail,
+		FieldsMissing: row.FieldsMissing, InvitationMail: row.InvitationMail, Captain: row.Captain,
 		LastSeenAt: timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
 	}
 }
@@ -416,6 +446,10 @@ func ToDomain(row postgres.EventParticipant) participantModel.Participant {
 		InvitedToTeam:    row.InvitedToTeam,
 		Pseudonym:        textPtr(row.Pseudonym),
 		InvitationSentAt: timePtr(row.InvitationSentAt),
+	}
+	if row.ConfirmedAt.Valid {
+		t := row.ConfirmedAt.Time
+		p.ConfirmedAt = &t
 	}
 	if row.InvitedTeamID.Valid {
 		teamID := row.InvitedTeamID.UUID

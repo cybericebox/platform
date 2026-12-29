@@ -13,6 +13,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 type Queries interface {
@@ -21,6 +22,7 @@ type Queries interface {
 	ListEventTeamsTable(ctx context.Context, arg postgres.ListEventTeamsTableParams) ([]postgres.ListEventTeamsTableRow, error)
 	CountEventTeamsTable(ctx context.Context, arg postgres.CountEventTeamsTableParams) (int64, error)
 	CreateEventTeam(ctx context.Context, arg postgres.CreateEventTeamParams) (postgres.EventTeam, error)
+	GetModeratorsTeam(ctx context.Context, eventID uuid.UUID) (postgres.EventTeam, error)
 	GetEventTeamByID(ctx context.Context, arg postgres.GetEventTeamByIDParams) (postgres.EventTeam, error)
 	GetEventTeamByJoinCode(ctx context.Context, arg postgres.GetEventTeamByJoinCodeParams) (postgres.EventTeam, error)
 	GetEventTeamForParticipant(ctx context.Context, arg postgres.GetEventTeamForParticipantParams) (postgres.EventTeam, error)
@@ -31,13 +33,14 @@ type Queries interface {
 	GetEventTeamAdmitted(ctx context.Context, arg postgres.GetEventTeamAdmittedParams) (bool, error)
 	GetEventTeamFormed(ctx context.Context, arg postgres.GetEventTeamFormedParams) (bool, error)
 	FormEventTeam(ctx context.Context, arg postgres.FormEventTeamParams) (int64, error)
-	FormAllEventTeams(ctx context.Context, arg postgres.FormAllEventTeamsParams) ([]uuid.UUID, error)
+	ListUnformedEventTeams(ctx context.Context, eventID uuid.UUID) ([]postgres.ListUnformedEventTeamsRow, error)
 	GetEventTeamVisible(ctx context.Context, arg postgres.GetEventTeamVisibleParams) (bool, error)
 	SetEventTeamStanding(ctx context.Context, arg postgres.SetEventTeamStandingParams) (int64, error)
 	GetEventTeamStanding(ctx context.Context, arg postgres.GetEventTeamStandingParams) (postgres.GetEventTeamStandingRow, error)
 	GetEventTeamStandingForShare(ctx context.Context, arg postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error)
 	SetEventTeamHidden(ctx context.Context, arg postgres.SetEventTeamHiddenParams) (int64, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
+	ListEventTeamsLosingAdmission(ctx context.Context, arg postgres.ListEventTeamsLosingAdmissionParams) ([]postgres.ListEventTeamsLosingAdmissionRow, error)
 	DeleteEventTeam(ctx context.Context, arg postgres.DeleteEventTeamParams) (int64, error)
 	UpdateEventTeam(ctx context.Context, arg postgres.UpdateEventTeamParams) (int64, error)
 	TryAddEventTeamMember(ctx context.Context, arg postgres.TryAddEventTeamMemberParams) (int64, error)
@@ -161,6 +164,14 @@ func (r *Repository) Create(ctx context.Context, team eventTeamModel.EventTeam) 
 }
 
 func (r *Repository) GetByID(ctx context.Context, eventID, teamID uuid.UUID) (eventTeamModel.EventTeam, error) {
+	// The team of the organisers is left out of the ordinary read; a request made for it reads it.
+	if participantModel.PlaysFor(ctx, eventID, teamID) {
+		row, err := r.q.GetModeratorsTeam(ctx, eventID)
+		if err != nil {
+			return eventTeamModel.EventTeam{}, err
+		}
+		return ToDomain(row), nil
+	}
 	row, err := r.q.GetEventTeamByID(ctx, postgres.GetEventTeamByIDParams{ID: teamID, EventID: eventID})
 	if err != nil {
 		return eventTeamModel.EventTeam{}, err
@@ -231,10 +242,17 @@ func (r *Repository) Form(ctx context.Context, eventID, teamID uuid.UUID, by *uu
 	return affected > 0, err
 }
 
-// FormAll forms every regular team of the event that is not formed yet and
-// returns the teams it formed.
-func (r *Repository) FormAll(ctx context.Context, eventID uuid.UUID, by *uuid.UUID, at time.Time) ([]uuid.UUID, error) {
-	return r.q.FormAllEventTeams(ctx, postgres.FormAllEventTeamsParams{EventID: eventID, FormedAt: pgtype.Timestamptz{Time: at, Valid: true}, FormedBy: toNullUUID(by)})
+// Unformed lists the regular teams whose roster is still open, with what the size limits look at.
+func (r *Repository) Unformed(ctx context.Context, eventID uuid.UUID) ([]eventTeamModel.EventTeam, error) {
+	rows, err := r.q.ListUnformedEventTeams(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]eventTeamModel.EventTeam, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, eventTeamModel.EventTeam{ID: row.ID, EventID: eventID, Name: row.Name, MemberCount: row.MemberCount, AdmittedManually: row.AdmittedManually, AdmissionLocked: row.AdmissionLocked})
+	}
+	return out, nil
 }
 
 // Visible evaluates the one results visibility rule (event_team_visible) for a team.
@@ -251,6 +269,27 @@ func (r *Repository) SetHidden(ctx context.Context, eventID, teamID uuid.UUID, h
 
 func (r *Repository) MinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error) {
 	return r.q.GetEventMinTeamSize(ctx, eventID)
+}
+
+// TeamSize is a team by its name, number of members and captain.
+type TeamSize struct {
+	Name      string
+	Members   int32
+	CaptainID uuid.UUID
+}
+
+// LosingAdmission lists the teams that are ready now and would not be with the new limits; it reads the limits still
+// saved, so it is asked before the change is written.
+func (r *Repository) LosingAdmission(ctx context.Context, eventID uuid.UUID, minTeamSize, maxTeamSize int32) ([]TeamSize, error) {
+	rows, err := r.q.ListEventTeamsLosingAdmission(ctx, postgres.ListEventTeamsLosingAdmissionParams{EventID: eventID, MinTeamSize: minTeamSize, MaxTeamSize: maxTeamSize})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TeamSize, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, TeamSize{Name: row.Name, Members: row.MemberCount, CaptainID: row.CaptainID})
+	}
+	return out, nil
 }
 
 func (r *Repository) Count(ctx context.Context, eventID uuid.UUID) (int64, error) {

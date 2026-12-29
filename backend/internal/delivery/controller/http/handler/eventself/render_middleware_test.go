@@ -28,20 +28,13 @@ func (f *deniedRenderCalls) RequireReadEvent(ctx context.Context, eventID, userI
 	return f.renderFake.RequireReadEvent(ctx, eventID, userID)
 }
 
-type renderTagProbe struct{ calls int }
-
-func (f *renderTagProbe) EventTagExists(_ context.Context, tag string) bool {
-	f.calls++
-	return tag == "summer"
-}
 func TestRenderGlobalMiddlewareDenialsAndPreflightAreNeutral(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cfg := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", RenderSecret: testRenderSecret, Hosts: config.HostsConfig{Domain: "example.test", EventDomain: "example.test"}}
 	identity := &rbac.Claims{UserID: uuid.Must(uuid.NewV4()), SessionID: uuid.Must(uuid.NewV4()), Role: rbac.RoleUser}
 	for _, who := range []*rbac.Claims{nil, identity} {
 		f := &deniedRenderCalls{renderFake: &renderFake{id: uuid.Must(uuid.NewV4())}}
-		tags := &renderTagProbe{}
-		policy := middleware.OriginPolicy{Hosts: cfg.Hosts, Tags: tags}
+		policy := middleware.OriginPolicy{Hosts: cfg.Hosts}
 		r := gin.New()
 		r.Use(response.WithErrorHandler, middleware.HandleCORS(policy), middleware.OriginGuardWith(policy))
 		NewEventRenderAPIHandler(f, renderIdentityGate{who}, cfg).Init(r.Group("api"))
@@ -72,7 +65,6 @@ func TestRenderGlobalMiddlewareDenialsAndPreflightAreNeutral(t *testing.T) {
 				require.Equal(t, "private, no-store", a.Header().Get("Cache-Control"))
 			}
 		}
-		require.Zero(t, tags.calls, "render middleware must not ask whether an event exists")
 		if who != nil {
 			require.Len(t, f.membershipIDs, 2, "known and missing grant both check event membership")
 		}
@@ -131,10 +123,9 @@ func TestRenderDenialWaitsBeforeWritingAndRespectsCancellation(t *testing.T) {
 	r.ServeHTTP(rec, req)
 	require.Equal(t, 200, rec.Code)
 }
-func TestRenderOriginsStayCanonicalAndLegacyPolicyKeepsExistenceCheck(t *testing.T) {
+func TestRenderOriginsStayCanonicalAndEverySiteIsAlike(t *testing.T) {
 	hosts := config.HostsConfig{Domain: "example.test", EventDomain: "example.test"}
-	tags := &renderTagProbe{}
-	policy := middleware.OriginPolicy{Hosts: hosts, Tags: tags}
+	policy := middleware.OriginPolicy{Hosts: hosts}
 	r := gin.New()
 	r.Use(middleware.HandleCORS(policy), middleware.OriginGuardWith(policy))
 	r.GET("/api/events/self/render-grant", func(c *gin.Context) { c.Status(200) })
@@ -146,24 +137,17 @@ func TestRenderOriginsStayCanonicalAndLegacyPolicyKeepsExistenceCheck(t *testing
 		r.ServeHTTP(rec, req)
 		require.Equal(t, 403, rec.Code, origin)
 	}
-	require.Zero(t, tags.calls)
 	for _, tag := range []string{"summer", "unknown"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/legacy-read", nil)
 		req.Header.Set("Origin", "https://"+tag+".example.test")
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
-		expected := 200
-		if tag == "unknown" {
-			expected = 404
-		}
-		require.Equal(t, expected, rec.Code)
+		require.Equal(t, 200, rec.Code)
 	}
-	require.Positive(t, tags.calls)
 }
 func TestRenderRoutesNeedNoOriginAndNoBrowserPolicy(t *testing.T) {
 	hosts := config.HostsConfig{Domain: "example.test", EventDomain: "example.test"}
-	tags := &renderTagProbe{}
-	policy := middleware.OriginPolicy{Hosts: hosts, Tags: tags}
+	policy := middleware.OriginPolicy{Hosts: hosts}
 	cfg := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", RenderSecret: testRenderSecret, Hosts: hosts}
 	r := gin.New()
 	r.Use(response.WithErrorHandler, middleware.HandleCORS(policy), middleware.OriginGuardWith(policy))
@@ -173,7 +157,6 @@ func TestRenderRoutesNeedNoOriginAndNoBrowserPolicy(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, 200, rec.Code)
-	require.Zero(t, tags.calls)
 }
 
 func TestRenderSignerInvalidConfigurationStopsInitialization(t *testing.T) {
@@ -186,7 +169,7 @@ func TestRenderGuestDenialThroughActualControllerPermissionMiddleware(t *testing
 	cfg := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", RenderSecret: testRenderSecret, Hosts: config.HostsConfig{Domain: "example.test", API: "api.example.test", ID: "id.example.test", EventDomain: "example.test"}}
 	// No cookie: the real permission gate must deny before an auth use-case call.
 	prot := protection.New(protection.Dependencies{Config: cfg})
-	policy := middleware.OriginPolicy{Hosts: cfg.Hosts, Tags: &renderTagProbe{}}
+	policy := middleware.OriginPolicy{Hosts: cfg.Hosts}
 	router := gin.New()
 	router.Use(response.WithErrorHandler, prot.RequireAPIHost, middleware.HandleCORS(policy), middleware.OriginGuardWith(policy))
 	NewEventRenderAPIHandler(&renderFake{}, prot, cfg).Init(router.Group("api"))

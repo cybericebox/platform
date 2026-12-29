@@ -1,0 +1,17 @@
+DROP TRIGGER event_page_gates_lab_access ON event_page_gates;
+DROP TRIGGER event_form_assignments_lab_access ON event_form_assignments;
+DROP TRIGGER event_forms_lab_access ON event_forms;
+DROP TRIGGER event_form_versions_lab_access ON event_form_versions;
+DROP TRIGGER event_team_field_configs_lab_access ON event_team_field_configs;
+DROP TRIGGER event_pages_lab_access ON event_pages;
+DROP TRIGGER event_page_confirmations_lab_access ON event_page_confirmations;
+DROP TRIGGER event_form_deliveries_lab_access ON event_form_deliveries;
+DROP TRIGGER event_participants_fields_lab_access ON event_participants;
+DROP TRIGGER event_teams_fields_lab_access ON event_teams;
+DROP FUNCTION event_gate_changed();
+DROP FUNCTION event_page_confirmation_changed();
+DROP FUNCTION event_form_delivery_changed();
+DROP FUNCTION event_participant_fields_changed();
+DROP FUNCTION event_team_fields_changed();
+DROP FUNCTION request_event_lab_access_of(uuid, uuid);
+DROP FUNCTION request_event_lab_access(uuid, uuid);

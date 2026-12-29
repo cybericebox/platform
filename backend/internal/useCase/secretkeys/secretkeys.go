@@ -33,7 +33,6 @@ type Store interface {
 	SMTPPasswords(ctx context.Context, visit func(id uuid.UUID, ciphertext string) error) error
 	AgentKeys(ctx context.Context, visit func(id uuid.UUID, clientKey, accessKey string) error) error
 	RegistrySettings(ctx context.Context, visit func(push, pull string) error) error
-	EventRegistryTokens(ctx context.Context, visit func(id uuid.UUID, ciphertext string) error) error
 	VPNConfigs(ctx context.Context, visit func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID, ciphertext string) error) error
 	ExerciseVersions(ctx context.Context, visit func(versionID uuid.UUID, variants []byte) error) error
 	FileBlobKeys(ctx context.Context, visit func(contentHash, ciphertext string) error) error
@@ -262,12 +261,6 @@ func (u *UseCase) Check(ctx context.Context, open bool) (Report, error) {
 		return nil
 	}); err != nil {
 		return Report{}, fmt.Errorf("read the registry settings: %w", err)
-	}
-	if err := u.store.EventRegistryTokens(ctx, func(id uuid.UUID, ct string) error {
-		record(FamilyPlatform, "event_registry_secrets.token_ciphertext", id.String(), ct, secretctx.EventRegistry(id))
-		return nil
-	}); err != nil {
-		return Report{}, fmt.Errorf("read the event registry tokens: %w", err)
 	}
 	if err := u.store.VPNConfigs(ctx, func(userID uuid.UUID, scope string, ref uuid.NullUUID, ct string) error {
 		record(FamilyVPN, "user_vpn_configs.config", fmt.Sprintf("user %s, scope %s", userID, scope), ct,

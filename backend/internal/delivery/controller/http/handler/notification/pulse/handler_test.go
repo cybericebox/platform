@@ -58,7 +58,9 @@ func newRouter(uc *fakeUseCase) *gin.Engine {
 	router := gin.New()
 	router.Use(response.WithErrorHandler)
 	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
-	site := middleware.NewSiteResolver(hosts, func(context.Context, string) (uuid.UUID, error) { return uuid.Nil, eventModel.ErrEventNotFound.Err() }).ResolveSite()
+	site := middleware.NewSiteResolver(hosts, func(context.Context, string) (middleware.SiteEvent, error) {
+		return middleware.SiteEvent{}, eventModel.ErrEventNotFound.Err()
+	}, func(context.Context, uuid.UUID, uuid.UUID, bool) error { return eventModel.ErrEventNotFound.Err() }).ResolveSite()
 	NewPulseAPIHandler(uc, allowAll{}, site).Init(router.Group("/api/notifications"))
 	return router
 }

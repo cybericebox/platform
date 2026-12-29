@@ -14,11 +14,13 @@ import (
 )
 
 // RatingPreviewInput asks who goes on: the first Top places of the overall rating (FromPartID nil) or of one part, or every team
-// from MinRating up. Exactly one of Top and MinRating is given.
+// from MinRating up. Exactly one of Top and MinRating is given. TookPart asks instead for the teams that sent an answer in the part
+// FromPartID: no places and no ratings, the list the copy from that part would take.
 type RatingPreviewInput struct {
 	FromPartID *uuid.UUID
 	Top        int
 	MinRating  *float64
+	TookPart   bool
 }
 
 // RatingPreviewTeamView is one team of the preview as the organizer sees it.
@@ -46,7 +48,7 @@ type RatingPreviewView struct {
 // PreviewStageTeamsFromRating reads the live rating (the organizer reads the table without the freeze) and cuts it. It writes nothing:
 // the organizer applies the list through the ordinary choice of teams with the reason top_of_rating.
 func (u *EventUseCase) PreviewStageTeamsFromRating(ctx context.Context, eventID, stageID uuid.UUID, in RatingPreviewInput) (RatingPreviewView, error) {
-	if (in.Top > 0) == (in.MinRating != nil) || in.Top < 0 {
+	if in.TookPart && (in.FromPartID == nil || in.Top != 0 || in.MinRating != nil) || !in.TookPart && ((in.Top > 0) == (in.MinRating != nil) || in.Top < 0) {
 		return RatingPreviewView{}, eventModel.ErrEventRatingPreview.Err()
 	}
 	if _, err := u.stages.Get(ctx, eventID, stageID); err != nil {
@@ -63,6 +65,9 @@ func (u *EventUseCase) PreviewStageTeamsFromRating(ctx context.Context, eventID,
 			return RatingPreviewView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the source part").Err()
 		}
 	}
+	if in.TookPart {
+		return u.previewTookPart(ctx, eventID, *in.FromPartID)
+	}
 	cells, err := u.scoreboard.RatingCells(ctx, eventID, scoreboardRepo.Cut{})
 	if err != nil {
 		return RatingPreviewView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the overall rating").Err()
@@ -78,6 +83,19 @@ func (u *EventUseCase) PreviewStageTeamsFromRating(ctx context.Context, eventID,
 	view := cutRatingPreview(ratingEntries(cells), names, in)
 	if shared, sharedErr := u.sharedResults(ctx, eventID); sharedErr == nil {
 		view.ResultsFrozen = shared.policy(resultsViewer{manager: true}).freeze(time.Now(), false).Active
+	}
+	return view, nil
+}
+
+// previewTookPart is who sent an answer in a part, as the copy from it would take them.
+func (u *EventUseCase) previewTookPart(ctx context.Context, eventID, partID uuid.UUID) (RatingPreviewView, error) {
+	teams, err := u.stages.TookPart(ctx, eventID, partID)
+	if err != nil {
+		return RatingPreviewView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the source part").Err()
+	}
+	view := RatingPreviewView{FromPartID: &partID, Teams: make([]RatingPreviewTeamView, 0, len(teams)), TiedAtBoundary: []RatingPreviewTeamView{}, Total: len(teams)}
+	for _, team := range teams {
+		view.Teams = append(view.Teams, RatingPreviewTeamView{TeamID: team.ID, Name: team.Name})
 	}
 	return view, nil
 }

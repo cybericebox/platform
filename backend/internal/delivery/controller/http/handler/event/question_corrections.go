@@ -13,6 +13,7 @@ import (
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
@@ -49,7 +50,9 @@ func toChoiceDTO(c eventChallengeModel.Choice) choiceDTO {
 // the key, what was right stays right), "withdraw" takes the question out (Mode: "keep" the points of the solvers, "void" nobody has them), "undo" undoes the
 // correction CorrectionID. The preview needs no Reason; the confirmation needs the Reason and the Fingerprint of the preview.
 type questionCorrectionRequest struct {
-	ChallengeID  uuid.UUID `json:"ChallengeID"`
+	ChallengeID uuid.UUID `json:"ChallengeID"`
+	// AttemptID (Kind answer, with an empty Answer) accepts what that attempt sent, without the caller sending the text.
+	AttemptID    uuid.UUID `json:"AttemptID"`
 	Kind         string    `json:"Kind" enums:"answer,withdraw,undo"`
 	Answer       string    `json:"Answer"`
 	Choice       choiceDTO `json:"Choice"`
@@ -64,6 +67,8 @@ type questionCorrectionRequest struct {
 }
 
 type correctionTeamChangeResponse struct {
+	// Moderators: the team is the hidden team of the organisers.
+	Moderators   bool      `json:"Moderators"`
 	TeamID       uuid.UUID `json:"TeamID"`
 	TeamName     string    `json:"TeamName"`
 	PlaceBefore  int32     `json:"PlaceBefore"`
@@ -126,7 +131,7 @@ func toCorrectionPreviewResponse(p eventUseCase.CorrectionPreview) questionCorre
 	out := questionCorrectionPreviewResponse{Fingerprint: p.Fingerprint, AttemptsJudged: p.AttemptsJudged, TeamsNewlySolved: p.TeamsNewlySolved, TeamsSolvedEarlier: p.TeamsSolvedEarlier,
 		TeamsUnsolved: p.TeamsUnsolved, HintsRefunded: p.HintsRefunded, TeamsInformed: p.TeamsInformed, Teams: make([]correctionTeamChangeResponse, 0, len(p.Teams))}
 	for _, team := range p.Teams {
-		out.Teams = append(out.Teams, correctionTeamChangeResponse{TeamID: team.TeamID, TeamName: team.TeamName, PlaceBefore: team.PlaceBefore, PlaceAfter: team.PlaceAfter,
+		out.Teams = append(out.Teams, correctionTeamChangeResponse{Moderators: usertext.IsOrganisersTeam(team.TeamName), TeamID: team.TeamID, TeamName: team.TeamName, PlaceBefore: team.PlaceBefore, PlaceAfter: team.PlaceAfter,
 			PointsBefore: team.PointsBefore, PointsAfter: team.PointsAfter, SolvedBefore: team.SolvedBefore, SolvedAfter: team.SolvedAfter})
 	}
 	return out
@@ -175,6 +180,22 @@ func (h *Handler) correctionRequest(ctx *gin.Context) (eventUseCase.QuestionCorr
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		response.AbortWithBadRequest(ctx, err)
 		return eventUseCase.QuestionCorrectionInput{}, questionCorrectionRequest{}, false
+	}
+	// Accepting an answer tells about answers (what was already right, who else sent it), so it needs the right to read
+	// them on top of the right to decide.
+	if req.Kind == "answer" {
+		if err := h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView); err != nil {
+			response.AbortWithError(ctx, err)
+			return eventUseCase.QuestionCorrectionInput{}, questionCorrectionRequest{}, false
+		}
+	}
+	if req.Kind == "answer" && req.Answer == "" && req.AttemptID != uuid.Nil {
+		answer, err := h.useCase.SolutionAttemptAnswer(ctx, eventID, req.AttemptID, &req.ChallengeID)
+		if err != nil {
+			response.AbortWithError(ctx, err)
+			return eventUseCase.QuestionCorrectionInput{}, questionCorrectionRequest{}, false
+		}
+		req.Answer = answer
 	}
 	mode := eventChallengeModel.WithdrawMode(0)
 	switch req.Mode {
@@ -279,6 +300,7 @@ func (h *Handler) previewQuestionCorrection(ctx *gin.Context) {
 		preview eventUseCase.CorrectionPreview
 		err     error
 	)
+	probe := isAttemptProbe(req)
 	switch req.Kind {
 	case "answer":
 		preview, err = h.useCase.PreviewAcceptAnswer(ctx, in)
@@ -290,11 +312,22 @@ func (h *Handler) previewQuestionCorrection(ctx *gin.Context) {
 		response.AbortWithError(ctx, eventChallengeModel.ErrCorrectionNotApplicable.Err())
 		return
 	}
-	if err != nil {
+	if err != nil && !(probe && nothingToAccept(err)) {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	response.AbortWithData(ctx, toCorrectionPreviewResponse(preview))
+}
+
+// isAttemptProbe reports the question the page of one attempt asks by itself: who else would this answer count for.
+func isAttemptProbe(req questionCorrectionRequest) bool {
+	return req.Kind == "answer" && req.AttemptID != uuid.Nil
+}
+
+// nothingToAccept are the refusals that mean "for nobody else" (the answer counts already, the teams hold different
+// answers, a choice question takes no typed answer): for a probe that is an empty preview, not an error.
+func nothingToAccept(err error) bool {
+	return errors.Is(err, eventChallengeModel.ErrCorrectionNotApplicable.Err()) || errors.Is(err, eventChallengeModel.ErrCorrectionAnswerInvalid.Err())
 }
 
 // applyQuestionCorrection godoc

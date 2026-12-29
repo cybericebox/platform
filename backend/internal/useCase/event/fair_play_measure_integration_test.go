@@ -11,7 +11,7 @@ import (
 )
 
 // TestFairPlayMeasureTheScanOnABigEvent is a measurement, not a check: it fills one event with 200 teams, 60 tasks and 300 000
-// attempts and times the two queries of the fair play pass with their plans. It runs only with FAIRPLAY_MEASURE=1.
+// attempts and times the foreign flag query and a whole fair play pass. It runs only with FAIRPLAY_MEASURE=1.
 func TestFairPlayMeasureTheScanOnABigEvent(t *testing.T) {
 	if os.Getenv("FAIRPLAY_MEASURE") != "1" {
 		t.Skip("set FAIRPLAY_MEASURE=1 to run the measurement")
@@ -61,10 +61,6 @@ func TestFairPlayMeasureTheScanOnABigEvent(t *testing.T) {
 	require.NoError(t, err)
 	t.Logf("foreign flag query: %s, %d rows", time.Since(begin).Round(time.Millisecond), len(hits))
 	begin = time.Now()
-	wrong, err := f.db.Queries.ListFairPlaySharedWrongAnswers(ctx, f.eventID)
-	require.NoError(t, err)
-	t.Logf("shared wrong query: %s, %d rows", time.Since(begin).Round(time.Millisecond), len(wrong))
-	begin = time.Now()
 	f.scan(t)
 	t.Logf("a whole pass: %s", time.Since(begin).Round(time.Millisecond))
 
@@ -81,5 +77,4 @@ func TestFairPlayMeasureTheScanOnABigEvent(t *testing.T) {
 		t.Logf("%s\n%s", name, b.String())
 	}
 	plan("foreign flag plan", "SELECT a.id FROM effective_challenge_attempts a JOIN team_challenges owner ON owner.event_id = a.event_id AND owner.expected_flag = btrim(a.answer) AND owner.event_team_id <> a.event_team_id WHERE a.event_id = $1")
-	plan("shared wrong plan (inner part)", "SELECT a.event_team_id, tc.event_challenge_id, left(lower(btrim(a.answer)), 200), min(a.received_at) FROM effective_challenge_attempts a JOIN team_challenges tc ON tc.id = a.team_challenge_id WHERE a.event_id = $1 AND NOT a.effective_correct GROUP BY 1, 2, 3")
 }

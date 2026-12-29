@@ -53,11 +53,13 @@ type LiveScreenVersionView struct {
 // LiveScreenStageView is a stage as the live screen timer needs it: its name
 // and window, in the event order.
 type LiveScreenStageView struct {
-	// Number is the place of the part in time order, from 1: what a reader calls it while Name is withheld.
-	Number   int
-	Name     string
-	OpensAt  time.Time
-	ClosesAt time.Time
+	// Number is the place of the part in time order, from 1: what a reader calls it while Name is withheld; 0 for a
+	// part without a name.
+	Number  int
+	Name    string
+	OpensAt time.Time
+	// ClosesAt is nil for a last part with no end.
+	ClosesAt *time.Time
 }
 
 // LiveScreenResultsAccess is how a valid screen link reads results: the
@@ -244,7 +246,10 @@ func toLiveScreenStages(stages []eventModel.Stage) []LiveScreenStageView {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].OpensAt.Before(out[j].OpensAt) })
 	for i := range out {
-		out[i].Number = i + 1
+		// A part the organizer gave no name is told by its times alone: no word, no number.
+		if out[i].Name != "" {
+			out[i].Number = i + 1
+		}
 	}
 	return out
 }

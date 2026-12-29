@@ -371,7 +371,7 @@ func (r *renderer) renderBlock(b block) (string, error) {
 		if strings.TrimSpace(url) == "" {
 			return "", nil // no link, no button
 		}
-		label := html.EscapeString(b.Label)
+		label := html.EscapeString(substitute(b.Label, vars))
 		padding := fmt.Sprintf("%s %s", safeCSSValue(st.CtaVerticalPadding), safeCSSValue(st.CtaHorizontalPadding))
 		bg, fg := safeCSSValue(st.CtaBgColor), safeCSSValue(st.CtaTextColor)
 		linkStyle := fmt.Sprintf(

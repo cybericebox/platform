@@ -71,17 +71,16 @@ type (
 		Get(ctx context.Context, digests []string) (map[string]exerciseModel.ImageService, error)
 	}
 
-	// ExternalConfigStore keeps the start configuration of an external image by normalized reference and credential scope.
+	// ExternalConfigStore keeps the start configuration of an external image by normalized reference.
 	ExternalConfigStore interface {
-		Save(ctx context.Context, reference, scope, digest string, service exerciseModel.ImageService, now time.Time) error
-		Get(ctx context.Context, references, scopes []string) (map[string]imageRegistryRepo.ExternalImageConfig, error)
+		Save(ctx context.Context, reference, digest string, service exerciseModel.ImageService, now time.Time) error
+		Get(ctx context.Context, references []string) (map[string]imageRegistryRepo.ExternalImageConfig, error)
 	}
 
 	ImageRegistryUseCase struct {
 		configs    ImageConfigStore
 		extConfigs ExternalConfigStore
 		settings   *imageRegistryRepo.Repository
-		secrets    *imageRegistryRepo.EventSecrets
 		images     *imageRegistryRepo.PlatformImages
 		media      MediaSource
 
@@ -124,7 +123,6 @@ func New(deps Dependencies) *ImageRegistryUseCase {
 		configs:       deps.Configs,
 		extConfigs:    deps.ExternalConfigs,
 		settings:      imageRegistryRepo.New(deps.Repo),
-		secrets:       imageRegistryRepo.NewEventSecrets(deps.Repo),
 		images:        imageRegistryRepo.NewPlatformImages(deps.Repo),
 		media:         deps.Media,
 		blobPushes:    imageRegistryRepo.NewBlobPushes(deps.Repo),

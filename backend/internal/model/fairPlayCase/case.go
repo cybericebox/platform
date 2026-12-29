@@ -16,7 +16,9 @@ type Rule string
 const (
 	// RuleForeignFlag: a team sent the per-team flag of another team.
 	RuleForeignFlag Rule = "foreign_flag"
-	// RuleRareWrong: two teams sent the same rare wrong value on several tasks.
+	// RuleNoWork: a team solved a task without working on it.
+	RuleNoWork Rule = "no_work"
+	// RuleRareWrong: no longer opened by the engine; kept to show the cases already decided.
 	RuleRareWrong Rule = "rare_wrong"
 	// RuleReport: opened from a report of a participant.
 	RuleReport Rule = "report"
@@ -80,7 +82,7 @@ type CaseTeam struct {
 // Fact kinds.
 const (
 	FactForeignFlagSent = "foreign_flag_sent"
-	FactRareWrongShared = "rare_wrong_shared"
+	FactSolvedNoWork    = "solved_without_work"
 )
 
 // Fact is one derived fact of a case. Payload keys are fixed per kind.

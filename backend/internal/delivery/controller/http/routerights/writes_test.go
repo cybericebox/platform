@@ -26,9 +26,11 @@ var writesThatOnlyRead = map[string]string{
 	"DELETE /events/:id/manage/participant-preview/selections/:selectionID/run":                              "ends the caller's own preview run",
 	"POST /events/:id/manage/participant-preview/selections/:selectionID/start":                              "starts the caller's own preview run",
 	"POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/hints/:hintID/unlock": "a hint in the caller's own preview, no points",
+	"POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/read":                 "theory marked read in the caller's own preview",
 	"POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit":               "an answer in the caller's own preview, no points",
 	"POST /events/:id/manage/notification-templates/email/preview":                                           "renders a letter from the text in the request, stores and sends nothing",
 	"POST /events/self/render-grant":                                                                         "a short pass to draw a page, changes nothing",
+	"POST /events/:id/manage/analytics/report/files":                                                         "makes a file of the event; a POST only to keep the password out of the address",
 }
 
 func changesAnEvent(r rights.Right) bool {

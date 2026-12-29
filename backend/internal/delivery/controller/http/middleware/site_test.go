@@ -14,6 +14,8 @@ import (
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	siteModel "github.com/cybericebox/platform/backend/internal/model/site"
 )
 
@@ -23,13 +25,51 @@ var siteHosts = config.HostsConfig{
 }
 
 func newSiteResolver(events map[string]uuid.UUID, lookups *int) *SiteResolver {
-	return NewSiteResolver(siteHosts, func(_ context.Context, tag string) (uuid.UUID, error) {
+	return NewSiteResolver(siteHosts, func(_ context.Context, tag string) (SiteEvent, error) {
 		*lookups++
 		if id, ok := events[tag]; ok {
-			return id, nil
+			return SiteEvent{ID: id, Public: true, Open: true}, nil
 		}
-		return uuid.Nil, eventModel.ErrEventNotFound.Err()
+		return SiteEvent{}, eventModel.ErrEventNotFound.Err()
+	}, func(context.Context, uuid.UUID, uuid.UUID, bool) error {
+		return eventManagerModel.ErrEventManagementForbidden.Err()
 	})
+}
+
+// An event that lets no visitor in is as unknown as a missing one, unless the signed-in person is of it.
+func TestSiteOfAHiddenEvent(t *testing.T) {
+	hidden, member, stranger := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	asked := []uuid.UUID{}
+	r := NewSiteResolver(siteHosts, func(_ context.Context, tag string) (SiteEvent, error) {
+		if tag == "closed" {
+			return SiteEvent{ID: hidden, Open: true}, nil
+		}
+		return SiteEvent{}, eventModel.ErrEventNotFound.Err()
+	}, func(_ context.Context, eventID, userID uuid.UUID, _ bool) error {
+		asked = append(asked, eventID)
+		if userID == member && eventID == hidden {
+			return nil
+		}
+		return eventManagerModel.ErrEventManagementForbidden.Err()
+	})
+	as := func(user uuid.UUID) context.Context {
+		return rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: user})
+	}
+	for name, ctx := range map[string]context.Context{"visitor": context.Background(), "stranger": as(stranger)} {
+		for _, tag := range []string{"closed", "nothing"} {
+			if _, err := r.Resolve(ctx, url.Values{}, "https://"+tag+".example.test"); !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
+				t.Errorf("%s at %s: %v", name, tag, err)
+			}
+		}
+	}
+	site, err := r.Resolve(as(member), url.Values{}, "https://closed.example.test")
+	if err != nil || site.EventID == nil || *site.EventID != hidden {
+		t.Fatalf("the person of the event: %+v %v", site, err)
+	}
+	// The stranger costs a check for the missing event too.
+	if len(asked) != 3 {
+		t.Fatalf("checks = %v", asked)
+	}
 }
 
 func TestSiteFromOrigin(t *testing.T) {

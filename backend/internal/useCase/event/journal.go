@@ -39,6 +39,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/signalRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
@@ -142,6 +143,7 @@ func (u *EventUseCase) withTx(q IRepository) *EventUseCase {
 	tx.inAppTemplates, tx.exercises, tx.mail = inAppTemplateRepo.New(q), exerciseRepo.New(q), mailRepo.New(q)
 	tx.activity, tx.journal = eventActivityRepo.New(q), eventJournalRepo.New(q)
 	tx.pageGates = eventPageGateRepo.New(q)
+	tx.signals = signalRepo.New(q)
 	return &tx
 }
 
@@ -181,10 +183,15 @@ func (u *EventUseCase) inUnit(ctx context.Context, fn func(ctx context.Context, 
 // JournalFilter narrows a read of the log; a zero value means no filter.
 type JournalFilter struct {
 	From, To   *time.Time
-	Action     string
+	Actions    []string
 	ObjectType string
 	ObjectID   uuid.UUID
-	ActorID    uuid.UUID
+	ActorIDs   []uuid.UUID
+	// Search is a case-insensitive "contains" on what a row shows.
+	Search      string
+	OldestFirst bool
+	// Page is the number of a numbered page, from 1; 0 reads by cursor.
+	Page int
 	// WithPeople: name the people of the page (a person's name is shown only to who may see participants).
 	WithPeople bool
 }
@@ -209,6 +216,10 @@ type JournalEntryView struct {
 type JournalPage struct {
 	Items      []JournalEntryView
 	NextCursor uuid.UUID
+	// Total is how many entries the filters match; set on every numbered page and on the first page of a cursor read.
+	Total *int64
+	// Actors are the people who have acted in the event, by name, whatever the filters; given with Total.
+	Actors []JournalActorView
 	// Labels name the ids the page shows (teams, tasks, pages, stages, forms and, with WithPeople, people): the log keeps ids only.
 	// An object that is gone, or a person the reader may not see, has none.
 	Labels map[uuid.UUID]string
@@ -228,9 +239,25 @@ func (u *EventUseCase) ListEventJournal(ctx context.Context, eventID uuid.UUID, 
 	if pageSize > journalMaxPage {
 		pageSize = journalMaxPage
 	}
-	rows, err := u.journal.List(ctx, eventID, eventJournalRepo.Filter{
-		From: f.From, To: f.To, Action: f.Action, ObjectType: f.ObjectType, ObjectID: f.ObjectID, ActorID: f.ActorID, After: cursor,
-	}, int32(pageSize+1)) //nolint:gosec // the page size is bounded above
+	filter := eventJournalRepo.Filter{
+		From: f.From, To: f.To, Actions: f.Actions, ObjectType: f.ObjectType, ObjectID: f.ObjectID, ActorIDs: f.ActorIDs,
+		Search: f.Search, OldestFirst: f.OldestFirst, After: cursor,
+	}
+	if f.Page > 0 {
+		filter.After, filter.Offset = uuid.Nil, int32((f.Page-1)*pageSize) //nolint:gosec // the handler bounds page and size
+	}
+	if f.Search != "" {
+		named, err := u.journal.SearchNames(ctx, eventID, f.Search, f.WithPeople)
+		if err != nil {
+			return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to search the event journal").Err()
+		}
+		filter.NamedIDs = named
+	}
+	limit := pageSize
+	if f.Page == 0 {
+		limit++ // one more row says whether a next page follows
+	}
+	rows, err := u.journal.List(ctx, eventID, filter, int32(limit)) //nolint:gosec // the page size is bounded above
 	if err != nil {
 		return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the event journal").Err()
 	}
@@ -250,7 +277,27 @@ func (u *EventUseCase) ListEventJournal(ctx context.Context, eventID uuid.UUID, 
 		return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to name the objects of the event journal").Err()
 	}
 	page.Labels = labels
+	if f.Page > 0 || cursor == uuid.Nil {
+		total, err := u.journal.Count(ctx, eventID, filter)
+		if err != nil {
+			return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count the event journal").Err()
+		}
+		page.Total = &total
+		actors, err := u.journal.Actors(ctx, eventID)
+		if err != nil {
+			return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the people of the event journal").Err()
+		}
+		for _, actor := range actors {
+			page.Actors = append(page.Actors, JournalActorView(actor))
+		}
+	}
 	return page, nil
+}
+
+// JournalActorView is a person who has acted in the event.
+type JournalActorView struct {
+	ID   uuid.UUID
+	Name string
 }
 
 // cleanReason trims a reason a person typed and refuses one longer than the log keeps.

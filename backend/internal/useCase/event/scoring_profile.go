@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -41,6 +42,9 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 	expected, now := e.UpdatedAt, time.Now()
 	profileBefore, forcedBefore, bonusBefore := e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus
 	if err = e.UpdateScoringProfile(in.Profile, in.ForceEventScoring, by, now); err != nil {
+		return EventScoringProfileView{}, err
+	}
+	if err = u.checkDecayHasEnd(ctx, u.stages, id, in.Profile); err != nil {
 		return EventScoringProfileView{}, err
 	}
 	if in.FirstSolveBonus != nil {
@@ -103,4 +107,34 @@ func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32, tabl
 		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2]),
 		"points_elementary": int(table.Elementary), "points_easy": int(table.Easy),
 		"points_medium": int(table.Medium), "points_hard": int(table.Hard), "points_expert": int(table.Expert)}
+}
+
+// checkTaskDecayHasEnd refuses to leave the last part without an end while a task is scored by time on its own. The
+// event's own way is checked by ScoringProfile.ValidateParts; a forced one leaves no task its own.
+func checkTaskDecayHasEnd(ctx context.Context, repo IRepository, e eventModel.Event, parts []eventModel.Stage) error {
+	if e.ForceEventScoring || !eventModel.LastPartOpen(parts) {
+		return nil
+	}
+	uses, err := eventChallengeRepo.New(repo).UsesTimeDecay(ctx, e.ID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the scoring of the tasks").Err()
+	}
+	if uses {
+		return eventModel.ErrEventScoringNeedsPartEnd.Err()
+	}
+	return nil
+}
+
+// checkDecayHasEnd refuses time decay while the last part has no end. Only that mode needs the parts read.
+func (u *EventUseCase) checkDecayHasEnd(ctx context.Context, parts interface {
+	List(context.Context, uuid.UUID) ([]eventModel.Stage, error)
+}, eventID uuid.UUID, profile eventModel.ScoringProfile) error {
+	if profile.Mode != eventModel.ScoringTimeDecay {
+		return nil
+	}
+	stages, err := parts.List(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	}
+	return profile.ValidateParts(stages)
 }

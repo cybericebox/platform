@@ -519,6 +519,50 @@ func (q *Queries) ListInAppByUser(ctx context.Context, arg ListInAppByUserParams
 	return items, nil
 }
 
+const listInboxStamps = `-- name: ListInboxStamps :many
+SELECT u.user_id::uuid AS user_id,
+       concat_ws('|',
+                 (SELECT n.id
+                  FROM in_app_notifications n
+                  WHERE n.user_id = u.user_id AND n.surface = 'inbox'
+                  ORDER BY n.created_at DESC, n.id DESC
+                  LIMIT 1),
+                 (SELECT count(*)
+                  FROM in_app_notifications r
+                  WHERE r.user_id = u.user_id AND r.surface = 'inbox' AND r.read_at IS NULL),
+                 (SELECT concat_ws(':', count(*), max(b.created_at))
+                  FROM in_app_notifications b
+                  WHERE b.user_id = u.user_id AND b.surface = 'banner' AND b.dismissed_at IS NULL))::text AS stamp
+FROM unnest($1::uuid[]) AS u (user_id)
+`
+
+type ListInboxStampsRow struct {
+	UserID uuid.UUID `json:"user_id"`
+	Stamp  string    `json:"stamp"`
+}
+
+// One read for everybody who holds a signal stream now: a stamp per user that moves when the pulse of any of their
+// scopes may have moved (a new item, a read one, a personal banner). It only says "ask for the pulse again".
+func (q *Queries) ListInboxStamps(ctx context.Context, userIds []uuid.UUID) ([]ListInboxStampsRow, error) {
+	rows, err := q.db.Query(ctx, listInboxStamps, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInboxStampsRow{}
+	for rows.Next() {
+		var i ListInboxStampsRow
+		if err := rows.Scan(&i.UserID, &i.Stamp); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNewInboxSince = `-- name: ListNewInboxSince :many
 SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, n.title_en, n.body_en, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
        COALESCE(NULLIF(btrim(r.first_name || ' ' || r.last_name), ''), r.email, '')::text AS resolved_by_name

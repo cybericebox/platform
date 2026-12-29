@@ -37,8 +37,10 @@ type (
 		UsageUseCase
 		IntegrityUseCase
 		ReportUseCase
+		FilesUseCase
 		ParticipantsUseCase
 		ProgressUseCase
+		TeamsUseCase
 		GetEventAnalyticsOverview(ctx context.Context, eventID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.OverviewView, error)
 	}
 )
@@ -61,6 +63,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		h.initReport(router)
 		h.initParticipants(router)
 		h.initProgress(router)
+		h.initTeams(router)
 	}
 }
 
@@ -71,6 +74,8 @@ type accessResponse struct {
 	Sensitive bool `json:"Sensitive"`
 	// Export: the CSV exports and the report download.
 	Export bool `json:"Export"`
+	// Answers: the answer texts and the right answers of the tasks.
+	Answers bool `json:"Answers"`
 	// People: per-person rows of Usage (names, visits, VPN sessions).
 	People bool `json:"People"`
 }
@@ -97,7 +102,7 @@ func (h *Handler) access(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, accessResponse{Sections: access.Sections, Sensitive: access.Sensitive, Export: access.Export, People: access.People})
+	response.AbortWithData(ctx, accessResponse{Sections: access.Sections, Sensitive: access.Sensitive, Answers: access.Answers, Export: access.Export, People: access.People})
 }
 
 func parseEventID(ctx *gin.Context) (uuid.UUID, bool) {

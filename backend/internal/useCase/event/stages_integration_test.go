@@ -46,14 +46,14 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 	}
 	start := e.StartAt
 
-	one, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "One", OpensAt: start.Add(time.Minute), ClosesAt: start.Add(2 * time.Minute)})
+	one, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "One", OpensAt: start.Add(time.Minute), ClosesAt: partEnd(start.Add(2 * time.Minute))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !one.OpensAt.Equal(start.Add(time.Minute).Truncate(time.Microsecond)) || !one.ClosesAt.Equal(start.Add(2*time.Minute).Truncate(time.Microsecond)) || !one.First || !one.Last || one.State != eventModel.StageUpcoming {
 		t.Fatalf("the first stage keeps its explicit window: %+v", one)
 	}
-	two, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Two", OpensAt: start.Add(time.Hour), ClosesAt: start.Add(90 * time.Minute)})
+	two, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Two", OpensAt: start.Add(time.Hour), ClosesAt: partEnd(start.Add(90 * time.Minute))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 	if !stages[0].ClosesAt.Equal(start.Add(2*time.Minute).Truncate(time.Microsecond)) || !stages[1].ClosesAt.Equal(start.Add(90*time.Minute).Truncate(time.Microsecond)) || stages[0].Last || !stages[1].Last {
 		t.Fatalf("adding a stage must not move either window: %+v", stages)
 	}
-	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "one", OpensAt: start.Add(90 * time.Minute), ClosesAt: start.Add(100 * time.Minute)}); err == nil {
+	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "one", OpensAt: start.Add(90 * time.Minute), ClosesAt: partEnd(start.Add(100 * time.Minute))}); err == nil {
 		t.Fatal("a duplicate name must be refused")
 	}
 
@@ -76,20 +76,13 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 	if _, err = f.uc.UpdateEventStage(ctx, f.eventID, one.ID, event.UpdateStageInput{OpensAt: &ownOpen, ClosesAt: &ownClose}); err != nil {
 		t.Fatalf("first-stage dates: %v", err)
 	}
-	newStart := start.Add(-5 * time.Minute)
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: e.JoinPolicy, PublishAt: e.PublishAt, StartAt: newStart, FinishAt: e.FinishAt, WithdrawAt: e.WithdrawAt}, f.ownerID); err != nil {
-		t.Fatalf("lifecycle edit: %v", err)
+	window, err := f.uc.GetEventLifecycle(ctx, f.eventID)
+	if err != nil || !window.StartAt.Equal(ownOpen.Truncate(time.Microsecond)) || window.FinishAt == nil || !window.FinishAt.Equal(start.Add(90*time.Minute).Truncate(time.Microsecond)) {
+		t.Fatalf("the event starts and ends with its parts: %+v err=%v", window, err)
 	}
-	if stages, _ = f.uc.ListEventStages(ctx, f.eventID); !stages[0].OpensAt.Equal(ownOpen.Truncate(time.Microsecond)) || !stages[0].ClosesAt.Equal(ownClose.Truncate(time.Microsecond)) {
-		t.Fatalf("event schedule must leave stage dates unchanged: %+v", stages[0])
-	}
-	// A running event may have no scheduled finish while its stages have explicit closing times.
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: e.JoinPolicy, PublishAt: e.PublishAt, StartAt: newStart}, f.ownerID); err != nil {
-		t.Fatalf("finish is optional: %v", err)
-	}
-	third, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Three", OpensAt: start.Add(3 * time.Hour), ClosesAt: start.Add(4 * time.Hour)})
+	third, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Three", OpensAt: start.Add(3 * time.Hour), ClosesAt: partEnd(start.Add(4 * time.Hour))})
 	if err != nil {
-		t.Fatalf("creation without event finish: %v", err)
+		t.Fatalf("a later part: %v", err)
 	}
 	if err = f.uc.DeleteEventStage(ctx, f.eventID, third.ID); err != nil {
 		t.Fatal(err)
@@ -117,12 +110,9 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 	// time passes: stage one opens, then closes
 	f.shiftLifecycle(t, -time.Hour, 3*time.Hour)
 	now := time.Now()
-	shifted, err := f.uc.GetEventLifecycle(ctx, f.eventID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.stageTimes(t, one.ID, shifted.StartAt, now.Add(10*time.Minute))
-	f.stageTimes(t, two.ID, now.Add(10*time.Minute), *shifted.FinishAt)
+	end := now.Add(3 * time.Hour).Truncate(time.Microsecond)
+	f.stageTimes(t, one.ID, now.Add(-time.Hour), now.Add(10*time.Minute))
+	f.stageTimes(t, two.ID, now.Add(10*time.Minute), end)
 	if _, err = f.uc.SetEventExerciseStage(ctx, f.eventID, set, &one.ID); err != nil {
 		t.Fatalf("adding a set to an open stage must work: %v", err)
 	}
@@ -151,7 +141,7 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 		t.Fatalf("close now: %+v err=%v", closed, err)
 	}
 	afterClose, lifecycleErr := f.uc.GetEventLifecycle(ctx, f.eventID)
-	if lifecycleErr != nil || afterClose.FinishAt == nil || !afterClose.FinishAt.Equal(*shifted.FinishAt) {
+	if lifecycleErr != nil || afterClose.FinishAt == nil || !afterClose.FinishAt.Equal(end) {
 		t.Fatalf("stage close changed event finish: %+v err=%v", afterClose, lifecycleErr)
 	}
 	stages, _ = f.uc.ListEventStages(ctx, f.eventID)
@@ -184,11 +174,11 @@ func TestStandEngine_LaterStageLabsDeployAtTheirLead(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := e.StartAt
-	one, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "One", OpensAt: start, ClosesAt: start.Add(time.Hour)})
+	one, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "One", OpensAt: start, ClosesAt: partEnd(start.Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	two, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Two", OpensAt: start.Add(time.Hour), ClosesAt: *e.FinishAt})
+	two, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Two", OpensAt: start.Add(time.Hour), ClosesAt: e.FinishAt})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,50 +228,61 @@ func TestStandEngine_LaterStageLabsDeployAtTheirLead(t *testing.T) {
 	}
 }
 
-func TestEventStages_SelectedBoundariesFollowScheduleAndCustomDatesStay(t *testing.T) {
+// The start and the end of an event are its parts'; the database is their only writer.
+func TestEventWindowIsDerivedFromItsParts(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
-	if _, err := f.db.Pool.Exec(ctx, `UPDATE events SET available_from=publish_at-interval '1 hour' WHERE id=$1`, f.eventID); err != nil {
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE events SET available_from=publish_at-interval '1 hour', withdraw_at=finish_at+interval '5 hours' WHERE id=$1`, f.eventID); err != nil {
 		t.Fatal(err)
 	}
 	e, err := f.uc.GetEventLifecycle(ctx, f.eventID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	start, finish := e.StartAt, *e.FinishAt
-	first, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Bound start", OpensAt: start, ClosesAt: start.Add(10 * time.Minute), OpensWithEvent: true})
+	start := e.StartAt
+	window := func(what string, from time.Time, to *time.Time) {
+		t.Helper()
+		var startAt time.Time
+		var finishAt *time.Time
+		if err := f.db.Pool.QueryRow(ctx, `SELECT start_at, finish_at FROM events WHERE id=$1`, f.eventID).Scan(&startAt, &finishAt); err != nil {
+			t.Fatal(err)
+		}
+		if !startAt.Equal(from.Truncate(time.Microsecond)) || (finishAt == nil) != (to == nil) || to != nil && !finishAt.Equal(to.Truncate(time.Microsecond)) {
+			t.Fatalf("%s: window = %v..%v, want %v..%v", what, startAt, finishAt, from, to)
+		}
+	}
+	first, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{OpensAt: start.Add(time.Minute), ClosesAt: partEnd(start.Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mid, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Custom", OpensAt: start.Add(20 * time.Minute), ClosesAt: start.Add(30 * time.Minute)})
+	window("one part", start.Add(time.Minute), partEnd(start.Add(time.Hour)))
+	last, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{OpensAt: start.Add(2 * time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	last, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Bound finish", OpensAt: start.Add(40 * time.Minute), ClosesAt: finish, ClosesWithEvent: true})
-	if err != nil {
+	window("an open last part ends at closing", start.Add(time.Minute), e.WithdrawAt)
+	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{OpensAt: start.Add(3 * time.Hour), ClosesAt: partEnd(start.Add(4 * time.Hour))}); !f.is(err, eventModel.ErrEventStageEndRequired.Err()) {
+		t.Fatalf("a part after an open one: %v", err)
+	}
+	// Hand writes of the derived columns do not stick.
+	if _, err = f.db.Pool.Exec(ctx, `UPDATE events SET start_at=start_at+interval '7 minutes', finish_at=start_at+interval '8 minutes' WHERE id=$1`, f.eventID); err != nil {
 		t.Fatal(err)
 	}
-	if !first.OpensWithEvent || first.ClosesWithEvent || mid.OpensWithEvent || mid.ClosesWithEvent || !last.ClosesWithEvent {
-		t.Fatal("explicit source choices were not preserved")
-	}
-	nextStart, nextFinish := start.Add(time.Minute), finish.Add(time.Hour)
-	nextWithdraw := nextFinish.Add(time.Hour)
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: e.JoinPolicy, PublishAt: e.PublishAt, StartAt: nextStart, FinishAt: &nextFinish, WithdrawAt: &nextWithdraw}, f.ownerID); err != nil {
+	window("after a hand write", start.Add(time.Minute), e.WithdrawAt)
+	// A change of a part alone reaches the event too.
+	f.stageTimes(t, first.ID, start.Add(2*time.Minute), start.Add(time.Hour))
+	window("a part moved by hand", start.Add(2*time.Minute), e.WithdrawAt)
+	// Never closing and no end: the event never ends on its own.
+	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: e.JoinPolicy, PublishAt: e.PublishAt}, f.ownerID); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := f.uc.ListEventStages(ctx, f.eventID)
-	if err != nil {
+	window("endless", start.Add(2*time.Minute), nil)
+	if err = f.uc.DeleteEventStage(ctx, f.eventID, last.ID); err != nil {
 		t.Fatal(err)
 	}
-	byID := map[uuid.UUID]event.EventStageView{}
-	for _, row := range rows {
-		byID[row.ID] = row
-	}
-	if !byID[first.ID].OpensAt.Equal(nextStart.Truncate(time.Microsecond)) || !byID[first.ID].ClosesAt.Equal(first.ClosesAt) || !byID[last.ID].ClosesAt.Equal(nextFinish.Truncate(time.Microsecond)) || !byID[mid.ID].OpensAt.Equal(mid.OpensAt) || !byID[mid.ID].ClosesAt.Equal(mid.ClosesAt) {
-		t.Fatalf("only selected boundaries should move: %+v", rows)
-	}
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: e.JoinPolicy, PublishAt: e.PublishAt, StartAt: nextStart}, f.ownerID); err == nil {
-		t.Fatal("cannot remove event finish while an upcoming stage closing follows it")
+	window("the open part removed", start.Add(2*time.Minute), partEnd(start.Add(time.Hour)))
+	if err = f.uc.DeleteEventStage(ctx, f.eventID, first.ID); !f.is(err, eventModel.ErrEventStageLast.Err()) {
+		t.Fatalf("an event keeps a part: %v", err)
 	}
 }
 
@@ -299,7 +300,7 @@ func TestEventStageScheduleEditPreservesRecordedManualFinish(t *testing.T) {
 	}
 	finish := before.FinishAt.Add(time.Hour)
 	withdraw := finish.Add(time.Hour)
-	after, err := f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: before.JoinPolicy, PublishAt: before.PublishAt, StartAt: before.StartAt, FinishAt: &finish, WithdrawAt: &withdraw}, f.ownerID)
+	after, err := f.setSchedule(ctx, before, before.StartAt, &finish, &withdraw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +323,7 @@ func TestCustomStageWindowsStayInsidePlatformAvailabilityWithoutScheduledFinish(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: lifecycle.JoinPolicy, PublishAt: lifecycle.PublishAt, StartAt: lifecycle.StartAt}, f.ownerID); err != nil {
+	if _, err = f.setSchedule(ctx, lifecycle, lifecycle.StartAt, partEnd(lifecycle.StartAt.Add(30*time.Minute)), nil); err != nil {
 		t.Fatal(err)
 	}
 	platform, err := f.uc.GetEvent(ctx, f.eventID)
@@ -334,24 +335,25 @@ func TestCustomStageWindowsStayInsidePlatformAvailabilityWithoutScheduledFinish(
 		t.Fatal(err)
 	}
 	late := archive.Add(time.Hour)
-	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Unreachable", OpensAt: archive.Add(time.Minute), ClosesAt: late}); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
+	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Unreachable", OpensAt: archive.Add(time.Minute), ClosesAt: partEnd(late)}); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
 		t.Fatalf("a stage after platform archive must be refused: %v", err)
 	}
-	allowed, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Inside", OpensAt: lifecycle.StartAt.Add(time.Hour), ClosesAt: archive})
+	allowed, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Inside", OpensAt: lifecycle.StartAt.Add(time.Hour), ClosesAt: partEnd(archive)})
 	if err != nil {
 		t.Fatalf("stage closing exactly at archive is valid: %v", err)
 	}
 	if _, err = f.uc.UpdateEventStage(ctx, f.eventID, allowed.ID, event.UpdateStageInput{ClosesAt: &late}); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
 		t.Fatalf("stage edit cannot outlast availability: %v", err)
 	}
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: lifecycle.JoinPolicy, PublishAt: lifecycle.PublishAt, StartAt: lifecycle.StartAt}, f.ownerID); err != nil {
-		t.Fatalf("custom closure with nil event finish should remain valid: %v", err)
+	unchanged := event.UpdateLifecycleInput{JoinPolicy: lifecycle.JoinPolicy, PublishAt: lifecycle.PublishAt}
+	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, unchanged, f.ownerID); err != nil {
+		t.Fatalf("a schedule that never closes stays valid: %v", err)
 	}
-	if rows, err := f.uc.ListEventStages(ctx, f.eventID); err != nil || len(rows) != 1 || rows[0].ClosesWithEvent || !rows[0].ClosesAt.Equal(archive.Truncate(time.Microsecond)) {
+	if rows, err := f.uc.ListEventStages(ctx, f.eventID); err != nil || len(rows) != 2 || !rows[1].ClosesAt.Equal(archive.Truncate(time.Microsecond)) {
 		t.Fatalf("archive must not become a source or retime a stage: %+v err=%v", rows, err)
 	}
 	smaller := archive.Add(-time.Minute)
-	if _, err = f.uc.UpdateEvent(ctx, f.eventID, event.UpdateEventInput{Tag: platform.Tag, Name: platform.Name, AvailableFrom: platform.AvailableFrom, ArchiveAt: smaller}, f.ownerID); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
+	if _, err = f.uc.UpdateEvent(ctx, f.eventID, event.UpdateEventInput{Tag: platform.Tag, Name: platform.Name, AvailableFrom: platform.AvailableFrom, ArchiveAt: smaller}, f.ownerID); !f.is(err, eventModel.ErrEventDatesInvalid.Err()) {
 		t.Fatalf("platform availability edit must not crop existing stage: %v", err)
 	}
 	current, err := f.uc.GetEvent(ctx, f.eventID)
@@ -360,10 +362,10 @@ func TestCustomStageWindowsStayInsidePlatformAvailabilityWithoutScheduledFinish(
 	}
 	// Historical/externally written rows are still loaded, but a lifecycle write must not accept an unreachable window.
 	f.stageTimes(t, allowed.ID, allowed.OpensAt, late)
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: lifecycle.JoinPolicy, PublishAt: lifecycle.PublishAt, StartAt: lifecycle.StartAt}, f.ownerID); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
+	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, unchanged, f.ownerID); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) {
 		t.Fatalf("lifecycle edit must enforce availability independently of optional finish: %v", err)
 	}
-	if rows, err := f.uc.ListEventStages(ctx, f.eventID); err != nil || !rows[0].ClosesAt.Equal(late.Truncate(time.Microsecond)) {
+	if rows, err := f.uc.ListEventStages(ctx, f.eventID); err != nil || !rows[1].ClosesAt.Equal(late.Truncate(time.Microsecond)) {
 		t.Fatalf("validation must not rewrite historical timestamps: %+v err=%v", rows, err)
 	}
 }
@@ -395,7 +397,7 @@ func TestAdminAvailabilityChecksStagesPublishedAfterInitialEventRead(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{JoinPolicy: lifecycle.JoinPolicy, PublishAt: lifecycle.PublishAt, StartAt: lifecycle.StartAt}, f.ownerID); err != nil {
+	if _, err = f.setSchedule(ctx, lifecycle, lifecycle.StartAt, partEnd(lifecycle.StartAt.Add(20*time.Minute)), nil); err != nil {
 		t.Fatal(err)
 	}
 	platform, err := f.uc.GetEvent(ctx, f.eventID)
@@ -406,11 +408,11 @@ func TestAdminAvailabilityChecksStagesPublishedAfterInitialEventRead(t *testing.
 	staged := false
 	uow := availabilityBeforeLockUOW{inner: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(f.db.Pool)), publishStage: func() error {
 		staged = true
-		_, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Arrived before lock", OpensAt: lifecycle.StartAt.Add(30 * time.Minute), ClosesAt: lifecycle.StartAt.Add(90 * time.Minute)})
+		_, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Arrived before lock", OpensAt: lifecycle.StartAt.Add(30 * time.Minute), ClosesAt: partEnd(lifecycle.StartAt.Add(90 * time.Minute))})
 		return err
 	}}
 	admin := event.NewEventUseCase(event.Dependencies{Repo: f.db.Queries, UoW: uow})
-	if _, err = admin.UpdateEvent(ctx, f.eventID, event.UpdateEventInput{Tag: platform.Tag, Name: platform.Name, AvailableFrom: platform.AvailableFrom, ArchiveAt: archive}, f.ownerID); !f.is(err, eventModel.ErrEventStageOutsideEvent.Err()) || !staged {
+	if _, err = admin.UpdateEvent(ctx, f.eventID, event.UpdateEventInput{Tag: platform.Tag, Name: platform.Name, AvailableFrom: platform.AvailableFrom, ArchiveAt: archive}, f.ownerID); !f.is(err, eventModel.ErrEventModified.Err()) || !staged {
 		t.Fatalf("availability validation must see stages committed after preliminary read: staged=%v err=%v", staged, err)
 	}
 	current, err := f.uc.GetEvent(ctx, f.eventID)

@@ -22,6 +22,9 @@ type Queries interface {
 	UsageQueries
 	IntegrityQueries
 	ReportQueries
+	TeamQueries
+	StoryQueries
+	FileQueries
 	ParticipantQueries
 	ArchiveQueries
 	JournalQueries

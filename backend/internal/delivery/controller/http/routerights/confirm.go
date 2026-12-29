@@ -32,6 +32,9 @@ var confirmations = map[string]Confirmation{
 	"PUT /exercises/:id/owner":                                  ConfirmAlways,
 	"POST /brain/connection":                                    ConfirmAlways,
 	"DELETE /brain/connection":                                  ConfirmAlways,
+	"PUT /brain/inference":                                      ConfirmAlways,
+	"DELETE /brain/inference":                                   ConfirmAlways,
+	"POST /brain/inference/check":                               ConfirmAlways,
 	"DELETE /access/groups/:id/members/:userID":                 ConfirmAlways,
 	"PUT /access/groups/:id/members/:userID":                    ConfirmAlways,
 	"DELETE /events/:id":                                        ConfirmAlways,
@@ -41,10 +44,6 @@ var confirmations = map[string]Confirmation{
 	"PUT /events/:id/manage/mail/smtp":                          ConfirmAlways,
 	"POST /events/:id/manage/mail/smtp/test":                    ConfirmAlways,
 	"POST /events/:id/manage/participants/:userID/sign-in-code": ConfirmAlways,
-	"POST /events/:id/manage/registry-secrets":                  ConfirmAlways,
-	"DELETE /events/:id/manage/registry-secrets/:secretId":      ConfirmAlways,
-	"PUT /events/:id/manage/registry-secrets/:secretId":         ConfirmAlways,
-	"POST /events/:id/manage/registry-secrets/:secretId/check":  ConfirmAlways,
 	"POST /events/:id/manage/staff":                             ConfirmAlways,
 	"DELETE /events/:id/manage/staff/:staffID":                  ConfirmAlways,
 	"PATCH /events/:id/manage/staff/:staffID":                   ConfirmAlways,
@@ -88,6 +87,8 @@ var confirmations = map[string]Confirmation{
 	"DELETE /exercises/:id/grants/:grantID": ConfirmByCase,
 	"PATCH /users/:userID/status":           ConfirmByCase,
 	"POST /exercises/export":                ConfirmByCase,
+	// A download, as the exports by GET are: the POST only keeps the password of the file out of the address.
+	"POST /events/:id/manage/analytics/report/files": ConfirmNever,
 
 	// Routine work: a group without members, stands, test labs, reservations, ordinary settings, unblocking.
 	"POST /brain/connection/check":                                      ConfirmNever,
@@ -109,7 +110,6 @@ var confirmations = map[string]Confirmation{
 	"DELETE /settings/archive-limits":                                   ConfirmNever,
 	"PUT /settings/node-profiles":                                       ConfirmNever,
 	"DELETE /settings/node-profiles":                                    ConfirmNever,
-	"PUT /settings/participant-preview":                                 ConfirmNever,
 	"PUT /settings/retention":                                           ConfirmNever,
 	"DELETE /settings/retention":                                        ConfirmNever,
 	"PUT /settings/test-runs":                                           ConfirmNever,

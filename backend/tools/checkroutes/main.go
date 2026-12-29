@@ -55,6 +55,8 @@ var publicRoutes = map[string]bool{
 	"DELETE pub/last-email":              true, // clears the browser's own cookie
 	"GET pub/setup":                      true, // setup-token flow (context)
 	"POST pub/setup":                     true, // setup-token flow (complete)
+	"POST pub/setup/google":              true, // setup-token flow: starts Google for the token's account (email must match)
+	"POST pub/setup/resend":              true, // a signed setup token mails a new link to its own account only
 	"POST passkeys/begin":                true, // recaptcha-gated passkey sign-in start (one-time server challenge)
 	"POST passkeys/finish":               true, // passkey sign-in: authorized by the signed assertion over that challenge
 	"POST password/reset-request":        true, // recaptcha-gated password reset request
@@ -62,7 +64,6 @@ var publicRoutes = map[string]bool{
 	"GET password/policy":                true, // static password complexity policy (config, no user data)
 	"GET google/":                        true, // google oauth root redirect
 	"GET google/register":                true, // google oauth registration redirect
-	"GET google/setup":                   true, // google oauth setup-link redirect (email must match)
 	"GET google/callback":                true, // google oauth callback (state cookie double-submit)
 	"GET pending/":                       true, // pending Google link: the ticket cookie (single-use, 10 minutes) is the credential
 	"POST pending/code":                  true, // pending Google link: ticket cookie; per-recipient mail quota

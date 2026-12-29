@@ -22,6 +22,12 @@ type liveScreenSummaryResponse struct {
 	ID       uuid.UUID `json:"ID"`
 	Name     string    `json:"Name"`
 	Position int32     `json:"Position"`
+	// Format is the kind of board; Standard the «results page» screen (never deleted); ShownToParticipants the one
+	// participants see; Published false: a draft never published.
+	Format              string `json:"Format" enums:"rating,ad,koth"`
+	Standard            bool   `json:"Standard"`
+	Published           bool   `json:"Published"`
+	ShownToParticipants bool   `json:"ShownToParticipants"`
 	// Version is the published layout version the open screens poll for.
 	Version   int64     `json:"Version"`
 	HasDraft  bool      `json:"HasDraft"`
@@ -63,13 +69,16 @@ type liveScreenEditorSwaggerResponse struct {
 // copies that screen's published layout and draft; Layout (a template from
 // the editor) becomes the published layout. At most one of the two.
 type createLiveScreenRequest struct {
-	Name     string                        `json:"Name"`
+	Name string `json:"Name"`
+	// Format: rating (default) | ad | koth.
+	Format   string                        `json:"Format"`
 	CopyFrom *uuid.UUID                    `json:"CopyFrom"`
 	Layout   *eventContentModel.LiveLayout `json:"Layout"`
 }
 
 type createLiveScreenSwaggerRequest struct {
 	Name     string     `json:"Name"`
+	Format   string     `json:"Format" enums:"rating,ad,koth"`
 	CopyFrom *uuid.UUID `json:"CopyFrom"`
 	Layout   any        `json:"Layout"`
 }
@@ -89,7 +98,7 @@ type reorderLiveScreensRequest struct {
 }
 
 func toLiveScreenSummaryResponse(v eventUseCase.LiveScreenSummaryView) liveScreenSummaryResponse {
-	out := liveScreenSummaryResponse{ID: v.ID, Name: v.Name, Position: v.Position, Version: v.Version, HasDraft: v.HasDraft, UpdatedAt: v.UpdatedAt}
+	out := liveScreenSummaryResponse{ID: v.ID, Name: v.Name, Position: v.Position, Format: string(v.Format), Standard: v.Standard, Published: v.Published, ShownToParticipants: v.Shown, Version: v.Version, HasDraft: v.HasDraft, UpdatedAt: v.UpdatedAt}
 	if v.Link != nil {
 		link := toLiveScreenLinkResponse(*v.Link, "")
 		out.Link = &link
@@ -98,7 +107,8 @@ func toLiveScreenSummaryResponse(v eventUseCase.LiveScreenSummaryView) liveScree
 }
 
 func toLiveScreensResponse(values []eventUseCase.LiveScreenSummaryView, linksVisible bool) liveScreensResponse {
-	out := liveScreensResponse{Screens: make([]liveScreenSummaryResponse, 0, len(values)), Max: eventContentModel.LiveDisplaysMax, LinksVisible: linksVisible}
+	out := liveScreensResponse{Screens: make([]liveScreenSummaryResponse, 0, len(values)), // the standard screen is beside the limit
+		Max: eventContentModel.LiveDisplaysMax + 1, LinksVisible: linksVisible}
 	for _, value := range values {
 		out.Screens = append(out.Screens, toLiveScreenSummaryResponse(value))
 	}
@@ -158,7 +168,7 @@ func (h *Handler) listLiveScreens(ctx *gin.Context) {
 }
 
 // createLiveScreen godoc
-// @Summary Add a live screen (at most 10): empty, a copy of a screen or from a template layout
+// @Summary Add a live screen (at most 10 besides the standard one): empty, a copy of a screen or from a template layout
 // @Tags events
 // @Accept json
 // @Produce json
@@ -176,7 +186,7 @@ func (h *Handler) createLiveScreen(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	value, err := h.useCase.CreateLiveScreen(ctx, eventID, eventUseCase.CreateLiveScreenInput{Name: request.Name, CopyFrom: request.CopyFrom, Layout: request.Layout})
+	value, err := h.useCase.CreateLiveScreen(ctx, eventID, eventUseCase.CreateLiveScreenInput{Name: request.Name, Format: request.Format, CopyFrom: request.CopyFrom, Layout: request.Layout})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -372,4 +382,30 @@ func (h *Handler) publishLiveScreen(ctx *gin.Context) {
 	if screenID, ok := parseScreenID(ctx); ok {
 		h.publishLive(ctx, screenID)
 	}
+}
+
+// showLiveScreenToParticipants godoc
+// @Summary Show this published screen on the results page to participants and guests (exactly one is marked)
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param screenID path string true "screen ID"
+// @Success 200 {object} response.Response{data=liveScreensResponse}
+// @Failure 409 {object} response.Response "the screen is not published"
+// @Router /events/{id}/manage/content/live/screens/{screenID}/participants [put]
+func (h *Handler) showLiveScreenToParticipants(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	screenID, ok := parseScreenID(ctx)
+	if !ok {
+		return
+	}
+	if _, err := h.useCase.ShowLiveScreenToParticipants(ctx, eventID, screenID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	// The list again, with the links the caller may see.
+	h.listLiveScreens(ctx)
 }

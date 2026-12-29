@@ -13,6 +13,7 @@ import (
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
@@ -86,32 +87,16 @@ func toLastAnswerResponse(v *eventUseCase.LastAnswerView) *lastAnswerResponse {
 	return &lastAnswerResponse{Answer: v.Answer, Correct: v.Correct, At: v.At, ByName: v.ByName}
 }
 
-type teamAttemptResponse struct {
-	Answer  string    `json:"Answer"`
-	Correct bool      `json:"Correct"`
-	At      time.Time `json:"At"`
-	ByName  string    `json:"ByName"`
-}
-
-// teamAttemptsResponse is the history of the own team's answers to a task, newest first.
-type teamAttemptsResponse struct {
-	Items []teamAttemptResponse `json:"Items"`
-	// Detail is the event's team detail; the list is empty unless it is full.
-	Detail string `json:"Detail" enums:"minimal,normal,full"`
-	// Truncated: older answers than the cap exist.
-	Truncated bool `json:"Truncated"`
-}
-
 type solverResponse struct {
 	UserID uuid.UUID `json:"UserID"`
 	Name   string    `json:"Name"`
 }
 
 type boardStageResponse struct {
-	ID       uuid.UUID `json:"ID"`
-	Name     string    `json:"Name"`
-	OpensAt  time.Time `json:"OpensAt"`
-	ClosesAt time.Time `json:"ClosesAt"`
+	ID       uuid.UUID  `json:"ID"`
+	Name     string     `json:"Name"`
+	OpensAt  time.Time  `json:"OpensAt"`
+	ClosesAt *time.Time `json:"ClosesAt" extensions:"x-nullable"`
 	// State: open | closed (upcoming stages are never sent).
 	State string `json:"State"`
 }
@@ -120,8 +105,9 @@ type currentStageResponse struct {
 	ID      uuid.UUID `json:"ID"`
 	Name    string    `json:"Name"`
 	OpensAt time.Time `json:"OpensAt"`
-	// EndsAt is sent only while the stage countdown is visible; never for the last stage (it ends with the event).
-	EndsAt *time.Time `json:"EndsAt"`
+	// EndsAt is sent only while the event's countdown setting shows the end of the running part; otherwise the field
+	// is absent.
+	EndsAt *time.Time `json:"EndsAt,omitempty" extensions:"x-nullable"`
 	Last   bool       `json:"Last"`
 }
 
@@ -133,9 +119,11 @@ type ownBoardResponse struct {
 	ServerNow    time.Time              `json:"ServerNow"`
 	CurrentStage *currentStageResponse  `json:"CurrentStage"`
 	// NextOpensAt is the start of the next stage, only during a break.
-	NextOpensAt  *time.Time `json:"NextOpensAt"`
-	NextChangeAt *time.Time `json:"NextChangeAt"`
-	// Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
+	NextOpensAt *time.Time `json:"NextOpensAt"`
+	// NextPartPending: a break with another part still to come, also one without a promised start.
+	NextPartPending bool       `json:"NextPartPending"`
+	NextChangeAt    *time.Time `json:"NextChangeAt"`
+	// Blocking lists the pages and forms to confirm before the tasks or the team open; empty when nothing is
 	// left. While one blocks the tasks, Challenges is empty.
 	Blocking []blockingItemResponse `json:"Blocking"`
 	// BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is "" | time | button
@@ -165,6 +153,8 @@ type bigTaskResponse struct {
 	Cover *coverModel.Cover `json:"Cover,omitempty"`
 	// StoryPlaceholders are the values of the lab the story names; empty while it is closed.
 	StoryPlaceholders []exerciseModel.Placeholder `json:"StoryPlaceholders,omitempty"`
+	// Tags are the tags of the module; only when the event shows them, and never while it is closed.
+	Tags []string `json:"Tags,omitempty"`
 	// Files are the files of the whole module; empty while it is closed.
 	Files  []challengeFileResponse `json:"Files"`
 	Order  int32                   `json:"Order"`
@@ -180,7 +170,7 @@ type bigTaskResponse struct {
 }
 
 // blockingItemResponse is a page or a form the person has to confirm. Kind is page or form; Slug is set for a page;
-// Blocks names what it holds back: challenge.view, challenge.submit, lab.access, team.join_or_create, team.manage.
+// Blocks names what it holds back: challenge.view (the tasks with everything in them), team.join_or_create, team.manage.
 type blockingItemResponse struct {
 	Kind   string    `json:"Kind"`
 	ID     uuid.UUID `json:"ID"`
@@ -191,7 +181,7 @@ type blockingItemResponse struct {
 
 func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 	out := ownBoardResponse{Challenges: make([]ownChallengeResponse, 0, len(v.Challenges)), Stages: make([]boardStageResponse, 0, len(v.Stages)),
-		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Waiting: v.Waiting, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
+		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextPartPending: v.NextPartPending, NextChangeAt: v.NextChangeAt, Waiting: v.Waiting, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
 	if v.Countdown != nil {
 		out.Countdown = &boardCountdownResponse{StartsAt: v.Countdown.StartsAt}
 	}
@@ -204,7 +194,7 @@ func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 		for _, f := range task.Files {
 			files = append(files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
 		}
-		out.BigTasks = append(out.BigTasks, bigTaskResponse{Cover: task.Cover, Files: files, ID: task.ID, Name: task.Name, Story: task.Story, StoryPlaceholders: task.StoryPlaceholders, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{Cover: task.Cover, Tags: task.Tags, Files: files, ID: task.ID, Name: task.Name, Story: task.Story, StoryPlaceholders: task.StoryPlaceholders, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
 			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
 	}
 	for _, item := range v.Blocking {
@@ -262,6 +252,8 @@ type challengeSolveResponse struct {
 	NameHidden bool      `json:"NameHidden"`
 	SolvedAt   time.Time `json:"SolvedAt"`
 	Own        bool      `json:"Own"`
+	// Hidden: the hidden team of the organisers, shown to its members only.
+	Hidden bool `json:"Hidden"`
 	// FirstBlood marks the earliest solve among the visible teams.
 	FirstBlood bool `json:"FirstBlood"`
 }
@@ -271,6 +263,8 @@ type challengeSolvesPageResponse struct {
 	Frozen bool `json:"Frozen"`
 	// Visibility is what the event shows participants of the solves: names | count (Items empty) | hidden (Items empty, Total 0).
 	Visibility string `json:"Visibility" enums:"names,count,hidden"`
+	// HiddenFromParticipants: an organiser reads names participants are not shown.
+	HiddenFromParticipants bool `json:"HiddenFromParticipants"`
 }
 
 // teamMemberResponse.Role is participantModel.TeamRole: 0 captain, 1 member.
@@ -379,17 +373,9 @@ type ownResultsResponse struct {
 	Entry    scoreboardEntryResponse         `json:"Entry"`
 	Timeline []ownScoreTimelineEntryResponse `json:"Timeline"`
 }
-type teamResultAttemptResponse struct {
-	ID, EventTeamID, UserID, TeamChallengeID, EventChallengeID uuid.UUID
-	ParticipantName, Answer                                    string
-	AutomaticCorrect, Correct                                  bool
-	Decision                                                   string
-	ReceivedAt                                                 time.Time
-}
 type ownTeamResultsResponse struct {
 	Entry    scoreboardEntryResponse
 	Timeline []ownScoreTimelineEntryResponse
-	Attempts []teamResultAttemptResponse
 }
 type eventScoreTimelineEntryResponse struct {
 	EventTeamID      uuid.UUID `json:"EventTeamID"`
@@ -413,10 +399,12 @@ type bigTaskResultResponse struct {
 }
 
 type resultsSnapshotResponse struct {
-	Revision   int64                             `json:"Revision"`
-	Scoreboard []scoreboardEntryResponse         `json:"Scoreboard"`
-	Timeline   []eventScoreTimelineEntryResponse `json:"Timeline"`
-	TotalTeams int                               `json:"TotalTeams"`
+	// HiddenFromParticipants: an organiser reads a table participants are not shown.
+	HiddenFromParticipants bool                              `json:"HiddenFromParticipants"`
+	Revision               int64                             `json:"Revision"`
+	Scoreboard             []scoreboardEntryResponse         `json:"Scoreboard"`
+	Timeline               []eventScoreTimelineEntryResponse `json:"Timeline"`
+	TotalTeams             int                               `json:"TotalTeams"`
 	// Tasks: the published tasks count, only on the live screen (view=live).
 	Tasks *int64 `json:"Tasks,omitempty"`
 	// MaxPoints: the points all published tasks can award at most (static
@@ -448,14 +436,14 @@ type resultsFreezeResponse struct {
 	BannerLevel siteBannerModel.Level `json:"BannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
 }
 type resultsDisplayResponse struct {
-	ChartEnabled bool   `json:"ChartEnabled"`
-	ChartTeams   int32  `json:"ChartTeams"`
-	RowsLimit    *int32 `json:"RowsLimit"`
-	// What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the
-	// own total and place are withheld (Rank 0 and Points 0 on the own row).
+	// What this viewer is shown of the solves: names | count | hidden.
 	SolvesVisibility string `json:"SolvesVisibility" enums:"names,count,hidden"`
-	ResultsDetail    string `json:"ResultsDetail" enums:"full,totals"`
-	OwnPointsHidden  bool   `json:"OwnPointsHidden"`
+	// The presentation settings below are gone and answer fixed values, for screens that still read them.
+	ChartEnabled    bool   `json:"ChartEnabled"`
+	ChartTeams      int32  `json:"ChartTeams"`
+	RowsLimit       *int32 `json:"RowsLimit"`
+	ResultsDetail   string `json:"ResultsDetail" enums:"full"`
+	OwnPointsHidden bool   `json:"OwnPointsHidden"`
 }
 type participantFormResponse struct {
 	Version  int32 `json:"Version"`
@@ -482,6 +470,14 @@ type publicEventPageResponse struct {
 	Variables map[string]any                 `json:"Variables"`
 	// AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.
 	AwaitsConfirmation bool `json:"AwaitsConfirmation"`
+	// AgreeText: the organizer's text of the button of agreement while the page awaits one; empty: the site's default.
+	AgreeText string `json:"AgreeText"`
+	// AgreeAlign: where the button stands, while the page awaits agreement and after it: left, center or right.
+	AgreeAlign string `json:"AgreeAlign"`
+	// AgreedAt: when the caller agreed to the current version (null: not agreed, or nothing to agree to); the button then
+	// stays, inactive, with AgreedText (empty: the site's default).
+	AgreedAt   *time.Time `json:"AgreedAt"`
+	AgreedText string     `json:"AgreedText"`
 	// ServerNow is the server's clock; NextChangeAt the next moment another set of blocks is due (null when none is known).
 	ServerNow    time.Time  `json:"ServerNow"`
 	NextChangeAt *time.Time `json:"NextChangeAt"`
@@ -498,6 +494,10 @@ func toPublicEventPageResponse(v eventUseCase.PublicEventPageView) publicEventPa
 		Variables: v.Variables,
 
 		AwaitsConfirmation: v.AwaitsConfirmation,
+		AgreeText:          v.AgreeText,
+		AgreeAlign:         v.AgreeAlign,
+		AgreedAt:           v.AgreedAt,
+		AgreedText:         v.AgreedText,
 		ServerNow:          v.ServerNow,
 		NextChangeAt:       v.NextChangeAt,
 	}
@@ -592,11 +592,7 @@ func toOwnTeamResultsResponse(v eventUseCase.OwnTeamResultsView) ownTeamResultsR
 	for _, x := range v.Timeline {
 		timeline = append(timeline, toOwnScoreTimelineEntryResponse(x))
 	}
-	attempts := make([]teamResultAttemptResponse, 0, len(v.Attempts))
-	for _, x := range v.Attempts {
-		attempts = append(attempts, teamResultAttemptResponse{ID: x.ID, EventTeamID: x.EventTeamID, UserID: x.UserID, TeamChallengeID: x.TeamChallengeID, EventChallengeID: x.EventChallengeID, ParticipantName: x.ParticipantName, Answer: x.Answer, AutomaticCorrect: x.AutomaticCorrect, Correct: x.Correct, Decision: x.Decision.String(), ReceivedAt: x.ReceivedAt})
-	}
-	return ownTeamResultsResponse{Entry: toScoreboardEntryResponse(v.Entry), Timeline: timeline, Attempts: attempts}
+	return ownTeamResultsResponse{Entry: toScoreboardEntryResponse(v.Entry), Timeline: timeline}
 }
 func toResultsFreezeResponse(f eventUseCase.ResultsFreezeView) resultsFreezeResponse {
 	bannerText, bannerLevel := "", siteBannerModel.LevelWarning
@@ -626,10 +622,10 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 	for _, task := range v.BigTasks {
 		bigTasks = append(bigTasks, bigTaskResultResponse{ID: task.ID, Name: task.Name, Total: task.Total, FirstTeamID: task.FirstTeamID})
 	}
-	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, BigTasks: bigTasks, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
+	return resultsSnapshotResponse{HiddenFromParticipants: v.HiddenFromParticipants, Revision: v.Revision, Scoreboard: entries, BigTasks: bigTasks, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
 		Freeze: toResultsFreezeResponse(v.Freeze), Rating: toResultsRatingResponse(v.Rating),
-		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
-			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}
+		Display: resultsDisplayResponse{SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()),
+			ChartEnabled: true, ChartTeams: eventConfigModel.ResultsChartTeams, ResultsDetail: "full"}}
 }
 
 // eventInfoResponse is the participant-facing view of an event: the tenancy
@@ -661,7 +657,22 @@ type eventInfoResponse struct {
 	FinishCountdownMode string `json:"FinishCountdownMode"`
 }
 
+type agreedPageResponse struct {
+	Slug     string    `json:"Slug"`
+	Title    string    `json:"Title"`
+	AgreedAt time.Time `json:"AgreedAt"`
+}
+
 type participantEventInfoResponse struct {
+	// ResultsFrozen: the results the caller may see are frozen now.
+	ResultsFrozen bool `json:"ResultsFrozen"`
+	// Blocking: the pages and forms that close the tasks for the caller; empty when they are open. While it is not empty
+	// every route with task data answers the refusal of closed tasks.
+	Blocking []blockingItemResponse `json:"Blocking"`
+	// AgreedPages: the pages that ask for agreement and have the caller's, at their current version.
+	AgreedPages []agreedPageResponse `json:"AgreedPages"`
+	// Staff: an organiser who is here as a member of the hidden team of the organisers.
+	Staff               bool       `json:"Staff"`
 	EventID             uuid.UUID  `json:"EventID"`
 	UseVPN              bool       `json:"UseVPN"`
 	CanViewResults      bool       `json:"CanViewResults"`
@@ -684,7 +695,7 @@ type participantEventInfoResponse struct {
 	HasInfrastructureChallenges bool `json:"HasInfrastructureChallenges"`
 	// HintChargeMode: reward (hint costs reduce the solve) | balance.
 	HintChargeMode string `json:"HintChargeMode"`
-	// BoardView: how the board is drawn: list | tiles. A setting of the event.
+	// BoardView: how the board is drawn: list | tiles | columns. A setting of the event.
 	BoardView string `json:"BoardView"`
 	// ResultsPage: the slug of the organizers' own results page this reader may open; "" when there is none or it is not
 	// for them. ResultsPageOwn: an own page exists, so the built-in results page is off.
@@ -698,8 +709,18 @@ func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) par
 		value := int32(*v.Participation)
 		participation = &value
 	}
+	agreed := make([]agreedPageResponse, 0, len(v.AgreedPages))
+	for _, page := range v.AgreedPages {
+		agreed = append(agreed, agreedPageResponse{Slug: page.Slug, Title: page.Title, AgreedAt: page.AgreedAt})
+	}
+	blocking := make([]blockingItemResponse, 0, len(v.Blocking))
+	for _, item := range v.Blocking {
+		blocking = append(blocking, blockingItemResponse{Kind: string(item.Kind), ID: item.ID, Slug: item.Slug, Title: item.Title, Blocks: item.Blocks})
+	}
 	return participantEventInfoResponse{
-		EventID: v.EventID, UseVPN: v.UseVPN, ResultsPage: v.ResultsPage.Slug, ResultsPageOwn: v.ResultsPage.Own, CanViewResults: v.CanViewResults, ResultsAvailability: string(v.ResultsAvailability), CanViewParticipants: v.CanViewParticipants,
+		ResultsFrozen: v.ResultsFrozen,
+		Blocking:      blocking,
+		AgreedPages:   agreed, Staff: v.Staff, EventID: v.EventID, UseVPN: v.UseVPN, ResultsPage: v.ResultsPage.Slug, ResultsPageOwn: v.ResultsPage.Own, CanViewResults: v.CanViewResults, ResultsAvailability: string(v.ResultsAvailability), CanViewParticipants: v.CanViewParticipants,
 		Participation: participation, RealName: v.RealName, Pseudonym: v.Pseudonym, DisplayName: v.DisplayName,
 		AllowPseudonyms: v.AllowPseudonyms, PseudonymEditable: v.PseudonymEditable, TeamID: v.TeamID, TeamAdmitted: v.TeamAdmitted,
 		MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
@@ -733,6 +754,8 @@ type publicEventInfoResponse struct {
 	Status              int32                  `json:"Status"`
 	Participation       *int32                 `json:"Participation"`
 	Registration        int32                  `json:"Registration"`
+	RegistrationOpen    bool                   `json:"RegistrationOpen"`
+	PublishTime         time.Time              `json:"PublishTime"`
 	CanViewResults      bool                   `json:"CanViewResults"`
 	ResultsAvailability string                 `json:"ResultsAvailability"`
 	CanViewParticipants bool                   `json:"CanViewParticipants"`
@@ -765,6 +788,8 @@ func toPublicEventInfoResponse(v eventUseCase.EventInfoView) publicEventInfoResp
 		StartTime: v.StartTime, FinishTime: v.FinishTime, Status: int32(v.Status),
 		Participation:       participation,
 		Registration:        int32(v.Registration),
+		RegistrationOpen:    v.RegistrationOpen,
+		PublishTime:         v.PublishTime,
 		ResultsPage:         v.ResultsPage.Slug,
 		ResultsPageOwn:      v.ResultsPage.Own,
 		CanViewResults:      v.ResultsAvailability == eventUseCase.ResultsAvailable,
@@ -811,6 +836,8 @@ func toEventInfoResponse(v eventUseCase.EventInfoView) eventInfoResponse {
 // enough for the client to render "not joined" / "pending" / "approved" /
 // "rejected".
 type joinInfoResponse struct {
+	// Staff: an organiser who is here as a member of the hidden team of the organisers.
+	Staff             bool       `json:"Staff"`
 	Status            int32      `json:"Status"`
 	Invited           bool       `json:"Invited"`
 	InvitedTeamName   string     `json:"InvitedTeamName"`
@@ -821,6 +848,8 @@ type joinInfoResponse struct {
 	// published yet, but the join period will be open at publication; it cannot be
 	// accepted before then (InvitationExpired is false).
 	InvitationAwaitingPublication bool `json:"InvitationAwaitingPublication"`
+	// CanWithdraw: an organizer added the caller and they have not answered yet (POST participation/withdraw gives it up).
+	CanWithdraw bool `json:"CanWithdraw"`
 	// Participation is what the caller can do right now and why not; the event
 	// site renders it instead of deriving the rules from dates. Only the
 	// join/info read fills it.
@@ -839,6 +868,7 @@ type participationResponse struct {
 	// RegistrationClosesAt is when registration and the team roster close together (null: not on its own).
 	RegistrationClosesAt   *time.Time `json:"RegistrationClosesAt"`
 	Staff                  bool       `json:"Staff"`
+	Manager                bool       `json:"Manager"`
 	RegistrationWindowOpen bool       `json:"RegistrationWindowOpen"`
 	RosterOpen             bool       `json:"RosterOpen"`
 	// RegistrationReason and RosterReason: why registration or the roster is closed ("" while open).
@@ -870,7 +900,7 @@ func toParticipationResponse(s *eventUseCase.ParticipationState) *participationR
 		return nil
 	}
 	return &participationResponse{
-		Phase: participationPhase(s.Phase), RegistrationClosesAt: s.RegistrationClosesAt, Staff: s.Staff,
+		Phase: participationPhase(s.Phase), RegistrationClosesAt: s.RegistrationClosesAt, Staff: s.Staff, Manager: s.Manager,
 		RegistrationWindowOpen: s.RegistrationWindowOpen, RosterOpen: s.RosterOpen,
 		RegistrationReason: string(s.RegistrationReason), RosterReason: string(s.RosterReason),
 		Register: toCapabilityResponse(s.Register), CreateTeam: toCapabilityResponse(s.CreateTeam), JoinTeam: toCapabilityResponse(s.JoinTeam),
@@ -897,7 +927,12 @@ func participationPhase(s eventModel.LifecycleStatus) string {
 }
 
 func toJoinInfoResponse(v eventUseCase.JoinInfoView) joinInfoResponse {
-	return joinInfoResponse{Status: int32(v.Status), Invited: v.Invited, InvitedTeamName: v.InvitedTeamName, InvitedTeamID: v.InvitedTeamID, TeamUnavailable: v.TeamUnavailable, InvitationExpired: v.InvitationExpired, InvitationAwaitingPublication: v.InvitationAwaitingPublication, Participation: toParticipationResponse(v.Participation)}
+	return joinInfoResponse{Staff: v.Staff, Status: int32(v.Status), Invited: v.Invited, InvitedTeamName: v.InvitedTeamName, InvitedTeamID: v.InvitedTeamID, TeamUnavailable: v.TeamUnavailable, InvitationExpired: v.InvitationExpired, InvitationAwaitingPublication: v.InvitationAwaitingPublication, CanWithdraw: v.CanWithdraw, Participation: toParticipationResponse(v.Participation)}
+}
+
+// unlockHintRequest carries the price the person saw when asking to open a hint.
+type unlockHintRequest struct {
+	ExpectedCost *int32 `json:"ExpectedCost"`
 }
 
 type createTeamRequest struct {
@@ -953,9 +988,11 @@ type submitChallengeResponse struct {
 
 // ownTeamResponse carries no account ids: Role says whether the caller is the captain.
 type ownTeamResponse struct {
-	ID       uuid.UUID `json:"ID"`
-	Name     string    `json:"Name"`
-	JoinCode string    `json:"JoinCode"`
+	// Moderators: the team is the hidden team of the organisers.
+	Moderators bool      `json:"Moderators"`
+	ID         uuid.UUID `json:"ID"`
+	Name       string    `json:"Name"`
+	JoinCode   string    `json:"JoinCode"`
 	// JoinCode and JoinCodeExpiresAt are sent to the captain only.
 	JoinCodeExpiresAt *time.Time     `json:"JoinCodeExpiresAt"`
 	MemberCount       int32          `json:"MemberCount"`
@@ -979,7 +1016,7 @@ type ownTeamResponse struct {
 }
 
 func toOwnTeamResponse(v eventUseCase.OwnTeamView) ownTeamResponse {
-	return ownTeamResponse{ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, ErasedFields: v.ErasedFields, Role: int16(v.Role),
+	return ownTeamResponse{Moderators: usertext.IsOrganisersTeam(v.Name), ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, ErasedFields: v.ErasedFields, Role: int16(v.Role),
 		Admitted: v.Admitted, MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
 		MissingFields: nonNilKeys(v.MissingFields), BlockingFields: v.BlockingFields, Formed: v.Formed, FormedAt: v.FormedAt, Notice: v.Notice, CanAppeal: v.CanAppeal}
 }

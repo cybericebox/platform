@@ -132,9 +132,6 @@ func TestRunPulse_Rules(t *testing.T) {
 	if v.Solves != 1 || v.LastSolveAt == nil || !v.LastSolveAt.Equal(p.clock.Add(-5*time.Minute)) {
 		t.Fatalf("solves = %d at %v", v.Solves, v.LastSolveAt)
 	}
-	if len(v.SameWrongAnswers) != 1 || v.SameWrongAnswers[0].Teams != 3 || v.SameWrongAnswers[0].Attempts != 3 || v.SameWrongAnswers[0].ChallengeID != p.staticChallenge {
-		t.Fatalf("same wrong answers = %+v", v.SameWrongAnswers)
-	}
 	if v.StuckTotal != 2 || len(v.Stuck) != 2 || v.Stuck[0].Name != "Red" || v.Stuck[1].Name != "Green" {
 		t.Fatalf("stuck = %+v total %d", v.Stuck, v.StuckTotal)
 	}
@@ -267,7 +264,7 @@ func TestRunPulse_ScaleAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("run pulse over %d teams and %d answers: %v (stuck %d, same wrong answers %d)", v.Teams.Total, attempts, took, v.StuckTotal, len(v.SameWrongAnswers))
+	t.Logf("run pulse over %d teams and %d answers: %v (stuck %d)", v.Teams.Total, attempts, took, v.StuckTotal)
 	if v.Teams.Total < 200 || took > 3*time.Second {
 		t.Fatalf("teams %d, took %v", v.Teams.Total, took)
 	}

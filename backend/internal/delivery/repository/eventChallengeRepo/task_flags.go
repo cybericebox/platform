@@ -18,6 +18,11 @@ type ModuleShowing struct {
 	OpenMode eventExerciseModel.OpenMode
 	ShownAt  *time.Time
 	Tasks    int
+	// StageID is the part of the module (nil: the whole event); the rest is the stored setting.
+	StageID          *uuid.UUID
+	OpenAt           *time.Time
+	OpenAfterSeconds *int32
+	OpenedAt         *time.Time
 }
 
 // ModuleNotice claims one notice for one start moment.
@@ -45,19 +50,35 @@ func (r *Repository) Modules(ctx context.Context, eventID uuid.UUID) ([]ModuleSh
 	}
 	out := make([]ModuleShowing, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, ModuleShowing{ID: row.ID, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), ShownAt: knownTime(row.ShownAt), Tasks: int(row.Tasks)})
+		module := ModuleShowing{ID: row.ID, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), ShownAt: knownTime(row.ShownAt), Tasks: int(row.Tasks),
+			OpenAt: timePointer(row.OpenAt), OpenedAt: timePointer(row.OpenedAt)}
+		if row.StageID.Valid {
+			id := row.StageID.UUID
+			module.StageID = &id
+		}
+		if row.OpenAfterSeconds.Valid {
+			seconds := row.OpenAfterSeconds.Int32
+			module.OpenAfterSeconds = &seconds
+		}
+		out = append(out, module)
 	}
 	return out, nil
 }
 
-// MarkModuleNotice records a notice; false when it was recorded already.
-func (r *Repository) MarkModuleNotice(ctx context.Context, eventID uuid.UUID, n ModuleNotice) (bool, error) {
-	count, err := r.q.MarkEventModuleNotice(ctx, postgres.MarkEventModuleNoticeParams{EventID: eventID,
+// MarkModuleNotice records a notice of the opening of a part (uuid.Nil: an event without parts); false when it was
+// recorded already.
+func (r *Repository) MarkModuleNotice(ctx context.Context, eventID, partID uuid.UUID, n ModuleNotice) (bool, error) {
+	count, err := r.q.MarkEventModuleNotice(ctx, postgres.MarkEventModuleNoticeParams{EventID: eventID, PartID: partID,
 		DayFor: nullableTime(n.Day), HourFor: nullableTime(n.Hour), StartFor: nullableTime(n.Start)})
 	return count == 1, err
 }
 
-// EventsNearStart are the events whose start is within a day ahead or an hour behind.
+// OpenModuleNoticeRefs are the subjects of the notices about an empty board that are still open.
+func (r *Repository) OpenModuleNoticeRefs(ctx context.Context) ([]string, error) {
+	return r.q.ListOpenModuleNoticeRefs(ctx)
+}
+
+// EventsNearStart are the events with a start or an opening of a part within a day ahead or an hour behind.
 func (r *Repository) EventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
 	return r.q.ListEventsNearStart(ctx, now)
 }
@@ -75,4 +96,11 @@ func nullableTime(value *time.Time) pgtype.Timestamptz {
 		return pgtype.Timestamptz{}
 	}
 	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
+func timePointer(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	return &value.Time
 }

@@ -101,8 +101,13 @@ func TestPendingInvitationIsNotSearchableByName(t *testing.T) {
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("list by name: %d rows, %v", len(rows), err)
 	}
-	// Once the invitation is accepted the name is the person's to share.
+	// Approved on being added, but not come in yet: still only the address.
 	rtExec(t, db, `UPDATE event_participants SET status = 2 WHERE event_id = $1 AND user_id = $2`, event.ID, invited)
+	if count("Zlatan") != 0 {
+		t.Fatal("an added person who has not answered must not be found by the profile name")
+	}
+	// Once they have answered the name is the person's to share.
+	rtExec(t, db, `UPDATE event_participants SET confirmed_at = now() WHERE event_id = $1 AND user_id = $2`, event.ID, invited)
 	if count("Zlatan") != 1 {
 		t.Fatal("an accepted participant is found by name")
 	}

@@ -134,29 +134,6 @@ func TestGetApprovedParticipantInfoMatchesResultsAccess(t *testing.T) {
 	}
 }
 
-func TestGetOwnTeamResultsReturnsOnlyCurrentTeamAttempts(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
-	eventID := uuid.Must(uuid.NewV7())
-	userID := uuid.Must(uuid.NewV7())
-	teamID := uuid.Must(uuid.NewV7())
-	now := time.Now().UTC()
-	participant := postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, CreatedAt: now, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}
-	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(participant, nil).Times(4)
-	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ScoreboardVisibility: int16(eventConfigModel.VisibilityPublic), CreatedAt: now, UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
-		ResultsFreezeMinutes: 60, ResultsChartTeams: 10, SolvesVisibility: "names", ResultsDetail: "full", ShowOwnPoints: true, TeamDetail: "full"}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
-	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return([]postgres.ListEventScoreboardRow{{TeamID: teamID, TeamName: "Own"}}, nil)
-	q.EXPECT().ListTeamScoreTimeline(gomock.Any(), teamID).Return(nil, nil)
-	q.EXPECT().ListTeamResultAttempts(gomock.Any(), postgres.ListTeamResultAttemptsParams{EventID: eventID, EventTeamID: teamID}).Return([]postgres.ListTeamResultAttemptsRow{{ID: uuid.Must(uuid.NewV7()), EventTeamID: teamID, UserID: userID, ReceivedAt: now}}, nil)
-
-	got, err := uc.GetOwnTeamResults(context.Background(), eventID, userID)
-	if err != nil || len(got.Attempts) != 1 || got.Attempts[0].EventTeamID != teamID {
-		t.Fatalf("GetOwnTeamResults = %#v, %v", got, err)
-	}
-}
-
 // Before the start the audience reads the table: the teams, no points yet.
 func TestGetResultsSnapshotAllowsGuestBeforeStart(t *testing.T) {
 	ctrl := gomock.NewController(t)

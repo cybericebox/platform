@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -70,7 +71,9 @@ func (u *EventUseCase) JoinTeam(ctx context.Context, eventID, userID uuid.UUID, 
 	if err = team.CheckJoinCodeActive(time.Now()); err != nil {
 		return err
 	}
-	if team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if closed, closedErr := teamClosed(txCtx, txRepo, eventID, team, rosterEvent.Lifecycle, time.Now()); closedErr != nil {
+		return closedErr
+	} else if closed {
 		return eventTeamModel.ErrEventTeamFormed.Err()
 	}
 	participant, err := participants.Get(txCtx, eventID, userID)
@@ -493,6 +496,17 @@ func (u *EventUseCase) UpdateManagedTeam(ctx context.Context, eventID, teamID uu
 	// Moderators may change any team field at any time; answers are still
 	// validated against the configured team fields.
 	if in.Fields != nil {
+		if len(in.Unseen) > 0 {
+			current, currentErr := teams.GetExtraFields(txCtx, eventID, teamID)
+			if currentErr != nil {
+				return TeamView{}, teamLookupError(currentErr)
+			}
+			for key := range in.Unseen {
+				if value, ok := current[key]; ok {
+					in.Fields[key] = value
+				}
+			}
+		}
 		fields, fieldErr := validateTeamFieldAnswers(txCtx, txRepo, eventID, uuid.Nil, teamID, in.Fields, false)
 		if fieldErr != nil {
 			return TeamView{}, fieldErr
@@ -829,7 +843,14 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 	if participant.TeamID == nil || participant.TeamRole == nil {
 		return OwnTeamView{}, eventTeamModel.ErrEventTeamNotFound.Err()
 	}
-	team, err := u.teams.GetForParticipant(ctx, eventID, userID)
+	// A person playing for the hidden team of the organisers has no participant row to find the team by.
+	hiddenTeam, organiser := participantModel.HiddenTeamOf(ctx, eventID, userID)
+	var team eventTeamModel.EventTeam
+	if organiser {
+		team, err = u.teams.GetByID(ctx, eventID, hiddenTeam)
+	} else {
+		team, err = u.teams.GetForParticipant(ctx, eventID, userID)
+	}
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return OwnTeamView{}, eventTeamModel.ErrEventTeamNotFound.Err()
@@ -883,14 +904,32 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 		joinCode, joinCodeExpiresAt = team.JoinCode, team.JoinCodeExpiresAt
 	}
 	formedAt := team.FormedAt
-	if formedAt == nil {
+	switch {
+	case formedAt == nil:
 		if formedAt, err = u.autoFormedAt(ctx, eventID); err != nil {
 			return OwnTeamView{}, err
+		}
+	case !admitted:
+		clock, clockErr := u.teamClock(ctx, eventID)
+		if clockErr != nil {
+			return OwnTeamView{}, clockErr
+		}
+		if !clock.started {
+			formedAt = nil
 		}
 	}
 	canAppeal, err := u.canAppeal(ctx, eventID, team.ID)
 	if err != nil {
 		return OwnTeamView{}, err
+	}
+	if organiser {
+		// The hidden team has no invitations, appeals or fields to fill, and its members are those who hold the right.
+		members, rosterErr := u.organisersRoster(ctx, eventID, userID, hiddenTeam)
+		if rosterErr != nil {
+			return OwnTeamView{}, rosterErr
+		}
+		team.MemberCount, missing, canAppeal = int32(len(members)), []string{}, false
+		joinCode, joinCodeExpiresAt, name = "", nil, usertext.ModeratorsTeamName
 	}
 	return OwnTeamView{CanAppeal: canAppeal, Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, ErasedFields: erasedFields, Role: *participant.TeamRole,
 		Admitted: admitted, MinTeamSize: minTeamSize, MaxTeamSize: config.MaxTeamSize,
@@ -1034,7 +1073,8 @@ func buildTeamViews(
 			formedAt = clock.autoFormedAt
 		}
 		items = append(items, TeamView{
-			FormedAt: formedAt, Formed: formedAt != nil,
+			// A formed team outside the limits is open again until the start: FormedAt stays, Formed does not.
+			FormedAt: formedAt, Formed: formedAt != nil && (row.Admitted || clock.started),
 			ID: team.ID, Name: team.Name, CaptainID: team.CaptainID, Hidden: team.Hidden, MemberCount: team.MemberCount,
 			ExtraFields: row.ExtraFields, FieldsMissing: row.FieldsMissing, CreatedAt: team.CreatedAt, Members: teamMembers, PendingInvitations: teamInvitations,
 			Admitted: row.Admitted, AdmittedManually: team.AdmittedManually, MinTeamSize: minTeamSize,
@@ -1160,13 +1200,8 @@ func (u *EventUseCase) SetTeamAdmission(ctx context.Context, eventID, teamID uui
 	if team.Individual {
 		return TeamView{}, eventTeamModel.ErrEventTeamParticipationInvalid.Err()
 	}
-	expected := team.UpdatedAt
-	wasAdmitted := team.AdmittedManually
-	team.SetAdmittedManually(admittedManually, time.Now())
-	if affected, updateErr := teams.Update(txCtx, team, expected); updateErr != nil {
-		return TeamView{}, model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update team admission").Err()
-	} else if affected == 0 {
-		return TeamView{}, eventTeamModel.ErrEventTeamNotFound.Err()
+	if err = u.admitTeamInTransaction(txCtx, txRepo, eventID, &team, admittedManually, time.Now()); err != nil {
+		return TeamView{}, err
 	}
 	view, err := managedTeamView(txCtx, txRepo, eventID, team)
 	if err != nil {
@@ -1178,11 +1213,6 @@ func (u *EventUseCase) SetTeamAdmission(ctx context.Context, eventID, teamID uui
 	// Admission is part of the results visibility rule.
 	if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
-	}
-	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamAdmission,
-		ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID,
-		Before: eventJournalModel.Facts{"admitted_manually": wasAdmitted}, After: eventJournalModel.Facts{"admitted_manually": admittedManually}}); err != nil {
-		return TeamView{}, err
 	}
 	if err = unit.Save(); err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update team admission").Err()
@@ -1428,7 +1458,9 @@ func (u *EventUseCase) DisbandTeam(ctx context.Context, eventID, teamID, captain
 	}
 	// Disbanding detaches every member, which would free them to join another
 	// team, so a formed team cannot be disbanded.
-	if team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if closed, closedErr := teamClosed(txCtx, txRepo, eventID, team, rosterEvent.Lifecycle, time.Now()); closedErr != nil {
+		return closedErr
+	} else if closed {
 		return eventTeamModel.ErrEventTeamSwitchLocked.Err()
 	}
 	if err = requireTeamCapability(txCtx, txRepo, eventID, captainID, eventFormModel.CapabilityTeamManage); err != nil {
@@ -1497,7 +1529,9 @@ func (u *EventUseCase) TransferTeamCaptaincy(ctx context.Context, eventID, teamI
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
 	}
 	// A formed team keeps its captain; only the organizers move the captaincy.
-	if team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if closed, closedErr := teamClosed(txCtx, txRepo, eventID, team, rosterEvent.Lifecycle, time.Now()); closedErr != nil {
+		return closedErr
+	} else if closed {
 		return eventTeamModel.ErrEventTeamFormed.Err()
 	}
 	members := participantRepo.New(txRepo)
@@ -1584,7 +1618,9 @@ func (u *EventUseCase) mutateCaptainTeam(ctx context.Context, eventID, teamID, u
 		return err
 	}
 	// A formed team is fixed: no new name and no new join link.
-	if team.Formed(event.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if closed, closedErr := teamClosed(txCtx, txRepo, eventID, team, event.Lifecycle, time.Now()); closedErr != nil {
+		return closedErr
+	} else if closed {
 		return eventTeamModel.ErrEventTeamFormed.Err()
 	}
 	expectedUpdatedAt := team.UpdatedAt
@@ -1639,10 +1675,15 @@ func (u *EventUseCase) removeTeamMember(ctx context.Context, eventID, actorID, t
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
 	}
+	// Read before the roster changes: a removal may bring an open team back within the limits.
+	closed, err := teamClosed(txCtx, txRepo, eventID, team, rosterEvent.Lifecycle, time.Now())
+	if err != nil {
+		return err
+	}
 	// The captain's kick from a formed team is hidden: it answers as if it did not
 	// exist. Removing someone from a formed team will go through the organizers
 	// (BACKLOG); the formed-team branch below is kept for that.
-	if kicked && team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if kicked && closed {
 		return eventTeamModel.ErrEventTeamNotFound.Err()
 	}
 	if target.TeamRole != nil && *target.TeamRole == participantModel.TeamRoleCaptain {
@@ -1650,7 +1691,7 @@ func (u *EventUseCase) removeTeamMember(ctx context.Context, eventID, actorID, t
 	}
 	// A formed team has a closed roster: a member cannot walk out of it alone (the team could fall below the
 	// event minimum, and the person could not come back). The captain's kick and the organizers' removal stay.
-	if !kicked && team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if !kicked && closed {
 		return eventTeamModel.ErrEventTeamLeaveLocked.Err()
 	}
 	if kicked {
@@ -1677,7 +1718,7 @@ func (u *EventUseCase) removeTeamMember(ctx context.Context, eventID, actorID, t
 	}
 	// Leaving or being kicked from a formed team is leaving the event: the
 	// person cannot end up in another team.
-	if team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
+	if closed {
 		if err = removeFromEvent(txCtx, participants, target, time.Now()); err != nil {
 			return err
 		}
@@ -1692,8 +1733,22 @@ func (u *EventUseCase) removeTeamMember(ctx context.Context, eventID, actorID, t
 	return nil
 }
 
-// teamFormedNow is the formation rule for a loaded team: an explicit
-// formation, or the start of an event without late join.
+// teamClosed says whether the roster of a loaded team is closed to its own people. A formed team is closed, except
+// before the start while its size is outside the event's limits: then it is open again, and closed again by itself
+// as soon as it fits. Read it before the roster changes.
+func teamClosed(ctx context.Context, repo IRepository, eventID uuid.UUID, team eventTeamModel.EventTeam, lifecycle eventModel.Lifecycle, now time.Time) (bool, error) {
+	formsAtStart := lifecycle.FormsTeamsAtStart(now)
+	if !team.Formed(formsAtStart) || formsAtStart || lifecycle.HasStarted(now) {
+		return team.Formed(formsAtStart), nil
+	}
+	fits, err := eventTeamRepo.New(repo).Admitted(ctx, eventID, team.ID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get team admission").Err()
+	}
+	return fits, nil
+}
+
+// teamFormedNow is teamClosed for a caller that has not read the event.
 func teamFormedNow(ctx context.Context, repo IRepository, eventID uuid.UUID, team eventTeamModel.EventTeam, now time.Time) (bool, error) {
 	event, err := eventRepo.New(repo).GetByID(ctx, eventID)
 	if err != nil {
@@ -1702,7 +1757,7 @@ func teamFormedNow(ctx context.Context, repo IRepository, eventID uuid.UUID, tea
 		}
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event for team formation").Err()
 	}
-	return team.Formed(event.Lifecycle.FormsTeamsAtStart(now)), nil
+	return teamClosed(ctx, repo, eventID, team, event.Lifecycle, now)
 }
 
 // removeFromEvent turns the removal of a member of a formed team into leaving
@@ -1799,73 +1854,161 @@ func (u *EventUseCase) FormOwnTeam(ctx context.Context, eventID, captainID uuid.
 	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
 		return participantModel.ErrParticipantTeamInvalid.Err()
 	}
-	return u.formTeam(ctx, eventID, *p.TeamID, captainID, false)
+	return u.formTeam(ctx, eventID, *p.TeamID, captainID)
 }
 
-// FormManagedTeam is the moderator's «form the team» for the stuck case (for
-// example a minimum size the team can never reach). The route gate authorizes
-// the moderator.
-func (u *EventUseCase) FormManagedTeam(ctx context.Context, eventID, teamID, moderatorID uuid.UUID) error {
-	return u.formTeam(ctx, eventID, teamID, moderatorID, true)
+// FormTeamsInput is the question the organizers answered before fixing rosters: what they were shown, and what they
+// chose for the teams outside the size limits.
+type FormTeamsInput struct {
+	// TeamID asks about one team; nil is every regular team whose roster is still open.
+	TeamID *uuid.UUID
+	// Teams is how many open rosters the question counted, Outside which of them do not fit the size limits.
+	Teams   int
+	Outside []uuid.UUID
+	// AdmitOutside fixes those too and admits them by hand; without it they are left as they are.
+	AdmitOutside bool
 }
 
-// FormManagedTeams is the moderator's «form every team» (for example right after
-// an import): every regular team that is not formed yet is fixed in one
-// transaction, without the minimum size check. It returns how many it formed.
-func (u *EventUseCase) FormManagedTeams(ctx context.Context, eventID, moderatorID uuid.UUID) (int, error) {
+// FormTeamsResult is how many rosters were fixed and how many teams outside the limits were left open.
+type FormTeamsResult struct {
+	Fixed   int
+	Skipped int
+}
+
+// FormManagedTeams is the organizers' «fix the roster», of one team or of all, in one transaction. A team outside the
+// size limits is fixed only when they asked for it, and is then admitted by hand so that it gets tasks and stands. The
+// numbers are counted here: when they are not the ones the question showed, nothing is written.
+func (u *EventUseCase) FormManagedTeams(ctx context.Context, eventID, moderatorID uuid.UUID, in FormTeamsInput) (FormTeamsResult, error) {
+	var result FormTeamsResult
 	if u.uow == nil {
-		return 0, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
+		return result, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
-		return 0, err
+		return result, err
 	}
 	defer unit.Restore()
 	if err = lockTeamRoster(txCtx, txRepo, eventID); err != nil {
-		return 0, err
+		return result, err
 	}
 	config, err := eventConfigRepo.New(txRepo).Get(txCtx, eventID)
 	if err != nil {
-		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+		return result, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 	}
 	if config.Participation == nil || *config.Participation != eventConfigModel.ParticipationTeam {
-		return 0, eventTeamModel.ErrEventTeamParticipationInvalid.Err()
+		return result, eventTeamModel.ErrEventTeamParticipationInvalid.Err()
 	}
 	now := time.Now()
-	formed, err := eventTeamRepo.New(txRepo).FormAll(txCtx, eventID, &moderatorID, now)
+	event, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
 	if err != nil {
-		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to form event teams").Err()
+		return result, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	for _, teamID := range formed {
-		if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, now); err != nil {
-			return 0, err
+	teams := eventTeamRepo.New(txRepo)
+	var open []eventTeamModel.EventTeam
+	// Rosters that closed by themselves at the start leave nothing to fix.
+	if !event.Lifecycle.FormsTeamsAtStart(now) {
+		if open, err = teams.Unformed(txCtx, eventID); err != nil {
+			return result, model.ErrPlatform.WithError(err).WithMessage("Failed to list open event teams").Err()
 		}
 	}
-	if len(formed) > 0 {
-		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: moderatorID, Action: eventJournalModel.ActionTeamFormed,
-			ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID, After: eventJournalModel.Facts{"teams_formed": len(formed)}}); err != nil {
-			return 0, err
+	if in.TeamID != nil {
+		open = slices.DeleteFunc(open, func(team eventTeamModel.EventTeam) bool { return team.ID != *in.TeamID })
+		if len(open) == 0 {
+			return result, eventTeamModel.ErrEventTeamFormed.Err()
+		}
+	}
+	minTeamSize, err := teams.MinTeamSize(txCtx, eventID)
+	if err != nil {
+		return result, model.ErrPlatform.WithError(err).WithMessage("Failed to get minimum team size").Err()
+	}
+	outside := make(map[uuid.UUID]bool)
+	for _, team := range open {
+		if !team.Admitted(minTeamSize, config.MaxTeamSize) {
+			outside[team.ID] = true
+		}
+	}
+	if len(open) != in.Teams || len(outside) != len(in.Outside) || slices.ContainsFunc(in.Outside, func(id uuid.UUID) bool { return !outside[id] }) {
+		return result, eventTeamModel.ErrEventTeamRosterChanged.Err()
+	}
+	var fixed []uuid.UUID
+	admitted := false
+	for _, team := range open {
+		if outside[team.ID] && !in.AdmitOutside {
+			result.Skipped++
+			continue
+		}
+		if formed, formErr := teams.Form(txCtx, eventID, team.ID, &moderatorID, now); formErr != nil {
+			return result, model.ErrPlatform.WithError(formErr).WithMessage("Failed to form event team").Err()
+		} else if !formed {
+			return result, eventTeamModel.ErrEventTeamFormed.Err()
+		}
+		if outside[team.ID] {
+			full, getErr := teams.GetByID(txCtx, eventID, team.ID)
+			if getErr != nil {
+				return result, model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event team").Err()
+			}
+			if err = u.admitTeamInTransaction(txCtx, txRepo, eventID, &full, true, now); err != nil {
+				return result, err
+			}
+			admitted = true
+		}
+		if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, team.ID, now); err != nil {
+			return result, err
+		}
+		fixed = append(fixed, team.ID)
+	}
+	result.Fixed = len(fixed)
+	if admitted {
+		// Admission is part of the results visibility rule.
+		if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
+			return result, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+		}
+	}
+	if len(fixed) > 0 {
+		entry := eventJournalModel.Entry{EventID: eventID, ActorID: moderatorID, Action: eventJournalModel.ActionTeamFormed,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID, After: eventJournalModel.Facts{"teams_formed": len(fixed)}}
+		if in.TeamID != nil {
+			entry.ObjectType, entry.ObjectID, entry.After = eventJournalModel.ObjectTeam, *in.TeamID, eventJournalModel.Facts{"formed": true}
+		}
+		if err = u.journalEntry(txCtx, entry); err != nil {
+			return result, err
 		}
 	}
 	if err = unit.Save(); err != nil {
-		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to form event teams").Err()
+		return FormTeamsResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to form event teams").Err()
 	}
-	if len(formed) == 0 {
-		return 0, nil
+	if len(fixed) == 0 {
+		return result, nil
 	}
+	// The teams' prepared assignments open now instead of at the next engine pass.
 	if err = u.publishAvailableChallenges(ctx, eventID); err != nil {
-		return len(formed), err
+		return result, err
 	}
 	var errs []error
-	for _, teamID := range formed {
+	for _, teamID := range fixed {
 		if syncErr := u.requestLabAccessSyncAfterReady(ctx, teamID); syncErr != nil {
 			errs = append(errs, syncErr)
 		}
 	}
-	return len(formed), errors.Join(errs...)
+	return result, errors.Join(errs...)
 }
 
-func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UUID, force bool) error {
+// admitTeamInTransaction sets the manual admission of a team and writes it to the journal.
+func (u *EventUseCase) admitTeamInTransaction(ctx context.Context, repo IRepository, eventID uuid.UUID, team *eventTeamModel.EventTeam, admitted bool, now time.Time) error {
+	teams := eventTeamRepo.New(repo)
+	expected, was := team.UpdatedAt, team.AdmittedManually
+	team.SetAdmittedManually(admitted, now)
+	if affected, err := teams.Update(ctx, *team, expected); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to update team admission").Err()
+	} else if affected == 0 {
+		return eventTeamModel.ErrEventTeamNotFound.Err()
+	}
+	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamAdmission,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: team.ID,
+		Before: eventJournalModel.Facts{"admitted_manually": was}, After: eventJournalModel.Facts{"admitted_manually": admitted}})
+}
+
+func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UUID) error {
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -1885,13 +2028,11 @@ func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UU
 		return eventTeamModel.ErrEventTeamParticipationInvalid.Err()
 	}
 	now := time.Now()
-	if !force {
-		if err = rosterOpen(txCtx, txRepo, eventID, now); err != nil {
-			return err
-		}
-		if err = requireTeamCapability(txCtx, txRepo, eventID, by, eventFormModel.CapabilityTeamManage); err != nil {
-			return err
-		}
+	if err = rosterOpen(txCtx, txRepo, eventID, now); err != nil {
+		return err
+	}
+	if err = requireTeamCapability(txCtx, txRepo, eventID, by, eventFormModel.CapabilityTeamManage); err != nil {
+		return err
 	}
 	teams := eventTeamRepo.New(txRepo)
 	team, err := teams.GetByID(txCtx, eventID, teamID)
@@ -1909,7 +2050,11 @@ func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UU
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get minimum team size").Err()
 	}
-	if err = team.Form(by, force, minTeamSize, event.Lifecycle.FormsTeamsAtStart(now), now); err != nil {
+	config, err = eventConfigRepo.New(txRepo).Get(txCtx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+	}
+	if err = team.Form(by, false, minTeamSize, config.MaxTeamSize, event.Lifecycle.FormsTeamsAtStart(now), now); err != nil {
 		return err
 	}
 	if formed, formErr := teams.Form(txCtx, eventID, teamID, &by, now); formErr != nil {
@@ -1919,13 +2064,6 @@ func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UU
 	}
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, now); err != nil {
 		return err
-	}
-	if force {
-		// An organizer forms it; a captain forming their own team is the participant's act.
-		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionTeamFormed,
-			ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID, After: eventJournalModel.Facts{"formed": true}}); err != nil {
-			return err
-		}
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to form event team").Err()
@@ -1948,6 +2086,7 @@ func (u *EventUseCase) autoFormedAt(ctx context.Context, eventID uuid.UUID) (*ti
 // team invitations await the publication or have expired (the same rule for every invitation of one event).
 type teamClock struct {
 	autoFormedAt                  *time.Time
+	started                       bool
 	invitationExpired             bool
 	invitationAwaitingPublication bool
 }
@@ -1968,6 +2107,7 @@ func teamClockFrom(event eventModel.Event, err error) (teamClock, error) {
 	now := time.Now()
 	return teamClock{
 		autoFormedAt:                  formed,
+		started:                       event.Lifecycle.HasStarted(now),
 		invitationAwaitingPublication: invitationAwaitingPublication(event, now),
 		invitationExpired: invitationExpired(
 			event,

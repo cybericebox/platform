@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
 	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
@@ -31,7 +33,6 @@ import (
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
-	teamChallengeModel "github.com/cybericebox/platform/backend/internal/model/teamChallenge"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	"github.com/cybericebox/platform/backend/internal/testhelpers"
 	"github.com/cybericebox/platform/backend/internal/useCase/event"
@@ -39,6 +40,7 @@ import (
 
 // standAgent is an in-memory Laboratory: Labs become ready or fail on demand.
 type standAgent struct {
+	noGateway           bool
 	beforeDeploy        func(context.Context, string, string) error
 	preGroupCreateError error
 	stopCalls           []eventLabModel.StopRequest
@@ -447,7 +449,13 @@ func TestStandEngine_StaticOnlyEventNeedsNoLaboratory(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM event_lab_access_syncs WHERE event_team_id = $1`, moderators.ID); n != 0 {
 		t.Fatalf("access syncs of the moderators team without infrastructure = %d", n)
 	}
-	board, err := uc.ListModeratorsBoard(ctx, f.eventID)
+	// The hidden team waits for the start like every team.
+	board, err := uc.ListModeratorsBoard(f.signedInFrom(ctx, f.ownerID), f.eventID)
+	if err != nil || len(board) != 0 {
+		t.Fatalf("moderators board before the start = %+v, %v", board, err)
+	}
+	f.shiftLifecycle(t, -10*time.Minute, 2*time.Hour)
+	board, err = uc.ListModeratorsBoard(f.signedInFrom(ctx, f.ownerID), f.eventID)
 	if err != nil || len(board) != 1 || board[0].EventChallengeID != f.staticChallenge || !board[0].BoardPublished || board[0].Locked || board[0].SolveCount == nil || *board[0].SolveCount != 0 {
 		t.Fatalf("moderators board = %+v, %v", board, err)
 	}
@@ -457,7 +465,7 @@ func TestStandEngine_StaticOnlyEventNeedsNoLaboratory(t *testing.T) {
 	// The moderators answer as a normal team: the attempts and the solve are
 	// recorded, the team stays hidden, so no participant sees it anywhere.
 	submit := func(challengeID uuid.UUID, answer string) (event.SubmitChallengeResult, error) {
-		return uc.SubmitModeratorsChallenge(ctx, f.eventID, f.ownerID, challengeID, event.SubmitChallengeInput{Answer: answer, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
+		return uc.SubmitModeratorsChallenge(f.signedInFrom(ctx, f.ownerID), f.eventID, f.ownerID, challengeID, event.SubmitChallengeInput{Answer: answer, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
 	}
 	for answer, want := range map[string]bool{"ICE{y}": false, " ICE{x} ": true} {
 		result, submitErr := submit(f.staticChallenge, answer)
@@ -483,20 +491,20 @@ func TestStandEngine_StaticOnlyEventNeedsNoLaboratory(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM event_result_changes WHERE event_id = $1`, f.eventID); n != 0 {
 		t.Fatalf("a hidden team's solve must not be announced to live clients, changes = %d", n)
 	}
-	solvers, err := uc.ListModeratorsChallengeSolves(ctx, f.eventID, f.staticChallenge, uuid.Nil, 30)
+	solvers, err := uc.ListModeratorsChallengeSolves(f.signedInFrom(ctx, f.ownerID), f.eventID, f.staticChallenge, uuid.Nil, 30)
 	if err != nil || len(solvers.Items) != 1 || !solvers.Items[0].Own || solvers.Items[0].FirstBlood {
 		t.Fatalf("moderators solvers = %+v, %v", solvers, err)
 	}
 	// "My participation" of the organizers' preview reads the real recorded activity.
 	stats, err := uc.GetModeratorsParticipationStats(ctx, f.eventID, f.ownerID)
-	if err != nil || stats.Team.TeamID != moderators.ID || stats.Team.TeamName != "" || stats.Rank != 0 || len(stats.Team.Solves) != 1 || stats.Solved != 1 ||
+	if err != nil || stats.Team.TeamID != moderators.ID || stats.Team.TeamName != usertext.ModeratorsTeamName || stats.Rank != 0 || len(stats.Team.Solves) != 1 || stats.Solved != 1 ||
 		stats.Team.Attempts != 2 || stats.Team.CorrectAttempts != 1 || stats.Me.UserID != f.ownerID || stats.Me.Attempts != 2 || stats.Me.Solves != 1 || stats.Me.Points != 100 || len(stats.Team.Members) == 0 {
 		t.Fatalf("moderators participation = %+v, %v", stats, err)
 	}
 	if _, err = uc.GetModeratorsParticipationStats(ctx, f.eventID, uuid.Must(uuid.NewV7())); err == nil {
 		t.Fatal("only an event manager reads the moderators team results")
 	}
-	if _, err = submit(f.infraOne, "ICE{x}"); !errors.Is(err, teamChallengeModel.ErrTeamChallengeTransition.Err()) {
+	if _, err = submit(f.infraOne, "ICE{x}"); !errors.Is(err, eventChallengeModel.ErrEventChallengeNotFound.Err()) {
 		t.Fatalf("a preparing assignment is not on the moderators board: %v", err)
 	}
 	if _, err := uc.GetEventStands(ctx, f.eventID); !errors.Is(err, eventStandModel.ErrStandInfrastructureNotAllowed.Err()) {
@@ -657,7 +665,7 @@ func (f *standFixture) attach(t *testing.T, infrastructure bool) uuid.UUID {
 	if err != nil {
 		t.Fatal(err)
 	}
-	variant := exerciseModel.Variant{Index: 0, Tasks: []exerciseModel.Task{
+	variant := exerciseModel.Variant{ID: uuid.Must(uuid.NewV7()), Index: 0, Tasks: []exerciseModel.Task{
 		{
 			ID: uuid.Must(
 				uuid.NewV7(),
@@ -700,10 +708,51 @@ func (f *standFixture) attach(t *testing.T, infrastructure bool) uuid.UUID {
 // shiftLifecycle moves start and finish relative to now (publish stays before).
 func (f *standFixture) shiftLifecycle(t *testing.T, start, finish time.Duration) {
 	t.Helper()
+	ctx := context.Background()
 	now := time.Now()
-	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE events
+	tx, err := f.db.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// An event with one part follows the part, so the part moves too; with more parts the test moves them itself.
+	if _, err = tx.Exec(ctx, `UPDATE event_stages SET opens_at = $2, closes_at = $3 WHERE event_id = $1
+		AND (SELECT count(*) FROM event_stages WHERE event_id = $1) = 1`, f.eventID, now.Add(start), now.Add(finish)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, `UPDATE events
 		SET lifecycle_configured = true, publish_at = $2, start_at = $3, finish_at = $4, withdraw_at = $5
 		WHERE id = $1`, f.eventID, now.Add(-48*time.Hour), now.Add(start), now.Add(finish), now.Add(finish+24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// openingPart gives the event a first part that is already over, so that parts added later do not move its start.
+func (f *standFixture) openingPart(t *testing.T) {
+	t.Helper()
+	if _, err := f.db.Pool.Exec(context.Background(), `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at)
+		SELECT gen_random_uuid(), id, '', start_at, start_at + interval '1 minute', now(), now() FROM events WHERE id = $1`, f.eventID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// endFirstPart ends every other part long ago, so that the given one may start now.
+func (f *standFixture) endFirstPart(t *testing.T, except uuid.UUID) {
+	t.Helper()
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE event_stages SET closes_at = opens_at + interval '1 microsecond' WHERE event_id = $1 AND id <> $2`, f.eventID, except); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// onePart gives the event the part its schedule stands for, as a saved schedule has.
+func (f *standFixture) onePart(t *testing.T) {
+	t.Helper()
+	if _, err := f.db.Pool.Exec(context.Background(), `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, start_mode, countdown_seconds, created_at, updated_at)
+		SELECT gen_random_uuid(), id, '', start_at, finish_at, start_mode, countdown_seconds, now(), now() FROM events WHERE id = $1
+		AND NOT EXISTS (SELECT 1 FROM event_stages WHERE event_id = $1)`, f.eventID); err != nil {
 		t.Fatal(err)
 	}
 }

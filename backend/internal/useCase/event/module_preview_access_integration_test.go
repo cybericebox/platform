@@ -93,7 +93,7 @@ func TestEventShowsOnlyThePinnedVersionToAnOrganiserWithoutAccess(t *testing.T) 
 	shownErr, previewErr := both(connected)
 	require.NoError(t, shownErr)
 	require.NoError(t, previewErr)
-	_, err = f.uc.PutPreviewSettings(as, f.eventID, moderator, event.PreviewSettingsInput{Inherit: true})
+	_, err = f.uc.PutPreviewSettings(as, f.eventID, moderator, event.PreviewSettingsInput{})
 	require.NoError(t, err)
 	// A newer version of the module is published: the event still shows the one it pins, and not the new one.
 	newer := publishShownVersion(t, f, connected.id)

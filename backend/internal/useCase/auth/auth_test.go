@@ -66,11 +66,7 @@ func newUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *passwo
 	tk := token.MustNew(token.Config{
 		TokenSignature: "test-signing-key-that-is-long-enough",
 	})
-	repo.EXPECT().CreateSignInAttempt(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, arg postgres.CreateSignInAttemptParams) error {
-			signInAttempts.Store(t, append(signInAttemptsOf(t), arg))
-			return nil
-		}).AnyTimes()
+	recordSignIns(t, repo)
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     repo,
@@ -80,6 +76,15 @@ func newUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *passwo
 		Sessions: testSessions(t),
 	})
 	return uc, repo, pw
+}
+
+// recordSignIns keeps the logged attempts for signInAttemptsOf.
+func recordSignIns(t *testing.T, repo *postgresMocks.MockQuerier) {
+	repo.EXPECT().CreateSignInAttempt(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, arg postgres.CreateSignInAttemptParams) error {
+			signInAttempts.Store(t, append(signInAttemptsOf(t), arg))
+			return nil
+		}).AnyTimes()
 }
 
 // noSecondFactor: the account has neither an authenticator app nor a passkey.

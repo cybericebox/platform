@@ -16,6 +16,8 @@ import (
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	siteModel "github.com/cybericebox/platform/backend/internal/model/site"
 )
 
@@ -31,7 +33,8 @@ const (
 // first, the Origin header when there is no site parameter. The Referer is never used.
 type SiteResolver struct {
 	hosts  config.HostsConfig
-	lookup func(ctx context.Context, tag string) (uuid.UUID, error)
+	lookup func(ctx context.Context, tag string) (SiteEvent, error)
+	view   func(ctx context.Context, eventID, userID uuid.UUID, open bool) error
 	now    func() time.Time
 	flight singleflight.Group
 
@@ -39,16 +42,23 @@ type SiteResolver struct {
 	entries map[string]siteTagEntry
 }
 
+// SiteEvent is what the site of a request needs to know about the event of a tag (see EventTenant).
+type SiteEvent struct {
+	ID           uuid.UUID
+	Public, Open bool
+}
+
 type siteTagEntry struct {
-	id      uuid.UUID
+	event   SiteEvent
 	found   bool
 	expires time.Time
 }
 
-// NewSiteResolver builds the resolver. lookup returns the id of the event with the tag, or
-// eventModel.ErrEventNotFound.
-func NewSiteResolver(hosts config.HostsConfig, lookup func(ctx context.Context, tag string) (uuid.UUID, error)) *SiteResolver {
-	return &SiteResolver{hosts: hosts, lookup: lookup, now: time.Now, entries: map[string]siteTagEntry{}}
+// NewSiteResolver builds the resolver. lookup returns the event with the tag, or eventModel.ErrEventNotFound; view
+// lets a signed-in person into one that lets no visitor in (EventResolver.RequireViewEvent).
+func NewSiteResolver(hosts config.HostsConfig, lookup func(ctx context.Context, tag string) (SiteEvent, error),
+	view func(ctx context.Context, eventID, userID uuid.UUID, open bool) error) *SiteResolver {
+	return &SiteResolver{hosts: hosts, lookup: lookup, view: view, now: time.Now, entries: map[string]siteTagEntry{}}
 }
 
 type siteCtxKey struct{}
@@ -131,37 +141,63 @@ func (r *SiteResolver) fromOrigin(ctx context.Context, origin string) (siteModel
 	if !ok {
 		return siteModel.Site{}, errSiteUnknown
 	}
-	id, err := r.eventID(ctx, tag)
+	event, err := r.visibleEvent(ctx, tag)
 	if err != nil {
 		return siteModel.Site{}, err
 	}
-	return siteModel.Site{Kind: siteModel.Event, EventID: &id}, nil
+	return siteModel.Site{Kind: siteModel.Event, EventID: &event}, nil
 }
 
-func (r *SiteResolver) eventID(ctx context.Context, tag string) (uuid.UUID, error) {
+// visibleEvent is the event of the tag as far as the caller may know of it: an event that lets no visitor in is as
+// unknown as a missing one, unless the signed-in caller is of it.
+func (r *SiteResolver) visibleEvent(ctx context.Context, tag string) (uuid.UUID, error) {
+	event, lookupErr := r.event(ctx, tag)
+	missing := errors.Is(lookupErr, eventModel.ErrEventNotFound.Err())
+	if lookupErr != nil && !missing {
+		return uuid.Nil, lookupErr
+	}
+	if !missing && event.Public {
+		return event.ID, nil
+	}
+	claims, signedIn := rbac.CurrentUserSessionFromContext(ctx)
+	if !signedIn {
+		return uuid.Nil, eventModel.ErrEventNotFound.Err()
+	}
+	// Asked for a missing event too, so a refusal costs the same.
+	err := r.view(ctx, event.ID, claims.UserID, event.Open)
+	switch {
+	case err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()):
+		return uuid.Nil, err
+	case err != nil || missing:
+		return uuid.Nil, eventModel.ErrEventNotFound.Err()
+	}
+	return event.ID, nil
+}
+
+func (r *SiteResolver) event(ctx context.Context, tag string) (SiteEvent, error) {
 	now := r.now()
 	r.mu.Lock()
 	e, cached := r.entries[tag]
 	r.mu.Unlock()
 	if cached && now.Before(e.expires) {
 		if !e.found {
-			return uuid.Nil, eventModel.ErrEventNotFound.Err()
+			return SiteEvent{}, eventModel.ErrEventNotFound.Err()
 		}
-		return e.id, nil
+		return e.event, nil
 	}
 	v, err, _ := r.flight.Do(tag, func() (any, error) {
 		return r.lookup(context.WithoutCancel(ctx), tag)
 	})
 	if err != nil {
 		if !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
-			return uuid.Nil, err
+			return SiteEvent{}, err
 		}
 		r.store(tag, siteTagEntry{expires: now.Add(siteTagMissTTL)})
-		return uuid.Nil, err
+		return SiteEvent{}, err
 	}
-	id, _ := v.(uuid.UUID)
-	r.store(tag, siteTagEntry{id: id, found: true, expires: now.Add(siteTagTTL)})
-	return id, nil
+	event, _ := v.(SiteEvent)
+	r.store(tag, siteTagEntry{event: event, found: true, expires: now.Add(siteTagTTL)})
+	return event, nil
 }
 
 func (r *SiteResolver) store(tag string, e siteTagEntry) {

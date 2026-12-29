@@ -81,7 +81,6 @@ func TestTrafficFiguresAreForThePlatformOnly(t *testing.T) {
 			for path, keys := range map[string][]string{
 				"usage":  {"RxBytes", "TxBytes", "ProxyRequests", "ProxyBytes", "Requests", "BytesIn", "BytesOut"},
 				"stands": {"VPNRxBytes", "VPNTxBytes", "RxBytes", "TxBytes"},
-				"report": {"VPNRxBytes", "VPNTxBytes"},
 				"lab-telemetry?team_id=" + uuid.Must(uuid.NewV7()).String(): {"RxBytes", "TxBytes"},
 			} {
 				body := serveTraffic(t, tc.access, path).Body.String()

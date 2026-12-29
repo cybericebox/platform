@@ -13,7 +13,7 @@ import (
 
 // displayFromDB maps a screen row; its layouts pass the read-side checks.
 func displayFromDB(row postgres.EventLiveScreen) (eventContentModel.LiveDisplay, error) {
-	display := eventContentModel.LiveDisplay{ID: row.ID, EventID: row.EventID, Position: row.Position, Name: row.Name, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	display := eventContentModel.LiveDisplay{ID: row.ID, EventID: row.EventID, Position: row.Position, Name: row.Name, Format: eventContentModel.LiveScreenFormat(row.Format), Standard: row.Standard, Published: row.Published, Shown: row.ShownToParticipants, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	if err := json.Unmarshal(row.Layout, &display.Layout); err != nil {
 		return eventContentModel.LiveDisplay{}, err
 	}
@@ -69,8 +69,22 @@ func (r *Repository) LockEvent(ctx context.Context, eventID uuid.UUID) error {
 	return err
 }
 
-func (r *Repository) CountDisplays(ctx context.Context, eventID uuid.UUID) (int64, error) {
-	return r.q.CountEventLiveScreens(ctx, eventID)
+// ShownDisplay is the screen participants see.
+func (r *Repository) ShownDisplay(ctx context.Context, eventID uuid.UUID) (eventContentModel.LiveDisplay, error) {
+	row, err := r.q.GetShownEventLiveScreen(ctx, eventID)
+	if err != nil {
+		return eventContentModel.LiveDisplay{}, err
+	}
+	return displayFromDB(row)
+}
+
+// ShowDisplay moves the mark to the screen (inside the caller's transaction); false when it is not published.
+func (r *Repository) ShowDisplay(ctx context.Context, eventID, displayID uuid.UUID, now time.Time) (bool, error) {
+	if err := r.q.HideShownEventLiveScreen(ctx, postgres.HideShownEventLiveScreenParams{EventID: eventID, UpdatedAt: now}); err != nil {
+		return false, err
+	}
+	n, err := r.q.ShowEventLiveScreen(ctx, postgres.ShowEventLiveScreenParams{ID: displayID, EventID: eventID, UpdatedAt: now})
+	return n == 1, err
 }
 
 // CreateDisplay stores a new screen after the others.
@@ -85,8 +99,12 @@ func (r *Repository) CreateDisplay(ctx context.Context, display eventContentMode
 			return eventContentModel.LiveDisplay{}, err
 		}
 	}
+	format := display.Format
+	if format == "" {
+		format = eventContentModel.LiveScreenRating
+	}
 	row, err := r.q.CreateEventLiveScreen(ctx, postgres.CreateEventLiveScreenParams{
-		ID: display.ID, EventID: display.EventID, Name: display.Name, Layout: layout, LayoutDraft: draft, CreatedAt: display.CreatedAt,
+		ID: display.ID, EventID: display.EventID, Name: display.Name, Layout: layout, LayoutDraft: draft, Format: string(format), CreatedAt: display.CreatedAt,
 	})
 	if err != nil {
 		return eventContentModel.LiveDisplay{}, err

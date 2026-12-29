@@ -49,19 +49,12 @@ func TestWrongAnswers_AnAnnulledRightValueIsNeverWrong(t *testing.T) {
 				}
 				attempts = append(attempts, id)
 			}
-			// The four readers of a suspicion or a common wrong value; the counters of attempts (judged wrong) stay as they are.
+			// The two readers of a suspicion or a common wrong value; the counters of attempts (judged wrong) stay as they are.
 			want, counted := 0, 3
 			if !tc.annulled {
 				want = 1
 			}
 
-			shared, err := p.db.Queries.ListFairPlaySharedWrongAnswers(ctx, p.eventID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if (len(shared) > 0) != (want > 0) {
-				t.Fatalf("shared wrong values = %+v", shared)
-			}
 			pairs, err := p.db.Queries.ListFairplayBehaviourPairs(ctx, postgres.ListFairplayBehaviourPairsParams{EventID: p.eventID, Since: p.start})
 			if err != nil {
 				t.Fatal(err)
@@ -74,13 +67,6 @@ func TestWrongAnswers_AnAnnulledRightValueIsNeverWrong(t *testing.T) {
 			}
 			if (sharedPairs > 0) != (want > 0) {
 				t.Fatalf("pairs with a shared wrong value = %d", sharedPairs)
-			}
-			pulse, err := p.uc.GetRunPulse(ctx, p.eventID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(pulse.SameWrongAnswers) != want {
-				t.Fatalf("same wrong answers of the pulse = %+v", pulse.SameWrongAnswers)
 			}
 			rows, err := p.db.Queries.ListEventAnalyticsTaskWrongAnswers(ctx, postgres.ListEventAnalyticsTaskWrongAnswersParams{EventID: p.eventID, ChallengeID: p.staticChallenge, FromAt: p.start, ToAt: p.clock, RowLimit: 10})
 			if err != nil {

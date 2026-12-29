@@ -60,6 +60,15 @@ func brandDraftName(eventID uuid.UUID, kind string) string {
 	return fmt.Sprintf("event-brand-draft:%s:%s", eventID, kind)
 }
 
+// brandMediaKind is the served image a draft kind becomes: the route says "preview", the image is
+// "preview-picture"; the other kinds are named alike.
+func brandMediaKind(kind string) EventMediaKind {
+	if kind == "preview" {
+		return EventMediaPreviewPicture
+	}
+	return EventMediaKind(kind)
+}
+
 // brandContentTypeAllowed is the image types a brand draft of the kind may be (the upload route's own rule).
 func brandContentTypeAllowed(kind, contentType string) bool {
 	if kind == "favicon" {
@@ -110,7 +119,7 @@ func (u *EventUseCase) UploadEventBrandDraft(ctx context.Context, eventID, userI
 			return uuid.Nil, err
 		}
 	}
-	refType, ok := EventMediaKind(kind).refType()
+	refType, ok := brandMediaKind(kind).refType()
 	if !ok {
 		return uuid.Nil, eventModel.ErrEventBrandDraftInvalid.Err()
 	}

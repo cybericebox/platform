@@ -30,8 +30,9 @@ func TestStageRatingWeight(t *testing.T) {
 	}
 
 	// the part begins: the schedule is moved to the past (the part is open now)
+	f.endFirstPart(t, part.ID)
 	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_stages SET start_mode = 0, started_at = NULL, planned_opens_at = NULL, planned_closes_at = NULL,
-opens_at = (SELECT start_at FROM events LIMIT 1), closes_at = (SELECT start_at FROM events LIMIT 1) + interval '2 hours' WHERE id = $1`, part.ID); err != nil {
+opens_at = now(), closes_at = now() + interval '2 hours' WHERE id = $1`, part.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = f.uc.UpdateEventStage(ctx, f.eventID, part.ID, event.UpdateStageInput{RatingWeight: &zero}); !f.is(err, eventModel.ErrEventStageRatingConfirm.Err()) {
@@ -46,7 +47,7 @@ opens_at = (SELECT start_at FROM events LIMIT 1), closes_at = (SELECT start_at F
 		t.Fatalf("the same weight is no change: %v", err)
 	}
 	found := false
-	for _, item := range f.journal(t, event.JournalFilter{Action: "stage.updated"}) {
+	for _, item := range f.journal(t, event.JournalFilter{Actions: []string{"stage.updated"}}) {
 		if strings.Contains(strings.ReplaceAll(string(item.Before), " ", ""), `"rating_weight":3`) && strings.Contains(strings.ReplaceAll(string(item.After), " ", ""), `"rating_weight":0`) {
 			found = true
 		}

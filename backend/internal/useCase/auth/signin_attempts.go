@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	passkeyModel "github.com/cybericebox/platform/backend/internal/model/passkey"
 	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
@@ -18,6 +19,8 @@ const (
 	attemptMethodPassword     = "password"
 	attemptMethodRecoveryCode = "recovery-code"
 	attemptMethodEventCode    = "event-code"
+	attemptMethodPasskey      = "passkey"
+	attemptMethodGoogle       = "google"
 
 	attemptSuccess = "success"
 	attemptInvalid = "invalid"
@@ -85,7 +88,8 @@ func (u *AuthUseCase) trackSignIn(method string, meta authModel.SessionMetadata)
 		case errors.Is(err, authModel.ErrAuthInvalidUserCredentials.Err()),
 			errors.Is(err, secondFactorModel.ErrRecoverySignInFailed.Err()),
 			errors.Is(err, secondFactorModel.ErrStepUpFailed.Err()),
-			errors.Is(err, authModel.ErrAuthEntryCodeInvalid.Err()):
+			errors.Is(err, authModel.ErrAuthEntryCodeInvalid.Err()),
+			errors.Is(err, passkeyModel.ErrPasskeySignInFailed.Err()):
 			outcome = attemptInvalid
 		default:
 			return

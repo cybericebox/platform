@@ -68,49 +68,6 @@ func (u *EventUseCase) openOwnLabLink(ctx context.Context, eventID, userID, chal
 	return u.issueLabLink(ctx, eventID, userID, binding, kind, device, port)
 }
 
-// OpenModeratorsLabLink returns the access grant of a manager for a device of a
-// task of the hidden moderators team, so staff reach the labs they test like any
-// team does. The route gate admits the owner and write moderators; the link names
-// the manager's client and the moderators team's lab group, and the proxy applies
-// the same group access policy as for participants.
-func (u *EventUseCase) OpenModeratorsLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string, port int32) (labaccess.Link, error) {
-	return u.openModeratorsLabLink(ctx, eventID, userID, challengeID, labaccess.KindWeb, device, port)
-}
-
-// OpenModeratorsScreenLink is the same for the screen of one vm device.
-func (u *EventUseCase) OpenModeratorsScreenLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string) (labaccess.Link, error) {
-	return u.openModeratorsLabLink(ctx, eventID, userID, challengeID, labaccess.KindScreen, device, 0)
-}
-
-func (u *EventUseCase) openModeratorsLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, kind labaccess.Kind, device string, port int32) (labaccess.Link, error) {
-	if u.labSessions == nil {
-		return labaccess.Link{}, infraUnavailable()
-	}
-	teamID, err := u.moderatorsTeam(ctx, eventID)
-	if err != nil {
-		return labaccess.Link{}, err
-	}
-	binding, err := u.labBindings.Get(ctx, teamID, challengeID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return labaccess.Link{}, eventStandModel.ErrStandLabNotFound.Err()
-		}
-		return labaccess.Link{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get lab binding").Err()
-	}
-	if err = u.requireBindingLabOpen(ctx, eventID, binding); err != nil {
-		return labaccess.Link{}, err
-	}
-	if _, err = u.requireEventLaboratories(ctx, eventID); err != nil {
-		return labaccess.Link{}, err
-	}
-	// Staff clients of the moderators team are created by the access sync when a
-	// manager is assigned, never here.
-	if err = u.requireMemberLabClient(ctx, eventID, userID); err != nil {
-		return labaccess.Link{}, err
-	}
-	return u.issueLabLink(ctx, eventID, userID, binding, kind, device, port)
-}
-
 // issueLabLink finds the device's web (or screen) address in the live lab status
 // and signs the grant for it.
 func (u *EventUseCase) issueLabLink(ctx context.Context, eventID, userID uuid.UUID, binding labBindingModel.Binding, kind labaccess.Kind, device string, port int32) (labaccess.Link, error) {

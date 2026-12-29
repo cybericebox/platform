@@ -15,6 +15,8 @@ var (
 					WithMessage("Event task not found").WithDetailCode(3)
 	ErrEventChallengeHintCostsInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 						WithMessage("Hint costs must name hints of this task and be 0-10000").WithDetailCode(31)
+	ErrEventChallengeWrongMarkComment = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
+						WithMessage("Say what is wrong with the task, up to 500 characters").WithDetailCode(35)
 	ErrEventChallengeHintNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventChallengeObjectCode).
 					WithMessage("Hint not found").WithDetailCode(32)
 	ErrEventChallengeHintsDisabled = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).

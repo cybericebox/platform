@@ -7,6 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
@@ -37,6 +38,8 @@ type participationMemberResponse struct {
 }
 
 type participationTeamResponse struct {
+	// Moderators: the team is the hidden team of the organisers.
+	Moderators      bool                          `json:"Moderators"`
 	TeamID          uuid.UUID                     `json:"TeamID"`
 	TeamName        string                        `json:"TeamName"`
 	Attempts        int64                         `json:"Attempts"`
@@ -69,7 +72,7 @@ func toParticipationMemberResponse(v eventUseCase.ParticipationMemberView) parti
 }
 
 func toParticipationStatsResponse(v eventUseCase.ParticipationStatsView) participationStatsResponse {
-	team := participationTeamResponse{TeamID: v.Team.TeamID, TeamName: v.Team.TeamName, Attempts: v.Team.Attempts, CorrectAttempts: v.Team.CorrectAttempts, Hints: v.Team.Hints,
+	team := participationTeamResponse{Moderators: usertext.IsOrganisersTeam(v.Team.TeamName), TeamID: v.Team.TeamID, TeamName: v.Team.TeamName, Attempts: v.Team.Attempts, CorrectAttempts: v.Team.CorrectAttempts, Hints: v.Team.Hints,
 		FirstBloods: v.Team.FirstBloods, Solves: make([]participationSolveResponse, 0, len(v.Team.Solves)), Members: make([]participationMemberResponse, 0, len(v.Team.Members))}
 	for _, s := range v.Team.Solves {
 		item := participationSolveResponse{EventChallengeID: s.EventChallengeID, ChallengeName: s.ChallengeName, Category: s.Category, Points: s.Points, SolvedAt: s.SolvedAt, SolvedByName: s.SolvedByName, FirstBlood: s.FirstBlood}

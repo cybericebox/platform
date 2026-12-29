@@ -13,7 +13,7 @@ import (
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
-// A juror who is no organiser reads the appeals and the reports a case is tied to, and the timeline of the teams a case names; an
+// A juror who is no organiser reads the appeals and the reports a case is tied to, an
 // organiser reads everything as before. The handler tells the use case which of the two asks.
 
 // reportsUC answers a problem that no case is tied to, the way the database would hold one.
@@ -55,17 +55,6 @@ func TestJuryView_AJurorReadsNoProblemReportsThatNoCaseIsTiedTo(t *testing.T) {
 	router = journalRouter(organiser, actor)
 	require.Equal(t, http.StatusOK, get(router, base+"?kind=problem"))
 	require.False(t, organiser.reportFilter.JuryView)
-}
-
-func TestJuryView_TheTimelineKnowsWhoAsks(t *testing.T) {
-	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	path := "/api/events/" + eventID.String() + "/manage/fairplay/timeline?teamA=" + uuid.Must(uuid.NewV7()).String() + "&teamB=" + uuid.Must(uuid.NewV7()).String()
-	uc := &fairPlayHTTPUC{}
-	require.Equal(t, http.StatusOK, get(jurorRouter(jurorUC{fairPlayHTTPUC: uc, jury: true, holds: true}, actor), path))
-	require.True(t, uc.juryView)
-	organiser := &fairPlayHTTPUC{}
-	require.Equal(t, http.StatusOK, get(journalRouter(organiser, actor), path))
-	require.False(t, organiser.juryView)
 }
 
 // A juror who is also an observer (a reader of the event) stays in the jury view: reading does not widen it.

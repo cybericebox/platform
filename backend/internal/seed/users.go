@@ -26,6 +26,10 @@ func participantEmail(team, member int) string {
 	return fmt.Sprintf("seed-t%02d-m%d@%s", team, member, MailDomain)
 }
 
+func newcomerEmail() string {
+	return "seed-newcomer@" + MailDomain
+}
+
 func organizerEmail(index int) string {
 	return fmt.Sprintf("seed-org%d@%s", index, MailDomain)
 }
@@ -75,7 +79,7 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 		existing.ConfirmEmail(now)
 		changed = true
 	}
-	if ok, _ := s.deps.Password.Matches(plain, existing.HashedPassword); !ok {
+	if ok, _ := s.deps.Password.Matches(plain, existing.HashedPassword); !ok && !s.keepPasswords {
 		existing.SetPassword(hash, now)
 		changed = true
 	}

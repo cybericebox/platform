@@ -49,8 +49,8 @@ func TestCatalogue(t *testing.T) {
 			t.Errorf("%s: wrong class", s.Right)
 		}
 	}
-	if len(seen) != 116 {
-		t.Errorf("rights = %d, want 116", len(seen))
+	if len(seen) != 114 {
+		t.Errorf("rights = %d, want 114", len(seen))
 	}
 }
 
@@ -192,7 +192,7 @@ func TestSecondFactorRights(t *testing.T) {
 			}
 		}
 	}
-	if len(got) != len(secondFactorRights) || len(got) != 24 {
+	if len(got) != len(secondFactorRights) || len(got) != 23 {
 		t.Errorf("rights with a second factor = %d: %v", len(got), got)
 	}
 	// The ordinary work of a jury, a moderator and an author needs none.

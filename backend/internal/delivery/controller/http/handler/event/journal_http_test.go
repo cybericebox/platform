@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,11 @@ import (
 )
 
 // journalHTTPUC is the use case behind the journal, the version header and the reason of hiding a team.
+// Nothing sensitive among the fields of these tests.
+func (*journalHTTPUC) SensitiveTeamKeys(context.Context, uuid.UUID) (map[string]bool, error) {
+	return nil, nil
+}
+
 type journalHTTPUC struct {
 	eventHandler.IUseCase
 	page     eventUseCase.JournalPage
@@ -96,7 +102,7 @@ func TestJournalRouteFiltersAndShape(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("journal: %d %s", w.Code, w.Body.String())
 	}
-	if u.filter.Action != "team" || u.filter.ObjectType != "team" || u.filter.ObjectID != teamID || u.filter.ActorID != actor || u.cursor != next || u.pageSize != 25 ||
+	if !slices.Equal(u.filter.Actions, []string{"team"}) || u.filter.ObjectType != "team" || u.filter.ObjectID != teamID || !slices.Equal(u.filter.ActorIDs, []uuid.UUID{actor}) || u.cursor != next || u.pageSize != 25 ||
 		u.filter.From == nil || !u.filter.From.Equal(at.Add(-time.Hour)) || u.filter.To == nil || !u.filter.To.Equal(at.Add(time.Hour)) {
 		t.Fatalf("filters were not passed on: %+v cursor=%v size=%d", u.filter, u.cursor, u.pageSize)
 	}
@@ -128,6 +134,66 @@ func TestJournalRouteFiltersAndShape(t *testing.T) {
 		"a bad page size":          "?pageSize=1000",
 		"a bad object id":          "?objectId=1",
 		"a bad cursor":             "?cursor=x",
+	} {
+		if w = journalCall(router, http.MethodGet, base+query, "", nil); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestJournalRouteSearchSeveralValuesOrderAndActors(t *testing.T) {
+	actor, other, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	total := int64(7)
+	u := &journalHTTPUC{page: eventUseCase.JournalPage{Total: &total, Actors: []eventUseCase.JournalActorView{{ID: actor, Name: "Olena K"}}}}
+	router := journalRouter(u, actor)
+	base := "/api/events/" + eventID.String() + "/manage/journal"
+
+	w := journalCall(router, http.MethodGet, base+"?action=team&action=stage.created&actorId="+actor.String()+"&actorId="+other.String()+"&q=%20blue%20&sortDir=asc", "", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"Total":7`) {
+		t.Fatalf("journal: %d %s", w.Code, w.Body.String())
+	}
+	if !slices.Equal(u.filter.Actions, []string{"team", "stage.created"}) || !slices.Equal(u.filter.ActorIDs, []uuid.UUID{actor, other}) || u.filter.Search != "blue" || !u.filter.OldestFirst {
+		t.Fatalf("filters were not passed on: %+v", u.filter)
+	}
+
+	if !strings.Contains(w.Body.String(), `"Actors":[{"ID":"`+actor.String()+`","Name":"Olena K"}]`) {
+		t.Fatalf("the people who acted: %s", w.Body.String())
+	}
+
+	for name, query := range map[string]string{
+		"a search too long":  "?q=" + strings.Repeat("a", 101),
+		"an unknown order":   "?sortDir=sideways",
+		"a bad second value": "?action=team&action=team.%25",
+		"a bad actor":        "?actorId=" + actor.String() + "&actorId=1",
+		"too many values":    "?" + strings.Repeat("action=team&", 101),
+	} {
+		if w = journalCall(router, http.MethodGet, base+query, "", nil); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", name, w.Code)
+		}
+	}
+}
+
+func TestJournalRouteNumberedPages(t *testing.T) {
+	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	total := int64(120)
+	u := &journalHTTPUC{page: eventUseCase.JournalPage{Total: &total}}
+	router := journalRouter(u, actor)
+	base := "/api/events/" + eventID.String() + "/manage/journal"
+
+	w := journalCall(router, http.MethodGet, base+"?page=3&pageSize=25&cursor="+actor.String(), "", nil)
+	if w.Code != http.StatusOK || u.filter.Page != 3 || u.pageSize != 25 || u.cursor != uuid.Nil {
+		t.Fatalf("numbered page: %d page=%d size=%d cursor=%v", w.Code, u.filter.Page, u.pageSize, u.cursor)
+	}
+	for _, want := range []string{`"Total":120`, `"Page":3`, `"PageSize":25`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("no %s in %s", want, w.Body.String())
+		}
+	}
+	for name, query := range map[string]string{
+		"a page that is no number": "?page=x",
+		"a negative page":          "?page=-1",
+		"a page past every offset": "?page=999999999",
+		"a page size too large":    "?page=1&pageSize=201",
 	} {
 		if w = journalCall(router, http.MethodGet, base+query, "", nil); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body.String())

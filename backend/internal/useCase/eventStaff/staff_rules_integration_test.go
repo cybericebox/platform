@@ -2,6 +2,7 @@ package eventStaff_test
 
 import (
 	"context"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
 	"sync"
 	"testing"
 	"time"
@@ -187,6 +188,31 @@ func TestList_EveryRoleActs(t *testing.T) {
 	require.Equal(t, eventStaff.EffectNow, byRole[rights.RoleEventJury].Effect)
 	require.Equal(t, eventStaff.EffectNow, byRole[rights.RoleEventTaskAuthor].Effect)
 }
+
+// The right to give roles waits for a second factor: the page says so instead of silently offering nothing.
+func TestList_TheRightThatWaitsForASecondFactorIsSaid(t *testing.T) {
+	f := newFixture(t)
+	l, err := f.build(rights.NewChecker(rightsRepo.New(f.db.Queries), noFactor{}, nil)).ListStaff(f.as(f.owner), f.event.ID)
+	require.NoError(t, err)
+	require.False(t, l.CanChange)
+	require.True(t, l.NeedsSecondFactor)
+	l, err = f.uc.ListStaff(f.as(f.owner), f.event.ID)
+	require.NoError(t, err)
+	require.True(t, l.CanChange)
+	require.False(t, l.NeedsSecondFactor)
+
+	// Whoever lacks the right itself is not told about a factor: a factor would give them nothing.
+	moderator := f.user("moderator@x.test", "active", "user")
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', now())`, f.event.ID, moderator)
+	l, err = f.build(rights.NewChecker(rightsRepo.New(f.db.Queries), noFactor{}, nil)).ListStaff(f.as(moderator), f.event.ID)
+	require.NoError(t, err)
+	require.False(t, l.CanChange)
+	require.False(t, l.NeedsSecondFactor)
+}
+
+type noFactor struct{}
+
+func (noFactor) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
 // The end of a grant: an expired grant holds nothing; the end can be moved, and ending earlier needs the delete key.
 func TestUntil_AnExpiredGrantHoldsNothing(t *testing.T) {

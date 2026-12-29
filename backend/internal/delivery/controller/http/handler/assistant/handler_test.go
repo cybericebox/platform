@@ -72,6 +72,16 @@ func (s *memStore) Replace(_ context.Context, c assistantModel.Connection) error
 	return nil
 }
 
+func (s *memStore) MarkSpeaksV2(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if stored, ok := s.conn[c.Endpoint]; ok && stored.CreatedAt.Equal(c.CreatedAt) {
+		stored.SpeaksV2 = true
+		s.conn[c.Endpoint] = stored
+	}
+	return nil
+}
+
 func (s *memStore) SetCertificate(context.Context, assistantModel.Connection, string, string, string, time.Time, time.Time) (bool, error) {
 	return false, nil
 }
@@ -563,7 +573,8 @@ func TestEventsRelayEveryFrameVerbatimIncludingUnknownTypesAndPassAfterThrough(t
 	if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("events: %d %v", resp.StatusCode, resp.Header)
 	}
-	if got := read(t, resp); got != frames {
+	// The stream opens with a comment of our own, so the headers are not held back on the way; then the frames.
+	if got := read(t, resp); got != ": open\n\n"+frames {
 		t.Fatalf("frames changed on the way:\n got: %q\nwant: %q", got, frames)
 	}
 	if afterAtBrain != "6" || acceptAtBrain != "text/event-stream" || subject != subjectOf(t, r.uc, author) {
@@ -630,7 +641,11 @@ func TestEventsEndWhenTheClientLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line, err := bufio.NewReader(resp.Body).ReadString('\n')
+	reader := bufio.NewReader(resp.Body)
+	line, err := reader.ReadString('\n')
+	for err == nil && (strings.HasPrefix(line, ":") || line == "\n") { // the opening comment
+		line, err = reader.ReadString('\n')
+	}
 	if err != nil || line != "id: 1\n" {
 		t.Fatalf("first line %q %v", line, err)
 	}

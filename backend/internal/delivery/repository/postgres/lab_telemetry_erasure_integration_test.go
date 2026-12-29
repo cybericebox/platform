@@ -24,8 +24,11 @@ type fixedPolicy struct{}
 
 func (fixedPolicy) RetentionPolicy(context.Context) (retentionModel.Policy, error) {
 	p := retentionModel.DefaultPolicy()
-	// The fixture's accounts are unconfirmed and old: keep this test's retention run away from them.
+	// The fixture's accounts are unconfirmed and its event ended on a fixed date: keep this test's retention run away
+	// from what only age would remove, so that what is gone is gone by the erasure.
 	p.PendingAccount = 100 * 365 * 24 * time.Hour
+	p.LabTelemetry = 100 * 365 * 24 * time.Hour
+	p.LabTelemetryParticipants = 100 * 365 * 24 * time.Hour
 	return p, nil
 }
 

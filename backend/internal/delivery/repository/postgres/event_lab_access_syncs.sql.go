@@ -12,6 +12,29 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+const applyExpiredHiddenTeamAccess = `-- name: ApplyExpiredHiddenTeamAccess :exec
+SELECT hidden_team_access_changed(team.event_id)
+FROM event_teams team
+         JOIN events e ON e.id = team.event_id AND e.infrastructure_allowed
+         LEFT JOIN event_lab_access_syncs sync ON sync.event_team_id = team.id
+WHERE team.moderators
+  AND (EXISTS (SELECT 1 FROM event_access_grants g
+               WHERE g.event_id = team.event_id AND g.expires_at <= now()
+                 AND g.expires_at > COALESCE(sync.updated_at, '-infinity'::timestamptz))
+    OR EXISTS (SELECT 1 FROM user_vpn_configs c
+               WHERE c.scope = 'event' AND c.scope_ref = team.event_id
+                 AND NOT hidden_team_member(team.event_id, c.user_id)
+                 AND NOT EXISTS (SELECT 1 FROM event_participants p
+                                 WHERE p.event_id = team.event_id AND p.user_id = c.user_id AND p.status = 2)))
+`
+
+// A grant that ran out writes nothing: the pass of the lab access finds the events where that happened since the clients
+// of the hidden team were last asked for, or where a person who is no member any more still has a stored config.
+func (q *Queries) ApplyExpiredHiddenTeamAccess(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, applyExpiredHiddenTeamAccess)
+	return err
+}
+
 const deleteLabClientDrop = `-- name: DeleteLabClientDrop :exec
 DELETE FROM event_lab_client_drops WHERE id = $1
 `
@@ -78,6 +101,22 @@ type InsertLabClientDropParams struct {
 func (q *Queries) InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error {
 	_, err := q.db.Exec(ctx, insertLabClientDrop, arg.EventID, arg.UserID)
 	return err
+}
+
+const isHiddenTeamMember = `-- name: IsHiddenTeamMember :one
+SELECT hidden_team_member($1::uuid, $2::uuid)::boolean
+`
+
+type IsHiddenTeamMemberParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) IsHiddenTeamMember(ctx context.Context, arg IsHiddenTeamMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isHiddenTeamMember, arg.EventID, arg.UserID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const listDirtyEventLabAccessSyncs = `-- name: ListDirtyEventLabAccessSyncs :many
@@ -197,19 +236,16 @@ FROM event_participants participant
 WHERE participant.team_id = $1::uuid
   AND participant.status = 2
 UNION
-SELECT manager.subject_id
-FROM event_access_grants manager
-JOIN event_teams team ON team.event_id = manager.event_id
+SELECT member.user_id::uuid AS user_id
+FROM event_teams team
+         CROSS JOIN LATERAL hidden_team_members(team.event_id) AS member(user_id)
 WHERE team.id = $1::uuid
   AND team.moderators
-  AND manager.subject_type = 'user'
-  AND manager.role_key IN ('event_owner', 'event_moderator')
-  AND (manager.expires_at IS NULL OR manager.expires_at > now())
 ORDER BY user_id
 `
 
 // The hidden moderators team has no participant rows: its VPN clients are the
-// event owner and moderators (observers are read-only and get no client).
+// members of it by their roles at the event (hidden_team_member).
 func (q *Queries) ListEventLabAccessClients(ctx context.Context, eventTeamID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listEventLabAccessClients, eventTeamID)
 	if err != nil {
@@ -235,8 +271,7 @@ SELECT lb.lab_group_name,
        lb.lab_name,
        CASE WHEN lb.readiness = 1 AND tc.readiness = 2
  AND (lb.lab_id IS NULL OR (canonical.desired_state='Running' AND canonical.logical_closed_at IS NULL AND canonical.actual_state='Running' AND canonical.runtime_ready AND canonical.observed_revision=canonical.desired_revision))
-                AND (team.moderators
-                    OR (ec.published
+                AND (ec.published
                         AND ee.status <> 2
                         AND ee.open_mode <> 4
                         -- A staged set is reachable only while its stage is open.
@@ -249,7 +284,7 @@ SELECT lb.lab_group_name,
                                                           FROM team_challenges own
                                                           JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
                                                           WHERE own.event_team_id = tc.event_team_id
-                                                            AND own.event_challenge_id = prerequisite.prerequisite_challenge_id))))
+                                                            AND own.event_challenge_id = prerequisite.prerequisite_challenge_id)))
            THEN true ELSE false END AS available
 FROM lab_bindings lb
 LEFT JOIN event_team_labs canonical ON canonical.id=lb.lab_id
@@ -271,8 +306,8 @@ type ListEventLabAccessLabsRow struct {
 }
 
 // A lab is open to a team's members only when the same locks as the lab link hold: the task is published, its
-// set is not detached and every prerequisite is solved by the team. The hidden moderators team tests tasks
-// before they are shown, so it keeps the readiness rule alone.
+// set is not detached and every prerequisite is solved by the team. The hidden team of the organisers follows the same
+// rule as every team.
 func (q *Queries) ListEventLabAccessLabs(ctx context.Context, eventTeamID uuid.UUID) ([]ListEventLabAccessLabsRow, error) {
 	rows, err := q.db.Query(ctx, listEventLabAccessLabs, eventTeamID)
 	if err != nil {
@@ -502,6 +537,28 @@ type RequestEventLabAccessSyncsForEventParams struct {
 
 func (q *Queries) RequestEventLabAccessSyncsForEvent(ctx context.Context, arg RequestEventLabAccessSyncsForEventParams) error {
 	_, err := q.db.Exec(ctx, requestEventLabAccessSyncsForEvent, arg.UpdatedAt, arg.EventID)
+	return err
+}
+
+const requestLabAccessForPassedFormDeadlines = `-- name: RequestLabAccessForPassedFormDeadlines :exec
+UPDATE event_lab_access_syncs sync
+SET desired_revision = sync.desired_revision + 1,
+    operation_id = NULL, policy_fingerprint = '', expected_group_uid = '',
+    updated_at = $1
+FROM event_teams team
+         JOIN event_form_assignments assignment ON assignment.event_id = team.event_id
+WHERE sync.event_team_id = team.id
+  AND assignment.deleted_at IS NULL
+  AND assignment.blocks_enabled
+  AND assignment.after_deadline = 'block'
+  AND assignment.deadline_at <= $1
+  AND assignment.deadline_at > sync.updated_at
+`
+
+// A form that starts to hold the tasks at its deadline writes nothing at that moment: the teams whose access was
+// requested last before it are asked again.
+func (q *Queries) RequestLabAccessForPassedFormDeadlines(ctx context.Context, now time.Time) error {
+	_, err := q.db.Exec(ctx, requestLabAccessForPassedFormDeadlines, now)
 	return err
 }
 

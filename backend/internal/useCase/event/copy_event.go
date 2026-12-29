@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
 	"slices"
 	"time"
 
@@ -26,7 +27,15 @@ import (
 type eventCopyQueries interface {
 	CopyEventSettings(ctx context.Context, arg postgres.CopyEventSettingsParams) error
 	CopyEventConfig(ctx context.Context, arg postgres.CopyEventConfigParams) error
+	CopyEventFreezeTime(ctx context.Context, arg postgres.CopyEventFreezeTimeParams) error
 	CopyEventPages(ctx context.Context, arg postgres.CopyEventPagesParams) error
+	CopyEventForms(ctx context.Context, arg postgres.CopyEventFormsParams) error
+	CopyEventTeamFields(ctx context.Context, arg postgres.CopyEventTeamFieldsParams) error
+	CopyEventPageGates(ctx context.Context, arg postgres.CopyEventPageGatesParams) error
+	ListEventLiveScreens(ctx context.Context, eventID uuid.UUID) ([]postgres.EventLiveScreen, error)
+	DeleteCopyTargetLiveScreens(ctx context.Context, eventID uuid.UUID) error
+	CopyEventLiveScreen(ctx context.Context, arg postgres.CopyEventLiveScreenParams) error
+	RepointCopiedPageScreen(ctx context.Context, arg postgres.RepointCopiedPageScreenParams) error
 	CopyEventChallenge(ctx context.Context, arg postgres.CopyEventChallengeParams) error
 	ListEventChallengePrerequisitePairs(
 		ctx context.Context,
@@ -51,8 +60,8 @@ func brandRefTypes() []string {
 }
 
 // copyEventContent fills the new event with the content of another one, inside the creation transaction: settings,
-// theme and landing, pages, the schedule (shifted by the difference of the availability starts), the managers and the
-// task sets with their order, points, hint prices and prerequisites. The copied tasks are not published; no
+// theme and landing, pages with what they ask to agree with, the forms with their questions, the schedule (shifted by the difference of the availability starts), the managers and the
+// task sets with their order, points, hint prices and prerequisites. No
 // participant, team, invitation, result, stand, reservation or analytics comes along. The caller copies the media
 // references after the commit.
 func (u *EventUseCase) copyEventContent(
@@ -84,44 +93,151 @@ func (u *EventUseCase) copyEventContent(
 	); err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy event pages").Err()
 	}
-	if err := copyEventSchedule(ctx, repo, source, created, by, now); err != nil {
+	if err := copyEventScreens(ctx, repo, source.ID, created.ID, now); err != nil {
+		return nil, err
+	}
+	if err := repo.CopyEventForms(ctx, postgres.CopyEventFormsParams{NewEventID: created.ID, SourceEventID: source.ID, Now: now}); err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the forms of the event").Err()
+	}
+	if err := repo.CopyEventTeamFields(ctx, postgres.CopyEventTeamFieldsParams{NewEventID: created.ID, SourceEventID: source.ID, Now: now}); err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the team fields of the event").Err()
+	}
+	if err := repo.CopyEventPageGates(ctx, postgres.CopyEventPageGatesParams{NewEventID: created.ID, SourceEventID: source.ID, Now: now,
+		UpdatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}}); err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy what the pages ask to agree with").Err()
+	}
+	parts, err := copyEventSchedule(ctx, repo, source, created, by, now)
+	if err != nil {
 		return nil, err
 	}
 	if err := copyEventManagers(ctx, repo, source.ID, created.ID, by, now); err != nil {
 		return nil, err
 	}
-	return u.copyTaskSets(ctx, repo, source.ID, created.ID, by, now, created.AvailableFrom.Sub(source.AvailableFrom))
+	return u.copyTaskSets(ctx, repo, source.ID, created.ID, by, now, created.AvailableFrom.Sub(source.AvailableFrom), parts)
+}
+
+// copyEventScreens gives the copy the screens of the source with the mark of what participants see, and points the
+// results blocks of the copied pages at them. Screen links are not copied.
+func copyEventScreens(ctx context.Context, repo IRepository, sourceID, createdID uuid.UUID, now time.Time) error {
+	failed := func(err error) error {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to copy the live screens").Err()
+	}
+	screens, err := repo.ListEventLiveScreens(ctx, sourceID)
+	if err != nil {
+		return failed(err)
+	}
+	if err = repo.DeleteCopyTargetLiveScreens(ctx, createdID); err != nil {
+		return failed(err)
+	}
+	for _, screen := range screens {
+		id := uuid.Must(uuid.NewV7())
+		if err = repo.CopyEventLiveScreen(ctx, postgres.CopyEventLiveScreenParams{NewID: id, NewEventID: createdID,
+			SourceID: screen.ID, SourceEventID: sourceID, Now: now}); err != nil {
+			return failed(err)
+		}
+		if err = repo.RepointCopiedPageScreen(ctx, postgres.RepointCopiedPageScreenParams{EventID: createdID, OldID: screen.ID.String(), NewID: id.String()}); err != nil {
+			return failed(err)
+		}
+	}
+	return nil
 }
 
 // copyEventSchedule gives the copy the schedule of the source moved by the distance between the two availability
-// starts, so it keeps its place relative to the availability window. A shifted schedule the new window cannot hold
-// is left out: the organizer sets the dates.
+// starts, so it keeps its place relative to the availability window, with the parts in their shape. The schedule is a
+// plan: its publication is held until the organiser saves it. It returns which
+// part of the copy stands for which part of the source. A shifted schedule the new window cannot hold is left out:
+// the organizer sets the dates.
 func copyEventSchedule(
 	ctx context.Context,
 	repo IRepository,
 	source, created eventModel.Event,
 	by uuid.UUID,
 	now time.Time,
-) error {
-	lifecycle, ok := shiftedLifecycle(source, created)
+) (map[uuid.UUID]uuid.UUID, error) {
+	lifecycle, ok := shiftedLifecycle(source, created, now)
 	if !ok {
-		return nil
+		return nil, nil
+	}
+	stages := eventStageRepo.New(repo)
+	sourceParts, err := stages.List(ctx, source.ID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	}
+	shift := created.AvailableFrom.Sub(source.AvailableFrom)
+	parts := make([]eventModel.Stage, 0, len(sourceParts))
+	ids := make(map[uuid.UUID]uuid.UUID, len(sourceParts))
+	for _, part := range sourceParts {
+		next, copyErr := copiedPart(part, created.ID, shift, now)
+		if copyErr != nil {
+			return nil, copyErr
+		}
+		parts = append(parts, next)
+		ids[part.ID] = next.ID
+	}
+	if len(parts) > 0 {
+		if eventModel.ValidateStages(parts, lifecycle.PublishAt, lifecycle.WithdrawAt, created.ArchiveAt) != nil {
+			return nil, nil
+		}
+		if lifecycle, err = lifecycle.WithParts(parts); err != nil {
+			return nil, nil
+		}
+	}
+	for _, part := range parts {
+		if _, err = stages.Create(ctx, part); err != nil {
+			return nil, classifyStageWriteError(err, "copy")
+		}
+		// The visibility of its own a part has is not set on creation.
+		if part.SolvesVisibility != nil || part.ShowOwnPoints != nil || part.TeamDetail != nil {
+			if _, err = stages.Update(ctx, part); err != nil {
+				return nil, classifyStageWriteError(err, "copy")
+			}
+		}
+	}
+	// A fixed freeze time is a date of the schedule: it moves with it (a schedule left out resets it, the copy starts
+	// counting back from its finish).
+	if err = repo.CopyEventFreezeTime(ctx, postgres.CopyEventFreezeTimeParams{NewEventID: created.ID, SourceEventID: source.ID,
+		ShiftSeconds: shift.Seconds()}); err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the freeze time").Err()
 	}
 	expected := created.UpdatedAt
 	created.UpdateLifecycle(lifecycle, by, now)
 	affected, err := eventRepo.New(repo).UpdateLifecycle(ctx, created, expected)
 	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to copy event schedule").Err()
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy event schedule").Err()
 	}
 	if affected == 0 {
-		return eventModel.ErrEventModified.Err()
+		return nil, eventModel.ErrEventModified.Err()
 	}
-	return nil
+	if err = eventRepo.New(repo).HoldCopiedPublication(ctx, created.ID, now); err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to hold the publication of the copy").Err()
+	}
+	return ids, nil
+}
+
+// copiedPart is a part of the source as the copy starts with it: as it was planned (never as it was pressed or closed
+// by hand), moved with the schedule, open to everybody because teams are not copied.
+func copiedPart(part eventModel.Stage, eventID uuid.UUID, shift time.Duration, now time.Time) (eventModel.Stage, error) {
+	opens, closes := part.OpensAt, part.ClosesAt
+	if part.Pressed() {
+		opens, closes = *part.PlannedOpensAt, part.PlannedClosesAt
+	}
+	if part.ClosedEarlyFrom != nil {
+		closes = part.ClosedEarlyFrom
+	}
+	next, err := eventModel.NewStage(eventID, part.Name, opens.Add(shift), shifted(closes, shift), now)
+	if err != nil {
+		return eventModel.Stage{}, err
+	}
+	next.Kind, next.StartMode, next.CountdownSeconds = part.Kind, part.StartMode, part.CountdownSeconds
+	next.KeepReadable, next.RatingWeight, next.LabRetentionMinutes = part.KeepReadable, part.RatingWeight, part.LabRetentionMinutes
+	next.SolvesVisibility, next.ShowOwnPoints, next.TeamDetail = part.SolvesVisibility, part.ShowOwnPoints, part.TeamDetail
+	return next, nil
 }
 
 // shiftedLifecycle is the source's schedule moved by the distance between the two availability starts; false when
-// the source has none or the new window cannot hold the moved one.
-func shiftedLifecycle(source, created eventModel.Event) (eventModel.Lifecycle, bool) {
+// the source has none, the new window cannot hold the moved one, or the moved start has passed: a copy never starts
+// by itself, so the organiser chooses the dates.
+func shiftedLifecycle(source, created eventModel.Event, now time.Time) (eventModel.Lifecycle, bool) {
 	if !source.Lifecycle.Configured {
 		return eventModel.Lifecycle{}, false
 	}
@@ -147,7 +263,7 @@ func shiftedLifecycle(source, created eventModel.Event) (eventModel.Lifecycle, b
 	if source.Lifecycle.ReadyBy != nil && !source.Lifecycle.Pressed() {
 		lifecycle.ReadyBy = move(source.Lifecycle.ReadyBy)
 	}
-	if err != nil || publish.Before(created.AvailableFrom) {
+	if err != nil || publish.Before(created.AvailableFrom) || !start.After(now) {
 		return eventModel.Lifecycle{}, false
 	}
 	if !created.ArchiveAt.IsZero() && (!start.Before(created.ArchiveAt) ||
@@ -242,6 +358,7 @@ func (u *EventUseCase) copyTaskSets(
 	sourceID, newID, by uuid.UUID,
 	now time.Time,
 	shift time.Duration,
+	parts map[uuid.UUID]uuid.UUID,
 ) ([]exerciseModel.ExerciseVersion, error) {
 	var ownVersions []exerciseModel.ExerciseVersion
 	sets, err := eventExerciseRepo.New(repo).List(ctx, sourceID)
@@ -256,9 +373,19 @@ func (u *EventUseCase) copyTaskSets(
 		if set.Status != eventExerciseModel.StatusActive {
 			continue
 		}
-		own, copyErr := u.copySet(ctx, repo, set, newID, by, copied, copiedSets, now, shift)
+		var part uuid.UUID
+		if set.StageID != nil {
+			part = parts[*set.StageID]
+		}
+		own, copyErr := u.copySet(ctx, repo, set, newID, by, copied, copiedSets, now, shift, set.StageID != nil && part == uuid.Nil)
 		if copyErr != nil {
 			return nil, copyErr
+		}
+		// A set of a part goes to the same part of the copy.
+		if part != uuid.Nil {
+			if _, err = eventExerciseRepo.New(repo).SetStage(ctx, newID, copiedSets[set.ID], &part); err != nil {
+				return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the part of an event exercise").Err()
+			}
 		}
 		if own != nil {
 			ownVersions = append(ownVersions, *own)
@@ -304,6 +431,7 @@ func (u *EventUseCase) copySet(
 	copied, copiedSets map[uuid.UUID]uuid.UUID,
 	now time.Time,
 	shift time.Duration,
+	lostPart bool,
 ) (*exerciseModel.ExerciseVersion, error) {
 	exerciseID, versionID, own, err := u.copiedExercise(ctx, repo, set, newID, by, now)
 	if err != nil {
@@ -333,14 +461,27 @@ func (u *EventUseCase) copySet(
 	copiedSets[set.ID] = stored.ID
 	// The place of the big task: its order and the way it opens come along, an opening or closing time moves with the
 	// schedule.
-	if set.SortOrder != 0 || set.OpenMode != eventExerciseModel.OpenNotChosen || set.CloseAt != nil || set.CloseAfterSeconds != nil {
-		placement := eventExerciseModel.Placement{SortOrder: set.SortOrder, Showing: eventExerciseModel.Showing{OpenMode: set.OpenMode, OpenAt: shifted(set.OpenAt, shift),
-			OpenAfterSeconds: set.OpenAfterSeconds, CloseAt: shifted(set.CloseAt, shift), CloseAfterSeconds: set.CloseAfterSeconds}}
+	if set.SortOrder != 0 || set.OpenMode != eventExerciseModel.OpenNotChosen || set.CloseAt != nil || set.CloseAfterSeconds != nil ||
+		!set.ShownBeforeOpen || set.KeptAfterClose != nil {
+		placement := eventExerciseModel.Placement{SortOrder: set.SortOrder, Showing: copiedShowing(set, shift, lostPart, now)}
+		placement.ShownBeforeOpen, placement.KeptAfterClose = &set.ShownBeforeOpen, eventExerciseModel.OptionalBool{Set: true, Value: set.KeptAfterClose}
 		if _, err = eventExerciseRepo.New(repo).SetPlacement(ctx, newID, stored.ID, placement); err != nil {
 			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the place of a big task").Err()
 		}
 	}
 	return own, nil
+}
+
+// copiedShowing is when the copied set shows. It never opens a set earlier than the source meant it: a set whose part
+// was not copied would belong to the whole event and open at its start, and a fixed time that is past after the shift
+// would open it at once. Such a set shows at no time until the organiser chooses, and the publication check names it.
+func copiedShowing(set eventExerciseModel.EventExercise, shift time.Duration, lostPart bool, now time.Time) eventExerciseModel.Showing {
+	openAt := shifted(set.OpenAt, shift)
+	if lostPart || (set.OpenMode == eventExerciseModel.OpenAtTime && openAt != nil && !openAt.After(now)) {
+		return eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenNotChosen}
+	}
+	return eventExerciseModel.Showing{OpenMode: set.OpenMode, OpenAt: openAt, OpenAfterSeconds: set.OpenAfterSeconds,
+		CloseAt: shifted(set.CloseAt, shift), CloseAfterSeconds: set.CloseAfterSeconds}
 }
 
 func shifted(at *time.Time, shift time.Duration) *time.Time {
@@ -379,7 +520,7 @@ func copySetOrder(ctx context.Context, repo IRepository, sourceID, newID uuid.UU
 	return nil
 }
 
-// copyChallenges copies the board challenges of one set into the copied set, unpublished;
+// copyChallenges copies the board challenges of one set into the copied set;
 // copied maps every source challenge to its copy (for the prerequisites).
 func copyChallenges(
 	ctx context.Context,

@@ -20,6 +20,8 @@ type Connection struct {
 	CertNotAfter  time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	// SpeaksV2: the brain is known to serve the protocol v2.
+	SpeaksV2 bool
 }
 
 // Enrollment is what the brain returns for a certificate request.

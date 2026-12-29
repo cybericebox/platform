@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
@@ -43,14 +45,19 @@ const (
 	BatchIssueParticipant   = "already_participant"
 	BatchIssueAccount       = "account_unavailable"
 	BatchIssueStaff         = "staff_cannot_participate"
+	BatchIssueExcluded      = "excluded_by_jury"
 	BatchIssueTeamFields    = "team_fields_invalid"
 	BatchIssueMemberFields  = "member_fields_invalid"
+	// BatchIssueClosed: the person would need an invitation, and the registration is closed.
+	BatchIssueClosed = "registration_closed"
 )
 
 // BatchTeamMemberInput is one roster line; the names prefill the pending
 // account an invitation creates.
 type BatchTeamMemberInput struct {
-	Email     string
+	Email string
+	// UserID names a person found by the people search instead of an address; the address stays with the server.
+	UserID    uuid.UUID
 	FirstName string
 	LastName  string
 	// Fields prefill the person's participant form answers; only used for
@@ -62,8 +69,10 @@ type BatchTeamMemberInput struct {
 type BatchTeamInput struct {
 	Name         string
 	CaptainEmail string
-	Members      []BatchTeamMemberInput
-	Fields       map[string]any
+	// CaptainUserID names the captain who was added by UserID.
+	CaptainUserID uuid.UUID
+	Members       []BatchTeamMemberInput
+	Fields        map[string]any
 	// Partial is a CSV import: team and member fields are checked by type
 	// only, required ones may stay empty (people complete them later).
 	Partial bool
@@ -74,7 +83,11 @@ type BatchTeamInput struct {
 type BatchTeamIssue struct {
 	Team  int
 	Email string
-	Code  string
+	// UserID stands instead of the address for a person named by id.
+	UserID uuid.UUID
+	Code   string
+	// Field is the question whose answer was refused, when one question is to blame.
+	Field string `json:"Field,omitempty"`
 }
 
 type BatchTeamOutcome struct {
@@ -94,6 +107,19 @@ type BatchTeamsResult struct {
 	Invited   int
 	Unchanged int
 	NotSent   []string
+	// NotSentUserIDs, PendingEmails and PendingUserIDs name people as they were named in the request. Pending ones
+	// have no account set up yet, so they still have to answer the letter.
+	NotSentUserIDs []uuid.UUID
+	PendingEmails  []string
+	PendingUserIDs []uuid.UUID
+	// Returning are the people who were in the event before and are brought back.
+	Returning []BatchPerson
+}
+
+// BatchPerson names a person as the request did.
+type BatchPerson struct {
+	Email  string
+	UserID uuid.UUID
 }
 
 type batchMember struct {
@@ -125,9 +151,17 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 	if u.uow == nil || (!noEmail && (u.invitationNotifier == nil || u.setupTokens == nil || u.eventDomain == "")) {
 		return BatchTeamsResult{}, model.ErrPlatform.WithMessage("Event invitation dependencies are not configured").Err()
 	}
+	// People named by id get their address here; byAddress turns it back into the id in every answer.
+	in, byAddress, unknown, err := u.addressBatchTeams(ctx, in)
+	if err != nil {
+		return BatchTeamsResult{}, err
+	}
+	if len(unknown) > 0 {
+		return BatchTeamsResult{Issues: unknown}, nil
+	}
 	teams, issues := normalizeBatchTeams(in)
 	if len(issues) > 0 {
-		return BatchTeamsResult{Issues: issues}, nil
+		return BatchTeamsResult{Issues: hideAddresses(issues, byAddress)}, nil
 	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
@@ -167,8 +201,8 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 	}
 	for i, team := range teams {
 		for _, member := range team.members {
-			if !validatePrefill(memberForm, member.Fields) {
-				issues = append(issues, BatchTeamIssue{Team: i, Email: member.Email, Code: BatchIssueMemberFields})
+			if field, ok := validatePrefill(memberForm, member.Fields); !ok {
+				issues = append(issues, BatchTeamIssue{Team: i, Email: member.Email, Code: BatchIssueMemberFields, Field: field})
 			}
 		}
 	}
@@ -196,10 +230,10 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 		if len(team.fields) > 0 {
 			bound, fieldErr := validateTeamFieldAnswers(txCtx, txRepo, eventID, uuid.Nil, uuid.Nil, team.fields, team.partial)
 			if fieldErr != nil {
-				if !errors.Is(fieldErr, eventTeamModel.ErrEventTeamFieldsInvalid.Err()) {
+				if !errors.Is(fieldErr, eventTeamModel.ErrEventTeamFieldsInvalid.Err()) && !errors.Is(fieldErr, eventTeamModel.ErrEventTeamAnswerCheck.Err()) {
 					return BatchTeamsResult{}, fieldErr
 				}
-				issues = append(issues, BatchTeamIssue{Team: i, Code: BatchIssueTeamFields})
+				issues = append(issues, BatchTeamIssue{Team: i, Code: BatchIssueTeamFields, Field: refusedQuestion(fieldErr)})
 			} else if len(bound.files) > 0 {
 				return BatchTeamsResult{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage("Files cannot be attached to teams built in a batch").Err()
 			} else {
@@ -317,9 +351,27 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 			switch {
 			case batchMemberOnTeam(p, target.ID):
 				result.Unchanged++
-			case p == nil:
-				if _, _, inviteErr := participants.Invite(txCtx, eventID, person.user.ID, by, uuid.NullUUID{UUID: target.ID, Valid: true}, now); inviteErr != nil {
-					return BatchTeamsResult{}, model.ErrPlatform.WithError(inviteErr).WithMessage("Failed to create participant invitation").Err()
+			case p == nil || p.Status == participantModel.StatusRejected:
+				to := uuid.NullUUID{UUID: target.ID, Valid: true}
+				var added participantModel.Participant
+				var inviteErr error
+				if p == nil {
+					added, _, inviteErr = participants.Invite(txCtx, eventID, person.user.ID, by, to, now)
+				} else {
+					var readded bool
+					if added, readded, inviteErr = participants.Readd(txCtx, eventID, person.user.ID, by, to); inviteErr == nil && !readded {
+						issues = append(issues, BatchTeamIssue{Team: i, Email: person.member.Email, Code: BatchIssueExcluded})
+						continue
+					}
+				}
+				if inviteErr != nil {
+					return BatchTeamsResult{}, model.ErrPlatform.WithError(inviteErr).WithMessage("Failed to add the participant").Err()
+				}
+				if p != nil {
+					result.Returning = append(result.Returning, namedAs(person.member.Email, byAddress))
+				}
+				if err = u.seatAdded(txCtx, txRepo, e, added, by); err != nil {
+					return BatchTeamsResult{}, err
 				}
 				invitations = append(invitations, pendingInvitation{user: person.user, teamName: target.Name})
 				if err = savePersonFields(txCtx, txRepo, eventID, person.user.ID, memberForm, person.member.Fields, now); err != nil {
@@ -331,6 +383,11 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 					return BatchTeamsResult{}, model.ErrPlatform.WithError(moveErr).WithMessage("Failed to move invitation to the team").Err()
 				} else if affected == 0 {
 					return BatchTeamsResult{}, participantModel.ErrInvitationRequired.Err()
+				}
+				moved := *p
+				moved.InvitedToTeam, moved.InvitedTeamID = true, &target.ID
+				if err = u.seatAdded(txCtx, txRepo, e, moved, by); err != nil {
+					return BatchTeamsResult{}, err
 				}
 				invitations = append(invitations, pendingInvitation{user: person.user, teamName: target.Name})
 				if err = savePersonFields(txCtx, txRepo, eventID, person.user.ID, memberForm, person.member.Fields, now); err != nil {
@@ -365,7 +422,7 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 		}
 	}
 	if len(issues) > 0 {
-		return BatchTeamsResult{Issues: issues}, nil
+		return BatchTeamsResult{Issues: hideAddresses(issues, byAddress)}, nil
 	}
 	if dryRun {
 		result.Invited = len(invitations)
@@ -388,17 +445,80 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 	if err = unit.Save(); err != nil {
 		return BatchTeamsResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event teams").Err()
 	}
-	if noEmail {
-		result.Invited = len(invitations)
-		return result, nil
+	for _, invitation := range invitations {
+		if _, sendErr := u.sendParticipantInvitation(ctx, e, invitation.user, true, invitation.teamName, by, !noEmail); sendErr != nil {
+			if noEmail {
+				log.Warn().Err(sendErr).Str("event_id", eventID.String()).Msg("Failed to tell an added participant inside the site")
+				continue
+			}
+			if id, ok := byAddress[invitation.user.Email]; ok {
+				result.NotSentUserIDs = append(result.NotSentUserIDs, id)
+			} else {
+				result.NotSent = append(result.NotSent, invitation.user.Email)
+			}
+		}
 	}
 	for _, invitation := range invitations {
-		if _, sendErr := u.sendParticipantInvitation(ctx, e, invitation.user, true, invitation.teamName, by); sendErr != nil {
-			result.NotSent = append(result.NotSent, invitation.user.Email)
+		if invitation.user.Status != userModel.UserStatusIncomplete {
+			continue
+		}
+		if id, ok := byAddress[invitation.user.Email]; ok {
+			result.PendingUserIDs = append(result.PendingUserIDs, id)
+		} else {
+			result.PendingEmails = append(result.PendingEmails, invitation.user.Email)
 		}
 	}
 	result.Invited = len(invitations)
 	return result, nil
+}
+
+// addressBatchTeams fills in the address of every member named by id. An id with no account is an issue of its team.
+func (u *EventUseCase) addressBatchTeams(ctx context.Context, in []BatchTeamInput) ([]BatchTeamInput, map[string]uuid.UUID, []BatchTeamIssue, error) {
+	byAddress := map[string]uuid.UUID{}
+	var issues []BatchTeamIssue
+	out := make([]BatchTeamInput, len(in))
+	for i, team := range in {
+		members := make([]BatchTeamMemberInput, 0, len(team.Members))
+		for _, member := range team.Members {
+			if !member.UserID.IsNil() {
+				user, err := u.users.GetByID(ctx, member.UserID)
+				if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+					issues = append(issues, BatchTeamIssue{Team: i, UserID: member.UserID, Code: BatchIssueAccount})
+					continue
+				}
+				if err != nil {
+					return nil, nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get the account").Err()
+				}
+				member.Email = user.Email
+				byAddress[normalizeInvitationEmail(user.Email)] = member.UserID
+				if member.UserID == team.CaptainUserID {
+					team.CaptainEmail = user.Email
+				}
+			}
+			members = append(members, member)
+		}
+		team.Members = members
+		out[i] = team
+	}
+	return out, byAddress, issues, nil
+}
+
+// hideAddresses names the people who came by id by that id again.
+func hideAddresses(issues []BatchTeamIssue, byAddress map[string]uuid.UUID) []BatchTeamIssue {
+	for i, issue := range issues {
+		if id, ok := byAddress[issue.Email]; ok {
+			issues[i].Email, issues[i].UserID = "", id
+		}
+	}
+	return issues
+}
+
+// namedAs names a person as the request did: by id, with the address kept here, or by address.
+func namedAs(email string, byAddress map[string]uuid.UUID) BatchPerson {
+	if id, ok := byAddress[email]; ok {
+		return BatchPerson{UserID: id}
+	}
+	return BatchPerson{Email: email}
 }
 
 // normalizeBatchTeams applies the checks that need no database: names, the
@@ -411,7 +531,9 @@ func normalizeBatchTeams(in []BatchTeamInput) ([]batchTeam, []BatchTeamIssue) {
 	people := 0
 	for i, raw := range in {
 		name, nameErr := eventTeamModel.ValidateName(raw.Name)
-		if nameErr != nil {
+		if errors.Is(nameErr, eventTeamModel.ErrEventTeamExists.Err()) {
+			issues = append(issues, BatchTeamIssue{Team: i, Code: BatchIssueTeamExists})
+		} else if nameErr != nil {
 			issues = append(issues, BatchTeamIssue{Team: i, Code: BatchIssueTeamName})
 		} else if _, dup := seenNames[strings.ToLower(name)]; dup {
 			issues = append(issues, BatchTeamIssue{Team: i, Code: BatchIssueTeamExists})
@@ -476,6 +598,9 @@ func batchMemberConflict(p *participantModel.Participant, team *eventTeamModel.E
 		return ""
 	case p.Status == participantModel.StatusPending && p.Invited:
 		return BatchIssueInTeam
+	case p.Status == participantModel.StatusRejected:
+		// Removed, refused or gone: they are added again.
+		return ""
 	default:
 		return BatchIssueParticipant
 	}

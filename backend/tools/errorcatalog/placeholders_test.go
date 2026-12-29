@@ -10,8 +10,8 @@ import (
 
 // The refusal to delete the owner of events names them in both languages: the apps fill {events} from the context.
 func TestHeadOfEventsTextNamesTheEvents(t *testing.T) {
-	for _, name := range []string{"errors.en.json", "errors.uk.json"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "error-catalog", name))
+	for _, name := range []string{"en.json", "uk.json"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "ui", "errors", name))
 		if err != nil {
 			t.Fatal(err)
 		}

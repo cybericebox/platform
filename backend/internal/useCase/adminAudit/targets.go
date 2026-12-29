@@ -54,11 +54,11 @@ var routeKinds = map[string]string{
 // against the audited routes.
 var TargetKinds = []string{
 	"agent", "alarm", "assignment", "attempt", "banner", "block-preset", "booking", "broadcast",
-	"case", "challenge", "change-request", "device", "dismissal", "dispatch", "elevation", "email-template",
+	"case", "challenge", "change-request", "device", "dispatch", "elevation", "email-template",
 	"error-group", "event", "exercise", "fairplay-finding", "form", "grant", "group", "hint",
 	"inapp-template", "job", "mail-provider", "page", "passkey", "proposal", "report", "reservation",
-	"role", "run", "saved-template", "screen", "second-factor", "secret", "selection", "stage",
-	"task", "team", "team-challenge", "test-lab", "totp", "upload", "user", "variant",
+	"role", "run", "saved-template", "screen", "second-factor", "selection", "stage",
+	"task", "team", "test-lab", "totp", "upload", "user", "variant",
 	"version",
 }
 

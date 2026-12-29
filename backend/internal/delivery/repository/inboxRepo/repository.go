@@ -25,6 +25,7 @@ type Queries interface {
 	GetLatestInboxCursor(ctx context.Context, arg postgres.GetLatestInboxCursorParams) (postgres.GetLatestInboxCursorRow, error)
 	ListNewInboxSince(ctx context.Context, arg postgres.ListNewInboxSinceParams) ([]postgres.ListNewInboxSinceRow, error)
 	GetInboxPulse(ctx context.Context, arg postgres.GetInboxPulseParams) (postgres.GetInboxPulseRow, error)
+	ListInboxStamps(ctx context.Context, userIds []uuid.UUID) ([]postgres.ListInboxStampsRow, error)
 	CountUnreadInbox(ctx context.Context, arg postgres.CountUnreadInboxParams) (int64, error)
 	ListActiveBannersByUser(ctx context.Context, arg postgres.ListActiveBannersByUserParams) ([]postgres.ListActiveBannersByUserRow, error)
 	MarkInAppRead(ctx context.Context, arg postgres.MarkInAppReadParams) (int64, error)
@@ -87,6 +88,19 @@ func (r *Repository) LatestCursor(ctx context.Context, userID uuid.UUID, scope *
 		return nil, err
 	}
 	return &inboxModel.Cursor{ID: row.ID, CreatedAt: row.CreatedAt}, nil
+}
+
+// Stamps reads, for many users at once, what moves when the pulse of a user may have moved.
+func (r *Repository) Stamps(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := r.q.ListInboxStamps(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, row := range rows {
+		out[row.UserID] = row.Stamp
+	}
+	return out, nil
 }
 
 // Pulse reads the pulse numbers of the scope in one query.

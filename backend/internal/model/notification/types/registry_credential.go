@@ -6,15 +6,12 @@ import (
 	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
 )
 
-// registryCredentialPayload is the registry credential check: a platform token or an organizer secret stopped
+// registryCredentialPayload is the registry credential check: a platform token stopped
 // working, or works again. Sent by the inbox request router to the people who can fix it.
 type registryCredentialPayload struct {
 	Type          NotificationType
 	Label         string `var:"label" desc:"What the credential is for: registry host and repository" default:"ghcr.io/acme/platform"`
 	Reason        string `var:"reason" desc:"Reason code of the refusal" default:"unauthorized"`
-	EventID       string `var:"event_id" desc:"Event identifier (organizer secret only)" default:"01900000-0000-7000-8000-000000000000"`
-	EventName     string `var:"event_name" desc:"Event name (organizer secret only)" default:"Cyber ICE Box CTF"`
-	EventTag      string `var:"event_tag" desc:"Event short tag (organizer secret only)" default:"ctf-2026"`
 	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
 	UserEmail     string `var:"user_email" desc:"Recipient email" default:"admin@example.org"`
 	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
@@ -35,7 +32,6 @@ func init() {
 	for _, typ := range []NotificationType{
 		inboxModel.TypeRegistryPushBroken, inboxModel.TypeRegistryPushRestored,
 		inboxModel.TypeRegistryPullBroken, inboxModel.TypeRegistryPullRestored,
-		inboxModel.TypeRegistrySecretBroken, inboxModel.TypeRegistrySecretRestored,
 	} {
 		Register(registryCredentialPayload{Type: typ})
 	}

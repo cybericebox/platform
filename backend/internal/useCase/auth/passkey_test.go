@@ -56,6 +56,7 @@ func newPasskeyEnv(t *testing.T, withPassword bool) *passkeyEnv {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	recordSignIns(t, repo)
 	pw := password.New(password.Config{HashCost: 4})
 	e := &passkeyEnv{
 		t:       t,

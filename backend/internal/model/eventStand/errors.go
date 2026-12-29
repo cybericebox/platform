@@ -18,7 +18,7 @@ var (
 	ErrStandEventFinished = err.ErrConflict.WithObjectCode(model.EventStandObjectCode).
 				WithMessage("Laboratories cannot be recreated after the event finish").WithDetailCode(5)
 	ErrStandModeratorsTeamUnavailable = err.ErrConflict.WithObjectCode(model.EventStandObjectCode).
-						WithMessage("The moderators team is unavailable for this event").WithDetailCode(6)
+						WithMessage("The organizers team is unavailable for this event").WithDetailCode(6)
 	ErrStandLabNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventStandObjectCode).
 				WithMessage("The exercise has no laboratory").WithDetailCode(7)
 	ErrStandLabClientMissing = err.ErrConflict.WithObjectCode(model.EventStandObjectCode).

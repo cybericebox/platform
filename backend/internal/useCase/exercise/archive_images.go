@@ -402,7 +402,7 @@ func (u *ExerciseUseCase) pushArchiveImages(ctx context.Context, tasks []ParsedE
 // imagePinner is the optional part of the image registry that fixes external image references by digest at import
 // (imageRegistryUseCase.ImageRegistryUseCase.PinImages). Without it an import stores references as written.
 type imagePinner interface {
-	PinImages(ctx context.Context, scope imageRegistryUseCase.Scope, images []string) (map[string]string, error)
+	PinImages(ctx context.Context, images []string) (map[string]string, error)
 }
 
 var _ imagePinner = (*imageRegistryUseCase.ImageRegistryUseCase)(nil)
@@ -422,24 +422,11 @@ func (u *ExerciseUseCase) imagePinner() imagePinner {
 	return nil
 }
 
-// importImageScope is the credential scope an import reads registries in: the event it goes into, else, for an update,
-// the owner of the exercise it updates (the editor's rule), else the public one of the catalog.
-func (u *ExerciseUseCase) importImageScope(ctx context.Context, ownerEventID *uuid.UUID, target ImportTarget) (imageRegistryUseCase.Scope, error) {
-	if target.Mode == "update" && target.ExerciseID != uuid.Nil && u.images != nil {
-		return u.images.ExerciseImageScope(ctx, target.ExerciseID)
-	}
-	if ownerEventID != nil {
-		id := *ownerEventID
-		return imageRegistryUseCase.Scope{EventID: &id}, nil
-	}
-	return imageRegistryUseCase.Scope{}, nil
-}
-
 // pinImportImages fixes the external images of the versions by digest: every device image and own image of a linked
 // variant that is a registry reference without a digest becomes name:tag@sha256:hex, looked up once at this moment. Platform
 // references (pushed archive images, pinned by construction) and references that name a digest are left alone. An image the
 // registry cannot resolve fails the import (ErrImagePinFailed naming it), before anything is created.
-func (u *ExerciseUseCase) pinImportImages(ctx context.Context, deadline time.Time, scope imageRegistryUseCase.Scope, versions []exerciseModel.ExerciseVersion) error {
+func (u *ExerciseUseCase) pinImportImages(ctx context.Context, deadline time.Time, versions []exerciseModel.ExerciseVersion) error {
 	pinner := u.imagePinner()
 	if pinner == nil {
 		return nil
@@ -456,7 +443,7 @@ func (u *ExerciseUseCase) pinImportImages(ctx context.Context, deadline time.Tim
 	// One deadline for the whole import: an archive of many images on a slow registry cannot hold the import for minutes.
 	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
-	pins, err := pinner.PinImages(ctx, scope, images)
+	pins, err := pinner.PinImages(ctx, images)
 	if err != nil {
 		return err
 	}

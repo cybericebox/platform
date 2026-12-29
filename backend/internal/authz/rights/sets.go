@@ -119,7 +119,7 @@ var roles = []Role{
 		Rights: []Right{EventSee, EventOpen, EventParticipantsView, EventParticipantsPersonal, EventParticipantsEdit, EventParticipantsSignin, EventParticipantsDelete, EventTeamsView, EventTeamsEdit, EventTeamsDelete, EventFormsView, EventFormsAnswers, EventFormsReview}},
 	{Key: RoleEventContent, Name: "Content", Description: "Settings, pages and forms", Kind: KindEvent,
 		Rights: []Right{EventSee, EventOpen, EventSettingsView, EventSettingsEdit, EventPagesView, EventPagesEdit, EventPagesDelete, EventFormsView, EventFormsEdit}},
-	{Key: RoleEventLabs, Name: "Labs", Description: "Stands and the team of the moderators", Kind: KindEvent,
+	{Key: RoleEventLabs, Name: "Labs", Description: "Stands and the team of the organizers", Kind: KindEvent,
 		Rights: []Right{EventSee, EventOpen, EventTasksView, EventLabsView, EventLabsOperate, EventLabsModteam, EventRegistryView}},
 	{Key: RoleEventCommunications, Name: "Communications", Description: "Pages and communications", Kind: KindEvent,
 		Rights: []Right{EventSee, EventOpen, EventPagesView, EventPagesEdit, EventPagesDelete, EventCommsView, EventCommsSend, EventCommsDelete}},

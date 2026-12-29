@@ -2,6 +2,7 @@ package imageRegistry
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/authz"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
@@ -11,7 +12,7 @@ import (
 
 type (
 	// unavailableImageResponse is one image that cannot be pulled. Reason: not_configured, not_found,
-	// unauthorized, unreachable, needs_event_secret, invalid_reference or credential_conflict.
+	// unauthorized, unreachable, needs_key or invalid_reference.
 	unavailableImageResponse struct {
 		Image  string `json:"Image"`
 		Status string `json:"Status"`
@@ -34,7 +35,7 @@ func (h *Handler) initEventImages(router *gin.RouterGroup) {
 
 // eventImagesAvailability godoc
 // @Summary  The event's tasks whose images cannot be pulled now
-// @Description  Checks the device images of every active task of the event (its pinned version, all variants) with the event's own registry credentials. Lists only the tasks with unavailable images; an empty list means every image can be pulled. Positive results are cached for 60 s.
+// @Description  Checks the device images of every active task of the event (its pinned version, all variants) Lists only the tasks with unavailable images; an empty list means every image can be pulled. Positive results are cached for 60 s.
 // @Tags     event-registry
 // @Produce  json
 // @Param    id  path  string  true  "Event ID"
@@ -51,6 +52,15 @@ func (h *Handler) eventImagesAvailability(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, toEventImages(rows))
+}
+
+func parseUUID(ctx *gin.Context, param string) (uuid.UUID, bool) {
+	id, err := uuid.FromString(ctx.Param(param))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return uuid.Nil, false
+	}
+	return id, true
 }
 
 func toEventImages(rows []imageRegistryUseCase.EventExerciseImages) []eventExerciseImagesResponse {

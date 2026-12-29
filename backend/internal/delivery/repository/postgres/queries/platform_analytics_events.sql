@@ -54,7 +54,7 @@ WITH scoped AS (
            (CASE
                 WHEN NOT e.lifecycle_configured THEN 0
                 WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
-                WHEN sqlc.arg(as_of)::timestamptz < e.publish_at THEN 0
+                WHEN sqlc.arg(as_of)::timestamptz < e.publish_at OR e.publish_held_at IS NOT NULL THEN 0
                 WHEN NOT event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(as_of)::timestamptz) THEN 1
                 WHEN (e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                      OR (e.finish_at IS NOT NULL AND e.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
@@ -81,7 +81,7 @@ ORDER BY status;
 -- (the epoch when there is none).
 WITH scoped AS (
     SELECT e.id, e.tag, e.name, e.start_at, e.lifecycle_configured,
-           e.publish_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at,
+           e.publish_at, e.publish_held_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at,
            count(*) OVER () AS total
     FROM events e
     WHERE (e.lifecycle_configured
@@ -119,7 +119,7 @@ SELECT s.id                                                AS event_id,
        (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
-            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
@@ -148,7 +148,7 @@ ORDER BY s.start_at DESC, s.id DESC;
 -- (the epoch when there is none).
 WITH scoped AS (
     SELECT e.id, e.tag, e.name, e.start_at, e.lifecycle_configured,
-           e.publish_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at
+           e.publish_at, e.publish_held_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at
     FROM events e
     WHERE ((e.lifecycle_configured
            AND e.start_at < sqlc.arg(to_at)::timestamptz
@@ -184,7 +184,7 @@ SELECT s.id                                                AS event_id,
        (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
-            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
@@ -206,7 +206,7 @@ WHERE COALESCE(cardinality(sqlc.arg(statuses)::smallint[]), 0) = 0
    OR (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
-            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
@@ -222,7 +222,7 @@ ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'status' AND sqlc.arg(sort_dir)::text = 'asc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
-            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
@@ -231,7 +231,7 @@ ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'status' AND sqlc.arg(sort_dir)::text = 'desc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
-            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
@@ -252,7 +252,7 @@ LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 -- The next events by start date (scheduled, not started and not withdrawn),
 -- with the registrations so far. Not bound to the period.
 WITH next AS (
-    SELECT e.id, e.tag, e.name, e.start_at, e.publish_at
+    SELECT e.id, e.tag, e.name, e.start_at, e.publish_at, e.publish_held_at
     FROM events e
     WHERE e.lifecycle_configured
       AND e.start_at > sqlc.arg(as_of)::timestamptz
@@ -273,7 +273,7 @@ SELECT n.id                                  AS event_id,
        n.tag::text                           AS tag,
        n.name::text                          AS name,
        n.start_at::timestamptz               AS start_at,
-       (n.publish_at <= sqlc.arg(as_of)::timestamptz)::boolean AS published,
+       (n.publish_at <= sqlc.arg(as_of)::timestamptz AND n.publish_held_at IS NULL)::boolean AS published,
        COALESCE(r.n, 0)::bigint              AS registrations
 FROM next n
 LEFT JOIN registered r ON r.event_id = n.id

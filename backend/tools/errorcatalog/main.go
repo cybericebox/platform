@@ -10,7 +10,7 @@
 // mirrored here as maps. If those iota orders ever change, update these maps — the
 // self-check below fails loudly on an unknown base or object constant.
 //
-// Usage: go run ./tools/errorcatalog > errors.en.json
+// Usage: go run ./tools/errorcatalog > ../ui/errors/en.json
 package main
 
 import (

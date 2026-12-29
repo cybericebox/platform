@@ -67,6 +67,19 @@ func (u *EventUseCase) SetOwnPseudonym(ctx context.Context, eventID, userID uuid
 }
 
 func (u *EventUseCase) ownParticipantName(ctx context.Context, eventID, userID uuid.UUID) (ParticipantNameView, error) {
+	// An organiser playing for their hidden team has no participant row: the name is the profile one.
+	if teamID, ok := participantModel.HiddenTeamOf(ctx, eventID, userID); ok {
+		members, err := u.organisersRoster(ctx, eventID, userID, teamID)
+		if err != nil {
+			return ParticipantNameView{}, err
+		}
+		for _, member := range members {
+			if member.Own {
+				return ParticipantNameView{RealName: member.DisplayName, DisplayName: member.DisplayName}, nil
+			}
+		}
+		return ParticipantNameView{}, nil
+	}
 	profile, err := u.participants.Profile(ctx, eventID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {

@@ -21,6 +21,7 @@ import (
 type ISetupTokenSigner interface {
 	IssueSetupToken(userID uuid.UUID, ttl time.Duration) (signed, id string, expiresAt time.Time, err error)
 	ParseSetupTokenID(tokenStr string) (uuid.UUID, string, error)
+	ParseSignedSetupTokenID(tokenStr string) (uuid.UUID, string, error)
 }
 
 // SetupTokenStore makes setup links (sign-up, Google registration, invitations) single-use and
@@ -97,6 +98,13 @@ func (s *SetupTokenStore) VerifyWithProof(ctx context.Context, token string) (uu
 	// A row that cannot be read is not proven.
 	proven := json.Unmarshal(code.Data, &data) == nil && data.AddressProven
 	return userID, proven, nil
+}
+
+// IssuedFor says whom a link of ours was issued for, also when it is spent, replaced or past its time. It gives no
+// right to anything: callers may only tell that the registration is finished, or mail a new link to the account.
+func (s *SetupTokenStore) IssuedFor(token string) (uuid.UUID, bool) {
+	userID, _, err := s.signer.ParseSignedSetupTokenID(token)
+	return userID, err == nil
 }
 
 // Revoke kills every live setup link of the user (the setup is finished, or a new link replaces them).

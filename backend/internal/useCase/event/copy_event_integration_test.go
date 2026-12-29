@@ -19,7 +19,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
-// An event created as a copy gets the settings, pages, managers, schedule and task sets of the source (unpublished,
+// An event created as a copy gets the settings, pages, managers, schedule and task sets of the source (
 // with order, points and prerequisites), and nothing about people, teams, stands or results.
 func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	f := newStandFixture(t)
@@ -68,6 +68,52 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		helper.ID,
 	)
 	require.NoError(t, err)
+	// Two parts, the first without a name; the module belongs to the second, which has no end.
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, keep_readable, rating_weight, created_at, updated_at)
+		SELECT gen_random_uuid(), id, '', start_at, start_at + interval '10 minutes', false, 2, now(), now() FROM events WHERE id = $1`, f.eventID)
+	require.NoError(t, err)
+	final := uuid.Must(uuid.NewV7())
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, created_at, updated_at)
+		SELECT $2, id, 'Final', start_at + interval '20 minutes', now(), now() FROM events WHERE id = $1`, f.eventID, final)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, f.setOf(t, set.challenges[0]), final)
+	require.NoError(t, err)
+
+	// A registration form, team fields and a page that asks to agree.
+	formID := uuid.Must(uuid.NewV7())
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_forms (id, event_id, title, purpose, enabled, required, created_at, updated_at)
+		VALUES ($1, $2, 'Registration form', 'registration', true, true, now(), now())`, formID, f.eventID)
+	require.NoError(t, err)
+	for version, document := range map[int]string{1: `{"old":true}`, 2: `{"old":false}`} {
+		_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_form_versions (id, form_id, event_id, version, enabled, required, document, created_at)
+			VALUES (gen_random_uuid(), $1, $2, $3, true, true, $4::jsonb, now())`, formID, f.eventID, version, document)
+		require.NoError(t, err)
+	}
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_team_field_configs (event_id, version, enabled, required, document, updated_at) VALUES ($1, 3, true, false, '{"team":1}'::jsonb, now())`, f.eventID)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_page_gates (page_id, event_id, blocks, version, updated_at, agree_text)
+		SELECT id, event_id, '["challenge.view"]'::jsonb, 4, now(), 'I accept' FROM event_pages WHERE event_id = $1 AND slug = 'rules'`, f.eventID)
+	require.NoError(t, err)
+
+	// A screen of its own, shown to participants, on a page and opened by a link.
+	shownScreen := uuid.Must(uuid.NewV7())
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_live_screens (id, event_id, position, name, format, published) VALUES ($1, $2, 5, 'Finals', 'rating', true)`, shownScreen, f.eventID)
+	require.NoError(t, err)
+	tx, err := f.db.Pool.Begin(ctx)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, `UPDATE event_live_screens SET shown_to_participants = false WHERE event_id = $1`, f.eventID)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, `UPDATE event_live_screens SET shown_to_participants = true WHERE id = $1`, shownScreen)
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit(ctx))
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_pages SET document = jsonb_build_object('blocks', jsonb_build_array(jsonb_build_object('id', 'res', 'type', 'results', 'screenId', $2::uuid::text)))
+		WHERE event_id = $1 AND slug = 'rules'`, f.eventID, shownScreen)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_live_screens SET layout_draft = jsonb_build_object('logo', '/api/events/' || $2::uuid::text || '/content-images/x') WHERE id = $1`, shownScreen, f.eventID)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_live_screen_links (id, event_id, screen_id, token_hash, created_at) VALUES (gen_random_uuid(), $1, $2, decode(repeat('01', 32), 'hex'), now())`, f.eventID, shownScreen)
+	require.NoError(t, err)
+
 	published := f.count(
 		t,
 		`SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`,
@@ -140,6 +186,13 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		),
 		"the participant visibility settings come along",
 	)
+	require.Equal(t, f.count(t, `SELECT count(*) FROM event_live_screens WHERE event_id = $1`, f.eventID),
+		f.count(t, `SELECT count(*) FROM event_live_screens WHERE event_id = $1`, copyID), "the screens come along, no extra ones")
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_live_screens s JOIN event_pages p ON p.event_id = s.event_id AND p.slug = 'rules'
+		WHERE s.event_id = $1 AND s.name = 'Finals' AND s.shown_to_participants AND s.id <> $2 AND p.document->'blocks'->0->>'screenId' = s.id::text`, copyID, shownScreen), "the mark and the page block follow")
+	require.Zero(t, f.count(t, `SELECT count(*) FROM event_live_screen_links WHERE event_id = $1`, copyID), "screen links are not copied")
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_live_screens WHERE event_id = $1 AND layout_draft->>'logo' = '/api/events/' || $1::uuid::text || '/content-images/x'`, copyID),
+		"the pictures of a screen follow the copy")
 	require.Equal(
 		t,
 		1,
@@ -165,6 +218,10 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		f.count(t, `SELECT count(*) FROM events WHERE id = $1 AND lifecycle_configured`, copyID),
 		"the schedule is copied",
 	)
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_stages WHERE event_id = $1 AND name = '' AND closes_at - opens_at = interval '10 minutes' AND NOT keep_readable AND rating_weight = 2`, copyID), "the first part keeps its shape")
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_stages s WHERE s.event_id = $1 AND s.name = 'Final' AND s.closes_at IS NULL
+		AND EXISTS (SELECT 1 FROM event_exercises ee WHERE ee.event_id = s.event_id AND ee.stage_id = s.id)`, copyID), "the open last part keeps its module")
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM events e WHERE id = $1 AND start_at = (SELECT min(opens_at) FROM event_stages WHERE event_id = e.id) AND finish_at = withdraw_at`, copyID), "the copy starts with its first part and ends at closing")
 	require.Equal(
 		t,
 		1,
@@ -198,13 +255,13 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	)
 	require.Equal(
 		t,
-		0,
+		published,
 		f.count(
 			t,
 			`SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`,
 			copyID,
 		),
-		"not published",
+		"nothing publishes a task later, so the copy keeps the mark",
 	)
 	require.Equal(
 		t,
@@ -248,6 +305,11 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 			table,
 		)
 	}
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_form_versions v JOIN event_forms form ON form.id = v.form_id
+		WHERE form.event_id = $1 AND v.event_id = $1 AND form.purpose = 'registration' AND v.document = '{"old":false}'::jsonb`, copyID), "the newest questions")
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_team_field_configs WHERE event_id = $1 AND document = '{"team":1}'::jsonb`, copyID))
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_page_gates g JOIN event_pages p ON p.id = g.page_id AND p.event_id = g.event_id
+		WHERE g.event_id = $1 AND p.slug = 'rules' AND g.version = 1 AND g.blocks ? 'challenge.view' AND g.agree_text = 'I accept'`, copyID), "the agreement follows its page")
 	require.Zero(
 		t,
 		f.count(

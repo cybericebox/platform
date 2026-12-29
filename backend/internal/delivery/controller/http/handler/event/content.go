@@ -111,6 +111,7 @@ func (h *Handler) getContent(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, eventContentModel.DocumentVersion(eventContentModel.EditorDocument(content.Landing, content.LandingDraft)))
 	response.AbortWithData(ctx, toEventContentResponse(content))
 }
 
@@ -138,6 +139,7 @@ func (h *Handler) getContentVariables(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateLandingContentSwaggerRequest true "landing document"
 // @Success 204
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/content/landing [put]
 func (h *Handler) saveLandingDraft(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
@@ -153,6 +155,7 @@ func (h *Handler) saveLandingDraft(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, eventContentModel.DocumentVersion(request.Document))
 	ctx.Status(http.StatusNoContent)
 }
 
@@ -161,6 +164,7 @@ func (h *Handler) saveLandingDraft(ctx *gin.Context) {
 // @Tags events
 // @Param id path string true "event ID"
 // @Success 204
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/content/landing/publish [post]
 func (h *Handler) publishLanding(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
@@ -172,6 +176,25 @@ func (h *Handler) publishLanding(ctx *gin.Context) {
 		return
 	}
 	ctx.Status(http.StatusNoContent)
+}
+
+// unpublishLanding godoc
+// @Summary Stop showing the event landing to guests
+// @Description The published document becomes the draft (a pending draft stays) and the published one is empty. A repeat changes nothing.
+// @Tags events
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/content/landing/publish [delete]
+func (h *Handler) unpublishLanding(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	if err := h.useCase.UnpublishLanding(ctx, eventID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithSuccess(ctx)
 }
 
 // discardLandingDraft godoc
@@ -447,24 +470,35 @@ func (h *Handler) publishEventPage(ctx *gin.Context) {
 }
 
 type pageGateRequest struct {
-	// Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,
+	// Blocks names what the page holds back until it is confirmed: challenge.view (the tasks with everything in them),
 	// team.join_or_create, team.manage. An empty list switches the gate off.
 	Blocks []string `json:"Blocks"`
 	// Reconfirm asks everybody to confirm again (a new text of the rules); without it the confirmed stay confirmed.
 	Reconfirm bool `json:"Reconfirm"`
+	// AgreeText is the text of the button of agreement, one line of up to 40 characters. Absent: unchanged; "": the default.
+	AgreeText *string `json:"AgreeText"`
+	// AgreeAlign is where the button stands: left, center or right. Absent: unchanged; "": left.
+	AgreeAlign *string `json:"AgreeAlign"`
+	// AgreedText is the text of the button once agreed, one line of up to 40 characters. Absent: unchanged; "": the default.
+	AgreedText *string `json:"AgreedText"`
 }
 
 type pageGateResponse struct {
-	Blocks    []string   `json:"Blocks"`
-	Version   int32      `json:"Version"`
-	UpdatedBy *uuid.UUID `json:"UpdatedBy"`
-	UpdatedAt time.Time  `json:"UpdatedAt"`
-	Confirmed int64      `json:"Confirmed"`
-	Waived    int64      `json:"Waived"`
+	Blocks     []string   `json:"Blocks"`
+	Version    int32      `json:"Version"`
+	AgreeText  string     `json:"AgreeText"`
+	AgreeAlign string     `json:"AgreeAlign"`
+	AgreedText string     `json:"AgreedText"`
+	UpdatedBy  *uuid.UUID `json:"UpdatedBy"`
+	UpdatedAt  time.Time  `json:"UpdatedAt"`
+	// Total counts the people the page asks (participants and applicants).
+	Total     int64 `json:"Total"`
+	Confirmed int64 `json:"Confirmed"`
+	Waived    int64 `json:"Waived"`
 }
 
 func toPageGateResponse(v eventUseCase.PageGateView) pageGateResponse {
-	return pageGateResponse{Blocks: v.Blocks, Version: v.Version, UpdatedBy: v.UpdatedBy, UpdatedAt: v.UpdatedAt, Confirmed: v.Confirmed, Waived: v.Waived}
+	return pageGateResponse{Blocks: v.Blocks, Version: v.Version, AgreeText: v.AgreeText, AgreeAlign: v.AgreeAlign, AgreedText: v.AgreedText, UpdatedBy: v.UpdatedBy, UpdatedAt: v.UpdatedAt, Total: v.Total, Confirmed: v.Confirmed, Waived: v.Waived}
 }
 
 type waivePageRequest struct {
@@ -528,7 +562,7 @@ func (h *Handler) setEventPageGate(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	gate, err := h.useCase.SetEventPageGate(ctx, eventID, pageID, req.Blocks, req.Reconfirm, claims.UserID)
+	gate, err := h.useCase.SetEventPageGate(ctx, eventID, pageID, req.Blocks, req.Reconfirm, req.AgreeText, req.AgreeAlign, req.AgreedText, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

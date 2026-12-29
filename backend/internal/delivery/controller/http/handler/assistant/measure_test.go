@@ -177,6 +177,9 @@ func readFramesUntilClosed(t *testing.T, resp *http.Response) []string {
 		defer close(done)
 		for sc.Scan() {
 			line := sc.Text()
+			if strings.HasPrefix(line, ":") {
+				continue // a comment (the one that opens the stream) is not part of a frame
+			}
 			if line == "" {
 				if len(current) > 0 {
 					frames = append(frames, strings.Join(current, "|"))

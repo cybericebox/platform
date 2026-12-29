@@ -29,6 +29,7 @@ var eventScopedSignals = []signalModel.Type{
 	signalModel.TypeParticipantEventStartReminder,
 	signalModel.TypeParticipantEventFinished,
 	signalModel.TypeParticipantEventResultsPublished,
+	signalModel.TypeParticipantTeamSizeChanged,
 	signalModel.TypeParticipantFairPlayDecision,
 	signalModel.TypeParticipantFairPlayAnswer,
 	signalModel.TypeParticipantRequirementReminder,
@@ -62,6 +63,15 @@ var requiredInAppSignals = []signalModel.Type{
 // IsRequiredInApp reports whether the in-app copy of t cannot be switched off.
 func IsRequiredInApp(t NotificationType) bool {
 	return slices.Contains(requiredInAppSignals, signalModel.Type(t))
+}
+
+// KeptVariables are the variables of a type that speak about the recipient: the paragraphs that use them stay when an
+// author puts their own words in place of the ready text.
+func KeptVariables(t NotificationType) []string {
+	if t == NotificationType(signalModel.TypeParticipantTeamSizeChanged) {
+		return []string{"team_name", "team_size", "team_members"}
+	}
+	return nil
 }
 
 // EventScopedTypes returns the notification types an Event may list, preview

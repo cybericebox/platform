@@ -39,6 +39,7 @@ const (
 	ActionStandDeviceReset          = "stands.device_reset"
 	ActionStandDeviceRescue         = "stands.device_rescue"
 	ActionPublishedLanding          = "pages.landing_published"
+	ActionUnpublishedLanding        = "pages.landing_unpublished"
 	ActionPublishedPage             = "pages.page_published"
 	ActionPageGateUpdated           = "pages.gate_updated"
 	ActionPageConfirmWaived         = "pages.confirmation_waived"
@@ -46,6 +47,7 @@ const (
 	ActionFormAssigned              = "forms.assigned"
 	ActionFormCreated               = "forms.created"
 	ActionFormUpdated               = "forms.updated"
+	ActionFormDeleted               = "forms.deleted"
 	ActionRequirementBlocks         = "requirements.blocks_updated"
 	ActionRequirementRuleDeleted    = "requirements.rule_deleted"
 	ActionRequirementRemindSwitched = "requirements.remind_switched"
@@ -55,15 +57,19 @@ const (
 	ActionRequirementWaived         = "requirements.waived"
 	ActionResultsSettings           = "results.settings_updated"
 	ActionResultsOpened             = "results.opened"
+	ActionResultsScreenShown        = "results.screen_shown"
 	ActionResultsNoticeSent         = "results.notice_sent"
 	ActionExerciseVisibility        = "tasks.visibility_updated"
 	ActionChallengeHintCosts        = "hints.costs_updated"
 	ActionHintsSwitched             = "hints.all_switched"
 	ActionShowingUpdated            = "tasks.showing_updated"
 	ActionChallengeUpdated          = "tasks.challenge_updated"
+	ActionChallengeMarkedWrong      = "tasks.marked_wrong"
+	ActionChallengeUnmarked         = "tasks.unmarked_wrong"
 	ActionParticipantApproved       = "participant.approved"
 	ActionParticipantRejected       = "participant.rejected"
 	ActionParticipantHidden         = "participant.visibility_updated"
+	ActionParticipantAnswers        = "participant.answers_updated"
 	ActionParticipantCodeIssued     = "participant.code_issued"
 	ActionSignInCodeSwitched        = "settings.sign_in_code_updated"
 	ActionParticipantMoved          = "participant.moved"
@@ -108,6 +114,9 @@ const (
 	ActionParticipantRestored       = "participant.restored"
 	ActionReportAnswered            = "reports.answered"
 	ActionCaseOpened                = "cases.opened"
+	ActionMailResent                = "mail.resent"
+	ActionBroadcastSent             = "broadcast.sent"
+	ActionReportDownloaded          = "results.file_downloaded"
 )
 
 // Object types of an entry.
@@ -125,6 +134,8 @@ const (
 	ObjectStaff       = "staff"
 	ObjectCase        = "case"
 	ObjectReport      = "report"
+	ObjectMail        = "mail"
+	ObjectBroadcast   = "broadcast"
 )
 
 // Limits of one entry.

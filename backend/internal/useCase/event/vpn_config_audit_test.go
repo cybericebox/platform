@@ -41,19 +41,6 @@ func TestParticipantVPNDownloadIsLogged(t *testing.T) {
 	require.Equal(t, "cfg", config)
 }
 
-func TestModeratorVPNDownloadIsLogged(t *testing.T) {
-	q := newFormGateMock(gomock.NewController(t))
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "cfg"}, Infra: &earlyVPNInfra{}})
-	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
-	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
-	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
-	expectVPNDownloadLogged(q, eventID, userID, "moderator")
-	config, err := uc.GetModeratorsVPNConfig(context.Background(), eventID, userID)
-	require.NoError(t, err)
-	require.Equal(t, "cfg", config)
-}
-
 func TestPreviewVPNDownloadIsLoggedButStatusIsNot(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	f.labs.vpnConfig = "preview-cfg"
@@ -144,8 +131,7 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
 		return postgres.UpsertEventManagerRow{EventID: a.EventID, UserID: a.UserID, Role: a.Role, CreatedAt: a.CreatedAt}, nil
 	})
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
-		Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
+	q.EXPECT().IsHiddenTeamMember(gomock.Any(), postgres.IsHiddenTeamMemberParams{EventID: eventID, UserID: userID}).Return(false, nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
 	// The demotion wrote the drop in its transaction; the step after the commit does it at once.
 	pendingLabClientDrops = []postgres.EventLabClientDrop{{ID: 1, EventID: eventID, UserID: userID}}

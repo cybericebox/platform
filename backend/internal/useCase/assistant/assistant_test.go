@@ -91,6 +91,16 @@ func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool,
 	return true, nil
 }
 
+func (s *memStore) MarkSpeaksV2(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if stored, ok := s.conns[c.Endpoint]; ok && stored.CreatedAt.Equal(c.CreatedAt) {
+		stored.SpeaksV2 = true
+		s.conns[c.Endpoint] = stored
+	}
+	return nil
+}
+
 func (s *memStore) SetCertificate(_ context.Context, was assistantModel.Connection, certPEM, keyCT, caPEM string, notAfter, at time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

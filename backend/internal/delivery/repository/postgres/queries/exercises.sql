@@ -63,7 +63,8 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
                                 AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
-  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY (sqlc.arg(fits)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(COALESCE(exercises.published_version_id,
+        CASE WHEN jsonb_path_exists(visible.variants, '$[0].tasks[*]') THEN visible.id END)) = ANY (sqlc.arg(fits)::text[]))
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid))
   AND (exercises.created_at, exercises.id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
@@ -90,7 +91,8 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
                                 AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
-  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY (sqlc.arg(fits)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(COALESCE(exercises.published_version_id,
+        CASE WHEN jsonb_path_exists(visible.variants, '$[0].tasks[*]') THEN visible.id END)) = ANY (sqlc.arg(fits)::text[]))
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid));
 
 -- name: ListExercisesPage :many
@@ -164,7 +166,8 @@ WITH listed AS (SELECT e.id,
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
                   AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY (sqlc.arg(difficulties)::int[]))
-                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY (sqlc.arg(fits)::text[]))
+                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(COALESCE(e.published_version_id,
+                      CASE WHEN jsonb_path_exists(version.variants, '$[0].tasks[*]') THEN version.id END)) = ANY (sqlc.arg(fits)::text[]))
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT sqlc.embed(exercises), listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
@@ -265,7 +268,8 @@ WITH listed AS (SELECT e.id,
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
                   AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY (sqlc.arg(difficulties)::int[]))
-                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY (sqlc.arg(fits)::text[]))
+                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(COALESCE(e.published_version_id,
+                      CASE WHEN jsonb_path_exists(version.variants, '$[0].tasks[*]') THEN version.id END)) = ANY (sqlc.arg(fits)::text[]))
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT count(*)
 FROM listed
@@ -378,8 +382,14 @@ SELECT e.id,
        COALESCE(NULLIF(owner.internal_name, ''), owner.name, '')::text AS owner_event_name,
        COALESCE(source_version.name, source.name, '')::text AS forked_from_name,
        exercise_has_infrastructure(e.id)::boolean AS infrastructure,
-       exercise_version_fit(e.published_version_id)::text AS fit,
-       exercise_version_without_flag(e.published_version_id)::integer AS without_flag,
+       -- The mark (competition, not_for_events or none) is of the published version; a module never published has that of its draft (none while the draft has
+       -- no task), which the caller shows only to whoever sees the draft.
+       COALESCE(NULLIF(exercise_version_fit(COALESCE(e.published_version_id,
+           CASE WHEN jsonb_path_exists(working.variants, '$[0].tasks[*]') THEN working.id END)), 'mixed'), '')::text AS fit,
+       (e.published_version_id IS NULL)::boolean AS of_draft,
+       -- The name of the first task checked by the state of the lab, which makes the module not for events.
+       COALESCE((SELECT jsonb_path_query_first(v.variants, '$[0].tasks[*] ? (exists(@.check.state ? (@.type() == "object"))).name') #>> '{}'
+                 FROM exercise_versions v WHERE v.id = COALESCE(e.published_version_id, e.draft_version_id)), '')::text AS state_task,
        proposal.id AS pending_proposal_id
 FROM exercises e
 LEFT JOIN events owner ON owner.id = e.owner_event_id
@@ -396,6 +406,16 @@ FROM file_references reference
 JOIN exercise_versions version ON version.id = reference.ref_id
 WHERE reference.file_id = sqlc.arg(file_id)
   AND reference.ref_type = sqlc.arg(ref_type);
+
+-- name: IsFileInPublishedExerciseVersion :one
+-- A reader of the published version only downloads the files that version names, not those of drafts and older copies.
+SELECT EXISTS (SELECT 1
+               FROM file_references reference
+                        JOIN exercise_versions version ON version.id = reference.ref_id
+               WHERE reference.file_id = sqlc.arg(file_id)
+                 AND reference.ref_type = sqlc.arg(ref_type)
+                 AND version.exercise_id = sqlc.arg(exercise_id)
+                 AND version.status = 'published');
 
 -- name: ListFileOwners :many
 -- Who uploaded each of the files: an exercise draft may attach only files its author uploaded or the exercise

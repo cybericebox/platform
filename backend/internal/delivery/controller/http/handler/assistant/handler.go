@@ -177,6 +177,8 @@ func (h *Handler) relayJSON(c *gin.Context, method, path string) {
 	if !ok {
 		return
 	}
+	// A chat of Cyber Brain that was asleep is woken first, which takes longer than the server's write timeout.
+	download.ExtendDeadline(c)
 	call := assistantUseCase.Call{Method: method, Path: path, Header: http.Header{"Accept": {"application/json"}}}
 	if method == http.MethodPost {
 		middleware.LimitBody(c, maxJSONBody)
@@ -237,6 +239,7 @@ func (h *Handler) uploadAttachment(c *gin.Context) {
 		return
 	}
 	middleware.LimitBody(c, maxAttachmentBody)
+	download.ExtendDeadline(c)
 	resp, err := h.useCase.AssistantProxy(c.Request.Context(), actor.UserID, assistantUseCase.Call{
 		Method: http.MethodPost, Path: path,
 		Header: http.Header{"Content-Type": {c.GetHeader("Content-Type")}, "X-Requested-With": {requestedWith}, "Accept": {"application/json"}},
@@ -337,6 +340,7 @@ func (h *Handler) archive(c *gin.Context) {
 	if !ok {
 		return
 	}
+	download.ExtendDeadline(c)
 	resp, err := h.useCase.AssistantProxy(c.Request.Context(), actor.UserID, assistantUseCase.Call{Method: http.MethodGet, Path: path})
 	if err != nil {
 		response.AbortWithError(c, err)

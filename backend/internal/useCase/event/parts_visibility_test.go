@@ -9,7 +9,6 @@ import (
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventChallengeRepo"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
-	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 )
 
 // A big task of a part for chosen teams is not named on a public screen while the part is not over; after it, the ordinary rule.
@@ -39,10 +38,10 @@ func TestBigTaskOfAChosenPartIsNamedOnlyWhenThePartIsOver(t *testing.T) {
 // A part for chosen teams is in the public rating as any other: the finalists and the hall read the standings of the final.
 func TestRatingKeepsAChosenPart(t *testing.T) {
 	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
-	final := eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: "Final", OpensAt: at.Add(-time.Hour), ClosesAt: at.Add(time.Hour),
+	final := eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: "Final", OpensAt: at.Add(-time.Hour), ClosesAt: partEnd(at.Add(time.Hour)),
 		ParticipantsMode: eventModel.ParticipantsChosen, RatingWeight: 1}
 	entries := []RatingEntryView{{TeamID: uuid.Must(uuid.NewV7()), Parts: []RatingPartView{{PartID: final.ID}}}}
-	got := buildRating(entries, []eventModel.Stage{final}, nil, eventConfigModel.ResultsSettings{}, participantVisibility{ownPoints: true}, nil, true)
+	got := buildRating(entries, []eventModel.Stage{final}, nil)
 	if got == nil || len(got.Scopes) != 1 || got.Scopes[0].Name != "Final" || len(got.Entries[0].Parts) != 1 {
 		t.Fatalf("rating = %+v", got)
 	}
@@ -52,11 +51,11 @@ func TestLiveScreenDoesNotNameAPartThatWaitsForItsButton(t *testing.T) {
 	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	pressed := at.Add(-time.Minute)
 	stages := []eventModel.Stage{
-		{Name: "Qualifying", OpensAt: at.Add(-time.Hour), ClosesAt: at.Add(time.Hour)},
-		{Name: "Final", OpensAt: at.Add(-time.Hour), ClosesAt: at.Add(time.Hour), ParticipantsMode: eventModel.ParticipantsChosen},
-		{Name: "Old final", OpensAt: at.Add(-5 * time.Hour), ClosesAt: at.Add(-4 * time.Hour), ParticipantsMode: eventModel.ParticipantsChosen},
-		{Name: "By the button", OpensAt: at.Add(2 * time.Hour), ClosesAt: at.Add(3 * time.Hour), StartMode: eventModel.StartByButton},
-		{Name: "Pressed", OpensAt: at.Add(time.Hour), ClosesAt: at.Add(3 * time.Hour), StartMode: eventModel.StartByButton, StartedAt: &pressed},
+		{Name: "Qualifying", OpensAt: at.Add(-time.Hour), ClosesAt: partEnd(at.Add(time.Hour))},
+		{Name: "Final", OpensAt: at.Add(-time.Hour), ClosesAt: partEnd(at.Add(time.Hour)), ParticipantsMode: eventModel.ParticipantsChosen},
+		{Name: "Old final", OpensAt: at.Add(-5 * time.Hour), ClosesAt: partEnd(at.Add(-4 * time.Hour)), ParticipantsMode: eventModel.ParticipantsChosen},
+		{Name: "By the button", OpensAt: at.Add(2 * time.Hour), ClosesAt: partEnd(at.Add(3 * time.Hour)), StartMode: eventModel.StartByButton},
+		{Name: "Pressed", OpensAt: at.Add(time.Hour), ClosesAt: partEnd(at.Add(3 * time.Hour)), StartMode: eventModel.StartByButton, StartedAt: &pressed},
 	}
 	var names []string
 	for _, stage := range toLiveScreenStages(publicStages(stages)) {

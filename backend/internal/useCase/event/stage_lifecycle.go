@@ -140,9 +140,9 @@ func (u *EventUseCase) ReconcileStageLabLifecycle(ctx context.Context, eventID u
 		if l.RuntimeStageID != nil {
 			if stage, ok := byStage[*l.RuntimeStageID]; ok {
 				override = stage.LabRetentionMinutes
-				if !now.Before(stage.ClosesAt) && !activeSelection {
+				if stage.Ended(now) && !activeSelection {
 					reason = "stage"
-					base = stage.ClosesAt
+					base = *stage.ClosesAt
 				}
 			}
 		}
@@ -377,7 +377,7 @@ func (u *EventUseCase) groupRuntimeAuthorized(ctx context.Context, q IRepository
 			if err != nil {
 				return false, err
 			}
-			if l.DesiredState == "Running" && now.Before(s.ClosesAt) {
+			if l.DesiredState == "Running" && !s.Ended(now) {
 				return true, nil
 			}
 		}

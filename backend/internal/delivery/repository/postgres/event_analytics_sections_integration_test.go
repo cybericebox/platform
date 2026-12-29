@@ -82,8 +82,7 @@ VALUES ($1, $2, $3, $4, 'p-x', $5, $6, 100, 600, 0, 40)`, uuid.Must(uuid.NewV7()
 }
 
 // "Integrity": the facts of the per-solve signals. Hidden teams and the
-// moderators team are out; each solve carries the access evidence of its team;
-// the flag kind is inferred from the teams' expected flags.
+// moderators team are out; each solve carries the access evidence of its team.
 func TestEventAnalytics_IntegrityFacts(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
@@ -113,40 +112,25 @@ func TestEventAnalytics_IntegrityFacts(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, facts.CollectorStart)
 	require.True(t, facts.CollectorStart.Equal(opened))
-	require.Len(t, facts.Attempts, 1)
-	require.Equal(t, f.teamChallenge, facts.Attempts[0].TeamChallengeID)
-	require.Equal(t, "ICE{?}", facts.Attempts[0].Answer)
-	require.False(t, facts.Attempts[0].Correct)
-	require.Len(t, facts.Rejections, 1)
-	require.Equal(t, eventAnalyticsModel.RateLimitReason, facts.Rejections[0].Reason)
-	require.Equal(t, f.challenge, facts.Rejections[0].ChallengeID)
 	require.Len(t, facts.Solves, 1, "the moderators team is never judged")
 	solve := facts.Solves[0]
 	require.Equal(t, f.team, solve.TeamID)
 	require.Equal(t, f.teamChallenge, solve.TeamChallengeID)
 	require.Equal(t, "Blue", solve.TeamName)
 	require.Equal(t, "easy", solve.Level)
-	require.Equal(t, 1, solve.AttachmentCount)
 	require.False(t, solve.HasLab)
 	require.NotNil(t, solve.FirstOpen)
 	require.True(t, solve.FirstOpen.Equal(opened), "the earliest open")
 	require.NotNil(t, solve.FirstFile)
 	require.Nil(t, solve.FirstHint)
-	require.Nil(t, solve.FirstVPN)
-	// The moderators team holds the same expected flag: two teams, one flag.
-	require.Equal(t, eventAnalyticsModel.FlagStatic, solve.Flag)
 
-	// A hint unlock and a VPN session show up as evidence.
+	// A hint unlock shows up as evidence.
 	hint := uuid.Must(uuid.NewV7())
 	rtExec(t, db, `INSERT INTO team_challenge_hint_unlocks (team_challenge_id, hint_id, event_id, event_team_id, event_challenge_id, unlocked_by, unlocked_at, cost) VALUES ($1, $2, $3, $4, $5, $6, $7, 0)`,
 		f.teamChallenge, hint, f.event, f.team, f.challenge, f.user, anStart.Add(time.Minute))
-	rtExec(t, db, `INSERT INTO event_vpn_sessions (id, event_id, team_id, user_id, client_name, started_at, ended_at, rx_min, rx_max, tx_min, tx_max)
-VALUES ($1, $2, $3, $4, 'p-x', $5, $6, 0, 10, 0, 10)`, uuid.Must(uuid.NewV7()), f.event, f.team, f.user, anStart.Add(2*time.Minute), anStart.Add(9*time.Minute))
 	facts, err = repo.IntegrityFacts(ctx, f.event)
 	require.NoError(t, err)
 	require.NotNil(t, facts.Solves[0].FirstHint)
-	require.NotNil(t, facts.Solves[0].FirstVPN)
-	require.True(t, facts.Solves[0].FirstVPN.Equal(anStart.Add(2*time.Minute)))
 
 	// A lab binding marks a lab task.
 	require.False(t, facts.Solves[0].HasLab)
@@ -156,64 +140,11 @@ VALUES ($1, $2, $3, $4, 'p-x', $5, $6, 0, 10, 0, 10)`, uuid.Must(uuid.NewV7()), 
 	require.NoError(t, err)
 	require.True(t, facts.Solves[0].HasLab)
 
-	// Different expected flags: dynamic.
-	rtExec(t, db, `UPDATE team_challenges SET expected_flag = 'ICE{other}' WHERE id = $1`, f.modChallenge)
-	facts, err = repo.IntegrityFacts(ctx, f.event)
-	require.NoError(t, err)
-	require.Equal(t, eventAnalyticsModel.FlagDynamic, facts.Solves[0].Flag)
-
 	// A hidden team is left out of every list.
 	rtExec(t, db, `UPDATE event_teams SET hidden = true WHERE id = $1`, f.team)
 	facts, err = repo.IntegrityFacts(ctx, f.event)
 	require.NoError(t, err)
 	require.Empty(t, facts.Solves)
-	require.Empty(t, facts.Attempts)
-	require.Empty(t, facts.Rejections)
-}
-
-// The organizer's "reviewed" note: only a team task of the event can be
-// reviewed; the note is replaced on a second save and removed with the solve.
-func TestEventAnalytics_SolveReviews(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	ctx := context.Background()
-	repo := eventAnalyticsRepo.New(db.Queries)
-	f := anSeed(t, db, "anreviews")
-	reviewer := mustSeedUser(t, db, "anreviews-owner@test.test")
-	otherEvent := anFixture{event: uuid.Must(uuid.NewV7())}
-
-	saved, err := repo.SaveSolveReview(ctx, f.event, uuid.Must(uuid.NewV7()), reviewer, "x", anStart)
-	require.NoError(t, err)
-	require.False(t, saved, "not a team task of the event")
-
-	saved, err = repo.SaveSolveReview(ctx, otherEvent.event, f.teamChallenge, reviewer, "x", anStart)
-	require.NoError(t, err)
-	require.False(t, saved, "a team task of another event")
-
-	saved, err = repo.SaveSolveReview(ctx, f.event, f.teamChallenge, reviewer, "first", anStart)
-	require.NoError(t, err)
-	require.True(t, saved)
-	saved, err = repo.SaveSolveReview(ctx, f.event, f.teamChallenge, reviewer, "second", anStart.Add(time.Hour))
-	require.NoError(t, err)
-	require.True(t, saved)
-	reviews, err := repo.SolveReviews(ctx, f.event)
-	require.NoError(t, err)
-	require.Len(t, reviews, 1)
-	require.Equal(t, "second", reviews[0].Note)
-	require.Equal(t, reviewer, reviews[0].ReviewedBy)
-	require.NotEmpty(t, reviews[0].ReviewedByName)
-	none, err := repo.SolveReviews(ctx, otherEvent.event)
-	require.NoError(t, err)
-	require.Empty(t, none)
-
-	deleted, err := repo.DeleteSolveReview(ctx, otherEvent.event, f.teamChallenge)
-	require.NoError(t, err)
-	require.False(t, deleted)
-	deleted, err = repo.DeleteSolveReview(ctx, f.event, f.teamChallenge)
-	require.NoError(t, err)
-	require.True(t, deleted)
-	deleted, err = repo.DeleteSolveReview(ctx, f.event, f.teamChallenge)
-	require.NoError(t, err)
-	require.False(t, deleted)
 }
 
 // cross_flag: a value equal to ANOTHER team's expected flag, not the team's
@@ -281,64 +212,6 @@ func TestEventAnalytics_IntegrityCrossFlags(t *testing.T) {
 	facts, err = repo.IntegrityFacts(ctx, f.event)
 	require.NoError(t, err)
 	require.Empty(t, facts.CrossFlags)
-}
-
-// Dismissals: a team task names the catalog task; scope event stays in the
-// event, scope exercise reaches other events that use the exercise; saving
-// twice is a no-op; a dismissal of another event cannot be removed.
-func TestEventAnalytics_IntegrityDismissals(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	ctx := context.Background()
-	repo := eventAnalyticsRepo.New(db.Queries)
-	f := anSeed(t, db, "andismiss")
-	other := anFixture{event: uuid.Must(uuid.NewV7())}
-	by := mustSeedUser(t, db, "andismiss-owner@test.test")
-
-	ok, err := repo.SaveDismissal(ctx, f.event, uuid.Must(uuid.NewV7()), eventAnalyticsModel.DismissEvent, eventAnalyticsModel.IntegrityTooFast, "", "", by, uuid.Must(uuid.NewV7()), anStart)
-	require.NoError(t, err)
-	require.False(t, ok, "not a team task of the event")
-	ok, err = repo.SaveDismissal(ctx, other.event, f.teamChallenge, eventAnalyticsModel.DismissEvent, eventAnalyticsModel.IntegrityTooFast, "", "", by, uuid.Must(uuid.NewV7()), anStart)
-	require.NoError(t, err)
-	require.False(t, ok, "a team task of another event")
-
-	for i := 0; i < 2; i++ {
-		ok, err = repo.SaveDismissal(ctx, f.event, f.teamChallenge, eventAnalyticsModel.DismissEvent, eventAnalyticsModel.IntegritySharedWrong, "ice{decoy}", "known", by, uuid.Must(uuid.NewV7()), anStart)
-		require.NoError(t, err)
-		require.True(t, ok)
-	}
-	list, err := repo.Dismissals(ctx, f.event)
-	require.NoError(t, err)
-	require.Len(t, list, 1, "the same dismissal twice is one")
-	require.Equal(t, eventAnalyticsModel.DismissEvent, list[0].Scope)
-	require.Equal(t, "ice{decoy}", list[0].Key)
-	require.NotEmpty(t, list[0].CreatedByName)
-	otherList, err := repo.Dismissals(ctx, other.event)
-	require.NoError(t, err)
-	require.Empty(t, otherList, "an event scope stays in the event")
-
-	// The exercise scope reaches every event that uses the exercise.
-	var exercise, task uuid.UUID
-	require.NoError(t, db.Pool.QueryRow(ctx, `SELECT ee.exercise_id, c.task_id FROM team_challenges tc JOIN event_challenges c ON c.id = tc.event_challenge_id
-JOIN event_exercises ee ON ee.id = c.event_exercise_id WHERE tc.id = $1`, f.teamChallenge).Scan(&exercise, &task))
-	ok, err = repo.SaveDismissal(ctx, f.event, f.teamChallenge, eventAnalyticsModel.DismissExercise, eventAnalyticsModel.IntegrityNoAccess, "", "", by, uuid.Must(uuid.NewV7()), anStart.Add(time.Minute))
-	require.NoError(t, err)
-	require.True(t, ok)
-	list, err = repo.Dismissals(ctx, f.event)
-	require.NoError(t, err)
-	require.Len(t, list, 2)
-	require.Equal(t, eventAnalyticsModel.DismissExercise, list[0].Scope, "newest first")
-	require.Equal(t, exercise, list[0].ExerciseID)
-	require.Equal(t, task, list[0].TaskID)
-
-	deleted, err := repo.DeleteDismissal(ctx, other.event, list[1].ID)
-	require.NoError(t, err)
-	require.False(t, deleted, "an event dismissal of another event")
-	deleted, err = repo.DeleteDismissal(ctx, f.event, list[1].ID)
-	require.NoError(t, err)
-	require.True(t, deleted)
-	deleted, err = repo.DeleteDismissal(ctx, f.event, list[1].ID)
-	require.NoError(t, err)
-	require.False(t, deleted)
 }
 
 // "Report": the ranking counts admitted, visible teams; the task table and the

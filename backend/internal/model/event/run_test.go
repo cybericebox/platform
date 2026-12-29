@@ -110,23 +110,12 @@ func TestUnpressedButtonEventNeverStarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pressed, err := l.WithRunWindow(res.Window)
+	part := eventModel.Stage{ID: stEventID, OpensAt: l.StartAt, ClosesAt: l.FinishAt, StartMode: eventModel.StartByButton}
+	pressed, err := l.WithParts([]eventModel.Stage{part.WithWindow(res.Window, at(3))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pressed.Status(res.T0.Add(-time.Second)) == eventModel.LifecycleStarted || pressed.Status(res.T0) != eventModel.LifecycleStarted {
 		t.Fatalf("the event starts at T0, not before: %v / %v", pressed.Status(res.T0.Add(-time.Second)), pressed.Status(res.T0))
-	}
-}
-
-func TestWithRunWindowMovesTheWithdrawalWithALaterEnd(t *testing.T) {
-	l := buttonLifecycle(t)
-	l.WithdrawAt = func() *time.Time { v := at(11); return &v }()
-	w := l.RunWindow()
-	end := at(12)
-	w.EndAt = &end
-	next, err := l.WithRunWindow(w)
-	if err != nil || !next.WithdrawAt.After(*next.FinishAt) {
-		t.Fatalf("withdrawal %v finish %v err=%v", next.WithdrawAt, next.FinishAt, err)
 	}
 }

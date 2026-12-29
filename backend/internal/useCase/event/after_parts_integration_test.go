@@ -198,6 +198,7 @@ func TestAfter_MovingATaskToAnotherPartIsChecked(t *testing.T) {
 
 func TestAfter_ChangingTheTeamsOfAPartIsChecked(t *testing.T) {
 	a := newAfterFixture(t).withActiveOther(t)
+	a.openingPart(t)
 	part := a.part(t, "Final", false, 0)
 	a.put(t, a.other, part)
 	require.NoError(t, a.setAfter(a.main, a.other))

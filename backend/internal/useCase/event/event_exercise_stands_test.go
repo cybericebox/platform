@@ -69,7 +69,7 @@ func newStandUpdateFixture(t *testing.T, started bool, stageOpensIn *time.Durati
 		stageID := uuid.Must(uuid.NewV7())
 		link.StageID = uuid.NullUUID{UUID: stageID, Valid: true}
 		q.EXPECT().GetEventStage(gomock.Any(), postgres.GetEventStageParams{ID: stageID, EventID: f.eventID}).Return(postgres.EventStage{ID: stageID, EventID: f.eventID, Name: "Day 2",
-			OpensAt: now.Add(*stageOpensIn), ClosesAt: now.Add(*stageOpensIn + time.Hour), CreatedAt: now, UpdatedAt: now}, nil).AnyTimes()
+			OpensAt: now.Add(*stageOpensIn), ClosesAt: pgtype.Timestamptz{Time: now.Add(*stageOpensIn + time.Hour), Valid: true}, CreatedAt: now, UpdatedAt: now}, nil).AnyTimes()
 	}
 	ev := startedEvent(f.eventID, now)
 	ev.InfrastructureAllowed = true

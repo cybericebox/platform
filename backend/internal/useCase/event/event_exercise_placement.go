@@ -22,6 +22,9 @@ type SetEventExercisePlacementInput struct {
 	// OpenAfterSeconds and CloseAfterSeconds are the relative times of the setting.
 	OpenAfterSeconds  *int32
 	CloseAfterSeconds *int32
+	// ShownBeforeOpen and KeptAfterClose: see eventExerciseModel.Showing; left out they stay.
+	ShownBeforeOpen *bool
+	KeptAfterClose  eventExerciseModel.OptionalBool
 	// After lists the big tasks this one comes after (it opens for a team once the team finished all of them); nil or
 	// empty: none.
 	After []uuid.UUID
@@ -36,7 +39,8 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 		return EventExerciseView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
 	placement := eventExerciseModel.Placement{SortOrder: in.SortOrder, Showing: eventExerciseModel.Showing{OpenMode: in.OpenMode, OpenAt: in.OpenAt,
-		OpenAfterSeconds: in.OpenAfterSeconds, CloseAt: in.CloseAt, CloseAfterSeconds: in.CloseAfterSeconds}, After: in.After}
+		OpenAfterSeconds: in.OpenAfterSeconds, CloseAt: in.CloseAt, CloseAfterSeconds: in.CloseAfterSeconds,
+		ShownBeforeOpen: in.ShownBeforeOpen, KeptAfterClose: in.KeptAfterClose}, After: in.After}
 	if err := placement.Validate(eventExerciseID); err != nil {
 		return EventExerciseView{}, err
 	}

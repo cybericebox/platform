@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -56,12 +57,28 @@ func savePrefilledAnswers(ctx context.Context, forms *eventFormRepo.Repository, 
 }
 
 // validatePrefill checks an entry's values against the form; ok=false means
-// the entry cannot carry them (no usable form, or a value of the wrong type).
-func validatePrefill(version *eventFormRepo.Version, values map[string]any) bool {
+// the entry cannot carry them (no usable form, a value of the wrong type, or one
+// that does not pass the check of its question, which field then names).
+func validatePrefill(version *eventFormRepo.Version, values map[string]any) (field string, ok bool) {
 	if len(values) == 0 {
-		return true
+		return "", true
 	}
-	return version != nil && version.Form.ValidatePartialAnswers(values) == nil
+	if version == nil || version.Form.ValidatePartialAnswers(values) != nil {
+		return "", false
+	}
+	if err := version.Form.CheckValues(values, nil); err != nil {
+		return checkedField(err), false
+	}
+	return "", true
+}
+
+// checkedField is the question an answer check refused, empty for other failures.
+func checkedField(err error) string {
+	var failed *eventFormModel.CheckFailedError
+	if errors.As(err, &failed) {
+		return failed.Key
+	}
+	return ""
 }
 
 // GetOwnParticipantFormAnswers returns the caller's stored registration

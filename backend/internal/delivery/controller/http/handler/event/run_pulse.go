@@ -11,6 +11,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
 )
 
@@ -21,6 +22,8 @@ type runPulseTeamsResponse struct {
 }
 
 type runPulseFailedStandResponse struct {
+	// Moderators: the team is the hidden team of the organisers.
+	Moderators    bool      `json:"Moderators"`
 	TeamID        uuid.UUID `json:"TeamID"`
 	TeamName      string    `json:"TeamName"`
 	ChallengeID   uuid.UUID `json:"ChallengeID"`
@@ -29,14 +32,6 @@ type runPulseFailedStandResponse struct {
 	ReasonCode string `json:"ReasonCode"`
 	// Device is what the reason names (the image of image_unavailable); empty otherwise.
 	Device string `json:"Device"`
-}
-
-type runPulseWrongAnswerResponse struct {
-	ChallengeID uuid.UUID `json:"ChallengeID"`
-	Name        string    `json:"Name"`
-	Answer      string    `json:"Answer"`
-	Teams       int64     `json:"Teams"`
-	Attempts    int64     `json:"Attempts"`
 }
 
 type runPulseStuckResponse struct {
@@ -78,10 +73,6 @@ type runPulseResponse struct {
 	FailedStandsTotal int                           `json:"FailedStandsTotal"`
 	// StandsAllowed: the caller may read the stands; without it FailedStands is empty and only the count stays.
 	StandsAllowed bool `json:"StandsAllowed"`
-	// AnswersAllowed: the caller may see answer texts; without it SameWrongAnswers is empty.
-	AnswersAllowed bool `json:"AnswersAllowed"`
-	// SameWrongAnswers: the same wrong answer from at least 3 teams to one task (at most 5 rows).
-	SameWrongAnswers []runPulseWrongAnswerResponse `json:"SameWrongAnswers"`
 	// Stuck: teams without a solve for 30 minutes that are quiet or keep failing (at most 10 rows); StuckTotal counts all.
 	Stuck      []runPulseStuckResponse `json:"Stuck"`
 	StuckTotal int                     `json:"StuckTotal"`
@@ -92,14 +83,13 @@ type runPulseResponse struct {
 	WaitingChecks *runPulseWaitingChecksResponse `json:"WaitingChecks,omitempty"`
 }
 
-// toRunPulseResponse: answers is the right to read answers (the texts of the same wrong answer); stands is the right to read the stands (the
-// teams, tasks and images of the failed machines): without it only the count of failed stands stays; decides is the right to decide on
-// forms (the answers that wait are shown to that person only).
-func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands, decides bool) runPulseResponse {
+// toRunPulseResponse: stands is the right to read the stands (the teams, tasks and images of the failed machines): without it only the
+// count of failed stands stays; decides is the right to decide on forms (the answers that wait are shown to that person only).
+func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, stands, decides bool) runPulseResponse {
 	out := runPulseResponse{
 		AsOf: v.AsOf, Teams: runPulseTeamsResponse{Active: v.Teams.Active, Total: v.Teams.Total}, Solves: v.Solves, LastSolveAt: v.LastSolveAt,
-		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, AnswersAllowed: answers, StandsAllowed: stands,
-		SameWrongAnswers: []runPulseWrongAnswerResponse{}, Stuck: make([]runPulseStuckResponse, 0, len(v.Stuck)), StuckTotal: v.StuckTotal,
+		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, StandsAllowed: stands,
+		Stuck: make([]runPulseStuckResponse, 0, len(v.Stuck)), StuckTotal: v.StuckTotal,
 		Unopened: make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
 	}
 	if decides {
@@ -113,12 +103,7 @@ func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands, d
 		if !stands {
 			break
 		}
-		out.FailedStands = append(out.FailedStands, runPulseFailedStandResponse{TeamID: s.TeamID, TeamName: s.TeamName, ChallengeID: s.ChallengeID, ChallengeName: s.ChallengeName, ReasonCode: s.ReasonCode, Device: s.Device})
-	}
-	if answers {
-		for _, a := range v.SameWrongAnswers {
-			out.SameWrongAnswers = append(out.SameWrongAnswers, runPulseWrongAnswerResponse{ChallengeID: a.ChallengeID, Name: a.Name, Answer: a.Answer, Teams: a.Teams, Attempts: a.Attempts})
-		}
+		out.FailedStands = append(out.FailedStands, runPulseFailedStandResponse{Moderators: usertext.IsOrganisersTeam(s.TeamName), TeamID: s.TeamID, TeamName: s.TeamName, ChallengeID: s.ChallengeID, ChallengeName: s.ChallengeName, ReasonCode: s.ReasonCode, Device: s.Device})
 	}
 	for _, s := range v.Stuck {
 		out.Stuck = append(out.Stuck, runPulseStuckResponse{TeamID: s.TeamID, Name: s.Name, WrongAttempts: s.WrongAttempts, MinutesWithoutSolve: s.MinutesWithoutSolve, LastActivityAt: s.LastActivityAt})
@@ -144,7 +129,7 @@ func (h *Handler) mayDecideOnForms(ctx *gin.Context, eventID, userID uuid.UUID) 
 
 // getRunPulse godoc
 // @Summary What is happening in the running event, in one read
-// @Description Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).
+// @Description Teams active and total, solves, failed machines, stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
@@ -158,11 +143,6 @@ func (h *Handler) getRunPulse(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 	if !ok {
 		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	err := h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView)
-	if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
-		response.AbortWithError(ctx, err)
 		return
 	}
 	standsErr := h.requireRight(ctx, eventID, claims.UserID, rights.EventLabsView)
@@ -181,5 +161,5 @@ func (h *Handler) getRunPulse(ctx *gin.Context) {
 		response.AbortWithError(ctx, decideErr)
 		return
 	}
-	response.AbortWithData(ctx, toRunPulseResponse(v, err == nil, standsErr == nil, decides))
+	response.AbortWithData(ctx, toRunPulseResponse(v, standsErr == nil, decides))
 }

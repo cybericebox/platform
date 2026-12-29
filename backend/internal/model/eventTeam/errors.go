@@ -6,7 +6,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 )
 
-// EventTeamObjectCode — next free detail code: 25
+// EventTeamObjectCode — next free detail code: 29
 var (
 	ErrEventTeamIdentityInvalid = err.ErrInvalidData.WithObjectCode(model.EventTeamObjectCode).
 					WithMessage("Event team event and captain identifiers are required").WithDetailCode(1)
@@ -27,7 +27,7 @@ var (
 	ErrEventTeamExists = err.ErrObjectExists.WithObjectCode(model.EventTeamObjectCode).
 				WithMessage("Event team already exists").WithDetailCode(9)
 	ErrEventTeamRosterLocked = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
-					WithMessage("Team roster is frozen after the event start; only a moderator can change it").WithDetailCode(10)
+					WithMessage("Team roster is frozen after the event start; only an organizer can change it").WithDetailCode(10)
 	ErrEventTeamCaptainMustTransfer = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
 					WithMessage("Team captain must transfer captaincy before leaving").WithDetailCode(11)
 	ErrEventTeamFieldsInvalid = err.ErrInvalidData.WithObjectCode(model.EventTeamObjectCode).
@@ -44,18 +44,27 @@ var (
 						WithMessage("The join link expiry is invalid").WithDetailCode(17)
 	ErrEventTeamStaffFieldsInvalid = err.ErrInvalidData.WithObjectCode(model.EventTeamObjectCode).
 					WithMessage("Staff-only fields are invalid").WithDetailCode(18)
+	// ErrEventTeamAnswerCheck: an answer does not pass the check of its question (participant DetailField names it).
+	ErrEventTeamAnswerCheck = err.ErrInvalidData.WithObjectCode(model.EventTeamObjectCode).
+				WithMessage("An answer does not pass the check of its question").WithDetailCode(28)
 	ErrEventTeamModeratorsLocked = err.ErrForbidden.WithObjectCode(model.EventTeamObjectCode).
-					WithMessage("The moderators team is always hidden and cannot be changed").WithDetailCode(19)
+					WithMessage("The organizers team is always hidden and cannot be changed").WithDetailCode(19)
 	ErrEventTeamSwitchLocked = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
-					WithMessage("The team is formed: its members cannot move to another team").WithDetailCode(20)
+					WithMessage("The team roster is locked: its members cannot move to another team").WithDetailCode(20)
 	ErrEventTeamFormed = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
-				WithMessage("The team is formed: its roster is closed").WithDetailCode(21)
+				WithMessage("The team roster is locked").WithDetailCode(21)
 	ErrEventTeamBelowMinimum = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
-					WithMessage("The team has fewer members than the event minimum and cannot be formed").WithDetailCode(22)
+					WithMessage("The team has fewer members than the event minimum and cannot lock its roster").WithDetailCode(22)
+	// ErrEventTeamAboveMaximum: a team larger than the maximum cannot confirm its roster.
+	ErrEventTeamAboveMaximum = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
+					WithMessage("The team has more members than the event maximum and cannot lock its roster").WithDetailCode(27)
+	// ErrEventTeamRosterChanged: the numbers the organizer was asked about are no longer true.
+	ErrEventTeamRosterChanged = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
+					WithMessage("The teams changed since the question: look again").WithDetailCode(29)
 	ErrEventTeamNotFormed = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
-				WithMessage("The team is not formed yet: tasks and laboratories open after the captain confirms the roster").WithDetailCode(23)
+				WithMessage("The team roster is not locked yet: tasks and laboratories open after the captain locks it").WithDetailCode(23)
 	ErrEventTeamLeaveLocked = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
-				WithMessage("The team is formed: a member cannot leave it on their own, ask the captain or the organizers").WithDetailCode(24)
+				WithMessage("The team roster is locked: a member cannot leave on their own, ask the captain or the organizers").WithDetailCode(24)
 	// ErrEventTeamStanding: the jury suspended or excluded the team: it cannot answer or open hints now.
 	// ErrEventTeamExcluded: an excluded team stays hidden until the jury revises the decision.
 	ErrEventTeamExcluded = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).

@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +28,9 @@ type LiveScreenSummaryView struct {
 	ID       uuid.UUID
 	Name     string
 	Position int32
+	Format   eventContentModel.LiveScreenFormat
+	// Standard is the «results page» screen (never deleted); Shown the one participants see.
+	Standard, Published, Shown bool
 	// Version is the published layout version the open screens poll for.
 	Version   int64
 	HasDraft  bool
@@ -47,13 +51,15 @@ type LiveScreenEditorView struct {
 // screen (its published layout and draft); Layout starts from a template the
 // editor sends (published as is, without a draft); neither = the default.
 type CreateLiveScreenInput struct {
-	Name     string
+	Name string
+	// Format: empty = rating, or the copied screen's.
+	Format   string
 	CopyFrom *uuid.UUID
 	Layout   *eventContentModel.LiveLayout
 }
 
 func toLiveScreenSummary(display eventContentModel.LiveDisplay) LiveScreenSummaryView {
-	return LiveScreenSummaryView{ID: display.ID, Name: display.Name, Position: display.Position, Version: display.Layout.Version, HasDraft: display.Draft != nil, UpdatedAt: display.UpdatedAt}
+	return LiveScreenSummaryView{ID: display.ID, Name: display.Name, Position: display.Position, Format: display.Format, Standard: display.Standard, Published: display.Published, Shown: display.Shown, Version: display.Layout.Version, HasDraft: display.Draft != nil, UpdatedAt: display.UpdatedAt}
 }
 
 func toLiveScreenEditor(display eventContentModel.LiveDisplay) LiveScreenEditorView {
@@ -162,6 +168,10 @@ func (u *EventUseCase) CreateLiveScreen(ctx context.Context, eventID uuid.UUID, 
 	if in.CopyFrom != nil && in.Layout != nil {
 		return LiveScreenSummaryView{}, eventContentModel.ErrLiveLayoutInvalid.WithError(errors.New("a new screen copies a screen or takes a layout, not both")).Err()
 	}
+	format, err := eventContentModel.ParseLiveScreenFormat(in.Format)
+	if err != nil {
+		return LiveScreenSummaryView{}, err
+	}
 	name := ""
 	// A blank name is no name: the default "Screen N" name.
 	if strings.TrimSpace(in.Name) != "" {
@@ -182,16 +192,18 @@ func (u *EventUseCase) CreateLiveScreen(ctx context.Context, eventID uuid.UUID, 
 		template = &layout
 	}
 	var created eventContentModel.LiveDisplay
-	err := u.withLiveScreenLock(ctx, eventID, func(txCtx context.Context, repo *liveScreenRepo.Repository) error {
+	err = u.withLiveScreenLock(ctx, eventID, func(txCtx context.Context, repo *liveScreenRepo.Repository) error {
 		existing, err := repo.ListDisplays(txCtx, eventID)
 		if err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to list live screens").Err()
 		}
+		// The standard screen is beside the limit and the numbering.
+		existing = slices.DeleteFunc(existing, func(d eventContentModel.LiveDisplay) bool { return d.Standard })
 		if len(existing) >= eventContentModel.LiveDisplaysMax {
 			return eventContentModel.ErrLiveScreenLimit.Err()
 		}
 		now := time.Now().UTC()
-		display := eventContentModel.LiveDisplay{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Name: name, Layout: eventContentModel.DefaultLiveLayout(), CreatedAt: now}
+		display := eventContentModel.LiveDisplay{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Name: name, Format: format, Layout: eventContentModel.DefaultLiveLayout(), CreatedAt: now}
 		if display.Name == "" {
 			display.Name = eventContentModel.DefaultLiveDisplayName(existing)
 		}
@@ -204,6 +216,9 @@ func (u *EventUseCase) CreateLiveScreen(ctx context.Context, eventID uuid.UUID, 
 				return err
 			}
 			display.Layout, display.Draft = source.Layout, source.Draft
+			if in.Format == "" {
+				display.Format = source.Format
+			}
 		}
 		if created, err = repo.CreateDisplay(txCtx, display); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to create live screen").Err()
@@ -280,21 +295,21 @@ func (u *EventUseCase) ReorderLiveScreens(ctx context.Context, eventID uuid.UUID
 }
 
 // DeleteLiveScreen removes a screen and its link (its URL stops working at
-// once); the last screen of the event stays.
+// once); the standard screen and the one participants see stay.
 func (u *EventUseCase) DeleteLiveScreen(ctx context.Context, eventID, screenID uuid.UUID) error {
 	if screenID == uuid.Nil {
 		return eventContentModel.ErrLiveScreenNotFound.Err()
 	}
 	err := u.withLiveScreenAndPagesLock(ctx, eventID, func(txCtx context.Context, repo *liveScreenRepo.Repository, pagesRepo *eventContentRepo.Repository) error {
-		count, err := repo.CountDisplays(txCtx, eventID)
+		display, err := getLiveDisplay(txCtx, repo, eventID, screenID)
 		if err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to count live screens").Err()
-		}
-		if _, err = getLiveDisplay(txCtx, repo, eventID, screenID); err != nil {
 			return err
 		}
-		if count <= 1 {
-			return eventContentModel.ErrLiveScreenLast.Err()
+		if display.Standard {
+			return eventContentModel.ErrLiveScreenStandard.Err()
+		}
+		if display.Shown {
+			return eventContentModel.ErrLiveScreenShown.Err()
 		}
 		// A page whose results block shows this screen (published or draft)
 		// would be left with an empty block: refuse and name the pages.
@@ -320,6 +335,47 @@ func (u *EventUseCase) DeleteLiveScreen(ctx context.Context, eventID, screenID u
 	}
 	u.liveScreenTokens.invalidate()
 	return nil
+}
+
+// ShowLiveScreenToParticipants moves the «participants see it» mark to a published screen: the results page reads it
+// at once.
+func (u *EventUseCase) ShowLiveScreenToParticipants(ctx context.Context, eventID, screenID uuid.UUID) ([]LiveScreenSummaryView, error) {
+	now := time.Now().UTC()
+	err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if err := tx.liveScreens.LockEvent(txCtx, eventID); err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) {
+				return eventModel.ErrEventNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to lock event live screens").Err()
+		}
+		display, err := getLiveDisplay(txCtx, tx.liveScreens, eventID, screenID)
+		if err != nil {
+			return err
+		}
+		if !display.Published {
+			return eventContentModel.ErrLiveScreenUnpublished.Err()
+		}
+		if display.Shown {
+			return nil
+		}
+		shown, err := tx.liveScreens.ShowDisplay(txCtx, eventID, display.ID, now)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to show the live screen to participants").Err()
+		}
+		if !shown {
+			return eventContentModel.ErrLiveScreenUnpublished.Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionResultsScreenShown,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: display.ID, ObjectLabel: display.Name})
+	})
+	if err != nil {
+		return nil, err
+	}
+	u.resultsCache.forget(eventID)
+	if err = u.announceScoreboardReload(ctx, eventID, now); err != nil {
+		return nil, err
+	}
+	return u.ListLiveScreens(ctx, eventID, false)
 }
 
 // SaveLiveLayoutDraft stores the screen's editor layout without publishing it.

@@ -7,12 +7,33 @@ import (
 
 // Texts of events: invitation results, roles, preview values, defaults.
 
+// The banner of a results freeze for which the organiser wrote no text (the site's scoreboard.frozenDefaultMessage).
+const (
+	FreezeBanner   = "Результати заморожено. Оновлені результати зʼявляться після підбиття підсумків."
+	FreezeBannerEn = "Results are frozen. Updated results will appear after the results are finalized."
+)
+
+// PublicationMissing names, for the notice to the organisers, what keeps a publication waiting.
+var PublicationMissing = map[string]string{ //nolint:gochecknoglobals // a constant table
+	"copy_unchecked":       "скопійований захід ще не перевірено",
+	"participation":        "не вибрано тип участі",
+	"landing_missing":      "немає головної сторінки",
+	"challenges_none":      "немає жодного модуля",
+	"challenges_blocked":   "є модулі з інфраструктурою, а її вимкнено",
+	"challenges_hidden":    "є приховані завдання",
+	"challenges_not_shown": "для частини модулів не вибрано показ",
+	"agreement_empty":      "сторінка, з якою треба погодитися, порожня",
+	"resources":            "не заброньовано ресурси",
+	"stands":               "лабораторії недоступні",
+}
+
 // Results of one invitation entry.
 const (
 	InvitationFieldsInvalid      = "Некоректні значення полів анкети"
 	InvitationEmailInvalid       = "Некоректна адреса електронної пошти"
 	InvitationAlreadyParticipant = "Уже бере участь або подав заявку"
-	InvitationStaff              = "Власник і модератори заходу не беруть участі як учасники"
+	InvitationExcluded           = "Виключення за рішенням журі"
+	InvitationStaff              = "Власник і організатори заходу не беруть участі як учасники"
 	InvitationFailed             = "Не вдалося надіслати запрошення"
 )
 
@@ -38,8 +59,8 @@ const (
 	PreviewTeamName        = "Назва команди"
 )
 
-// ModeratorsTeamName is the team name shown for the moderators' own team.
-const ModeratorsTeamName = "Команда модераторів"
+// ModeratorsTeamName is the name shown for the hidden team of the organisers (event_team_public_name says the same).
+const ModeratorsTeamName = "Команда організаторів"
 
 // UngroupedChallenges is the category of a solve whose module is gone (participation page).
 const UngroupedChallenges = "Інші"

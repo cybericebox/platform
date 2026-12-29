@@ -17,6 +17,7 @@ import (
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	"github.com/gofrs/uuid"
 )
 
@@ -268,11 +269,7 @@ func (u *ExerciseUseCase) commitArchiveRead(ctx context.Context, actor Actor, in
 	// fails the import with nothing left behind (the pending archive images are not references and are not looked up).
 	pinDeadline := time.Now().Add(importPinBudget)
 	for i := range staged {
-		scope, scopeErr := u.importImageScope(ctx, in.OwnerEventID, choices[staged[i].ItemKey])
-		if scopeErr != nil {
-			return ArchiveImportStart{}, importItemError(scopeErr, staged[i].ItemKey, "target")
-		}
-		if err = u.pinImportImages(ctx, pinDeadline, scope, staged[i].Versions); err != nil {
+		if err = u.pinImportImages(ctx, pinDeadline, staged[i].Versions); err != nil {
 			return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
 		}
 	}
@@ -439,7 +436,7 @@ func (u *ExerciseUseCase) storeStagedNewImport(ctx context.Context, q CatalogRep
 	}
 	var created exerciseModel.Exercise
 	for attempt := 0; attempt < 100; attempt++ {
-		name := importedName(source.Name, attempt)
+		name := importedName(usertext.Language(ctx), source.Name, attempt)
 		var entity exerciseModel.Exercise
 		var err error
 		if eventID == nil {

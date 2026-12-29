@@ -47,7 +47,7 @@ const copyEventChallenge = `-- name: CopyEventChallenge :exec
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
                               scoring_mode, dynamic_algorithm, dynamic_min_percent,
                               dynamic_floor_at_percent, hints, hint_costs, max_flag_attempts, task_type, points_manual)
-SELECT $1, $2, src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, $3,
+SELECT $1, $2, src.task_id, src.order_index, src.points, src.hints_enabled, src.published, src.snapshot, $3,
        src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
        src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
@@ -62,7 +62,8 @@ type CopyEventChallengeParams struct {
 }
 
 // A board challenge copied into another event's set: same task, order, points, scoring, hints and attempt limit; the
-// copy is not published and has no team copies, attempts or solves.
+// copy has no team copies, attempts or solves. Whether participants see it is decided by when its set shows; nothing
+// publishes a task later, so the mark is copied as it is.
 func (q *Queries) CopyEventChallenge(ctx context.Context, arg CopyEventChallengeParams) error {
 	_, err := q.db.Exec(ctx, copyEventChallenge,
 		arg.NewID,
@@ -173,6 +174,23 @@ WHERE event_challenge_id = ANY ($1::uuid[])
 func (q *Queries) DeleteTeamChallengesForChallenges(ctx context.Context, ids []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteTeamChallengesForChallenges, ids)
 	return err
+}
+
+const eventTasksUseTimeDecay = `-- name: EventTasksUseTimeDecay :one
+SELECT EXISTS (SELECT 1
+               FROM event_challenges ec
+                        JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+               WHERE ee.event_id = $1
+                 AND ee.status = 0
+                 AND ec.scoring_mode = 3)
+`
+
+// Whether a task of a connected set is scored by time on its own; such a task needs the end of the last part.
+func (q *Queries) EventTasksUseTimeDecay(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, eventTasksUseTimeDecay, eventID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const getEventChallengeAccess = `-- name: GetEventChallengeAccess :one
@@ -299,6 +317,8 @@ WITH challenges AS (
     JOIN events e ON e.id = ee.event_id
     WHERE ee.event_id = $1
       AND ec.task_type <> 6
+      -- the tasks a module's setting hides now are not counted
+      AND NOT ec.id = ANY (COALESCE($2::uuid[], '{}'))
 ), solves AS (
     SELECT count(DISTINCT tc.event_challenge_id)::bigint AS solved_challenge_count,
            count(*)::bigint AS solve_count
@@ -307,8 +327,9 @@ WITH challenges AS (
     JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published
     JOIN event_teams team ON team.id = tc.event_team_id
     WHERE tc.event_id = $1
+      AND NOT ec.id = ANY (COALESCE($2::uuid[], '{}'))
       AND event_team_visible(team.hidden, team.moderators, team.event_id, team.individual, team.admitted_manually, team.admission_locked, team.member_count)
-      AND ($2::timestamptz IS NULL OR solved.solved_at < $2::timestamptz)
+      AND ($3::timestamptz IS NULL OR solved.solved_at < $3::timestamptz)
 )
 SELECT challenges.challenge_count,
        challenges.published_challenge_count,
@@ -322,6 +343,7 @@ CROSS JOIN solves
 
 type GetEventContentStatisticsParams struct {
 	EventID uuid.UUID          `json:"event_id"`
+	Hidden  []uuid.UUID        `json:"hidden"`
 	Cutoff  pgtype.Timestamptz `json:"cutoff"`
 }
 
@@ -341,7 +363,7 @@ type GetEventContentStatisticsRow struct {
 // published_max_points sums each published task's top value: its own points (the maximum in every scoring mode) and
 // the bonus of the first place where the task gives one.
 func (q *Queries) GetEventContentStatistics(ctx context.Context, arg GetEventContentStatisticsParams) (GetEventContentStatisticsRow, error) {
-	row := q.db.QueryRow(ctx, getEventContentStatistics, arg.EventID, arg.Cutoff)
+	row := q.db.QueryRow(ctx, getEventContentStatistics, arg.EventID, arg.Hidden, arg.Cutoff)
 	var i GetEventContentStatisticsRow
 	err := row.Scan(
 		&i.ChallengeCount,

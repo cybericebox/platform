@@ -19,6 +19,35 @@ VALUES (sqlc.arg(event_id), sqlc.arg(user_id), 1, sqlc.arg(created_at), sqlc.arg
 ON CONFLICT (event_id, user_id) DO NOTHING
 RETURNING *;
 
+-- name: ReaddEventParticipant :one
+-- The organiser adds again somebody who was removed, was refused or left: the row is pending once more, like a new one, and the
+-- ordinary addition seats it. What the person has done stays (answers, attempts, the agreement with the rules). No row for a
+-- person the jury excluded: only a revision of that decision brings them back.
+UPDATE event_participants p
+SET status                        = 1,
+    invited                       = true,
+    invited_by                    = sqlc.arg(invited_by),
+    invited_team_id               = sqlc.narg(invited_team_id)::uuid,
+    invited_to_team               = sqlc.narg(invited_team_id)::uuid IS NOT NULL,
+    decided_at                    = NULL,
+    decided_by                    = NULL,
+    invitation_sent_at            = NULL,
+    invitation_expired_notified_at = NULL,
+    team_id                       = NULL,
+    team_role                     = NULL
+WHERE p.event_id = sqlc.arg(event_id)
+  AND p.user_id = sqlc.arg(user_id)
+  AND p.status = 3
+  AND NOT EXISTS (SELECT 1
+                  FROM (SELECT DISTINCT ON (d.case_id) d.outcome, d.target_user_id
+                        FROM fair_play_case_decisions d
+                                 JOIN fair_play_cases c ON c.id = d.case_id
+                        WHERE c.event_id = sqlc.arg(event_id)
+                        ORDER BY d.case_id, d.decided_at DESC, d.id DESC) latest
+                  WHERE latest.outcome = 5
+                    AND latest.target_user_id = sqlc.arg(user_id))
+RETURNING p.*;
+
 -- name: UpdateEventParticipant :execrows
 UPDATE event_participants
 SET status     = $3,
@@ -84,8 +113,8 @@ WHERE event_id = sqlc.arg(event_id)
 -- search '' means no text filter; otherwise it matches name, email or pseudonym.
 -- field_filters is a JSON array of answer filters (event_answer_matches).
 SELECT participant.*,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        event_participant_public_name(participant.event_id, participant.user_id)::text AS display_name,
        COALESCE(team.hidden, false)::boolean                                            AS team_hidden,
@@ -93,7 +122,8 @@ SELECT participant.*,
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
        COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
-       COALESCE(mail.state, '')::text                                                   AS invitation_mail
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail,
+       COALESCE(participant.status = 2 AND team.captain_id = participant.user_id, false)::boolean AS captain
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
@@ -110,6 +140,7 @@ FROM event_participants participant
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN t.status = 'skipped' THEN 'skipped'
                                         WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
@@ -121,18 +152,18 @@ FROM event_participants participant
                                                         ORDER BY nd.created_at DESC
                                                         LIMIT 1) d ON true
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
-                   ON participant.invited AND participant.status = 1
+                   ON event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
   AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR (sqlc.arg(kind)::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR (sqlc.arg(kind)::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND (sqlc.arg(search)::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT sqlc.arg(hide_emails)::boolean AND person.email ILIKE '%' || sqlc.arg(search)::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || sqlc.arg(search)::text || '%')
     OR COALESCE(participant.pseudonym, '') ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (jsonb_array_length(sqlc.arg(field_filters)::jsonb) = 0
     OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), sqlc.arg(field_filters)::jsonb))
@@ -151,12 +182,12 @@ WHERE participant.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR (sqlc.arg(kind)::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR (sqlc.arg(kind)::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND (sqlc.arg(search)::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT sqlc.arg(hide_emails)::boolean AND person.email ILIKE '%' || sqlc.arg(search)::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || sqlc.arg(search)::text || '%')
     OR COALESCE(participant.pseudonym, '') ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (jsonb_array_length(sqlc.arg(field_filters)::jsonb) = 0
     OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), sqlc.arg(field_filters)::jsonb));
@@ -167,8 +198,8 @@ WHERE participant.event_id = sqlc.arg(event_id)::uuid
 -- (the same state the list shows as InvitationMail).
 SELECT count(*) FILTER (WHERE participant.status = 2)                                              AS participants,
        count(*) FILTER (WHERE NOT participant.invited AND participant.status = 1)                  AS applications,
-       count(*) FILTER (WHERE participant.invited AND participant.status = 1)                      AS invitations,
-       count(*) FILTER (WHERE participant.invited AND participant.status = 1 AND person.status = 'incomplete') AS not_registered,
+       count(*) FILTER (WHERE event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))                      AS invitations,
+       count(*) FILTER (WHERE event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) AND person.status = 'incomplete') AS not_registered,
        count(*) FILTER (WHERE mail.state = 'failed')                                               AS mail_failed
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
@@ -182,6 +213,7 @@ FROM event_participants participant
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN t.status = 'skipped' THEN 'skipped'
                                         WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
@@ -193,7 +225,7 @@ FROM event_participants participant
                                                         ORDER BY nd.created_at DESC
                                                         LIMIT 1) d ON true
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
-                   ON participant.invited AND participant.status = 1
+                   ON event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
 WHERE participant.event_id = sqlc.arg(event_id)::uuid;
 
 -- name: SetEventParticipantPseudonym :execrows
@@ -214,21 +246,28 @@ WHERE event_participants.event_id = sqlc.arg(event_id)
                          = lower(regexp_replace(btrim(sqlc.narg(pseudonym)::text), '\s+', ' ', 'g'))));
 
 -- name: DeleteEventParticipantInvitation :execrows
--- Revoke/decline: only a still pending invitation disappears.
+-- Revoke/decline: only a person added and not answered yet disappears.
 DELETE
 FROM event_participants
 WHERE event_id = sqlc.arg(event_id)
   AND user_id = sqlc.arg(user_id)
-  AND invited
-  AND status = 1;
+  AND event_participant_unanswered(invited, status, confirmed_at);
 
 -- name: MarkEventParticipantInvitationSent :execrows
 UPDATE event_participants
 SET invitation_sent_at = sqlc.arg(sent_at)
 WHERE event_id = sqlc.arg(event_id)
   AND user_id = sqlc.arg(user_id)
-  AND invited
-  AND status = 1;
+  AND event_participant_unanswered(invited, status, confirmed_at);
+
+-- name: MarkEventParticipantConfirmed :execrows
+-- The first time an approved participant agreed with the rules (or came in, when there are none).
+UPDATE event_participants
+SET confirmed_at = sqlc.arg(confirmed_at)
+WHERE event_id = sqlc.arg(event_id)
+  AND user_id = sqlc.arg(user_id)
+  AND status = 2
+  AND confirmed_at IS NULL;
 
 -- name: CountPendingTeamInvitations :one
 SELECT count(*)
@@ -243,8 +282,8 @@ SELECT participant.team_id::uuid AS team_id,
        participant.user_id,
        participant.team_role,
        participant.pseudonym,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        presence.last_seen_at                                                           AS last_seen_at,
        COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at
@@ -261,8 +300,8 @@ SELECT participant.invited_team_id::uuid AS team_id,
        participant.user_id,
        participant.created_at,
        participant.invitation_sent_at,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
@@ -322,8 +361,8 @@ WHERE event_id = sqlc.arg(event_id)
 -- filters is a JSON array for event_answers_match_all and sort_key is a
 -- document key sorted by event_list_sort_value.
 SELECT participant.*,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        event_participant_public_name(participant.event_id, participant.user_id)::text AS display_name,
        COALESCE(team.hidden, false)::boolean                                            AS team_hidden,
@@ -331,7 +370,8 @@ SELECT participant.*,
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
        COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
-       COALESCE(mail.state, '')::text                                                   AS invitation_mail
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail,
+       COALESCE(participant.status = 2 AND team.captain_id = participant.user_id, false)::boolean AS captain
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
@@ -348,6 +388,7 @@ FROM event_participants participant
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN t.status = 'skipped' THEN 'skipped'
                                         WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
@@ -359,7 +400,7 @@ FROM event_participants participant
                                                         ORDER BY nd.created_at DESC
                                                         LIMIT 1) d ON true
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
-                   ON participant.invited AND participant.status = 1
+                   ON event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
          -- The address as the caller sees it: masked like dispatch.MaskEmail for an observer (hide_emails), so the
          -- columns that hold it filter and sort by what the screen shows.
          CROSS JOIN LATERAL (SELECT CASE
@@ -373,8 +414,8 @@ FROM event_participants participant
                                     || jsonb_build_object(
                                         -- A pending invitation is known by the address the organizer typed only:
                                         -- the profile name of an invited account is not theirs to search or sort by.
-                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN listed_email.value
-                                                      ELSE COALESCE(NULLIF(btrim(person.first_name || ' ' || person.last_name), ''),
+                                        '@name', CASE WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN listed_email.value
+                                                      ELSE COALESCE(NULLIF(btrim(concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name))), ''),
                                                                     NULLIF(event_participant_public_name(participant.event_id, participant.user_id), ''),
                                                                     listed_email.value) END,
                                         '@email', listed_email.value,
@@ -391,19 +432,48 @@ FROM event_participants participant
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
-                                        '@lastLab', lab.at) AS doc) listed
+                                        '@lastLab', lab.at,
+                                        -- The page of people filters by what a person is, by having a team, and by
+                                        -- «needs attention»: an application, an invitation whose letter did not go or
+                                        -- that waits for more than a day, a team that is short of people.
+                                        '@state', CASE WHEN participant.status = 2 THEN 'member'
+                                                       WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN 'invited'
+                                                       ELSE 'application' END,
+                                        '@inTeam', CASE WHEN (CASE WHEN participant.invited AND participant.status = 1
+                                                                      THEN participant.invited_team_id
+                                                                  ELSE participant.team_id END) IS NULL THEN 'none' ELSE 'in' END,
+                                        '@attention', (participant.status <> 2 AND NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
+                                            OR (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
+                                                AND (participant.invitation_sent_at IS NULL
+                                                    OR participant.invitation_sent_at < now() - interval '24 hours'
+                                                    OR EXISTS (SELECT 1
+                                                               FROM notification_dispatches nd
+                                                                        JOIN notification_dispatch_targets target ON target.dispatch_id = nd.id AND target.channel = 'email'
+                                                               WHERE nd.scope_event_id = participant.event_id
+                                                                 AND nd.recipient_user_id = participant.user_id
+                                                                 AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                                 AND target.status = 'error')))
+                                            OR EXISTS (SELECT 1
+                                                       FROM event_teams short
+                                                       WHERE short.id = CASE WHEN participant.invited AND participant.status = 1
+                                                                                 THEN participant.invited_team_id
+                                                                             ELSE participant.team_id END
+                                                         AND NOT short.admitted_manually
+                                                         AND NOT event_team_admitted(short.event_id, short.individual, short.admitted_manually,
+                                                                                     short.admission_locked, short.member_count))) AS doc) listed
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
   AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR (sqlc.arg(kind)::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR (sqlc.arg(kind)::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND (sqlc.arg(search)::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT sqlc.arg(hide_emails)::boolean AND person.email ILIKE '%' || sqlc.arg(search)::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
-    OR COALESCE(participant.pseudonym, '') ILIKE '%' || sqlc.arg(search)::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || sqlc.arg(search)::text || '%')
+    OR COALESCE(participant.pseudonym, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR COALESCE(listed.doc ->> '@teamName', '') ILIKE '%' || sqlc.arg(search)::text || '%')
   AND event_answers_match_all(listed.doc, sqlc.arg(filters)::jsonb)
 ORDER BY CASE WHEN sqlc.arg(sort_dir)::text = 'asc' THEN event_list_sort_value(listed.doc, sqlc.arg(sort_key)::text) END ASC NULLS LAST,
          CASE WHEN sqlc.arg(sort_dir)::text = 'desc' THEN event_list_sort_value(listed.doc, sqlc.arg(sort_key)::text) END DESC NULLS LAST,
@@ -432,8 +502,8 @@ FROM event_participants participant
                                     || jsonb_build_object(
                                         -- A pending invitation is known by the address the organizer typed only:
                                         -- the profile name of an invited account is not theirs to search or sort by.
-                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN listed_email.value
-                                                      ELSE COALESCE(NULLIF(btrim(person.first_name || ' ' || person.last_name), ''),
+                                        '@name', CASE WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN listed_email.value
+                                                      ELSE COALESCE(NULLIF(btrim(concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name))), ''),
                                                                     NULLIF(event_participant_public_name(participant.event_id, participant.user_id), ''),
                                                                     listed_email.value) END,
                                         '@email', listed_email.value,
@@ -450,19 +520,48 @@ FROM event_participants participant
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
-                                        '@lastLab', lab.at) AS doc) listed
+                                        '@lastLab', lab.at,
+                                        -- The page of people filters by what a person is, by having a team, and by
+                                        -- «needs attention»: an application, an invitation whose letter did not go or
+                                        -- that waits for more than a day, a team that is short of people.
+                                        '@state', CASE WHEN participant.status = 2 THEN 'member'
+                                                       WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN 'invited'
+                                                       ELSE 'application' END,
+                                        '@inTeam', CASE WHEN (CASE WHEN participant.invited AND participant.status = 1
+                                                                      THEN participant.invited_team_id
+                                                                  ELSE participant.team_id END) IS NULL THEN 'none' ELSE 'in' END,
+                                        '@attention', (participant.status <> 2 AND NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
+                                            OR (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
+                                                AND (participant.invitation_sent_at IS NULL
+                                                    OR participant.invitation_sent_at < now() - interval '24 hours'
+                                                    OR EXISTS (SELECT 1
+                                                               FROM notification_dispatches nd
+                                                                        JOIN notification_dispatch_targets target ON target.dispatch_id = nd.id AND target.channel = 'email'
+                                                               WHERE nd.scope_event_id = participant.event_id
+                                                                 AND nd.recipient_user_id = participant.user_id
+                                                                 AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                                 AND target.status = 'error')))
+                                            OR EXISTS (SELECT 1
+                                                       FROM event_teams short
+                                                       WHERE short.id = CASE WHEN participant.invited AND participant.status = 1
+                                                                                 THEN participant.invited_team_id
+                                                                             ELSE participant.team_id END
+                                                         AND NOT short.admitted_manually
+                                                         AND NOT event_team_admitted(short.event_id, short.individual, short.admitted_manually,
+                                                                                     short.admission_locked, short.member_count))) AS doc) listed
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
   AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR (sqlc.arg(kind)::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR (sqlc.arg(kind)::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND (sqlc.arg(search)::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT sqlc.arg(hide_emails)::boolean AND person.email ILIKE '%' || sqlc.arg(search)::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
-    OR COALESCE(participant.pseudonym, '') ILIKE '%' || sqlc.arg(search)::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || sqlc.arg(search)::text || '%')
+    OR COALESCE(participant.pseudonym, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR COALESCE(listed.doc ->> '@teamName', '') ILIKE '%' || sqlc.arg(search)::text || '%')
   AND event_answers_match_all(listed.doc, sqlc.arg(filters)::jsonb);
 
 -- name: CountEventParticipantRowsOfUser :one

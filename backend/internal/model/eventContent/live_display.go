@@ -22,6 +22,10 @@ type LiveDisplay struct {
 	EventID  uuid.UUID
 	Position int32
 	Name     string
+	Format   LiveScreenFormat
+	// Standard is the «results page» screen every event has; Published that it was published at least once (a new
+	// screen is a draft until then); Shown that participants see it (exactly one, published).
+	Standard, Published, Shown bool
 	// Layout is the published layout; Draft the editor's unpublished one.
 	Layout    LiveLayout
 	Draft     *LiveLayout
@@ -36,6 +40,26 @@ const (
 	// LiveDisplayNameMax is the longest screen name, in characters.
 	LiveDisplayNameMax = 40
 )
+
+// LiveScreenFormat is the kind of board a screen shows, chosen when it is created.
+type LiveScreenFormat string
+
+const (
+	LiveScreenRating LiveScreenFormat = "rating"
+	LiveScreenAD     LiveScreenFormat = "ad"
+	LiveScreenKoTH   LiveScreenFormat = "koth"
+)
+
+// ParseLiveScreenFormat takes a known kind; empty is rating.
+func ParseLiveScreenFormat(value string) (LiveScreenFormat, error) {
+	switch f := LiveScreenFormat(value); f {
+	case "":
+		return LiveScreenRating, nil
+	case LiveScreenRating, LiveScreenAD, LiveScreenKoTH:
+		return f, nil
+	}
+	return "", ErrLiveScreenFormatInvalid.Err()
+}
 
 // NormalizeLiveDisplayName trims a screen name and checks it: 1..40
 // characters, no control characters. Names need not be unique.

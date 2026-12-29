@@ -81,7 +81,23 @@ func TestChoiceAnswersAreJudgedByTheTeamsKey(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed.Items, 2)
 	require.Equal(t, "ARP", listed.Items[1].Answer)
-	require.Equal(t, "ARP; DNS", listed.Items[0].ExpectedFlag)
+	sent := listed.Items[1]
+	one, err := uc.SolutionAttemptAnswer(ctx, f.eventID, sent.ID, &sent.EventChallengeID)
+	require.NoError(t, err)
+	require.Equal(t, "ARP", one)
+	// An attempt is found only in its own event and its own task.
+	other := uuid.Must(uuid.NewV7())
+	_, err = uc.SolutionAttemptAnswer(ctx, f.eventID, sent.ID, &other)
+	require.ErrorIs(t, err, challengeAttemptModel.ErrAttemptNotFound.Err())
+	_, err = uc.SolutionAttemptAnswer(ctx, other, sent.ID, &sent.EventChallengeID)
+	require.ErrorIs(t, err, challengeAttemptModel.ErrAttemptNotFound.Err())
+
+	// What was right is the team's key in words; another event finds nothing.
+	rightAnswers, err := uc.SolutionAttemptRightAnswers(ctx, f.eventID, sent.ID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"ARP; DNS"}, rightAnswers)
+	_, err = uc.SolutionAttemptRightAnswers(ctx, other, sent.ID)
+	require.ErrorIs(t, err, challengeAttemptModel.ErrAttemptNotFound.Err())
 
 	_, err = uc.PreviewAcceptAnswer(ctx, event.QuestionCorrectionInput{EventID: f.eventID, EventChallengeID: f.staticChallenge, Answer: "FTP", Reason: "typo", By: captain})
 	require.ErrorIs(t, err, eventChallengeModel.ErrCorrectionNotApplicable.Err(), "no other spelling for a choice")

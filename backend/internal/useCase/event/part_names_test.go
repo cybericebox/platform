@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
@@ -19,7 +21,7 @@ import (
 func TestScreenPartsWithholdNamesUntilThePartOpens(t *testing.T) {
 	now := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	part := func(name string, opens time.Duration, mode eventModel.StartMode) postgres.EventStage {
-		return postgres.EventStage{ID: uuid.Must(uuid.NewV7()), Name: name, OpensAt: now.Add(opens), ClosesAt: now.Add(opens + time.Hour), StartMode: int16(mode)}
+		return postgres.EventStage{ID: uuid.Must(uuid.NewV7()), Name: name, OpensAt: now.Add(opens), ClosesAt: pgtype.Timestamptz{Time: now.Add(opens + time.Hour), Valid: true}, StartMode: int16(mode)}
 	}
 	stored := []postgres.EventStage{
 		part("Opened", -time.Hour, eventModel.StartBySchedule),

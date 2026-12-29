@@ -110,9 +110,6 @@ func (f fakeUseCase) ListChallengeSolves(ctx context.Context, eventID, userID, c
 	}
 	return eventUseCase.ChallengeSolvesPage{}, nil
 }
-func (f fakeUseCase) ListOwnChallengeAttempts(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.TeamAttemptsPage, error) {
-	return eventUseCase.TeamAttemptsPage{}, nil
-}
 func (f fakeUseCase) GetSubmitExtras(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.SubmitExtras, error) {
 	return eventUseCase.SubmitExtras{FirstSolveShown: true}, nil
 }
@@ -392,7 +389,7 @@ func (fakeUseCase) TransferTeamCaptaincy(context.Context, uuid.UUID, uuid.UUID, 
 }
 func (fakeUseCase) KickTeamMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error { return nil }
 func (fakeUseCase) DisbandTeam(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error    { return nil }
-func (fakeUseCase) UnlockHint(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.OwnHintView, error) {
+func (fakeUseCase) UnlockHint(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, *int32) (eventUseCase.OwnHintView, error) {
 	return eventUseCase.OwnHintView{}, nil
 }
 func (fakeUseCase) SubmitChallenge(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, eventUseCase.SubmitChallengeInput) (eventUseCase.SubmitChallengeResult, error) {
@@ -617,6 +614,7 @@ func (fakeUseCase) StreamOwnBigTaskCover(context.Context, uuid.UUID, uuid.UUID, 
 }
 
 func (fakeUseCase) ConfirmEventPage(context.Context, uuid.UUID, uuid.UUID, string) error { return nil }
+func (fakeUseCase) RequireTasksOpen(context.Context, uuid.UUID, uuid.UUID) error         { return nil }
 
 func (fakeUseCase) GetOwnStandStatus(context.Context, uuid.UUID, uuid.UUID) (eventStandModel.Status, error) {
 	return eventStandModel.StatusCreating, nil

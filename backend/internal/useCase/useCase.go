@@ -27,7 +27,9 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventActivityRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventContentRepo"
 	eventFormRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventJournalRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabAllocationRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabObservationRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventManagerRepo"
@@ -52,7 +54,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/signalOutboxRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/testDeployRepo"
-	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/waitDetailRepo"
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
@@ -60,7 +61,6 @@ import (
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
-	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
 	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
@@ -383,6 +383,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 	}
 	eventUC := eventUseCase.NewEventUseCase(
 		eventUseCase.Dependencies{
+			NoWork:                   eventAnalyticsUseCase.NewNoWorkReader(eventAnalyticsRepo.New(deps.Repo), labTrafficRepo.New(deps.Repo)),
 			AutoRecreate:             autoRecreateRepo.New(deps.Repo.Pool()),
 			WaitDetails:              waitDetailRepo.New(deps.Repo.Pool()),
 			StandVariables:           instanceValueRepo.New(deps.Repo.Pool()),
@@ -518,6 +519,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		},
 	)
 	eventUC.SetInvitationNotifier(notificationDispatcher)
+	mailUC.SetResender(notificationDispatcher)
 	// Inbox requests that reach every person who may act on them (Event
 	// managers, platform admins) and close for all of them on decision.
 	inboxRequests := inboxUseCase.NewRequestRouter(deps.Repo, notificationDispatcher)
@@ -620,23 +622,8 @@ func NewUseCase(deps Dependencies) *UseCase {
 	inboxUC := inboxUseCase.NewNotificationInboxUseCase(inboxUseCase.Dependencies{Repo: deps.Repo, Elevations: deps.Repo})
 	eventManagers, eventParticipants := eventManagerRepo.New(deps.Repo), participantRepo.New(deps.Repo)
 	bannerUC := bannerUseCase.NewSiteBannerUseCase(bannerUseCase.Dependencies{
-		Repo: deps.Repo,
-		// The audience of participants banners: an approved participant or a manager of the event.
-		IsEventMember: func(ctx context.Context, eventID, userID uuid.UUID) (bool, error) {
-			if _, err := eventManagers.Get(ctx, eventID, userID); err == nil {
-				return true, nil
-			} else if !repositoryTools.IsObjectNotFoundError(err) {
-				return false, err
-			}
-			p, err := eventParticipants.Get(ctx, eventID, userID)
-			if err != nil {
-				if repositoryTools.IsObjectNotFoundError(err) {
-					return false, nil
-				}
-				return false, err
-			}
-			return p.Status == participantModel.StatusApproved, nil
-		},
+		Repo:          deps.Repo,
+		IsEventMember: isEventMember(eventManagers, eventParticipants),
 	})
 
 	adminAuditUC := adminAuditUseCase.New(deps.Repo)
@@ -699,6 +686,9 @@ func NewUseCase(deps Dependencies) *UseCase {
 		mailUC,
 		retentionUC,
 		eventAnalyticsUseCase.New(eventAnalyticsUseCase.Dependencies{
+			Media:        mediaUC,
+			Content:      eventContentRepo.New(deps.Repo),
+			Journal:      eventJournalRepo.New(deps.Repo),
 			Store:        eventAnalyticsRepo.New(deps.Repo),
 			Events:       eventRepo.New(deps.Repo),
 			Configs:      eventConfigRepo.New(deps.Repo),

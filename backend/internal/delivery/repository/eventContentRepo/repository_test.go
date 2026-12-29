@@ -176,6 +176,10 @@ func (q *fakeQueries) PublishEventLandingDraft(_ context.Context, arg postgres.P
 	return 1, nil
 }
 
+func (q *fakeQueries) UnpublishEventLanding(context.Context, postgres.UnpublishEventLandingParams) (int64, error) {
+	return 1, nil
+}
+
 func (q *fakeQueries) DiscardEventLandingDraft(context.Context, uuid.UUID) (int64, error) {
 	return 1, nil
 }

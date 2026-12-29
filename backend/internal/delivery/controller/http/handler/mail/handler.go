@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -23,7 +24,6 @@ import (
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
-	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 type (
@@ -54,7 +54,8 @@ type (
 		DeleteEventSMTP(ctx context.Context, eventID uuid.UUID) (mailUseCase.EventSettingsView, error)
 		TestEventSMTP(ctx context.Context, eventID uuid.UUID, in *mailModel.SMTPInput, userID uuid.UUID) (mailUseCase.TestResult, error)
 		ListEventMailJournal(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error)
-		ListEventMailJournalSorted(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error)
+		EventMailJournalFacets(ctx context.Context, eventID uuid.UUID, field string, f dispatchModel.ListDispatchesFilter) (map[string]int64, error)
+		ResendEventMail(ctx context.Context, eventID, actorID uuid.UUID, ids []uuid.UUID) []mailUseCase.EventResendResult
 	}
 )
 
@@ -170,6 +171,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	manage.DELETE("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.deleteEventSMTP)
 	manage.POST("smtp/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.testEventSMTP)
 	manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.eventJournal)
+	manage.GET("journal/facets", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.eventJournalFacets)
+	manage.POST("journal/resend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil),
+		middleware.RateLimitPerUser(resendsPerMinute, time.Minute), h.writable, h.resendEventJournal)
 }
 
 // getPlatform godoc
@@ -551,37 +555,38 @@ func (h *Handler) testEventSMTP(ctx *gin.Context) {
 	respond(ctx, result, err)
 }
 
+// resendsPerMinute is how often one organizer may ask for failed messages to be sent again.
+const resendsPerMinute = 10
+
 // eventJournal godoc
-// @Summary  Event delivery journal (same query as /notifications/dispatches, Event forced)
+// @Summary  Event delivery journal (the filters of /notifications/dispatches, Event forced)
 // @Tags     event-mail
 // @Produce  json
-// @Param    id         path   string  true   "Event ID"
+// @Param    id         path   string    true   "Event ID"
 // @Param    type       query  []string  false  "notification type (repeat: any of them)"  collectionFormat(multi)
+// @Param    status     query  []string  false  "dispatch status (repeat: any of them)"  collectionFormat(multi)
 // @Param    channel    query  []string  false  "target channel (email, in_app) (repeat: any of them)"  collectionFormat(multi)
 // @Param    result     query  []string  false  "target status (done, skipped, deferred, error) (repeat: any of them)"  collectionFormat(multi)
-// @Param    transport  query  []string  false  "email route (event, platform, env) (repeat: any of them)"  collectionFormat(multi)
-// @Param    limit      query  int     false  "page size (default 50)"
-// @Param    cursor     query  string  false  "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page"
-// @Param    sortBy     query  string  false  "time | recipient | type | status | attempts | transport (of the target of channel)"
-// @Param    sortDir    query  string  false  "asc | desc (default desc), with sortBy"
+// @Param    transport  query  []string  false  "email route (event, platform) (repeat: any of them)"  collectionFormat(multi)
+// @Param    recipient  query  string    false  "part of the recipient email or name; ignored without the right to personal data"
+// @Param    from       query  string    false  "created at or after (RFC 3339)"
+// @Param    to         query  string    false  "created before (RFC 3339)"
+// @Param    sortBy     query  string    false  "type | recipient | status | created"
+// @Param    sortDir    query  string    false  "asc | desc (default desc)"
+// @Param    page       query  int       false  "page number (default 1)"
+// @Param    pageSize   query  int       false  "page size (default 50)"
 // @Success  200  {object}  response.Response
 // @Router   /events/{id}/manage/mail/journal [get]
+//
+// A reader without the right to personal data can neither search nor order by the recipient: both would tell the masked
+// address.
 func (h *Handler) eventJournal(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
 	}
-	if ctx.Query("sortBy") != "" || ctx.Query("sortDir") != "" {
-		h.sortedEventJournal(ctx, eventID)
-		return
-	}
-	f, limit, ok := stats.ParseJournalFilter(ctx)
+	f, page, ok := stats.ParseJournalPage(ctx)
 	if !ok {
-		return
-	}
-	rows, total, err := h.useCase.ListEventMailJournal(ctx.Request.Context(), eventID, f)
-	if err != nil {
-		response.AbortWithError(ctx, err)
 		return
 	}
 	private, err := h.seesPrivate(ctx, eventID)
@@ -590,21 +595,37 @@ func (h *Handler) eventJournal(ctx *gin.Context) {
 		return
 	}
 	if !private {
-		rows = dispatchModel.MaskRecipients(rows)
+		f.Recipient = ""
+		if f.SortBy == "recipient" {
+			f.SortBy, f.SortDir = "", ""
+		}
 	}
-	stats.WriteJournalPage(ctx, rows, total, limit)
-}
-
-// journalSorts are the columns the event journal can be sorted by.
-var journalSorts = map[string]bool{"time": true, "recipient": true, "type": true, "status": true, "attempts": true, "transport": true}
-
-func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
-	sortBy, sortDir := ctx.Query("sortBy"), ctx.Query("sortDir")
-	if !journalSorts[sortBy] || sortDir != "" && sortDir != "asc" && sortDir != "desc" {
-		response.AbortWithBadRequest(ctx, errors.New("sortBy or sortDir is not valid"))
+	rows, total, err := h.useCase.ListEventMailJournal(ctx.Request.Context(), eventID, f)
+	if err != nil {
+		response.AbortWithError(ctx, err)
 		return
 	}
-	f, _, ok := stats.ParseJournalFields(ctx)
+	if !private {
+		rows = dispatchModel.MaskRecipients(rows)
+	}
+	stats.WriteEventJournalPage(ctx, rows, total, page)
+}
+
+// eventJournalFacets godoc
+// @Summary  Facet counts of the Event delivery journal
+// @Description How many dispatches of the Event have each value of field under the other filters of the list.
+// @Tags     event-mail
+// @Produce  json
+// @Param    id     path   string  true  "Event ID"
+// @Param    field  query  string  true  "type | status | channel | result | transport"
+// @Success  200  {object}  response.Response
+// @Router   /events/{id}/manage/mail/journal/facets [get]
+func (h *Handler) eventJournalFacets(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	f, _, ok := stats.ParseJournalFilter(ctx)
 	if !ok {
 		return
 	}
@@ -613,14 +634,11 @@ func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	// The sorted columns show one channel: the only chosen one, else email.
-	channel := "email"
-	if len(f.Channels) == 1 {
-		channel = f.Channels[0]
+	if !private {
+		f.Recipient = "" // the counts of a search by address would tell the address
 	}
-	rows, total, next, err := h.useCase.ListEventMailJournalSorted(ctx.Request.Context(), eventID, f,
-		dispatchModel.EventSort{By: sortBy, Desc: sortDir != "asc", Channel: channel, WithAddress: private, Cursor: ctx.Query("cursor")})
-	if errors.Is(err, pagination.ErrInvalidCursor) {
+	counts, err := h.useCase.EventMailJournalFacets(ctx.Request.Context(), eventID, ctx.Query("field"), f)
+	if errors.Is(err, mailUseCase.ErrUnknownFacetField) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
@@ -628,10 +646,40 @@ func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if !private {
-		rows = dispatchModel.MaskRecipients(rows)
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(ctx, gin.H{"Counts": counts})
+}
+
+// resendEventJournal godoc
+// @Summary  Send the failed deliveries of the Event's messages again
+// @Description 1 to 50 dispatches of this Event; one result per dispatch. A message with a code or a sign-in link is never sent again; a skipped address is not forced.
+// @Tags     event-mail
+// @Accept   json
+// @Produce  json
+// @Param    id  path  string  true  "Event ID"
+// @Success  200  {object}  response.Response
+// @Router   /events/{id}/manage/mail/journal/resend [post]
+func (h *Handler) resendEventJournal(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
 	}
-	stats.WriteSortedJournalPage(ctx, rows, total, next)
+	userID, ok := currentUser(ctx)
+	if !ok {
+		return
+	}
+	var req struct {
+		DispatchIDs []uuid.UUID `json:"DispatchIDs"`
+	}
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if len(req.DispatchIDs) == 0 || len(req.DispatchIDs) > mailUseCase.MaxEventResend {
+		response.AbortWithBadRequest(ctx, errors.New("provide 1 to 50 dispatches"))
+		return
+	}
+	stats.WriteResendResults(ctx, h.useCase.ResendEventMail(ctx.Request.Context(), eventID, userID, req.DispatchIDs))
 }
 
 // writable refuses a change of the mail of an archived event.

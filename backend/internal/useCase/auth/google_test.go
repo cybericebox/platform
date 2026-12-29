@@ -44,6 +44,7 @@ func newGoogleUC(t *testing.T, gu *oauth.GoogleUser) (*auth.AuthUseCase, *postgr
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	recordSignIns(t, repo)
 	noSecondFactor(repo)
 	allowSetupLinkIssue(repo)
 	noSecondFactor(repo)
@@ -63,6 +64,7 @@ func newGoogleUCRedirect(t *testing.T, gu *oauth.GoogleUser, redirect string) (*
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	recordSignIns(t, repo)
 	noSecondFactor(repo)
 	allowSetupLinkIssue(repo)
 	noSecondFactor(repo)
@@ -320,6 +322,7 @@ func TestBeginGoogleRegistration_IncompleteEmailLinks(t *testing.T) {
 func TestGetGoogleLoginURL_Unconfigured(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	recordSignIns(t, repo)
 	var nilClient *oauth.Client // typed nil — wraps nil in the interface
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
@@ -419,6 +422,7 @@ func TestLinkGoogleToSetup_EmailMatchIsCaseInsensitive(t *testing.T) {
 func TestBeginGoogleRegistration_UnverifiedEmailRefused(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	recordSignIns(t, repo)
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
@@ -674,7 +678,6 @@ func TestGoogleAuth_EmailLinkIsRefusedUnlessSafe(t *testing.T) {
 		"unverified at Google":  {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com"}, nil},
 		"no account":            {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com", EmailVerified: true}, nil},
 		"blocked account":       {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com", EmailVerified: true}, &postgres.User{Email: "a@gmail.com", Status: string(userModel.UserStatusBlocked), EmailConfirmed: true}},
-		"incomplete account":    {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com", EmailVerified: true}, &postgres.User{Email: "a@gmail.com", Status: string(userModel.UserStatusIncomplete), EmailConfirmed: true}},
 		"unconfirmed address":   {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com", EmailVerified: true}, &postgres.User{Email: "a@gmail.com", Status: active}}, // Gmail needs a confirmed address
 		"deleted account":       {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com", EmailVerified: true}, &postgres.User{Email: "deleted+x@deleted.local", Status: string(userModel.UserStatusDeleted), EmailConfirmed: true}},
 		"account email differs": {oauth.GoogleUser{GoogleID: "g", Email: "a@gmail.com", EmailVerified: true}, &postgres.User{Email: "other@b.test", Status: active, EmailConfirmed: true}},
@@ -729,6 +732,42 @@ func TestGoogleAuth_EmailLinkLosingTheRaceIsRefused(t *testing.T) {
 
 	_, _, err := uc.GoogleAuth(context.Background(), "code", "state", authModel.SessionMetadata{})
 	if !errors.Is(err, authModel.ErrAuthGoogleNotRegistered.Err()) {
+		t.Fatalf("want ErrAuthGoogleNotRegistered, got %v", err)
+	}
+}
+
+// An account left in the middle of the registration: a Google sign-in with its own address goes on with it, whether the
+// identity is already linked (the tab was closed after Google) or not.
+func TestGoogleAuth_UnfinishedAccountGoesBackToSetup(t *testing.T) {
+	uid := uuid.Must(uuid.NewV7())
+	unfinished := postgres.User{ID: uid, Email: "a@b.test", FirstName: "Ann", LastName: "Lee", Status: string(userModel.UserStatusIncomplete), Role: "user"}
+	for name, linked := range map[string]bool{"linked": true, "not linked": false} {
+		t.Run(name, func(t *testing.T) {
+			uc, repo := newGoogleUCRedirect(t, &oauth.GoogleUser{GoogleID: "g-1", Email: "a@b.test", EmailVerified: true}, "https://id.test/profile/?x=1")
+			if linked {
+				repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(unfinished, nil)
+			} else {
+				repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(postgres.User{}, pgx.ErrNoRows)
+				repo.EXPECT().GetUserByEmail(gomock.Any(), "a@b.test").Return(unfinished, nil)
+				repo.EXPECT().CreateUserProvider(gomock.Any(), gomock.Any()).Return(postgres.UserProvider{}, nil)
+				repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(unfinished, nil).AnyTimes()
+				repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
+			}
+			// No session: the account is not registered yet.
+			cookie, _, err := uc.GoogleAuth(context.Background(), "code", "state", authModel.SessionMetadata{})
+			var back *auth.SetupRequiredError
+			if cookie != "" || !errors.As(err, &back) || back.Token == "" || back.ReturnTo != "https://id.test/profile/?x=1" {
+				t.Fatalf("want back to setup with the return address, got cookie=%q err=%v %+v", cookie, err, back)
+			}
+		})
+	}
+}
+
+// An address Google does not vouch for never reaches an unfinished account.
+func TestGoogleAuth_UnfinishedAccountNeedsAProvenAddress(t *testing.T) {
+	uc, repo := newGoogleUC(t, &oauth.GoogleUser{GoogleID: "g-1", Email: "a@b.test", EmailVerified: false})
+	repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(postgres.User{}, pgx.ErrNoRows)
+	if _, _, err := uc.GoogleAuth(context.Background(), "code", "state", authModel.SessionMetadata{}); !errors.Is(err, authModel.ErrAuthGoogleNotRegistered.Err()) {
 		t.Fatalf("want ErrAuthGoogleNotRegistered, got %v", err)
 	}
 }

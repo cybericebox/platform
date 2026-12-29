@@ -34,8 +34,8 @@ VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)`, uuid.Must(uuid.NewV7()), f.event, f
 	if available(f.team) {
 		t.Fatal("an unpublished task must stay closed")
 	}
-	if !available(f.moderators) {
-		t.Fatal("the moderators team tests unpublished tasks")
+	if available(f.moderators) {
+		t.Fatal("the hidden team of the organisers waits for publication like every team")
 	}
 	rtExec(t, db, `UPDATE event_challenges SET published = true WHERE id = $1`, f.challenge)
 	if !available(f.team) {

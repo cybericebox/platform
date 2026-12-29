@@ -132,9 +132,11 @@ type listResponse struct {
 	// CanChange: the caller may give roles at this event.
 	CanChange bool `json:"CanChange"`
 	// CanTransferHead: the caller may pass the role of the head on.
-	CanTransferHead bool           `json:"CanTransferHead"`
-	Roles           []roleResponse `json:"Roles"`
-	Items           []itemResponse `json:"Items"`
+	CanTransferHead bool `json:"CanTransferHead"`
+	// NeedsSecondFactor: the caller holds the right to give roles, and it waits for a second factor.
+	NeedsSecondFactor bool           `json:"NeedsSecondFactor"`
+	Roles             []roleResponse `json:"Roles"`
+	Items             []itemResponse `json:"Items"`
 }
 
 type grantRequest struct {
@@ -237,7 +239,8 @@ func (h *Handler) list(c *gin.Context) {
 		return
 	}
 	out := listResponse{Mode: l.Mode, JuryDecides: l.JuryDecides, CanChange: l.CanChange, CanTransferHead: l.CanTransferHead,
-		Roles: make([]roleResponse, 0, len(l.Roles)), Items: make([]itemResponse, 0, len(l.Items))}
+		NeedsSecondFactor: l.NeedsSecondFactor,
+		Roles:             make([]roleResponse, 0, len(l.Roles)), Items: make([]itemResponse, 0, len(l.Items))}
 	for _, r := range l.Roles {
 		out.Roles = append(out.Roles, roleResponse{Role: string(r.Role), Grantable: r.Grantable, Effect: r.Effect})
 	}

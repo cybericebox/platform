@@ -549,6 +549,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "integer",
+                        "description": "1-100, default 50",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -2928,6 +2934,46 @@ const docTemplate = `{
                 }
             }
         },
+        "/assistant/sessions/{id}/save": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assistant"
+                ],
+                "summary": "Where the save of the author's session stands, so an opened page shows an import that still runs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "session id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/assistant.saveStatusResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/assistant/status": {
             "get": {
                 "produces": [
@@ -3766,46 +3812,6 @@ const docTemplate = `{
                 "responses": {
                     "307": {
                         "description": "Temporary Redirect"
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/auth/google/setup": {
-            "get": {
-                "tags": [
-                    "auth"
-                ],
-                "summary": "Link Google to an incomplete (setup) account",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "setup token",
-                        "name": "token",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "post-registration landing URL (kept on /setup)",
-                        "name": "return_to",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "307": {
-                        "description": "Temporary Redirect"
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
                     },
                     "500": {
                         "description": "Internal Server Error",
@@ -4698,6 +4704,99 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/setup/google": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish the registration with Google (returns the consent URL to navigate to)",
+                "parameters": [
+                    {
+                        "description": "setup token and accepted documents",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.googleSetupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.googleLinkResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/setup/resend": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Mail a new setup link to the account an old one was issued for",
+                "parameters": [
+                    {
+                        "description": "the old link's token",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.resendSetupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/sign-in": {
             "post": {
                 "consumes": [
@@ -5430,6 +5529,186 @@ const docTemplate = `{
                 }
             }
         },
+        "/brain/inference": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Where the models of cyber-brain come from; never the access key",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Set the source of the models; absent fields stay as they are",
+                "parameters": [
+                    {
+                        "description": "change and the revision it was made on",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/brain.inferenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "refused (Context.field, Context.reason)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "changed by somebody else, or not supported",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Go back to the default source of the models; the stored key is removed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the revision the page shows",
+                        "name": "revision",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "changed by somebody else, or not supported",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/inference/check": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Try a change out without keeping it; may take a minute",
+                "parameters": [
+                    {
+                        "description": "change to try; empty tries what works now",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/brain.inferenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceCheckResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "refused (Context.field, Context.reason)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events": {
             "get": {
                 "produces": [
@@ -6027,6 +6306,43 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/self/opening": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "When the site of the event opens, for a person with a role in it",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.eventOpeningResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/self/participant-answers": {
             "get": {
                 "produces": [
@@ -6096,6 +6412,22 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/self/participation/withdraw": {
+            "post": {
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Give up the place an organizer gave the caller, before answering",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7114,7 +7446,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/analytics/integrity": {
             "get": {
-                "description": "§6.6 Integrity. A solve (or a task, for cross_flag) is flagged by signals computed on read: cross_flag (the team submitted another team's flag), no_access (no open, download or hint unlock before the flag), no_lab (a lab task without any VPN session), too_fast (below the level floor), first_try_hard, shared_wrong, burst, brute_force, follows_solve. Most signals first. Hidden teams are excluded. Sensitive.",
+                "description": "§6.6 Integrity. A solve (or a task, for cross_flag) is flagged by signals computed on read: cross_flag (the team submitted another team's flag) and no_work (never opened, no file and no hint, or a stand task without contact with the stand). Heaviest first. Hidden teams are excluded. Sensitive.",
                 "produces": [
                     "application/json"
                 ],
@@ -7171,60 +7503,6 @@ const docTemplate = `{
                         "description": "only this task (repeat: any of them)",
                         "name": "challengeId",
                         "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "yes or no; default both",
-                        "name": "reviewed",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "shortest plausible time from the first open, seconds (0-3600, default 0 = off)",
-                        "name": "floorElementary",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "same for easy (default 20)",
-                        "name": "floorEasy",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "same for medium (default 60)",
-                        "name": "floorMedium",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "same for hard (default 120)",
-                        "name": "floorHard",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "same for expert (default 240)",
-                        "name": "floorExpert",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "attempts making a brute_force (3-1000, default 15)",
-                        "name": "bruteForceAttempts",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "brute_force window, seconds (10-3600, default 60)",
-                        "name": "bruteForceWindow",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "follows_solve gap, seconds (5-3600, default 60)",
-                        "name": "followGap",
-                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -7249,175 +7527,16 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/analytics/integrity/dismissals": {
-            "get": {
-                "description": "The event's own do not highlight such cases and those of the catalog exercises it uses. Sensitive.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-analytics"
-                ],
-                "summary": "Dismissed integrity patterns that apply to the event",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/eventAnalytics.integrityDismissalResponse"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "Dismisses a pattern (signal kind plus its key) for the catalog task behind a team task of the event. Scope event reaches this event, scope exercise every event using the catalog exercise (owner, write moderators and platform admins, like every sensitive route). Key is the wrong value for shared_wrong and empty otherwise. burst and cross_flag cannot be dismissed. Sensitive.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-analytics"
-                ],
-                "summary": "Do not highlight such cases again",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "pattern",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/eventAnalytics.dismissRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/analytics/integrity/dismissals/{dismissalID}": {
-            "delete": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-analytics"
-                ],
-                "summary": "Take a dismissal back",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "dismissal ID",
-                        "name": "dismissalID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/analytics/integrity/export.csv": {
-            "get": {
-                "description": "Same filters and thresholds as the JSON route. Sensitive.",
-                "produces": [
-                    "text/csv"
-                ],
-                "tags": [
-                    "event-analytics"
-                ],
-                "summary": "Flagged solves as CSV (UTF-8 with BOM)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "period start (RFC 3339)",
-                        "name": "from",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "period end, exclusive (RFC 3339)",
-                        "name": "to",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "CSV",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
         "/events/{id}/manage/analytics/integrity/flags": {
             "get": {
-                "description": "A marker per flagged solve: which team and task, and the kinds of its signals. No evidence and no other team's data. Default thresholds, whole event. Sensitive.",
+                "description": "A marker per flagged solve: which team and task, and the kinds of its signals. No evidence and no other team's data. Whole event. Sensitive.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "event-analytics"
                 ],
-                "summary": "Unreviewed flagged solves for the attempts journal",
+                "summary": "Flagged solves for the attempts journal",
                 "parameters": [
                     {
                         "type": "string",
@@ -7447,87 +7566,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/analytics/integrity/solves/{teamChallengeID}/review": {
-            "put": {
-                "description": "Stores the organizer's note (up to 1000 characters) and their name. Sensitive.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-analytics"
-                ],
-                "summary": "Mark a flagged solve as reviewed",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "team challenge ID of the solve",
-                        "name": "teamChallengeID",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "note",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/eventAnalytics.reviewRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-analytics"
-                ],
-                "summary": "Take the reviewed mark off a solve",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "team challenge ID of the solve",
-                        "name": "teamChallengeID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8148,14 +8186,14 @@ const docTemplate = `{
         },
         "/events/{id}/manage/analytics/report": {
             "get": {
-                "description": "§6.8: key numbers, the final ranking, per-task statistics, the participation funnels, the activity series and (with infrastructure) the stands summary. Before the finish Available is false.",
+                "description": "§6.8: totals, solves over time, the moments, tasks, teams × tasks, best participants, hints and stands. The participants' names are left out for a viewer who may not see people. No answer texts.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "event-analytics"
                 ],
-                "summary": "The event report (after the finish)",
+                "summary": "The story of the event, while it runs too",
                 "parameters": [
                     {
                         "type": "string",
@@ -8177,7 +8215,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/eventAnalytics.reportResponse"
+                                            "$ref": "#/definitions/eventAnalytics.storyResponse"
                                         }
                                     }
                                 }
@@ -8209,6 +8247,48 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "ZIP",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/analytics/report/files": {
+            "post": {
+                "description": "Only after the finish. With a password the PDF is encrypted with AES-256 and the archive with ZipCrypto. What a file names of people, their e-mails, answers and forms depends on the caller's rights.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/pdf",
+                    "application/zip"
+                ],
+                "tags": [
+                    "event-analytics"
+                ],
+                "summary": "A file of the event: the report or the results as PDF, or the archive of its tables",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "kind and optional password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventAnalytics.reportFileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF or ZIP",
                         "schema": {
                             "type": "file"
                         }
@@ -8643,6 +8723,123 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/eventAnalytics.wrongAnswersResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/analytics/teams": {
+            "get": {
+                "description": "In an individual event the teams are the participants. Hidden and not admitted teams are absent.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "event-analytics"
+                ],
+                "summary": "Every competing team with what it solved and when it last did anything",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventAnalytics.teamsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/analytics/teams/export.csv": {
+            "get": {
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "event-analytics"
+                ],
+                "summary": "The teams as CSV (UTF-8 with BOM)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "CSV",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/analytics/teams/{teamID}": {
+            "get": {
+                "description": "The members are left out for a viewer who may not see people. No answer texts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "event-analytics"
+                ],
+                "summary": "One competing team: progress by module, unsolved tasks with wrong answers, members and latest actions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventAnalytics.teamDetailResponse"
                                         }
                                     }
                                 }
@@ -9448,6 +9645,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateLandingContentSwaggerRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -9492,11 +9695,41 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    }
+                }
+            },
+            "delete": {
+                "description": "The published document becomes the draft (a pending draft stays) and the published one is empty. A repeat changes nothing.",
+                "tags": [
+                    "events"
+                ],
+                "summary": "Stop showing the event landing to guests",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
                     }
                 }
             }
@@ -9919,7 +10152,7 @@ const docTemplate = `{
                 "tags": [
                     "events"
                 ],
-                "summary": "Add a live screen (at most 10): empty, a copy of a screen or from a template layout",
+                "summary": "Add a live screen (at most 10 besides the standard one): empty, a copy of a screen or from a template layout",
                 "parameters": [
                     {
                         "type": "string",
@@ -10371,6 +10604,59 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/content/live/screens/{screenID}/participants": {
+            "put": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Show this published screen on the results page to participants and guests (exactly one is marked)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "screen ID",
+                        "name": "screenID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.liveScreensResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "the screen is not published",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/content/live/screens/{screenID}/publish": {
             "post": {
                 "produces": [
@@ -10552,7 +10838,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "competition, mixed or not_for_events: only modules of that fit",
+                        "description": "competition or not_for_events: only modules with that mark",
                         "name": "suitability",
                         "in": "query"
                     },
@@ -11264,6 +11550,112 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/exercises/{exerciseID}/challenges/{challengeID}/wrong-mark": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Mark a task of the event as wrong (changes nothing for participants)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event exercise attachment ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "what is wrong",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.wrongTaskMarkRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.wrongTaskMarkResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Take the mark \"wrong task\" off",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event exercise attachment ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/exercises/{exerciseID}/fork": {
             "post": {
                 "description": "On a running event whose lab task would ask for more per team (a version with larger devices, an event copy that is larger), the reservation must hold the new size for all teams, else 409 (72508) \"Not enough reserved resources, request an extension\" and nothing is switched. A change that does not grow the task is not checked.\nIf the version changes what prepared teams run, their stand Labs are recreated; while the set's stage is running this needs RecreateStands=true, else 409 (71813) lists the affected teams in status.context.teams (same as update).",
@@ -11861,8 +12253,32 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "1-200, default 200",
+                        "description": "1-200, default 200; in the offset mode the size of a page",
                         "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "offset mode: page number; the answer is then an offset page {Items, Total, Page, PageSize}, status and rule may repeat",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "offset mode: team or task name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "offset mode: teams | facts | opened; without it the open and the stronger first",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "offset mode: asc | desc",
+                        "name": "sortDir",
                         "in": "query"
                     }
                 ],
@@ -11882,6 +12298,63 @@ const docTemplate = `{
                                             "items": {
                                                 "$ref": "#/definitions/event.fairPlayCaseResponse"
                                             }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "The jury adds a case about a team of the event, and optionally one of its tasks, with a note of what happened. It is journalled; nobody is told. A team or a task of another event is refused.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Write down a case of fair play by hand",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the case",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.fairPlayOpenCaseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayCaseDetailResponse"
                                         }
                                     }
                                 }
@@ -12120,8 +12593,38 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "1-200, default 200",
+                        "description": "1-200, default 200; in the offset mode the size of a page",
                         "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the reports this case was opened from",
+                        "name": "openedCaseId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "offset mode: page number; the answer is then an offset page {Items, Total, Page, PageSize}, status and kind may repeat",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "offset mode: team name or text",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "offset mode: team | created; without it the waiting and the newest first",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "offset mode: asc | desc",
+                        "name": "sortDir",
                         "in": "query"
                     }
                 ],
@@ -12362,7 +12865,7 @@ const docTemplate = `{
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/definitions/event.fairPlayTaskResponse"
+                                                "$ref": "#/definitions/event.fairPlayCaseTaskResponse"
                                             }
                                         }
                                     }
@@ -12379,36 +12882,22 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/fairplay/timeline": {
+        "/events/{id}/manage/fairplay/teams": {
             "get": {
-                "description": "For the page of a case and for any two teams of the event a person chose: the time each solved a task, the wrong answers sent and the difference. Computed when asked; nothing is kept.",
+                "description": "For the jury's form of a case by hand: id and name of every team of the event.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "events"
                 ],
-                "summary": "Two teams side by side, task by task",
+                "summary": "The teams a case can be written about",
                 "parameters": [
                     {
                         "type": "string",
                         "description": "event ID",
                         "name": "id",
                         "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "team ID",
-                        "name": "teamA",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "team ID",
-                        "name": "teamB",
-                        "in": "query",
                         "required": true
                     }
                 ],
@@ -12424,15 +12913,18 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/event.fairPlayTimelineResponse"
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.fairPlayTaskResponse"
+                                            }
                                         }
                                     }
                                 }
                             ]
                         }
                     },
-                    "400": {
-                        "description": "Bad Request",
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -12581,6 +13073,40 @@ const docTemplate = `{
                         "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
                         "name": "If-Match",
                         "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "A form with at least one answer answers 409 and stays: it can only be switched off.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Delete a form nobody has answered",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -13341,6 +13867,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/hint-unlocks": {
             "get": {
+                "description": "With pageSize or cursor the answer is one page {Total, Items, NextCursor}, filtered and sorted on the server; without them it is the array of the newest 1000.",
                 "produces": [
                     "application/json"
                 ],
@@ -13355,6 +13882,66 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-200; asks for a page",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "NextCursor of the previous page, of the same sort",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "time (default) | team | task | hint | openedBy | cost",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc | desc (default)",
+                        "name": "sortDir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "team, task or person name contains this text",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "who unlocked",
+                        "name": "participantId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339 inclusive lower time bound",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339 exclusive upper time bound",
+                        "name": "to",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -13377,6 +13964,12 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13474,7 +14067,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/images/availability": {
             "get": {
-                "description": "Checks the device images of every active task of the event (its pinned version, all variants) with the event's own registry credentials. Lists only the tasks with unavailable images; an empty list means every image can be pulled. Positive results are cached for 60 s.",
+                "description": "Checks the device images of every active task of the event (its pinned version, all variants) Lists only the tasks with unavailable images; an empty list means every image can be pulled. Positive results are cached for 60 s.",
                 "produces": [
                     "application/json"
                 ],
@@ -13518,7 +14111,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/journal": {
             "get": {
-                "description": "Who changed what, when, from what to what, and why; newest first, in pages. Written in the transaction of the change. No personal data: people and teams are named by id, the facts are short states. Owner, write moderators and platform admins (key event.journal.read); an archived event is still readable.",
+                "description": "Who changed what, when, from what to what, and why; newest first, in numbered pages (page) or by cursor. Written in the transaction of the change. No personal data: people and teams are named by id, the facts are short states. Owner, write moderators and platform admins (key event.journal.read); an archived event is still readable.",
                 "produces": [
                     "application/json"
                 ],
@@ -13547,8 +14140,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "an action (team.hidden_changed) or its group (team)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "actions (team.hidden_changed) or groups (team); repeat for several",
                         "name": "action",
                         "in": "query"
                     },
@@ -13565,15 +14162,37 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one person who acted",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "people who acted; repeat for several",
                         "name": "actorId",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "the NextCursor of the previous page",
+                        "description": "the actor's name, the object, the reason or a fact contains this text",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "desc (default, newest first) or asc",
+                        "name": "sortDir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the NextCursor of the previous page; not used with page",
                         "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "numbered pages, from 1: the answer then carries Page, PageSize and Total instead of NextCursor",
+                        "name": "page",
                         "in": "query"
                     },
                     {
@@ -14013,52 +14632,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/labs/moderators/team": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "The hidden moderators team for the organizers' team page (read-only)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.moderatorsTeamResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "moderators team unavailable (no event owner)",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14761,7 +15334,7 @@ const docTemplate = `{
                 "tags": [
                     "event-mail"
                 ],
-                "summary": "Event delivery journal (same query as /notifications/dispatches, Event forced)",
+                "summary": "Event delivery journal (the filters of /notifications/dispatches, Event forced)",
                 "parameters": [
                     {
                         "type": "string",
@@ -14778,6 +15351,16 @@ const docTemplate = `{
                         "collectionFormat": "multi",
                         "description": "notification type (repeat: any of them)",
                         "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "dispatch status (repeat: any of them)",
+                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -14806,33 +15389,119 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "email route (event, platform, env) (repeat: any of them)",
+                        "description": "email route (event, platform) (repeat: any of them)",
                         "name": "transport",
                         "in": "query"
                     },
                     {
-                        "type": "integer",
-                        "description": "page size (default 50)",
-                        "name": "limit",
+                        "type": "string",
+                        "description": "part of the recipient email or name; ignored without the right to personal data",
+                        "name": "recipient",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page",
-                        "name": "cursor",
+                        "description": "created at or after (RFC 3339)",
+                        "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "time | recipient | type | status | attempts | transport (of the target of channel)",
+                        "description": "created before (RFC 3339)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "type | recipient | status | created",
                         "name": "sortBy",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "asc | desc (default desc), with sortBy",
+                        "description": "asc | desc (default desc)",
                         "name": "sortDir",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/mail/journal/facets": {
+            "get": {
+                "description": "How many dispatches of the Event have each value of field under the other filters of the list.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "event-mail"
+                ],
+                "summary": "Facet counts of the Event delivery journal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "type | status | channel | result | transport",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/mail/journal/resend": {
+            "post": {
+                "description": "1 to 50 dispatches of this Event; one result per dispatch. A message with a code or a sign-in link is never sent again; a skipped address is not forced.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "event-mail"
+                ],
+                "summary": "Send the failed deliveries of the Event's messages again",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -15849,6 +16518,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventEmailTemplateRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16025,6 +16700,12 @@ const docTemplate = `{
                         "name": "templateID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16114,6 +16795,14 @@ const docTemplate = `{
                         "name": "templateID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "sample variable values",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/event.templateTestRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -16133,6 +16822,12 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "429": {
+                        "description": "more than 10 tests of one user per minute",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16347,6 +17042,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventInAppTemplateRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16466,6 +17167,12 @@ const docTemplate = `{
                         "name": "templateID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the quoted UpdatedAt of the template in microseconds. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16534,6 +17241,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/notification-templates/in-app/{templateID}/test": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Put an Event in-app template into your own inbox (sample data, real Event)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "template ID",
+                        "name": "templateID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "sample variable values",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/event.templateTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.templateTestResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "429": {
+                        "description": "more than 10 tests of one user per minute",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/notification-types": {
             "get": {
                 "description": "Event-scoped types with their channels and template variables (name, description, sample value). The sample values are this event's own data (name, site links, times); only recipient data is a placeholder. Drives the variable hints and the in-app preview of the template editors.",
@@ -16569,6 +17340,47 @@ const docTemplate = `{
                                             "items": {
                                                 "$ref": "#/definitions/event.notificationTypeResponse"
                                             }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/overview": {
+            "get": {
+                "description": "Every block is filled only for who may open the page it stands for; otherwise it is null.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Read the front page of the organisers' panel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.overviewResponse"
                                         }
                                     }
                                 }
@@ -16674,6 +17486,78 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/event.pageGateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/page-gates/{pageID}/people": {
+            "get": {
+                "description": "Participants and applicants of the event (not pending invitations), newest first. Counts cover everybody whatever the filters; Total counts the rows matching them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Who agreed with a page that blocks and who has not yet",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "name, team or email",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "agreed | waiting | waived",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "last user ID",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.pageGatePeopleResponse"
                                         }
                                     }
                                 }
@@ -17531,6 +18415,42 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/participant-preview/selections/{selectionID}/tasks/{taskID}/read": {
+            "post": {
+                "tags": [
+                    "participant-preview"
+                ],
+                "summary": "Mark a theory task of the demonstration as read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "selectionID",
+                        "name": "selectionID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "taskID",
+                        "name": "taskID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/participant-preview/selections/{selectionID}/tasks/{taskID}/solves": {
             "get": {
                 "tags": [
@@ -17691,7 +18611,7 @@ const docTemplate = `{
                 "tags": [
                     "participant-preview"
                 ],
-                "summary": "Get inherited or replaced event preview exercises",
+                "summary": "The demonstration modules of the event",
                 "parameters": [
                     {
                         "type": "string",
@@ -17726,7 +18646,7 @@ const docTemplate = `{
                 "tags": [
                     "participant-preview"
                 ],
-                "summary": "Replace or inherit event preview exercises",
+                "summary": "Replace the demonstration modules of the event",
                 "parameters": [
                     {
                         "type": "string",
@@ -17819,6 +18739,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/participants/invitations/check": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Check an addition: what each entry would answer, with nothing written or sent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "entries",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.inviteParticipantsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.ParticipantInvitationResult"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/participants/{userID}": {
             "get": {
                 "produces": [
@@ -17867,6 +18839,65 @@ const docTemplate = `{
                         "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/participants/{userID}/answers": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Change a participant's ordinary answers as an organizer who manages participants",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "participant user ID",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "changes and what was seen",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.updateParticipantAnswersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.participantAnswersResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -18522,280 +19553,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/registry-secrets": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-registry"
-                ],
-                "summary": "List the event's registry secrets (tokens are never returned)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/imageRegistry.eventSecretResponse"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-registry"
-                ],
-                "summary": "Add a registry secret to the event; used only for this event's labs",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "host, optional repository prefix, username, token",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/imageRegistry.eventSecretRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/imageRegistry.eventSecretResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "409": {
-                        "description": "same host and prefix already saved, or secret storage not configured",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/registry-secrets/{secretId}": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-registry"
-                ],
-                "summary": "Change a registry secret of the event; an empty token keeps the stored one",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Secret ID",
-                        "name": "secretId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "host, optional repository prefix, username, optional new token",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/imageRegistry.eventSecretRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/imageRegistry.eventSecretResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "404": {
-                        "description": "no such secret in this event",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "409": {
-                        "description": "same host and prefix already saved, or secret storage not configured",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-registry"
-                ],
-                "summary": "Remove a registry secret from the event",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Secret ID",
-                        "name": "secretId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "404": {
-                        "description": "no such secret in this event",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/registry-secrets/{secretId}/check": {
-            "post": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "event-registry"
-                ],
-                "summary": "Check a registry secret of the event now (authentication only) and return it with the result",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Secret ID",
-                        "name": "secretId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/imageRegistry.eventSecretResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "no such secret in this event",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19528,38 +20285,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/run/live": {
-            "get": {
-                "description": "A signal only: \"run-changed\" with a revision and the clock of the database, at once and then each time the run changes. Read the run state again when it comes. One poller per event reads the revision; a client never polls the database.",
-                "produces": [
-                    "text/event-stream"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Stream the changes of the run of the event",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "SSE run-changed events",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
         "/events/{id}/manage/run/pulse": {
             "get": {
-                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).",
+                "description": "Teams active and total, solves, failed machines, stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).",
                 "produces": [
                     "application/json"
                 ],
@@ -19695,6 +20423,97 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/event.runStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/schedule": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Get the whole time of an event: publication, parts, closing and the version a save sends back",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.eventScheduleResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Changing a time needs the right of the schedule (the route); adding or renaming a part needs the right to the tasks and deleting one the right to remove them, else 403. Only the schedule it ends up as is checked. An error about one part carries \"part\" (its index in Parts, or \"partId\" for a deleted one) and \"field\" in Status.Context; one about publication or closing carries \"field\".",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Save the whole time of an event in one transaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the schedule",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.saveScheduleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.eventScheduleResponse"
                                         }
                                     }
                                 }
@@ -19921,7 +20740,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/solution-attempts": {
             "get": {
-                "description": "Viewers get the journal without submitted answers and expected flags (both null).",
+                "description": "The sent answers are not in the list: AnswerAvailable says whether the caller may ask for one. A search looks through the answers only for who may read them.",
                 "produces": [
                     "application/json"
                 ],
@@ -19971,6 +20790,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "RFC3339 exclusive upper time bound",
                         "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "part of a team, participant or task name, or of an answer for who may read answers",
+                        "name": "search",
                         "in": "query"
                     },
                     {
@@ -20136,15 +20961,15 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/solution-attempts/live": {
+        "/events/{id}/manage/solution-attempts/{attemptID}/answer": {
             "get": {
                 "produces": [
-                    "text/event-stream"
+                    "application/json"
                 ],
                 "tags": [
                     "events"
                 ],
-                "summary": "Stream attempts journal changes (new attempts or decisions)",
+                "summary": "The answer sent with one attempt",
                 "parameters": [
                     {
                         "type": "string",
@@ -20154,17 +20979,101 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Database polling interval in seconds (2-30, default 3)",
-                        "name": "pollInterval",
-                        "in": "query"
+                        "type": "string",
+                        "description": "attempt ID",
+                        "name": "attemptID",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "SSE attempts-changed events",
+                        "description": "OK",
                         "schema": {
-                            "type": "string"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.solutionAttemptAnswerResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/solution-attempts/{attemptID}/right-answer": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "What was right for the team of one attempt",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "attempt ID",
+                        "name": "attemptID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.solutionAttemptRightAnswerResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20424,7 +21333,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Each boundary is custom or explicitly bound to the scheduled event StartAt/FinishAt through OpensWithEvent/ClosesWithEvent. Boundaries follow future schedule edits until they occur. Windows cannot overlap or exceed the event schedule and platform availability window; other stages keep their dates. A finish binding requires a scheduled event finish.",
+                "description": "The event starts when its first part opens and ends when its last one closes. Parts follow one another without overlap, between publication and closing; only the last one may have no end. Other parts keep their dates.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20477,7 +21386,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/stages/{stageID}": {
             "put": {
-                "description": "Upcoming: everything. Open: name, KeepReadable and ClosesAt (in the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked, stage_opened_locked.",
+                "description": "Upcoming: everything. Open: name, KeepReadable and ClosesAt (in the future), or CloseNow. Closed: only the name. NoEnd takes the end away (last part only). Errors: stage_closed_locked, stage_opened_locked.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20547,7 +21456,7 @@ const docTemplate = `{
                 "tags": [
                     "events"
                 ],
-                "summary": "Delete an upcoming stage that holds no sets",
+                "summary": "Delete an upcoming stage that holds no sets; the only part of an event stays",
                 "parameters": [
                     {
                         "type": "string",
@@ -20781,6 +21690,12 @@ const docTemplate = `{
                         "description": "every team with this rating or more (0..100)",
                         "name": "min_rating",
                         "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "the teams that sent an answer in the part from (no top or min_rating)",
+                        "name": "took_part",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -20796,6 +21711,93 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/event.ratingPreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/task-boards": {
+            "get": {
+                "description": "The same answer as GET .../exercises/{exerciseID}/challenges, for every module that was not replaced by another, under the same right.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The boards of all modules of the event in one read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.eventTaskBoardResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/task-marks": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The tasks of the event marked as wrong",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.wrongTaskMarkResponse"
+                                            }
                                         }
                                     }
                                 }
@@ -20929,7 +21931,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @captain, @captainPending, @members, @status, @created, @pending)",
+                        "description": "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @captain, @captainPending, @members, @status, @created, @pending); in the offset mode search also finds a team by its people",
                         "name": "filters",
                         "in": "query"
                     },
@@ -21083,16 +22085,15 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/teams/form": {
+        "/events/{id}/manage/teams/batch/check": {
             "post": {
-                "description": "Fixes the roster of every regular team that is not formed yet, without the minimum team size check (for example right after an import). From then on participants cannot change those teams.",
-                "produces": [
+                "consumes": [
                     "application/json"
                 ],
                 "tags": [
                     "events"
                 ],
-                "summary": "Form every team of the event as a moderator",
+                "summary": "Check a batch of teams: the issues and counts, with nothing written or sent",
                 "parameters": [
                     {
                         "type": "string",
@@ -21100,6 +22101,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "teams",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.createManagedTeamsRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -21114,7 +22124,57 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/event.formManagedTeamsResponse"
+                                            "$ref": "#/definitions/event.createManagedTeamsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/teams/roster": {
+            "post": {
+                "description": "From then on participants cannot change those teams. Teams outside the size limits are left open unless AdmitOutside, which also admits them by hand. A question whose numbers are no longer true is refused.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Fix the roster of every team of the event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the question and the choice",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.formTeamsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.formTeamsResponse"
                                         }
                                     }
                                 }
@@ -21350,39 +22410,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/teams/{teamID}/form": {
-            "post": {
-                "description": "Closes the roster for good without the minimum team size check; for a team that can never reach it. From then on nobody switches teams and the team gets its tasks.",
-                "tags": [
-                    "events"
-                ],
-                "summary": "Form an event team as a moderator",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "team ID",
-                        "name": "teamID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/events/{id}/manage/teams/{teamID}/hidden": {
             "put": {
                 "description": "Presentation only: hidden teams are absent from the scoreboard, live screen, solve counters and solver lists, and do not lower other teams' dynamic points. The moderators team is always hidden and answers 403.",
@@ -21584,6 +22611,62 @@ const docTemplate = `{
                         "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/teams/{teamID}/roster": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Fix the roster of one team",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the question and the choice",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.formTeamsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.formTeamsResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -21896,7 +22979,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @email, @pseudonym, @status, @invitation, @team, @date)",
+                        "description": "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @email, @pseudonym, @status, @invitation, @team, @date, @missing, @lastSeen, @lastLab, and @state: member | invited | application, @inTeam: in | none, @attention: bool)",
                         "name": "filters",
                         "in": "query"
                     },
@@ -22322,26 +23405,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/run/live": {
-            "get": {
-                "description": "A signal only: \"run-changed\" with a revision and the clock of the database, at once and then each time the run changes. Read the board or the run state again when it comes. One poller per event reads the revision; a client never polls the database.",
-                "produces": [
-                    "text/event-stream"
-                ],
-                "tags": [
-                    "events-self"
-                ],
-                "summary": "Stream the changes of the run of the event (the button, the countdown, the parts)",
-                "responses": {
-                    "200": {
-                        "description": "SSE run-changed events",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
         "/events/{id}/solution-attempts": {
             "get": {
                 "produces": [
@@ -22350,7 +23413,7 @@ const docTemplate = `{
                 "tags": [
                     "events"
                 ],
-                "summary": "List privileged event solution attempts, including submitted and expected answers",
+                "summary": "List privileged event solution attempts",
                 "parameters": [
                     {
                         "type": "string",
@@ -22575,54 +23638,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/teams/challenges/{challengeID}/attempts": {
-            "get": {
-                "description": "Only the caller's own team. Empty unless the event's team detail is full; at most 100 answers (Truncated marks more).",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events-self"
-                ],
-                "summary": "The caller's team answers to one task of its board, newest first (full team detail)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "event challenge ID",
-                        "name": "challengeID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/eventself.teamAttemptsResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/events/{id}/teams/challenges/{challengeID}/files/{fileID}": {
             "get": {
                 "produces": [
@@ -22695,6 +23710,14 @@ const docTemplate = `{
                         "name": "hintID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "the price the person was shown; when it has changed nothing is taken and the answer is the locked hint with the new price",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/eventself.unlockHintRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -24241,7 +25264,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "competition, mixed or not_for_events (by the published version), repeated or comma-separated: any of them",
+                        "description": "competition or not_for_events (by the published version, by the draft while never published), repeated or comma-separated: any of them",
                         "name": "suitability",
                         "in": "query"
                     }
@@ -24332,6 +25355,14 @@ const docTemplate = `{
                     "exercises"
                 ],
                 "summary": "What the caller may do in the exercises app",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the event the person came from: listed when they may create modules there",
+                        "name": "event",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -28076,7 +29107,7 @@ const docTemplate = `{
         },
         "/exercises/{id}/images/check": {
             "post": {
-                "description": "Same access as saving the draft. Platform images (platform:\u003cname\u003e@sha256:…) are checked in the platform registry, other images anonymously; an event-owned exercise also uses its event's registry credentials. One result per distinct image, in the order sent. Positive results are cached for 60 s.",
+                "description": "Same access as saving the draft. Platform images (platform:\u003cname\u003e@sha256:…) are checked in the platform registry, other images anonymously. One result per distinct image, in the order sent. Positive results are cached for 60 s.",
                 "consumes": [
                     "application/json"
                 ],
@@ -28651,6 +29682,72 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/{id}/versions/{versionID}/reading": {
+            "get": {
+                "description": "The same access as reading the version. No answers, flags, checks, hints or notes.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "The tasks of one variant of a version as a participant would read them",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "exercise ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "version ID",
+                        "name": "versionID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "variant index, 0 by default",
+                        "name": "variant",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.versionReadingResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -35291,119 +36388,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/settings/participant-preview": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "participant-preview"
-                ],
-                "summary": "Get platform default preview exercises",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.PreviewSettings"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "participant-preview"
-                ],
-                "summary": "Replace platform default preview exercises",
-                "parameters": [
-                    {
-                        "description": "Published catalog selections",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.PreviewSettingsInput"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.PreviewSettings"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/participant-preview/catalog": {
-            "get": {
-                "tags": [
-                    "participant-preview"
-                ],
-                "summary": "List published preview exercise variants",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Search",
-                        "name": "search",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/event.PreviewCatalogItem"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/settings/retention": {
             "get": {
                 "produces": [
@@ -35763,6 +36747,72 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/signals/live": {
+            "get": {
+                "description": "Ask for names in want (run, pulse, me; an approved participant also board, team, results; an organiser also showing, reports, attempts, hints, people, stands, activity, each by the right of its read). The first event, hello, has the revision of every granted name; a name that is unknown or not allowed is left out, and the page keeps asking by itself. Then \"signal\" {Name, Rev, SpreadMs, GapMs} when a revision moves: read again within SpreadMs, no sooner than GapMs after the last time. A signal carries no data. \"bye\" {Reason: session, rights, lifetime} precedes the end the server chose; open a new stream and read what differs from its hello. The site is the site query parameter (with event for an event site), or the request Origin.",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "signals"
+                ],
+                "summary": "The one stream of signals of a site: \"read this again\"",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Comma-separated names",
+                        "name": "want",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "main",
+                            "id",
+                            "admin",
+                            "exercises",
+                            "event"
+                        ],
+                        "type": "string",
+                        "description": "Site; the request Origin when missing",
+                        "name": "site",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Event id of an event site",
+                        "name": "event",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SSE hello, signal, bye and heartbeat events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -37420,6 +38470,23 @@ const docTemplate = `{
                 }
             }
         },
+        "assistant.saveStatusResponse": {
+            "type": "object",
+            "properties": {
+                "Code": {
+                    "description": "Code is the platform's error code of a failed save.",
+                    "type": "integer"
+                },
+                "ExerciseID": {
+                    "description": "ExerciseID is the module of a done save.",
+                    "type": "string"
+                },
+                "State": {
+                    "description": "State is none, pending, done or failed.",
+                    "type": "string"
+                }
+            }
+        },
         "assistant.startManyRequest": {
             "type": "object",
             "properties": {
@@ -37588,6 +38655,27 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Url": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.googleSetupRequest": {
+            "type": "object",
+            "required": [
+                "Token"
+            ],
+            "properties": {
+                "AcceptedDocuments": {
+                    "description": "AcceptedDocuments are the documents accepted before the button: the registration is finished on the return.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Redirect": {
+                    "type": "string"
+                },
+                "Token": {
                     "type": "string"
                 }
             }
@@ -37828,6 +38916,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "RecaptchaToken": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.resendSetupRequest": {
+            "type": "object",
+            "required": [
+                "Token"
+            ],
+            "properties": {
+                "Redirect": {
+                    "type": "string"
+                },
+                "Token": {
                     "type": "string"
                 }
             }
@@ -38168,6 +39270,122 @@ const docTemplate = `{
                     ]
                 },
                 "Tenant": {
+                    "type": "string"
+                }
+            }
+        },
+        "brain.inferenceCheckResponse": {
+            "type": "object",
+            "properties": {
+                "Checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/brain.modelCheckResponse"
+                    }
+                },
+                "Offered": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "brain.inferenceRequest": {
+            "type": "object",
+            "properties": {
+                "AccessKey": {
+                    "type": "string"
+                },
+                "BaseURL": {
+                    "type": "string"
+                },
+                "Model": {
+                    "type": "string"
+                },
+                "Preset": {
+                    "type": "string"
+                },
+                "Protocol": {
+                    "type": "string"
+                },
+                "Revision": {
+                    "description": "Revision is the one the change was made on.",
+                    "type": "string"
+                },
+                "RoleModels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "brain.inferenceResponse": {
+            "type": "object",
+            "properties": {
+                "BaseURL": {
+                    "type": "string"
+                },
+                "Changeable": {
+                    "type": "boolean"
+                },
+                "KeySet": {
+                    "type": "boolean"
+                },
+                "Model": {
+                    "type": "string"
+                },
+                "Preset": {
+                    "type": "string"
+                },
+                "Protocol": {
+                    "type": "string",
+                    "enum": [
+                        "openai",
+                        "anthropic"
+                    ]
+                },
+                "Revision": {
+                    "type": "string"
+                },
+                "RoleModels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "Roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Source": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "default",
+                        "custom"
+                    ]
+                },
+                "Supported": {
+                    "description": "Supported is false when the connected cyber-brain has no such setting.",
+                    "type": "boolean"
+                },
+                "UpdatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "brain.modelCheckResponse": {
+            "type": "object",
+            "properties": {
+                "Model": {
+                    "type": "string"
+                },
+                "Problem": {
+                    "description": "Problem: \"\" (the model answered), unreachable, certificate, key_refused, model_unknown, limit, not_understood,\nserver_failed or failed.",
                     "type": "string"
                 }
             }
@@ -38980,11 +40198,30 @@ const docTemplate = `{
                 }
             }
         },
+        "event.ChallengeFileView": {
+            "type": "object",
+            "properties": {
+                "fileID": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer",
+                    "format": "int64"
+                }
+            }
+        },
         "event.ChallengeSolveView": {
             "type": "object",
             "properties": {
                 "firstBlood": {
                     "description": "FirstBlood marks the earliest solve among the visible teams.",
+                    "type": "boolean"
+                },
+                "hidden": {
+                    "description": "Hidden: the row is the hidden team of the organisers, shown to its members only.",
                     "type": "boolean"
                 },
                 "nameHidden": {
@@ -39010,6 +40247,10 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "hasMore": {
+                    "type": "boolean"
+                },
+                "hiddenFromParticipants": {
+                    "description": "HiddenFromParticipants: an organiser reads names participants are not shown.",
                     "type": "boolean"
                 },
                 "items": {
@@ -39043,33 +40284,6 @@ const docTemplate = `{
                 },
                 "MemoryBytes": {
                     "type": "string"
-                }
-            }
-        },
-        "event.FairPlayTimelineRow": {
-            "type": "object",
-            "properties": {
-                "challenge_id": {
-                    "type": "string"
-                },
-                "challenge_name": {
-                    "type": "string"
-                },
-                "difference_seconds": {
-                    "description": "DifferenceSeconds is B minus A when both solved the task, else null.",
-                    "type": "integer"
-                },
-                "solved_a": {
-                    "type": "string"
-                },
-                "solved_b": {
-                    "type": "string"
-                },
-                "wrong_a": {
-                    "type": "integer"
-                },
-                "wrong_b": {
-                    "type": "integer"
                 }
             }
         },
@@ -39236,9 +40450,25 @@ const docTemplate = `{
                     "description": "Code is empty on success, else one of the InvitationCode* values.",
                     "type": "string"
                 },
+                "Field": {
+                    "description": "Field is the question whose answer check refused the entry (with the code fields_invalid).",
+                    "type": "string"
+                },
                 "InvitationSentAt": {
                     "description": "SentAt is set by a resend: the recorded delivery time.",
                     "type": "string"
+                },
+                "Pending": {
+                    "description": "Pending: the person has no account set up yet, so they still have to answer the letter. Never set by a check.",
+                    "type": "boolean"
+                },
+                "Returning": {
+                    "description": "Returning: the person was in the event before and was removed, refused or left; adding brings them back.",
+                    "type": "boolean"
+                },
+                "Skipped": {
+                    "description": "Skipped: the invitation stands, but its letter is not sent: the address cannot take mail.",
+                    "type": "boolean"
                 },
                 "email": {
                     "type": "string"
@@ -39289,6 +40519,53 @@ const docTemplate = `{
                 },
                 "SnapshotPolicy": {
                     "type": "string"
+                }
+            }
+        },
+        "event.PreviewBigTask": {
+            "type": "object",
+            "properties": {
+                "Cover": {
+                    "description": "Cover is the generated cover of the module, as the board gives it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
+                },
+                "CoverURL": {
+                    "type": "string"
+                },
+                "Files": {
+                    "description": "Files are the files of the whole module.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.ChallengeFileView"
+                    }
+                },
+                "ID": {
+                    "description": "ID is the selection, the same id the questions of the preview carry as EventExerciseID.",
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
+                },
+                "StoryPlaceholders": {
+                    "description": "StoryPlaceholders are the values of the lab the story names.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.Placeholder"
+                    }
+                },
+                "Tags": {
+                    "description": "Tags are the tags of the module, only when the event shows them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -39361,18 +40638,37 @@ const docTemplate = `{
         "event.PreviewSelection": {
             "type": "object",
             "properties": {
+                "ExerciseID": {
+                    "description": "The rest is what the list of the demonstration shows; a choice sent back does not need it.",
+                    "type": "string"
+                },
                 "ExerciseVersionID": {
                     "type": "string"
                 },
                 "ID": {
                     "type": "string"
                 },
+                "InEvent": {
+                    "type": "boolean"
+                },
+                "Infrastructure": {
+                    "type": "boolean"
+                },
                 "Name": {
                     "type": "string"
+                },
+                "Own": {
+                    "type": "boolean"
                 },
                 "Reason": {
                     "description": "Reason is set when the task stays listed but cannot run in this event: a dynamic task on an event\nwithout infrastructure (no_infrastructure). Capacity never hides a task: it is taken at launch.",
                     "type": "string"
+                },
+                "Tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.PreviewSelectionTask"
+                    }
                 },
                 "VariantID": {
                     "type": "string"
@@ -39382,28 +40678,33 @@ const docTemplate = `{
                 },
                 "VariantPosition": {
                     "type": "integer"
+                },
+                "Variants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.PreviewCatalogVariant"
+                    }
+                }
+            }
+        },
+        "event.PreviewSelectionTask": {
+            "type": "object",
+            "properties": {
+                "Difficulty": {
+                    "type": "string"
+                },
+                "HintCount": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
                 }
             }
         },
         "event.PreviewSettings": {
             "type": "object",
             "properties": {
-                "DefaultSelections": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/event.PreviewSelection"
-                    }
-                },
                 "DynamicAllocated": {
-                    "type": "boolean"
-                },
-                "EffectiveSelections": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/event.PreviewSelection"
-                    }
-                },
-                "Inherit": {
                     "type": "boolean"
                 },
                 "Selections": {
@@ -39417,9 +40718,6 @@ const docTemplate = `{
         "event.PreviewSettingsInput": {
             "type": "object",
             "properties": {
-                "Inherit": {
-                    "type": "boolean"
-                },
                 "Selections": {
                     "type": "array",
                     "items": {
@@ -39560,9 +40858,16 @@ const docTemplate = `{
                 "Email": {
                     "type": "string"
                 },
+                "Field": {
+                    "description": "Field is the question whose answer was refused, when one question is to blame.",
+                    "type": "string"
+                },
                 "Team": {
                     "description": "Team is the index in the request; -1 is about the whole batch.",
                     "type": "integer"
+                },
+                "UserID": {
+                    "type": "string"
                 }
             }
         },
@@ -39581,6 +40886,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "LastName": {
+                    "type": "string"
+                },
+                "UserID": {
+                    "description": "UserID names a person found by the people search, instead of an address.",
                     "type": "string"
                 }
             }
@@ -39603,6 +40912,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "CaptainEmail": {
+                    "type": "string"
+                },
+                "CaptainUserID": {
                     "type": "string"
                 },
                 "Fields": {
@@ -39803,6 +41115,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "KeptAfterClose": {
+                    "description": "KeptAfterClose: after its end it stays readable (true), disappears (false) or follows its part (null). Left out:\nstays.",
+                    "type": "boolean"
+                },
                 "OpenAfterSeconds": {
                     "description": "OpenAfterSeconds is required for OpenMode 3 and refused otherwise.",
                     "type": "integer"
@@ -39821,6 +41137,10 @@ const docTemplate = `{
                         3,
                         4
                     ]
+                },
+                "ShownBeforeOpen": {
+                    "description": "ShownBeforeOpen: before its opening the module is shown by name with a lock and its time (false: it appears at\nthe opening). Left out: stays.",
+                    "type": "boolean"
                 }
             }
         },
@@ -39939,7 +41259,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "BoardView": {
-                    "description": "BoardView: how the participant board is drawn: list | tiles.",
+                    "description": "BoardView: how the participant board is drawn: list | tiles | columns.",
                     "type": "string"
                 },
                 "EventID": {
@@ -40011,6 +41331,9 @@ const docTemplate = `{
                     "description": "Participant countdown on the challenges and results pages.",
                     "type": "boolean"
                 },
+                "ShowTags": {
+                    "type": "boolean"
+                },
                 "TaskRevealMode": {
                     "description": "TaskRevealMode: all_ready (a task is revealed when it is ready for every team, the default) |\nas_ready (per team, as soon as its lab is ready). Changeable until the event starts.",
                     "type": "string"
@@ -40020,6 +41343,15 @@ const docTemplate = `{
                 },
                 "UpdatedAt": {
                     "type": "string"
+                },
+                "Venue": {
+                    "description": "Venue: where the event takes place: online | onsite | hybrid.",
+                    "type": "string",
+                    "enum": [
+                        "online",
+                        "onsite",
+                        "hybrid"
+                    ]
                 }
             }
         },
@@ -40117,6 +41449,10 @@ const docTemplate = `{
         "event.correctionTeamChangeResponse": {
             "type": "object",
             "properties": {
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
+                },
                 "PlaceAfter": {
                     "type": "integer"
                 },
@@ -40170,6 +41506,15 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "Registration": {
+                    "description": "Registration is the type of the event: 0 closed (the default), 1 public with approval, 2 public and open. Left out\non a copy it stays as the source's.",
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2
+                    ]
+                },
                 "Tag": {
                     "type": "string"
                 }
@@ -40179,10 +41524,8 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "ClosesAt": {
-                    "type": "string"
-                },
-                "ClosesWithEvent": {
-                    "type": "boolean"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "CountdownSeconds": {
                     "type": "integer"
@@ -40203,9 +41546,6 @@ const docTemplate = `{
                 "OpensAt": {
                     "type": "string"
                 },
-                "OpensWithEvent": {
-                    "type": "boolean"
-                },
                 "RatingWeight": {
                     "type": "integer"
                 },
@@ -40219,6 +41559,14 @@ const docTemplate = `{
             "properties": {
                 "CopyFrom": {
                     "type": "string"
+                },
+                "Format": {
+                    "type": "string",
+                    "enum": [
+                        "rating",
+                        "ad",
+                        "koth"
+                    ]
                 },
                 "Layout": {},
                 "Name": {
@@ -40247,10 +41595,6 @@ const docTemplate = `{
                 "Teams"
             ],
             "properties": {
-                "DryRun": {
-                    "description": "DryRun validates and counts without writing or sending anything.",
-                    "type": "boolean"
-                },
                 "Import": {
                     "description": "Import marks a CSV import: team and member fields are checked by type\nonly, required ones may stay empty.",
                     "type": "boolean"
@@ -40283,6 +41627,25 @@ const docTemplate = `{
                     }
                 },
                 "NotSent": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "NotSentUserIDs": {
+                    "description": "NotSentUserIDs, PendingEmails and PendingUserIDs name people as the request did.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "PendingEmails": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "PendingUserIDs": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -40330,6 +41693,44 @@ const docTemplate = `{
             "properties": {
                 "Name": {
                     "description": "Name empty = Screen N.",
+                    "type": "string"
+                }
+            }
+        },
+        "event.emptyOpeningResponse": {
+            "type": "object",
+            "properties": {
+                "ModuleIDs": {
+                    "description": "ModuleIDs are the modules that cause it; empty when there are none.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "OpensAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "PartID": {
+                    "description": "PartID is null for an event without parts; PartName may be empty.",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "PartName": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "description": "Reason: no_modules, not_chosen, later (the first tasks show at OpensAt), by_button, hidden.",
+                    "type": "string",
+                    "enum": [
+                        "no_modules",
+                        "not_chosen",
+                        "later",
+                        "by_button",
+                        "hidden"
+                    ]
+                },
+                "Since": {
                     "type": "string"
                 }
             }
@@ -40624,6 +42025,14 @@ const docTemplate = `{
                 "CloseAt": {
                     "type": "string"
                 },
+                "Cover": {
+                    "description": "Cover is the generated cover, as a participant gets it; only the manage list carries it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
+                },
                 "CreatedAt": {
                     "type": "string"
                 },
@@ -40661,6 +42070,10 @@ const docTemplate = `{
                 },
                 "Infrastructure": {
                     "type": "boolean"
+                },
+                "KeptAfterClose": {
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "LatestVersionID": {
                     "type": "string"
@@ -40722,6 +42135,10 @@ const docTemplate = `{
                 "ShownAt": {
                     "type": "string",
                     "x-nullable": true
+                },
+                "ShownBeforeOpen": {
+                    "description": "ShownBeforeOpen: shown locked before its opening. KeptAfterClose: after its end it stays, disappears, or (null)\nfollows its part.",
+                    "type": "boolean"
                 },
                 "SortOrder": {
                     "description": "SortOrder, OpenMode (0 at the start, 1 at OpenAt, 2 by the button, 3 after the start, 4 not chosen), OpenAt,\nCloseAt and After (the big tasks it comes after) are the place of the big task in the event.",
@@ -41239,14 +42656,31 @@ const docTemplate = `{
                 }
             }
         },
+        "event.eventScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "Lifecycle": {
+                    "$ref": "#/definitions/event.lifecycleResponse"
+                },
+                "Parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.eventStageResponse"
+                    }
+                },
+                "Version": {
+                    "description": "Version changes with the event and with any of its parts; the save sends it back.",
+                    "type": "string"
+                }
+            }
+        },
         "event.eventStageResponse": {
             "type": "object",
             "properties": {
                 "ClosesAt": {
-                    "type": "string"
-                },
-                "ClosesWithEvent": {
-                    "type": "boolean"
+                    "description": "ClosesAt is null for a last part with no end: it stays open until the event closes.",
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "CountdownSeconds": {
                     "type": "integer"
@@ -41282,9 +42716,6 @@ const docTemplate = `{
                 "OpensAt": {
                     "type": "string"
                 },
-                "OpensWithEvent": {
-                    "type": "boolean"
-                },
                 "PlannedClosesAt": {
                     "type": "string"
                 },
@@ -41303,6 +42734,20 @@ const docTemplate = `{
                 },
                 "State": {
                     "description": "State is computed from time: upcoming | open | closed.",
+                    "type": "string"
+                }
+            }
+        },
+        "event.eventTaskBoardResponse": {
+            "type": "object",
+            "properties": {
+                "Challenges": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.eventChallengeResponse"
+                    }
+                },
+                "EventExerciseID": {
                     "type": "string"
                 }
             }
@@ -41334,6 +42779,16 @@ const docTemplate = `{
         "event.fairPlayCaseDetailResponse": {
             "type": "object",
             "properties": {
+                "AuthorName": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "description": "What a row of the table says, from the first fact of the case (filled by the offset page only).",
+                    "type": "string"
+                },
+                "ChallengeName": {
+                    "type": "string"
+                },
                 "DecidedAt": {
                     "type": "string"
                 },
@@ -41347,6 +42802,12 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.fairPlayDecisionResponse"
                     }
                 },
+                "Events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.fairPlayEventResponse"
+                    }
+                },
                 "FactCount": {
                     "type": "integer"
                 },
@@ -41356,11 +42817,20 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.fairPlayFactResponse"
                     }
                 },
+                "HappenedAt": {
+                    "type": "string"
+                },
                 "ID": {
                     "type": "string"
                 },
                 "Level": {
                     "type": "string"
+                },
+                "NoAccess": {
+                    "type": "boolean"
+                },
+                "NoLab": {
+                    "type": "boolean"
                 },
                 "OpenedAt": {
                     "type": "string"
@@ -41372,6 +42842,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Reason": {
+                    "type": "string"
+                },
+                "ReportKind": {
                     "type": "string"
                 },
                 "Rule": {
@@ -41408,17 +42881,36 @@ const docTemplate = `{
         "event.fairPlayCaseResponse": {
             "type": "object",
             "properties": {
+                "AuthorName": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "description": "What a row of the table says, from the first fact of the case (filled by the offset page only).",
+                    "type": "string"
+                },
+                "ChallengeName": {
+                    "type": "string"
+                },
                 "DecidedAt": {
                     "type": "string"
                 },
                 "FactCount": {
                     "type": "integer"
                 },
+                "HappenedAt": {
+                    "type": "string"
+                },
                 "ID": {
                     "type": "string"
                 },
                 "Level": {
                     "type": "string"
+                },
+                "NoAccess": {
+                    "type": "boolean"
+                },
+                "NoLab": {
+                    "type": "boolean"
                 },
                 "OpenedAt": {
                     "type": "string"
@@ -41427,6 +42919,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "PreviousID": {
+                    "type": "string"
+                },
+                "ReportKind": {
                     "type": "string"
                 },
                 "Rule": {
@@ -41446,6 +42941,23 @@ const docTemplate = `{
                     }
                 },
                 "UpdatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayCaseTaskResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ModuleName": {
+                    "type": "string"
+                },
+                "Name": {
                     "type": "string"
                 }
             }
@@ -41495,6 +43007,23 @@ const docTemplate = `{
                 }
             }
         },
+        "event.fairPlayEventResponse": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
         "event.fairPlayFactResponse": {
             "type": "object",
             "properties": {
@@ -41511,6 +43040,27 @@ const docTemplate = `{
                     "description": "Payload is a derived statement of fixed shape per kind; never an address.",
                     "type": "object",
                     "additionalProperties": {}
+                },
+                "Person": {
+                    "description": "Person is who sent the flag (only for readers of the attempts) or who opened the case by hand.",
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayOpenCaseRequest": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "description": "ChallengeID is the task the case is about; optional.",
+                    "type": "string"
+                },
+                "Note": {
+                    "description": "Note says what happened; 1-1000 characters.",
+                    "type": "string",
+                    "maxLength": 2000
+                },
+                "TeamID": {
+                    "type": "string"
                 }
             }
         },
@@ -41589,14 +43139,25 @@ const docTemplate = `{
                 }
             }
         },
-        "event.fairPlayTimelineResponse": {
+        "event.firstPartRequest": {
             "type": "object",
             "properties": {
-                "Rows": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/event.FairPlayTimelineRow"
-                    }
+                "ClosesAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpensAt": {
+                    "type": "string"
+                },
+                "StartMode": {
+                    "description": "StartMode: 0 by the schedule, 1 by the button.",
+                    "type": "integer"
                 }
             }
         },
@@ -41619,11 +43180,33 @@ const docTemplate = `{
                 }
             }
         },
-        "event.formManagedTeamsResponse": {
+        "event.formTeamsRequest": {
             "type": "object",
             "properties": {
-                "Formed": {
-                    "description": "Formed is how many teams this call formed (already formed ones are not counted).",
+                "AdmitOutside": {
+                    "description": "AdmitOutside fixes and admits those too.",
+                    "type": "boolean"
+                },
+                "Outside": {
+                    "description": "Outside are the teams outside the size limits the question named.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Teams": {
+                    "description": "Teams is how many open rosters the question counted.",
+                    "type": "integer"
+                }
+            }
+        },
+        "event.formTeamsResponse": {
+            "type": "object",
+            "properties": {
+                "Fixed": {
+                    "type": "integer"
+                },
+                "Skipped": {
                     "type": "integer"
                 }
             }
@@ -41656,6 +43239,10 @@ const docTemplate = `{
                 },
                 "HintIndex": {
                     "type": "integer"
+                },
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
                 },
                 "TeamID": {
                     "type": "string"
@@ -41726,6 +43313,10 @@ const docTemplate = `{
                 "Entries"
             ],
             "properties": {
+                "AcceptNow": {
+                    "description": "AcceptNow adds the people at once: the invitation is accepted for them and no email is sent. It is the only way\nto add somebody after the registration closed.",
+                    "type": "boolean"
+                },
                 "Entries": {
                     "type": "array",
                     "items": {
@@ -41743,6 +43334,10 @@ const docTemplate = `{
                                 "type": "string"
                             },
                             "LastName": {
+                                "type": "string"
+                            },
+                            "UserID": {
+                                "description": "UserID names a person found by the people search, instead of an address.",
                                 "type": "string"
                             }
                         }
@@ -41767,6 +43362,17 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventContentModel.LiveScreenExpiry"
                         }
                     ]
+                }
+            }
+        },
+        "event.journalActorResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
                 }
             }
         },
@@ -41811,6 +43417,13 @@ const docTemplate = `{
         "event.journalResponse": {
             "type": "object",
             "properties": {
+                "Actors": {
+                    "description": "Actors are the people who have acted in the event, by name, whatever the filters: what the filter by person\noffers. Given with Total.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.journalActorResponse"
+                    }
+                },
                 "Items": {
                     "type": "array",
                     "items": {
@@ -41827,6 +43440,17 @@ const docTemplate = `{
                 "NextCursor": {
                     "description": "NextCursor is the cursor of the next page; absent on the last page.",
                     "type": "string"
+                },
+                "Page": {
+                    "description": "Page and PageSize are set for a numbered page (the request carried page).",
+                    "type": "integer"
+                },
+                "PageSize": {
+                    "type": "integer"
+                },
+                "Total": {
+                    "description": "Total is how many entries the filters match; set on every numbered page, else on the first page (no cursor).",
+                    "type": "integer"
                 }
             }
         },
@@ -41861,6 +43485,13 @@ const docTemplate = `{
         "event.lifecycleResponse": {
             "type": "object",
             "properties": {
+                "AccessFrom": {
+                    "description": "AccessFrom / AccessUntil: the window the platform gave the event, read only (null: not set / no planned end).",
+                    "type": "string"
+                },
+                "AccessUntil": {
+                    "type": "string"
+                },
                 "Configured": {
                     "type": "boolean"
                 },
@@ -41888,6 +43519,16 @@ const docTemplate = `{
                 },
                 "PublishAt": {
                     "type": "string"
+                },
+                "PublishHeld": {
+                    "description": "PublishHeld: the publication moment has been reached or is near and something required is missing; PublishMissing\nnames it. The event publishes itself once that is fixed.",
+                    "type": "boolean"
+                },
+                "PublishMissing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "ReadyBy": {
                     "type": "string"
@@ -42021,6 +43662,15 @@ const docTemplate = `{
         "event.liveScreenSummaryResponse": {
             "type": "object",
             "properties": {
+                "Format": {
+                    "description": "Format is the kind of board; Standard the «results page» screen (never deleted); ShownToParticipants the one\nparticipants see; Published false: a draft never published.",
+                    "type": "string",
+                    "enum": [
+                        "rating",
+                        "ad",
+                        "koth"
+                    ]
+                },
                 "HasDraft": {
                     "type": "boolean"
                 },
@@ -42040,6 +43690,15 @@ const docTemplate = `{
                 },
                 "Position": {
                     "type": "integer"
+                },
+                "Published": {
+                    "type": "boolean"
+                },
+                "ShownToParticipants": {
+                    "type": "boolean"
+                },
+                "Standard": {
+                    "type": "boolean"
                 },
                 "UpdatedAt": {
                     "type": "string"
@@ -42439,39 +44098,20 @@ const docTemplate = `{
                 }
             }
         },
-        "event.moderatorsTeamMemberResponse": {
-            "type": "object",
-            "properties": {
-                "Name": {
-                    "type": "string"
-                },
-                "Role": {
-                    "type": "integer"
-                },
-                "UserID": {
-                    "type": "string"
-                }
-            }
-        },
-        "event.moderatorsTeamResponse": {
-            "type": "object",
-            "properties": {
-                "Members": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/event.moderatorsTeamMemberResponse"
-                    }
-                },
-                "TeamID": {
-                    "type": "string"
-                }
-            }
-        },
         "event.moduleShowingResponse": {
             "type": "object",
             "properties": {
                 "AwaitingButton": {
                     "type": "boolean"
+                },
+                "Empty": {
+                    "description": "Empty is the first part, started or starting within a day, with no task to see; null when there is none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.emptyOpeningResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "Finished": {
                     "type": "boolean"
@@ -42589,11 +44229,292 @@ const docTemplate = `{
                 }
             }
         },
+        "event.overviewAttention": {
+            "type": "object",
+            "properties": {
+                "ModulesNoShowing": {
+                    "$ref": "#/definitions/event.overviewNames"
+                },
+                "Reports": {
+                    "$ref": "#/definitions/event.overviewReports"
+                },
+                "TasksHintsOff": {
+                    "$ref": "#/definitions/event.overviewNames"
+                },
+                "TeamsIdle": {
+                    "$ref": "#/definitions/event.overviewTeams"
+                },
+                "Violations": {
+                    "$ref": "#/definitions/event.overviewViolations"
+                }
+            }
+        },
+        "event.overviewDone": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Count": {
+                    "type": "integer"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "ObjectName": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.overviewNames": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "type": "integer"
+                },
+                "Names": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "event.overviewNews": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Count": {
+                    "type": "integer"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.overviewNumbers": {
+            "type": "object",
+            "properties": {
+                "Answers": {
+                    "type": "integer"
+                },
+                "Modules": {
+                    "type": "integer"
+                },
+                "Organisers": {
+                    "type": "integer"
+                },
+                "Pages": {
+                    "type": "integer"
+                },
+                "Participants": {
+                    "type": "integer"
+                },
+                "Solves": {
+                    "type": "integer"
+                },
+                "Tasks": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.overviewPlace": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Rank": {
+                    "type": "integer"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.overviewReports": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Count": {
+                    "type": "integer"
+                },
+                "ReportID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.overviewResponse": {
+            "type": "object",
+            "properties": {
+                "Attention": {
+                    "$ref": "#/definitions/event.overviewAttention"
+                },
+                "NewPeople": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.overviewNews"
+                    }
+                },
+                "Numbers": {
+                    "$ref": "#/definitions/event.overviewNumbers"
+                },
+                "Recent": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.overviewDone"
+                    }
+                },
+                "ResultsSeenByParticipants": {
+                    "description": "ResultsSeenByParticipants and the lists are null without the right to their page.",
+                    "type": "boolean"
+                },
+                "Top": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.overviewPlace"
+                    }
+                }
+            }
+        },
+        "event.overviewTeams": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "type": "integer"
+                },
+                "Names": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "TeamIDs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "event.overviewViolations": {
+            "type": "object",
+            "properties": {
+                "CaseID": {
+                    "type": "string"
+                },
+                "Count": {
+                    "type": "integer"
+                },
+                "Rule": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.pageGatePeopleCountsResponse": {
+            "type": "object",
+            "properties": {
+                "Agreed": {
+                    "type": "integer"
+                },
+                "Total": {
+                    "type": "integer"
+                },
+                "Waiting": {
+                    "type": "integer"
+                },
+                "Waived": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.pageGatePeopleResponse": {
+            "type": "object",
+            "properties": {
+                "Counts": {
+                    "$ref": "#/definitions/event.pageGatePeopleCountsResponse"
+                },
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.pageGatePersonResponse"
+                    }
+                },
+                "NextCursor": {
+                    "type": "string"
+                },
+                "PrevCursor": {
+                    "type": "string"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.pageGatePersonResponse": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Email": {
+                    "description": "Email is masked for a caller without the right to personal data.",
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "State": {
+                    "description": "State: agreed, waiting or waived, at the current version of the page.",
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                },
+                "UserID": {
+                    "type": "string"
+                }
+            }
+        },
         "event.pageGateRequest": {
             "type": "object",
             "properties": {
+                "AgreeAlign": {
+                    "description": "AgreeAlign is where the button stands: left, center or right. Absent: unchanged; \"\": left.",
+                    "type": "string"
+                },
+                "AgreeText": {
+                    "description": "AgreeText is the text of the button of agreement, one line of up to 40 characters. Absent: unchanged; \"\": the default.",
+                    "type": "string"
+                },
+                "AgreedText": {
+                    "description": "AgreedText is the text of the button once agreed, one line of up to 40 characters. Absent: unchanged; \"\": the default.",
+                    "type": "string"
+                },
                 "Blocks": {
-                    "description": "Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,\nteam.join_or_create, team.manage. An empty list switches the gate off.",
+                    "description": "Blocks names what the page holds back until it is confirmed: challenge.view (the tasks with everything in them),\nteam.join_or_create, team.manage. An empty list switches the gate off.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -42608,6 +44529,15 @@ const docTemplate = `{
         "event.pageGateResponse": {
             "type": "object",
             "properties": {
+                "AgreeAlign": {
+                    "type": "string"
+                },
+                "AgreeText": {
+                    "type": "string"
+                },
+                "AgreedText": {
+                    "type": "string"
+                },
                 "Blocks": {
                     "type": "array",
                     "items": {
@@ -42615,6 +44545,10 @@ const docTemplate = `{
                     }
                 },
                 "Confirmed": {
+                    "type": "integer"
+                },
+                "Total": {
+                    "description": "Total counts the people the page asks (participants and applicants).",
                     "type": "integer"
                 },
                 "UpdatedAt": {
@@ -42631,6 +44565,15 @@ const docTemplate = `{
                 }
             }
         },
+        "event.participantAnswersResponse": {
+            "type": "object",
+            "properties": {
+                "Answers": {
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        },
         "event.participantDetailResponse": {
             "type": "object",
             "properties": {
@@ -42640,6 +44583,13 @@ const docTemplate = `{
                 },
                 "Attempts": {
                     "type": "integer"
+                },
+                "Captain": {
+                    "description": "Captain: a member who is the captain of the team (set by the lists, false elsewhere).",
+                    "type": "boolean"
+                },
+                "ConfirmedAt": {
+                    "type": "string"
                 },
                 "CreatedAt": {
                     "type": "string"
@@ -42673,7 +44623,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "InvitationMail": {
-                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); \"\" when the row is not a pending invitation.",
+                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred, skipped (the address cannot take mail), failed or unknown (the record of the mail is gone); \"\" when the row is not a pending invitation.",
                     "type": "string"
                 },
                 "InvitationSentAt": {
@@ -42759,6 +44709,13 @@ const docTemplate = `{
                     "type": "object",
                     "additionalProperties": {}
                 },
+                "Captain": {
+                    "description": "Captain: a member who is the captain of the team (set by the lists, false elsewhere).",
+                    "type": "boolean"
+                },
+                "ConfirmedAt": {
+                    "type": "string"
+                },
                 "CreatedAt": {
                     "type": "string"
                 },
@@ -42791,7 +44748,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "InvitationMail": {
-                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); \"\" when the row is not a pending invitation.",
+                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred, skipped (the address cannot take mail), failed or unknown (the record of the mail is gone); \"\" when the row is not a pending invitation.",
                     "type": "string"
                 },
                 "InvitationSentAt": {
@@ -42873,6 +44830,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "AttemptsLeft": {
+                    "type": "integer"
+                },
+                "AttemptsUsed": {
                     "type": "integer"
                 },
                 "AwardedPoints": {
@@ -42962,11 +44922,18 @@ const docTemplate = `{
                 "PreviewExpiresAt": {
                     "type": "string"
                 },
+                "PreviewFirstBlood": {
+                    "description": "PreviewFirstBlood: the solve would be the first of the task among the teams of the results.",
+                    "type": "boolean"
+                },
                 "PreviewRunID": {
                     "type": "string"
                 },
                 "PreviewSelectionID": {
                     "type": "string"
+                },
+                "Read": {
+                    "type": "boolean"
                 },
                 "Readiness": {
                     "type": "integer"
@@ -42993,6 +44960,13 @@ const docTemplate = `{
             "properties": {
                 "Availability": {
                     "$ref": "#/definitions/event.previewAvailabilityResponse"
+                },
+                "BigTasks": {
+                    "description": "BigTasks are the modules of the demonstration: name, story, cover and files, as participants read them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.PreviewBigTask"
+                    }
                 },
                 "Challenges": {
                     "type": "array",
@@ -43123,12 +45097,15 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "StateTask": {
+                    "description": "StateTask: the first task checked by the state of the lab, \"\" without one.",
+                    "type": "string"
+                },
                 "Suitability": {
-                    "description": "Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.",
+                    "description": "Fit: competition | not_for_events | \"\"; WithoutFlag: how many tasks of an unmarked module are not answered by a\nflag (they give no points).",
                     "type": "string",
                     "enum": [
                         "competition",
-                        "mixed",
                         "not_for_events"
                     ]
                 },
@@ -43250,6 +45227,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Answer": {
+                    "type": "string"
+                },
+                "AttemptID": {
+                    "description": "AttemptID (Kind answer, with an empty Answer) accepts what that attempt sent, without the caller sending the text.",
                     "type": "string"
                 },
                 "ChallengeID": {
@@ -43664,11 +45645,8 @@ const docTemplate = `{
         "event.resultsSettingsRequest": {
             "type": "object",
             "properties": {
-                "ChartEnabled": {
-                    "type": "boolean"
-                },
-                "ChartTeams": {
-                    "type": "integer"
+                "FreezeAt": {
+                    "type": "string"
                 },
                 "FreezeBannerLevel": {
                     "type": "string",
@@ -43698,27 +45676,24 @@ const docTemplate = `{
                 "FreezeMinutes": {
                     "type": "integer"
                 },
+                "FreezeStartMode": {
+                    "description": "FreezeStartMode: before_finish (FreezeMinutes before the end) | at_time (at FreezeAt, the only way for an event\nwithout an end). Optional, as is FreezeAt: omitted keeps the current value.",
+                    "type": "string",
+                    "default": "before_finish",
+                    "enum": [
+                        "before_finish",
+                        "at_time"
+                    ]
+                },
                 "LiveFreeze": {
                     "description": "LiveFreeze is optional: omitted keeps the current value (W9 owns its UI).",
                     "type": "boolean"
                 },
-                "ResultsDetail": {
-                    "description": "ResultsDetail: full | totals (place, team and sum only: no solves per team, no chart history, no last-solve time).",
-                    "type": "string",
-                    "default": "full",
-                    "enum": [
-                        "full",
-                        "totals"
-                    ]
-                },
-                "RowsLimit": {
-                    "type": "integer"
-                },
                 "ScoreboardVisibility": {
                     "$ref": "#/definitions/eventConfigModel.Visibility"
                 },
-                "ShowOwnPoints": {
-                    "description": "ShowOwnPoints false: participants' answers carry neither the own team's total nor its place.",
+                "ShowLastAnswer": {
+                    "description": "ShowLastAnswer: a team is shown its last answer to a task, the attempts used and who solved it.",
                     "type": "boolean"
                 },
                 "SolvesVisibility": {
@@ -43732,9 +45707,8 @@ const docTemplate = `{
                     ]
                 },
                 "TeamDetail": {
-                    "description": "TeamDetail: what a team sees of its own work. minimal: solved or not and the attempts left | normal: plus the last answer, the attempts used and who solved it | full: plus the history of its answers.",
+                    "description": "TeamDetail is the earlier form of ShowLastAnswer (minimal: hidden), read only without it.",
                     "type": "string",
-                    "default": "normal",
                     "enum": [
                         "minimal",
                         "normal",
@@ -43754,6 +45728,9 @@ const docTemplate = `{
                 },
                 "Freeze": {
                     "$ref": "#/definitions/event.resultsFreezeStateResponse"
+                },
+                "FreezeAt": {
+                    "type": "string"
                 },
                 "FreezeBannerLevel": {
                     "type": "string",
@@ -43782,6 +45759,13 @@ const docTemplate = `{
                 "FreezeMinutes": {
                     "type": "integer"
                 },
+                "FreezeStartMode": {
+                    "type": "string",
+                    "enum": [
+                        "before_finish",
+                        "at_time"
+                    ]
+                },
                 "LiveFreeze": {
                     "type": "boolean"
                 },
@@ -43797,10 +45781,8 @@ const docTemplate = `{
                 },
                 "ResultsDetail": {
                     "type": "string",
-                    "default": "full",
                     "enum": [
-                        "full",
-                        "totals"
+                        "full"
                     ]
                 },
                 "RowsLimit": {
@@ -43809,7 +45791,11 @@ const docTemplate = `{
                 "ScoreboardVisibility": {
                     "$ref": "#/definitions/eventConfigModel.Visibility"
                 },
+                "ShowLastAnswer": {
+                    "type": "boolean"
+                },
                 "ShowOwnPoints": {
+                    "description": "The settings below are gone and answer fixed values, for screens that still read them.",
                     "type": "boolean"
                 },
                 "SolvesVisibility": {
@@ -43823,11 +45809,9 @@ const docTemplate = `{
                 },
                 "TeamDetail": {
                     "type": "string",
-                    "default": "normal",
                     "enum": [
                         "minimal",
-                        "normal",
-                        "full"
+                        "normal"
                     ]
                 }
             }
@@ -43941,6 +45925,10 @@ const docTemplate = `{
                     "description": "Device is what the reason names (the image of image_unavailable); empty otherwise.",
                     "type": "string"
                 },
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
+                },
                 "ReasonCode": {
                     "description": "ReasonCode: image_unavailable | status_unavailable | topology_unavailable | bootstrap_failed | deploy_failed | lab_failed.",
                     "type": "string"
@@ -43956,10 +45944,6 @@ const docTemplate = `{
         "event.runPulseResponse": {
             "type": "object",
             "properties": {
-                "AnswersAllowed": {
-                    "description": "AnswersAllowed: the caller may see answer texts; without it SameWrongAnswers is empty.",
-                    "type": "boolean"
-                },
                 "AsOf": {
                     "type": "string"
                 },
@@ -43976,13 +45960,6 @@ const docTemplate = `{
                 "LastSolveAt": {
                     "type": "string",
                     "x-nullable": true
-                },
-                "SameWrongAnswers": {
-                    "description": "SameWrongAnswers: the same wrong answer from at least 3 teams to one task (at most 5 rows).",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/event.runPulseWrongAnswerResponse"
-                    }
                 },
                 "Solves": {
                     "type": "integer"
@@ -44105,26 +46082,6 @@ const docTemplate = `{
                 }
             }
         },
-        "event.runPulseWrongAnswerResponse": {
-            "type": "object",
-            "properties": {
-                "Answer": {
-                    "type": "string"
-                },
-                "Attempts": {
-                    "type": "integer"
-                },
-                "ChallengeID": {
-                    "type": "string"
-                },
-                "Name": {
-                    "type": "string"
-                },
-                "Teams": {
-                    "type": "integer"
-                }
-            }
-        },
         "event.runReadinessResponse": {
             "type": "object",
             "properties": {
@@ -44177,6 +46134,41 @@ const docTemplate = `{
                 }
             }
         },
+        "event.saveScheduleRequest": {
+            "type": "object",
+            "properties": {
+                "ConfirmRating": {
+                    "description": "ConfirmRating accepts that a new weight changes the places of the teams of a part that has begun.",
+                    "type": "boolean"
+                },
+                "JoinPolicy": {
+                    "type": "integer"
+                },
+                "Parts": {
+                    "description": "Parts is the whole list: a part with an ID stays as sent, one without is new, a missing one is deleted.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.schedulePartRequest"
+                    }
+                },
+                "PublishAt": {
+                    "type": "string"
+                },
+                "ReadyBy": {
+                    "description": "ReadyBy is optional: left out it keeps its value, null clears it.",
+                    "type": "string"
+                },
+                "Version": {
+                    "description": "Version is the one the schedule was read with; another one answers 409 (the event was modified).",
+                    "type": "string"
+                },
+                "WithdrawAt": {
+                    "description": "WithdrawAt is when the event closes; null never does.",
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
         "event.scheduleChangeResponse": {
             "type": "object",
             "properties": {
@@ -44204,6 +46196,43 @@ const docTemplate = `{
                 },
                 "ID": {
                     "type": "string"
+                }
+            }
+        },
+        "event.schedulePartRequest": {
+            "type": "object",
+            "properties": {
+                "ClosesAt": {
+                    "description": "ClosesAt null is a part with no end (the last one only).",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "CountdownSeconds": {
+                    "description": "The fields below may be left out: an existing part keeps its value, a new one takes the default.",
+                    "type": "integer"
+                },
+                "ID": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "KeepReadable": {
+                    "type": "boolean"
+                },
+                "LabRetentionMinutes": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpensAt": {
+                    "type": "string"
+                },
+                "RatingWeight": {
+                    "type": "integer"
+                },
+                "StartMode": {
+                    "description": "StartMode: 0 by the schedule, 1 by the button.",
+                    "type": "integer"
                 }
             }
         },
@@ -44299,6 +46328,10 @@ const docTemplate = `{
                     "description": "CloseAt or CloseAfterSeconds (after the module showed) or neither: to the end of the event.",
                     "type": "string"
                 },
+                "KeptAfterClose": {
+                    "description": "KeptAfterClose: after its end it stays readable (true), disappears (false) or follows its part (null). Left out:\nstays.",
+                    "type": "boolean"
+                },
                 "OpenAfterSeconds": {
                     "description": "OpenAfterSeconds is required for OpenMode 3 and refused otherwise.",
                     "type": "integer"
@@ -44317,6 +46350,10 @@ const docTemplate = `{
                         3,
                         4
                     ]
+                },
+                "ShownBeforeOpen": {
+                    "description": "ShownBeforeOpen: before its opening the module is shown by name with a lock and its time (false: it appears at\nthe opening). Left out: stays.",
+                    "type": "boolean"
                 },
                 "SortOrder": {
                     "description": "SortOrder is the order among the big tasks (0..10000, lower first).",
@@ -44452,6 +46489,14 @@ const docTemplate = `{
                 }
             }
         },
+        "event.solutionAttemptAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                }
+            }
+        },
         "event.solutionAttemptDecisionResponse": {
             "type": "object",
             "properties": {
@@ -44482,8 +46527,9 @@ const docTemplate = `{
         "event.solutionAttemptResponse": {
             "type": "object",
             "properties": {
-                "Answer": {
-                    "type": "string"
+                "AnswerAvailable": {
+                    "description": "AnswerAvailable: the caller may read the sent text; it is not here, it is asked for one attempt at a time.",
+                    "type": "boolean"
                 },
                 "AttemptsAllowed": {
                     "description": "AttemptsAllowed is the task's flag attempt limit for the team (null = unlimited); AttemptsUsed its wrong\nsubmissions counted against it.",
@@ -44526,11 +46572,12 @@ const docTemplate = `{
                 "EventTeamID": {
                     "type": "string"
                 },
-                "ExpectedFlag": {
-                    "type": "string"
-                },
                 "ID": {
                     "type": "string"
+                },
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
                 },
                 "ParticipantName": {
                     "type": "string"
@@ -44550,6 +46597,17 @@ const docTemplate = `{
                 },
                 "UserID": {
                     "type": "string"
+                }
+            }
+        },
+        "event.solutionAttemptRightAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Answers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -44962,6 +47020,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
+                },
                 "Solved": {
                     "description": "Solved copies keep their pinned content and are not synced.",
                     "type": "boolean"
@@ -45103,6 +47165,18 @@ const docTemplate = `{
                 }
             }
         },
+        "event.templateTestRequest": {
+            "type": "object",
+            "properties": {
+                "Variables": {
+                    "description": "Variables are sample variable values; the missing ones use the type's defaults. The recipient and the Event\ncannot be replaced.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "event.templateTestResponse": {
             "type": "object",
             "properties": {
@@ -45119,8 +47193,16 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "BoardView": {
-                    "description": "BoardView omitted keeps the current value: list | tiles.",
+                    "description": "BoardView omitted keeps the current value: list | tiles | columns.",
                     "type": "string"
+                },
+                "CaptainsMessage": {
+                    "description": "CaptainsMessage sends this plain text (up to 1000 characters) to the captains of the teams the change leaves\noutside the limits; omitted sends nothing. Needs the right to send messages of the event.",
+                    "type": "string"
+                },
+                "ConfirmedTeamsLosing": {
+                    "description": "ConfirmedTeamsLosing is the number of ready teams the organizer agreed to leave outside new size limits. A change\nthat leaves another number of teams outside is refused (409, 21230) with Teams, Names, Over, Under, Min and Max.",
+                    "type": "integer"
                 },
                 "FinishCountdownMinutes": {
                     "type": "integer"
@@ -45182,9 +47264,22 @@ const docTemplate = `{
                     "description": "Countdown fields omitted keep the current value.",
                     "type": "boolean"
                 },
+                "ShowTags": {
+                    "description": "ShowTags omitted keeps the current value.",
+                    "type": "boolean"
+                },
                 "TaskRevealMode": {
                     "description": "TaskRevealMode omitted keeps the current value: all_ready | as_ready. Changing it after the event\nstarts is refused (400, 21222); an unknown value is 400 (21221).",
                     "type": "string"
+                },
+                "Venue": {
+                    "description": "Venue omitted keeps the current value: online | onsite | hybrid. Going online ends the sign-in by code.",
+                    "type": "string",
+                    "enum": [
+                        "online",
+                        "onsite",
+                        "hybrid"
+                    ]
                 }
             }
         },
@@ -45291,9 +47386,6 @@ const docTemplate = `{
                 "ClosesAt": {
                     "type": "string"
                 },
-                "ClosesWithEvent": {
-                    "type": "boolean"
-                },
                 "ConfirmRating": {
                     "type": "boolean"
                 },
@@ -45312,11 +47404,12 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "NoEnd": {
+                    "description": "NoEnd takes the end of the part away; only the last part may be without one.",
+                    "type": "boolean"
+                },
                 "OpensAt": {
                     "type": "string"
-                },
-                "OpensWithEvent": {
-                    "type": "boolean"
                 },
                 "RatingWeight": {
                     "description": "RatingWeight may change at any time; in a part that has begun it needs ConfirmRating (409 71195 without it).",
@@ -45347,11 +47440,13 @@ const docTemplate = `{
         "event.updateLifecycleRequest": {
             "type": "object",
             "properties": {
-                "CountdownSeconds": {
-                    "type": "integer"
-                },
-                "FinishAt": {
-                    "type": "string"
+                "FirstPart": {
+                    "description": "FirstPart is required while the event has no part and refused afterwards: parts are edited on their own. The\nstart and the end of the event are those of its parts and are not sent.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.firstPartRequest"
+                        }
+                    ]
                 },
                 "JoinPolicy": {
                     "type": "integer"
@@ -45360,16 +47455,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ReadyBy": {
+                    "description": "ReadyBy is optional: left out it keeps its value, null clears it.",
                     "type": "string"
-                },
-                "StartAt": {
-                    "type": "string"
-                },
-                "StartMode": {
-                    "description": "StartMode, CountdownSeconds and ReadyBy are optional: left out they keep their value; ReadyBy null clears it.",
-                    "type": "integer"
                 },
                 "WithdrawAt": {
+                    "description": "WithdrawAt is when the event closes; null never does.",
                     "type": "string"
                 }
             }
@@ -45393,6 +47483,24 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                }
+            }
+        },
+        "event.updateParticipantAnswersRequest": {
+            "type": "object",
+            "required": [
+                "Answers"
+            ],
+            "properties": {
+                "Answers": {
+                    "description": "Answers are the changed questions with their new values; an empty value clears one.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "Previous": {
+                    "description": "Previous is what the organizer saw for those questions.",
+                    "type": "object",
+                    "additionalProperties": {}
                 }
             }
         },
@@ -45482,9 +47590,35 @@ const docTemplate = `{
                 }
             }
         },
+        "event.wrongTaskMarkRequest": {
+            "type": "object",
+            "properties": {
+                "Comment": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.wrongTaskMarkResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Comment": {
+                    "type": "string"
+                },
+                "MarkedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "eventAnalytics.accessResponse": {
             "type": "object",
             "properties": {
+                "Answers": {
+                    "description": "Answers: the answer texts and the right answers of the tasks.",
+                    "type": "boolean"
+                },
                 "Export": {
                     "description": "Export: the CSV exports and the report download.",
                     "type": "boolean"
@@ -45753,26 +47887,6 @@ const docTemplate = `{
                 }
             }
         },
-        "eventAnalytics.dismissRequest": {
-            "type": "object",
-            "properties": {
-                "Key": {
-                    "type": "string"
-                },
-                "Kind": {
-                    "type": "string"
-                },
-                "Note": {
-                    "type": "string"
-                },
-                "Scope": {
-                    "type": "string"
-                },
-                "TeamChallengeID": {
-                    "type": "string"
-                }
-            }
-        },
         "eventAnalytics.dropOffResponse": {
             "type": "object",
             "properties": {
@@ -45834,11 +47948,18 @@ const docTemplate = `{
                 "Attempts": {
                     "type": "integer"
                 },
+                "Hidden": {
+                    "description": "Hidden: a hidden team, listed and marked; Moderators: it is the organisers' one.",
+                    "type": "boolean"
+                },
                 "HintsOpened": {
                     "type": "integer"
                 },
                 "LastAttemptAt": {
                     "type": "string"
+                },
+                "Moderators": {
+                    "type": "boolean"
                 },
                 "TeamID": {
                     "type": "string"
@@ -45919,17 +48040,6 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "Stage": {
-                    "type": "string"
-                }
-            }
-        },
-        "eventAnalytics.funnelStepResponse": {
-            "type": "object",
-            "properties": {
-                "Count": {
-                    "type": "integer"
-                },
-                "Key": {
                     "type": "string"
                 }
             }
@@ -46077,49 +48187,6 @@ const docTemplate = `{
                 }
             }
         },
-        "eventAnalytics.integrityAnswerResponse": {
-            "type": "object",
-            "properties": {
-                "Order": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.integritySubmissionResponse"
-                    }
-                },
-                "Value": {
-                    "type": "string"
-                }
-            }
-        },
-        "eventAnalytics.integrityDismissalResponse": {
-            "type": "object",
-            "properties": {
-                "ChallengeName": {
-                    "type": "string"
-                },
-                "CreatedAt": {
-                    "type": "string"
-                },
-                "CreatedBy": {
-                    "type": "string"
-                },
-                "ID": {
-                    "type": "string"
-                },
-                "Key": {
-                    "type": "string"
-                },
-                "Kind": {
-                    "type": "string"
-                },
-                "Note": {
-                    "type": "string"
-                },
-                "Scope": {
-                    "type": "string"
-                }
-            }
-        },
         "eventAnalytics.integrityFlagResponse": {
             "type": "object",
             "properties": {
@@ -46164,9 +48231,6 @@ const docTemplate = `{
                 },
                 "Level": {
                     "type": "string"
-                },
-                "Review": {
-                    "$ref": "#/definitions/eventAnalytics.integrityReviewResponse"
                 },
                 "Signals": {
                     "type": "array",
@@ -46219,9 +48283,6 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
-                "Defaults": {
-                    "$ref": "#/definitions/eventAnalytics.integrityThresholdsResponse"
-                },
                 "Items": {
                     "type": "array",
                     "items": {
@@ -46231,119 +48292,38 @@ const docTemplate = `{
                 "Period": {
                     "$ref": "#/definitions/eventAnalytics.periodResponse"
                 },
-                "Thresholds": {
-                    "$ref": "#/definitions/eventAnalytics.integrityThresholdsResponse"
-                },
                 "Total": {
                     "description": "Total counts the items matching the filter, before the response cap.",
                     "type": "integer"
                 }
             }
         },
-        "eventAnalytics.integrityReviewResponse": {
-            "type": "object",
-            "properties": {
-                "Note": {
-                    "type": "string"
-                },
-                "ReviewedAt": {
-                    "type": "string"
-                },
-                "ReviewedBy": {
-                    "type": "string"
-                }
-            }
-        },
         "eventAnalytics.integritySignalResponse": {
             "type": "object",
             "properties": {
-                "Answers": {
-                    "description": "Answers (shared_wrong): each shared value with who sent it first,\nsecond, ...; the value is the key of a dismissal.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.integrityAnswerResponse"
-                    }
-                },
                 "At": {
                     "type": "string"
-                },
-                "Baseline": {
-                    "type": "integer"
                 },
                 "Count": {
                     "type": "integer"
                 },
-                "Extra": {
-                    "type": "integer"
-                },
-                "Info": {
-                    "description": "Info marks a low-weight signal (shared_wrong on a static flag).",
-                    "type": "boolean"
-                },
                 "Kind": {
                     "type": "string"
                 },
+                "NoAccess": {
+                    "description": "NoAccess and NoLab (no_work): the task was never opened (no file, no\nhint), or the stand task had no contact with the stand.",
+                    "type": "boolean"
+                },
+                "NoLab": {
+                    "type": "boolean"
+                },
                 "Owner": {
-                    "description": "Owner (cross_flag): whose flag and which task. At: the last\ncross_flag submission, or the first knock of a no_lab whose lab never\nanswered (then Extra is 1).",
+                    "description": "Owner (cross_flag): whose flag and which task. At: the last\ncross_flag submission.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/eventAnalytics.integrityOwnerResponse"
                         }
                     ]
-                },
-                "Seconds": {
-                    "type": "integer"
-                },
-                "Teams": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.integrityTeamResponse"
-                    }
-                }
-            }
-        },
-        "eventAnalytics.integritySubmissionResponse": {
-            "type": "object",
-            "properties": {
-                "At": {
-                    "type": "string"
-                },
-                "TeamID": {
-                    "type": "string"
-                },
-                "TeamName": {
-                    "type": "string"
-                }
-            }
-        },
-        "eventAnalytics.integrityTeamResponse": {
-            "type": "object",
-            "properties": {
-                "ID": {
-                    "type": "string"
-                },
-                "Name": {
-                    "type": "string"
-                }
-            }
-        },
-        "eventAnalytics.integrityThresholdsResponse": {
-            "type": "object",
-            "properties": {
-                "BruteForceAttempts": {
-                    "type": "integer"
-                },
-                "BruteForceWindowSeconds": {
-                    "type": "integer"
-                },
-                "FloorSeconds": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "integer"
-                    }
-                },
-                "FollowGapSeconds": {
-                    "type": "integer"
                 }
             }
         },
@@ -46561,6 +48541,13 @@ const docTemplate = `{
         "eventAnalytics.matrixTeamResponse": {
             "type": "object",
             "properties": {
+                "Hidden": {
+                    "description": "Hidden: a hidden team, listed and marked; Moderators: it is the organisers' one.",
+                    "type": "boolean"
+                },
+                "Moderators": {
+                    "type": "boolean"
+                },
                 "Name": {
                     "type": "string"
                 },
@@ -46824,167 +48811,21 @@ const docTemplate = `{
                 }
             }
         },
-        "eventAnalytics.reportRankResponse": {
+        "eventAnalytics.reportFileRequest": {
             "type": "object",
+            "required": [
+                "Kind"
+            ],
             "properties": {
-                "Attempts": {
-                    "type": "integer"
-                },
-                "Individual": {
-                    "type": "boolean"
-                },
-                "LastSolveAt": {
-                    "type": "string"
-                },
-                "Members": {
-                    "type": "integer"
-                },
-                "Name": {
-                    "type": "string"
-                },
-                "Points": {
-                    "type": "integer"
-                },
-                "Rank": {
-                    "type": "integer"
-                },
-                "Solved": {
-                    "type": "integer"
-                },
-                "TeamID": {
-                    "type": "string"
-                }
-            }
-        },
-        "eventAnalytics.reportResponse": {
-            "type": "object",
-            "properties": {
-                "Attempts": {
-                    "type": "integer"
-                },
-                "Available": {
-                    "type": "boolean"
-                },
-                "Correct": {
-                    "description": "Correct counts effectively correct attempts (after decisions).",
-                    "type": "integer"
-                },
-                "EventName": {
-                    "type": "string"
-                },
-                "FinishAt": {
-                    "type": "string"
-                },
-                "GeneratedAt": {
-                    "type": "string"
-                },
-                "HintPoints": {
-                    "type": "integer"
-                },
-                "HintsOpened": {
-                    "type": "integer"
-                },
-                "ParticipantFunnel": {
-                    "description": "The funnels' Key values: registered, approved, opened, attempted\n(participants); teams, admitted, tried, solved (teams).",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.funnelStepResponse"
-                    }
-                },
-                "Participants": {
-                    "$ref": "#/definitions/eventAnalytics.participantCountsResponse"
-                },
-                "Ranking": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.reportRankResponse"
-                    }
-                },
-                "Series": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.seriesPointResponse"
-                    }
-                },
-                "Solves": {
-                    "type": "integer"
-                },
-                "Stands": {
-                    "description": "Stands is set for an event with infrastructure.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/eventAnalytics.standsSummaryResponse"
-                        }
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "report",
+                        "results",
+                        "archive"
                     ]
                 },
-                "StartAt": {
-                    "type": "string"
-                },
-                "TaskRows": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.reportTaskResponse"
-                    }
-                },
-                "Tasks": {
-                    "type": "integer"
-                },
-                "TeamFunnel": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventAnalytics.funnelStepResponse"
-                    }
-                },
-                "Teams": {
-                    "$ref": "#/definitions/eventAnalytics.teamCountsResponse"
-                }
-            }
-        },
-        "eventAnalytics.reportTaskResponse": {
-            "type": "object",
-            "properties": {
-                "Attempts": {
-                    "type": "integer"
-                },
-                "ChallengeID": {
-                    "type": "string"
-                },
-                "CorrectAttempts": {
-                    "type": "integer"
-                },
-                "FirstSolveAt": {
-                    "type": "string"
-                },
-                "FirstSolveTeam": {
-                    "type": "string"
-                },
-                "HintsUnlocked": {
-                    "type": "integer"
-                },
-                "Name": {
-                    "type": "string"
-                },
-                "Points": {
-                    "type": "integer"
-                },
-                "SolveRate": {
-                    "type": "number"
-                },
-                "Solves": {
-                    "type": "integer"
-                },
-                "TeamsAttempted": {
-                    "type": "integer"
-                },
-                "TeamsOpened": {
-                    "type": "integer"
-                }
-            }
-        },
-        "eventAnalytics.reviewRequest": {
-            "type": "object",
-            "properties": {
-                "Note": {
+                "Password": {
                     "type": "string"
                 }
             }
@@ -47298,6 +49139,287 @@ const docTemplate = `{
                 }
             }
         },
+        "eventAnalytics.storyBucketResponse": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Solves": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.storyCellResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "boolean"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.storyCountResponse": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.storyHintsResponse": {
+            "type": "object",
+            "properties": {
+                "ByTask": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyCountResponse"
+                    }
+                },
+                "Opened": {
+                    "type": "integer"
+                },
+                "SolvedAfter": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.storyMomentResponse": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "first_solve",
+                        "first_hard",
+                        "first_expert",
+                        "leader",
+                        "last_solve"
+                    ]
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "TaskName": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.storyParticipantResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Solves": {
+                    "type": "integer"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.storyResponse": {
+            "type": "object",
+            "properties": {
+                "BucketMinutes": {
+                    "description": "BucketMinutes is the width of one item of Buckets.",
+                    "type": "integer"
+                },
+                "Buckets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyBucketResponse"
+                    }
+                },
+                "Cells": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyCellResponse"
+                    }
+                },
+                "Final": {
+                    "description": "Final: the event is over; the files can be made.",
+                    "type": "boolean"
+                },
+                "FinishAt": {
+                    "type": "string"
+                },
+                "Hints": {
+                    "$ref": "#/definitions/eventAnalytics.storyHintsResponse"
+                },
+                "LeaderChanges": {
+                    "type": "integer"
+                },
+                "Moments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyMomentResponse"
+                    }
+                },
+                "PeopleHidden": {
+                    "description": "PeopleHidden: the viewer may not see people; TopParticipants is empty then.",
+                    "type": "boolean"
+                },
+                "RefreshedAt": {
+                    "type": "string"
+                },
+                "Stands": {
+                    "$ref": "#/definitions/eventAnalytics.storyStandsResponse"
+                },
+                "StartAt": {
+                    "type": "string"
+                },
+                "Tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyTaskResponse"
+                    }
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyTeamResponse"
+                    }
+                },
+                "TopParticipants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.storyParticipantResponse"
+                    }
+                },
+                "Totals": {
+                    "$ref": "#/definitions/eventAnalytics.storyTotalsResponse"
+                }
+            }
+        },
+        "eventAnalytics.storyStandsResponse": {
+            "type": "object",
+            "properties": {
+                "Deployed": {
+                    "type": "integer"
+                },
+                "Failures": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.storyTaskResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Difficulty": {
+                    "type": "string"
+                },
+                "FirstAt": {
+                    "type": "string"
+                },
+                "FirstTeam": {
+                    "type": "string"
+                },
+                "MedianSeconds": {
+                    "type": "integer"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ModuleName": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "Tried": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.storyTeamResponse": {
+            "type": "object",
+            "properties": {
+                "Members": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Rank": {
+                    "type": "integer"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.storyTotalsResponse": {
+            "type": "object",
+            "properties": {
+                "Answers": {
+                    "type": "integer"
+                },
+                "Entered": {
+                    "type": "integer"
+                },
+                "FirstSolveAt": {
+                    "type": "string"
+                },
+                "InTeams": {
+                    "type": "integer"
+                },
+                "Registered": {
+                    "type": "integer"
+                },
+                "Scored": {
+                    "type": "integer"
+                },
+                "SolvedTasks": {
+                    "type": "integer"
+                },
+                "Solves": {
+                    "type": "integer"
+                },
+                "Tasks": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "Wrong": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventAnalytics.submissionResponse": {
             "type": "object",
             "properties": {
@@ -47531,6 +49653,29 @@ const docTemplate = `{
                 }
             }
         },
+        "eventAnalytics.teamActionResponse": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "Challenge": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "solved",
+                        "wrong",
+                        "hint",
+                        "opened"
+                    ]
+                }
+            }
+        },
         "eventAnalytics.teamCountsResponse": {
             "type": "object",
             "properties": {
@@ -47542,6 +49687,42 @@ const docTemplate = `{
                 },
                 "Total": {
                     "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.teamDetailResponse": {
+            "type": "object",
+            "properties": {
+                "Actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.teamActionResponse"
+                    }
+                },
+                "Members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.teamMemberResponse"
+                    }
+                },
+                "Modules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.teamModuleResponse"
+                    }
+                },
+                "PeopleHidden": {
+                    "description": "PeopleHidden: the viewer may not see people; Members is empty then.",
+                    "type": "boolean"
+                },
+                "Stuck": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.teamStuckResponse"
+                    }
+                },
+                "Team": {
+                    "$ref": "#/definitions/eventAnalytics.teamRowResponse"
                 }
             }
         },
@@ -47577,6 +49758,106 @@ const docTemplate = `{
                 "WithoutTeam": {
                     "description": "WithoutTeam are approved participants in no team.",
                     "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.teamMemberResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "UserID": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.teamModuleResponse": {
+            "type": "object",
+            "properties": {
+                "ModuleID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "Tasks": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.teamRowResponse": {
+            "type": "object",
+            "properties": {
+                "Hidden": {
+                    "description": "Hidden: a hidden team, listed and marked as hidden; Moderators: it is the organisers' one.",
+                    "type": "boolean"
+                },
+                "Hints": {
+                    "type": "integer"
+                },
+                "LastActionAt": {
+                    "description": "LastActionAt is null while the team has done nothing.",
+                    "type": "string"
+                },
+                "Moderators": {
+                    "type": "boolean"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "Tasks": {
+                    "type": "integer"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "Wrong": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.teamStuckResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "LastAt": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Wrong": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.teamsResponse": {
+            "type": "object",
+            "properties": {
+                "Final": {
+                    "description": "Final: the event is over, nothing changes any more.",
+                    "type": "boolean"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.teamRowResponse"
+                    }
                 }
             }
         },
@@ -47869,6 +50150,33 @@ const docTemplate = `{
                 "VisibilityPublic"
             ]
         },
+        "eventContentModel.AnswerCheck": {
+            "type": "object",
+            "properties": {
+                "integer": {
+                    "type": "boolean"
+                },
+                "max": {
+                    "type": "number"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "min": {
+                    "type": "number"
+                },
+                "op": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "value": {
+                    "description": "the text to look for, or the regular expression",
+                    "type": "string"
+                }
+            }
+        },
         "eventContentModel.Block": {
             "type": "object",
             "properties": {
@@ -47884,6 +50192,14 @@ const docTemplate = `{
                 },
                 "by": {
                     "type": "string"
+                },
+                "check": {
+                    "description": "Check narrows what a question accepts beyond its type (the answer check of the editor).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventContentModel.AnswerCheck"
+                        }
+                    ]
                 },
                 "condition": {
                     "$ref": "#/definitions/eventContentModel.Condition"
@@ -47930,6 +50246,9 @@ const docTemplate = `{
                 "hideAfterFinish": {
                     "type": "boolean"
                 },
+                "highLabel": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -47962,6 +50281,13 @@ const docTemplate = `{
                 },
                 "line": {
                     "type": "boolean"
+                },
+                "look": {
+                    "description": "Look is another way to draw a question with the same answer: \"radio\" for a one-of-options question, \"scale\" for a\nnumber answered as 1..ScaleMax with a label at each end.",
+                    "type": "string"
+                },
+                "lowLabel": {
+                    "type": "string"
                 },
                 "maxDate": {
                     "description": "date question: latest allowed answer",
@@ -48001,6 +50327,9 @@ const docTemplate = `{
                     "items": {
                         "type": "integer"
                     }
+                },
+                "scaleMax": {
+                    "type": "integer"
                 },
                 "screenId": {
                     "description": "ScreenID is the result screen a results block shows.",
@@ -48488,6 +50817,10 @@ const docTemplate = `{
                     "description": "Mode is the AUTHZ_MODE of the platform: gate, compare or keys.",
                     "type": "string"
                 },
+                "NeedsSecondFactor": {
+                    "description": "NeedsSecondFactor: the caller holds the right to give roles, and it waits for a second factor.",
+                    "type": "boolean"
+                },
                 "Roles": {
                     "type": "array",
                     "items": {
@@ -48620,6 +50953,13 @@ const docTemplate = `{
                         "$ref": "#/definitions/exerciseModel.Placeholder"
                     }
                 },
+                "Tags": {
+                    "description": "Tags are the tags of the module; only when the event shows them, and never while it is closed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "Total": {
                     "type": "integer"
                 }
@@ -48678,7 +51018,8 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "ClosesAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "ID": {
                     "type": "string"
@@ -48741,6 +51082,10 @@ const docTemplate = `{
                     "description": "FirstBlood marks the earliest solve among the visible teams.",
                     "type": "boolean"
                 },
+                "Hidden": {
+                    "description": "Hidden: the hidden team of the organisers, shown to its members only.",
+                    "type": "boolean"
+                },
                 "NameHidden": {
                     "description": "NameHidden: the participant's real name is withheld by the event's participants visibility (TeamName is empty).",
                     "type": "boolean"
@@ -48760,6 +51105,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Frozen": {
+                    "type": "boolean"
+                },
+                "HiddenFromParticipants": {
+                    "description": "HiddenFromParticipants: an organiser reads names participants are not shown.",
                     "type": "boolean"
                 },
                 "Items": {
@@ -48825,8 +51174,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "EndsAt": {
-                    "description": "EndsAt is sent only while the stage countdown is visible; never for the last stage (it ends with the event).",
-                    "type": "string"
+                    "description": "EndsAt is sent only while the event's countdown setting shows the end of the running part; otherwise the field\nis absent.",
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "ID": {
                     "type": "string"
@@ -48909,6 +51259,23 @@ const docTemplate = `{
                 },
                 "Theme": {
                     "$ref": "#/definitions/eventConfigModel.Theme"
+                }
+            }
+        },
+        "eventself.eventOpeningResponse": {
+            "type": "object",
+            "properties": {
+                "AvailableFrom": {
+                    "type": "string"
+                },
+                "CanChangeDate": {
+                    "type": "boolean"
+                },
+                "CreatedAt": {
+                    "type": "string"
+                },
+                "EventID": {
+                    "type": "string"
                 }
             }
         },
@@ -49016,6 +51383,10 @@ const docTemplate = `{
         "eventself.joinInfoResponse": {
             "type": "object",
             "properties": {
+                "CanWithdraw": {
+                    "description": "CanWithdraw: an organizer added the caller and they have not answered yet (POST participation/withdraw gives it up).",
+                    "type": "boolean"
+                },
                 "InvitationAwaitingPublication": {
                     "description": "InvitationAwaitingPublication: the invitation is pending and the event is not\npublished yet, but the join period will be open at publication; it cannot be\naccepted before then (InvitationExpired is false).",
                     "type": "boolean"
@@ -49039,6 +51410,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventself.participationResponse"
                         }
                     ]
+                },
+                "Staff": {
+                    "description": "Staff: an organiser who is here as a member of the hidden team of the organisers.",
+                    "type": "boolean"
                 },
                 "Status": {
                     "type": "integer"
@@ -49231,7 +51606,8 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "ClosesAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "Name": {
                     "type": "string"
@@ -49289,7 +51665,7 @@ const docTemplate = `{
                     }
                 },
                 "Blocking": {
-                    "description": "Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is\nleft. While one blocks the tasks, Challenges is empty.",
+                    "description": "Blocking lists the pages and forms to confirm before the tasks or the team open; empty when nothing is\nleft. While one blocks the tasks, Challenges is empty.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/eventself.blockingItemResponse"
@@ -49319,6 +51695,10 @@ const docTemplate = `{
                 "NextOpensAt": {
                     "description": "NextOpensAt is the start of the next stage, only during a break.",
                     "type": "string"
+                },
+                "NextPartPending": {
+                    "description": "NextPartPending: a break with another part still to come, also one without a promised start.",
+                    "type": "boolean"
                 },
                 "ServerNow": {
                     "type": "string"
@@ -49606,6 +51986,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
+                },
                 "Name": {
                     "type": "string"
                 },
@@ -49739,6 +52123,9 @@ const docTemplate = `{
                 "ManageTeam": {
                     "$ref": "#/definitions/eventself.capabilityResponse"
                 },
+                "Manager": {
+                    "type": "boolean"
+                },
                 "Phase": {
                     "description": "Phase: not_published, published, started, finished or withdrawn.",
                     "type": "string"
@@ -49866,6 +52253,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/eventself.participationMemberResponse"
                     }
                 },
+                "Moderators": {
+                    "description": "Moderators: the team is the hidden team of the organisers.",
+                    "type": "boolean"
+                },
                 "Solves": {
                     "type": "array",
                     "items": {
@@ -49945,8 +52336,14 @@ const docTemplate = `{
                 "PreviewPicture": {
                     "type": "string"
                 },
+                "PublishTime": {
+                    "type": "string"
+                },
                 "Registration": {
                     "type": "integer"
+                },
+                "RegistrationOpen": {
+                    "type": "boolean"
                 },
                 "ResultsAvailability": {
                     "type": "string"
@@ -49994,6 +52391,21 @@ const docTemplate = `{
         "eventself.publicEventPageResponse": {
             "type": "object",
             "properties": {
+                "AgreeAlign": {
+                    "description": "AgreeAlign: where the button stands, while the page awaits agreement and after it: left, center or right.",
+                    "type": "string"
+                },
+                "AgreeText": {
+                    "description": "AgreeText: the organizer's text of the button of agreement while the page awaits one; empty: the site's default.",
+                    "type": "string"
+                },
+                "AgreedAt": {
+                    "description": "AgreedAt: when the caller agreed to the current version (null: not agreed, or nothing to agree to); the button then\nstays, inactive, with AgreedText (empty: the site's default).",
+                    "type": "string"
+                },
+                "AgreedText": {
+                    "type": "string"
+                },
                 "AwaitsConfirmation": {
                     "description": "AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.",
                     "type": "boolean"
@@ -50112,6 +52524,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "ChartEnabled": {
+                    "description": "The presentation settings below are gone and answer fixed values, for screens that still read them.",
                     "type": "boolean"
                 },
                 "ChartTeams": {
@@ -50123,15 +52536,14 @@ const docTemplate = `{
                 "ResultsDetail": {
                     "type": "string",
                     "enum": [
-                        "full",
-                        "totals"
+                        "full"
                     ]
                 },
                 "RowsLimit": {
                     "type": "integer"
                 },
                 "SolvesVisibility": {
-                    "description": "What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the\nown total and place are withheld (Rank 0 and Points 0 on the own row).",
+                    "description": "What this viewer is shown of the solves: names | count | hidden.",
                     "type": "string",
                     "enum": [
                         "names",
@@ -50230,6 +52642,10 @@ const docTemplate = `{
                 },
                 "Freeze": {
                     "$ref": "#/definitions/eventself.resultsFreezeResponse"
+                },
+                "HiddenFromParticipants": {
+                    "description": "HiddenFromParticipants: an organiser reads a table participants are not shown.",
+                    "type": "boolean"
                 },
                 "MaxPoints": {
                     "description": "MaxPoints: the points all published tasks can award at most (static\npoints or dynamic max), only on the live screen (view=live).",
@@ -50449,47 +52865,6 @@ const docTemplate = `{
                 }
             }
         },
-        "eventself.teamAttemptResponse": {
-            "type": "object",
-            "properties": {
-                "Answer": {
-                    "type": "string"
-                },
-                "At": {
-                    "type": "string"
-                },
-                "ByName": {
-                    "type": "string"
-                },
-                "Correct": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "eventself.teamAttemptsResponse": {
-            "type": "object",
-            "properties": {
-                "Detail": {
-                    "description": "Detail is the event's team detail; the list is empty unless it is full.",
-                    "type": "string",
-                    "enum": [
-                        "minimal",
-                        "normal",
-                        "full"
-                    ]
-                },
-                "Items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/eventself.teamAttemptResponse"
-                    }
-                },
-                "Truncated": {
-                    "description": "Truncated: older answers than the cap exist.",
-                    "type": "boolean"
-                }
-            }
-        },
         "eventself.teamMemberResponse": {
             "type": "object",
             "properties": {
@@ -50515,6 +52890,14 @@ const docTemplate = `{
             "properties": {
                 "UserID": {
                     "type": "string"
+                }
+            }
+        },
+        "eventself.unlockHintRequest": {
+            "type": "object",
+            "properties": {
+                "ExpectedCost": {
+                    "type": "integer"
                 }
             }
         },
@@ -52649,6 +55032,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "StateTask": {
+                    "description": "StateTask: the first task checked by the state of the lab, \"\" without one.",
+                    "type": "string"
+                },
                 "Status": {
                     "description": "Status: none | draft_only | changed | published | archived.",
                     "type": "string",
@@ -52661,11 +55048,10 @@ const docTemplate = `{
                     ]
                 },
                 "Suitability": {
-                    "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
+                    "description": "The mark of the published version, of the draft for a never published module: competition | not_for_events, \"\"\notherwise (and without the right to see that draft).",
                     "type": "string",
                     "enum": [
                         "competition",
-                        "mixed",
                         "not_for_events"
                     ]
                 },
@@ -52695,9 +55081,6 @@ const docTemplate = `{
                 },
                 "VariantCount": {
                     "description": "VariantCount is how many variants the visible snapshot has; null without one (offset pages only).",
-                    "type": "integer"
-                },
-                "WithoutFlag": {
                     "type": "integer"
                 }
             }
@@ -52885,12 +55268,15 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "StateTask": {
+                    "description": "StateTask: the first task checked by the state of the lab, \"\" without one.",
+                    "type": "string"
+                },
                 "Suitability": {
-                    "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
+                    "description": "The mark of the published version, of the draft for a never published module: competition | not_for_events, \"\"\notherwise (and without the right to see that draft).",
                     "type": "string",
                     "enum": [
                         "competition",
-                        "mixed",
                         "not_for_events"
                     ]
                 },
@@ -52912,9 +55298,6 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console\nis not meant for events; the event side shows it.",
                     "type": "boolean"
-                },
-                "WithoutFlag": {
-                    "type": "integer"
                 }
             }
         },
@@ -54324,6 +56707,67 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.taskReadingResponse": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "difficulty": {
+                    "$ref": "#/definitions/exerciseModel.Difficulty"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "left": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "options": {
+                    "description": "Options of a choice; Left and Right of a matching table.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "placeholders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.Placeholder"
+                    }
+                },
+                "right": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "texts": {
+                    "description": "Texts are the text blocks of a theory task.",
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                }
+            }
+        },
         "exercise.taskSolvesResponse": {
             "type": "object",
             "properties": {
@@ -54576,6 +57020,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "VariantCount": {
+                    "type": "integer"
+                }
+            }
+        },
+        "exercise.versionReadingResponse": {
+            "type": "object",
+            "properties": {
+                "tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.taskReadingResponse"
+                    }
+                },
+                "variantCount": {
                     "type": "integer"
                 }
             }
@@ -54879,6 +57337,23 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "exerciseModel.Difficulty": {
+            "type": "string",
+            "enum": [
+                "elementary",
+                "easy",
+                "medium",
+                "hard",
+                "expert"
+            ],
+            "x-enum-varnames": [
+                "DifficultyElementary",
+                "DifficultyEasy",
+                "DifficultyMedium",
+                "DifficultyHard",
+                "DifficultyExpert"
+            ]
         },
         "exerciseModel.ImportChanges": {
             "type": "object",
@@ -55788,51 +58263,6 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/imageRegistry.unavailableImageResponse"
                     }
-                }
-            }
-        },
-        "imageRegistry.eventSecretRequest": {
-            "type": "object",
-            "properties": {
-                "Host": {
-                    "type": "string"
-                },
-                "RepositoryPrefix": {
-                    "type": "string"
-                },
-                "Token": {
-                    "type": "string"
-                },
-                "Username": {
-                    "type": "string"
-                }
-            }
-        },
-        "imageRegistry.eventSecretResponse": {
-            "type": "object",
-            "properties": {
-                "Check": {
-                    "description": "Check is the last result of the periodic credential check.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/imageRegistry.checkResponse"
-                        }
-                    ]
-                },
-                "Host": {
-                    "type": "string"
-                },
-                "ID": {
-                    "type": "string"
-                },
-                "RepositoryPrefix": {
-                    "type": "string"
-                },
-                "UpdatedAt": {
-                    "type": "string"
-                },
-                "Username": {
-                    "type": "string"
                 }
             }
         },
@@ -61248,6 +63678,10 @@ const docTemplate = `{
                 },
                 "RecipientUserID": {
                     "type": "string"
+                },
+                "Resendable": {
+                    "description": "Resendable: set in an Event journal when the failed delivery may be sent again from there.",
+                    "type": "boolean"
                 },
                 "ScopeEventID": {
                     "type": "string"

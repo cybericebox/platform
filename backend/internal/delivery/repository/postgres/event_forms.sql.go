@@ -533,6 +533,32 @@ func (q *Queries) CreateInitialEventForm(ctx context.Context, arg CreateInitialE
 	return i, err
 }
 
+const deleteEventForm = `-- name: DeleteEventForm :execrows
+DELETE
+FROM event_forms form
+WHERE form.id = $1
+  AND form.event_id = $2
+  AND form.purpose = 'other'
+  AND NOT EXISTS (SELECT 1
+                  FROM event_form_answers answer
+                           JOIN event_form_versions version ON version.id = answer.form_version_id
+                  WHERE version.form_id = form.id)
+`
+
+type DeleteEventFormParams struct {
+	FormID  uuid.UUID `json:"form_id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// A form goes only while nobody has answered it; its versions, rules, deliveries and unsent files go with it.
+func (q *Queries) DeleteEventForm(ctx context.Context, arg DeleteEventFormParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEventForm, arg.FormID, arg.EventID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteEventFormAssignment = `-- name: DeleteEventFormAssignment :execrows
 UPDATE event_form_assignments
 SET deleted_at = $1,
@@ -567,7 +593,11 @@ func (q *Queries) DeleteEventFormAssignment(ctx context.Context, arg DeleteEvent
 
 const getEventForm = `-- name: GetEventForm :one
 SELECT form.id, form.event_id, form.title, form.enabled, form.required, form.created_at, form.updated_at, form.purpose, version.id AS current_version_id, version.version AS current_version,
-       version.document AS current_document, version.created_at AS version_created_at
+       version.document AS current_document, version.created_at AS version_created_at,
+       EXISTS (SELECT 1
+               FROM event_form_answers answer
+                        JOIN event_form_versions answered ON answered.id = answer.form_version_id
+               WHERE answered.form_id = form.id) AS has_answers
 FROM event_forms form
 JOIN LATERAL (
     SELECT id, event_id, version, enabled, required, document, created_at, form_id, require_existing, block_submissions
@@ -599,6 +629,7 @@ type GetEventFormRow struct {
 	CurrentVersion   int32     `json:"current_version"`
 	CurrentDocument  []byte    `json:"current_document"`
 	VersionCreatedAt time.Time `json:"version_created_at"`
+	HasAnswers       bool      `json:"has_answers"`
 }
 
 func (q *Queries) GetEventForm(ctx context.Context, arg GetEventFormParams) (GetEventFormRow, error) {
@@ -617,6 +648,7 @@ func (q *Queries) GetEventForm(ctx context.Context, arg GetEventFormParams) (Get
 		&i.CurrentVersion,
 		&i.CurrentDocument,
 		&i.VersionCreatedAt,
+		&i.HasAnswers,
 	)
 	return i, err
 }
@@ -1077,7 +1109,7 @@ func (q *Queries) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.U
 
 const listEventFormAnswers = `-- name: ListEventFormAnswers :many
 SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at, answer.erased_keys, version.version, version.form_id, version.document,
-       TRIM(CONCAT_WS(' ', person.first_name, person.last_name)) AS name,
+       TRIM(concat_ws(' ', event_shown_name(answer.event_id, answer.user_id, person.first_name), event_shown_name(answer.event_id, answer.user_id, person.last_name))) AS name,
        person.email
 FROM event_form_answers answer
 JOIN event_form_versions version ON version.id = answer.form_version_id
@@ -1487,7 +1519,11 @@ func (q *Queries) ListEventFormWaitingChecks(ctx context.Context, eventID uuid.U
 
 const listEventForms = `-- name: ListEventForms :many
 SELECT form.id, form.event_id, form.title, form.enabled, form.required, form.created_at, form.updated_at, form.purpose, version.id AS current_version_id, version.version AS current_version,
-       version.document AS current_document, version.created_at AS version_created_at
+       version.document AS current_document, version.created_at AS version_created_at,
+       EXISTS (SELECT 1
+               FROM event_form_answers answer
+                        JOIN event_form_versions answered ON answered.id = answer.form_version_id
+               WHERE answered.form_id = form.id) AS has_answers
 FROM event_forms form
 JOIN LATERAL (
     SELECT id, event_id, version, enabled, required, document, created_at, form_id, require_existing, block_submissions
@@ -1514,6 +1550,7 @@ type ListEventFormsRow struct {
 	CurrentVersion   int32     `json:"current_version"`
 	CurrentDocument  []byte    `json:"current_document"`
 	VersionCreatedAt time.Time `json:"version_created_at"`
+	HasAnswers       bool      `json:"has_answers"`
 }
 
 func (q *Queries) ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error) {
@@ -1538,6 +1575,7 @@ func (q *Queries) ListEventForms(ctx context.Context, eventID uuid.UUID) ([]List
 			&i.CurrentVersion,
 			&i.CurrentDocument,
 			&i.VersionCreatedAt,
+			&i.HasAnswers,
 		); err != nil {
 			return nil, err
 		}
@@ -1832,6 +1870,43 @@ FOR UPDATE OF d
 func (q *Queries) LockEventFormAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockEventFormAssignmentDeliveries, assignmentID)
 	return err
+}
+
+const lockEventFormDeliveries = `-- name: LockEventFormDeliveries :many
+SELECT delivery.user_id
+FROM event_form_deliveries delivery
+         JOIN event_form_versions version ON version.id = delivery.form_version_id
+WHERE version.event_id = $1
+  AND version.form_id = $2
+ORDER BY delivery.assignment_id, delivery.user_id
+FOR UPDATE OF delivery
+`
+
+type LockEventFormDeliveriesParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	FormID  uuid.UUID `json:"form_id"`
+}
+
+// Takes every delivery of the form in the order the writers of an answer take them: an answer under way is finished first
+// and seen, a later one waits and finds the form gone.
+func (q *Queries) LockEventFormDeliveries(ctx context.Context, arg LockEventFormDeliveriesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockEventFormDeliveries, arg.EventID, arg.FormID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockEventFormDeliveryGroup = `-- name: LockEventFormDeliveryGroup :exec

@@ -243,7 +243,8 @@ func TestParticipantPageCountsOnlyOwnAccessibleChallenges(t *testing.T) {
 			q.EXPECT().CountEventTeams(gomock.Any(), eventID).Return(int64(2), nil)
 			q.EXPECT().CountApprovedEventTeams(gomock.Any(), eventID).Return(int64(2), nil)
 			q.EXPECT().CountEventParticipants(gomock.Any(), gomock.Any()).Return(int64(3), nil).Times(2)
-			q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{ChallengeCount: 12, PublishedChallengeCount: 10}, nil)
+			q.EXPECT().ListEventHidingModules(gomock.Any(), eventID).Return(nil, nil)
+			q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID, Hidden: []uuid.UUID{}}).Return(postgres.GetEventContentStatisticsRow{ChallengeCount: 12, PublishedChallengeCount: 10}, nil)
 			q.EXPECT().GetEventContentSettings(gomock.Any(), eventID).Return(postgres.GetEventContentSettingsRow{
 				ID: eventID, LandingDocument: []byte(`{"blocks":[]}`), LiveLayout: testLiveLayoutJSON(t),
 			}, nil)
@@ -254,8 +255,12 @@ func TestParticipantPageCountsOnlyOwnAccessibleChallenges(t *testing.T) {
 			}, nil)
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{
 				EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true},
-			}, nil)
-			q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
+			}, nil).Times(2)
+			q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
+			q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
+			q.EXPECT().ListIncompleteRequiredEventFormGates(gomock.Any(), gomock.Any()).Return(nil, nil)
+			q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil).Times(2)
+			q.EXPECT().ListConfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 			if tc.want > 0 {
 				q.EXPECT().PublishStartedStaticTeamChallenges(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 				q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{
@@ -368,7 +373,8 @@ func TestGetEventContentCombinesStoredDocumentsAndLiveValues(t *testing.T) {
 	q.EXPECT().CountEventTeams(gomock.Any(), eventID).Return(int64(4), nil)
 	q.EXPECT().CountApprovedEventTeams(gomock.Any(), eventID).Return(int64(3), nil)
 	q.EXPECT().CountEventParticipants(gomock.Any(), gomock.Any()).Return(int64(7), nil).Times(2)
-	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{
+	q.EXPECT().ListEventHidingModules(gomock.Any(), eventID).Return(nil, nil)
+	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID, Hidden: []uuid.UUID{}}).Return(postgres.GetEventContentStatisticsRow{
 		ChallengeCount: 5, PublishedChallengeCount: 4, SolvedChallengeCount: 2, SolveCount: 6,
 	}, nil)
 	q.EXPECT().GetEventContentSettings(gomock.Any(), eventID).Return(postgres.GetEventContentSettingsRow{

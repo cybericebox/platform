@@ -32,6 +32,14 @@ func (h *Handler) acceptInvitation(ctx *gin.Context) {
 	response.AbortWithData(ctx, toJoinInfoResponse(view))
 }
 
+// @Summary Give up the place an organizer gave the caller, before answering
+// @Tags events-self
+// @Success 200 {object} response.Response
+// @Router /events/self/participation/withdraw [post]
+func (h *Handler) withdraw(ctx *gin.Context) {
+	h.declineInvitation(ctx)
+}
+
 // @Summary Decline the caller's pending event invitation
 // @Tags events-self
 // @Success 200 {object} response.Response

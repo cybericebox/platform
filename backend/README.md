@@ -52,7 +52,7 @@ River jobs on the same PostgreSQL database (`internal/jobs`).
   object store.
 - **Frontends.** One REST API under `/api`, an OpenAPI spec generated from handler annotations, and server-sent
   events for live pages. Every route sits behind a permission check (`mise run lint` fails on a route without one). Errors
-  carry numeric codes; the English and Ukrainian texts are in `error-catalog`.
+  carry numeric codes; the English and Ukrainian texts are in `../ui/errors` (one set for every site).
 - **Laboratory.** Laboratory agents are enrolled and then called over gRPC with mutual TLS. The agent contract comes
   from the laboratory Go module pinned in `go.mod`.
 - **Replicas.** Any number of replicas can run; they share only the database. One of them, chosen with a PostgreSQL
@@ -81,7 +81,15 @@ that host to the process or send the `Host` header. `GET /api/health` is a publi
 `production` the Swagger UI is served at `/docs`.
 
 `mise run seed` fills a development database with a test event, teams and tasks (`mise run seed -- --delete` removes
-them). It refuses to run with `ENV=production`.
+them). It refuses to run with `ENV=production`. `mise run seed -- --stand` makes the small `seedlab` event instead: three
+teams, a lab of one machine, a lab with a network and a module without machines. It books the laboratory's resources for the
+event, so a laboratory has to be connected: `--lab-endpoint`, `--lab-ca` and `--lab-token-file` connect one first, by the use
+case of the admin panel.
+
+`tools/labstub` is a stand-in of the laboratory for tests only (never part of the image): the platform enrolls at it like at
+a real agent and sees labs, machines, VPN clients and checks that run nowhere. `go run ./tools/labstub` starts it and prints
+where its CA and one-time token are; `go run ./tools/labstub scenario slow` (`ok`, `device-fail`, `no-resources`, `lost`),
+`vpn on|off`, `checks pass|fail`, `token` and `status` drive the running one.
 
 ## Configuration
 
@@ -100,6 +108,7 @@ required value.
 | `CLIENT_IP_TRUST` | Rules `who -> header` separated by `;`; the first rule whose `who` matches the connection decides, and a missing or malformed header keeps the peer. `who`: `cert` (a verified client certificate of any CA in `CLIENT_CA_FILE`), `cert:sha256:<hex>` or `cert:subject:<subject>` (the chain must end at that CA, so a certificate of one CA does not unlock the header of another; several CAs go in one `CLIENT_CA_FILE` bundle), `cidr:<list>` (the peer is inside one of the comma-separated CIDRs or addresses: an own proxy or load balancer). `header`: `CF-Connecting-IP`, `X-Real-IP` (exactly one value) or `X-Forwarded-For` (read from the right; entries inside the CIDRs of all `cidr` rules are skipped, the first other one is the client; a malformed entry stops the walk and keeps the peer). Prefer `cert:sha256:<fingerprint of the CA certificate>` to plain `cert` and to `cert:subject:` (a plain `cert` accepts every CA in the bundle; a subject is not bound to a key). A `cidr` rule with a `/0` prefix is refused for `CF-Connecting-IP` and `X-Real-IP` (any client could choose its address) and allowed for `X-Forwarded-For`. Default `cert -> CF-Connecting-IP` (what runs when it is unset or empty); `none` trusts no header. Example: `cidr:10.0.0.0/8 -> X-Forwarded-For; cert -> CF-Connecting-IP`. An invalid value stops the start with the rule that is wrong |
 | `HTTP_SERVER_HTTP3_ENABLED`, `_PORT`, `_ADVERTISED_PORT` | HTTP/3 (QUIC) served by the backend itself on UDP, same certificate and handler as HTTPS; default off, UDP port = HTTPS port, advertised `443` |
 | `BRAIN_ENDPOINT`, `BRAIN_GRPC_ENDPOINT` | Optional cyber-brain (the authoring assistant), connected in the admin panel (`/api/brain/connection`) or bootstrapped from here when nothing is stored (after a connect or a disconnect in the panel these values are not used again): `BRAIN_ENDPOINT` is host:port of its HTTPS endpoint (the chat, the enrollment and the renewal), `BRAIN_GRPC_ENDPOINT` host:port of its gRPC control plane (`pkg/brainapi/v1`: runs, outbox, statistics, task archives, opponents), stored with the connection. Both use the client certificate enrolled with `BRAIN_ENROLLMENT_TOKEN` and the pinned brain CA (`BRAIN_CA_FILE` for the first enrollment). `BRAIN_TOOLS_IMAGE` is deprecated: only the fallback while the brain answers `GetOpponent` with `Unimplemented`. The rest of `BRAIN_*` is in `BrainConfig` |
+| `PLATFORM_RESERVED_NAMES` | Optional, comma separated, empty by default: names nobody may take for a team or as a public name, on top of the built-in list (`internal/model/usertext`). It only adds |
 | `CAPTCHA_PROVIDER` | `turnstile`, `recaptcha` (default) or `none`; `none` is refused in production |
 
 Everything else is optional with a default: HTTP and TLS listeners, SMTP, object storage, Google sign-in, laboratory
@@ -160,14 +169,14 @@ Preconditions and limits:
 | `mise run check` | Build, lint and tests: what the CI check runs |
 | `go generate ./internal/delivery/repository/postgres/` | Regenerates the repository mocks |
 | `mise run swagger` | Regenerates the OpenAPI spec |
-| `mise run error-catalog` | Regenerates `error-catalog/errors.en.json` after an error was added or renamed |
+| `mise run error-catalog` | Regenerates `../ui/errors/en.json` after an error was added or renamed |
 | `mise run error-catalog-check` | Fails when the error catalog drifts from the code |
 | `mise run tidy` | `go mod tidy` |
 
 Rules to keep in mind:
 
 - Edit the SQL in `internal/delivery/repository/postgres/queries`, then regenerate. Never edit generated files.
-- Add a Ukrainian text to `error-catalog/errors.uk.json` for every new error.
+- Add a Ukrainian text to `../ui/errors/uk.json` for every new error.
 - The laboratory module version is pinned in `go.mod`. To build against a local `../../laboratory`, run `mise run work`.
 
 The branch cycle (`mise run dev-start`, `mise run dev-push`, `mise run dev-done`) is described in [CONTRIBUTING.md](../CONTRIBUTING.md).

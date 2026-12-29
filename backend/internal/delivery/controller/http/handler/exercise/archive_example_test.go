@@ -17,7 +17,7 @@ import (
 )
 
 func TestImportExample_ServesZip(t *testing.T) {
-	want, err := exerciseUseCase.ExampleArchive()
+	want, err := exerciseUseCase.ExampleArchive("uk")
 	if err != nil {
 		t.Fatal(err)
 	}

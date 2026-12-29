@@ -23,6 +23,9 @@ import (
 var now = time.Date(2026, 9, 29, 12, 2, 0, 0, time.UTC)
 
 type fakeStore struct {
+	eventAnalytics.TeamStore
+	eventAnalytics.StoryStore
+	eventAnalytics.FileStore
 	participantFake
 	mu            sync.Mutex
 	overviewCalls int

@@ -28,7 +28,7 @@ func (u *MailUseCase) Deliver(ctx context.Context, eventID *uuid.UUID, msg email
 	note.Recipient = msg.To
 
 	// Before any route or limit is touched: such a message is never sent and never counts as a send.
-	if reservedAddress(msg.To) {
+	if mailModel.ReservedAddress(msg.To) {
 		return &dispatchModel.SkippedError{Message: dispatchModel.SkippedMessageReserved, Code: dispatchModel.ReasonSkippedReservedDomain}
 	}
 

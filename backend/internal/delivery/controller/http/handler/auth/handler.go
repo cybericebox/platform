@@ -46,6 +46,7 @@ type (
 		RevokeOtherSessions(ctx context.Context, userID, currentSessionID uuid.UUID) error
 		BeginEmailRegistration(ctx context.Context, email, redirect string) error
 		GetSetupContext(ctx context.Context, setupToken string) (*authUseCase.SetupContext, error)
+		ResendSetupLink(ctx context.Context, setupToken, redirect string) error
 		CompleteRegistration(
 			ctx context.Context,
 			setupToken, firstName, lastName, password string,
@@ -78,10 +79,13 @@ type (
 			code, state string,
 			meta authModel.SessionMetadata,
 		) (authUseCase.GoogleRegistrationResult, error)
-		LinkGoogleToSetupFromOAuth(
+		FinishSetupWithGoogle(
 			ctx context.Context,
 			setupToken, code, state string,
-		) (string, error)
+			accepted []string,
+			meta authModel.SessionMetadata,
+		) (string, string, string, error)
+		DocumentsAccepted(accepted []string) error
 		SessionEmail(ctx context.Context, sessionCookie string) (string, error)
 		GoogleLinkPendingOf(ctx context.Context, ticket string) (authUseCase.GoogleLinkPending, error)
 		SendGoogleLinkCode(ctx context.Context, ticket string) (authUseCase.GoogleLinkCodeSent, error)
@@ -213,6 +217,8 @@ func (h *Handler) Init(public, secured *gin.RouterGroup) {
 	pub.DELETE("last-email", open, h.forgetLastEmail)
 	pub.GET("setup", open, h.getSetup)
 	pub.POST("setup", open, h.completeSetup)
+	pub.POST("setup/google", open, h.googleSetup)
+	pub.POST("setup/resend", open, h.resendSetup)
 
 	// Passkey sign-in: the ceremony start is behind the captcha like the other sign-in forms; the finish is
 	// bound to a one-time server challenge and verified by signature.
@@ -229,7 +235,6 @@ func (h *Handler) Init(public, secured *gin.RouterGroup) {
 	google := pub.Group("google")
 	google.GET("", open, h.googleRedirect)
 	google.GET("register", open, h.googleRegisterRedirect)
-	google.GET("setup", open, h.googleSetupRedirect)
 	google.GET("callback", open, h.googleCallback)
 	// The pending link of a Google sign-in whose owner is not confirmed yet (the ticket is in a cookie).
 	pending := google.Group("pending")

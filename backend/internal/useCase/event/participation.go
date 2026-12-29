@@ -263,6 +263,15 @@ func (u *EventUseCase) GetJoinInfo(ctx context.Context, eventID, userID uuid.UUI
 		}
 		return JoinInfoView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
+	// Looking is not an answer: an added person may still give the place up. Coming in once the event runs is one
+	// (the tasks are there), unless something still waits for their agreement.
+	if view.unconfirmed && e.Lifecycle.HasStarted(time.Now()) {
+		marked, markErr := u.markConfirmed(ctx, eventID, userID)
+		if markErr != nil {
+			return JoinInfoView{}, markErr
+		}
+		view.CanWithdraw = view.CanWithdraw && !marked
+	}
 	cfg, err := u.GetEventConfig(ctx, eventID)
 	if err != nil {
 		return JoinInfoView{}, err
@@ -272,25 +281,39 @@ func (u *EventUseCase) GetJoinInfo(ctx context.Context, eventID, userID uuid.UUI
 		return JoinInfoView{}, err
 	}
 	var minTeamSize int32 = 1
+	// Playing for the hidden team of the organisers: an ordinary member of a team that is complete whatever its size.
+	_, organiser := participantModel.HiddenTeamOf(ctx, eventID, userID)
+	// Whoever holds a management right of the event, an organiser playing for the hidden team too: the site asks the
+	// management API only for them.
+	manager := staff
+	staff = staff && !organiser
 	if view.TeamID != nil {
 		team, teamErr := u.teams.GetByID(ctx, eventID, *view.TeamID)
 		if teamErr != nil && !repositoryTools.IsObjectNotFoundError(teamErr) {
 			return JoinInfoView{}, model.ErrPlatform.WithError(teamErr).WithMessage("Failed to get team").Err()
 		}
 		if teamErr == nil {
-			view.teamFormed = team.Formed(e.Lifecycle.FormsTeamsAtStart(time.Now()))
+			closed, closedErr := teamClosed(ctx, u.repo, eventID, team, e.Lifecycle, time.Now())
+			if closedErr != nil {
+				return JoinInfoView{}, closedErr
+			}
+			view.teamFormed = closed
 			view.teamMembers = team.MemberCount
 		}
 		if minimum, minErr := u.teams.MinTeamSize(ctx, eventID); minErr == nil {
 			minTeamSize = minimum
 		}
+		if organiser {
+			view.teamFormed, view.teamMembers = true, max(view.teamMembers, minTeamSize)
+		}
 	}
 	state := ComputeParticipation(ParticipationInput{
 		Lifecycle: e.Lifecycle, Registration: cfg.Registration, Participation: cfg.Participation, Now: time.Now(),
-		MinTeamSize: minTeamSize,
+		MinTeamSize: minTeamSize, MaxTeamSize: cfg.MaxTeamSize,
 		Actor: ParticipationActor{Authenticated: true, Staff: staff, Status: view.Status, HasTeam: view.TeamID != nil, Captain: view.teamCaptain,
 			TeamFormed: view.teamFormed, TeamMembers: view.teamMembers},
 	})
+	state.Manager = manager
 	view.Participation = &state
 	return view, nil
 }
@@ -304,8 +327,11 @@ func (u *EventUseCase) joinInfo(ctx context.Context, eventID, userID uuid.UUID) 
 		}
 		return JoinInfoView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
 	}
-	view := JoinInfoView{Status: p.Status, Invited: p.Invited, InvitedTeamID: p.InvitedTeamID, TeamID: p.TeamID}
+	_, organiser := participantModel.HiddenTeamOf(ctx, eventID, userID)
+	view := JoinInfoView{Staff: organiser, Status: p.Status, Invited: p.Invited, InvitedTeamID: p.InvitedTeamID, TeamID: p.TeamID}
 	view.teamCaptain = p.TeamRole != nil && *p.TeamRole == participantModel.TeamRoleCaptain
+	view.unconfirmed = p.Status == participantModel.StatusApproved && p.ConfirmedAt == nil
+	view.CanWithdraw = p.Unanswered()
 	if p.Invited && p.Status == participantModel.StatusPending {
 		e, eventErr := u.events.GetByID(ctx, eventID)
 		if eventErr != nil {
@@ -631,6 +657,7 @@ func (u *EventUseCase) participantViews(ctx context.Context, eventID uuid.UUID, 
 		participant.ErasedAnswers = erased[r.Participant.UserID]
 		participant.FieldsMissing = r.FieldsMissing
 		participant.InvitationMail = r.InvitationMail
+		participant.Captain = r.Captain
 		participant.LastSeenAt, participant.LastLabAt = r.LastSeenAt, r.LastLabAt
 		if r.Participant.Invited && r.Participant.Status == participantModel.StatusPending {
 			// Same rule as invitationExpired: before publication an invitation awaits it.

@@ -37,6 +37,8 @@ func TestArchiveRestoreAndDeleteOfARunningEvent(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
 	admin := f.ownerID
+	// The part stays as it is through an archive; a restore gets the schedule back from it.
+	f.onePart(t)
 	original := f.times(t)
 
 	require.ErrorIs(t, f.uc.DeleteEvent(ctx, f.eventID, "Stands"), eventModel.ErrEventDeleteWhilePublished.Err(), "running events are not deleted")

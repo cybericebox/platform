@@ -1,5 +1,5 @@
 // Package registrycheckJob wires the periodic check of the image registry credentials (platform push and pull
-// tokens, organizer secrets of live events) into River.
+// tokens) into River.
 package registrycheckJob
 
 import (

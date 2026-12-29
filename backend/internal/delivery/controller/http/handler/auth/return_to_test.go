@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,8 @@ import (
 
 	authHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/auth"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
@@ -62,9 +65,9 @@ func TestGoogleRegisterRedirect_DropsUntrustedReturnTo(t *testing.T) {
 
 func TestGoogleSetupRedirect_CarriesTrustedReturnTo(t *testing.T) {
 	uc := &fakeUC{trustedRedirect: true}
-	w := serve(t, uc, httptest.NewRequest(http.MethodGet, "/api/auth/google/setup?token=tok&return_to="+url.QueryEscape(eventURL), nil))
-	if w.Code != http.StatusTemporaryRedirect {
-		t.Fatalf("want 307, got %d", w.Code)
+	w := serve(t, uc, setupGoogleReq(`{"Token":"tok","Redirect":"`+eventURL+`"}`))
+	if w.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d", w.Code)
 	}
 	if uc.loginRedirect != eventURL {
 		t.Fatalf("want return_to embedded in state, got %q", uc.loginRedirect)
@@ -92,10 +95,51 @@ func TestGoogleCallback_Register_SetupKeepsReturnTo(t *testing.T) {
 
 func TestGoogleCallback_Setup_SuccessKeepsReturnTo(t *testing.T) {
 	uc := &fakeUC{linkSetupReturnTo: eventURL}
+	w := serve(t, uc, callbackReq("setup", &http.Cookie{Name: "__Host-cib_oauth_setup_token", Value: "tok"},
+		&http.Cookie{Name: "__Host-cib_oauth_setup_accept", Value: "terms.privacy"}))
+	// The registration is finished on the return: the person lands where they were going, signed in.
+	if loc := w.Header().Get("Location"); loc != eventURL {
+		t.Fatalf("want %q, got %q", eventURL, loc)
+	}
+	if !slices.Equal(uc.setupAccepted, []string{"terms", "privacy"}) {
+		t.Fatalf("accepted = %v", uc.setupAccepted)
+	}
+}
+
+// A profile without a full name stays linked: back to the page, which asks for it, with no error.
+func TestGoogleCallback_Setup_NoNameGoesBackToThePage(t *testing.T) {
+	uc := &fakeUC{linkSetupReturnTo: eventURL, linkSetupErr: userModel.ErrUserNameRequired.Err()}
 	w := serve(t, uc, callbackReq("setup", &http.Cookie{Name: "__Host-cib_oauth_setup_token", Value: "tok"}))
 	want := "https://id.example.test/setup/?token=tok&return_to=" + url.QueryEscape(eventURL)
 	if loc := w.Header().Get("Location"); loc != want {
 		t.Fatalf("want %q, got %q", want, loc)
+	}
+}
+
+// An unfinished account signing in with Google goes on with the registration.
+func TestGoogleCallback_SignIn_UnfinishedGoesToSetup(t *testing.T) {
+	uc := &fakeUC{googleAuthErr: &authUseCase.SetupRequiredError{Token: "setuptok", ReturnTo: eventURL}}
+	w := serve(t, uc, callbackReq(""))
+	want := "https://id.example.test/setup/?token=setuptok&return_to=" + url.QueryEscape(eventURL)
+	if loc := w.Header().Get("Location"); loc != want {
+		t.Fatalf("want %q, got %q", want, loc)
+	}
+}
+
+func setupGoogleReq(body string) *http.Request {
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/google", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return req
+}
+
+// Without the documents accepted the person does not leave for Google.
+func TestGoogleSetup_RequiresTheDocuments(t *testing.T) {
+	uc := &fakeUC{documentsErr: authModel.ErrTosNotAccepted.Err()}
+	if w := serve(t, uc, setupGoogleReq(`{"Token":"tok"}`)); w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d", w.Code)
+	}
+	if uc.setupStartToken != "" {
+		t.Fatal("Google must not start")
 	}
 }
 

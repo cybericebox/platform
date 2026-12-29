@@ -9,6 +9,7 @@ import (
 	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 	calModel "github.com/cybericebox/platform/backend/internal/model/resourceCalendar"
 	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
@@ -68,6 +69,13 @@ func (u *EventUseCase) labResourceTotals(ctx context.Context, eventID uuid.UUID,
 	return out, nil
 }
 
+// groupSizesUsable says whether the fleet sized every pod the group of this plan has. The gateway pod exists only for a plan
+// with internet labs; such a plan without a gateway size is refused.
+func groupSizesUsable(plan infraModel.GroupPlan, sizes infraModel.GroupSizes, known bool) bool {
+	sized := func(a resourcesModel.Amount) bool { return a.CPUMillicores > 0 && a.MemoryBytes > 0 }
+	return known && sized(sizes.VPN) && (plan.InternetLabs <= 0 || sized(sizes.Gateway))
+}
+
 // AdmitEventLabStart owns one atomic event budget decision. Placement/queueing
 // remains independent and never makes this admission a readiness certificate.
 func (u *EventUseCase) AdmitEventLabStart(ctx context.Context, eventID, teamID, labID uuid.UUID, need eventLabModel.Compute, storageBytes int64) error {
@@ -117,7 +125,7 @@ func (u *EventUseCase) admitEventAllocation(ctx context.Context, eventID, teamID
 		return calModel.ErrNotEnoughReserved.Err()
 	}
 	sizes, known := planner.GroupSizes(placement.Plan)
-	if !known || sizes.VPN.CPUMillicores <= 0 || sizes.VPN.MemoryBytes <= 0 || sizes.Gateway.CPUMillicores <= 0 || sizes.Gateway.MemoryBytes <= 0 {
+	if !groupSizesUsable(placement.Plan, sizes, known) {
 		return calModel.ErrNotEnoughReserved.Err()
 	}
 	if err = eventLabRepo.New(q).LockAdmission(txCtx, teamID); err != nil {

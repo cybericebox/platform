@@ -574,6 +574,18 @@ definitions:
       VersionID:
         type: string
     type: object
+  assistant.saveStatusResponse:
+    properties:
+      Code:
+        description: Code is the platform's error code of a failed save.
+        type: integer
+      ExerciseID:
+        description: ExerciseID is the module of a done save.
+        type: string
+      State:
+        description: State is none, pending, done or failed.
+        type: string
+    type: object
   assistant.startManyRequest:
     properties:
       indexes:
@@ -693,6 +705,21 @@ definitions:
     properties:
       Url:
         type: string
+    type: object
+  auth.googleSetupRequest:
+    properties:
+      AcceptedDocuments:
+        description: 'AcceptedDocuments are the documents accepted before the button:
+          the registration is finished on the return.'
+        items:
+          type: string
+        type: array
+      Redirect:
+        type: string
+      Token:
+        type: string
+    required:
+    - Token
     type: object
   auth.lastEmailResponse:
     properties:
@@ -859,6 +886,15 @@ definitions:
         type: string
       RecaptchaToken:
         type: string
+    type: object
+  auth.resendSetupRequest:
+    properties:
+      Redirect:
+        type: string
+      Token:
+        type: string
+    required:
+    - Token
     type: object
   auth.resetPasswordRequest:
     properties:
@@ -1093,6 +1129,87 @@ definitions:
         - unreachable
         type: string
       Tenant:
+        type: string
+    type: object
+  brain.inferenceCheckResponse:
+    properties:
+      Checks:
+        items:
+          $ref: '#/definitions/brain.modelCheckResponse'
+        type: array
+      Offered:
+        items:
+          type: string
+        type: array
+    type: object
+  brain.inferenceRequest:
+    properties:
+      AccessKey:
+        type: string
+      BaseURL:
+        type: string
+      Model:
+        type: string
+      Preset:
+        type: string
+      Protocol:
+        type: string
+      Revision:
+        description: Revision is the one the change was made on.
+        type: string
+      RoleModels:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  brain.inferenceResponse:
+    properties:
+      BaseURL:
+        type: string
+      Changeable:
+        type: boolean
+      KeySet:
+        type: boolean
+      Model:
+        type: string
+      Preset:
+        type: string
+      Protocol:
+        enum:
+        - openai
+        - anthropic
+        type: string
+      Revision:
+        type: string
+      RoleModels:
+        additionalProperties:
+          type: string
+        type: object
+      Roles:
+        items:
+          type: string
+        type: array
+      Source:
+        enum:
+        - none
+        - default
+        - custom
+        type: string
+      Supported:
+        description: Supported is false when the connected cyber-brain has no such
+          setting.
+        type: boolean
+      UpdatedAt:
+        type: string
+    type: object
+  brain.modelCheckResponse:
+    properties:
+      Model:
+        type: string
+      Problem:
+        description: |-
+          Problem: "" (the model answered), unreachable, certificate, key_refused, model_unknown, limit, not_understood,
+          server_failed or failed.
         type: string
     type: object
   catalog.typeResponse:
@@ -1631,10 +1748,24 @@ definitions:
       Used:
         $ref: '#/definitions/event.ComputeView'
     type: object
+  event.ChallengeFileView:
+    properties:
+      fileID:
+        type: string
+      name:
+        type: string
+      size:
+        format: int64
+        type: integer
+    type: object
   event.ChallengeSolveView:
     properties:
       firstBlood:
         description: FirstBlood marks the earliest solve among the visible teams.
+        type: boolean
+      hidden:
+        description: 'Hidden: the row is the hidden team of the organisers, shown
+          to its members only.'
         type: boolean
       nameHidden:
         description: 'NameHidden: the participant''s real name was withheld from this
@@ -1654,6 +1785,10 @@ definitions:
           team.
         type: boolean
       hasMore:
+        type: boolean
+      hiddenFromParticipants:
+        description: 'HiddenFromParticipants: an organiser reads names participants
+          are not shown.'
         type: boolean
       items:
         items:
@@ -1676,25 +1811,6 @@ definitions:
         type: string
       MemoryBytes:
         type: string
-    type: object
-  event.FairPlayTimelineRow:
-    properties:
-      challenge_id:
-        type: string
-      challenge_name:
-        type: string
-      difference_seconds:
-        description: DifferenceSeconds is B minus A when both solved the task, else
-          null.
-        type: integer
-      solved_a:
-        type: string
-      solved_b:
-        type: string
-      wrong_a:
-        type: integer
-      wrong_b:
-        type: integer
     type: object
   event.LiveResultChangeView:
     properties:
@@ -1806,9 +1922,25 @@ definitions:
       Code:
         description: Code is empty on success, else one of the InvitationCode* values.
         type: string
+      Field:
+        description: Field is the question whose answer check refused the entry (with
+          the code fields_invalid).
+        type: string
       InvitationSentAt:
         description: 'SentAt is set by a resend: the recorded delivery time.'
         type: string
+      Pending:
+        description: 'Pending: the person has no account set up yet, so they still
+          have to answer the letter. Never set by a check.'
+        type: boolean
+      Returning:
+        description: 'Returning: the person was in the event before and was removed,
+          refused or left; adding brings them back.'
+        type: boolean
+      Skipped:
+        description: 'Skipped: the invitation stands, but its letter is not sent:
+          the address cannot take mail.'
+        type: boolean
       email:
         type: string
       error:
@@ -1843,6 +1975,39 @@ definitions:
         type: string
       SnapshotPolicy:
         type: string
+    type: object
+  event.PreviewBigTask:
+    properties:
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: Cover is the generated cover of the module, as the board gives
+          it.
+      CoverURL:
+        type: string
+      Files:
+        description: Files are the files of the whole module.
+        items:
+          $ref: '#/definitions/event.ChallengeFileView'
+        type: array
+      ID:
+        description: ID is the selection, the same id the questions of the preview
+          carry as EventExerciseID.
+        type: string
+      Name:
+        type: string
+      Story:
+        type: object
+      StoryPlaceholders:
+        description: StoryPlaceholders are the values of the lab the story names.
+        items:
+          $ref: '#/definitions/exerciseModel.Placeholder'
+        type: array
+      Tags:
+        description: Tags are the tags of the module, only when the event shows them.
+        items:
+          type: string
+        type: array
     type: object
   event.PreviewCatalogItem:
     properties:
@@ -1889,37 +2054,54 @@ definitions:
     type: object
   event.PreviewSelection:
     properties:
+      ExerciseID:
+        description: The rest is what the list of the demonstration shows; a choice
+          sent back does not need it.
+        type: string
       ExerciseVersionID:
         type: string
       ID:
         type: string
+      InEvent:
+        type: boolean
+      Infrastructure:
+        type: boolean
       Name:
         type: string
+      Own:
+        type: boolean
       Reason:
         description: |-
           Reason is set when the task stays listed but cannot run in this event: a dynamic task on an event
           without infrastructure (no_infrastructure). Capacity never hides a task: it is taken at launch.
         type: string
+      Tasks:
+        items:
+          $ref: '#/definitions/event.PreviewSelectionTask'
+        type: array
       VariantID:
         type: string
       VariantIndex:
         type: integer
       VariantPosition:
         type: integer
+      Variants:
+        items:
+          $ref: '#/definitions/event.PreviewCatalogVariant'
+        type: array
+    type: object
+  event.PreviewSelectionTask:
+    properties:
+      Difficulty:
+        type: string
+      HintCount:
+        type: integer
+      Name:
+        type: string
     type: object
   event.PreviewSettings:
     properties:
-      DefaultSelections:
-        items:
-          $ref: '#/definitions/event.PreviewSelection'
-        type: array
       DynamicAllocated:
-        type: boolean
-      EffectiveSelections:
-        items:
-          $ref: '#/definitions/event.PreviewSelection'
-        type: array
-      Inherit:
         type: boolean
       Selections:
         items:
@@ -1928,8 +2110,6 @@ definitions:
     type: object
   event.PreviewSettingsInput:
     properties:
-      Inherit:
-        type: boolean
       Selections:
         items:
           $ref: '#/definitions/event.PreviewSelection'
@@ -2022,9 +2202,15 @@ definitions:
         type: string
       Email:
         type: string
+      Field:
+        description: Field is the question whose answer was refused, when one question
+          is to blame.
+        type: string
       Team:
         description: Team is the index in the request; -1 is about the whole batch.
         type: integer
+      UserID:
+        type: string
     type: object
   event.batchTeamMemberRequest:
     properties:
@@ -2037,6 +2223,10 @@ definitions:
       FirstName:
         type: string
       LastName:
+        type: string
+      UserID:
+        description: UserID names a person found by the people search, instead of
+          an address.
         type: string
     type: object
   event.batchTeamOutcomeResponse:
@@ -2051,6 +2241,8 @@ definitions:
   event.batchTeamRequest:
     properties:
       CaptainEmail:
+        type: string
+      CaptainUserID:
         type: string
       Fields:
         additionalProperties: {}
@@ -2183,6 +2375,11 @@ definitions:
         items:
           type: string
         type: array
+      KeptAfterClose:
+        description: |-
+          KeptAfterClose: after its end it stays readable (true), disappears (false) or follows its part (null). Left out:
+          stays.
+        type: boolean
       OpenAfterSeconds:
         description: OpenAfterSeconds is required for OpenMode 3 and refused otherwise.
         type: integer
@@ -2200,6 +2397,11 @@ definitions:
         - 3
         - 4
         type: integer
+      ShownBeforeOpen:
+        description: |-
+          ShownBeforeOpen: before its opening the module is shown by name with a lock and its time (false: it appears at
+          the opening). Left out: stays.
+        type: boolean
     type: object
   event.bulkUpdateChallengeScoringRequest:
     properties:
@@ -2277,7 +2479,8 @@ definitions:
       AllowPseudonyms:
         type: boolean
       BoardView:
-        description: 'BoardView: how the participant board is drawn: list | tiles.'
+        description: 'BoardView: how the participant board is drawn: list | tiles
+          | columns.'
         type: string
       EventID:
         type: string
@@ -2331,6 +2534,8 @@ definitions:
       ShowStartCountdown:
         description: Participant countdown on the challenges and results pages.
         type: boolean
+      ShowTags:
+        type: boolean
       TaskRevealMode:
         description: |-
           TaskRevealMode: all_ready (a task is revealed when it is ready for every team, the default) |
@@ -2339,6 +2544,13 @@ definitions:
       Theme:
         $ref: '#/definitions/eventConfigModel.Theme'
       UpdatedAt:
+        type: string
+      Venue:
+        description: 'Venue: where the event takes place: online | onsite | hybrid.'
+        enum:
+        - online
+        - onsite
+        - hybrid
         type: string
     type: object
   event.configureParticipantFormRequest:
@@ -2410,6 +2622,9 @@ definitions:
     type: object
   event.correctionTeamChangeResponse:
     properties:
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       PlaceAfter:
         type: integer
       PlaceBefore:
@@ -2451,6 +2666,15 @@ definitions:
         type: boolean
       Name:
         type: string
+      Registration:
+        description: |-
+          Registration is the type of the event: 0 closed (the default), 1 public with approval, 2 public and open. Left out
+          on a copy it stays as the source's.
+        enum:
+        - 0
+        - 1
+        - 2
+        type: integer
       Tag:
         type: string
     type: object
@@ -2458,8 +2682,7 @@ definitions:
     properties:
       ClosesAt:
         type: string
-      ClosesWithEvent:
-        type: boolean
+        x-nullable: true
       CountdownSeconds:
         type: integer
       KeepReadable:
@@ -2474,8 +2697,6 @@ definitions:
         type: string
       OpensAt:
         type: string
-      OpensWithEvent:
-        type: boolean
       RatingWeight:
         type: integer
       StartMode:
@@ -2484,6 +2705,12 @@ definitions:
   event.createLiveScreenSwaggerRequest:
     properties:
       CopyFrom:
+        type: string
+      Format:
+        enum:
+        - rating
+        - ad
+        - koth
         type: string
       Layout: {}
       Name:
@@ -2501,9 +2728,6 @@ definitions:
     type: object
   event.createManagedTeamsRequest:
     properties:
-      DryRun:
-        description: DryRun validates and counts without writing or sending anything.
-        type: boolean
       Import:
         description: |-
           Import marks a CSV import: team and member fields are checked by type
@@ -2532,6 +2756,20 @@ definitions:
           $ref: '#/definitions/event.batchTeamIssueResponse'
         type: array
       NotSent:
+        items:
+          type: string
+        type: array
+      NotSentUserIDs:
+        description: NotSentUserIDs, PendingEmails and PendingUserIDs name people
+          as the request did.
+        items:
+          type: string
+        type: array
+      PendingEmails:
+        items:
+          type: string
+        type: array
+      PendingUserIDs:
         items:
           type: string
         type: array
@@ -2569,6 +2807,36 @@ definitions:
     properties:
       Name:
         description: Name empty = Screen N.
+        type: string
+    type: object
+  event.emptyOpeningResponse:
+    properties:
+      ModuleIDs:
+        description: ModuleIDs are the modules that cause it; empty when there are
+          none.
+        items:
+          type: string
+        type: array
+      OpensAt:
+        type: string
+        x-nullable: true
+      PartID:
+        description: PartID is null for an event without parts; PartName may be empty.
+        type: string
+        x-nullable: true
+      PartName:
+        type: string
+      Reason:
+        description: 'Reason: no_modules, not_chosen, later (the first tasks show
+          at OpensAt), by_button, hidden.'
+        enum:
+        - no_modules
+        - not_chosen
+        - later
+        - by_button
+        - hidden
+        type: string
+      Since:
         type: string
     type: object
   event.eventCatalogTagResponse:
@@ -2777,6 +3045,11 @@ definitions:
         x-nullable: true
       CloseAt:
         type: string
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: Cover is the generated cover, as a participant gets it; only
+          the manage list carries it.
       CreatedAt:
         type: string
       DetachedAt:
@@ -2802,6 +3075,9 @@ definitions:
         type: string
       Infrastructure:
         type: boolean
+      KeptAfterClose:
+        type: boolean
+        x-nullable: true
       LatestVersionID:
         type: string
       LatestVersionNumber:
@@ -2849,6 +3125,11 @@ definitions:
       ShownAt:
         type: string
         x-nullable: true
+      ShownBeforeOpen:
+        description: |-
+          ShownBeforeOpen: shown locked before its opening. KeptAfterClose: after its end it stays, disappears, or (null)
+          follows its part.
+        type: boolean
       SortOrder:
         description: |-
           SortOrder, OpenMode (0 at the start, 1 at OpenAt, 2 by the button, 3 after the start, 4 not chosen), OpenAt,
@@ -3203,12 +3484,26 @@ definitions:
       UpdatedAt:
         type: string
     type: object
+  event.eventScheduleResponse:
+    properties:
+      Lifecycle:
+        $ref: '#/definitions/event.lifecycleResponse'
+      Parts:
+        items:
+          $ref: '#/definitions/event.eventStageResponse'
+        type: array
+      Version:
+        description: Version changes with the event and with any of its parts; the
+          save sends it back.
+        type: string
+    type: object
   event.eventStageResponse:
     properties:
       ClosesAt:
+        description: 'ClosesAt is null for a last part with no end: it stays open
+          until the event closes.'
         type: string
-      ClosesWithEvent:
-        type: boolean
+        x-nullable: true
       CountdownSeconds:
         type: integer
       DeployLeadMinutes:
@@ -3237,8 +3532,6 @@ definitions:
         type: string
       OpensAt:
         type: string
-      OpensWithEvent:
-        type: boolean
       PlannedClosesAt:
         type: string
       PlannedOpensAt:
@@ -3253,6 +3546,15 @@ definitions:
         type: string
       State:
         description: 'State is computed from time: upcoming | open | closed.'
+        type: string
+    type: object
+  event.eventTaskBoardResponse:
+    properties:
+      Challenges:
+        items:
+          $ref: '#/definitions/event.eventChallengeResponse'
+        type: array
+      EventExerciseID:
         type: string
     type: object
   event.extendRunRequest:
@@ -3275,6 +3577,14 @@ definitions:
     type: object
   event.fairPlayCaseDetailResponse:
     properties:
+      AuthorName:
+        type: string
+      ChallengeID:
+        description: What a row of the table says, from the first fact of the case
+          (filled by the offset page only).
+        type: string
+      ChallengeName:
+        type: string
       DecidedAt:
         type: string
       DecidedBy:
@@ -3285,16 +3595,26 @@ definitions:
         items:
           $ref: '#/definitions/event.fairPlayDecisionResponse'
         type: array
+      Events:
+        items:
+          $ref: '#/definitions/event.fairPlayEventResponse'
+        type: array
       FactCount:
         type: integer
       Facts:
         items:
           $ref: '#/definitions/event.fairPlayFactResponse'
         type: array
+      HappenedAt:
+        type: string
       ID:
         type: string
       Level:
         type: string
+      NoAccess:
+        type: boolean
+      NoLab:
+        type: boolean
       OpenedAt:
         type: string
       Outcome:
@@ -3302,6 +3622,8 @@ definitions:
       PreviousID:
         type: string
       Reason:
+        type: string
+      ReportKind:
         type: string
       Rule:
         type: string
@@ -3329,19 +3651,35 @@ definitions:
     type: object
   event.fairPlayCaseResponse:
     properties:
+      AuthorName:
+        type: string
+      ChallengeID:
+        description: What a row of the table says, from the first fact of the case
+          (filled by the offset page only).
+        type: string
+      ChallengeName:
+        type: string
       DecidedAt:
         type: string
       FactCount:
         type: integer
+      HappenedAt:
+        type: string
       ID:
         type: string
       Level:
         type: string
+      NoAccess:
+        type: boolean
+      NoLab:
+        type: boolean
       OpenedAt:
         type: string
       Outcome:
         type: integer
       PreviousID:
+        type: string
+      ReportKind:
         type: string
       Rule:
         type: string
@@ -3356,6 +3694,17 @@ definitions:
           $ref: '#/definitions/event.fairPlayTeamResponse'
         type: array
       UpdatedAt:
+        type: string
+    type: object
+  event.fairPlayCaseTaskResponse:
+    properties:
+      ID:
+        type: string
+      ModuleID:
+        type: string
+      ModuleName:
+        type: string
+      Name:
         type: string
     type: object
   event.fairPlayDecisionRequest:
@@ -3392,6 +3741,17 @@ definitions:
       Reason:
         type: string
     type: object
+  event.fairPlayEventResponse:
+    properties:
+      At:
+        type: string
+      ChallengeID:
+        type: string
+      Kind:
+        type: string
+      TeamID:
+        type: string
+    type: object
   event.fairPlayFactResponse:
     properties:
       At:
@@ -3405,6 +3765,22 @@ definitions:
         description: Payload is a derived statement of fixed shape per kind; never
           an address.
         type: object
+      Person:
+        description: Person is who sent the flag (only for readers of the attempts)
+          or who opened the case by hand.
+        type: string
+    type: object
+  event.fairPlayOpenCaseRequest:
+    properties:
+      ChallengeID:
+        description: ChallengeID is the task the case is about; optional.
+        type: string
+      Note:
+        description: Note says what happened; 1-1000 characters.
+        maxLength: 2000
+        type: string
+      TeamID:
+        type: string
     type: object
   event.fairPlayReportResponse:
     properties:
@@ -3457,12 +3833,20 @@ definitions:
       Role:
         type: string
     type: object
-  event.fairPlayTimelineResponse:
+  event.firstPartRequest:
     properties:
-      Rows:
-        items:
-          $ref: '#/definitions/event.FairPlayTimelineRow'
-        type: array
+      ClosesAt:
+        type: string
+        x-nullable: true
+      CountdownSeconds:
+        type: integer
+      Name:
+        type: string
+      OpensAt:
+        type: string
+      StartMode:
+        description: 'StartMode: 0 by the schedule, 1 by the button.'
+        type: integer
     type: object
   event.flagsRepeatResponse:
     properties:
@@ -3477,11 +3861,25 @@ definitions:
       Teams:
         type: integer
     type: object
-  event.formManagedTeamsResponse:
+  event.formTeamsRequest:
     properties:
-      Formed:
-        description: Formed is how many teams this call formed (already formed ones
-          are not counted).
+      AdmitOutside:
+        description: AdmitOutside fixes and admits those too.
+        type: boolean
+      Outside:
+        description: Outside are the teams outside the size limits the question named.
+        items:
+          type: string
+        type: array
+      Teams:
+        description: Teams is how many open rosters the question counted.
+        type: integer
+    type: object
+  event.formTeamsResponse:
+    properties:
+      Fixed:
+        type: integer
+      Skipped:
         type: integer
     type: object
   event.hintCostRequest:
@@ -3503,6 +3901,9 @@ definitions:
         type: string
       HintIndex:
         type: integer
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       TeamID:
         type: string
       TeamName:
@@ -3546,6 +3947,11 @@ definitions:
     type: object
   event.inviteParticipantsRequest:
     properties:
+      AcceptNow:
+        description: |-
+          AcceptNow adds the people at once: the invitation is accepted for them and no email is sent. It is the only way
+          to add somebody after the registration closed.
+        type: boolean
       Entries:
         items:
           properties:
@@ -3558,6 +3964,10 @@ definitions:
             FirstName:
               type: string
             LastName:
+              type: string
+            UserID:
+              description: UserID names a person found by the people search, instead
+                of an address.
               type: string
           type: object
         type: array
@@ -3577,6 +3987,13 @@ definitions:
         description: 'Expiry: none | day | week | event_end.'
     required:
     - Expiry
+    type: object
+  event.journalActorResponse:
+    properties:
+      ID:
+        type: string
+      Name:
+        type: string
     type: object
   event.journalEntryResponse:
     properties:
@@ -3605,6 +4022,13 @@ definitions:
     type: object
   event.journalResponse:
     properties:
+      Actors:
+        description: |-
+          Actors are the people who have acted in the event, by name, whatever the filters: what the filter by person
+          offers. Given with Total.
+        items:
+          $ref: '#/definitions/event.journalActorResponse'
+        type: array
       Items:
         items:
           $ref: '#/definitions/event.journalEntryResponse'
@@ -3620,6 +4044,16 @@ definitions:
         description: NextCursor is the cursor of the next page; absent on the last
           page.
         type: string
+      Page:
+        description: Page and PageSize are set for a numbered page (the request carried
+          page).
+        type: integer
+      PageSize:
+        type: integer
+      Total:
+        description: Total is how many entries the filters match; set on every numbered
+          page, else on the first page (no cursor).
+        type: integer
     type: object
   event.labPolicyRequest:
     properties:
@@ -3641,6 +4075,12 @@ definitions:
     type: object
   event.lifecycleResponse:
     properties:
+      AccessFrom:
+        description: 'AccessFrom / AccessUntil: the window the platform gave the event,
+          read only (null: not set / no planned end).'
+        type: string
+      AccessUntil:
+        type: string
       Configured:
         type: boolean
       CountdownSeconds:
@@ -3661,6 +4101,15 @@ definitions:
         type: string
       PublishAt:
         type: string
+      PublishHeld:
+        description: |-
+          PublishHeld: the publication moment has been reached or is near and something required is missing; PublishMissing
+          names it. The event publishes itself once that is fixed.
+        type: boolean
+      PublishMissing:
+        items:
+          type: string
+        type: array
       ReadyBy:
         type: string
       ReservationShortenedTo:
@@ -3753,6 +4202,15 @@ definitions:
     type: object
   event.liveScreenSummaryResponse:
     properties:
+      Format:
+        description: |-
+          Format is the kind of board; Standard the «results page» screen (never deleted); ShownToParticipants the one
+          participants see; Published false: a draft never published.
+        enum:
+        - rating
+        - ad
+        - koth
+        type: string
       HasDraft:
         type: boolean
       ID:
@@ -3767,6 +4225,12 @@ definitions:
         type: string
       Position:
         type: integer
+      Published:
+        type: boolean
+      ShownToParticipants:
+        type: boolean
+      Standard:
+        type: boolean
       UpdatedAt:
         type: string
       Version:
@@ -4042,28 +4506,16 @@ definitions:
       FirstSolve:
         type: boolean
     type: object
-  event.moderatorsTeamMemberResponse:
-    properties:
-      Name:
-        type: string
-      Role:
-        type: integer
-      UserID:
-        type: string
-    type: object
-  event.moderatorsTeamResponse:
-    properties:
-      Members:
-        items:
-          $ref: '#/definitions/event.moderatorsTeamMemberResponse'
-        type: array
-      TeamID:
-        type: string
-    type: object
   event.moduleShowingResponse:
     properties:
       AwaitingButton:
         type: boolean
+      Empty:
+        allOf:
+        - $ref: '#/definitions/event.emptyOpeningResponse'
+        description: Empty is the first part, started or starting within a day, with
+          no task to see; null when there is none.
+        x-nullable: true
       Finished:
         type: boolean
       Modules:
@@ -4148,11 +4600,201 @@ definitions:
       UserID:
         type: string
     type: object
+  event.overviewAttention:
+    properties:
+      ModulesNoShowing:
+        $ref: '#/definitions/event.overviewNames'
+      Reports:
+        $ref: '#/definitions/event.overviewReports'
+      TasksHintsOff:
+        $ref: '#/definitions/event.overviewNames'
+      TeamsIdle:
+        $ref: '#/definitions/event.overviewTeams'
+      Violations:
+        $ref: '#/definitions/event.overviewViolations'
+    type: object
+  event.overviewDone:
+    properties:
+      At:
+        type: string
+      Count:
+        type: integer
+      Kind:
+        type: string
+      ObjectName:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  event.overviewNames:
+    properties:
+      Count:
+        type: integer
+      Names:
+        items:
+          type: string
+        type: array
+    type: object
+  event.overviewNews:
+    properties:
+      At:
+        type: string
+      Count:
+        type: integer
+      Kind:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  event.overviewNumbers:
+    properties:
+      Answers:
+        type: integer
+      Modules:
+        type: integer
+      Organisers:
+        type: integer
+      Pages:
+        type: integer
+      Participants:
+        type: integer
+      Solves:
+        type: integer
+      Tasks:
+        type: integer
+      Teams:
+        type: integer
+    type: object
+  event.overviewPlace:
+    properties:
+      Name:
+        type: string
+      Points:
+        type: integer
+      Rank:
+        type: integer
+      TeamID:
+        type: string
+    type: object
+  event.overviewReports:
+    properties:
+      At:
+        type: string
+      Count:
+        type: integer
+      ReportID:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  event.overviewResponse:
+    properties:
+      Attention:
+        $ref: '#/definitions/event.overviewAttention'
+      NewPeople:
+        items:
+          $ref: '#/definitions/event.overviewNews'
+        type: array
+      Numbers:
+        $ref: '#/definitions/event.overviewNumbers'
+      Recent:
+        items:
+          $ref: '#/definitions/event.overviewDone'
+        type: array
+      ResultsSeenByParticipants:
+        description: ResultsSeenByParticipants and the lists are null without the
+          right to their page.
+        type: boolean
+      Top:
+        items:
+          $ref: '#/definitions/event.overviewPlace'
+        type: array
+    type: object
+  event.overviewTeams:
+    properties:
+      Count:
+        type: integer
+      Names:
+        items:
+          type: string
+        type: array
+      TeamIDs:
+        items:
+          type: string
+        type: array
+    type: object
+  event.overviewViolations:
+    properties:
+      CaseID:
+        type: string
+      Count:
+        type: integer
+      Rule:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  event.pageGatePeopleCountsResponse:
+    properties:
+      Agreed:
+        type: integer
+      Total:
+        type: integer
+      Waiting:
+        type: integer
+      Waived:
+        type: integer
+    type: object
+  event.pageGatePeopleResponse:
+    properties:
+      Counts:
+        $ref: '#/definitions/event.pageGatePeopleCountsResponse'
+      Items:
+        items:
+          $ref: '#/definitions/event.pageGatePersonResponse'
+        type: array
+      NextCursor:
+        type: string
+      PrevCursor:
+        type: string
+      Total:
+        type: integer
+    type: object
+  event.pageGatePersonResponse:
+    properties:
+      At:
+        type: string
+      Email:
+        description: Email is masked for a caller without the right to personal data.
+        type: string
+      Name:
+        type: string
+      State:
+        description: 'State: agreed, waiting or waived, at the current version of
+          the page.'
+        type: string
+      TeamName:
+        type: string
+      UserID:
+        type: string
+    type: object
   event.pageGateRequest:
     properties:
+      AgreeAlign:
+        description: 'AgreeAlign is where the button stands: left, center or right.
+          Absent: unchanged; "": left.'
+        type: string
+      AgreeText:
+        description: 'AgreeText is the text of the button of agreement, one line of
+          up to 40 characters. Absent: unchanged; "": the default.'
+        type: string
+      AgreedText:
+        description: 'AgreedText is the text of the button once agreed, one line of
+          up to 40 characters. Absent: unchanged; "": the default.'
+        type: string
       Blocks:
         description: |-
-          Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,
+          Blocks names what the page holds back until it is confirmed: challenge.view (the tasks with everything in them),
           team.join_or_create, team.manage. An empty list switches the gate off.
         items:
           type: string
@@ -4164,11 +4806,20 @@ definitions:
     type: object
   event.pageGateResponse:
     properties:
+      AgreeAlign:
+        type: string
+      AgreeText:
+        type: string
+      AgreedText:
+        type: string
       Blocks:
         items:
           type: string
         type: array
       Confirmed:
+        type: integer
+      Total:
+        description: Total counts the people the page asks (participants and applicants).
         type: integer
       UpdatedAt:
         type: string
@@ -4179,6 +4830,12 @@ definitions:
       Waived:
         type: integer
     type: object
+  event.participantAnswersResponse:
+    properties:
+      Answers:
+        additionalProperties: {}
+        type: object
+    type: object
   event.participantDetailResponse:
     properties:
       Answers:
@@ -4186,6 +4843,12 @@ definitions:
         type: object
       Attempts:
         type: integer
+      Captain:
+        description: 'Captain: a member who is the captain of the team (set by the
+          lists, false elsewhere).'
+        type: boolean
+      ConfirmedAt:
+        type: string
       CreatedAt:
         type: string
       DecidedAt:
@@ -4211,8 +4874,8 @@ definitions:
         type: boolean
       InvitationMail:
         description: 'InvitationMail: none, waiting, accepted (our mail server took
-          it), deferred, failed or unknown (the record of the mail is gone); "" when
-          the row is not a pending invitation.'
+          it), deferred, skipped (the address cannot take mail), failed or unknown
+          (the record of the mail is gone); "" when the row is not a pending invitation.'
         type: string
       InvitationSentAt:
         type: string
@@ -4274,6 +4937,12 @@ definitions:
       Answers:
         additionalProperties: {}
         type: object
+      Captain:
+        description: 'Captain: a member who is the captain of the team (set by the
+          lists, false elsewhere).'
+        type: boolean
+      ConfirmedAt:
+        type: string
       CreatedAt:
         type: string
       DecidedAt:
@@ -4299,8 +4968,8 @@ definitions:
         type: boolean
       InvitationMail:
         description: 'InvitationMail: none, waiting, accepted (our mail server took
-          it), deferred, failed or unknown (the record of the mail is gone); "" when
-          the row is not a pending invitation.'
+          it), deferred, skipped (the address cannot take mail), failed or unknown
+          (the record of the mail is gone); "" when the row is not a pending invitation.'
         type: string
       InvitationSentAt:
         type: string
@@ -4356,6 +5025,8 @@ definitions:
           is short, a text is longer).'
         type: integer
       AttemptsLeft:
+        type: integer
+      AttemptsUsed:
         type: integer
       AwardedPoints:
         description: AwardedPoints, HintPenalty and SolvedBy are null while the task
@@ -4418,10 +5089,16 @@ definitions:
         type: boolean
       PreviewExpiresAt:
         type: string
+      PreviewFirstBlood:
+        description: 'PreviewFirstBlood: the solve would be the first of the task
+          among the teams of the results.'
+        type: boolean
       PreviewRunID:
         type: string
       PreviewSelectionID:
         type: string
+      Read:
+        type: boolean
       Readiness:
         type: integer
       Snapshot:
@@ -4439,6 +5116,12 @@ definitions:
     properties:
       Availability:
         $ref: '#/definitions/event.previewAvailabilityResponse'
+      BigTasks:
+        description: 'BigTasks are the modules of the demonstration: name, story,
+          cover and files, as participants read them.'
+        items:
+          $ref: '#/definitions/event.PreviewBigTask'
+        type: array
       Challenges:
         items:
           $ref: '#/definitions/event.previewBoardItemResponse'
@@ -4536,12 +5219,16 @@ definitions:
         items:
           type: string
         type: array
+      StateTask:
+        description: 'StateTask: the first task checked by the state of the lab, ""
+          without one.'
+        type: string
       Suitability:
-        description: 'Fit: competition | mixed | not_for_events; WithoutFlag: the
-          tasks of a mixed one without a flag.'
+        description: |-
+          Fit: competition | not_for_events | ""; WithoutFlag: how many tasks of an unmarked module are not answered by a
+          flag (they give no points).
         enum:
         - competition
-        - mixed
         - not_for_events
         type: string
       Tags:
@@ -4626,6 +5313,10 @@ definitions:
   event.questionCorrectionRequest:
     properties:
       Answer:
+        type: string
+      AttemptID:
+        description: AttemptID (Kind answer, with an empty Answer) accepts what that
+          attempt sent, without the caller sending the text.
         type: string
       ChallengeID:
         type: string
@@ -4928,10 +5619,8 @@ definitions:
     type: object
   event.resultsSettingsRequest:
     properties:
-      ChartEnabled:
-        type: boolean
-      ChartTeams:
-        type: integer
+      FreezeAt:
+        type: string
       FreezeBannerLevel:
         default: warning
         enum:
@@ -4954,25 +5643,24 @@ definitions:
         type: string
       FreezeMinutes:
         type: integer
+      FreezeStartMode:
+        default: before_finish
+        description: |-
+          FreezeStartMode: before_finish (FreezeMinutes before the end) | at_time (at FreezeAt, the only way for an event
+          without an end). Optional, as is FreezeAt: omitted keeps the current value.
+        enum:
+        - before_finish
+        - at_time
+        type: string
       LiveFreeze:
         description: 'LiveFreeze is optional: omitted keeps the current value (W9
           owns its UI).'
         type: boolean
-      ResultsDetail:
-        default: full
-        description: 'ResultsDetail: full | totals (place, team and sum only: no solves
-          per team, no chart history, no last-solve time).'
-        enum:
-        - full
-        - totals
-        type: string
-      RowsLimit:
-        type: integer
       ScoreboardVisibility:
         $ref: '#/definitions/eventConfigModel.Visibility'
-      ShowOwnPoints:
-        description: 'ShowOwnPoints false: participants'' answers carry neither the
-          own team''s total nor its place.'
+      ShowLastAnswer:
+        description: 'ShowLastAnswer: a team is shown its last answer to a task, the
+          attempts used and who solved it.'
         type: boolean
       SolvesVisibility:
         default: names
@@ -4985,10 +5673,8 @@ definitions:
         - hidden
         type: string
       TeamDetail:
-        default: normal
-        description: 'TeamDetail: what a team sees of its own work. minimal: solved
-          or not and the attempts left | normal: plus the last answer, the attempts
-          used and who solved it | full: plus the history of its answers.'
+        description: 'TeamDetail is the earlier form of ShowLastAnswer (minimal: hidden),
+          read only without it.'
         enum:
         - minimal
         - normal
@@ -5003,6 +5689,8 @@ definitions:
         type: integer
       Freeze:
         $ref: '#/definitions/event.resultsFreezeStateResponse'
+      FreezeAt:
+        type: string
       FreezeBannerLevel:
         default: warning
         enum:
@@ -5023,6 +5711,11 @@ definitions:
         type: string
       FreezeMinutes:
         type: integer
+      FreezeStartMode:
+        enum:
+        - before_finish
+        - at_time
+        type: string
       LiveFreeze:
         type: boolean
       NoticeRecipients:
@@ -5035,16 +5728,18 @@ definitions:
       OpenedAt:
         type: string
       ResultsDetail:
-        default: full
         enum:
         - full
-        - totals
         type: string
       RowsLimit:
         type: integer
       ScoreboardVisibility:
         $ref: '#/definitions/eventConfigModel.Visibility'
+      ShowLastAnswer:
+        type: boolean
       ShowOwnPoints:
+        description: The settings below are gone and answer fixed values, for screens
+          that still read them.
         type: boolean
       SolvesVisibility:
         default: names
@@ -5054,11 +5749,9 @@ definitions:
         - hidden
         type: string
       TeamDetail:
-        default: normal
         enum:
         - minimal
         - normal
-        - full
         type: string
     type: object
   event.reviewFormDeliveryRequest:
@@ -5141,6 +5834,9 @@ definitions:
         description: Device is what the reason names (the image of image_unavailable);
           empty otherwise.
         type: string
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       ReasonCode:
         description: 'ReasonCode: image_unavailable | status_unavailable | topology_unavailable
           | bootstrap_failed | deploy_failed | lab_failed.'
@@ -5152,10 +5848,6 @@ definitions:
     type: object
   event.runPulseResponse:
     properties:
-      AnswersAllowed:
-        description: 'AnswersAllowed: the caller may see answer texts; without it
-          SameWrongAnswers is empty.'
-        type: boolean
       AsOf:
         type: string
       FailedStands:
@@ -5169,12 +5861,6 @@ definitions:
       LastSolveAt:
         type: string
         x-nullable: true
-      SameWrongAnswers:
-        description: 'SameWrongAnswers: the same wrong answer from at least 3 teams
-          to one task (at most 5 rows).'
-        items:
-          $ref: '#/definitions/event.runPulseWrongAnswerResponse'
-        type: array
       Solves:
         type: integer
       StandsAllowed:
@@ -5263,19 +5949,6 @@ definitions:
       Title:
         type: string
     type: object
-  event.runPulseWrongAnswerResponse:
-    properties:
-      Answer:
-        type: string
-      Attempts:
-        type: integer
-      ChallengeID:
-        type: string
-      Name:
-        type: string
-      Teams:
-        type: integer
-    type: object
   event.runReadinessResponse:
     properties:
       Ready:
@@ -5313,6 +5986,35 @@ definitions:
           the event has now (a start the sync could not repair).'
         type: boolean
     type: object
+  event.saveScheduleRequest:
+    properties:
+      ConfirmRating:
+        description: ConfirmRating accepts that a new weight changes the places of
+          the teams of a part that has begun.
+        type: boolean
+      JoinPolicy:
+        type: integer
+      Parts:
+        description: 'Parts is the whole list: a part with an ID stays as sent, one
+          without is new, a missing one is deleted.'
+        items:
+          $ref: '#/definitions/event.schedulePartRequest'
+        type: array
+      PublishAt:
+        type: string
+      ReadyBy:
+        description: 'ReadyBy is optional: left out it keeps its value, null clears
+          it.'
+        type: string
+      Version:
+        description: Version is the one the schedule was read with; another one answers
+          409 (the event was modified).
+        type: string
+      WithdrawAt:
+        description: WithdrawAt is when the event closes; null never does.
+        type: string
+        x-nullable: true
+    type: object
   event.scheduleChangeResponse:
     properties:
       After:
@@ -5334,6 +6036,33 @@ definitions:
         type: string
       ID:
         type: string
+    type: object
+  event.schedulePartRequest:
+    properties:
+      ClosesAt:
+        description: ClosesAt null is a part with no end (the last one only).
+        type: string
+        x-nullable: true
+      CountdownSeconds:
+        description: 'The fields below may be left out: an existing part keeps its
+          value, a new one takes the default.'
+        type: integer
+      ID:
+        type: string
+        x-nullable: true
+      KeepReadable:
+        type: boolean
+      LabRetentionMinutes:
+        type: integer
+      Name:
+        type: string
+      OpensAt:
+        type: string
+      RatingWeight:
+        type: integer
+      StartMode:
+        description: 'StartMode: 0 by the schedule, 1 by the button.'
+        type: integer
     type: object
   event.scheduleResponse:
     properties:
@@ -5402,6 +6131,11 @@ definitions:
         description: 'CloseAt or CloseAfterSeconds (after the module showed) or neither:
           to the end of the event.'
         type: string
+      KeptAfterClose:
+        description: |-
+          KeptAfterClose: after its end it stays readable (true), disappears (false) or follows its part (null). Left out:
+          stays.
+        type: boolean
       OpenAfterSeconds:
         description: OpenAfterSeconds is required for OpenMode 3 and refused otherwise.
         type: integer
@@ -5419,6 +6153,11 @@ definitions:
         - 3
         - 4
         type: integer
+      ShownBeforeOpen:
+        description: |-
+          ShownBeforeOpen: before its opening the module is shown by name with a lock and its time (false: it appears at
+          the opening). Left out: stays.
+        type: boolean
       SortOrder:
         description: SortOrder is the order among the big tasks (0..10000, lower first).
         type: integer
@@ -5509,6 +6248,11 @@ definitions:
       Enabled:
         type: boolean
     type: object
+  event.solutionAttemptAnswerResponse:
+    properties:
+      Answer:
+        type: string
+    type: object
   event.solutionAttemptDecisionResponse:
     properties:
       AttemptID:
@@ -5530,8 +6274,10 @@ definitions:
     type: object
   event.solutionAttemptResponse:
     properties:
-      Answer:
-        type: string
+      AnswerAvailable:
+        description: 'AnswerAvailable: the caller may read the sent text; it is not
+          here, it is asked for one attempt at a time.'
+        type: boolean
       AttemptsAllowed:
         description: |-
           AttemptsAllowed is the task's flag attempt limit for the team (null = unlimited); AttemptsUsed its wrong
@@ -5563,10 +6309,11 @@ definitions:
         type: string
       EventTeamID:
         type: string
-      ExpectedFlag:
-        type: string
       ID:
         type: string
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       ParticipantName:
         type: string
       Points:
@@ -5581,6 +6328,13 @@ definitions:
         type: string
       UserID:
         type: string
+    type: object
+  event.solutionAttemptRightAnswerResponse:
+    properties:
+      Answers:
+        items:
+          type: string
+        type: array
     type: object
   event.staffChangeResponse:
     properties:
@@ -5865,6 +6619,9 @@ definitions:
         items:
           type: string
         type: array
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       Solved:
         description: Solved copies keep their pinned content and are not synced.
         type: boolean
@@ -5962,6 +6719,16 @@ definitions:
           empty otherwise. Organisers only.'
         type: string
     type: object
+  event.templateTestRequest:
+    properties:
+      Variables:
+        additionalProperties:
+          type: string
+        description: |-
+          Variables are sample variable values; the missing ones use the type's defaults. The recipient and the Event
+          cannot be replaced.
+        type: object
+    type: object
   event.templateTestResponse:
     properties:
       Recipient:
@@ -5973,8 +6740,18 @@ definitions:
         description: AllowPseudonyms omitted keeps the current value.
         type: boolean
       BoardView:
-        description: 'BoardView omitted keeps the current value: list | tiles.'
+        description: 'BoardView omitted keeps the current value: list | tiles | columns.'
         type: string
+      CaptainsMessage:
+        description: |-
+          CaptainsMessage sends this plain text (up to 1000 characters) to the captains of the teams the change leaves
+          outside the limits; omitted sends nothing. Needs the right to send messages of the event.
+        type: string
+      ConfirmedTeamsLosing:
+        description: |-
+          ConfirmedTeamsLosing is the number of ready teams the organizer agreed to leave outside new size limits. A change
+          that leaves another number of teams outside is refused (409, 21230) with Teams, Names, Over, Under, Min and Max.
+        type: integer
       FinishCountdownMinutes:
         type: integer
       FinishCountdownMode:
@@ -6019,10 +6796,21 @@ definitions:
       ShowStartCountdown:
         description: Countdown fields omitted keep the current value.
         type: boolean
+      ShowTags:
+        description: ShowTags omitted keeps the current value.
+        type: boolean
       TaskRevealMode:
         description: |-
           TaskRevealMode omitted keeps the current value: all_ready | as_ready. Changing it after the event
           starts is refused (400, 21222); an unknown value is 400 (21221).
+        type: string
+      Venue:
+        description: 'Venue omitted keeps the current value: online | onsite | hybrid.
+          Going online ends the sign-in by code.'
+        enum:
+        - online
+        - onsite
+        - hybrid
         type: string
     type: object
   event.updateEventChallengeRelationsRequest:
@@ -6098,8 +6886,6 @@ definitions:
         type: boolean
       ClosesAt:
         type: string
-      ClosesWithEvent:
-        type: boolean
       ConfirmRating:
         type: boolean
       CountdownSeconds:
@@ -6112,10 +6898,12 @@ definitions:
         type: integer
       Name:
         type: string
+      NoEnd:
+        description: NoEnd takes the end of the part away; only the last part may
+          be without one.
+        type: boolean
       OpensAt:
         type: string
-      OpensWithEvent:
-        type: boolean
       RatingWeight:
         description: RatingWeight may change at any time; in a part that has begun
           it needs ConfirmRating (409 71195 without it).
@@ -6136,23 +6924,22 @@ definitions:
     type: object
   event.updateLifecycleRequest:
     properties:
-      CountdownSeconds:
-        type: integer
-      FinishAt:
-        type: string
+      FirstPart:
+        allOf:
+        - $ref: '#/definitions/event.firstPartRequest'
+        description: |-
+          FirstPart is required while the event has no part and refused afterwards: parts are edited on their own. The
+          start and the end of the event are those of its parts and are not sent.
       JoinPolicy:
         type: integer
       PublishAt:
         type: string
       ReadyBy:
+        description: 'ReadyBy is optional: left out it keeps its value, null clears
+          it.'
         type: string
-      StartAt:
-        type: string
-      StartMode:
-        description: 'StartMode, CountdownSeconds and ReadyBy are optional: left out
-          they keep their value; ReadyBy null clears it.'
-        type: integer
       WithdrawAt:
+        description: WithdrawAt is when the event closes; null never does.
         type: string
     type: object
   event.updateLiveLayoutSwaggerRequest:
@@ -6169,6 +6956,20 @@ definitions:
         type: boolean
       Name:
         type: string
+    type: object
+  event.updateParticipantAnswersRequest:
+    properties:
+      Answers:
+        additionalProperties: {}
+        description: Answers are the changed questions with their new values; an empty
+          value clears one.
+        type: object
+      Previous:
+        additionalProperties: {}
+        description: Previous is what the organizer saw for those questions.
+        type: object
+    required:
+    - Answers
     type: object
   event.updateScoringProfileRequest:
     properties:
@@ -6230,8 +7031,25 @@ definitions:
       UserID:
         type: string
     type: object
+  event.wrongTaskMarkRequest:
+    properties:
+      Comment:
+        type: string
+    type: object
+  event.wrongTaskMarkResponse:
+    properties:
+      ChallengeID:
+        type: string
+      Comment:
+        type: string
+      MarkedAt:
+        type: string
+    type: object
   eventAnalytics.accessResponse:
     properties:
+      Answers:
+        description: 'Answers: the answer texts and the right answers of the tasks.'
+        type: boolean
       Export:
         description: 'Export: the CSV exports and the report download.'
         type: boolean
@@ -6408,19 +7226,6 @@ definitions:
       Samples:
         type: integer
     type: object
-  eventAnalytics.dismissRequest:
-    properties:
-      Key:
-        type: string
-      Kind:
-        type: string
-      Note:
-        type: string
-      Scope:
-        type: string
-      TeamChallengeID:
-        type: string
-    type: object
   eventAnalytics.dropOffResponse:
     properties:
       Rows:
@@ -6461,10 +7266,16 @@ definitions:
     properties:
       Attempts:
         type: integer
+      Hidden:
+        description: 'Hidden: a hidden team, listed and marked; Moderators: it is
+          the organisers'' one.'
+        type: boolean
       HintsOpened:
         type: integer
       LastAttemptAt:
         type: string
+      Moderators:
+        type: boolean
       TeamID:
         type: string
       TeamName:
@@ -6518,13 +7329,6 @@ definitions:
       Count:
         type: integer
       Stage:
-        type: string
-    type: object
-  eventAnalytics.funnelStepResponse:
-    properties:
-      Count:
-        type: integer
-      Key:
         type: string
     type: object
   eventAnalytics.heatCellResponse:
@@ -6620,34 +7424,6 @@ definitions:
       PendingInvitees:
         type: integer
     type: object
-  eventAnalytics.integrityAnswerResponse:
-    properties:
-      Order:
-        items:
-          $ref: '#/definitions/eventAnalytics.integritySubmissionResponse'
-        type: array
-      Value:
-        type: string
-    type: object
-  eventAnalytics.integrityDismissalResponse:
-    properties:
-      ChallengeName:
-        type: string
-      CreatedAt:
-        type: string
-      CreatedBy:
-        type: string
-      ID:
-        type: string
-      Key:
-        type: string
-      Kind:
-        type: string
-      Note:
-        type: string
-      Scope:
-        type: string
-    type: object
   eventAnalytics.integrityFlagResponse:
     properties:
       ChallengeID:
@@ -6680,8 +7456,6 @@ definitions:
         type: string
       Level:
         type: string
-      Review:
-        $ref: '#/definitions/eventAnalytics.integrityReviewResponse'
       Signals:
         items:
           $ref: '#/definitions/eventAnalytics.integritySignalResponse'
@@ -6720,94 +7494,38 @@ definitions:
           Counts: flagged solves per signal kind (the filter apart from the
           signal applies).
         type: object
-      Defaults:
-        $ref: '#/definitions/eventAnalytics.integrityThresholdsResponse'
       Items:
         items:
           $ref: '#/definitions/eventAnalytics.integrityItemResponse'
         type: array
       Period:
         $ref: '#/definitions/eventAnalytics.periodResponse'
-      Thresholds:
-        $ref: '#/definitions/eventAnalytics.integrityThresholdsResponse'
       Total:
         description: Total counts the items matching the filter, before the response
           cap.
         type: integer
     type: object
-  eventAnalytics.integrityReviewResponse:
-    properties:
-      Note:
-        type: string
-      ReviewedAt:
-        type: string
-      ReviewedBy:
-        type: string
-    type: object
   eventAnalytics.integritySignalResponse:
     properties:
-      Answers:
-        description: |-
-          Answers (shared_wrong): each shared value with who sent it first,
-          second, ...; the value is the key of a dismissal.
-        items:
-          $ref: '#/definitions/eventAnalytics.integrityAnswerResponse'
-        type: array
       At:
         type: string
-      Baseline:
-        type: integer
       Count:
         type: integer
-      Extra:
-        type: integer
-      Info:
-        description: Info marks a low-weight signal (shared_wrong on a static flag).
-        type: boolean
       Kind:
         type: string
+      NoAccess:
+        description: |-
+          NoAccess and NoLab (no_work): the task was never opened (no file, no
+          hint), or the stand task had no contact with the stand.
+        type: boolean
+      NoLab:
+        type: boolean
       Owner:
         allOf:
         - $ref: '#/definitions/eventAnalytics.integrityOwnerResponse'
         description: |-
           Owner (cross_flag): whose flag and which task. At: the last
-          cross_flag submission, or the first knock of a no_lab whose lab never
-          answered (then Extra is 1).
-      Seconds:
-        type: integer
-      Teams:
-        items:
-          $ref: '#/definitions/eventAnalytics.integrityTeamResponse'
-        type: array
-    type: object
-  eventAnalytics.integritySubmissionResponse:
-    properties:
-      At:
-        type: string
-      TeamID:
-        type: string
-      TeamName:
-        type: string
-    type: object
-  eventAnalytics.integrityTeamResponse:
-    properties:
-      ID:
-        type: string
-      Name:
-        type: string
-    type: object
-  eventAnalytics.integrityThresholdsResponse:
-    properties:
-      BruteForceAttempts:
-        type: integer
-      BruteForceWindowSeconds:
-        type: integer
-      FloorSeconds:
-        additionalProperties:
-          type: integer
-        type: object
-      FollowGapSeconds:
-        type: integer
+          cross_flag submission.
     type: object
   eventAnalytics.labMinuteResponse:
     properties:
@@ -6949,6 +7667,12 @@ definitions:
     type: object
   eventAnalytics.matrixTeamResponse:
     properties:
+      Hidden:
+        description: 'Hidden: a hidden team, listed and marked; Moderators: it is
+          the organisers'' one.'
+        type: boolean
+      Moderators:
+        type: boolean
       Name:
         type: string
       Points:
@@ -7126,115 +7850,18 @@ definitions:
       Total:
         type: integer
     type: object
-  eventAnalytics.reportRankResponse:
+  eventAnalytics.reportFileRequest:
     properties:
-      Attempts:
-        type: integer
-      Individual:
-        type: boolean
-      LastSolveAt:
+      Kind:
+        enum:
+        - report
+        - results
+        - archive
         type: string
-      Members:
-        type: integer
-      Name:
+      Password:
         type: string
-      Points:
-        type: integer
-      Rank:
-        type: integer
-      Solved:
-        type: integer
-      TeamID:
-        type: string
-    type: object
-  eventAnalytics.reportResponse:
-    properties:
-      Attempts:
-        type: integer
-      Available:
-        type: boolean
-      Correct:
-        description: Correct counts effectively correct attempts (after decisions).
-        type: integer
-      EventName:
-        type: string
-      FinishAt:
-        type: string
-      GeneratedAt:
-        type: string
-      HintPoints:
-        type: integer
-      HintsOpened:
-        type: integer
-      ParticipantFunnel:
-        description: |-
-          The funnels' Key values: registered, approved, opened, attempted
-          (participants); teams, admitted, tried, solved (teams).
-        items:
-          $ref: '#/definitions/eventAnalytics.funnelStepResponse'
-        type: array
-      Participants:
-        $ref: '#/definitions/eventAnalytics.participantCountsResponse'
-      Ranking:
-        items:
-          $ref: '#/definitions/eventAnalytics.reportRankResponse'
-        type: array
-      Series:
-        items:
-          $ref: '#/definitions/eventAnalytics.seriesPointResponse'
-        type: array
-      Solves:
-        type: integer
-      Stands:
-        allOf:
-        - $ref: '#/definitions/eventAnalytics.standsSummaryResponse'
-        description: Stands is set for an event with infrastructure.
-      StartAt:
-        type: string
-      TaskRows:
-        items:
-          $ref: '#/definitions/eventAnalytics.reportTaskResponse'
-        type: array
-      Tasks:
-        type: integer
-      TeamFunnel:
-        items:
-          $ref: '#/definitions/eventAnalytics.funnelStepResponse'
-        type: array
-      Teams:
-        $ref: '#/definitions/eventAnalytics.teamCountsResponse'
-    type: object
-  eventAnalytics.reportTaskResponse:
-    properties:
-      Attempts:
-        type: integer
-      ChallengeID:
-        type: string
-      CorrectAttempts:
-        type: integer
-      FirstSolveAt:
-        type: string
-      FirstSolveTeam:
-        type: string
-      HintsUnlocked:
-        type: integer
-      Name:
-        type: string
-      Points:
-        type: integer
-      SolveRate:
-        type: number
-      Solves:
-        type: integer
-      TeamsAttempted:
-        type: integer
-      TeamsOpened:
-        type: integer
-    type: object
-  eventAnalytics.reviewRequest:
-    properties:
-      Note:
-        type: string
+    required:
+    - Kind
     type: object
   eventAnalytics.scorePointResponse:
     properties:
@@ -7439,6 +8066,193 @@ definitions:
       VPNTxBytes:
         type: integer
     type: object
+  eventAnalytics.storyBucketResponse:
+    properties:
+      At:
+        type: string
+      Solves:
+        type: integer
+    type: object
+  eventAnalytics.storyCellResponse:
+    properties:
+      ChallengeID:
+        type: string
+      Solved:
+        type: boolean
+      TeamID:
+        type: string
+    type: object
+  eventAnalytics.storyCountResponse:
+    properties:
+      Count:
+        type: integer
+      Name:
+        type: string
+    type: object
+  eventAnalytics.storyHintsResponse:
+    properties:
+      ByTask:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyCountResponse'
+        type: array
+      Opened:
+        type: integer
+      SolvedAfter:
+        type: integer
+    type: object
+  eventAnalytics.storyMomentResponse:
+    properties:
+      At:
+        type: string
+      Kind:
+        enum:
+        - first_solve
+        - first_hard
+        - first_expert
+        - leader
+        - last_solve
+        type: string
+      Points:
+        type: integer
+      TaskName:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  eventAnalytics.storyParticipantResponse:
+    properties:
+      Name:
+        type: string
+      Points:
+        type: integer
+      Solves:
+        type: integer
+      TeamName:
+        type: string
+    type: object
+  eventAnalytics.storyResponse:
+    properties:
+      BucketMinutes:
+        description: BucketMinutes is the width of one item of Buckets.
+        type: integer
+      Buckets:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyBucketResponse'
+        type: array
+      Cells:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyCellResponse'
+        type: array
+      Final:
+        description: 'Final: the event is over; the files can be made.'
+        type: boolean
+      FinishAt:
+        type: string
+      Hints:
+        $ref: '#/definitions/eventAnalytics.storyHintsResponse'
+      LeaderChanges:
+        type: integer
+      Moments:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyMomentResponse'
+        type: array
+      PeopleHidden:
+        description: 'PeopleHidden: the viewer may not see people; TopParticipants
+          is empty then.'
+        type: boolean
+      RefreshedAt:
+        type: string
+      Stands:
+        $ref: '#/definitions/eventAnalytics.storyStandsResponse'
+      StartAt:
+        type: string
+      Tasks:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyTaskResponse'
+        type: array
+      Teams:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyTeamResponse'
+        type: array
+      TopParticipants:
+        items:
+          $ref: '#/definitions/eventAnalytics.storyParticipantResponse'
+        type: array
+      Totals:
+        $ref: '#/definitions/eventAnalytics.storyTotalsResponse'
+    type: object
+  eventAnalytics.storyStandsResponse:
+    properties:
+      Deployed:
+        type: integer
+      Failures:
+        type: integer
+    type: object
+  eventAnalytics.storyTaskResponse:
+    properties:
+      ChallengeID:
+        type: string
+      Difficulty:
+        type: string
+      FirstAt:
+        type: string
+      FirstTeam:
+        type: string
+      MedianSeconds:
+        type: integer
+      ModuleID:
+        type: string
+      ModuleName:
+        type: string
+      Name:
+        type: string
+      Points:
+        type: integer
+      Solved:
+        type: integer
+      Tried:
+        type: integer
+    type: object
+  eventAnalytics.storyTeamResponse:
+    properties:
+      Members:
+        type: integer
+      Name:
+        type: string
+      Points:
+        type: integer
+      Rank:
+        type: integer
+      Solved:
+        type: integer
+      TeamID:
+        type: string
+    type: object
+  eventAnalytics.storyTotalsResponse:
+    properties:
+      Answers:
+        type: integer
+      Entered:
+        type: integer
+      FirstSolveAt:
+        type: string
+      InTeams:
+        type: integer
+      Registered:
+        type: integer
+      Scored:
+        type: integer
+      SolvedTasks:
+        type: integer
+      Solves:
+        type: integer
+      Tasks:
+        type: integer
+      Teams:
+        type: integer
+      Wrong:
+        type: integer
+    type: object
   eventAnalytics.submissionResponse:
     properties:
       ChallengeID:
@@ -7602,6 +8416,22 @@ definitions:
       Unsolved:
         type: integer
     type: object
+  eventAnalytics.teamActionResponse:
+    properties:
+      At:
+        type: string
+      Challenge:
+        type: string
+      ChallengeID:
+        type: string
+      Kind:
+        enum:
+        - solved
+        - wrong
+        - hint
+        - opened
+        type: string
+    type: object
   eventAnalytics.teamCountsResponse:
     properties:
       Admitted:
@@ -7610,6 +8440,31 @@ definitions:
         type: integer
       Total:
         type: integer
+    type: object
+  eventAnalytics.teamDetailResponse:
+    properties:
+      Actions:
+        items:
+          $ref: '#/definitions/eventAnalytics.teamActionResponse'
+        type: array
+      Members:
+        items:
+          $ref: '#/definitions/eventAnalytics.teamMemberResponse'
+        type: array
+      Modules:
+        items:
+          $ref: '#/definitions/eventAnalytics.teamModuleResponse'
+        type: array
+      PeopleHidden:
+        description: 'PeopleHidden: the viewer may not see people; Members is empty
+          then.'
+        type: boolean
+      Stuck:
+        items:
+          $ref: '#/definitions/eventAnalytics.teamStuckResponse'
+        type: array
+      Team:
+        $ref: '#/definitions/eventAnalytics.teamRowResponse'
     type: object
   eventAnalytics.teamFillResponse:
     properties:
@@ -7634,6 +8489,73 @@ definitions:
       WithoutTeam:
         description: WithoutTeam are approved participants in no team.
         type: integer
+    type: object
+  eventAnalytics.teamMemberResponse:
+    properties:
+      Name:
+        type: string
+      Solved:
+        items:
+          type: string
+        type: array
+      UserID:
+        type: string
+    type: object
+  eventAnalytics.teamModuleResponse:
+    properties:
+      ModuleID:
+        type: string
+      Name:
+        type: string
+      Solved:
+        type: integer
+      Tasks:
+        type: integer
+    type: object
+  eventAnalytics.teamRowResponse:
+    properties:
+      Hidden:
+        description: 'Hidden: a hidden team, listed and marked as hidden; Moderators:
+          it is the organisers'' one.'
+        type: boolean
+      Hints:
+        type: integer
+      LastActionAt:
+        description: LastActionAt is null while the team has done nothing.
+        type: string
+      Moderators:
+        type: boolean
+      Name:
+        type: string
+      Solved:
+        type: integer
+      Tasks:
+        type: integer
+      TeamID:
+        type: string
+      Wrong:
+        type: integer
+    type: object
+  eventAnalytics.teamStuckResponse:
+    properties:
+      ChallengeID:
+        type: string
+      LastAt:
+        type: string
+      Name:
+        type: string
+      Wrong:
+        type: integer
+    type: object
+  eventAnalytics.teamsResponse:
+    properties:
+      Final:
+        description: 'Final: the event is over, nothing changes any more.'
+        type: boolean
+      Teams:
+        items:
+          $ref: '#/definitions/eventAnalytics.teamRowResponse'
+        type: array
     type: object
   eventAnalytics.usageLabResponse:
     properties:
@@ -7837,6 +8759,24 @@ definitions:
     - VisibilityHidden
     - VisibilityPrivate
     - VisibilityPublic
+  eventContentModel.AnswerCheck:
+    properties:
+      integer:
+        type: boolean
+      max:
+        type: number
+      message:
+        type: string
+      min:
+        type: number
+      op:
+        type: string
+      type:
+        type: string
+      value:
+        description: the text to look for, or the regular expression
+        type: string
+    type: object
   eventContentModel.Block:
     properties:
       action:
@@ -7848,6 +8788,11 @@ definitions:
         type: string
       by:
         type: string
+      check:
+        allOf:
+        - $ref: '#/definitions/eventContentModel.AnswerCheck'
+        description: Check narrows what a question accepts beyond its type (the answer
+          check of the editor).
       condition:
         $ref: '#/definitions/eventContentModel.Condition'
       contentAlign:
@@ -7880,6 +8825,8 @@ definitions:
         type: string
       hideAfterFinish:
         type: boolean
+      highLabel:
+        type: string
       id:
         type: string
       imageSource:
@@ -7902,6 +8849,13 @@ definitions:
         type: string
       line:
         type: boolean
+      look:
+        description: |-
+          Look is another way to draw a question with the same answer: "radio" for a one-of-options question, "scale" for a
+          number answered as 1..ScaleMax with a label at each end.
+        type: string
+      lowLabel:
+        type: string
       maxDate:
         description: 'date question: latest allowed answer'
         type: string
@@ -7929,6 +8883,8 @@ definitions:
         items:
           type: integer
         type: array
+      scaleMax:
+        type: integer
       screenId:
         description: ScreenID is the result screen a results block shows.
         type: string
@@ -8274,6 +9230,10 @@ definitions:
       Mode:
         description: 'Mode is the AUTHZ_MODE of the platform: gate, compare or keys.'
         type: string
+      NeedsSecondFactor:
+        description: 'NeedsSecondFactor: the caller holds the right to give roles,
+          and it waits for a second factor.'
+        type: boolean
       Roles:
         items:
           $ref: '#/definitions/eventStaff.roleResponse'
@@ -8363,6 +9323,12 @@ definitions:
         items:
           $ref: '#/definitions/exerciseModel.Placeholder'
         type: array
+      Tags:
+        description: Tags are the tags of the module; only when the event shows them,
+          and never while it is closed.
+        items:
+          type: string
+        type: array
       Total:
         type: integer
     type: object
@@ -8403,6 +9369,7 @@ definitions:
     properties:
       ClosesAt:
         type: string
+        x-nullable: true
       ID:
         type: string
       Name:
@@ -8443,6 +9410,10 @@ definitions:
       FirstBlood:
         description: FirstBlood marks the earliest solve among the visible teams.
         type: boolean
+      Hidden:
+        description: 'Hidden: the hidden team of the organisers, shown to its members
+          only.'
+        type: boolean
       NameHidden:
         description: 'NameHidden: the participant''s real name is withheld by the
           event''s participants visibility (TeamName is empty).'
@@ -8457,6 +9428,10 @@ definitions:
   eventself.challengeSolvesPageResponse:
     properties:
       Frozen:
+        type: boolean
+      HiddenFromParticipants:
+        description: 'HiddenFromParticipants: an organiser reads names participants
+          are not shown.'
         type: boolean
       Items:
         items:
@@ -8503,9 +9478,11 @@ definitions:
   eventself.currentStageResponse:
     properties:
       EndsAt:
-        description: EndsAt is sent only while the stage countdown is visible; never
-          for the last stage (it ends with the event).
+        description: |-
+          EndsAt is sent only while the event's countdown setting shows the end of the running part; otherwise the field
+          is absent.
         type: string
+        x-nullable: true
       ID:
         type: string
       Last:
@@ -8562,6 +9539,17 @@ definitions:
         type: string
       Theme:
         $ref: '#/definitions/eventConfigModel.Theme'
+    type: object
+  eventself.eventOpeningResponse:
+    properties:
+      AvailableFrom:
+        type: string
+      CanChangeDate:
+        type: boolean
+      CreatedAt:
+        type: string
+      EventID:
+        type: string
     type: object
   eventself.eventRenderDocumentResponse:
     properties:
@@ -8632,6 +9620,10 @@ definitions:
     type: object
   eventself.joinInfoResponse:
     properties:
+      CanWithdraw:
+        description: 'CanWithdraw: an organizer added the caller and they have not
+          answered yet (POST participation/withdraw gives it up).'
+        type: boolean
       InvitationAwaitingPublication:
         description: |-
           InvitationAwaitingPublication: the invitation is pending and the event is not
@@ -8653,6 +9645,10 @@ definitions:
           Participation is what the caller can do right now and why not; the event
           site renders it instead of deriving the rules from dates. Only the
           join/info read fills it.
+      Staff:
+        description: 'Staff: an organiser who is here as a member of the hidden team
+          of the organisers.'
+        type: boolean
       Status:
         type: integer
       TeamUnavailable:
@@ -8786,6 +9782,7 @@ definitions:
     properties:
       ClosesAt:
         type: string
+        x-nullable: true
       Name:
         type: string
       Number:
@@ -8827,7 +9824,7 @@ definitions:
         type: array
       Blocking:
         description: |-
-          Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
+          Blocking lists the pages and forms to confirm before the tasks or the team open; empty when nothing is
           left. While one blocks the tasks, Challenges is empty.
         items:
           $ref: '#/definitions/eventself.blockingItemResponse'
@@ -8850,6 +9847,10 @@ definitions:
       NextOpensAt:
         description: NextOpensAt is the start of the next stage, only during a break.
         type: string
+      NextPartPending:
+        description: 'NextPartPending: a break with another part still to come, also
+          one without a promised start.'
+        type: boolean
       ServerNow:
         type: string
       Stages:
@@ -9063,6 +10064,9 @@ definitions:
         items:
           type: string
         type: array
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       Name:
         type: string
       Notice:
@@ -9157,6 +10161,8 @@ definitions:
         $ref: '#/definitions/eventself.capabilityResponse'
       ManageTeam:
         $ref: '#/definitions/eventself.capabilityResponse'
+      Manager:
+        type: boolean
       Phase:
         description: 'Phase: not_published, published, started, finished or withdrawn.'
         type: string
@@ -9247,6 +10253,9 @@ definitions:
         items:
           $ref: '#/definitions/eventself.participationMemberResponse'
         type: array
+      Moderators:
+        description: 'Moderators: the team is the hidden team of the organisers.'
+        type: boolean
       Solves:
         items:
           $ref: '#/definitions/eventself.participationSolveResponse'
@@ -9301,8 +10310,12 @@ definitions:
         type: string
       PreviewPicture:
         type: string
+      PublishTime:
+        type: string
       Registration:
         type: integer
+      RegistrationOpen:
+        type: boolean
       ResultsAvailability:
         type: string
       ResultsPage:
@@ -9336,6 +10349,21 @@ definitions:
     type: object
   eventself.publicEventPageResponse:
     properties:
+      AgreeAlign:
+        description: 'AgreeAlign: where the button stands, while the page awaits agreement
+          and after it: left, center or right.'
+        type: string
+      AgreeText:
+        description: 'AgreeText: the organizer''s text of the button of agreement
+          while the page awaits one; empty: the site''s default.'
+        type: string
+      AgreedAt:
+        description: |-
+          AgreedAt: when the caller agreed to the current version (null: not agreed, or nothing to agree to); the button then
+          stays, inactive, with AgreedText (empty: the site's default).
+        type: string
+      AgreedText:
+        type: string
       AwaitsConfirmation:
         description: 'AwaitsConfirmation: the page blocks something and the caller
           has not confirmed it yet; personal, false for a guest and for staff.'
@@ -9426,6 +10454,8 @@ definitions:
   eventself.resultsDisplayResponse:
     properties:
       ChartEnabled:
+        description: The presentation settings below are gone and answer fixed values,
+          for screens that still read them.
         type: boolean
       ChartTeams:
         type: integer
@@ -9434,14 +10464,11 @@ definitions:
       ResultsDetail:
         enum:
         - full
-        - totals
         type: string
       RowsLimit:
         type: integer
       SolvesVisibility:
-        description: |-
-          What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the
-          own total and place are withheld (Rank 0 and Points 0 on the own row).
+        description: 'What this viewer is shown of the solves: names | count | hidden.'
         enum:
         - names
         - count
@@ -9510,6 +10537,10 @@ definitions:
           solve list (a screen or a results block).
       Freeze:
         $ref: '#/definitions/eventself.resultsFreezeResponse'
+      HiddenFromParticipants:
+        description: 'HiddenFromParticipants: an organiser reads a table participants
+          are not shown.'
+        type: boolean
       MaxPoints:
         description: |-
           MaxPoints: the points all published tasks can award at most (static
@@ -9667,35 +10698,6 @@ definitions:
       FormVersionID:
         type: string
     type: object
-  eventself.teamAttemptResponse:
-    properties:
-      Answer:
-        type: string
-      At:
-        type: string
-      ByName:
-        type: string
-      Correct:
-        type: boolean
-    type: object
-  eventself.teamAttemptsResponse:
-    properties:
-      Detail:
-        description: Detail is the event's team detail; the list is empty unless it
-          is full.
-        enum:
-        - minimal
-        - normal
-        - full
-        type: string
-      Items:
-        items:
-          $ref: '#/definitions/eventself.teamAttemptResponse'
-        type: array
-      Truncated:
-        description: 'Truncated: older answers than the cap exist.'
-        type: boolean
-    type: object
   eventself.teamMemberResponse:
     properties:
       DisplayName:
@@ -9713,6 +10715,11 @@ definitions:
     properties:
       UserID:
         type: string
+    type: object
+  eventself.unlockHintRequest:
+    properties:
+      ExpectedCost:
+        type: integer
     type: object
   eventself.updateParticipantAnswersRequest:
     properties:
@@ -11238,6 +12245,10 @@ definitions:
         - $ref: '#/definitions/exercise.exerciseSourcesResponse'
         description: Sources is present only for whoever may edit a module that keeps
           sources.
+      StateTask:
+        description: 'StateTask: the first task checked by the state of the lab, ""
+          without one.'
+        type: string
       Status:
         description: 'Status: none | draft_only | changed | published | archived.'
         enum:
@@ -11249,11 +12260,10 @@ definitions:
         type: string
       Suitability:
         description: |-
-          Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
-          mixed one that are not answered by a flag.
+          The mark of the published version, of the draft for a never published module: competition | not_for_events, ""
+          otherwise (and without the right to see that draft).
         enum:
         - competition
-        - mixed
         - not_for_events
         type: string
       Tags:
@@ -11280,8 +12290,6 @@ definitions:
       VariantCount:
         description: VariantCount is how many variants the visible snapshot has; null
           without one (offset pages only).
-        type: integer
-      WithoutFlag:
         type: integer
     type: object
   exercise.exercisePermissionsResponse:
@@ -11416,13 +12424,16 @@ definitions:
         - $ref: '#/definitions/exercise.exerciseSourcesResponse'
         description: Sources is present only for whoever may edit a module that keeps
           sources.
+      StateTask:
+        description: 'StateTask: the first task checked by the state of the lab, ""
+          without one.'
+        type: string
       Suitability:
         description: |-
-          Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
-          mixed one that are not answered by a flag.
+          The mark of the published version, of the draft for a never published module: competition | not_for_events, ""
+          otherwise (and without the right to see that draft).
         enum:
         - competition
-        - mixed
         - not_for_events
         type: string
       Tags:
@@ -11440,8 +12451,6 @@ definitions:
           UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console
           is not meant for events; the event side shows it.
         type: boolean
-      WithoutFlag:
-        type: integer
     type: object
   exercise.exerciseSourcesResponse:
     properties:
@@ -12434,6 +13443,47 @@ definitions:
           type: string
         type: array
     type: object
+  exercise.taskReadingResponse:
+    properties:
+      description:
+        items:
+          type: integer
+        type: array
+      difficulty:
+        $ref: '#/definitions/exerciseModel.Difficulty'
+      files:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      left:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      options:
+        description: Options of a choice; Left and Right of a matching table.
+        items:
+          type: string
+        type: array
+      placeholders:
+        items:
+          $ref: '#/definitions/exerciseModel.Placeholder'
+        type: array
+      right:
+        items:
+          type: string
+        type: array
+      texts:
+        description: Texts are the text blocks of a theory task.
+        items:
+          items:
+            type: integer
+          type: array
+        type: array
+    type: object
   exercise.taskSolvesResponse:
     properties:
       Name:
@@ -12623,6 +13673,15 @@ definitions:
       Status:
         type: string
       VariantCount:
+        type: integer
+    type: object
+  exercise.versionReadingResponse:
+    properties:
+      tasks:
+        items:
+          $ref: '#/definitions/exercise.taskReadingResponse'
+        type: array
+      variantCount:
         type: integer
     type: object
   exercise.versionResourcesResponse:
@@ -12840,6 +13899,20 @@ definitions:
           the last good one is kept.
         type: string
     type: object
+  exerciseModel.Difficulty:
+    enum:
+    - elementary
+    - easy
+    - medium
+    - hard
+    - expert
+    type: string
+    x-enum-varnames:
+    - DifficultyElementary
+    - DifficultyEasy
+    - DifficultyMedium
+    - DifficultyHard
+    - DifficultyExpert
   exerciseModel.ImportChanges:
     properties:
       Added:
@@ -13529,34 +14602,6 @@ definitions:
         items:
           $ref: '#/definitions/imageRegistry.unavailableImageResponse'
         type: array
-    type: object
-  imageRegistry.eventSecretRequest:
-    properties:
-      Host:
-        type: string
-      RepositoryPrefix:
-        type: string
-      Token:
-        type: string
-      Username:
-        type: string
-    type: object
-  imageRegistry.eventSecretResponse:
-    properties:
-      Check:
-        allOf:
-        - $ref: '#/definitions/imageRegistry.checkResponse'
-        description: Check is the last result of the periodic credential check.
-      Host:
-        type: string
-      ID:
-        type: string
-      RepositoryPrefix:
-        type: string
-      UpdatedAt:
-        type: string
-      Username:
-        type: string
     type: object
   imageRegistry.listRepositoriesRequest:
     properties:
@@ -17269,6 +18314,10 @@ definitions:
         type: string
       RecipientUserID:
         type: string
+      Resendable:
+        description: 'Resendable: set in an Event journal when the failed delivery
+          may be sent again from there.'
+        type: boolean
       ScopeEventID:
         type: string
       Status:
@@ -18658,6 +19707,10 @@ paths:
       - description: the last entry of the page before
         in: query
         name: before
+        type: integer
+      - description: 1-100, default 50
+        in: query
+        name: pageSize
         type: integer
       - collectionFormat: multi
         description: role keys, any of them
@@ -20234,6 +21287,30 @@ paths:
       summary: The most active users (per-user rows)
       tags:
       - platform-analytics
+  /assistant/sessions/{id}/save:
+    get:
+      parameters:
+      - description: session id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/assistant.saveStatusResponse'
+              type: object
+      summary: Where the save of the author's session stands, so an opened page shows
+        an import that still runs
+      tags:
+      - assistant
   /assistant/status:
     get:
       produces:
@@ -20776,32 +21853,6 @@ paths:
             $ref: '#/definitions/response.Response'
       summary: Begin Google registration (sets register intent cookie, redirects to
         Google OAuth)
-      tags:
-      - auth
-  /auth/google/setup:
-    get:
-      parameters:
-      - description: setup token
-        in: query
-        name: token
-        required: true
-        type: string
-      - description: post-registration landing URL (kept on /setup)
-        in: query
-        name: return_to
-        type: string
-      responses:
-        "307":
-          description: Temporary Redirect
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Link Google to an incomplete (setup) account
       tags:
       - auth
   /auth/last-email:
@@ -21357,6 +22408,64 @@ paths:
       summary: Complete registration (set name, password, ToS) and sign in
       tags:
       - auth
+  /auth/setup/google:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: setup token and accepted documents
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.googleSetupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth.googleLinkResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Finish the registration with Google (returns the consent URL to navigate
+        to)
+      tags:
+      - auth
+  /auth/setup/resend:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: the old link's token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.resendSetupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Mail a new setup link to the account an old one was issued for
+      tags:
+      - auth
   /auth/sign-in:
     post:
       consumes:
@@ -21810,6 +22919,111 @@ paths:
                   $ref: '#/definitions/brain.connectionResponse'
               type: object
       summary: Check the connection to cyber-brain now
+      tags:
+      - brain
+  /brain/inference:
+    delete:
+      parameters:
+      - description: the revision the page shows
+        in: query
+        name: revision
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceResponse'
+              type: object
+        "409":
+          description: changed by somebody else, or not supported
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Go back to the default source of the models; the stored key is removed
+      tags:
+      - brain
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceResponse'
+              type: object
+      summary: Where the models of cyber-brain come from; never the access key
+      tags:
+      - brain
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: change and the revision it was made on
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/brain.inferenceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceResponse'
+              type: object
+        "400":
+          description: refused (Context.field, Context.reason)
+          schema:
+            $ref: '#/definitions/response.Response'
+        "409":
+          description: changed by somebody else, or not supported
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Set the source of the models; absent fields stay as they are
+      tags:
+      - brain
+  /brain/inference/check:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: change to try; empty tries what works now
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/brain.inferenceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceCheckResponse'
+              type: object
+        "400":
+          description: refused (Context.field, Context.reason)
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Try a change out without keeping it; may take a minute
       tags:
       - brain
   /events:
@@ -22377,10 +23591,8 @@ paths:
     get:
       description: '§6.6 Integrity. A solve (or a task, for cross_flag) is flagged
         by signals computed on read: cross_flag (the team submitted another team''s
-        flag), no_access (no open, download or hint unlock before the flag), no_lab
-        (a lab task without any VPN session), too_fast (below the level floor), first_try_hard,
-        shared_wrong, burst, brute_force, follows_solve. Most signals first. Hidden
-        teams are excluded. Sensitive.'
+        flag) and no_work (never opened, no file and no hint, or a stand task without
+        contact with the stand). Heaviest first. Hidden teams are excluded. Sensitive.'
       parameters:
       - description: event ID
         in: path
@@ -22416,43 +23628,6 @@ paths:
           type: string
         name: challengeId
         type: array
-      - description: yes or no; default both
-        in: query
-        name: reviewed
-        type: string
-      - description: shortest plausible time from the first open, seconds (0-3600,
-          default 0 = off)
-        in: query
-        name: floorElementary
-        type: integer
-      - description: same for easy (default 20)
-        in: query
-        name: floorEasy
-        type: integer
-      - description: same for medium (default 60)
-        in: query
-        name: floorMedium
-        type: integer
-      - description: same for hard (default 120)
-        in: query
-        name: floorHard
-        type: integer
-      - description: same for expert (default 240)
-        in: query
-        name: floorExpert
-        type: integer
-      - description: attempts making a brute_force (3-1000, default 15)
-        in: query
-        name: bruteForceAttempts
-        type: integer
-      - description: brute_force window, seconds (10-3600, default 60)
-        in: query
-        name: bruteForceWindow
-        type: integer
-      - description: follows_solve gap, seconds (5-3600, default 60)
-        in: query
-        name: followGap
-        type: integer
       produces:
       - application/json
       responses:
@@ -22468,118 +23643,10 @@ paths:
       summary: Flagged solves to review (no IP, no automatic action)
       tags:
       - event-analytics
-  /events/{id}/manage/analytics/integrity/dismissals:
-    get:
-      description: The event's own do not highlight such cases and those of the catalog
-        exercises it uses. Sensitive.
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  items:
-                    $ref: '#/definitions/eventAnalytics.integrityDismissalResponse'
-                  type: array
-              type: object
-      summary: Dismissed integrity patterns that apply to the event
-      tags:
-      - event-analytics
-    post:
-      consumes:
-      - application/json
-      description: Dismisses a pattern (signal kind plus its key) for the catalog
-        task behind a team task of the event. Scope event reaches this event, scope
-        exercise every event using the catalog exercise (owner, write moderators and
-        platform admins, like every sensitive route). Key is the wrong value for shared_wrong
-        and empty otherwise. burst and cross_flag cannot be dismissed. Sensitive.
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: pattern
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/eventAnalytics.dismissRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Do not highlight such cases again
-      tags:
-      - event-analytics
-  /events/{id}/manage/analytics/integrity/dismissals/{dismissalID}:
-    delete:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: dismissal ID
-        in: path
-        name: dismissalID
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Take a dismissal back
-      tags:
-      - event-analytics
-  /events/{id}/manage/analytics/integrity/export.csv:
-    get:
-      description: Same filters and thresholds as the JSON route. Sensitive.
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: period start (RFC 3339)
-        in: query
-        name: from
-        type: string
-      - description: period end, exclusive (RFC 3339)
-        in: query
-        name: to
-        type: string
-      produces:
-      - text/csv
-      responses:
-        "200":
-          description: CSV
-          schema:
-            type: string
-      summary: Flagged solves as CSV (UTF-8 with BOM)
-      tags:
-      - event-analytics
   /events/{id}/manage/analytics/integrity/flags:
     get:
       description: 'A marker per flagged solve: which team and task, and the kinds
-        of its signals. No evidence and no other team''s data. Default thresholds,
-        whole event. Sensitive.'
+        of its signals. No evidence and no other team''s data. Whole event. Sensitive.'
       parameters:
       - description: event ID
         in: path
@@ -22600,62 +23667,7 @@ paths:
                     $ref: '#/definitions/eventAnalytics.integrityFlagResponse'
                   type: array
               type: object
-      summary: Unreviewed flagged solves for the attempts journal
-      tags:
-      - event-analytics
-  /events/{id}/manage/analytics/integrity/solves/{teamChallengeID}/review:
-    delete:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: team challenge ID of the solve
-        in: path
-        name: teamChallengeID
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Take the reviewed mark off a solve
-      tags:
-      - event-analytics
-    put:
-      consumes:
-      - application/json
-      description: Stores the organizer's note (up to 1000 characters) and their name.
-        Sensitive.
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: team challenge ID of the solve
-        in: path
-        name: teamChallengeID
-        required: true
-        type: string
-      - description: note
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/eventAnalytics.reviewRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Mark a flagged solve as reviewed
+      summary: Flagged solves for the attempts journal
       tags:
       - event-analytics
   /events/{id}/manage/analytics/lab-telemetry:
@@ -23061,9 +24073,9 @@ paths:
       - event-analytics
   /events/{id}/manage/analytics/report:
     get:
-      description: '§6.8: key numbers, the final ranking, per-task statistics, the
-        participation funnels, the activity series and (with infrastructure) the stands
-        summary. Before the finish Available is false.'
+      description: '§6.8: totals, solves over time, the moments, tasks, teams × tasks,
+        best participants, hints and stands. The participants'' names are left out
+        for a viewer who may not see people. No answer texts.'
       parameters:
       - description: event ID
         in: path
@@ -23080,9 +24092,9 @@ paths:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/eventAnalytics.reportResponse'
+                  $ref: '#/definitions/eventAnalytics.storyResponse'
               type: object
-      summary: The event report (after the finish)
+      summary: The story of the event, while it runs too
       tags:
       - event-analytics
   /events/{id}/manage/analytics/report/export.zip:
@@ -23103,6 +24115,37 @@ paths:
           schema:
             type: file
       summary: The event report as a ZIP of CSV tables (UTF-8 with BOM)
+      tags:
+      - event-analytics
+  /events/{id}/manage/analytics/report/files:
+    post:
+      consumes:
+      - application/json
+      description: Only after the finish. With a password the PDF is encrypted with
+        AES-256 and the archive with ZipCrypto. What a file names of people, their
+        e-mails, answers and forms depends on the caller's rights.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: kind and optional password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventAnalytics.reportFileRequest'
+      produces:
+      - application/pdf
+      - application/zip
+      responses:
+        "200":
+          description: PDF or ZIP
+          schema:
+            type: file
+      summary: 'A file of the event: the report or the results as PDF, or the archive
+        of its tables'
       tags:
       - event-analytics
   /events/{id}/manage/analytics/stands:
@@ -23387,6 +24430,80 @@ paths:
           schema:
             type: string
       summary: Export the per-task analytics as CSV (UTF-8 with BOM)
+      tags:
+      - event-analytics
+  /events/{id}/manage/analytics/teams:
+    get:
+      description: In an individual event the teams are the participants. Hidden and
+        not admitted teams are absent.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventAnalytics.teamsResponse'
+              type: object
+      summary: Every competing team with what it solved and when it last did anything
+      tags:
+      - event-analytics
+  /events/{id}/manage/analytics/teams/{teamID}:
+    get:
+      description: The members are left out for a viewer who may not see people. No
+        answer texts.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team ID
+        in: path
+        name: teamID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventAnalytics.teamDetailResponse'
+              type: object
+      summary: 'One competing team: progress by module, unsolved tasks with wrong
+        answers, members and latest actions'
+      tags:
+      - event-analytics
+  /events/{id}/manage/analytics/teams/export.csv:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV
+          schema:
+            type: file
+      summary: The teams as CSV (UTF-8 with BOM)
       tags:
       - event-analytics
   /events/{id}/manage/analytics/usage:
@@ -23880,6 +24997,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateLandingContentSwaggerRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -23903,12 +25025,34 @@ paths:
       tags:
       - events
   /events/{id}/manage/content/landing/publish:
+    delete:
+      description: The published document becomes the draft (a pending draft stays)
+        and the published one is empty. A repeat changes nothing.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Stop showing the event landing to guests
+      tags:
+      - events
     post:
       parameters:
       - description: event ID
         in: path
         name: id
         required: true
+        type: string
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
         type: string
       responses:
         "204":
@@ -24196,8 +25340,8 @@ paths:
                 data:
                   $ref: '#/definitions/event.liveScreenSummaryResponse'
               type: object
-      summary: 'Add a live screen (at most 10): empty, a copy of a screen or from
-        a template layout'
+      summary: 'Add a live screen (at most 10 besides the standard one): empty, a
+        copy of a screen or from a template layout'
       tags:
       - events
   /events/{id}/manage/content/live/screens/{screenID}:
@@ -24455,6 +25599,39 @@ paths:
       summary: Replace a screen's link token (same expiry); the old URL stops working
       tags:
       - events
+  /events/{id}/manage/content/live/screens/{screenID}/participants:
+    put:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: screen ID
+        in: path
+        name: screenID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.liveScreensResponse'
+              type: object
+        "409":
+          description: the screen is not published
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Show this published screen on the results page to participants and
+        guests (exactly one is marked)
+      tags:
+      - events
   /events/{id}/manage/content/live/screens/{screenID}/publish:
     post:
       parameters:
@@ -24569,7 +25746,7 @@ paths:
           type: string
         name: difficulty
         type: array
-      - description: 'competition, mixed or not_for_events: only modules of that fit'
+      - description: 'competition or not_for_events: only modules with that mark'
         in: query
         name: suitability
         type: string
@@ -24867,6 +26044,74 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Set a challenge group and prerequisites for an active board task
+      tags:
+      - events
+  /events/{id}/manage/exercises/{exerciseID}/challenges/{challengeID}/wrong-mark:
+    delete:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event exercise attachment ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      - description: event challenge ID
+        in: path
+        name: challengeID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Take the mark "wrong task" off
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event exercise attachment ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      - description: event challenge ID
+        in: path
+        name: challengeID
+        required: true
+        type: string
+      - description: what is wrong
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.wrongTaskMarkRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.wrongTaskMarkResponse'
+              type: object
+      summary: Mark a task of the event as wrong (changes nothing for participants)
       tags:
       - events
   /events/{id}/manage/exercises/{exerciseID}/challenges/scoring:
@@ -25420,10 +26665,28 @@ paths:
         in: query
         name: teamId
         type: string
-      - description: 1-200, default 200
+      - description: 1-200, default 200; in the offset mode the size of a page
         in: query
         name: pageSize
         type: integer
+      - description: 'offset mode: page number; the answer is then an offset page
+          {Items, Total, Page, PageSize}, status and rule may repeat'
+        in: query
+        name: page
+        type: integer
+      - description: 'offset mode: team or task name'
+        in: query
+        name: search
+        type: string
+      - description: 'offset mode: teams | facts | opened; without it the open and
+          the stronger first'
+        in: query
+        name: sortBy
+        type: string
+      - description: 'offset mode: asc | desc'
+        in: query
+        name: sortDir
+        type: string
       produces:
       - application/json
       responses:
@@ -25443,6 +26706,43 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: The cases of fair play of an event
+      tags:
+      - events
+    post:
+      consumes:
+      - application/json
+      description: The jury adds a case about a team of the event, and optionally
+        one of its tasks, with a note of what happened. It is journalled; nobody is
+        told. A team or a task of another event is refused.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the case
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.fairPlayOpenCaseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayCaseDetailResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Write down a case of fair play by hand
       tags:
       - events
   /events/{id}/manage/fairplay/cases/{caseId}:
@@ -25588,10 +26888,32 @@ paths:
         in: query
         name: teamId
         type: string
-      - description: 1-200, default 200
+      - description: 1-200, default 200; in the offset mode the size of a page
         in: query
         name: pageSize
         type: integer
+      - description: the reports this case was opened from
+        in: query
+        name: openedCaseId
+        type: string
+      - description: 'offset mode: page number; the answer is then an offset page
+          {Items, Total, Page, PageSize}, status and kind may repeat'
+        in: query
+        name: page
+        type: integer
+      - description: 'offset mode: team name or text'
+        in: query
+        name: search
+        type: string
+      - description: 'offset mode: team | created; without it the waiting and the
+          newest first'
+        in: query
+        name: sortBy
+        type: string
+      - description: 'offset mode: asc | desc'
+        in: query
+        name: sortDir
+        type: string
       produces:
       - application/json
       responses:
@@ -25745,7 +27067,7 @@ paths:
             - properties:
                 data:
                   items:
-                    $ref: '#/definitions/event.fairPlayTaskResponse'
+                    $ref: '#/definitions/event.fairPlayCaseTaskResponse'
                   type: array
               type: object
         "403":
@@ -25755,25 +27077,14 @@ paths:
       summary: The names of the tasks of the event, for the page of fair play
       tags:
       - events
-  /events/{id}/manage/fairplay/timeline:
+  /events/{id}/manage/fairplay/teams:
     get:
-      description: 'For the page of a case and for any two teams of the event a person
-        chose: the time each solved a task, the wrong answers sent and the difference.
-        Computed when asked; nothing is kept.'
+      description: 'For the jury''s form of a case by hand: id and name of every team
+        of the event.'
       parameters:
       - description: event ID
         in: path
         name: id
-        required: true
-        type: string
-      - description: team ID
-        in: query
-        name: teamA
-        required: true
-        type: string
-      - description: team ID
-        in: query
-        name: teamB
         required: true
         type: string
       produces:
@@ -25786,13 +27097,15 @@ paths:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/event.fairPlayTimelineResponse'
+                  items:
+                    $ref: '#/definitions/event.fairPlayTaskResponse'
+                  type: array
               type: object
-        "400":
-          description: Bad Request
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Two teams side by side, task by task
+      summary: The teams a case can be written about
       tags:
       - events
   /events/{id}/manage/forms:
@@ -25841,6 +27154,30 @@ paths:
       tags:
       - events
   /events/{id}/manage/forms/{formID}:
+    delete:
+      description: 'A form with at least one answer answers 409 and stays: it can
+        only be switched off.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Delete a form nobody has answered
+      tags:
+      - events
     get:
       parameters:
       - description: event ID
@@ -26396,11 +27733,54 @@ paths:
       - events
   /events/{id}/manage/hint-unlocks:
     get:
+      description: With pageSize or cursor the answer is one page {Total, Items, NextCursor},
+        filtered and sorted on the server; without them it is the array of the newest
+        1000.
       parameters:
       - description: event ID
         in: path
         name: id
         required: true
+        type: string
+      - description: 1-200; asks for a page
+        in: query
+        name: pageSize
+        type: integer
+      - description: NextCursor of the previous page, of the same sort
+        in: query
+        name: cursor
+        type: string
+      - description: time (default) | team | task | hint | openedBy | cost
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc (default)
+        in: query
+        name: sortDir
+        type: string
+      - description: team, task or person name contains this text
+        in: query
+        name: q
+        type: string
+      - description: team ID
+        in: query
+        name: teamId
+        type: string
+      - description: who unlocked
+        in: query
+        name: participantId
+        type: string
+      - description: event challenge ID
+        in: query
+        name: challengeId
+        type: string
+      - description: RFC3339 inclusive lower time bound
+        in: query
+        name: from
+        type: string
+      - description: RFC3339 exclusive upper time bound
+        in: query
+        name: to
         type: string
       produces:
       - application/json
@@ -26416,6 +27796,10 @@ paths:
                     $ref: '#/definitions/event.hintUnlockResponse'
                   type: array
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
       summary: Who unlocked which hint, when and for how much
       tags:
       - events
@@ -26475,9 +27859,9 @@ paths:
   /events/{id}/manage/images/availability:
     get:
       description: Checks the device images of every active task of the event (its
-        pinned version, all variants) with the event's own registry credentials. Lists
-        only the tasks with unavailable images; an empty list means every image can
-        be pulled. Positive results are cached for 60 s.
+        pinned version, all variants) Lists only the tasks with unavailable images;
+        an empty list means every image can be pulled. Positive results are cached
+        for 60 s.
       parameters:
       - description: Event ID
         in: path
@@ -26504,9 +27888,10 @@ paths:
   /events/{id}/manage/journal:
     get:
       description: 'Who changed what, when, from what to what, and why; newest first,
-        in pages. Written in the transaction of the change. No personal data: people
-        and teams are named by id, the facts are short states. Owner, write moderators
-        and platform admins (key event.journal.read); an archived event is still readable.'
+        in numbered pages (page) or by cursor. Written in the transaction of the change.
+        No personal data: people and teams are named by id, the facts are short states.
+        Owner, write moderators and platform admins (key event.journal.read); an archived
+        event is still readable.'
       parameters:
       - description: event ID
         in: path
@@ -26521,10 +27906,13 @@ paths:
         in: query
         name: to
         type: string
-      - description: an action (team.hidden_changed) or its group (team)
+      - collectionFormat: multi
+        description: actions (team.hidden_changed) or groups (team); repeat for several
         in: query
+        items:
+          type: string
         name: action
-        type: string
+        type: array
       - description: event, stage, team, participant, task, challenge, attempt, page,
           form, stand or staff
         in: query
@@ -26534,14 +27922,31 @@ paths:
         in: query
         name: objectId
         type: string
-      - description: one person who acted
+      - collectionFormat: multi
+        description: people who acted; repeat for several
         in: query
+        items:
+          type: string
         name: actorId
+        type: array
+      - description: the actor's name, the object, the reason or a fact contains this
+          text
+        in: query
+        name: q
         type: string
-      - description: the NextCursor of the previous page
+      - description: desc (default, newest first) or asc
+        in: query
+        name: sortDir
+        type: string
+      - description: the NextCursor of the previous page; not used with page
         in: query
         name: cursor
         type: string
+      - description: 'numbered pages, from 1: the answer then carries Page, PageSize
+          and Total instead of NextCursor'
+        in: query
+        name: page
+        type: integer
       - description: 1-200, default 50
         in: query
         name: pageSize
@@ -26963,33 +28368,6 @@ paths:
       summary: Submit an answer as the moderators team
       tags:
       - events
-  /events/{id}/manage/labs/moderators/team:
-    get:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.moderatorsTeamResponse'
-              type: object
-        "409":
-          description: moderators team unavailable (no event owner)
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: The hidden moderators team for the organizers' team page (read-only)
-      tags:
-      - events
   /events/{id}/manage/labs/moderators/vpn:
     get:
       parameters:
@@ -27297,6 +28675,13 @@ paths:
         name: type
         type: array
       - collectionFormat: multi
+        description: 'dispatch status (repeat: any of them)'
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - collectionFormat: multi
         description: 'target channel (email, in_app) (repeat: any of them)'
         in: query
         items:
@@ -27312,29 +28697,66 @@ paths:
         name: result
         type: array
       - collectionFormat: multi
-        description: 'email route (event, platform, env) (repeat: any of them)'
+        description: 'email route (event, platform) (repeat: any of them)'
         in: query
         items:
           type: string
         name: transport
         type: array
-      - description: page size (default 50)
+      - description: part of the recipient email or name; ignored without the right
+          to personal data
         in: query
-        name: limit
-        type: integer
-      - description: last dispatch ID from the previous page; with sortBy the NextCursor
-          of the previous page
-        in: query
-        name: cursor
+        name: recipient
         type: string
-      - description: time | recipient | type | status | attempts | transport (of the
-          target of channel)
+      - description: created at or after (RFC 3339)
+        in: query
+        name: from
+        type: string
+      - description: created before (RFC 3339)
+        in: query
+        name: to
+        type: string
+      - description: type | recipient | status | created
         in: query
         name: sortBy
         type: string
-      - description: asc | desc (default desc), with sortBy
+      - description: asc | desc (default desc)
         in: query
         name: sortDir
+        type: string
+      - description: page number (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: page size (default 50)
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Event delivery journal (the filters of /notifications/dispatches, Event
+        forced)
+      tags:
+      - event-mail
+  /events/{id}/manage/mail/journal/facets:
+    get:
+      description: How many dispatches of the Event have each value of field under
+        the other filters of the list.
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: type | status | channel | result | transport
+        in: query
+        name: field
+        required: true
         type: string
       produces:
       - application/json
@@ -27343,8 +28765,30 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Event delivery journal (same query as /notifications/dispatches, Event
-        forced)
+      summary: Facet counts of the Event delivery journal
+      tags:
+      - event-mail
+  /events/{id}/manage/mail/journal/resend:
+    post:
+      consumes:
+      - application/json
+      description: 1 to 50 dispatches of this Event; one result per dispatch. A message
+        with a code or a sign-in link is never sent again; a skipped address is not
+        forced.
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Send the failed deliveries of the Event's messages again
       tags:
       - event-mail
   /events/{id}/manage/mail/smtp:
@@ -27844,6 +29288,12 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventEmailTemplateRequest'
+      - description: 'The version read: the quoted UpdatedAt of the template in microseconds.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
+        type: string
       responses:
         "200":
           description: OK
@@ -27935,6 +29385,12 @@ paths:
         name: templateID
         required: true
         type: string
+      - description: 'The version read: the quoted UpdatedAt of the template in microseconds.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
+        type: string
       responses:
         "200":
           description: OK
@@ -27990,6 +29446,11 @@ paths:
         name: templateID
         required: true
         type: string
+      - description: sample variable values
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/event.templateTestRequest'
       responses:
         "200":
           description: OK
@@ -28000,6 +29461,10 @@ paths:
                 data:
                   $ref: '#/definitions/event.templateTestResponse'
               type: object
+        "429":
+          description: more than 10 tests of one user per minute
+          schema:
+            $ref: '#/definitions/response.Response'
       summary: Send an Event email template to yourself (sample data, real Event)
       tags:
       - events
@@ -28278,6 +29743,12 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventInAppTemplateRequest'
+      - description: 'The version read: the quoted UpdatedAt of the template in microseconds.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
+        type: string
       responses:
         "200":
           description: OK
@@ -28334,6 +29805,12 @@ paths:
         name: templateID
         required: true
         type: string
+      - description: 'The version read: the quoted UpdatedAt of the template in microseconds.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
+        type: string
       responses:
         "200":
           description: OK
@@ -28371,6 +29848,46 @@ paths:
                   $ref: '#/definitions/event.eventInAppTemplateResponse'
               type: object
       summary: Create an event-scoped in-app draft from an unpublished version
+      tags:
+      - events
+  /events/{id}/manage/notification-templates/in-app/{templateID}/test:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: template ID
+        in: path
+        name: templateID
+        required: true
+        type: string
+      - description: sample variable values
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/event.templateTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.templateTestResponse'
+              type: object
+        "429":
+          description: more than 10 tests of one user per minute
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Put an Event in-app template into your own inbox (sample data, real
+        Event)
       tags:
       - events
   /events/{id}/manage/notification-templates/in-app/type/{notificationType}:
@@ -28426,6 +29943,31 @@ paths:
                   type: array
               type: object
       summary: List the notification types an Event can configure
+      tags:
+      - events
+  /events/{id}/manage/overview:
+    get:
+      description: Every block is filled only for who may open the page it stands
+        for; otherwise it is null.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.overviewResponse'
+              type: object
+      summary: Read the front page of the organisers' panel
       tags:
       - events
   /events/{id}/manage/page-gates/{pageID}:
@@ -28491,6 +30033,53 @@ paths:
                   $ref: '#/definitions/event.pageGateResponse'
               type: object
       summary: Set what a page blocks until a person confirms it
+      tags:
+      - events
+  /events/{id}/manage/page-gates/{pageID}/people:
+    get:
+      description: Participants and applicants of the event (not pending invitations),
+        newest first. Counts cover everybody whatever the filters; Total counts the
+        rows matching them.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      - description: name, team or email
+        in: query
+        name: search
+        type: string
+      - description: agreed | waiting | waived
+        in: query
+        name: state
+        type: string
+      - description: last user ID
+        in: query
+        name: cursor
+        type: string
+      - description: page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.pageGatePeopleResponse'
+              type: object
+      summary: Who agreed with a page that blocks and who has not yet
       tags:
       - events
   /events/{id}/manage/page-gates/{pageID}/waive:
@@ -29028,6 +30617,30 @@ paths:
       summary: Unlock an owned preview hint
       tags:
       - participant-preview
+  /events/{id}/manage/participant-preview/selections/{selectionID}/tasks/{taskID}/read:
+    post:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: selectionID
+        in: path
+        name: selectionID
+        required: true
+        type: string
+      - description: taskID
+        in: path
+        name: taskID
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      summary: Mark a theory task of the demonstration as read
+      tags:
+      - participant-preview
   /events/{id}/manage/participant-preview/selections/{selectionID}/tasks/{taskID}/solves:
     get:
       parameters:
@@ -29140,7 +30753,7 @@ paths:
                 data:
                   $ref: '#/definitions/event.PreviewSettings'
               type: object
-      summary: Get inherited or replaced event preview exercises
+      summary: The demonstration modules of the event
       tags:
       - participant-preview
     put:
@@ -29166,7 +30779,7 @@ paths:
                 data:
                   $ref: '#/definitions/event.PreviewSettings'
               type: object
-      summary: Replace or inherit event preview exercises
+      summary: Replace the demonstration modules of the event
       tags:
       - participant-preview
   /events/{id}/manage/participants/{userID}:
@@ -29199,6 +30812,43 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: One participant of the event for the manager
+      tags:
+      - events
+  /events/{id}/manage/participants/{userID}/answers:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: participant user ID
+        in: path
+        name: userID
+        required: true
+        type: string
+      - description: changes and what was seen
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.updateParticipantAnswersRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.participantAnswersResponse'
+              type: object
+      summary: Change a participant's ordinary answers as an organizer who manages
+        participants
       tags:
       - events
   /events/{id}/manage/participants/{userID}/invitation:
@@ -29494,6 +31144,38 @@ paths:
       summary: Invite event participants by email
       tags:
       - events
+  /events/{id}/manage/participants/invitations/check:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: entries
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.inviteParticipantsRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.ParticipantInvitationResult'
+                  type: array
+              type: object
+      summary: 'Check an addition: what each entry would answer, with nothing written
+        or sent'
+      tags:
+      - events
   /events/{id}/manage/question-corrections:
     get:
       parameters:
@@ -29653,177 +31335,6 @@ paths:
         ready'
       tags:
       - events
-  /events/{id}/manage/registry-secrets:
-    get:
-      parameters:
-      - description: Event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  items:
-                    $ref: '#/definitions/imageRegistry.eventSecretResponse'
-                  type: array
-              type: object
-      summary: List the event's registry secrets (tokens are never returned)
-      tags:
-      - event-registry
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: host, optional repository prefix, username, token
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/imageRegistry.eventSecretRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/imageRegistry.eventSecretResponse'
-              type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-        "409":
-          description: same host and prefix already saved, or secret storage not configured
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Add a registry secret to the event; used only for this event's labs
-      tags:
-      - event-registry
-  /events/{id}/manage/registry-secrets/{secretId}:
-    delete:
-      parameters:
-      - description: Event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Secret ID
-        in: path
-        name: secretId
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-        "404":
-          description: no such secret in this event
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Remove a registry secret from the event
-      tags:
-      - event-registry
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Secret ID
-        in: path
-        name: secretId
-        required: true
-        type: string
-      - description: host, optional repository prefix, username, optional new token
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/imageRegistry.eventSecretRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/imageRegistry.eventSecretResponse'
-              type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-        "404":
-          description: no such secret in this event
-          schema:
-            $ref: '#/definitions/response.Response'
-        "409":
-          description: same host and prefix already saved, or secret storage not configured
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Change a registry secret of the event; an empty token keeps the stored
-        one
-      tags:
-      - event-registry
-  /events/{id}/manage/registry-secrets/{secretId}/check:
-    post:
-      parameters:
-      - description: Event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Secret ID
-        in: path
-        name: secretId
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/imageRegistry.eventSecretResponse'
-              type: object
-        "404":
-          description: no such secret in this event
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Check a registry secret of the event now (authentication only) and
-        return it with the result
-      tags:
-      - event-registry
   /events/{id}/manage/resource-plan:
     get:
       description: What the event reserves. Per attached task its totals (CPU, memory,
@@ -30289,35 +31800,12 @@ paths:
       summary: Finish the running event now
       tags:
       - events
-  /events/{id}/manage/run/live:
-    get:
-      description: 'A signal only: "run-changed" with a revision and the clock of
-        the database, at once and then each time the run changes. Read the run state
-        again when it comes. One poller per event reads the revision; a client never
-        polls the database.'
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - text/event-stream
-      responses:
-        "200":
-          description: SSE run-changed events
-          schema:
-            type: string
-      summary: Stream the changes of the run of the event
-      tags:
-      - events
   /events/{id}/manage/run/pulse:
     get:
-      description: Teams active and total, solves, failed machines, the same wrong
-        answer from several teams (answer texts only with the right to read answers),
-        stuck teams and tasks nobody opened, and the forms with answers that wait
-        for a decision (WaitingChecks, only for a caller who may decide on forms).
-        Computed once per event and shared by every organiser (10 seconds).
+      description: Teams active and total, solves, failed machines, stuck teams and
+        tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks,
+        only for a caller who may decide on forms). Computed once per event and shared
+        by every organiser (10 seconds).
       parameters:
       - description: event ID
         in: path
@@ -30405,6 +31893,66 @@ paths:
                   $ref: '#/definitions/event.runStateResponse'
               type: object
       summary: Take the press back
+      tags:
+      - events
+  /events/{id}/manage/schedule:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.eventScheduleResponse'
+              type: object
+      summary: 'Get the whole time of an event: publication, parts, closing and the
+        version a save sends back'
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: Changing a time needs the right of the schedule (the route); adding
+        or renaming a part needs the right to the tasks and deleting one the right
+        to remove them, else 403. Only the schedule it ends up as is checked. An error
+        about one part carries "part" (its index in Parts, or "partId" for a deleted
+        one) and "field" in Status.Context; one about publication or closing carries
+        "field".
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the schedule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.saveScheduleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.eventScheduleResponse'
+              type: object
+      summary: Save the whole time of an event in one transaction
       tags:
       - events
   /events/{id}/manage/scoring:
@@ -30539,8 +32087,9 @@ paths:
       - events
   /events/{id}/manage/solution-attempts:
     get:
-      description: Viewers get the journal without submitted answers and expected
-        flags (both null).
+      description: 'The sent answers are not in the list: AnswerAvailable says whether
+        the caller may ask for one. A search looks through the answers only for who
+        may read them.'
       parameters:
       - description: event ID
         in: path
@@ -30570,6 +32119,11 @@ paths:
       - description: RFC3339 exclusive upper time bound
         in: query
         name: to
+        type: string
+      - description: part of a team, participant or task name, or of an answer for
+          who may read answers
+        in: query
+        name: search
         type: string
       - description: last solution attempt ID; with sortBy the NextCursor of the previous
           page; an unknown one is 400
@@ -30602,6 +32156,78 @@ paths:
                   $ref: '#/definitions/pagination.CursorPage-event_solutionAttemptResponse'
               type: object
       summary: List event solution attempts for the event's managers
+      tags:
+      - events
+  /events/{id}/manage/solution-attempts/{attemptID}/answer:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: attempt ID
+        in: path
+        name: attemptID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.solutionAttemptAnswerResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The answer sent with one attempt
+      tags:
+      - events
+  /events/{id}/manage/solution-attempts/{attemptID}/right-answer:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: attempt ID
+        in: path
+        name: attemptID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.solutionAttemptRightAnswerResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: What was right for the team of one attempt
       tags:
       - events
   /events/{id}/manage/solution-attempts/annul:
@@ -30676,28 +32302,6 @@ paths:
           schema:
             type: string
       summary: Export the filtered attempts journal as CSV (UTF-8 with BOM)
-      tags:
-      - events
-  /events/{id}/manage/solution-attempts/live:
-    get:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Database polling interval in seconds (2-30, default 3)
-        in: query
-        name: pollInterval
-        type: integer
-      produces:
-      - text/event-stream
-      responses:
-        "200":
-          description: SSE attempts-changed events
-          schema:
-            type: string
-      summary: Stream attempts journal changes (new attempts or decisions)
       tags:
       - events
   /events/{id}/manage/staff:
@@ -30867,11 +32471,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Each boundary is custom or explicitly bound to the scheduled event
-        StartAt/FinishAt through OpensWithEvent/ClosesWithEvent. Boundaries follow
-        future schedule edits until they occur. Windows cannot overlap or exceed the
-        event schedule and platform availability window; other stages keep their dates.
-        A finish binding requires a scheduled event finish.
+      description: The event starts when its first part opens and ends when its last
+        one closes. Parts follow one another without overlap, between publication
+        and closing; only the last one may have no end. Other parts keep their dates.
       parameters:
       - description: event ID
         in: path
@@ -30919,15 +32521,16 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Delete an upcoming stage that holds no sets
+      summary: Delete an upcoming stage that holds no sets; the only part of an event
+        stays
       tags:
       - events
     put:
       consumes:
       - application/json
       description: 'Upcoming: everything. Open: name, KeepReadable and ClosesAt (in
-        the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked,
-        stage_opened_locked.'
+        the future), or CloseNow. Closed: only the name. NoEnd takes the end away
+        (last part only). Errors: stage_closed_locked, stage_opened_locked.'
       parameters:
       - description: event ID
         in: path
@@ -31100,6 +32703,10 @@ paths:
         in: query
         name: min_rating
         type: number
+      - description: the teams that sent an answer in the part from (no top or min_rating)
+        in: query
+        name: took_part
+        type: boolean
       produces:
       - application/json
       responses:
@@ -31113,6 +32720,58 @@ paths:
                   $ref: '#/definitions/event.ratingPreviewResponse'
               type: object
       summary: Preview who goes on from the rating
+      tags:
+      - events
+  /events/{id}/manage/task-boards:
+    get:
+      description: The same answer as GET .../exercises/{exerciseID}/challenges, for
+        every module that was not replaced by another, under the same right.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.eventTaskBoardResponse'
+                  type: array
+              type: object
+      summary: The boards of all modules of the event in one read
+      tags:
+      - events
+  /events/{id}/manage/task-marks:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.wrongTaskMarkResponse'
+                  type: array
+              type: object
+      summary: The tasks of the event marked as wrong
       tags:
       - events
   /events/{id}/manage/team-fields:
@@ -31189,7 +32848,8 @@ paths:
         type: string
       - description: 'JSON array of filters [{Key, Op: contains|any|bool|present|range,
           Value, Values, Type, From, To}]; Key is a form field or a column (@name,
-          @captain, @captainPending, @members, @status, @created, @pending)'
+          @captain, @captainPending, @members, @status, @created, @pending); in the
+          offset mode search also finds a team by its people'
         in: query
         name: filters
         type: string
@@ -31399,30 +33059,6 @@ paths:
       summary: Transfer event team captaincy as moderator
       tags:
       - events
-  /events/{id}/manage/teams/{teamID}/form:
-    post:
-      description: Closes the roster for good without the minimum team size check;
-        for a team that can never reach it. From then on nobody switches teams and
-        the team gets its tasks.
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: team ID
-        in: path
-        name: teamID
-        required: true
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Form an event team as a moderator
-      tags:
-      - events
   /events/{id}/manage/teams/{teamID}/hidden:
     put:
       consumes:
@@ -31563,6 +33199,40 @@ paths:
       summary: Replace a team member with another person, in one step
       tags:
       - events
+  /events/{id}/manage/teams/{teamID}/roster:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team ID
+        in: path
+        name: teamID
+        required: true
+        type: string
+      - description: the question and the choice
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.formTeamsRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.formTeamsResponse'
+              type: object
+      summary: Fix the roster of one team
+      tags:
+      - events
   /events/{id}/manage/teams/{teamID}/staff-fields:
     get:
       parameters:
@@ -31659,19 +33329,22 @@ paths:
       summary: Create event teams with members and invitations (moderator)
       tags:
       - events
-  /events/{id}/manage/teams/form:
+  /events/{id}/manage/teams/batch/check:
     post:
-      description: Fixes the roster of every regular team that is not formed yet,
-        without the minimum team size check (for example right after an import). From
-        then on participants cannot change those teams.
+      consumes:
+      - application/json
       parameters:
       - description: event ID
         in: path
         name: id
         required: true
         type: string
-      produces:
-      - application/json
+      - description: teams
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.createManagedTeamsRequest'
       responses:
         "200":
           description: OK
@@ -31680,9 +33353,42 @@ paths:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/event.formManagedTeamsResponse'
+                  $ref: '#/definitions/event.createManagedTeamsResponse'
               type: object
-      summary: Form every team of the event as a moderator
+      summary: 'Check a batch of teams: the issues and counts, with nothing written
+        or sent'
+      tags:
+      - events
+  /events/{id}/manage/teams/roster:
+    post:
+      consumes:
+      - application/json
+      description: From then on participants cannot change those teams. Teams outside
+        the size limits are left open unless AdmitOutside, which also admits them
+        by hand. A question whose numbers are no longer true is refused.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the question and the choice
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.formTeamsRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.formTeamsResponse'
+              type: object
+      summary: Fix the roster of every team of the event
       tags:
       - events
   /events/{id}/managers:
@@ -31812,7 +33518,9 @@ paths:
         type: string
       - description: 'JSON array of filters [{Key, Op: contains|any|bool|present|range,
           Value, Values, Type, From, To}]; Key is a form field or a column (@name,
-          @email, @pseudonym, @status, @invitation, @team, @date)'
+          @email, @pseudonym, @status, @invitation, @team, @date, @missing, @lastSeen,
+          @lastLab, and @state: member | invited | application, @inTeam: in | none,
+          @attention: bool)'
         in: query
         name: filters
         type: string
@@ -32096,23 +33804,6 @@ paths:
       summary: Get the caller's current team results
       tags:
       - events-self
-  /events/{id}/run/live:
-    get:
-      description: 'A signal only: "run-changed" with a revision and the clock of
-        the database, at once and then each time the run changes. Read the board or
-        the run state again when it comes. One poller per event reads the revision;
-        a client never polls the database.'
-      produces:
-      - text/event-stream
-      responses:
-        "200":
-          description: SSE run-changed events
-          schema:
-            type: string
-      summary: Stream the changes of the run of the event (the button, the countdown,
-        the parts)
-      tags:
-      - events-self
   /events/{id}/solution-attempts:
     get:
       parameters:
@@ -32165,8 +33856,7 @@ paths:
                 data:
                   $ref: '#/definitions/pagination.CursorPage-event_solutionAttemptResponse'
               type: object
-      summary: List privileged event solution attempts, including submitted and expected
-        answers
+      summary: List privileged event solution attempts
       tags:
       - events
   /events/{id}/solution-attempts/{attemptID}/decision:
@@ -32401,37 +34091,6 @@ paths:
       summary: Remove a member from a captain-owned team
       tags:
       - events-self
-  /events/{id}/teams/challenges/{challengeID}/attempts:
-    get:
-      description: Only the caller's own team. Empty unless the event's team detail
-        is full; at most 100 answers (Truncated marks more).
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: event challenge ID
-        in: path
-        name: challengeID
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/eventself.teamAttemptsResponse'
-              type: object
-      summary: The caller's team answers to one task of its board, newest first (full
-        team detail)
-      tags:
-      - events-self
   /events/{id}/teams/challenges/{challengeID}/files/{fileID}:
     get:
       parameters:
@@ -32478,6 +34137,12 @@ paths:
         name: hintID
         required: true
         type: string
+      - description: the price the person was shown; when it has changed nothing is
+          taken and the answer is the locked hint with the new price
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/eventself.unlockHintRequest'
       produces:
       - application/json
       responses:
@@ -33512,6 +35177,27 @@ paths:
       summary: Read the published layout version of a screen link's screen
       tags:
       - events-self
+  /events/self/opening:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.eventOpeningResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: When the site of the event opens, for a person with a role in it
+      tags:
+      - events-self
   /events/self/participant-answers:
     get:
       produces:
@@ -33554,6 +35240,16 @@ paths:
               type: object
       summary: Change the caller's editable registration answers (until the event
         finish)
+      tags:
+      - events-self
+  /events/self/participation/withdraw:
+    post:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Give up the place an organizer gave the caller, before answering
       tags:
       - events-self
   /events/self/profile-step:
@@ -33820,8 +35516,8 @@ paths:
         name: infrastructure
         type: string
       - collectionFormat: multi
-        description: 'competition, mixed or not_for_events (by the published version),
-          repeated or comma-separated: any of them'
+        description: 'competition or not_for_events (by the published version, by
+          the draft while never published), repeated or comma-separated: any of them'
         in: query
         items:
           type: string
@@ -34618,9 +36314,9 @@ paths:
       consumes:
       - application/json
       description: Same access as saving the draft. Platform images (platform:<name>@sha256:…)
-        are checked in the platform registry, other images anonymously; an event-owned
-        exercise also uses its event's registry credentials. One result per distinct
-        image, in the order sent. Positive results are cached for 60 s.
+        are checked in the platform registry, other images anonymously. One result
+        per distinct image, in the order sent. Positive results are cached for 60
+        s.
       parameters:
       - description: exercise ID
         in: path
@@ -34982,6 +36678,48 @@ paths:
       summary: One version's content (secrets masked)
       tags:
       - exercises
+  /exercises/{id}/versions/{versionID}/reading:
+    get:
+      description: The same access as reading the version. No answers, flags, checks,
+        hints or notes.
+      parameters:
+      - description: exercise ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: version ID
+        in: path
+        name: versionID
+        required: true
+        type: string
+      - description: variant index, 0 by default
+        in: query
+        name: variant
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.versionReadingResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The tasks of one variant of a version as a participant would read them
+      tags:
+      - exercises
   /exercises/{id}/versions/{versionID}/restore:
     post:
       parameters:
@@ -35283,6 +37021,12 @@ paths:
       - exercises
   /exercises/access:
     get:
+      parameters:
+      - description: 'the event the person came from: listed when they may create
+          modules there'
+        in: query
+        name: event
+        type: string
       produces:
       - application/json
       responses:
@@ -40914,70 +42658,6 @@ paths:
         is a 400 (Context.field)'
       tags:
       - settings
-  /settings/participant-preview:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.PreviewSettings'
-              type: object
-      summary: Get platform default preview exercises
-      tags:
-      - participant-preview
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Published catalog selections
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.PreviewSettingsInput'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.PreviewSettings'
-              type: object
-      summary: Replace platform default preview exercises
-      tags:
-      - participant-preview
-  /settings/participant-preview/catalog:
-    get:
-      parameters:
-      - description: Search
-        in: query
-        name: search
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  items:
-                    $ref: '#/definitions/event.PreviewCatalogItem'
-                  type: array
-              type: object
-      summary: List published preview exercise variants
-      tags:
-      - participant-preview
   /settings/retention:
     delete:
       produces:
@@ -41106,6 +42786,60 @@ paths:
         of bounds or a longest run under one lease is a 400 (Context.field)
       tags:
       - settings
+  /signals/live:
+    get:
+      description: 'Ask for names in want (run, pulse, me; an approved participant
+        also board, team, results; an organiser also showing, reports, attempts, hints,
+        people, stands, activity, each by the right of its read). The first event,
+        hello, has the revision of every granted name; a name that is unknown or not
+        allowed is left out, and the page keeps asking by itself. Then "signal" {Name,
+        Rev, SpreadMs, GapMs} when a revision moves: read again within SpreadMs, no
+        sooner than GapMs after the last time. A signal carries no data. "bye" {Reason:
+        session, rights, lifetime} precedes the end the server chose; open a new stream
+        and read what differs from its hello. The site is the site query parameter
+        (with event for an event site), or the request Origin.'
+      parameters:
+      - description: Comma-separated names
+        in: query
+        name: want
+        required: true
+        type: string
+      - description: Site; the request Origin when missing
+        enum:
+        - main
+        - id
+        - admin
+        - exercises
+        - event
+        in: query
+        name: site
+        type: string
+      - description: Event id of an event site
+        in: query
+        name: event
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE hello, signal, bye and heartbeat events
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 'The one stream of signals of a site: "read this again"'
+      tags:
+      - signals
   /users:
     get:
       parameters:

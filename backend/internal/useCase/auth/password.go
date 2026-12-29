@@ -158,15 +158,16 @@ func (u *AuthUseCase) revokeCodes(ctx context.Context, userID uuid.UUID, types .
 // must not be a free oracle for the password), a right one clears them.
 func (u *AuthUseCase) checkCurrentPassword(userID uuid.UUID, plain, hashed string) error {
 	key := userID.String()
-	if wait := u.limits.passwordGuess.Locked(key); wait > 0 {
+	wait, refund := u.limits.passwordGuess.Take(key)
+	if wait > 0 {
 		return tooManyRequests(wait)
 	}
 	matches, err := u.password.Matches(plain, hashed)
 	if err != nil {
+		refund()
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to check password").Err()
 	}
 	if !matches {
-		u.limits.passwordGuess.Fail(key)
 		return authModel.ErrAuthInvalidOldPassword.Err()
 	}
 	u.limits.passwordGuess.Reset(key)

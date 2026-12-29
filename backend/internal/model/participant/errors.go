@@ -6,7 +6,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 )
 
-// ParticipantObjectCode — next free detail code: 37
+// ParticipantObjectCode — next free detail code: 38
 var (
 	ErrRegistrationClosed = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("Registration is closed for this event").WithDetailCode(1)
@@ -42,6 +42,9 @@ var (
 				WithMessage("This pseudonym is already taken in this event").WithDetailCode(16)
 	ErrPseudonymLocked = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("Pseudonym can be changed only before the event starts").WithDetailCode(17)
+	// ErrEventTasksClosed: a page or a form to confirm closes the tasks; the API gives nothing of them until then.
+	ErrEventTasksClosed = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+				WithMessage("The tasks are closed until the required confirmation").WithDetailCode(40)
 	ErrEventFormRequired = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("A required event form must be completed before continuing").WithDetailCode(18)
 	ErrParticipantKindInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
@@ -56,8 +59,11 @@ var (
 					WithMessage("This answer was filled in by the organizers and cannot be changed").WithDetailCode(23)
 	ErrParticipantStaffFieldsInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
 						WithMessage("Staff-only fields are invalid").WithDetailCode(24)
+	// ErrParticipantAnswersChanged: the answer is no longer the one the organizer was editing (detail DetailField).
+	ErrParticipantAnswersChanged = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("This answer was changed in the meantime: look at the new one").WithDetailCode(38)
 	ErrStaffCannotParticipate = err.ErrForbidden.WithObjectCode(model.ParticipantObjectCode).
-					WithMessage("Event owners and moderators cannot register as participants").WithDetailCode(25)
+					WithMessage("Event owners and organizers cannot register as participants").WithDetailCode(25)
 	ErrRegistrationNotOpen = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("Registration is not open: the event is not published yet, or it has finished or been withdrawn").WithDetailCode(26)
 	ErrParticipantFieldRequired = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
@@ -87,6 +93,14 @@ var (
 	ErrEventFormRuleInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("The delivery rule of the form is not valid").WithDetailCode(35)
 )
+
+// ErrEventFormHasAnswers: a form somebody has answered is kept; it can only be switched off.
+var ErrEventFormHasAnswers = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+	WithMessage("The form has answers and can only be switched off").WithDetailCode(39)
+
+// ErrParticipantAnswerCheck: an answer does not pass the check of its question (DetailField names it).
+var ErrParticipantAnswerCheck = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
+	WithMessage("An answer does not pass the check of its question").WithDetailCode(37)
 
 // ContextRuleReason is the public context of ErrEventFormRuleInvalid that says what is wrong with the field.
 const ContextRuleReason = "reason"

@@ -97,6 +97,7 @@ func TestLaterPartTasksAreClosedToDirectCalls(t *testing.T) {
 			if byButton {
 				startMode = 1
 			}
+			f.openingPart(t)
 			exec(`INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, start_mode, created_at, updated_at)
 				VALUES ($1, $2, 'Final', now() + interval '5 hours', now() + interval '6 hours', $3, now(), now())`, part, f.eventID, startMode)
 			exec(`UPDATE event_configs SET scoreboard_visibility = $2 WHERE event_id = $1`, f.eventID, int16(eventConfigModel.VisibilityPublic))
@@ -107,12 +108,11 @@ func TestLaterPartTasksAreClosedToDirectCalls(t *testing.T) {
 			calls := func() map[string]error {
 				out := map[string]error{}
 				_, out["submit"] = f.uc.SubmitChallenge(ctx, f.eventID, captain, secret.challengeID, event.SubmitChallengeInput{Answer: "ICE{x}", IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
-				_, out["hint"] = f.uc.UnlockHint(ctx, f.eventID, captain, secret.challengeID, secret.hintID)
+				_, out["hint"] = f.uc.UnlockHint(ctx, f.eventID, captain, secret.challengeID, secret.hintID, nil)
 				_, _, out["file"] = f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, captain, secret.challengeID, secret.fileID)
 				_, _, out["cover"] = f.uc.StreamOwnBigTaskCover(ctx, f.eventID, captain, secret.attachmentID)
 				_, out["solves"] = f.uc.ListChallengeSolves(ctx, f.eventID, captain, secret.challengeID, uuid.Nil, 30)
 				out["open"] = f.uc.OpenOwnChallenge(ctx, f.eventID, captain, secret.challengeID)
-				_, out["attempts"] = f.uc.ListOwnChallengeAttempts(ctx, f.eventID, captain, secret.challengeID)
 				_, out["lab status"] = f.uc.GetOwnChallengeRuntime(ctx, f.eventID, captain, secret.challengeID)
 				out["lab checks"] = f.uc.RunOwnChallengeChecks(ctx, f.eventID, captain, secret.challengeID)
 				_, out["report"] = f.uc.SendFairPlayReport(ctx, f.eventID, captain, event.SendFairPlayReportInput{Kind: fairPlayCaseModel.ReportProblem, ChallengeID: secret.challengeID, Body: "b"})

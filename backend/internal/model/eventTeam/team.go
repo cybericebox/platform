@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
@@ -65,7 +66,7 @@ func (t EventTeam) Formed(formsAtStart bool) bool { return t.FormedAt != nil || 
 // Form closes the roster. Whoever forms as the captain needs the event's minimum
 // team size; a moderator's force skips it (the stuck case). Forming twice is an
 // error so a repeat is visible.
-func (t *EventTeam) Form(by uuid.UUID, force bool, minTeamSize int32, formsAtStart bool, now time.Time) error {
+func (t *EventTeam) Form(by uuid.UUID, force bool, minTeamSize, maxTeamSize int32, formsAtStart bool, now time.Time) error {
 	if t.Formed(formsAtStart) {
 		return ErrEventTeamFormed.Err()
 	}
@@ -75,6 +76,9 @@ func (t *EventTeam) Form(by uuid.UUID, force bool, minTeamSize int32, formsAtSta
 		}
 		if t.MemberCount < minTeamSize {
 			return ErrEventTeamBelowMinimum.Err()
+		}
+		if maxTeamSize > 0 && t.MemberCount > maxTeamSize {
+			return ErrEventTeamAboveMaximum.Err()
 		}
 	}
 	t.FormedAt = &now
@@ -90,7 +94,7 @@ func New(eventID, captainID uuid.UUID, name, joinCode string, now time.Time) (Ev
 	if eventID == uuid.Nil || captainID == uuid.Nil {
 		return EventTeam{}, ErrEventTeamIdentityInvalid.Err()
 	}
-	name, err := validateName(name)
+	name, err := validateNewName(name)
 	if err != nil {
 		return EventTeam{}, err
 	}
@@ -118,13 +122,13 @@ func NewManaged(eventID, captainID uuid.UUID, name, joinCode string, now time.Ti
 
 // ValidateName applies the team name rule without building a team, so a batch
 // can report every invalid name before it writes anything.
-func ValidateName(name string) (string, error) { return validateName(name) }
+func ValidateName(name string) (string, error) { return validateNewName(name) }
 
 func (t *EventTeam) Rename(name string, by uuid.UUID, now time.Time) error {
 	if !t.IsCaptain(by) {
 		return ErrEventTeamCaptainRequired.Err()
 	}
-	name, err := validateName(name)
+	name, err := t.rename(name)
 	if err != nil {
 		return err
 	}
@@ -138,7 +142,7 @@ func (t *EventTeam) Rename(name string, by uuid.UUID, now time.Time) error {
 // captain, membership or the join code: each has its own invariant-preserving
 // operation in the application layer.
 func (t *EventTeam) UpdateByModerator(name string, hidden bool, now time.Time) error {
-	name, err := validateName(name)
+	name, err := t.rename(name)
 	if err != nil {
 		return err
 	}
@@ -166,15 +170,17 @@ func (t *EventTeam) SetAdmittedManually(admitted bool, now time.Time) {
 	t.UpdatedAt = now
 }
 
-// Admitted applies the admission rule for a known effective minimum size.
-func (t EventTeam) Admitted(minTeamSize int32) bool {
-	return t.Individual || t.AdmittedManually || t.AdmissionLocked || t.MemberCount >= minTeamSize
+// Admitted applies the admission rule for the known effective size limits (a zero maximum means unbounded). The SQL
+// function event_team_admitted mirrors it.
+func (t EventTeam) Admitted(minTeamSize, maxTeamSize int32) bool {
+	return t.Individual || t.AdmittedManually || t.AdmissionLocked ||
+		(t.MemberCount >= minTeamSize && (maxTeamSize <= 0 || t.MemberCount <= maxTeamSize))
 }
 
 // LockAdmissionBeforeShrink keeps an admitted team admitted when a member is
 // removed after the start (only moderators can change a started roster).
-func (t *EventTeam) LockAdmissionBeforeShrink(minTeamSize int32, started bool, now time.Time) bool {
-	if !started || t.AdmissionLocked || !t.Admitted(minTeamSize) || t.Individual || t.AdmittedManually {
+func (t *EventTeam) LockAdmissionBeforeShrink(minTeamSize, maxTeamSize int32, started bool, now time.Time) bool {
+	if !started || t.AdmissionLocked || !t.Admitted(minTeamSize, maxTeamSize) || t.Individual || t.AdmittedManually {
 		return false
 	}
 	t.AdmissionLocked = true
@@ -269,6 +275,26 @@ func validateName(name string) (string, error) {
 		return "", ErrEventTeamNameInvalid.Err()
 	}
 	return name, nil
+}
+
+// validateNewName is validateName for a name a team takes: a reserved one (usertext.IsReservedName) is taken already.
+func validateNewName(name string) (string, error) {
+	name, err := validateName(name)
+	if err != nil {
+		return "", err
+	}
+	if usertext.IsReservedName(name) {
+		return "", ErrEventTeamExists.WithPublicContext("field", "name").Err()
+	}
+	return name, nil
+}
+
+// rename checks the name a team is given; the one it has already stays whatever the list says now.
+func (t EventTeam) rename(name string) (string, error) {
+	if strings.TrimSpace(name) == t.Name {
+		return t.Name, nil
+	}
+	return validateNewName(name)
 }
 
 func validJoinCode(code string) bool {

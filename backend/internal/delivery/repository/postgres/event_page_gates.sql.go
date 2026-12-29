@@ -58,11 +58,15 @@ func (q *Queries) ConfirmEventPage(ctx context.Context, arg ConfirmEventPagePara
 }
 
 const countEventPageConfirmations = `-- name: CountEventPageConfirmations :one
-SELECT count(*) FILTER (WHERE confirmation.confirmed_version >= gate.version)::bigint AS confirmed,
+SELECT count(*)::bigint                                                                  AS total,
+       count(*) FILTER (WHERE confirmation.confirmed_version >= gate.version)::bigint     AS confirmed,
        count(*) FILTER (WHERE COALESCE(confirmation.confirmed_version, 0) < gate.version
-           AND confirmation.waived_version >= gate.version)::bigint                    AS waived
+           AND confirmation.waived_version >= gate.version)::bigint                       AS waived
 FROM event_page_gates gate
-         JOIN event_page_confirmations confirmation ON confirmation.page_id = gate.page_id
+         JOIN event_participants participant ON participant.event_id = gate.event_id
+    AND (participant.status = 2 OR (participant.status = 1 AND NOT participant.invited))
+         LEFT JOIN event_page_confirmations confirmation
+                   ON confirmation.page_id = gate.page_id AND confirmation.user_id = participant.user_id
 WHERE gate.page_id = $1
   AND gate.event_id = $2
 `
@@ -73,20 +77,22 @@ type CountEventPageConfirmationsParams struct {
 }
 
 type CountEventPageConfirmationsRow struct {
+	Total     int64 `json:"total"`
 	Confirmed int64 `json:"confirmed"`
 	Waived    int64 `json:"waived"`
 }
 
-// How many people confirmed or were waived at the current version of the page (for the organiser's list).
+// The people a page asks (participants and applicants, not pending invitations) and how many of them confirmed or were
+// waived at its current version.
 func (q *Queries) CountEventPageConfirmations(ctx context.Context, arg CountEventPageConfirmationsParams) (CountEventPageConfirmationsRow, error) {
 	row := q.db.QueryRow(ctx, countEventPageConfirmations, arg.PageID, arg.EventID)
 	var i CountEventPageConfirmationsRow
-	err := row.Scan(&i.Confirmed, &i.Waived)
+	err := row.Scan(&i.Total, &i.Confirmed, &i.Waived)
 	return i, err
 }
 
 const getEventPageGate = `-- name: GetEventPageGate :one
-SELECT page_id, event_id, blocks, version, updated_by, updated_at
+SELECT page_id, event_id, blocks, version, updated_by, updated_at, agree_text, agree_align, agreed_text
 FROM event_page_gates
 WHERE page_id = $1
   AND event_id = $2
@@ -107,12 +113,179 @@ func (q *Queries) GetEventPageGate(ctx context.Context, arg GetEventPageGatePara
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.AgreeText,
+		&i.AgreeAlign,
+		&i.AgreedText,
 	)
 	return i, err
 }
 
+const listConfirmedEventPageGates = `-- name: ListConfirmedEventPageGates :many
+SELECT page.id AS page_id, page.slug, page.title, gate.agreed_text, gate.agree_align, confirmation.confirmed_at
+FROM event_page_gates gate
+         JOIN event_pages page ON page.id = gate.page_id
+         JOIN event_page_confirmations confirmation
+              ON confirmation.page_id = gate.page_id AND confirmation.user_id = $1
+WHERE gate.event_id = $2
+  AND page.published_at IS NOT NULL
+  AND jsonb_array_length(gate.blocks) > 0
+  AND confirmation.confirmed_version >= gate.version
+ORDER BY page.navigation_order, page.id
+`
+
+type ListConfirmedEventPageGatesParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+type ListConfirmedEventPageGatesRow struct {
+	PageID      uuid.UUID          `json:"page_id"`
+	Slug        string             `json:"slug"`
+	Title       string             `json:"title"`
+	AgreedText  string             `json:"agreed_text"`
+	AgreeAlign  string             `json:"agree_align"`
+	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
+}
+
+// The published pages that block something and the person has agreed to at the current version.
+func (q *Queries) ListConfirmedEventPageGates(ctx context.Context, arg ListConfirmedEventPageGatesParams) ([]ListConfirmedEventPageGatesRow, error) {
+	rows, err := q.db.Query(ctx, listConfirmedEventPageGates, arg.UserID, arg.EventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListConfirmedEventPageGatesRow{}
+	for rows.Next() {
+		var i ListConfirmedEventPageGatesRow
+		if err := rows.Scan(
+			&i.PageID,
+			&i.Slug,
+			&i.Title,
+			&i.AgreedText,
+			&i.AgreeAlign,
+			&i.ConfirmedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventPageGatePeople = `-- name: ListEventPageGatePeople :many
+WITH asked AS (SELECT participant.user_id,
+                      participant.created_at,
+                      TRIM(concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)))::text AS full_name,
+                      event_participant_public_name(participant.event_id, participant.user_id)::text AS public_name,
+                      person.email,
+                      COALESCE(event_team_public_name(team.individual, team.event_id, team.captain_id, team.name), '')::text AS team_name,
+                      (CASE
+                           WHEN confirmation.confirmed_version >= gate.version THEN 'agreed'
+                           WHEN confirmation.waived_version >= gate.version THEN 'waived'
+                           ELSE 'waiting' END)::text AS state,
+                      confirmation.confirmed_at,
+                      confirmation.waived_at
+               FROM event_page_gates gate
+                        JOIN event_participants participant ON participant.event_id = gate.event_id
+                   AND (participant.status = 2 OR (participant.status = 1 AND NOT participant.invited))
+                        JOIN users person ON person.id = participant.user_id
+                        LEFT JOIN event_teams team ON team.id = participant.team_id
+                        LEFT JOIN event_page_confirmations confirmation
+                                  ON confirmation.page_id = gate.page_id AND confirmation.user_id = participant.user_id
+               WHERE gate.page_id = $4
+                 AND gate.event_id = $5),
+     matching AS (SELECT asked.user_id, asked.created_at, asked.full_name, asked.public_name, asked.email, asked.team_name, asked.state, asked.confirmed_at, asked.waived_at, count(*) OVER () AS matching_total
+                  FROM asked
+                  WHERE ($6::text = '' OR asked.state = $6::text)
+                    AND ($7::text = ''
+                      OR (NOT $8::boolean AND asked.email ILIKE '%' || $7::text || '%')
+                      OR asked.full_name ILIKE '%' || $7::text || '%'
+                      OR asked.public_name ILIKE '%' || $7::text || '%'
+                      OR asked.team_name ILIKE '%' || $7::text || '%'))
+SELECT user_id,
+       full_name,
+       public_name,
+       email,
+       team_name,
+       state,
+       confirmed_at,
+       waived_at,
+       matching_total
+FROM matching
+WHERE (created_at, user_id) < ($1::timestamptz, $2::uuid)
+ORDER BY created_at DESC, user_id DESC
+LIMIT $3
+`
+
+type ListEventPageGatePeopleParams struct {
+	CursorCreatedAt time.Time `json:"cursor_created_at"`
+	CursorID        uuid.UUID `json:"cursor_id"`
+	LimitVal        int32     `json:"limit_val"`
+	PageID          uuid.UUID `json:"page_id"`
+	EventID         uuid.UUID `json:"event_id"`
+	State           string    `json:"state"`
+	Search          string    `json:"search"`
+	HideEmails      bool      `json:"hide_emails"`
+}
+
+type ListEventPageGatePeopleRow struct {
+	UserID        uuid.UUID          `json:"user_id"`
+	FullName      string             `json:"full_name"`
+	PublicName    string             `json:"public_name"`
+	Email         string             `json:"email"`
+	TeamName      string             `json:"team_name"`
+	State         string             `json:"state"`
+	ConfirmedAt   pgtype.Timestamptz `json:"confirmed_at"`
+	WaivedAt      pgtype.Timestamptz `json:"waived_at"`
+	MatchingTotal int64              `json:"matching_total"`
+}
+
+// The same people one by one, newest first, with what each did. state ” means any; search matches name, pseudonym,
+// team and (not for a viewer with masked addresses) email.
+func (q *Queries) ListEventPageGatePeople(ctx context.Context, arg ListEventPageGatePeopleParams) ([]ListEventPageGatePeopleRow, error) {
+	rows, err := q.db.Query(ctx, listEventPageGatePeople,
+		arg.CursorCreatedAt,
+		arg.CursorID,
+		arg.LimitVal,
+		arg.PageID,
+		arg.EventID,
+		arg.State,
+		arg.Search,
+		arg.HideEmails,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventPageGatePeopleRow{}
+	for rows.Next() {
+		var i ListEventPageGatePeopleRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.FullName,
+			&i.PublicName,
+			&i.Email,
+			&i.TeamName,
+			&i.State,
+			&i.ConfirmedAt,
+			&i.WaivedAt,
+			&i.MatchingTotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventPageGates = `-- name: ListEventPageGates :many
-SELECT page_id, event_id, blocks, version, updated_by, updated_at
+SELECT page_id, event_id, blocks, version, updated_by, updated_at, agree_text, agree_align, agreed_text
 FROM event_page_gates
 WHERE event_id = $1
 `
@@ -133,6 +306,9 @@ func (q *Queries) ListEventPageGates(ctx context.Context, eventID uuid.UUID) ([]
 			&i.Version,
 			&i.UpdatedBy,
 			&i.UpdatedAt,
+			&i.AgreeText,
+			&i.AgreeAlign,
+			&i.AgreedText,
 		); err != nil {
 			return nil, err
 		}
@@ -145,7 +321,7 @@ func (q *Queries) ListEventPageGates(ctx context.Context, eventID uuid.UUID) ([]
 }
 
 const listUnconfirmedEventPageGates = `-- name: ListUnconfirmedEventPageGates :many
-SELECT page.id AS page_id, page.slug, page.title, gate.blocks, gate.version
+SELECT page.id AS page_id, page.slug, page.title, gate.blocks, gate.version, gate.agree_text, gate.agree_align
 FROM event_page_gates gate
          JOIN event_pages page ON page.id = gate.page_id
          LEFT JOIN event_page_confirmations confirmation
@@ -164,11 +340,13 @@ type ListUnconfirmedEventPageGatesParams struct {
 }
 
 type ListUnconfirmedEventPageGatesRow struct {
-	PageID  uuid.UUID `json:"page_id"`
-	Slug    string    `json:"slug"`
-	Title   string    `json:"title"`
-	Blocks  []byte    `json:"blocks"`
-	Version int32     `json:"version"`
+	PageID     uuid.UUID `json:"page_id"`
+	Slug       string    `json:"slug"`
+	Title      string    `json:"title"`
+	Blocks     []byte    `json:"blocks"`
+	Version    int32     `json:"version"`
+	AgreeText  string    `json:"agree_text"`
+	AgreeAlign string    `json:"agree_align"`
 }
 
 // The published pages that block something the person has not confirmed (and nobody waived) at the current version.
@@ -187,6 +365,8 @@ func (q *Queries) ListUnconfirmedEventPageGates(ctx context.Context, arg ListUnc
 			&i.Title,
 			&i.Blocks,
 			&i.Version,
+			&i.AgreeText,
+			&i.AgreeAlign,
 		); err != nil {
 			return nil, err
 		}
@@ -199,23 +379,32 @@ func (q *Queries) ListUnconfirmedEventPageGates(ctx context.Context, arg ListUnc
 }
 
 const upsertEventPageGate = `-- name: UpsertEventPageGate :one
-INSERT INTO event_page_gates (page_id, event_id, blocks, version, updated_by, updated_at)
-VALUES ($1, $2, $3, 1, $4, $5)
+INSERT INTO event_page_gates (page_id, event_id, blocks, version, updated_by, updated_at, agree_text, agree_align, agreed_text)
+VALUES ($1, $2, $3, 1, $4, $5,
+        COALESCE($6::text, ''),
+        COALESCE($7::text, 'left'),
+        COALESCE($8::text, ''))
 ON CONFLICT (page_id) DO UPDATE
     SET blocks     = excluded.blocks,
-        version    = event_page_gates.version + CASE WHEN $6::boolean THEN 1 ELSE 0 END,
+        version    = event_page_gates.version + CASE WHEN $9::boolean THEN 1 ELSE 0 END,
         updated_by = excluded.updated_by,
-        updated_at = excluded.updated_at
-RETURNING page_id, event_id, blocks, version, updated_by, updated_at
+        updated_at = excluded.updated_at,
+        agree_text = COALESCE($6::text, event_page_gates.agree_text),
+        agree_align = COALESCE($7::text, event_page_gates.agree_align),
+        agreed_text = COALESCE($8::text, event_page_gates.agreed_text)
+RETURNING page_id, event_id, blocks, version, updated_by, updated_at, agree_text, agree_align, agreed_text
 `
 
 type UpsertEventPageGateParams struct {
-	PageID    uuid.UUID     `json:"page_id"`
-	EventID   uuid.UUID     `json:"event_id"`
-	Blocks    []byte        `json:"blocks"`
-	UpdatedBy uuid.NullUUID `json:"updated_by"`
-	UpdatedAt time.Time     `json:"updated_at"`
-	Reconfirm bool          `json:"reconfirm"`
+	PageID     uuid.UUID     `json:"page_id"`
+	EventID    uuid.UUID     `json:"event_id"`
+	Blocks     []byte        `json:"blocks"`
+	UpdatedBy  uuid.NullUUID `json:"updated_by"`
+	UpdatedAt  time.Time     `json:"updated_at"`
+	AgreeText  pgtype.Text   `json:"agree_text"`
+	AgreeAlign pgtype.Text   `json:"agree_align"`
+	AgreedText pgtype.Text   `json:"agreed_text"`
+	Reconfirm  bool          `json:"reconfirm"`
 }
 
 // The version moves only when the organiser asks everybody to confirm again.
@@ -226,6 +415,9 @@ func (q *Queries) UpsertEventPageGate(ctx context.Context, arg UpsertEventPageGa
 		arg.Blocks,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.AgreeText,
+		arg.AgreeAlign,
+		arg.AgreedText,
 		arg.Reconfirm,
 	)
 	var i EventPageGate
@@ -236,6 +428,9 @@ func (q *Queries) UpsertEventPageGate(ctx context.Context, arg UpsertEventPageGa
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.AgreeText,
+		&i.AgreeAlign,
+		&i.AgreedText,
 	)
 	return i, err
 }

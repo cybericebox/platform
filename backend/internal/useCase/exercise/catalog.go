@@ -111,14 +111,18 @@ func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view Ex
 	if err = u.applyResources(ctx, actor, []*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}); err != nil {
 		return ExerciseView{}, err
 	}
-	applySources([]*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}, extras)
+	applyByPermission([]*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}, extras)
 	return view, nil
 }
 
-// applySources says which modules keep sources, to whoever may edit them; nobody else learns it. The permissions of
-// the views are set.
-func applySources(views []*ExerciseScopeView, ids []uuid.UUID, extras map[uuid.UUID]exerciseRepo.CardExtras) {
+// applyByPermission says which modules keep sources, to whoever may edit them, and takes the mark of a never published
+// module (it is read from the draft and names a task of it) from whoever does not see the draft. The permissions of the
+// views are set.
+func applyByPermission(views []*ExerciseScopeView, ids []uuid.UUID, extras map[uuid.UUID]exerciseRepo.CardExtras) {
 	for i, v := range views {
+		if extras[ids[i]].OfDraft && v.Scope != "event" && !v.Permissions.CanViewDraft {
+			v.Fit, v.StateTask = "", ""
+		}
 		if s := extras[ids[i]].Sources; s != nil && v.Permissions.CanEdit {
 			v.Sources = &SourcesView{Files: s.Files, Size: s.Size}
 		}
@@ -175,7 +179,7 @@ func applyExtras(v *ExerciseScopeView, extras exerciseRepo.CardExtras) {
 		v.OwnerEvent = &EventRef{ID: *v.OwnerEventID, Name: extras.OwnerEventName}
 	}
 	v.Infrastructure = extras.Infrastructure
-	v.Fit, v.WithoutFlag = extras.Fit, extras.WithoutFlag
+	v.Fit, v.StateTask = extras.Fit, extras.StateTask
 	v.PendingProposalID = uuidPtr(extras.PendingProposalID)
 	if v.ForkedFrom != nil {
 		v.ForkedFrom.ExerciseName = extras.ForkedFromName
@@ -222,7 +226,7 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	if err = u.applyResources(ctx, actor, views, ids); err != nil {
 		return ExercisesListResult{}, err
 	}
-	applySources(views, ids, extras)
+	applyByPermission(views, ids, extras)
 	return result, nil
 }
 

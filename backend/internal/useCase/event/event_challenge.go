@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
 	"maps"
 	"time"
 
@@ -55,6 +56,33 @@ func (u *EventUseCase) ListEventChallenges(ctx context.Context, eventID, eventEx
 	return items, nil
 }
 
+// EventTaskBoard is the board of one module of the event.
+type EventTaskBoard struct {
+	EventExerciseID uuid.UUID
+	Challenges      []EventChallengeView
+}
+
+// ListEventTaskBoards is ListEventChallenges of every module of the event that was not replaced, in one read: the pages
+// of the organizers that show all the tasks ask once instead of once a module.
+func (u *EventUseCase) ListEventTaskBoards(ctx context.Context, eventID uuid.UUID) ([]EventTaskBoard, error) {
+	modules, err := u.eventExercises.List(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event exercises").Err()
+	}
+	boards := make([]EventTaskBoard, 0, len(modules))
+	for _, module := range modules {
+		if module.SupersededAt != nil {
+			continue
+		}
+		challenges, err := u.ListEventChallenges(ctx, eventID, module.ID)
+		if err != nil {
+			return nil, err
+		}
+		boards = append(boards, EventTaskBoard{EventExerciseID: module.ID, Challenges: challenges})
+	}
+	return boards, nil
+}
+
 // BulkUpdateChallengeScoring replaces (or clears) a complete local scoring
 // override for a selected set. All ownership checks happen before the first
 // write, inside one transaction, so a foreign or stale ID changes nothing.
@@ -91,6 +119,9 @@ func (u *EventUseCase) BulkUpdateChallengeScoring(ctx context.Context, eventID, 
 		normalized := in.Override.Normalized()
 		in.Override = &normalized
 		if err = in.Override.ValidateFor(e.Lifecycle); err != nil {
+			return err
+		}
+		if err = u.checkDecayHasEnd(txCtx, eventStageRepo.New(txRepo), eventID, *in.Override); err != nil {
 			return err
 		}
 	}
@@ -409,13 +440,7 @@ func (u *EventUseCase) ListHintUnlocks(ctx context.Context, eventID uuid.UUID) (
 	}
 	out := make([]HintUnlockView, 0, len(rows))
 	for _, row := range rows {
-		var by *uuid.UUID
-		if row.UnlockedBy.Valid {
-			id := row.UnlockedBy.UUID
-			by = &id
-		}
-		out = append(out, HintUnlockView{TeamID: row.EventTeamID, TeamName: row.TeamName, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName,
-			HintID: row.HintID, HintIndex: row.HintIndex, UnlockedBy: by, UnlockedByName: row.UnlockedByName, UnlockedAt: row.UnlockedAt, Cost: row.Cost})
+		out = append(out, hintUnlockView(row))
 	}
 	return out, nil
 }

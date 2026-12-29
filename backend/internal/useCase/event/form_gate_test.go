@@ -20,12 +20,12 @@ func TestRequiredDeliveryBlocksOnlyItsSelectedCapability(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	allowJournal(q)
 	q.EXPECT().HasIncompleteRequiredEventFormDelivery(gomock.Any(), postgres.HasIncompleteRequiredEventFormDeliveryParams{
-		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityChallengeSubmit),
+		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityChallengeView),
 	}).Return(true, nil)
 
-	err := requireEventCapability(context.Background(), eventFormRepo.New(q), eventID, userID, eventFormModel.CapabilityChallengeSubmit)
+	err := requireEventCapability(context.Background(), eventFormRepo.New(q), eventID, userID, eventFormModel.CapabilityChallengeView)
 	if err == nil {
-		t.Fatal("challenge.submit was not blocked")
+		t.Fatal("challenge.view was not blocked")
 	}
 	q.EXPECT().HasIncompleteRequiredEventFormDelivery(gomock.Any(), postgres.HasIncompleteRequiredEventFormDeliveryParams{
 		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityTeamManage),
@@ -42,10 +42,10 @@ func TestDisabledAndOptionalFormsNeverGate(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	allowJournal(q)
 	q.EXPECT().HasIncompleteRequiredEventFormDelivery(gomock.Any(), postgres.HasIncompleteRequiredEventFormDeliveryParams{
-		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityLabAccess),
+		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityChallengeView),
 	}).Return(false, nil)
 
-	err := requireEventCapability(context.Background(), eventFormRepo.New(q), eventID, userID, eventFormModel.CapabilityLabAccess)
+	err := requireEventCapability(context.Background(), eventFormRepo.New(q), eventID, userID, eventFormModel.CapabilityChallengeView)
 	if err != nil {
 		t.Fatalf("optional or disabled form unexpectedly blocked: %v", err)
 	}
