@@ -55,6 +55,7 @@
 @container event-scoring (max-width:640px){
 .event-scoring__decay,.event-scoring__places{grid-template-columns:minmax(0,1fr)}
 .event-scoring__rules .event-tiles{grid-template-columns:minmax(0,1fr)}
+.event-scoring__rules .event-tile__pick,.event-scoring__kind .event-tile__pick{padding-top:calc(var(--ib-3) + 20px)}
 .event-scoring__kind .event-tile__more:empty{min-height:0;padding:0 0 var(--ib-2)}
 }
 .event-scoring__save{display:flex;justify-content:flex-end;gap:var(--ib-2)}

@@ -29,5 +29,6 @@
 .event-tiles--2,.event-tiles--3{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
 .event-tile{display:flex;flex-direction:column;grid-row:auto}
 .event-tile__art{flex:none;height:104px}
-.event-tile__pick{padding-top:var(--ib-4)}
+/* The words and the picture start under the mark of the choice, so neither covers it. */
+.event-tile__pick{padding-top:calc(var(--ib-3) + 20px)}
 }
