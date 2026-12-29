@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
-import { MailPicture } from "@/components/state-pictures/StatePicture"
+import { MailPicture } from "@ui/state-pictures/StatePicture"
 import { AuthLayout } from "./AuthLayout"
 import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
@@ -124,7 +124,7 @@ export function ForgotPasswordScreen() {
         <AuthHeading title={t("forgotPassword.title")} subtitle={t("forgotPassword.subtitle")} />
 
           <Form {...form}>
-            <form
+            <form method="post"
               onSubmit={form.handleSubmit(onSubmit)}
               className="space-y-4"
               noValidate

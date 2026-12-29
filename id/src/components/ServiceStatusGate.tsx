@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 
-import { ServerDownPicture } from "@/components/state-pictures/StatePicture"
+import { ServerDownPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 
 import { apiOrigin } from "@/lib/origins"

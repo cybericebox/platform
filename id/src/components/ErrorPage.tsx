@@ -9,7 +9,7 @@ import { FeedbackLink } from "@/components/FeedbackLink"
 import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
-import { LoadErrorPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
+import { LoadErrorPicture, NotFoundPicture } from "@ui/state-pictures/StatePicture"
 
 import { errorKind, reference, reportHref } from "@/lib/errorReport"
 import { cn } from "@/utils/cn"

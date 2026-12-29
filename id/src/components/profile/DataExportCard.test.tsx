@@ -52,7 +52,7 @@ describe("DataExportCard", () => {
   it("gives the file at once on a fresh session", async () => {
     fetch.mockResolvedValueOnce(file())
     await render()
-    await press("Завантажити мої дані")
+    await press("Експорт JSON: мої дані")
     expect(saved).toEqual(["mine.json"])
   })
 
@@ -60,7 +60,7 @@ describe("DataExportCard", () => {
     fetch.mockResolvedValueOnce(file())
     await render()
     expect(host.querySelector("a[download]")).toBeNull()
-    await press("Завантажити мої дані")
+    await press("Експорт JSON: мої дані")
     const link = host.querySelector<HTMLAnchorElement>("[role=status] a[download]")!
     expect(link.getAttribute("href")).toBe("blob:x")
     expect(link.download).toBe("mine.json")
@@ -76,7 +76,7 @@ describe("DataExportCard", () => {
   it("explains the limit of the download and when the next file is possible", async () => {
     fetch.mockResolvedValueOnce(new Response(JSON.stringify({ Status: { Code: 70428, Message: "x" } }), { status: 429, headers: { "Retry-After": "540" } }))
     await render()
-    await press("Завантажити мої дані")
+    await press("Експорт JSON: мої дані")
     expect(host.textContent).toContain("Файл уже видано кілька разів поспіль. Новий можна отримати через 9 хв.")
   })
 
@@ -92,7 +92,7 @@ describe("DataExportCard", () => {
       fetch.mockResolvedValueOnce(stepUp()).mockResolvedValueOnce(file())
       ask.mockResolvedValue(true)
       await render()
-      await press("Завантажити мої дані")
+      await press("Експорт JSON: мої дані")
       expect(ask).toHaveBeenCalledTimes(1)
       expect(saved).toEqual(["mine.json"])
       expect(window.location.href).toBe(HERE)
@@ -103,7 +103,7 @@ describe("DataExportCard", () => {
       fetch.mockResolvedValueOnce(stepUp())
       ask.mockResolvedValue(false)
       await render()
-      await press("Завантажити мої дані")
+      await press("Експорт JSON: мої дані")
       expect(host.textContent).toContain("Підтвердьте, що це ви")
       expect(fetch).toHaveBeenCalledTimes(1)
       expect(sessionStorage.getItem(STORAGE_EXPORT_AFTER_SIGN_IN)).toBeNull()
@@ -113,7 +113,7 @@ describe("DataExportCard", () => {
       fetch.mockResolvedValueOnce(stepUp())
       ask.mockReturnValue(new Promise(() => {}))
       await render()
-      await press("Завантажити мої дані")
+      await press("Експорт JSON: мої дані")
       expect(JSON.parse(sessionStorage.getItem(STORAGE_EXPORT_AFTER_SIGN_IN)!).user).toBe("u1")
     })
 
@@ -121,7 +121,7 @@ describe("DataExportCard", () => {
       fetch.mockImplementation(async () => stepUp())
       ask.mockResolvedValue(true)
       await render()
-      await press("Завантажити мої дані")
+      await press("Експорт JSON: мої дані")
       expect(ask).toHaveBeenCalledTimes(1)
       expect(fetch).toHaveBeenCalledTimes(2)
       expect(host.textContent).toContain("Підтвердьте, що це ви")
@@ -154,7 +154,7 @@ describe("DataExportCard", () => {
   it("a dead session is the ordinary sign-in, without reauth", async () => {
     fetch.mockResolvedValueOnce(refused(401, 40100))
     await render()
-    await press("Завантажити мої дані")
+    await press("Експорт JSON: мої дані")
     const url = new URL(window.location.href)
     expect(url.pathname).toBe("/sign-in/")
     expect(url.searchParams.get("reauth")).toBeNull()

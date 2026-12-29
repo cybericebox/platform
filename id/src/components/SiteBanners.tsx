@@ -25,7 +25,7 @@ function BannerRow({ banner, onDismiss, children }: BannerRowProps) {
         {href ? <a className="ib-site-banner__link" href={href}>{keepBrand(banner.LinkLabel || t("siteBanner.more"))}</a> : null}
       </p>
       {children}
-      {banner.Dismissible ? (<Tooltip content={t("siteBanner.dismiss")} side="bottom" align="end"><button type="button" className="ib-site-banner__x" aria-label={t("siteBanner.dismiss")} onClick={() => onDismiss?.(banner)}>
+      {banner.Dismissible ? (<Tooltip content={t("siteBanner.dismiss")} side="bottom"><button type="button" className="ib-site-banner__x" aria-label={t("siteBanner.dismiss")} onClick={() => onDismiss?.(banner)}>
           <X aria-hidden="true" />
         </button></Tooltip>) : null}
     </div>
@@ -52,7 +52,7 @@ export function SiteBannerList({ banners, onDismiss }: { banners: SiteBanner[]; 
         </BannerRow>
         {others.length > 0 ? (
           <Popover.Portal>
-            <Popover.Content className="ib-site-banner-panel" side="bottom" align="end" sideOffset={8} collisionPadding={16} aria-labelledby={titleId} onOpenAutoFocus={(event) => { event.preventDefault(); titleRef.current?.focus() }}>
+            <Popover.Content className="ib-site-banner-panel" side="bottom" sideOffset={8} collisionPadding={16} aria-labelledby={titleId} onOpenAutoFocus={(event) => { event.preventDefault(); titleRef.current?.focus() }}>
               <h2 ref={titleRef} id={titleId} tabIndex={-1} className="ib-site-banner-panel__title">{t("siteBanner.others")}</h2>
               {others.map((banner) => <BannerRow key={dismissKey(banner)} banner={banner} onDismiss={onDismiss} />)}
             </Popover.Content>

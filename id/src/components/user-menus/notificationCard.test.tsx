@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { NotificationMessageCard, notificationAccent } from "./NotificationCard"
+import { NotificationMessageCard, notificationAccent } from "@ui/user-menus/NotificationCard"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { Alert } from "@/components/ui/alert"
 
@@ -24,20 +24,20 @@ describe("notification card", () => {
   })
 
   it("a resolved row is not faded by opacity", () => {
-    expect(src("./user-menus.css")).not.toMatch(/is-resolved[^}]*opacity/)
+    expect(src("../../../../ui/src/user-menus/user-menus.css")).not.toMatch(/is-resolved[^}]*opacity/)
   })
 })
 
 describe("pop-in", () => {
   it("does not nest a status role in the live region and never auto-dismisses an action", () => {
-    const popIn = src("./NotificationPopIn.tsx")
+    const popIn = src("../../../../ui/src/user-menus/NotificationPopIn.tsx")
     expect(popIn).not.toContain('role="status"')
     expect(popIn).toContain("const duration = action ? 0 :")
     expect(popIn).toContain("onTouchStart")
   })
 
   it("row actions stay above the stretched card link", () => {
-    expect(src("./user-menus.css")).toContain(".ib-head .ib-head-card__actions>button{position:relative;z-index:1}")
+    expect(src("../../../../ui/src/user-menus/user-menus.css")).toContain(".ib-head .ib-head-card__actions>button{position:relative;z-index:1}")
   })
 })
 

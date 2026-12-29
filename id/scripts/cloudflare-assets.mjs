@@ -10,7 +10,7 @@ import { registerHooks } from "node:module"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
-// The tsconfig `@/*` alias, so the sources can be imported as they are (as in scripts/csp-inline.mjs).
+// The tsconfig `@/*` alias, so the sources can be imported as they are (as in ../deploy/csp-inline.mjs).
 const SRC = new URL("../src/", import.meta.url)
 registerHooks({
   resolve: (specifier, context, nextResolve) => nextResolve(specifier.startsWith("@/") ? new URL(`${specifier.slice(2)}.ts`, SRC).href : specifier, context),

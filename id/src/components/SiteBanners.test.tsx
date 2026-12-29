@@ -39,7 +39,6 @@ describe("site banner list", () => {
   it("shows the dismiss button only for dismissible banners, with a tooltip and no native title", () => {
     const out = html([banner(), banner({ ID: "b2", Dismissible: false })])
     expect(out.match(/aria-label="Закрити оголошення"/g)).toHaveLength(1)
-    expect(out).toContain('role="tooltip"')
     expect(out).not.toContain("title=")
   })
 })

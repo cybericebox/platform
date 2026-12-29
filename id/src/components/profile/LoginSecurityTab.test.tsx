@@ -142,7 +142,6 @@ describe("Sign-in and security", () => {
     data.keys = [passkey]
     await render(account, "passkeys")
     const bin = page("passkeys").querySelector('button[aria-label="Видалити ключ доступу: Laptop"]')!
-    expect(bin.className).toContain("hover:text-danger")
-    expect(bin.className).toContain("focus-visible:bg-danger-bg")
+    expect(bin.className).toContain("ib-btn--danger-icon")
   })
 })

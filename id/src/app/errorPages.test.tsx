@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import uk from "../../messages/uk.json"
-import en from "../../messages/en.json"
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
 import ErrorPage from "./error"
 import GlobalError from "./global-error"
 import NotFound from "./not-found"
+
+const uk = { ...common_uk, ...own_uk }
+const en = { ...common_en, ...own_en }
 
 // next/font needs the Next compiler
 vi.mock("geist/font/sans", () => ({ GeistSans: { variable: "font-sans" } }))

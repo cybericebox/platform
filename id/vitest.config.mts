@@ -15,5 +15,5 @@ export default defineConfig({
     },
     exclude: [...configDefaults.exclude, "e2e/**", "**/.worktrees/**", "**/.claude/worktrees/**"],
   },
-  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src"), "@ui": path.resolve(import.meta.dirname, "../ui/src"), "@host": path.resolve(import.meta.dirname, "src") } },
 })

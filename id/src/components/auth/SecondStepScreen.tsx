@@ -142,7 +142,7 @@ export function SecondStepScreen() {
           ) : (
             <div className="space-y-4">
               {(totp || byRecovery) && (
-                <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submitCode() }}>
+                <form method="post" className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submitCode() }}>
                   <div className="space-y-1">
                     <Label htmlFor="second-step-code">{t(byRecovery ? "secondStep.recoveryCode" : "totp.code")}</Label>
                     <Input

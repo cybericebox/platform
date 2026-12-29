@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const apiGet = vi.hoisted(() => vi.fn())
 vi.mock("next/navigation", () => ({ usePathname: () => "/nope" }))
 vi.mock("@/api/client", async (original) => ({ ...(await original<typeof import("@/api/client")>()), apiGet }))
-vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => <button data-bell /> }))
+vi.mock("@ui/user-menus/InboxButton", () => ({ InboxButton: () => <button data-bell /> }))
 vi.mock("@/components/profile/AccountMenu", () => ({ AccountMenu: () => <button data-account /> }))
 
 import { ErrorFrame } from "./ErrorFrame"

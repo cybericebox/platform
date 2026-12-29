@@ -29,7 +29,7 @@ import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
 import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon, authLinkClass, inlineLinkClass } from "./parts"
 import { safeReturnTo } from "@/lib/auth"
-import { apiDelete, apiGet, apiPost } from "@/api/client"
+import { ApiError, apiDelete, apiGet, apiPost } from "@/api/client"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
 import { signInWithPasskey } from "@/api/passkeySignIn"
 import { afterSignInUrl, secondStepPath, type FirstStepResult } from "@/api/secondFactor"
@@ -63,6 +63,9 @@ export function SignInScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [formError, setFormError] = useTextState()
+  // Refused credentials may also mean an unfinished registration: the way to its letter stands under the error. It is
+  // the same for every refused address, so it says nothing about an account.
+  const [refused, setRefused] = useState(false)
 
   const [googleError, clearGoogleError] = useOneShotParam("google_error", params)
   // The sign-out menu item lands here with ?signed_out=1: a short notice, gone on the first edit of the form.
@@ -161,6 +164,7 @@ export function SignInScreen() {
     clearGoogleError()
     clearSignedOut()
     setFormError(null)
+    setRefused(false)
     setIsSubmitting(true)
 
     try {
@@ -209,6 +213,7 @@ export function SignInScreen() {
     } catch (err) {
       // Localized by the error's stable code (Status.Code), not the English message.
       reportFieldOrFormError(err, setFormError, form.setError, { 20426: "Email" })
+      setRefused(err instanceof ApiError && err.status === 401)
       setIsSubmitting(false)
     }
   }
@@ -271,6 +276,12 @@ export function SignInScreen() {
 
           {/* register-with-Google for an email that already has an account
               (Google not linked yet): sign in, then link Google in the profile */}
+          {googleError === "other_google" && (
+            <Alert variant="destructive">
+              <AlertDescription>{t("signIn.otherGoogle")}</AlertDescription>
+            </Alert>
+          )}
+
           {googleError === "blocked" && (
             <Alert variant="destructive">
               <AlertDescription>{t("signIn.googleBlocked")}</AlertDescription>
@@ -284,7 +295,7 @@ export function SignInScreen() {
           )}
 
           <Form {...form}>
-            <form
+            <form method="post"
               onSubmit={form.handleSubmit(onSubmit)}
               className="space-y-4"
               noValidate
@@ -339,6 +350,12 @@ export function SignInScreen() {
               />
 
               <FormError message={formError} />
+              {refused && (
+                <p className="text-xs text-dim">
+                  {t("signIn.unfinished")}{" "}
+                  <Link href={registerHref} className={inlineLinkClass}>{t("signIn.sendSetupLink")}</Link>
+                </p>
+              )}
 
               <Button
                 type="submit"

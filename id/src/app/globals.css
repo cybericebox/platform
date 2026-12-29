@@ -1,8 +1,16 @@
 @import 'tailwindcss';
+/* The shared components' classes are generated from their own folder. */
+@source '../../../ui/src';
 @import '../styles/ds-tokens.css';
 @import '../styles/ds-modal-motion.css';
 @import '../styles/layers.css';
+@import '../../../ui/src/button/button.css' layer(components);
 @import '../styles/cfg.css';
+@import '../../../ui/styles/toast-phone.css';
+@import '../../../ui/styles/type.css';
+@import '../../../ui/styles/control-look.css';
+@import '../../../ui/styles/form-page.css';
+@import '../../../ui/styles/pages.css';
 
 @custom-variant dark (&:is([data-theme="dark"] *));
 
@@ -160,9 +168,6 @@
 		@apply min-h-dvh w-full flex flex-col;
 		background: var(--ib-paper);
 		color: var(--ib-body);
-		font: var(--ib-w-regular) var(--ib-fs-14) / var(--ib-lh-body) var(--ib-font);
-		-webkit-font-smoothing: antialiased;
-		font-variant-numeric: tabular-nums;
 	}
 
 	h1,
@@ -257,3 +262,8 @@
 	}
 }
 
+
+/* The mark of the small empty state sits on this site's soft fill (the shared component draws the admin one). */
+[data-empty-state] > span.rounded-xl { background-color: var(--ib-soft); }
+/* Its title is in the ink colour here. */
+[data-load-error] > p.text-foreground { color: var(--ib-ink); }

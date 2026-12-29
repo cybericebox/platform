@@ -21,10 +21,10 @@ const MODULE_KEYS = new Set<string>([])
 
 describe("the words of tasks", () => {
   it("keeps the old Ukrainian words out of the messages", () => {
-    expect(offenders(["messages/uk.json", "messages/errors.uk.json", ...files("messages/editor", ".uk.json")], OLD_UK)).toEqual([])
+    expect(offenders(["messages/uk.json", "../ui/errors/uk.json", ...files("messages/editor", ".uk.json")], OLD_UK)).toEqual([])
   })
 
-  // messages/errors.en.json comes from the backend's error catalog: its words are the backend's.
+  // ui/errors/en.json comes from the backend's error catalog: its words are the backend's.
   it("keeps the old English words out of the messages", () => {
     expect(offenders(["messages/en.json", ...files("messages/editor", ".en.json")], OLD_EN)).toEqual([])
   })
@@ -36,7 +36,7 @@ describe("the words of tasks", () => {
   })
 
   it("keeps «модуль» out of the messages", () => {
-    const all = ["messages/uk.json", "messages/en.json", "messages/errors.uk.json", "messages/errors.en.json", ...files("messages/editor", ".json")]
+    const all = ["messages/uk.json", "messages/en.json", "../ui/errors/uk.json", "../ui/errors/en.json", ...files("messages/editor", ".json")]
     expect(offenders(all, MODULE).filter((line) => !MODULE_KEYS.has(line.split(": ")[1]))).toEqual([])
   })
 })

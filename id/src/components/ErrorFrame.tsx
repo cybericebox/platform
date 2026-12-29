@@ -8,7 +8,7 @@ import { PageFooter } from "@/components/PageFooter"
 import { AccountMenu } from "@/components/profile/AccountMenu"
 import { ProfileBar } from "@/components/profile/ProfileFrame"
 import type { Account } from "@/components/profile/types"
-import { InboxButton } from "@/components/user-menus/InboxButton"
+import { InboxButton } from "@ui/user-menus/InboxButton"
 import { cn } from "@/utils/cn"
 
 /**

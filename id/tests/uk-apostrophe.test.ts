@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, "..")
 const MIXED = /[а-яіїєґА-ЯІЇЄҐ]['’][а-яіїєґА-ЯІЇЄҐ]/g
 
 describe("Ukrainian apostrophe", () => {
-  for (const file of ["messages/uk.json", "messages/errors.uk.json"]) {
+  for (const file of ["messages/uk.json", "../ui/errors/uk.json"]) {
     it(`${file} uses only ʼ inside words`, () => {
       const found = readFileSync(resolve(root, file), "utf8").match(MIXED) ?? []
       expect(found).toEqual([])

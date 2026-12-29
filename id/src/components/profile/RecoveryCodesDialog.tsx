@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { toast } from "@/components/ui/toast"
+import { downloadedToast } from "@ui/feedback/saved"
 
 import { recoveryCodesText } from "@/lib/stepUp"
 import { useT } from "@/i18n/useT"
@@ -40,6 +41,7 @@ export function RecoveryCodesDialog({ codes, email, onDone }: { codes: string[] 
     a.click()
     a.remove()
     URL.revokeObjectURL(url)
+    downloadedToast(t)
   }
   const done = () => { setSaved(false); onDone() }
   const keepOpen = (event: Event) => { if (!saved) event.preventDefault() }

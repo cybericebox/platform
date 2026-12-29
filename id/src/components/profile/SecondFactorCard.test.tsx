@@ -212,7 +212,7 @@ describe("SecondFactorCard", () => {
   it("removal is a danger confirmation with no fields of its own", async () => {
     await render(on)
     const confirm = await remove()
-    expect(confirm.className).toContain("bg-danger")
+    expect(confirm.className).toContain("ib-btn--danger-solid")
     expect(document.activeElement && label(document.activeElement)).toBe("Скасувати")
     expect(body().querySelector('[role="dialog"] input')).toBeNull()
     del.mockResolvedValueOnce(undefined)
@@ -221,14 +221,6 @@ describe("SecondFactorCard", () => {
     expect(post).not.toHaveBeenCalled()
     expect(del).toHaveBeenCalledWith("/api/auth/totp")
     expect(host.textContent).toContain("· не налаштовано")
-  })
-
-  it("the last factor of a key holder: the refusal stays in the dialog", async () => {
-    await render({ ...on, StepUpMethod: "totp", StepUpExpiresAt: new Date(Date.now() + 120_000).toISOString() })
-    await click(body().querySelector('button[aria-label="Видалити застосунок-автентифікатор"]')!)
-    del.mockRejectedValueOnce(new ApiError(400, null, undefined, undefined, 23806))
-    await submit(button("Видалити"))
-    expect(body().querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain("Вашому доступу потрібен другий фактор")
   })
 
   it("a pending save keeps the other controls enabled", async () => {

@@ -6,7 +6,7 @@ import type React from "react"
 import { Bell, User as UserIcon } from "lucide-react"
 import { Wordmark } from "@/components/brand/Wordmark"
 import { LoadingArea } from "@/components/ui/spinner"
-import "@/components/user-menus/user-menus.css"
+import "@ui/user-menus/user-menus.css"
 
 /** The bar of an event site: the whole window, opaque, stays at the top; its content is as wide as the page. */
 export function ProfileBar({ children }: { children?: React.ReactNode }) {
@@ -18,7 +18,7 @@ export function ProfileBar({ children }: { children?: React.ReactNode }) {
           {children ?? (
             // the two controls keep their own icons while their data is on the way; they do nothing yet
             <>
-              <span aria-hidden="true" data-placeholder className="ib-head ib-head-btn"><Bell size={18} strokeWidth={2} /></span>
+              <span aria-hidden="true" data-placeholder className="ib-head ib-head-btn ib-head-bell"><Bell size={18} strokeWidth={2} /></span>
               <span aria-hidden="true" data-placeholder className="ib-head ib-head-btn ib-head-avatar"><span><UserIcon size={16} /></span></span>
             </>
           )}

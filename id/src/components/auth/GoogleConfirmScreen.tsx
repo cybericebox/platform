@@ -1,9 +1,9 @@
 "use client"
+import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
 
 import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
 import React, { useEffect, useState } from "react"
-import { LinkIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -148,7 +148,7 @@ export function GoogleConfirmScreen() {
     return (
       <AuthLayout reversed={false} variant="signin">
         <AuthPane>
-          <LinkIcon size={32} className="text-danger" aria-hidden />
+          <LoadErrorPicture />
           <AuthHeading title={t("googleConfirm.missingTitle")} subtitle={t("googleConfirm.missingBody")} />
           <AuthSwitch href={signInHref} action={t("forgotPassword.backToSignIn")} />
         </AuthPane>
@@ -176,7 +176,7 @@ export function GoogleConfirmScreen() {
             <span className="block break-words font-medium">{link.Email}</span>
           </p>
         )}
-        <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
+        <form method="post" onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
           <div className="space-y-1">
             <Label htmlFor={fieldId}>{effectiveMode === "password" ? t("common.password") : t("googleConfirm.code")}</Label>
             {effectiveMode === "password" ? (

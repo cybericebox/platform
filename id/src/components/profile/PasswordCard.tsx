@@ -17,7 +17,7 @@ import { PasswordInput } from "@/components/ui/password-input"
 import { PasswordStrength, passwordError } from "@/components/ui/password-strength"
 import { usePasswordPolicy, type PasswordPolicy } from "@/lib/passwordPolicy"
 import { Button } from "@/components/ui/button"
-import { toast } from "@/components/ui/toast"
+import { savedToast } from "@ui/feedback/saved"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { apiPost } from "@/api/client"
 import { deferText } from "@/i18n/t"
@@ -82,7 +82,7 @@ export function PasswordCard({ account }: { account: Account }) {
     setIsSubmitting(true)
     try {
       await apiPost("/api/auth/password/change", { NewPassword: data.NewPassword })
-      toast.success(() => t("profile.security.saved"))
+      savedToast(t, t("profile.security.savedWhat"))
       const current = form.getValues()
       if (current.NewPassword === data.NewPassword && current.ConfirmPassword === data.ConfirmPassword) {
         form.reset({ NewPassword: "", ConfirmPassword: "" })
@@ -101,7 +101,7 @@ export function PasswordCard({ account }: { account: Account }) {
   return (
     <SecurityPage section="password" title={t("profile.security.title")}>
         <Form {...form}>
-          <form
+          <form method="post"
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-4"
             noValidate

@@ -8,7 +8,6 @@ import type { ReactElement } from "react"
 import { apiGet, apiPatch, apiPost } from "@/api/client"
 import { LANGUAGE_OPTIONS, preloadLanguage } from "@/components/LanguageSwitch"
 import { useThemeChoice } from "@/components/ThemeToggle"
-import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip as SiteTooltip } from "@/components/ui/tooltip"
@@ -53,14 +52,11 @@ export function useLeaveGuard(): (go: () => void) => void {
 export function Loader({ label, small = false }: { label: string; small?: boolean }) {
   return <Spinner size={small ? "sm" : "lg"} label={label} />
 }
-export function Empty({ message }: { message: string }) {
-  return <EmptyState tray message={message} />
-}
 export function LoadFailed({ message, error, onRetry }: { message: string; error: unknown; onRetry: () => void }) {
   return <LoadError message={message} error={error} compact onRetry={onRetry} />
 }
-export function Tooltip({ content, children }: { content: string; children: ReactElement }) {
-  return <SiteTooltip content={content} align="start">{children}</SiteTooltip>
+export function Tooltip({ content, children, below = false, off = false }: { content: string; children: ReactElement; below?: boolean; off?: boolean }) {
+  return <SiteTooltip content={content} side={below ? "bottom" : "top"} off={off}>{children}</SiteTooltip>
 }
 
 /** The language item of the account menu; null on a site that has one language only. */

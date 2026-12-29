@@ -1,3 +1,4 @@
+import { signalsSignedOut } from "@ui/signals/client"
 import { apiUrl } from "@/api/client"
 import { clearAccountDrafts } from "@/lib/drafts"
 
@@ -9,5 +10,7 @@ import { clearAccountDrafts } from "@/lib/drafts"
 export async function signOutNow(): Promise<void> {
   const res = await fetch(apiUrl("/api/auth/sign-out"), { method: "POST", credentials: "include" })
   if (!res.ok && res.status !== 401) throw Object.assign(new Error("sign-out failed"), { status: res.status })
+  // Every tab of the site closes its stream of signals.
+  signalsSignedOut()
   clearAccountDrafts()
 }

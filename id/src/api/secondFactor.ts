@@ -7,10 +7,9 @@ import { createPasskey, getPasskey, type PasskeyCeremony } from "@/lib/passkey"
 
 export { SECOND_FACTOR_ENROLMENT_REQUIRED, STEP_UP_REQUIRED }
 
-// Stable codes (messages/errors.*.json, synced from the backend catalog).
+// Stable codes (ui/errors, the backend catalog).
 export const TOTP_INVALID_CODE = 23802
 export const TOTP_SETUP_EXPIRED = 23805
-export const LAST_FACTOR = 23806
 export const STEP_UP_FAILED = 23808
 export const STEP_UP_METHOD_NOT_ALLOWED = 23809
 export const TOTP_CODE_USED = 23811

@@ -9,7 +9,8 @@ import type { ReactNode } from "react"
 // Without Cloudflare the markers are inert. (Turning the feature off for the zone in Scrape Shield makes this unnecessary.)
 function Marker({ html }: { html: string }) {
   // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- a constant comment, no user input
-  return <span hidden dangerouslySetInnerHTML={{ __html: html }} />
+  // Cloudflare removes the comment from the response, so the served span differs from the rendered one.
+  return <span hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 export function EmailOff({ children }: { children: ReactNode }) {

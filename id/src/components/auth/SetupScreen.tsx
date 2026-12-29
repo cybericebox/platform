@@ -1,4 +1,5 @@
 "use client"
+import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
 
 import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
@@ -19,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Check, LinkIcon } from "lucide-react"
+import { Check } from "lucide-react"
 import { PasswordInput } from "@/components/ui/password-input"
 import { PasswordStrength } from "@/components/ui/password-strength"
 import { usePasswordPolicy } from "@/lib/passwordPolicy"
@@ -31,9 +32,10 @@ import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { shownDocuments } from "@/lib/settings"
-import { AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
+import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
 
 import { apiPost, apiUrl } from "@/api/client"
+import { localizedError } from "@/i18n/apiError"
 import { afterSignInUrl, secondStepPath, type FirstStepResult } from "@/api/secondFactor"
 import { setupDraftKey } from "@/lib/storageKeys"
 import { buildSetupSchema, type SetupValues } from "./setupSchema"
@@ -102,10 +104,56 @@ function ErrorCard({
   return (
     <AuthLayout reversed={true} variant="setup">
       <AuthPane>
-        <LinkIcon size={32} className="text-danger" aria-hidden />
+        <LoadErrorPicture />
         <AuthHeading title={title} subtitle={description} />
         <AuthSwitch text={t("register.haveAccount")} href="/sign-in" action={t("common.signIn")} />
         <AuthSwitch href="/sign-up" action={t("setup.startOver")} />
+      </AuthPane>
+    </AuthLayout>
+  )
+}
+
+// The letter opened again after the registration.
+function RegisteredCard({ returnTo }: { returnTo: string }) {
+  const t = useT()
+  const router = useRouter()
+  const query = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""
+  return (
+    <AuthLayout reversed={true} variant="setup">
+      <AuthPane>
+        <AuthHeading title={t("setup.alreadyTitle")} />
+        <Button className="w-full" onClick={() => router.push(`/sign-in${query}`)}>{t("common.signIn")}</Button>
+      </AuthPane>
+    </AuthLayout>
+  )
+}
+
+// A link that ran out or was replaced: a new one goes to the address the old one was sent to.
+function DeadLinkCard({ token, returnTo }: { token: string; returnTo: string }) {
+  const t = useT()
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle")
+  const [formError, setFormError] = useTextState()
+  const send = async () => {
+    setFormError(null)
+    setState("sending")
+    try {
+      await apiPost("/api/auth/setup/resend", { Token: token, Redirect: returnTo }, undefined, { required: false })
+      setState("sent")
+    } catch (err) {
+      setFormError(() => localizedError(err))
+      setState("idle")
+    }
+  }
+  return (
+    <AuthLayout reversed={true} variant="setup">
+      <AuthPane>
+        <LoadErrorPicture />
+        <AuthHeading title={t("setup.invalidToken")} />
+        <FormError message={formError} />
+        {state === "sent"
+          ? <p role="status" className="text-sm text-ink">{t("setup.newSent")}</p>
+          : <Button className="w-full" busy={state === "sending"} busyLabel={t("common.busy.sending")} onClick={() => void send()}>{t("setup.sendNew")}</Button>}
+        <AuthSwitch text={t("register.haveAccount")} href="/sign-in" action={t("common.signIn")} />
       </AuthPane>
     </AuthLayout>
   )
@@ -151,7 +199,7 @@ export function SetupScreen() {
 
   // Fetch state
   const [setupInfo, setSetupInfo] = useState<SetupInfo | null>(null)
-  const [fetchError, setFetchError] = useTextState()
+  const [linkDead, setLinkDead] = useState(false)
   const [isFetching, setIsFetching] = useState(true)
   // Server/network failure while loading the invite (not an invalid link): full-page ErrorScreen with retry.
   const [loadFailure, setLoadFailure] = useState<{ error: unknown } | null>(null)
@@ -160,6 +208,9 @@ export function SetupScreen() {
   // Submit state
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useTextState()
+  const [isLeaving, setIsLeaving] = useState(false)
+  // The account behind the link is registered already: the page offers the sign-in.
+  const [registered, setRegistered] = useState(false)
 
   // Derived: whether Google is currently linked (may update after page reload post-link)
   const hasGoogle = setupInfo?.HasProvider ?? false
@@ -236,7 +287,8 @@ export function SetupScreen() {
           // invalid/expired link (generic, anti-enumeration).
           const env = await res.json().catch(() => null)
           const code = env?.Status?.Code
-          setFetchError(() => code === 20406 ? t("setup.alreadyCompleteDescription") : t("setup.invalidTokenDescription"))
+          setRegistered(code === 20406)
+          setLinkDead(true)
           setIsFetching(false)
           return
         }
@@ -342,6 +394,26 @@ export function SetupScreen() {
   }
 
   // ---------------------------------------------------------------------------
+  // Google: the documents first, then away; the return finishes the registration.
+  // ---------------------------------------------------------------------------
+  const continueWithGoogle = async () => {
+    setFormError(null)
+    const shown = shownDocuments()
+    if (shown.length > 0 && !form.getValues("AcceptTos")) {
+      form.setError("AcceptTos", { message: shown.length === 1 && shown[0] === "privacy" ? "validation.policyRequired" : "validation.tosRequired" }, { shouldFocus: true })
+      return
+    }
+    setIsLeaving(true)
+    try {
+      const { Url } = await apiPost<{ Url: string }>("/api/auth/setup/google", { Token: token, AcceptedDocuments: shown, Redirect: returnTo }, undefined, { required: false })
+      window.location.assign(Url)
+    } catch (err) {
+      reportFieldOrFormError(err, setFormError, form.setError, {})
+      setIsLeaving(false)
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Guard: no token in URL
   // ---------------------------------------------------------------------------
   if (params !== null && !token) {
@@ -373,13 +445,11 @@ export function SetupScreen() {
   // ---------------------------------------------------------------------------
   // Fetch error state (invalid / expired / already-completed token)
   // ---------------------------------------------------------------------------
-  if (fetchError || !setupInfo) {
-    return (
-      <ErrorCard
-        title={t("setup.invalidToken")}
-        description={fetchError ?? t("setup.invalidTokenDescription")}
-      />
-    )
+  if (registered) {
+    return <RegisteredCard returnTo={returnTo} />
+  }
+  if (linkDead || !setupInfo) {
+    return <DeadLinkCard token={token} returnTo={returnTo} />
   }
 
   // ---------------------------------------------------------------------------
@@ -388,9 +458,15 @@ export function SetupScreen() {
   return (
     <AuthLayout reversed={true} variant="setup">
       <AuthPane>
-        <AuthHeading title={t("setup.title")} subtitle={t("setup.subtitle")} />
+        <AuthHeading title={t("setup.title")} />
 
           {/* Link-Google error banner (returned after failed OAuth link attempt) */}
+          {linkError === "other_google" && (
+            <Alert variant="destructive">
+              <AlertDescription>{t("setup.otherGoogle")}</AlertDescription>
+            </Alert>
+          )}
+
           {linkError === "link_failed" && (
             <Alert variant="destructive">
               <AlertDescription>{t("setup.linkFailed")}</AlertDescription>
@@ -400,7 +476,7 @@ export function SetupScreen() {
           {/* Submit error banner */}
 
           <Form {...form}>
-            <form
+            <form method="post"
               onSubmit={form.handleSubmit(onSubmit)}
               className="space-y-4"
               noValidate
@@ -418,6 +494,65 @@ export function SetupScreen() {
                   autoComplete="username"
                 />
               </div>
+
+              {/* Consent to the Terms and/or the Privacy Policy: shown when either document is set */}
+              <FormField
+                control={form.control}
+                name="AcceptTos"
+                render={({ field }) => (
+                  <FormItem className="cfg-consent-row">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                        required
+                        label={
+                          <span>
+                            <span className="cfg-v-both">{consentLabel("setup.tosAccept")}</span>
+                            <span className="cfg-v-terms">{consentLabel("setup.tosAcceptTermsOnly")}</span>
+                            <span className="cfg-v-policy">{consentLabel("setup.tosAcceptPolicyOnly")}</span>
+                          </span>
+                        }
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Google first: it finishes the registration at once, so the documents are accepted above it */}
+              {hasGoogle ? (
+                <div className="flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink">
+                  <GoogleIcon />
+                  <span className="flex-1">{t("setup.googleConnected")}</span>
+                  <Check size={16} className="text-ok" aria-hidden />
+                </div>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    className="w-full"
+                    busy={isLeaving}
+                    busyLabel={t("common.busy.redirecting")}
+                    aria-describedby={linkError === "email_mismatch" ? "setup-google-mismatch" : undefined}
+                    onClick={() => void continueWithGoogle()}
+                  >
+                    <GoogleIcon />
+                    {t("setup.continueWithGoogle")}
+                  </Button>
+                  {/* Google returned an account with another address: only the invited one is taken */}
+                  {linkError === "email_mismatch" && (
+                    <p id="setup-google-mismatch" role="alert" className="text-sm font-medium text-destructive">
+                      {t("setup.googleEmailMismatch", { email: setupInfo.Email })}
+                    </p>
+                  )}
+                  <AuthDivider label={t("setup.orPassword")} />
+                </>
+              )}
 
               {/* First name */}
               <FormField
@@ -459,117 +594,46 @@ export function SetupScreen() {
                 )}
               />
 
-              {/* Divider: Login methods */}
-              <div className="space-y-3 border-t border-line pt-4">
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-ink">
-                    {t("setup.loginMethodsTitle")}
-                  </p>
-                  <p className="text-xs text-dim">
-                    {t("setup.loginMethodsSubtitle")}
-                  </p>
-                </div>
-
-                {/* Google section */}
-                {hasGoogle ? (
-                  <div className="flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink">
-                    <GoogleIcon />
-                    <span className="flex-1">{t("setup.googleConnected")}</span>
-                    <Check size={16} className="text-ok" aria-hidden />
-                  </div>
-                ) : (
-                  <>
-                  <Button
-                    variant="outline"
-                    type="button"
-                    className="w-full"
-                    aria-describedby={linkError === "email_mismatch" ? "setup-google-mismatch" : undefined}
-                    onClick={() => {
-                      // Must hit api.<domain> (the id origin has no /api routes).
-                      window.location.href = apiUrl(`/api/auth/google/setup?token=${encodeURIComponent(token)}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`)
-                    }}
-                  >
-                    <GoogleIcon />
-                    {t("setup.linkGoogle")}
-                  </Button>
-                  {/* Google returned an account with another address: the link takes only the invited one */}
-                  {linkError === "email_mismatch" && (
-                    <p id="setup-google-mismatch" role="alert" className="text-sm font-medium text-destructive">
-                      {t("setup.googleEmailMismatch", { email: setupInfo.Email })}
-                    </p>
-                  )}
-                  </>
-                )}
-
-                {/* Password */}
-                <FormField
-                  control={form.control}
-                  name="Password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required={!hasGoogle}>{t("setup.setPassword")}</FormLabel>
-                      <FormControl>
-                        <PasswordInput
-                          required={!hasGoogle}
-                          autoComplete="new-password"
-                          {...field}
-                          aria-describedby={[field.value ? strengthId : undefined, form.formState.errors.Password && (!field.value || form.formState.errors.Password?.type === "server") ? passwordMsgId : undefined].filter(Boolean).join(" ") || undefined}
-                        />
-                      </FormControl>
-                      {/* with text typed, the strength line names what is missing and describes the field */}
-                      <PasswordStrength id={strengthId} value={field.value} policy={policy} />
-                      {(!field.value || form.formState.errors.Password?.type === "server") && <FormMessage id={passwordMsgId} />}
-                    </FormItem>
-                  )}
-                />
-
-                {/* Confirm password — required whenever a password is (or must be) set */}
-                <FormField
-                    control={form.control}
-                    name="ConfirmPassword"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel required={confirmRequired}>{t("setup.confirmPassword")}</FormLabel>
-                        <FormControl>
-                          <PasswordInput
-                            required={confirmRequired}
-                            autoComplete="new-password"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-              </div>
-
-              {/* Consent to the Terms and/or the Privacy Policy: shown when either document is set */}
+              {/* Password */}
               <FormField
                 control={form.control}
-                name="AcceptTos"
+                name="Password"
                 render={({ field }) => (
-                  <FormItem className="cfg-consent-row">
+                  <FormItem>
+                    <FormLabel required={!hasGoogle}>{t("setup.setPassword")}</FormLabel>
                     <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                        required
-                        label={
-                          <span>
-                            <span className="cfg-v-both">{consentLabel("setup.tosAccept")}</span>
-                            <span className="cfg-v-terms">{consentLabel("setup.tosAcceptTermsOnly")}</span>
-                            <span className="cfg-v-policy">{consentLabel("setup.tosAcceptPolicyOnly")}</span>
-                          </span>
-                        }
+                      <PasswordInput
+                        required={!hasGoogle}
+                        autoComplete="new-password"
+                        {...field}
+                        aria-describedby={[field.value ? strengthId : undefined, form.formState.errors.Password && (!field.value || form.formState.errors.Password?.type === "server") ? passwordMsgId : undefined].filter(Boolean).join(" ") || undefined}
                       />
                     </FormControl>
-                    <FormMessage />
+                    {/* with text typed, the strength line names what is missing and describes the field */}
+                    <PasswordStrength id={strengthId} value={field.value} policy={policy} />
+                    {(!field.value || form.formState.errors.Password?.type === "server") && <FormMessage id={passwordMsgId} />}
                   </FormItem>
                 )}
               />
+
+              {/* Confirm password — required whenever a password is (or must be) set */}
+              <FormField
+                  control={form.control}
+                  name="ConfirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel required={confirmRequired}>{t("setup.confirmPassword")}</FormLabel>
+                      <FormControl>
+                        <PasswordInput
+                          required={confirmRequired}
+                          autoComplete="new-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
               <FormError message={formError} />
 
