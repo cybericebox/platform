@@ -9,8 +9,9 @@ const router = vi.hoisted(() => ({replace: vi.fn()}));
 vi.mock("next/navigation", () => ({useRouter: () => router}));
 vi.mock("../ManagerShell", () => ({useManager: () => ({event: {EventID: EVENT_ID, Name: "CTF 2027", Participation: 0, LogoURL: null}, canManage: manager.canManage})}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
-vi.mock("react-hot-toast", () => ({toast: {success: vi.fn(), error: vi.fn()}}));
+vi.mock("react-hot-toast", () => {const toast = {success: vi.fn(), error: vi.fn()}; return {default: toast, toast};});
 
+import {toast} from "react-hot-toast";
 import {EmailTemplatePage} from "./EmailTemplatePage";
 
 beforeAll(() => {
@@ -187,4 +188,24 @@ it("associates a missing subject error with its editor instead of the page foote
  const error = document.getElementById(field.getAttribute("aria-describedby")!);
  expect(error?.textContent).toContain("Додайте тему листа.");
  expect(field.closest(".event-manage-field")?.contains(error)).toBe(true);
+});
+
+it("says that the text was changed elsewhere when the server refuses the version", async () => {
+    const template = emailTemplate(2, FINISHED, {Source: "event", Status: "draft"});
+    fakeServer("email", subs, [emailTemplate(1, FINISHED), template]);
+    const fetch = globalThis.fetch;
+    const sent: unknown[] = [];
+    globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method !== "PUT") return fetch(input, init);
+        sent.push(init);
+        return Promise.resolve(new Response(JSON.stringify({Status: {Code: 40000 + 1103}}), {status: 409}));
+    }) as typeof fetch;
+    renderPage();
+    const subject = await screen.findByRole("textbox", {name: "Тема листа"});
+    subject.textContent = "Моя тема"; fireEvent.input(subject);
+    await waitFor(() => expect(sent).toHaveLength(1), {timeout: 3000});
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    const shown = vi.mocked(toast.error).mock.calls.at(-1)![0] as unknown as {props: {text: string; action: {label: string}}};
+    expect(shown.props.text).toContain("Текст змінили в іншій вкладці");
+    expect(shown.props.action.label).toBeTruthy();
 });

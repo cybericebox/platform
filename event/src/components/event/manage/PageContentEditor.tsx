@@ -163,7 +163,7 @@ export function CustomPageEditor({slug}: {slug?: string}) {
         return failureText(error, status === 400 ? t("manage.content.page.rejected") : status === 409 ? t("manage.content.page.conflict") : status === 404 ? t("manage.content.page.gone") : t(fallbackKey));
     }
     function failure(error: unknown, fallbackKey: string) {
-        if (isVersionConflict(error)) toastConflict(t("manage.content.page.conflict"), () => {written.current = undefined; setEdited(null); void page.refetch();});
+        if (isVersionConflict(error)) toastConflict(t("manage.content.draft.conflict"), () => {written.current = undefined; setEdited(null); void page.refetch();});
         else toast.error(failureMessage(error, fallbackKey));
     }
 
