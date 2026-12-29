@@ -258,10 +258,11 @@ func (u *EventUseCase) ListEventJournal(ctx context.Context, eventID uuid.UUID, 
 	if f.Page == 0 {
 		limit++ // one more row says whether a next page follows
 	}
-	if limit > math.MaxInt32 {
-		limit = journalMaxPage
+	read := int32(journalDefaultPage)
+	if limit > 0 && limit <= math.MaxInt32 {
+		read = int32(limit)
 	}
-	rows, err := u.journal.List(ctx, eventID, filter, int32(limit)) //nolint:gosec // bounded above
+	rows, err := u.journal.List(ctx, eventID, filter, read)
 	if err != nil {
 		return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the event journal").Err()
 	}
