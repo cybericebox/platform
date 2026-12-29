@@ -2,7 +2,9 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import type {ManagePage} from "@/api/manage";
+import {ManageApiError, type ManagePage} from "@/api/manage";
+import {ApiErrorCode} from "@/api/apiErrors";
+import {toast} from "react-hot-toast";
 import type {ReactNode} from "react";
 
 const api = vi.hoisted(() => ({save: vi.fn(), replace: vi.fn(), publish: vi.fn(), gate: vi.fn(), putGate: vi.fn()}));
@@ -78,5 +80,12 @@ describe("page draft save state", () => {
         expect(api.putGate).not.toHaveBeenCalled();
         fireEvent.click(within(ask).getByRole("button", {name: "Запитати знову", hidden: true}));
         await waitFor(() => expect(api.putGate).toHaveBeenCalledWith("e", page.ID, ["challenge.submit"], true));
+    });
+    it("says only that the address is taken when the server refuses it", async () => {
+        api.save.mockRejectedValue(new ManageApiError(409, 20000 + ApiErrorCode.PageExists));
+        mount();
+        await settings();
+        fireEvent.change(screen.getByRole("textbox", {name: "Назва сторінки"}), {target: {value: "Other"}});
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ця адреса вже використовується іншою сторінкою."), {timeout: 3000});
     });
 });

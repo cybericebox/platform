@@ -8,6 +8,9 @@ export const ApiErrorCode = {
     EventModified: 1103,
     // A published event that takes registrations keeps its main page.
     LandingRequired: 1171,
+    // Another page has this address; the page changed while it was being published.
+    PageExists: 1112,
+    PageModified: 1125,
     RegistrationClosed: 1301,
     AlreadyParticipant: 1303,
     ParticipantFormRequired: 1309,
